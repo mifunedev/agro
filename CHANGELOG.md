@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.41.1] - 2026-11-29
+
 ### Changed
 
 - Make `curl -fsSL https://mifune.dev/install.sh | bash` the default install command in the docs and installer help, and point doc links to `mifune.dev` instead of the retired `agro.mifune.dev` ([#1680](https://github.com/mifunedev/agro/issues/1680)).
