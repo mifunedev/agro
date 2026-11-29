@@ -40,8 +40,12 @@ It clones nothing and builds nothing. When Node.js ≥ 22 is missing, the script
 offers to install fnm and Node 24:
 
 ```bash
-curl -fsSL https://github.com/mifunedev/agro/releases/latest/download/install.sh | bash
+curl -fsSL https://mifune.dev/install.sh | bash
 ```
+
+Every GitHub release also attaches the same installer at
+`https://github.com/mifunedev/agro/releases/latest/download/install.sh`. For a
+specific version, use `https://github.com/mifunedev/agro/releases/download/vX.Y.Z/install.sh`.
 
 The fnm install needs `unzip`. When `unzip` is missing, `install.sh` adds `unzip`
 through `apt-get` as root or with passwordless `sudo`. Otherwise, the script
@@ -50,12 +54,12 @@ exits with a message that names `unzip`.
 To review the script before it runs:
 
 ```bash
-curl -fsSL -o install.sh https://github.com/mifunedev/agro/releases/latest/download/install.sh
+curl -fsSL -o install.sh https://mifune.dev/install.sh
 # Read install.sh, then:
 bash install.sh
 ```
 
-`source <(curl -fsSL https://github.com/mifunedev/agro/releases/latest/download/install.sh)` installs `agro` and puts
+`source <(curl -fsSL https://mifune.dev/install.sh)` installs `agro` and puts
 it on the PATH of the current shell. After the piped form, run
 `export PATH="$HOME/.local/bin:$PATH"` to do the same.
 

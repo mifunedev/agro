@@ -6,7 +6,7 @@ session for each recording, stops at a time limit, checks the video with
 `ffprobe`, and writes `manifest.json`.
 
 The operator guide is
-[Browser recording](https://agro.mifune.dev/docs/agro/integrations/agent-browser)
+[Browser recording](https://mifune.dev/docs/agro/integrations/agent-browser)
 (`docs/integrations/agent-browser.md`). It holds the worked examples, the
 manifest field table, and the Git tracking rules.
 
