@@ -32,7 +32,7 @@ Load each reference when the task needs it:
 | A page that needs a sign-in: operator sign-in through the dashboard, saved state, vault | [`references/auth.md`](references/auth.md) |
 | Watch sessions live, or show the operator the browser | [`references/dashboard.md`](references/dashboard.md) |
 | A command or flag that this skill does not name | `agent-browser skills get core --full` (version-matched to the installed CLI) |
-| Operator guide: install, worked recording examples, manifest fields, Git tracking | [Browser recording](https://agro.mifune.dev/docs/agro/integrations/agent-browser) (`docs/integrations/agent-browser.md`) |
+| Operator guide: install, worked recording examples, manifest fields, Git tracking | [Browser recording](https://mifune.dev/docs/agro/integrations/agent-browser) (`docs/integrations/agent-browser.md`) |
 
 ## Arguments
 

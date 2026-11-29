@@ -56,8 +56,8 @@ print_help() {
 AGRO — install the standalone 'agro' CLI
 
 Usage:
-  curl -fsSL $RELEASE_BASE/install.sh | bash
-  curl -fsSL -o install.sh $RELEASE_BASE/install.sh
+  curl -fsSL https://mifune.dev/install.sh | bash
+  curl -fsSL -o install.sh https://mifune.dev/install.sh
   # Review install.sh in your editor or pager, then:
   bash install.sh
 
@@ -88,7 +88,7 @@ Alternative:
   npm install -g @mifune/agro
 
 Examples:
-  curl -fsSL $RELEASE_BASE/install.sh | bash -s -- --yes
+  curl -fsSL https://mifune.dev/install.sh | bash -s -- --yes
   AGRO_BIN_DIR=/usr/local/bin bash install.sh
 HELPEOF
 }
