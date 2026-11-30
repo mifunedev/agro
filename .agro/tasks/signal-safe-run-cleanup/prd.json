@@ -20,8 +20,8 @@
         "No file outside the § 2 list and .agro/tasks/signal-safe-run-cleanup/ changes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "AC1 executed: npx vitest run run.test.ts exit 0 (advisor rerun: run+e2e+routing+skill 118 passed, 5 skipped). AC2 executed: AGRO_E2E_DOCKER=1 e2e on built d5f06017 exit 1 (4 signal cases leak service+network, process killed by signal), on fix exit 0 (4 passed, microVM live case skipped: no msb); ungated run skips all. AC3 executed: pnpm run typecheck exit 0 (advisor rerun). AC4 executed: pnpm run build exit 0 (advisor rerun). AC5 executed: pnpm test exit 1 with only the 7 baseline herdr-default zsh failures (advisor rerun). AC6 reasoned: lifecycle docs state signal contract, 128+n codes, four agro.run.* labels, SIGKILL residual with host-scoped manual remedy. AC7 reasoned: one Fixed entry linking #1686. AC8 executed: diff touches the owned paths plus round-3 expansion (sandbox local-docker.md readiness text, sandbox-skill.test.ts expectation, sandbox-routing decisions.json observed replay: 17 fresh pi gpt-6.2-sol decision-only runs, raw outputs kept locally).",
+      "passes": true,
+      "notes": "AC1 executed: npx vitest run run.test.ts exit 0 (advisor rerun: run+e2e+routing+skill 118 passed, 5 skipped). AC2 executed: AGRO_E2E_DOCKER=1 e2e on built d5f06017 exit 1 (4 signal cases leak service+network, process killed by signal), on fix exit 0 (4 passed, microVM live case skipped: no msb); ungated run skips all. AC3 executed: pnpm run typecheck exit 0 (advisor rerun). AC4 executed: pnpm run build exit 0 (advisor rerun). AC5 executed: pnpm test exit 1 with only the 7 baseline herdr-default zsh failures (advisor rerun). AC6 reasoned: lifecycle docs state signal contract, 128+n codes, four agro.run.* labels, SIGKILL residual with host-scoped manual remedy. AC7 reasoned: one Fixed entry linking #1686. AC8 executed: diff touches the owned paths plus round-3 expansion (sandbox local-docker.md readiness text, sandbox-skill.test.ts expectation, sandbox-routing decisions.json observed replay: 17 fresh pi gpt-6.2-sol decision-only runs, raw outputs kept locally). Round 4 (review round 1 repairs R1-1 R1-2 R1-3 R1-4 R1-6, commits d594c155 341c0e93 3397724a c3fcb986) advisor-verified: typecheck 0, build 0, run+routing+skill vitest 123 passed, AGRO_E2E_DOCKER=1 e2e exit 0 (4 passed, microVM live skipped), pnpm test only the 7 baseline zsh failures; routing replay refreshed again (replay17, 17 fresh decision-only gpt-6.2-sol runs, records match raw outputs). AC2 evidence is local by repo policy (.gitignore keeps task evidence untracked); copies are in the advisor run directory.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/execution/runner.ts",
@@ -34,7 +34,7 @@
         "CHANGELOG.md",
         ".agro/tasks/signal-safe-run-cleanup/evidence/"
       ],
-      "commit": "8d3fe533",
+      "commit": "c3fcb986",
       "rounds": 3
     }
   ],
