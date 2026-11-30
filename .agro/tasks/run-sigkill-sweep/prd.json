@@ -69,8 +69,8 @@
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` exit 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. executed: red first, 5 new tests failed on dece07cb (evidence/us003-red.txt). executed: the sweep reads each AGRO_HOME/runs/*.json record (test fixture AGRO_HOME). executed: dead pid + this host -> msb rm --force agro-run-<id>, record deleted after success (test). executed: exact not-found message from US-001 (error: sandbox not found: <name>) deletes the record; another failure keeps it and reports on stderr (test). executed: live pid, other host, and current run id kept (test). executed: malformed record (bad JSON, or name not agro-run-<id>) kept with one warning naming the file (test). executed: missing msb keeps every record with one warning (test). executed: microvm-target.ts destroy uses msbNotFound, which matches only the exact line; error: image not found now throws (test); closes R3-3. executed: vitest run.test.ts + microvm-target.test.ts 120 passed; pnpm typecheck exit 0 (native node 22 on the hand). Tests now pin HOST_ENV AGRO_HOME to a temp dir so no test reads the real ~/.agro/runs.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -80,7 +80,8 @@
         ".agro/cli/src/lib/execution/microvm-target.ts",
         ".agro/cli/src/__tests__/run.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "5156acdb"
     },
     {
       "id": "US-004",
