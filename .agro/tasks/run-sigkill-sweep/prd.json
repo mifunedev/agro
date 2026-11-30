@@ -17,8 +17,8 @@
         "The probe creates no microVM and changes no repository file outside the evidence folder."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor, 2026-11-30, over SSH on agro-sbx-dev-001. executed: msb --version -> msb 0.7.13. executed: msb rm --force agro-run-probe-missing -> stderr \"error: sandbox not found: agro-run-probe-missing\", stdout empty, exit 1 (same without --force). executed: msb run --help lists --label KEY[=VALUE] (metrics attribution); msb ls supports --label filter and --format json. executed: results verbatim in evidence/probe.md. reasoned: probe ran only rm on a missing name, --help, and ls; msb ls -> No sandboxes found; no repo file changed outside evidence.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/run-sigkill-sweep/evidence/probe.md"
