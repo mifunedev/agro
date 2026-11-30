@@ -1199,6 +1199,43 @@ describe("runRun signal cleanup", () => {
     expect(kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
   });
 
+  it("kills the command on the second signal while its removal is still pending", async () => {
+    let commandReady!: () => void;
+    const ready = new Promise<void>((resolve) => { commandReady = resolve; });
+    let finish!: (r: RunResult) => void;
+    let release!: (r: RunResult) => void;
+    const removal = new Promise<RunResult>((resolve) => { release = resolve; });
+    const kill = vi.fn((signal) => {
+      if (signal === "SIGKILL") finish({ status: null, signal });
+      return true;
+    });
+    const f = fixture(async (_cmd, args, opts) => {
+      if (args[0] === "run" && args.includes(command)) {
+        return new Promise((resolve) => {
+          finish = resolve;
+          opts.onSpawn?.({ kill });
+          commandReady();
+        });
+      }
+      if (args[0] === "rm" && args.includes(command)) return removal;
+      return { status: 0 };
+    });
+    const done = runRun({ ...f.options, graceMs: 60_000 }, io().io);
+    await ready;
+    try {
+      f.signals.emit("SIGTERM");
+      f.signals.emit("SIGHUP");
+      f.signals.emit("SIGINT");
+      expect(kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
+      expect(f.removals()).toEqual([cleanup[0]]);
+    } finally {
+      release({ status: 0 });
+      await done;
+    }
+    expect(await done).toBe(143);
+    expect(f.removals()).toEqual(cleanup);
+  });
+
   it.each([false, true])("aborts setup before the next service (label fallback: %s)", async (fallback) => {
     const orphan = "unrecorded-container-id";
     const f = fixture(async (_cmd, args) => {
@@ -1237,6 +1274,23 @@ describe("runRun signal cleanup", () => {
     expect(svc[svc.indexOf("--name") + 1]).not.toBe(command);
     expect(svc[svc.indexOf("--network-alias") + 1]).toBe("cmd");
     expect(cmd[cmd.indexOf("--name") + 1]).toBe(command);
+  });
+
+  it("runs and destroys a microVM even when the run record cannot be written", async () => {
+    const f = fixture(async (cmd, args) => ({ status: cmd === "msb" && args[0] === "run" ? 7 : 0 }), {});
+    const out = io();
+    const runs = join(f.dir, "runs");
+    mkdirSync(runs);
+    const record = join(runs, `${id}.json`);
+    writeFileSync(record, "existing record");
+    const writeRecord = vi.fn(() => { throw new Error("cannot write record"); });
+    const code = await runRun({ ...f.options, bin: "custom", isolation: "microvm", access: () => {}, writeRecord }, out.io);
+    expect(code).toBe(7);
+    expect(writeRecord).toHaveBeenCalledWith(record, expect.any(String));
+    expect(out.stderr).toEqual(["custom run: warning: could not write the run record: cannot write record\n"]);
+    expect(f.calls.some((args) => args[0] === "run")).toBe(true);
+    expect(f.removals()).toEqual([["rm", "--force", net]]);
+    expect(readFileSync(record, "utf8")).toBe("existing record");
   });
 
   it("destroys a microVM once even when destroy overlaps", async () => {

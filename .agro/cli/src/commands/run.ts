@@ -64,6 +64,7 @@ export interface RunOptions {
   now?: () => number;
   usageLogPath?: string;
   appendUsage?: (path: string, line: string) => void;
+  writeRecord?: (path: string, contents: string) => void;
   version?: string;
 }
 
@@ -109,7 +110,7 @@ interface RunContext {
     commandRemoval?: Promise<void>;
     net?: RunNetwork;
   };
-  vm?: { target: MicrovmExecutionTarget; record: string; removal?: Promise<void> };
+  vm?: { target: MicrovmExecutionTarget; record?: string; removal?: Promise<void> };
 }
 
 async function withRunSignals(ctx: RunContext, body: () => Promise<number>): Promise<number> {
@@ -122,11 +123,9 @@ async function withRunSignals(ctx: RunContext, body: () => Promise<number>): Pro
     clearTimeout(timer);
     const child = ctx.child;
     if (!child) return;
-    escalation = (async () => {
-      if (ctx.vm) await removeMicrovm(ctx, ctx.vm);
-      else if (ctx.docker?.commandAttempted) await removeCommand(ctx, ctx.docker);
-      if (ctx.child === child) child.kill("SIGKILL");
-    })();
+    if (ctx.vm) escalation = removeMicrovm(ctx, ctx.vm);
+    else if (ctx.docker?.commandAttempted) escalation = removeCommand(ctx, ctx.docker);
+    child.kill("SIGKILL");
   }
   const listeners = RUN_SIGNALS.map((sig) => {
     const listener = () => {
@@ -337,6 +336,7 @@ function removeMicrovm(ctx: RunContext, vm: NonNullable<RunContext["vm"]>): Prom
       ctx.io.stderr(`${ctx.opts.bin} run: warning: ${messageOf(err)}\n`);
       return;
     }
+    if (vm.record === undefined) return;
     try {
       rmSync(vm.record, { force: true });
     } catch (err) {
@@ -445,11 +445,18 @@ async function runMicrovm(
   const time = new Date(started).toISOString();
   const defaultLog = usageLogPath(opts.env ?? process.env);
   const record = join(dirname(defaultLog), `${id}.json`);
-  mkdirSync(dirname(record), { recursive: true });
-  writeFileSync(record, JSON.stringify({
-    id, pid: opts.pid ?? process.pid, host: opts.hostname ?? hostname(), kind: "microvm", name, started: time,
-  }), { flag: "wx", mode: 0o600 });
-  ctx.vm = { target, record };
+  ctx.vm = { target };
+  try {
+    mkdirSync(dirname(record), { recursive: true });
+    const contents = JSON.stringify({
+      id, pid: opts.pid ?? process.pid, host: opts.hostname ?? hostname(), kind: "microvm", name, started: time,
+    });
+    if (opts.writeRecord) opts.writeRecord(record, contents);
+    else writeFileSync(record, contents, { flag: "wx", mode: 0o600 });
+    ctx.vm.record = record;
+  } catch (err) {
+    io.stderr(`${opts.bin} run: warning: could not write the run record: ${messageOf(err)}\n`);
+  }
   const { exitCode } = await target.exec({ argv: opts.command, cwd, stdio: "inherit" });
   ctx.abort.signal.throwIfAborted();
   const bootToExitMs = now() - started;
