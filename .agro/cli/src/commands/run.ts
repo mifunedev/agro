@@ -124,8 +124,7 @@ async function withRunSignals(ctx: RunContext, body: () => Promise<number>): Pro
     clearTimeout(timer);
     const child = ctx.child;
     if (!child) return;
-    if (ctx.vm) escalation = removeMicrovm(ctx, ctx.vm);
-    else if (ctx.docker?.commandAttempted) escalation = removeCommand(ctx, ctx.docker);
+    if (ctx.docker?.commandAttempted) escalation = removeCommand(ctx, ctx.docker);
     child.kill("SIGKILL");
   }
   const listeners = RUN_SIGNALS.map((sig) => {

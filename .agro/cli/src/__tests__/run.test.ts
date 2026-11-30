@@ -1330,9 +1330,11 @@ describe("runRun signal cleanup", () => {
     expect(runAsync).toHaveBeenCalledTimes(1);
   });
 
-  it("forwards SIGTERM to msb, escalates, and removes the run record after destroy", async () => {
+  it("kills the msb child on the second signal and destroys the VM after the child closes", async () => {
+    const events: string[] = [];
     const kill = vi.fn((signal) => {
-      if (signal === "SIGKILL") finish({ status: null, signal });
+      events.push(signal);
+      if (signal === "SIGKILL") queueMicrotask(() => finish({ status: null, signal }));
       return true;
     });
     let finish: (r: RunResult) => void = () => {};
@@ -1343,13 +1345,16 @@ describe("runRun signal cleanup", () => {
         expect(JSON.parse(readFileSync(record, "utf8"))).toEqual({
           id, pid: 123, host: "test-host", kind: "microvm", name: net, started: "1970-01-01T00:00:00.000Z",
         });
-        return new Promise((resolve) => {
+        const result = await new Promise<RunResult>((resolve) => {
           finish = resolve;
           opts.onSpawn?.({ kill });
           f.signals.emit("SIGTERM");
           f.signals.emit("SIGHUP");
         });
+        events.push("msb run closed");
+        return result;
       }
+      events.push(`msb ${args[0]}`);
       expect(existsSync(record)).toBe(true);
       expect(opts.timeoutMs).toBe(150);
       return { status: 0 };
@@ -1358,7 +1363,7 @@ describe("runRun signal cleanup", () => {
     const appendUsage = vi.fn();
     expect(await runRun({ ...f.options, isolation: "microvm", access: () => {}, appendUsage }, io().io)).toBe(143);
     expect(f.removals()).toEqual([["rm", "--force", net]]);
-    expect(kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
+    expect(events).toEqual(["SIGTERM", "SIGKILL", "msb run closed", "msb rm"]);
     expect(existsSync(record)).toBe(false);
     expect(appendUsage).not.toHaveBeenCalled();
   });
