@@ -135,8 +135,8 @@ When the main cfg exits 12 or 13 and the violation needs an environment
 action, no PASS exists to gate. Add an environment-off control cfg: a copy of the main cfg with the environment
 failure turned off. Apply the four gates to the control cfg. Set the witness
 cfg and the mutation cfg to the control constants. The finding needs no gate.
-If the control cfg also fails, the violation does not need that environment
-failure.
+If the control cfg fails the same property, the violation does not need that
+environment failure. If the control cfg fails another property, fix the model.
 
 Example from the signal-safe run: the main cfg let a signal end the process
 (`Interruptible=TRUE`) and exited 12. The control cfg set

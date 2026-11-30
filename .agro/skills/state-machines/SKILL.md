@@ -186,9 +186,10 @@ exits 12 or 13 and the violation needs an environment action (a crash, a
 signal, a lost reply), the run has no PASS to gate. Add an environment-off
 control cfg: a copy of the main cfg with the environment failure turned off. Apply the four pass gates to the control cfg.
 Give the witness cfg and the mutation cfg the control constants. A control
-PASS shows that the violation needs the environment failure. If the control
-cfg also fails, the violation does not need that environment failure. Retell
-the control trace in step 5.
+PASS shows that the violation needs the environment failure. In step 5,
+retell the main cfg trace. If the control cfg fails the same property, the
+violation does not need that environment failure: retell the control trace
+too. If the control cfg fails another property, fix the model first.
 `references/modeling.md` § 5 gives an example.
 
 ### 5. Triage (stop point H3)
@@ -252,7 +253,8 @@ Fill `assets/findings.md` in `${RUN}` with:
   that the model abstracts away;
 - a "Not covered" section.
 
-Then fill `run.json`.
+Then fill `run.json`. Add an entry to `calibration.confirmedFindings` only for
+a CONFIRMED-BUG finding.
 
 | Situation | Hand off to |
 |---|---|
@@ -265,7 +267,7 @@ Then fill `run.json`.
 
 When a finding goes to `/prd` and the fix plan holds design choices, use this
 step. Model the fix before the fix code exists. Keep the fixed model in
-`${RUN}/spec/`.
+`${RUN}/spec/`. Record the `${RUN}` path and the host in the fix plan.
 
 1. Add one constant to the spec for each design choice. The old-code
    constants must still give the violation exit.
@@ -279,7 +281,7 @@ step. Model the fix before the fix code exists. Keep the fixed model in
    | `<Thing>FixedBound.cfg` (bound+1) | As Fixed, one constant raised by 1 | 0, with the counts | The fix at a larger bound |
    | `<Thing>FixedNo<Choice>.cfg` (mutation) | As Fixed, `<Choice>` off | 12 or 13 | The fix needs `<Choice>` |
    | `<Thing>Reach.cfg` (witness) | The Fixed constants, the witness `INVARIANT` | 12 | The fixed model is not vacuous |
-   | `<Thing><Residual>.cfg` | As Fixed, `<residual failure>` on | 12, or 13 with `loopTo:-1` | The fix plan leaves out this residual and documents the residual |
+   | `<Thing><Residual>.cfg` | As Fixed, `<residual failure>` on | 12, or 13 (state the expected `loopTo`) | The fix plan leaves out this residual and documents the residual |
    | `<Thing><Residual><Remedy>.cfg` | As the residual row, `<Remedy>` on | 0 | A later fix plan delivers `<Remedy>` |
 
 3. Run each row with `scripts/check.sh`. A remedy row gates the later fix
