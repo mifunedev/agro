@@ -53,5 +53,6 @@ TypeOK ==
 
 HeldHasOwner == \A i \in Runs : res[i] = "held" => proc[i] \in {"holding", "exiting", "killed"}
 EventuallyReleased == \A i \in Runs : res[i] = "held" ~> res[i] = "none"
-NeverKilledHolding == ~\E i \in Runs : proc[i] = "killed" /\ res[i] = "held"
+LiveOwnerHolds == \A i \in Runs : proc[i] \in {"holding", "exiting"} => res[i] = "held"
+NeverSwept == ~\E i \in Runs : proc[i] = "killed" /\ res[i] = "none"
 ====

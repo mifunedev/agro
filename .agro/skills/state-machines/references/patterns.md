@@ -138,12 +138,12 @@ status: seed
 
 ```yaml
 id: cleanup-survives-termination
-promise: A resource that a process creates is released even when the process ends by a signal that no handler can catch.
+promise: A resource that a process creates is released however the process ends: a normal exit, a catchable signal, or a kill that no handler can catch.
 kind: liveness
 tla: "EventuallyReleased == \\A i \\in Runs : res[i] = \"held\" ~> res[i] = \"none\""
 needs: "a catchable Signal action and an uncatchable Kill action, modeled separately; a Sweep action with WF that stands for the next start or a prune command and acts only for a dead owner; CHECK_DEADLOCK FALSE"
 code_smells: ["the only release is in-process: finally, defer, atexit, or a signal handler", "a finally around a blocking spawnSync", "no label or on-disk record that outlives the process and names the owner"]
 see_fail: "Sweep = FALSE -> exit 13 with loopTo:-1 (assets/evals/KillSweepBroken.cfg)"
-evidence: ["run harness-20261130T005341Z F1: L3, an e2e test that fails on the base and passes on the fix; human ruling: the operator merged the fix on 2026-11-30", "fixture: assets/evals cases kill-sweep-ok, kill-sweep-broken"]
+evidence: ["run harness-20261130T005341Z F1, the catchable-signal path: L3, an e2e test that fails on the base and passes on the fix; human ruling: the operator merged the fix on 2026-11-30", "the uncatchable-kill path and the sweep: model and fixture evidence only (the run's LiveSweep cfg; assets/evals cases kill-sweep-ok, kill-sweep-broken, kill-sweep-reach)"]
 status: active
 ```

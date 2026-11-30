@@ -50,8 +50,9 @@ Run them in order. Record each candidate in `${RUN}/inventory.md` from
    state while the resource still exists, or the reverse. Name the coupled
    machine (for example a node table, its job table, and the cloud instance).
    Mark these signal-path cleanup smells in Node code:
-   - A `finally` around `spawnSync` does not run on `SIGINT`, `SIGTERM`, or
-     `SIGHUP`. The process exits before the `finally` block starts.
+   - With no JS handler for the signal, a `finally` around `spawnSync` does
+     not run on `SIGINT`, `SIGTERM`, or `SIGHUP`. The process exits before the
+     `finally` block starts. A `finally` around async code has the same leak.
    - A blocking `spawnSync` starves JS signal handlers. A handler runs only
      after the child exits.
 8. **History pass.** `CHANGELOG`, `git log --grep`, and issues for stuck,

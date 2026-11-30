@@ -181,11 +181,14 @@ not.
 - The mutation cfg (the guard removed, or two steps reordered) exits 12 or 13.
 - A rerun with one constant raised by 1 is reported.
 
-**A failing main cfg.** When the main cfg exits 12 or 13, the run has no PASS
-to gate. Add an environment-off control cfg: a copy of the main cfg with the
-environment failure turned off. Apply the four pass gates to the control cfg.
+**A failing main cfg.** The finding itself needs no gate. When the main cfg
+exits 12 or 13 and the violation needs an environment action (a crash, a
+signal, a lost reply), the run has no PASS to gate. Add an environment-off
+control cfg: a copy of the main cfg with the environment failure turned off. Apply the four pass gates to the control cfg.
 Give the witness cfg and the mutation cfg the control constants. A control
-PASS shows that the violation needs the environment failure.
+PASS shows that the violation needs the environment failure. If the control
+cfg also fails, the violation does not need that environment failure. Retell
+the control trace in step 5.
 `references/modeling.md` § 5 gives an example.
 
 ### 5. Triage (stop point H3)
@@ -228,8 +231,9 @@ Give each finding exactly one label:
   evidence.
 
 Each PLAUSIBLE-BUG finding must cite a proposed repro diff under
-`${RUN}/proposed/`. The diff is a failing test that a reviewer can apply in a
-disposable checkout.
+`${RUN}/proposed/`, or state why the run cannot write a repro test. The diff is a
+failing test that a reviewer can apply in a disposable checkout. The diff
+raises the finding to L3 only after the test runs and fails.
 
 Unattended runs stop here. They write the findings and leave every label at
 PLAUSIBLE-BUG or below.

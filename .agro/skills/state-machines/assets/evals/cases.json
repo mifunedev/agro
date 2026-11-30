@@ -14,5 +14,5 @@
   {"id": "stuck-job-reach", "dir": "evals", "args": ["-config", "StuckJobReach.cfg", "StuckJob.tla"], "expect": {"exit": 12, "status": "invariant", "name": "NeverDestroyed", "distinct": 4}},
   {"id": "kill-sweep-ok", "dir": "evals", "args": ["-config", "KillSweep.cfg", "KillSweep.tla"], "expect": {"exit": 0, "status": "ok", "distinct": 6}},
   {"id": "kill-sweep-broken", "dir": "evals", "args": ["-config", "KillSweepBroken.cfg", "KillSweep.tla"], "expect": {"exit": 13, "status": "liveness", "name": "EventuallyReleased", "distinct": 5, "loopTo": -1}},
-  {"id": "kill-sweep-reach", "dir": "evals", "args": ["-config", "KillSweepReach.cfg", "KillSweep.tla"], "expect": {"exit": 12, "status": "invariant", "name": "NeverKilledHolding", "distinct": 5}}
+  {"id": "kill-sweep-reach", "dir": "evals", "args": ["-config", "KillSweepReach.cfg", "KillSweep.tla"], "expect": {"exit": 12, "status": "invariant", "name": "NeverSwept", "distinct": 6}}
 ]
