@@ -1481,9 +1481,9 @@ describe("runRun --isolation microvm --sandbox", () => {
 
 describe("runRun startup sweep", () => {
   const id = "sweepself";
-  const format = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}\t{{.Label "agro.run.started"}}';
+  const format = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}';
 
-  function fixture(reply: AsyncLifecycleRunner, alive: (pid: number) => boolean = () => false, bootTimeMs: number | null = null) {
+  function fixture(reply: AsyncLifecycleRunner, alive: (pid: number) => boolean = () => false) {
     const dir = tempDir();
     writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1 }));
     const signals = new EventEmitter();
@@ -1496,7 +1496,7 @@ describe("runRun startup sweep", () => {
     const out = io();
     const options = {
       bin: "agro", command: ["true"], cwd: dir, image: "img:1", run, runAsync, signals,
-      runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", now: () => 0, pidAlive: alive, bootTimeMs,
+      runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", now: () => 0, pidAlive: alive,
     };
     return { options, calls, out, dir, signals };
   }
@@ -1533,13 +1533,10 @@ describe("runRun startup sweep", () => {
     ]);
   });
 
-  it("treats a run that started before the current boot as dead even when its pid is in use", async () => {
-    const f = fixture(async (_cmd, args) => {
-      if (args[0] === "ps") return { status: 0, stdout: "c-old\toldrun\t100\t1970-01-01T00:00:00.000Z\nc-new\tnewrun\t100\t1970-01-01T00:00:05.000Z\n" };
-      return { status: 0 };
-    }, () => true, 2000);
+  it("keeps a run whose pid is in use, whatever its start time", async () => {
+    const f = fixture(async (_cmd, args) => args[0] === "ps" ? { status: 0, stdout: "c-old\toldrun\t100\n" } : { status: 0 }, () => true);
     expect(await runRun(f.options, f.out.io)).toBe(0);
-    expect(f.calls.filter((c) => c[1] === "rm")).toEqual([["docker", "rm", "-f", "c-old"]]);
+    expect(f.calls.filter((c) => c[1] === "rm")).toEqual([]);
   });
 
   it("stops the sweep and runs no command on a signal during the sweep", async () => {
@@ -1631,7 +1628,7 @@ describe("runRun startup sweep of microVM run records", () => {
     const options = {
       bin: "agro", command: ["true"], cwd: dir, image: "img:1", run: (() => ({ status: 128 })) as LifecycleRunner, runAsync,
       signals: new EventEmitter(), runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host",
-      now: () => 0, pidAlive: alive, bootTimeMs: null,
+      now: () => 0, pidAlive: alive,
     };
     const record = (runId: string, extra: Record<string, unknown> = {}) => {
       const path = join(records, `${runId}.json`);
@@ -1711,6 +1708,7 @@ describe("agro run --prune", () => {
   it("parses --prune without a command and rejects it with a command or another flag", () => {
     expect(parseRunArgs(["--prune"])).toEqual({ ok: true, args: { help: false, prune: true, command: [] } });
     expect(parseRunArgs(["--", "git", "fetch", "--prune"])).toEqual({ ok: true, args: { help: false, command: ["git", "fetch", "--prune"] } });
+    expect(parseRunArgs(["--prune", "--help"])).toEqual({ ok: true, args: { help: true, command: [] } });
     expect(parseRunArgs(["--prune", "--", "true"], "agro")).toMatchObject({ ok: false, error: "agro run: --prune takes no command and no other flag" });
     expect(parseRunArgs(["--prune", "--image", "img:1"], "agro")).toMatchObject({ ok: false, error: "agro run: --prune takes no command and no other flag" });
   });
@@ -1733,7 +1731,7 @@ describe("agro run --prune", () => {
     const out = io();
     const done = runRun({
       bin: "agro", command: [], prune: true, cwd: dir, run: () => ({ status: 128 }), runAsync, signals: new EventEmitter(),
-      env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", pidAlive: () => false, bootTimeMs: null,
+      env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", pidAlive: () => false,
     }, out.io);
     return { done, calls, out };
   }
