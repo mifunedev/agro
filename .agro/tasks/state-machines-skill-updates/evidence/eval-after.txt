@@ -1,0 +1,22 @@
+# cmd: agro run -- bash .agro/skills/state-machines/scripts/eval.sh --verbose (head fad15872)
+binary: everystate 0.4.2 /tmp/.cache/agro/everystate/0.4.2/node_modules/everystate/native/linux-x64/everystate
+ok   charge-ok
+ok   charge-broken
+ok   charge-reach
+ok   conform-ok
+ok   conform-double
+ok   conform-double-broken-model
+ok   lease-leak-ok
+ok   lease-leak-broken
+ok   lease-leak-reach
+ok   lease-leak-vacuous
+ok   stuck-job-ok
+ok   stuck-job-broken
+ok   stuck-job-reach
+ok   kill-sweep-ok
+ok   kill-sweep-broken
+ok   kill-sweep-reach
+ok   cex-roundtrip
+17
+17/17 cases pass
+exit=0

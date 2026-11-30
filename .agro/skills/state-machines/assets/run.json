@@ -13,5 +13,6 @@
   "findings": [
     { "id": "F1", "label": "PLAUSIBLE-BUG", "level": "L2", "candidateRank": 1, "pattern": "<pattern id | null>" }
   ],
+  "calibration": { "confirmedFindings": [], "note": "<one line; add { id, candidateRank, sum, max, decision } per CONFIRMED-BUG finding>" },
   "retro": { "patternCandidate": null, "evalCandidate": null, "skillGap": null }
 }

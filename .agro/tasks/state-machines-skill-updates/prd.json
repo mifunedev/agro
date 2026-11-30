@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "project": "mifunedev/agro",
+  "branchName": "skill/1688-state-machines-skill-updates",
+  "description": "State-machines skill updates from the signal-safe run retro: the eight queued lessons of RETRO.md § (c), the first active pattern, and a kill-and-sweep eval fixture.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Record the H3 ruling and the network cleanup in the run record",
+      "description": "As the advisor, I want the run record to show the F1 ruling so that the new pattern has its required evidence.",
+      "acceptanceCriteria": [
+        "`external` In `/home/exedev/.local/state/agro/state-machines/harness-20261130T005341Z/findings.md`, F1 has the label CONFIRMED-BUG, evidence level L3, and the H3 ruling \"operator merged PR #1687 as `39a8caf8`\".",
+        "`external` In the same directory, `run.json` has `stops.H3 = \"ruled\"` and the F1 entry has `\"label\": \"CONFIRMED-BUG\"` and `\"level\": \"L3\"`.",
+        "`external` `run.json` records the calibration fact: the confirmed finding F1 came from the rank-1 candidate with sum 4 of 6.",
+        "`external` `run.json` holds that fact in a top-level `calibration` field.",
+        "`external` The run notes record that `docker network inspect` reports \"not found\" for `agro-run-7c89d69c699e` and `agro-run-3d1a52daf556` on `agro-sbx-dev-001`.",
+        "`external` `jq -e . run.json` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Advisor on agro-supervisor, 2026-11-30. executed: findings.md F1 label CONFIRMED-BUG, L3, H3 ruling = merge of #1687 as 39a8caf8 (grep). executed: run.json stops.H3=ruled, F1 label CONFIRMED-BUG level L3 (jq). executed: run.json top-level calibration field, F1 rank 1 sum 4 of 6 (jq). executed: findings.md Run notes record the not-found result for both old agro-run networks on agro-sbx-dev-001 (verified over ssh this session). executed: jq -e . run.json exit 0. Pre-ruling copies: findings.pre-h3.md, run.pre-h3.json.",
+      "dependsOn": [],
+      "files": [
+        "/home/exedev/.local/state/agro/state-machines/harness-20261130T005341Z/findings.md",
+        "/home/exedev/.local/state/agro/state-machines/harness-20261130T005341Z/run.json"
+      ],
+      "external": true
+    },
+    {
+      "id": "US-002",
+      "title": "Capture the eval baseline and add the two gate rules",
+      "description": "As a skill user, I want gate rules for a failing main cfg and a fixed model so that each model proves non-vacuous.",
+      "acceptanceCriteria": [
+        "Before any edit under `.agro/skills/state-machines/`, the worker runs `bash .agro/skills/state-machines/scripts/eval.sh --verbose` and saves stdout, stderr, and the exit status to `.agro/tasks/state-machines-skill-updates/evidence/eval-before.txt`.",
+        "The baseline file shows stdout `14` and exit status 0.",
+        "`SKILL.md` § 4 states this rule: when the main cfg fails, add an environment-off control cfg. Apply the four pass gates to the control cfg.",
+        "`references/modeling.md` § 5 states the same rule and gives the example control `Interruptible=FALSE` from the signal-safe run.",
+        "`SKILL.md` has an optional step \"6b. Fixed-model gate\" after step 6.",
+        "Step 6b holds a cfg table template with the columns cfg, constants, expected exit, and design choice gated.",
+        "Step 6b states that a fixed-model row that fails blocks the fix plan until the plan changes or the row changes.",
+        "`bash .agro/skills/state-machines/scripts/eval.sh` prints `14` and exits 0 after the edit.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Advisor re-verified on agro-sbx-dev-001 (agro run; no native node on the hand). executed: evidence/eval-before.txt written before any edit, stdout 14, exit=0. executed: agro run -- eval.sh printed 14, exit 0 after the edit. executed: pnpm typecheck exit 0 (agro run). reasoned from diff of 9b9cc328: SKILL.md 4 has the failing-main-cfg paragraph (environment-off control, four gates on control); modeling.md 5 has the same rule with the Interruptible=FALSE example; SKILL.md has 6b. Fixed-model gate (optional) after step 6 with the table columns cfg, Constants, Expected exit, Design choice gated; item 4 says a failing row blocks the fix plan until the plan or the row changes. STE: 0 findings on added lines (worker run). Round 1 (review): failing-main-cfg rule now applies when the violation needs an environment action, says the finding needs no gate, and says a failing control means no environment dependence (SKILL.md 4, modeling.md 5). Re-verified at fad15872: eval 17 exit 0, typecheck 0, STE 0 on added lines. Round 2 (review): control rule requires the same property and names the traces to retell; 6b residual row states the expected loopTo; 6b records the RUN path and host. eval 17, typecheck 0, STE 0 on added lines at c2925a32.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/state-machines/SKILL.md",
+        ".agro/skills/state-machines/references/modeling.md",
+        ".agro/tasks/state-machines-skill-updates/evidence/eval-before.txt"
+      ],
+      "external": false,
+      "commit": "c2925a32",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Add the kill-and-sweep eval fixture",
+      "description": "As a skill maintainer, I want a synthetic fixture for uncatchable termination so that `eval.sh` pins the sweep behaviour of the new pattern.",
+      "acceptanceCriteria": [
+        "`assets/evals/KillSweep.tla` models one resource, a catchable `Signal` action, an uncatchable `Kill` environment action, and a `Sweep` action guarded by a `Sweep` constant.",
+        "`assets/evals/KillSweep.cfg` sets `Sweep = TRUE`, and `scripts/check.sh -config KillSweep.cfg KillSweep.tla` exits 0 with `distinct > 0`.",
+        "`assets/evals/KillSweepBroken.cfg` sets `Sweep = FALSE`, and the check exits 13 with status `liveness` and `loopTo` equal to -1.",
+        "`assets/evals/KillSweepReach.cfg` holds a witness invariant, and the check exits 12.",
+        "A rerun with one constant raised by 1 passes, and the evidence file records its `distinct` count.",
+        "`assets/evals/cases.json` has three new cases, `kill-sweep-ok`, `kill-sweep-broken`, and `kill-sweep-reach`, each with the measured exit, status, and `distinct`.",
+        "`bash .agro/skills/state-machines/scripts/eval.sh` prints `17` and exits 0.",
+        "The fixture holds no product code, no secrets, and no production log content.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session after the operator closed the worker tab (operator direction: no new tabs). executed: red, 3 cases added first, agro run eval.sh exit 1 (3 FAIL, setup-error file not found). executed: KillSweep.tla has one resource per run (N=1 in cfgs), Signal (catchable, Cleanup releases), Kill (uncatchable, no release), SweepStep guarded by constant Sweep. executed: KillSweep.cfg Sweep=TRUE -> exit 0 ok distinct 6 (eval case kill-sweep-ok). executed: KillSweepBroken.cfg Sweep=FALSE -> exit 13 liveness EventuallyReleased loopTo -1 distinct 5 (eval case pins loopTo). executed: KillSweepReach.cfg (original witness, replaced in round 1). executed: bound+1 N=2 Sweep=TRUE -> ok distinct 36 (evidence/kill-sweep.txt). executed: agro run eval.sh printed 17 exit 0. reasoned: fixture is synthetic, no product code, secrets, or logs. executed: agro run pnpm typecheck exit 0. Round 1 (review): added LiveOwnerHolds to the main and broken cfgs; witness is now NeverSwept (exit 12 distinct 6; with Sweep=FALSE exit 0 distinct 5). Guard mutation (SweepStep without the dead-owner check) exits 12 LiveOwnerHolds. kill-sweep-reach pins NeverSwept distinct 6. eval 17 exit 0.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/state-machines/assets/evals/KillSweep.tla",
+        ".agro/skills/state-machines/assets/evals/KillSweep.cfg",
+        ".agro/skills/state-machines/assets/evals/KillSweepBroken.cfg",
+        ".agro/skills/state-machines/assets/evals/KillSweepReach.cfg",
+        ".agro/skills/state-machines/assets/evals/cases.json",
+        ".agro/tasks/state-machines-skill-updates/evidence/kill-sweep.txt"
+      ],
+      "external": false,
+      "commit": "fad15872",
+      "rounds": 1
+    },
+    {
+      "id": "US-004",
+      "title": "Add the pattern, the discovery smells, and the report rules",
+      "description": "As a skill user, I want the confirmed pattern and the retro rules so that the next run finds signal-path leaks.",
+      "acceptanceCriteria": [
+        "`references/patterns.md` has a new entry `cleanup-survives-termination` with `status: active`, in the entry format of § 1, and the Contents list names the entry.",
+        "The entry `evidence` names run `harness-20261130T005341Z` finding F1, L3 evidence, and the human ruling from US-001.",
+        "The entry `see_fail` names `Sweep = FALSE` with exit 13 and `loopTo:-1` and cites `assets/evals/KillSweepBroken.cfg`.",
+        "The entry holds no product code, no secrets, and no production log content.",
+        "`references/discovery.md` § 2 coupling pass lists two \"signal-path cleanup\" smells. Smell 1: a `finally` around `spawnSync` does not run on `SIGINT`, `SIGTERM`, or `SIGHUP`. Smell 2: a blocking `spawnSync` starves JS signal handlers.",
+        "`references/discovery.md` § 6 records the calibration data point: the confirmed finding came from the rank-1 candidate with sum 4 of 6.",
+        "`assets/run.json` has the same `calibration` field as the run record of US-001.",
+        "`assets/findings.md` has a \"Below-model risks\" list for each finding, and `SKILL.md` § 6 names that list in the report contents.",
+        "`SKILL.md` § 5 states that a PLAUSIBLE-BUG finding must cite a proposed repro diff under `${RUN}/proposed/`.",
+        "`bash .agro/skills/state-machines/scripts/eval.sh` prints `17` and exits 0.",
+        "`CHANGELOG.md` `## [Unreleased]` has one entry for the state-machines skill update.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session (operator direction: no worker tabs). executed: patterns.md section 9 cleanup-survives-termination, status active, YAML entry format of section 1, Contents item 9 (git diff). executed: evidence names run harness-20261130T005341Z F1, L3 e2e base and fix, human ruling of 2026-11-30 (US-001). executed: see_fail Sweep = FALSE -> exit 13 with loopTo:-1, cites assets/evals/KillSweepBroken.cfg. reasoned: entry is generic (in-process release, Signal vs Kill, Sweep); no product code, secrets, or logs. executed: discovery.md section 2 coupling pass lists both spawnSync signal-path cleanup smells. executed: discovery.md section 6 calibration table, harness-20261130T005341Z F1 rank 1 sum 4 of 6. executed: assets/run.json has top-level calibration field with the run-record shape; jq -e exit 0. executed: assets/findings.md template has a Below-model risks line; SKILL.md section 6 report contents list names below-model risks. executed: SKILL.md section 5 says each PLAUSIBLE-BUG finding must cite a proposed repro diff under RUN/proposed/. executed: agro run eval.sh printed 17 exit 0. executed: CHANGELOG Unreleased Added has one #1688 entry. executed: agro run pnpm typecheck exit 0. executed: ste-check reports 0 findings on added lines (one finding fixed before commit). Round 1 (review): pattern promise covers every exit path; evidence scopes F1 L3 to the catchable-signal path and marks the kill/sweep path model and fixture only. Smell 1 now conditioned on no JS handler. PLAUSIBLE-BUG repro rule allows a stated reason and says the diff raises to L3 only after the test fails. STE 0 on added lines. Round 2 (review): smell 1 covers a handler that calls process.exit; assets/run.json calibration starts empty; SKILL.md 6 fills calibration only for CONFIRMED-BUG. jq -e exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/state-machines/references/patterns.md",
+        ".agro/skills/state-machines/references/discovery.md",
+        ".agro/skills/state-machines/assets/findings.md",
+        ".agro/skills/state-machines/assets/run.json",
+        ".agro/skills/state-machines/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "c2925a32",
+      "rounds": 2
+    },
+    {
+      "id": "US-005",
+      "title": "Record the before and after eval evidence",
+      "description": "As a reviewer, I want the before and after eval results in one file so that the PR meets the skill write-back rule.",
+      "acceptanceCriteria": [
+        "The worker runs `bash .agro/skills/state-machines/scripts/eval.sh --verbose` on the final branch head and saves the output and exit status to `.agro/tasks/state-machines-skill-updates/evidence/eval-after.txt`.",
+        "The after file shows stdout `17` and exit status 0.",
+        "`.agro/tasks/state-machines-skill-updates/evidence/eval.md` lists the before count, the after count, and the three new case ids.",
+        "`eval.md` records a manual agent-tier before and after run on the seeded fixtures, per `SKILL.md` Write-back step 2. The record names the exact commands, the bugs detected, and the false positives.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on a line that this PR adds to a Markdown file under `.agro/skills/state-machines/`.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. Evidence files are git-ignored (.gitignore .agro/tasks/*/*), so this story has no file commit; commit = the head the after-eval ran on. executed: agro run eval.sh --verbose on head 85f7858b -> evidence/eval-after.txt, stdout 17, exit=0. executed: evidence/eval.md lists before 14, after 17, and the 3 new case ids. executed: agent-tier pass per Write-back step 2 (agro run evidence/agent-tier.sh; raw evidence/agent-tier.txt): before skill (git archive 39a8caf8) detects 3 of 3 seeded bugs, after detects 4 of 4, 0 false positives on each side, vacuous cfg rejected by distinct > 0 on both; eval.md records commands, procedure, bugs, false positives, and the limit (no seeded failing-main-cfg case). executed: ste-check finds 0 findings on lines added under .agro/skills/state-machines/ vs 39a8caf8 (5 md files scanned); eval.md ste exit 0. reasoned: Typecheck passes; no code changed since US-004, where agro run pnpm typecheck exited 0. Re-run after review round 1 at fad15872: eval-after 17 exit 0; agent-tier.txt refreshed (KillSweep witness NeverSwept).",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/state-machines-skill-updates/evidence/eval-after.txt",
+        ".agro/tasks/state-machines-skill-updates/evidence/eval.md"
+      ],
+      "external": false,
+      "commit": "fad15872"
+    }
+  ],
+  "pr": 1689,
+  "reviewed": "c2925a32"
+}

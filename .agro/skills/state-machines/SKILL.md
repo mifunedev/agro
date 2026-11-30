@@ -181,6 +181,17 @@ not.
 - The mutation cfg (the guard removed, or two steps reordered) exits 12 or 13.
 - A rerun with one constant raised by 1 is reported.
 
+**A failing main cfg.** The finding itself needs no gate. When the main cfg
+exits 12 or 13 and the violation needs an environment action (a crash, a
+signal, a lost reply), the run has no PASS to gate. Add an environment-off
+control cfg: a copy of the main cfg with the environment failure turned off. Apply the four pass gates to the control cfg.
+Give the witness cfg and the mutation cfg the control constants. A control
+PASS shows that the violation needs the environment failure. In step 5,
+retell the main cfg trace. If the control cfg fails the same property, the
+violation does not need that environment failure: retell the control trace
+too. If the control cfg fails another property, fix the model first.
+`references/modeling.md` § 5 gives an example.
+
 ### 5. Triage (stop point H3)
 
 Follow [`references/counterexamples.md`](references/counterexamples.md).
@@ -220,6 +231,11 @@ Give each finding exactly one label:
   repro test. That trace is synthetic. It never counts as independent
   evidence.
 
+Each PLAUSIBLE-BUG finding must cite a proposed repro diff under
+`${RUN}/proposed/`, or state why the run cannot write a repro test. The diff is a
+failing test that a reviewer can apply in a disposable checkout. The diff
+raises the finding to L3 only after the test runs and fails.
+
 Unattended runs stop here. They write the findings and leave every label at
 PLAUSIBLE-BUG or below.
 
@@ -233,9 +249,12 @@ Fill `assets/findings.md` in `${RUN}` with:
 - the pass gates;
 - the `conform` sources and flags;
 - the findings, grouped by label;
+- the below-model risks of each finding: the failure modes of each code path
+  that the model abstracts away;
 - a "Not covered" section.
 
-Then fill `run.json`.
+Then fill `run.json`. Add an entry to `calibration.confirmedFindings` only for
+a CONFIRMED-BUG finding.
 
 | Situation | Hand off to |
 |---|---|
@@ -243,6 +262,37 @@ Then fill `run.json`.
 | A confirmed bug needs a fix plan | `/prd` |
 | A fix exists and needs a verdict | `/audit` (implementation target) |
 | An unattended run needs an operator ruling | `/escalate` |
+
+### 6b. Fixed-model gate (optional)
+
+When a finding goes to `/prd` and the fix plan holds design choices, use this
+step. Model the fix before the fix code exists. Keep the fixed model in
+`${RUN}/spec/`. Record the `${RUN}` path and the host in the fix plan.
+
+1. Add one constant to the spec for each design choice. The old-code
+   constants must still give the violation exit.
+2. Fill this table in the fix plan. Write one mutation row for each design
+   choice:
+
+   | cfg | Constants | Expected exit | Design choice gated |
+   |---|---|---|---|
+   | `<Thing>.cfg` (old code, bug witness) | The old-code values | 12 or 13 | None: the finding still reproduces |
+   | `<Thing>Fixed.cfg` | Every fix constant on | 0, distinct > 0 | The whole fix |
+   | `<Thing>FixedBound.cfg` (bound+1) | As Fixed, one constant raised by 1 | 0, with the counts | The fix at a larger bound |
+   | `<Thing>FixedNo<Choice>.cfg` (mutation) | As Fixed, `<Choice>` off | 12 or 13 | The fix needs `<Choice>` |
+   | `<Thing>Reach.cfg` (witness) | The Fixed constants, the witness `INVARIANT` | 12 | The fixed model is not vacuous |
+   | `<Thing><Residual>.cfg` | As Fixed, `<residual failure>` on | 12, or 13 (state the expected `loopTo`) | The fix plan leaves out this residual and documents the residual |
+   | `<Thing><Residual><Remedy>.cfg` | As the residual row, `<Remedy>` on | 0 | A later fix plan delivers `<Remedy>` |
+
+3. Run each row with `scripts/check.sh`. A remedy row gates the later fix
+   plan, not the current fix plan.
+4. A row fails when the check gives an exit other than the expected exit. A
+   fixed-model row that fails blocks the fix plan until the plan changes or the
+   row changes. Never change a row only to get its expected exit. Record the
+   reason for each changed row.
+
+The fixed model verifies the design, not the code. The `/audit` step checks
+the code against the model.
 
 ## Write-back
 

@@ -131,6 +131,19 @@ liveness check under `SYMMETRY`. So every PASS needs:
 
 Report depth; do not gate on it.
 
+When the main cfg exits 12 or 13 and the violation needs an environment
+action, no PASS exists to gate. Add an environment-off control cfg: a copy of the main cfg with the environment
+failure turned off. Apply the four gates to the control cfg. Set the witness
+cfg and the mutation cfg to the control constants. The finding needs no gate.
+If the control cfg fails the same property, the violation does not need that
+environment failure. If the control cfg fails another property, fix the model.
+
+Example from the signal-safe run: the main cfg let a signal end the process
+(`Interruptible=TRUE`) and exited 12. The control cfg set
+`Interruptible=FALSE` and exited 0 with distinct 21. The witness and the
+mutation, both with `Interruptible=FALSE`, exited 12. The control at N=3
+exited 0 with distinct 36.
+
 ## 6. False-positive checklist (model too permissive)
 
 - Is every action atomic in the code? A check-then-act across two queries is

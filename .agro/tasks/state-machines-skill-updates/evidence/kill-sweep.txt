@@ -1,0 +1,42 @@
+# US-003 kill-and-sweep evidence (advisor, agro run on agro-sbx-dev-001)
+## Red: three cases added before the fixture files exist
+FAIL kill-sweep-ok: exit 151, result {"status":"setup-error","kind":"config","message":"TLC encountered the following error reading the configuration file KillSweep.cfg:\nFile not found."}
+FAIL kill-sweep-broken: exit 151, result {"status":"setup-error","kind":"config","message":"TLC encountered the following error reading the configuration file KillSweepBroken.cfg:\nFile not found."}
+FAIL kill-sweep-reach: exit 151, result {"status":"setup-error","kind":"config","message":"TLC encountered the following error reading the configuration file KillSweepReach.cfg:\nFile not found."}
+14
+eval_exit=1
+
+## Fixture checks (check.sh, last JSON line; exit from eval below)
+KillSweep.cfg (N=1, Sweep=TRUE): ok, generated 8, distinct 6, depth 4
+KillSweepBroken.cfg (N=1, Sweep=FALSE): liveness EventuallyReleased, distinct 5, depth 3, loopTo -1, trace Start -> Kill
+KillSweepReach.cfg (N=1, witness NeverKilledHolding): invariant, distinct 5, depth 3, trace Start -> Kill
+Bound+1 rerun (N=2, Sweep=TRUE, temporary cfg, not committed): ok, generated 85, distinct 36, depth 7
+
+## Green: eval.sh after the fixture
+binary: everystate 0.4.2 /tmp/.cache/agro/everystate/0.4.2/node_modules/everystate/native/linux-x64/everystate
+ok   charge-ok
+ok   charge-broken
+ok   charge-reach
+ok   conform-ok
+ok   conform-double
+ok   conform-double-broken-model
+ok   lease-leak-ok
+ok   lease-leak-broken
+ok   lease-leak-reach
+ok   lease-leak-vacuous
+ok   stuck-job-ok
+ok   stuck-job-broken
+ok   stuck-job-reach
+ok   kill-sweep-ok
+ok   kill-sweep-broken
+ok   kill-sweep-reach
+ok   cex-roundtrip
+17/17 cases pass
+17
+eval_exit=0
+typecheck=0
+
+## Review round 1 repair
+KillSweep.cfg: ok distinct 6 (unchanged). KillSweepBroken.cfg: liveness loopTo -1 distinct 5 (unchanged).
+KillSweepReach.cfg now INVARIANT NeverSwept: exit 12 distinct 6. Same witness with Sweep=FALSE: exit 0 distinct 5, so the witness needs the sweep.
+Guard mutation (SweepStep without proc[i] = "killed", temporary spec): exit 12 invariant LiveOwnerHolds distinct 6.
