@@ -102,7 +102,10 @@ Inspect the checkout diff for expected writes. Disposable containers provide no 
 The service/allowlist path makes best-effort attempts to remove recorded services, proxy, networks, and temporary proxy configuration after success or failure, including interruption during setup.
 `SIGINT`, `SIGTERM`, and `SIGHUP` trigger cleanup; `SIGKILL`, an OOM kill, or host failure can leave resources behind.
 Inspect cleanup errors. Remove only resources that belong to the approved run.
-Existing-sandbox execution forwards signals but leaves the sandbox running.
+Each cleanup call has a 30-second timeout; further signals do not shorten cleanup.
+With `--sandbox`, the CLI forwards signals to its local `docker exec` or `msb exec` client.
+The client does not pass them to the process inside the sandbox, so that process can keep running.
+The sandbox stays running.
 
 ## Failure remedies
 

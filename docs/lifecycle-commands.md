@@ -249,7 +249,8 @@ When services exist, each `agro run` does these steps:
 
 1. Create one Docker network with the name `agro-run-<id>`, where `<id>` is new for each invocation.
 2. Start a new container for each service on that network. The container name is
-   `agro-run-<id>-<service>` (`agro-run-<id>-svc.cmd` for a service named `cmd`).
+   `agro-run-<id>-<service>` (`agro-run-<id>-svc.cmd` or `agro-run-<id>-svc.proxy`
+   for a service named `cmd` or `proxy`, respectively).
    The network alias is the service name, so the command reaches the service at
    the host name `postgres` in the example.
 3. Execute the `ready` command of each service with the readiness limits below.
@@ -270,8 +271,12 @@ configuration, and disposable microVM on `SIGINT`, `SIGTERM`, or `SIGHUP`,
 including during setup. It forwards the first signal to the active child
 unless the terminal already delivered `SIGINT`. A second signal or a 10-second grace period forces
 the command to stop. After cleanup, the CLI exits with the code for the first
-signal: 130, 143, or 129, respectively. Cleanup errors go to stderr. With
-`--sandbox`, the CLI forwards signals but leaves the existing sandbox running.
+signal: 130, 143, or 129, respectively. Cleanup errors go to stderr. Each cleanup
+call has a 30-second timeout; further signals do not shorten cleanup.
+
+With `--sandbox`, the CLI forwards signals to its local `docker exec` or
+`msb exec` client. The client does not pass them to the process inside the
+sandbox, so that process can keep running. The sandbox stays running.
 
 All containers and networks created by a run carry `agro.run.id`, `agro.run.pid`,
 `agro.run.host`, and `agro.run.started` (ISO 8601). `SIGKILL`, an OOM kill, or
