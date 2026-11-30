@@ -9,7 +9,6 @@ import {
   spawnRunner,
   type AsyncLifecycleRunner,
   type LifecycleRunner,
-  type SpawnedChild,
 } from "./runner.js";
 import type {
   ExecRequest,
@@ -34,7 +33,6 @@ export interface EphemeralTargetOptions {
   image: string;
   run?: LifecycleRunner;
   runAsync?: AsyncLifecycleRunner;
-  onSpawn?: (child: SpawnedChild) => void;
   hostIds?: () => HostIds;
   gitCommonDir?: (root: string) => string | undefined;
   tempRoot?: string;
@@ -53,7 +51,6 @@ export class EphemeralExecutionTarget implements ExecutionTarget {
   private readonly image: string;
   private readonly run: LifecycleRunner;
   private readonly runAsync: AsyncLifecycleRunner;
-  private readonly onSpawn: ((child: SpawnedChild) => void) | undefined;
   private readonly hostIds: () => HostIds;
   private readonly gitCommonDir: (root: string) => string | undefined;
   private readonly tempRoot: string;
@@ -67,7 +64,6 @@ export class EphemeralExecutionTarget implements ExecutionTarget {
     this.image = opts.image;
     this.run = opts.run ?? spawnRunner;
     this.runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
-    this.onSpawn = opts.onSpawn;
     this.hostIds = opts.hostIds ?? defaultHostIds;
     this.gitCommonDir = opts.gitCommonDir ?? ((root) => gitCommonDirVia(this.run, root));
     this.tempRoot = opts.tempRoot ?? tmpdir();
@@ -100,7 +96,6 @@ export class EphemeralExecutionTarget implements ExecutionTarget {
       const r = await this.runAsync("docker", this.runArgv(request, ids, identityDir), {
         stdio: inherit ? "inherit" : "capture",
         ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
-        ...(this.onSpawn !== undefined ? { onSpawn: this.onSpawn } : {}),
       });
       assertSpawned(r, `docker run ${this.image}`);
       return {

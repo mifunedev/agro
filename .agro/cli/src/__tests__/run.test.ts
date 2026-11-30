@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { AGRO_COMMANDS } from "../command-table.js";
 import { runRun } from "../commands/run.js";
 import { agroConfigPath } from "../lib/agro-config.js";
 import { EGRESS_PROXY_IMAGE, EGRESS_SQUID_CONF } from "../lib/egress-policy.js";
-import { HostOnlyError, MicrovmExecutionTarget } from "../lib/execution/index.js";
+import { EphemeralExecutionTarget, HostOnlyError, MicrovmExecutionTarget } from "../lib/execution/index.js";
 import type { AsyncLifecycleRunner, LifecycleRunner, RunResult } from "../lib/execution/runner.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 
@@ -1152,6 +1152,11 @@ describe("runRun signal cleanup", () => {
     const removals = () => calls.filter((a) => a[0] === "rm" || a[1] === "rm");
     return { options, signals, calls, removals, dir };
   }
+
+  it("keeps onSpawn out of the execution target constructor options", () => {
+    expectTypeOf<Extract<"onSpawn", keyof ConstructorParameters<typeof EphemeralExecutionTarget>[0]>>().toBeNever();
+    expectTypeOf<Extract<"onSpawn", keyof ConstructorParameters<typeof MicrovmExecutionTarget>[0]>>().toBeNever();
+  });
 
   it.each([
     ["SIGTERM", false, true, 143], ["SIGINT", false, true, 130], ["SIGINT", true, false, 130], ["SIGHUP", false, true, 129],

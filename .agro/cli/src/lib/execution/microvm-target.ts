@@ -8,7 +8,6 @@ import {
   spawnRunner,
   type AsyncLifecycleRunner,
   type LifecycleRunner,
-  type SpawnedChild,
 } from "./runner.js";
 import type {
   ExecRequest,
@@ -49,7 +48,6 @@ export interface MicrovmTargetOptions {
   name: string;
   run?: LifecycleRunner;
   runAsync?: AsyncLifecycleRunner;
-  onSpawn?: (child: SpawnedChild) => void;
   destroyTimeoutMs?: number;
   access?: (path: string, mode: number) => void;
   env?: Record<string, string>;
@@ -65,7 +63,6 @@ export class MicrovmExecutionTarget implements ExecutionTarget {
   private readonly name: string;
   private readonly run: LifecycleRunner;
   private readonly runAsync: AsyncLifecycleRunner;
-  private readonly onSpawn: ((child: SpawnedChild) => void) | undefined;
   private readonly destroyTimeoutMs: number | undefined;
   private readonly access: (path: string, mode: number) => void;
   private readonly env: Record<string, string>;
@@ -77,7 +74,6 @@ export class MicrovmExecutionTarget implements ExecutionTarget {
     this.name = opts.name;
     this.run = opts.run ?? spawnRunner;
     this.runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
-    this.onSpawn = opts.onSpawn;
     this.destroyTimeoutMs = opts.destroyTimeoutMs;
     this.access = opts.access ?? accessSync;
     this.env = opts.env ?? {};
@@ -107,7 +103,6 @@ export class MicrovmExecutionTarget implements ExecutionTarget {
     const r = await this.runAsync("msb", this.runArgv(request), {
       stdio: inherit ? "inherit" : "capture",
       ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
-      ...(this.onSpawn !== undefined ? { onSpawn: this.onSpawn } : {}),
     });
     assertSpawned(r, `msb run ${this.image}`);
     return {
