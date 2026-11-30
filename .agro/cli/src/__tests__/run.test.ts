@@ -318,14 +318,18 @@ describe("runRun", () => {
     });
   });
 
-  it("reports a docker spawn failure as exit 1", async () => {
+  it.each([false, true])("reports only the spawn error when Docker is missing (services: %s)", async (services) => {
     const dir = tempDir();
-    const run: LifecycleRunner = (cmd) =>
-      cmd === "git" ? { status: 128 } : { status: null, error: { code: "ENOENT", message: "spawn docker ENOENT" } };
+    if (services) writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1, run: { services: { cache: { image: "redis:7" } } } }));
+    const docker = vi.fn(() => ({ status: null, error: { code: "ENOENT", message: "spawn docker ENOENT" } }));
+    const run: LifecycleRunner = (cmd, args) => cmd === "git" ? { status: 128 } : docker();
     const out = io();
-    const code = await runRun({ bin: "agro", command: ["true"], cwd: dir, env: HOST_ENV, run }, out.io);
+    const code = await runRun({ bin: "agro", command: ["true"], image: "img:1", runId: () => "missing", cwd: dir, env: HOST_ENV, run }, out.io);
     expect(code).toBe(1);
-    expect(out.stderr.join("")).toMatch(/^agro run: failed to run docker run /);
+    expect(out.stderr).toEqual([services
+      ? "agro run: could not create network agro-run-missing: spawn docker ENOENT\n"
+      : "agro run: failed to run docker run img:1 (spawn docker ENOENT)\n"]);
+    expect(docker).toHaveBeenCalledTimes(1);
   });
 
   describe("services", () => {
@@ -1236,6 +1240,20 @@ describe("runRun signal cleanup", () => {
     expect(f.removals()).toEqual(cleanup);
   });
 
+  it("sweeps labeled containers and networks after a plain run", async () => {
+    const filter = `label=agro.run.id=${id}`;
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "leftover-container\n" };
+      if (args[0] === "network" && args[1] === "ls") return { status: 0, stdout: "leftover-network\n" };
+      return { status: 0 };
+    }, {});
+    expect(await runRun(f.options, io().io)).toBe(0);
+    expect(f.calls.slice(1)).toEqual([
+      ["ps", "-aq", "--filter", filter], ["rm", "-f", "leftover-container"],
+      ["network", "ls", "-q", "--filter", filter], ["network", "rm", "leftover-network"],
+    ]);
+  });
+
   it.each([false, true])("aborts setup before the next service (label fallback: %s)", async (fallback) => {
     const orphan = "unrecorded-container-id";
     const f = fixture(async (_cmd, args) => {
@@ -1271,9 +1289,19 @@ describe("runRun signal cleanup", () => {
     const f = fixture(undefined, { cmd: { image: "redis:7" } });
     expect(await runRun(f.options, io().io)).toBe(0);
     const [svc, cmd] = f.calls.filter((a) => a[0] === "run");
-    expect(svc[svc.indexOf("--name") + 1]).not.toBe(command);
+    expect(svc[svc.indexOf("--name") + 1]).toBe(`${net}-svc.cmd`);
     expect(svc[svc.indexOf("--network-alias") + 1]).toBe("cmd");
     expect(cmd[cmd.indexOf("--name") + 1]).toBe(command);
+  });
+
+  it("keeps the proxy service alias without taking the allowlist proxy's container name", async () => {
+    const f = fixture();
+    writeFileSync(agroConfigPath(f.dir), JSON.stringify({ version: 1, access: { egress: "allowlist" }, run: { services: { proxy: { image: "redis:7" } } } }));
+    expect(await runRun(f.options, io().io)).toBe(0);
+    const [proxy, svc] = f.calls.filter((a) => a[0] === "run" && a[1] === "-d");
+    expect(proxy[proxy.indexOf("--name") + 1]).toBe(`${net}-proxy`);
+    expect(svc[svc.indexOf("--name") + 1]).toBe(`${net}-svc.proxy`);
+    expect(svc[svc.indexOf("--network-alias") + 1]).toBe("proxy");
   });
 
   it("runs and destroys a microVM even when the run record cannot be written", async () => {

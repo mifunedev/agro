@@ -107,6 +107,7 @@ interface RunContext {
     name: string;
     labels: Record<string, string>;
     commandAttempted: boolean;
+    createSpawned: boolean;
     commandRemoval?: Promise<void>;
     net?: RunNetwork;
   };
@@ -248,7 +249,7 @@ async function startProxy(ctx: RunContext, net: RunNetwork, proxy: EgressProxy, 
 }
 
 function serviceContainer(net: RunNetwork, name: string): string {
-  return `${net.network}-${name === "cmd" ? "svc.cmd" : name}`;
+  return `${net.network}-${name === "cmd" || name === "proxy" ? `svc.${name}` : name}`;
 }
 
 async function startServices(ctx: RunContext, settings: RunSettings, net: RunNetwork): Promise<void> {
@@ -359,16 +360,18 @@ function teardown(ctx: RunContext): Promise<void> {
   return ctx.teardown ??= (async () => {
     const docker = ctx.docker;
     if (docker) {
-      if (docker.commandAttempted && ctx.firstSignal) await removeCommand(ctx, docker);
       const net = docker.net;
       const proxy = net?.egress;
-      const filter = `label=agro.run.id=${docker.labels["agro.run.id"]}`;
-      if (proxy?.started) await removeDocker(ctx, proxy.container);
-      for (const container of net?.containers ?? []) await removeDocker(ctx, container);
-      await removeLabeled(ctx, filter);
-      if (proxy?.networkCreated) await removeDocker(ctx, proxy.network, true);
-      if (net?.networkCreated) await removeDocker(ctx, net.network, true);
-      if (net) await removeLabeled(ctx, filter, true);
+      if (docker.createSpawned) {
+        const filter = `label=agro.run.id=${docker.labels["agro.run.id"]}`;
+        if (docker.commandAttempted && ctx.firstSignal) await removeCommand(ctx, docker);
+        if (proxy?.started) await removeDocker(ctx, proxy.container);
+        for (const container of net?.containers ?? []) await removeDocker(ctx, container);
+        await removeLabeled(ctx, filter);
+        if (proxy?.networkCreated) await removeDocker(ctx, proxy.network, true);
+        if (net?.networkCreated) await removeDocker(ctx, net.network, true);
+        await removeLabeled(ctx, filter, true);
+      }
       if (proxy?.configDir !== undefined) {
         try {
           rmSync(proxy.configDir, { recursive: true, force: true });
@@ -511,7 +514,12 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
     tracked: async (cmd, args, options) => {
       ctx.abort.signal.throwIfAborted();
       try {
-        return await runAsync(cmd, args, { ...options, onSpawn: (child) => { ctx.child = child; } });
+        const result = await runAsync(cmd, args, { ...options, onSpawn: (child) => { ctx.child = child; } });
+        if (ctx.docker && cmd === "docker" && result.error === undefined &&
+            (args[0] === "run" || (args[0] === "network" && args[1] === "create"))) {
+          ctx.docker.createSpawned = true;
+        }
+        return result;
       } finally {
         delete ctx.child;
       }
@@ -538,8 +546,7 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
       "agro.run.host": opts.hostname ?? hostname(),
       "agro.run.started": new Date((opts.now ?? Date.now)()).toISOString(),
     };
-    const docker = { name, labels, commandAttempted: false } satisfies NonNullable<RunContext["docker"]>;
-    ctx.docker = docker;
+    ctx.docker = { name, labels, commandAttempted: false, createSpawned: false };
     let net: RunNetwork | undefined;
     if (Object.keys(settings.services ?? {}).length > 0 || allowlist) {
       net = { network, networkCreated: false, containers: [] };
