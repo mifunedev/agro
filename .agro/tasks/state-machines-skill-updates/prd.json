@@ -44,7 +44,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Advisor re-verified on agro-sbx-dev-001 (agro run; no native node on the hand). executed: evidence/eval-before.txt written before any edit, stdout 14, exit=0. executed: agro run -- eval.sh printed 14, exit 0 after the edit. executed: pnpm typecheck exit 0 (agro run). reasoned from diff of 9b9cc328: SKILL.md 4 has the failing-main-cfg paragraph (environment-off control, four gates on control); modeling.md 5 has the same rule with the Interruptible=FALSE example; SKILL.md has 6b. Fixed-model gate (optional) after step 6 with the table columns cfg, Constants, Expected exit, Design choice gated; item 4 says a failing row blocks the fix plan until the plan or the row changes. STE: 0 findings on added lines (worker run). Round 1 (review): failing-main-cfg rule now applies when the violation needs an environment action, says the finding needs no gate, and says a failing control means no environment dependence (SKILL.md 4, modeling.md 5). Re-verified at fad15872: eval 17 exit 0, typecheck 0, STE 0 on added lines.",
+      "notes": "Advisor re-verified on agro-sbx-dev-001 (agro run; no native node on the hand). executed: evidence/eval-before.txt written before any edit, stdout 14, exit=0. executed: agro run -- eval.sh printed 14, exit 0 after the edit. executed: pnpm typecheck exit 0 (agro run). reasoned from diff of 9b9cc328: SKILL.md 4 has the failing-main-cfg paragraph (environment-off control, four gates on control); modeling.md 5 has the same rule with the Interruptible=FALSE example; SKILL.md has 6b. Fixed-model gate (optional) after step 6 with the table columns cfg, Constants, Expected exit, Design choice gated; item 4 says a failing row blocks the fix plan until the plan or the row changes. STE: 0 findings on added lines (worker run). Round 1 (review): failing-main-cfg rule now applies when the violation needs an environment action, says the finding needs no gate, and says a failing control means no environment dependence (SKILL.md 4, modeling.md 5). Re-verified at fad15872: eval 17 exit 0, typecheck 0, STE 0 on added lines. Round 2 (review): control rule requires the same property and names the traces to retell; 6b residual row states the expected loopTo; 6b records the RUN path and host. eval 17, typecheck 0, STE 0 on added lines at c2925a32.",
       "dependsOn": [],
       "files": [
         ".agro/skills/state-machines/SKILL.md",
@@ -52,8 +52,8 @@
         ".agro/tasks/state-machines-skill-updates/evidence/eval-before.txt"
       ],
       "external": false,
-      "commit": "fad15872",
-      "rounds": 1
+      "commit": "c2925a32",
+      "rounds": 2
     },
     {
       "id": "US-003",
@@ -72,7 +72,7 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Advisor-implemented in the active session after the operator closed the worker tab (operator direction: no new tabs). executed: red, 3 cases added first, agro run eval.sh exit 1 (3 FAIL, setup-error file not found). executed: KillSweep.tla has one resource per run (N=1 in cfgs), Signal (catchable, Cleanup releases), Kill (uncatchable, no release), SweepStep guarded by constant Sweep. executed: KillSweep.cfg Sweep=TRUE -> exit 0 ok distinct 6 (eval case kill-sweep-ok). executed: KillSweepBroken.cfg Sweep=FALSE -> exit 13 liveness EventuallyReleased loopTo -1 distinct 5 (eval case pins loopTo). executed: KillSweepReach.cfg INVARIANT NeverKilledHolding -> exit 12 distinct 5. executed: bound+1 N=2 Sweep=TRUE -> ok distinct 36 (evidence/kill-sweep.txt). executed: agro run eval.sh printed 17 exit 0. reasoned: fixture is synthetic, no product code, secrets, or logs. executed: agro run pnpm typecheck exit 0. Round 1 (review): added LiveOwnerHolds to the main and broken cfgs; witness is now NeverSwept (exit 12 distinct 6; with Sweep=FALSE exit 0 distinct 5). Guard mutation (SweepStep without the dead-owner check) exits 12 LiveOwnerHolds. kill-sweep-reach pins NeverSwept distinct 6. eval 17 exit 0.",
+      "notes": "Advisor-implemented in the active session after the operator closed the worker tab (operator direction: no new tabs). executed: red, 3 cases added first, agro run eval.sh exit 1 (3 FAIL, setup-error file not found). executed: KillSweep.tla has one resource per run (N=1 in cfgs), Signal (catchable, Cleanup releases), Kill (uncatchable, no release), SweepStep guarded by constant Sweep. executed: KillSweep.cfg Sweep=TRUE -> exit 0 ok distinct 6 (eval case kill-sweep-ok). executed: KillSweepBroken.cfg Sweep=FALSE -> exit 13 liveness EventuallyReleased loopTo -1 distinct 5 (eval case pins loopTo). executed: KillSweepReach.cfg (original witness, replaced in round 1). executed: bound+1 N=2 Sweep=TRUE -> ok distinct 36 (evidence/kill-sweep.txt). executed: agro run eval.sh printed 17 exit 0. reasoned: fixture is synthetic, no product code, secrets, or logs. executed: agro run pnpm typecheck exit 0. Round 1 (review): added LiveOwnerHolds to the main and broken cfgs; witness is now NeverSwept (exit 12 distinct 6; with Sweep=FALSE exit 0 distinct 5). Guard mutation (SweepStep without the dead-owner check) exits 12 LiveOwnerHolds. kill-sweep-reach pins NeverSwept distinct 6. eval 17 exit 0.",
       "dependsOn": [
         "US-002"
       ],
@@ -108,7 +108,7 @@
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Advisor-implemented in the active session (operator direction: no worker tabs). executed: patterns.md section 9 cleanup-survives-termination, status active, YAML entry format of section 1, Contents item 9 (git diff). executed: evidence names run harness-20261130T005341Z F1, L3 e2e base and fix, human ruling of 2026-11-30 (US-001). executed: see_fail Sweep = FALSE -> exit 13 with loopTo:-1, cites assets/evals/KillSweepBroken.cfg. reasoned: entry is generic (in-process release, Signal vs Kill, Sweep); no product code, secrets, or logs. executed: discovery.md section 2 coupling pass lists both spawnSync signal-path cleanup smells. executed: discovery.md section 6 calibration table, harness-20261130T005341Z F1 rank 1 sum 4 of 6. executed: assets/run.json has top-level calibration field with the run-record shape; jq -e exit 0. executed: assets/findings.md template has a Below-model risks line; SKILL.md section 6 report contents list names below-model risks. executed: SKILL.md section 5 says each PLAUSIBLE-BUG finding must cite a proposed repro diff under RUN/proposed/. executed: agro run eval.sh printed 17 exit 0. executed: CHANGELOG Unreleased Added has one #1688 entry. executed: agro run pnpm typecheck exit 0. executed: ste-check reports 0 findings on added lines (one finding fixed before commit). Round 1 (review): pattern promise covers every exit path; evidence scopes F1 L3 to the catchable-signal path and marks the kill/sweep path model and fixture only. Smell 1 now conditioned on no JS handler. PLAUSIBLE-BUG repro rule allows a stated reason and says the diff raises to L3 only after the test fails. STE 0 on added lines.",
+      "notes": "Advisor-implemented in the active session (operator direction: no worker tabs). executed: patterns.md section 9 cleanup-survives-termination, status active, YAML entry format of section 1, Contents item 9 (git diff). executed: evidence names run harness-20261130T005341Z F1, L3 e2e base and fix, human ruling of 2026-11-30 (US-001). executed: see_fail Sweep = FALSE -> exit 13 with loopTo:-1, cites assets/evals/KillSweepBroken.cfg. reasoned: entry is generic (in-process release, Signal vs Kill, Sweep); no product code, secrets, or logs. executed: discovery.md section 2 coupling pass lists both spawnSync signal-path cleanup smells. executed: discovery.md section 6 calibration table, harness-20261130T005341Z F1 rank 1 sum 4 of 6. executed: assets/run.json has top-level calibration field with the run-record shape; jq -e exit 0. executed: assets/findings.md template has a Below-model risks line; SKILL.md section 6 report contents list names below-model risks. executed: SKILL.md section 5 says each PLAUSIBLE-BUG finding must cite a proposed repro diff under RUN/proposed/. executed: agro run eval.sh printed 17 exit 0. executed: CHANGELOG Unreleased Added has one #1688 entry. executed: agro run pnpm typecheck exit 0. executed: ste-check reports 0 findings on added lines (one finding fixed before commit). Round 1 (review): pattern promise covers every exit path; evidence scopes F1 L3 to the catchable-signal path and marks the kill/sweep path model and fixture only. Smell 1 now conditioned on no JS handler. PLAUSIBLE-BUG repro rule allows a stated reason and says the diff raises to L3 only after the test fails. STE 0 on added lines. Round 2 (review): smell 1 covers a handler that calls process.exit; assets/run.json calibration starts empty; SKILL.md 6 fills calibration only for CONFIRMED-BUG. jq -e exit 0.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -123,8 +123,8 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": "fad15872",
-      "rounds": 1
+      "commit": "c2925a32",
+      "rounds": 2
     },
     {
       "id": "US-005",
@@ -152,5 +152,6 @@
       "commit": "fad15872"
     }
   ],
-  "pr": 1689
+  "pr": 1689,
+  "reviewed": "c2925a32"
 }

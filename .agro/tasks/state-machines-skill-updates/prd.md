@@ -171,3 +171,16 @@ None. The operator ruled on three questions on 2026-11-30:
 - [ ] The `agro-supervisor` main checkout at `/home/exedev/.agro/workspaces/harness` has no change from this task.
 
 ## Lessons
+
+- **Claim:** the first `cleanup-survives-termination` entry claimed L3 evidence for the uncatchable-kill path. **Evidence:** review round 1; F1 proved only the catchable-signal path. **Outcome:** fixed in this PR. The evidence line scopes F1 to the catchable path and marks the kill and sweep path as model and fixture evidence only.
+- **Claim:** the first `KillSweep` fixture did not pin the sweep's dead-owner guard, and its witness did not need the sweep. **Evidence:** review round 1. **Outcome:** fixed in this PR. `LiveOwnerHolds` catches the guard mutation (exit 12), and the witness `NeverSwept` exits 0 with `Sweep = FALSE`.
+- **Claim:** the failing-main-cfg rule needed bounds: an environment action, the same property in the control, and the trace to retell. **Evidence:** review rounds 1 and 2. **Outcome:** fixed in this PR (`SKILL.md` § 4, `references/modeling.md` § 5).
+- **Claim:** the PLAUSIBLE-BUG repro rule conflicted with the L2 definition. **Evidence:** review round 1. **Outcome:** fixed in this PR. The rule allows a stated reason, and the diff raises a finding to L3 only after the test fails.
+- **Claim:** smell 1 needed a condition on the signal handler. **Evidence:** review rounds 1 and 2. **Outcome:** fixed in this PR.
+- **Claim:** the step 6b residual row rejected a residual cycle, and the fixed model lived only on one host. **Evidence:** review round 2. **Outcome:** fixed in this PR. The row states the expected `loopTo`, and the fix plan records the `${RUN}` path and host.
+- **Claim:** the `calibration` template held placeholder numbers that read as data. **Evidence:** review round 2. **Outcome:** fixed in this PR. The template starts with an empty list, and `SKILL.md` § 6 fills the list only for a CONFIRMED-BUG finding.
+- **Claim:** the PR showed no before and after eval evidence, because task evidence is git-ignored. **Evidence:** review round 2. **Outcome:** fixed in this PR. The PR body Verification section holds the results.
+- **Claim:** the pattern stays `active` with half of its promise at model tier. **Evidence:** review round 2. **Outcome:** dropped. The operator ruled the pattern `active` on the F1 ruling, and the evidence line states the scope. PR2 (`run-sigkill-sweep`) can add L3 evidence for the kill path.
+- **Claim:** no eval case pins the guard mutation. **Evidence:** review round 2. **Outcome:** dropped. The plan pins the eval count at 17. `evidence/kill-sweep.txt` records the mutation, and `LiveOwnerHolds` sits in the pinned main cfg.
+- **Claim:** `prd.md` keeps `Status: DRAFT` and lacks the "Typecheck passes" criteria of `prd.json`. **Evidence:** review rounds 1 and 2. **Outcome:** dropped. `prd.json` holds completion state, and the tracker conversion rule adds the typecheck criterion only there.
+- **Claim:** a Claude Code worker on the brain stopped on an interactive prompt, and the operator moved the work into the advisor session. **Evidence:** US-003 to US-005 ran in the advisor session. **Outcome:** dropped. This is process friction, and the retro records it.
