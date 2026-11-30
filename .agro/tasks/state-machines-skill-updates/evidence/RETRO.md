@@ -5,17 +5,17 @@ Run: `/home/exedev/.agro/runs/state-machines-followup/`. Source run: `harness-20
 ## Outcome
 
 - Stories: US-001 to US-005 accepted. US-002 and US-004 took 2 repair rounds; US-003 took 1.
-- Review: 2 rounds (the maximum). Round 1 gave 2 important findings and 4 nits; round 2 gave 1 important finding and 9 nits. Every finding is fixed in the PR or dropped with a reason in the `prd.md` Lessons.
+- Review: 2 rounds (the maximum). Round 1 gave 2 important findings and 4 nits; round 2 gave 1 important finding and 9 nits. The PR fixes each finding, or the `prd.md` Lessons drop it with a reason.
 - Eval: `eval.sh` printed `14` before and `17` after, exit 0 both times.
 - CI: green on every pushed head. The PR stays unmerged.
 
 ## (a) What went well
 
 - All eight retro lessons from `harness-20261130T005341Z` landed in one skill PR. Each lesson maps to a story criterion.
-- The tool-tier gate held: `eval.sh` printed `14` (exit 0) before the change and `17` (exit 0) after it.
+- The `eval.sh` regression gate held: it printed `14` (exit 0) before the change and `17` (exit 0) after it.
 - The red-first step on the fixture caught nothing unexpected. The three new cases failed with `setup-error` before the fixture existed.
 - The F1 ruling went into the run record before any worker story, so the `active` pattern had its evidence from the start.
-- Review round 1 found two real gaps that every check missed: the pattern claimed more than F1 proved, and the fixture did not pin the dead-owner guard. Both have a pinned check now (guard mutation exits 12 `LiveOwnerHolds`, witness needs `Sweep`).
+- Review round 1 found two real gaps that every check missed. The pattern claimed more than F1 proved, and the fixture did not pin the dead-owner guard. Both have a pinned check now (guard mutation exits 12 `LiveOwnerHolds`, witness needs `Sweep`).
 
 ## (b) What to improve
 
