@@ -256,21 +256,26 @@ When services exist, each `agro run` does these steps:
 3. Execute the `ready` command of each service with the readiness limits below.
    If all attempts fail, `agro run` exits 1 and names the service.
 4. Run the command on the same network with the variables from `run.env`.
-5. Remove the run's containers and network when the command exits or setup fails.
+5. Attempt to remove the run's containers and network when the command exits or
+   setup fails. Cleanup errors go to stderr.
 
 For services and proxy, readiness defaults to 60 attempts with 1 second between failed attempts.
 Probe execution time adds to the wait. Each probe has a 10-second timeout;
 the attempt limit is not a hard 60-second wall-clock limit. Before execution,
 set and record a deadline within the operator-approved scope and use a monitor
-with a completion notice.
+with a completion notice. At the deadline, the agent stops the run and inspects
+cleanup errors and owned resources.
 
 ### Interrupting a run
 
 `agro run` attempts to clean up its containers, networks, temporary proxy
 configuration, and disposable microVM on `SIGINT`, `SIGTERM`, or `SIGHUP`,
-including during setup. It forwards the first signal to the active child
-unless the terminal already delivered `SIGINT`. A second signal or a 10-second grace period forces
-the command to stop. After cleanup, the CLI exits with the code for the first
+including during setup. It forwards the first signal to the active child. One
+exception applies: while stdin is a TTY, the CLI does not forward `SIGINT`,
+because the terminal sends Ctrl-C to the child too. A `SIGINT` sent with `kill`
+while stdin is a TTY therefore reaches only the CLI, and the grace period
+applies. A second signal or a 10-second grace period forces the command to
+stop. After cleanup, the CLI exits with the code for the first
 signal: 130, 143, or 129, respectively. Cleanup errors go to stderr. Each cleanup
 call has a 30-second timeout; further signals do not shorten cleanup.
 
@@ -280,9 +285,24 @@ sandbox, so that process can keep running. The sandbox stays running.
 
 All containers and networks created by a run carry `agro.run.id`, `agro.run.pid`,
 `agro.run.host`, and `agro.run.started` (ISO 8601). `SIGKILL`, an OOM kill, or
-host failure can leave resources behind; there is no automatic sweep. Verify
-that the recorded PID is no longer running on the recorded host before removing
-anything. Set `run_id` and `run_host` to the exact label values, inspect the
+host failure can leave resources behind.
+
+Before each command, `agro run` removes the resources of dead runs on this host.
+A run is dead when `agro.run.host` (or the `host` of a microVM run record) equals
+this host and no process has the recorded PID. The sweep removes the labeled
+containers, then the labeled networks, then the microVM of each run record. The
+sweep skips a live PID, another host, and a resource with a missing or malformed
+label or record, and prints a warning for each skipped label or record. Sweep
+errors go to stderr and do not change the exit code of the command.
+
+`agro run --prune` runs only the sweep and starts no command. The prune prints
+one line for each removed resource. The prune exits 1 when a removal fails, and
+0 otherwise.
+
+To remove the resources of a run on another host, run `agro run --prune` on the
+recorded host. To remove the resources of a single run by hand, first look on
+the recorded host for a process with the recorded PID. If no such process runs,
+set the variables `run_id` and `run_host` to the exact label values, inspect the
 matches, then remove containers before networks:
 
 ```bash
@@ -321,7 +341,8 @@ The command gets these environment variables in addition to `run.env`:
 A client that ignores the proxy variables cannot reach the internet.
 
 Cleanup removes the proxy and service containers before the networks, then
-removes the temporary proxy configuration.
+removes the temporary proxy configuration. Inspect cleanup errors. Remove only
+resources that belong to the approved run.
 
 `agro.json` is a tracked file. Do not put secrets in `run.services` or `run.env`.
 
@@ -370,8 +391,8 @@ invocation. Before starting the VM, `agro run` writes a record to
 `${AGRO_HOME:-~/.agro}/runs/<id>.json` with the run ID, PID, host, kind, VM name,
 and start time. The CLI removes the VM with `msb rm --force` on exit and deletes
 the record only after removal succeeds. If the run was killed and the record
-remains, verify that its PID is no longer running on the recorded host, then run
-`msb rm --force <recorded-name>` there and delete the record after success.
+remains, the next `agro run` or `agro run --prune` on the recorded host removes
+the VM and the record. A missing `msb` keeps every record.
 
 When a command finishes without interruption, `agro run` appends one JSON line to
 `${AGRO_HOME:-~/.agro}/runs/microvm.jsonl`. Each line has these fields:

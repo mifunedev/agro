@@ -101,6 +101,8 @@ Inspect the checkout diff for expected writes. Disposable containers provide no 
 `agro run` removes temporary identity files after execution and makes a best-effort attempt to remove its command container.
 The service/allowlist path makes best-effort attempts to remove recorded services, proxy, networks, and temporary proxy configuration after success or failure, including interruption during setup.
 `SIGINT`, `SIGTERM`, and `SIGHUP` trigger cleanup; `SIGKILL`, an OOM kill, or host failure can leave resources behind.
+The next `agro run` on the same host removes the labeled resources and microVM run records of dead runs.
+`agro run --prune` runs only that sweep and exits 1 when a removal fails.
 Inspect cleanup errors. Remove only resources that belong to the approved run.
 Each cleanup call has a 30-second timeout; further signals do not shorten cleanup.
 With `--sandbox`, the CLI forwards signals to its local `docker exec` or `msb exec` client.
