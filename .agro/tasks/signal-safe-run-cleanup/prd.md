@@ -214,3 +214,21 @@ The total is about 600 changed lines in one story, owned by one worker, because 
 4. § 6.4: the checks match the baseline.
 5. The docs and the changelog are updated as § 2 lists. The docs name the residual SIGKILL case and its manual remedy.
 6. No change outside the files that § 2 lists, apart from the task folder `.agro/tasks/<slug>/` on the task branch.
+
+## Lessons
+
+- **Claim:** a docs edit to `docs/lifecycle-commands.md` or a sandbox reference invalidates `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json`. **Evidence:** rounds 3 and 4 each needed a 17-case fresh decision-only replay. **Outcome:** fixed in this PR (replay refreshed twice, `replay17-*`).
+- **Claim:** escalation waited for removal before it SIGKILLed the child (review R1-1). **Evidence:** a test holds the removal pending and sees SIGKILL first. **Outcome:** fixed in this PR.
+- **Claim:** a failed microVM run-record write aborted the run (R1-2). **Evidence:** test with an injected write failure. **Outcome:** fixed in this PR.
+- **Claim:** the docs said `--sandbox` forwards signals into the sandbox (R1-3). **Evidence:** `docker exec` and `msb exec` clients do not pass signals on. **Outcome:** fixed in this PR (docs).
+- **Claim:** the label sweep printed cleanup errors when Docker was missing, and cost two calls on every plain run (R1-4, R2-5). **Evidence:** tests for the missing-Docker case and the plain run. **Outcome:** fixed in this PR.
+- **Claim:** a service named `proxy` collided with the egress proxy container (R1-6, pre-existing). **Evidence:** allowlist test. **Outcome:** fixed in this PR (`svc.proxy`).
+- **Claim:** microVM escalation could remove the VM while `msb run` was still creating it (R2-1). **Evidence:** test on the order of calls. **Outcome:** fixed in this PR.
+- **Claim:** e2e flake on a half-written record, and fragile `afterAll` (R2-6, R2-7). **Evidence:** harness regression tests. **Outcome:** fixed in this PR.
+- **Claim:** the `onSpawn` target option was dead (R2-8). **Outcome:** fixed in this PR.
+- **Claim:** with a TTY on stdin, SIGINT is not forwarded, so a `kill -INT` waits for the 10 s escalation (R1-5, R2-2, R3-1). **Outcome:** dropped. It is the accepted trade-off of spec § 3.3; the alternatives break job control.
+- **Claim:** a Ctrl-C during cleanup after the command has exited returns 130 (R3-2). **Outcome:** dropped. Specified contract (§ 3.7).
+- **Claim:** the msb "not found" match is broad (R3-3). **Outcome:** dropped. It needs msb 0.7.13's exact message, and no msb host was available; verify in the sweep follow-up on a KVM host.
+- **Claim:** a rejected `destroy()` stays memoized (R3-4). **Outcome:** dropped. No caller retries in this PR.
+- **Claim:** lifecycle step 5 reads as guaranteed cleanup (R3-5). **Outcome:** dropped. `### Interrupting a run` states the best-effort and SIGKILL limits; changing the wording costs another replay refresh.
+- **Claim:** SIGKILL, OOM, or host-crash leaks remain. **Evidence:** TLA+ `RunCleanupLive.cfg` exits 13 (residual); `RunCleanupLiveSweep.cfg` passes. **Outcome:** dropped from this PR by approved scope (PR2: startup sweep and `--prune`).
