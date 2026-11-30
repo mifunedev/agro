@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -28,6 +28,7 @@ import {
   type AsyncLifecycleRunner,
   type SpawnedChild,
 } from "../lib/execution/runner.js";
+import { msbNotFound } from "../lib/execution/microvm-target.js";
 import { AGRO_VERSION } from "../lib/version.js";
 import { resolveSandboxTarget } from "./lifecycle.js";
 
@@ -464,9 +465,81 @@ async function sweepDocker(ctx: RunContext, report: SweepReport): Promise<void> 
   }
 }
 
+interface RunRecord {
+  id: string;
+  pid: number;
+  host: string;
+  name: string;
+}
+
+function readRunRecord(path: string, file: string): RunRecord | undefined {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (value === null || typeof value !== "object") return undefined;
+    const { id, pid, host, kind, name } = value as Record<string, unknown>;
+    if (typeof id !== "string" || `${id}.json` !== file || !/^[A-Za-z0-9._-]+$/.test(id)) return undefined;
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return undefined;
+    if (typeof host !== "string" || host === "" || kind !== "microvm" || name !== `agro-run-${id}`) return undefined;
+    return { id, pid, host, name };
+  } catch {
+    return undefined;
+  }
+}
+
+async function sweepRecords(ctx: RunContext, report: SweepReport): Promise<void> {
+  const dir = dirname(usageLogPath(ctx.opts.env ?? process.env));
+  let files: string[];
+  try {
+    files = readdirSync(dir).filter((file) => file.endsWith(".json")).sort();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+    warn(ctx, `could not read the run records in ${dir}: ${messageOf(err)}`);
+    report.failed++;
+    return;
+  }
+  const host = ctx.opts.hostname ?? hostname();
+  const alive = ctx.opts.pidAlive ?? pidAlive;
+  for (const file of files) {
+    if (file === `${ctx.id}.json`) continue;
+    const path = join(dir, file);
+    const record = readRunRecord(path, file);
+    if (record === undefined) {
+      warn(ctx, `kept the malformed run record ${path}`);
+      continue;
+    }
+    if (record.host !== host || alive(record.pid)) continue;
+    let r;
+    try {
+      r = await ctx.runAsync("msb", ["rm", "--force", record.name], { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
+    } catch (err) {
+      reportCleanup(ctx, `microVM ${record.name}`, messageOf(err));
+      report.failed++;
+      continue;
+    }
+    if (r.error?.code === "ENOENT") {
+      warn(ctx, `kept the run records in ${dir}: msb is not installed`);
+      report.failed++;
+      return;
+    }
+    if (r.error !== undefined || (r.status !== 0 && !msbNotFound(record.name, r.stderr ?? ""))) {
+      reportCleanup(ctx, `microVM ${record.name}`, (r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`));
+      report.failed++;
+      continue;
+    }
+    try {
+      rmSync(path, { force: true });
+      report.removed.push(`microVM ${record.name} (run ${record.id})`);
+    } catch (err) {
+      reportCleanup(ctx, path, messageOf(err));
+      report.failed++;
+    }
+  }
+}
+
 async function sweep(ctx: RunContext): Promise<SweepReport> {
   const report: SweepReport = { removed: [], failed: 0 };
   await sweepDocker(ctx, report);
+  await sweepRecords(ctx, report);
   return report;
 }
 

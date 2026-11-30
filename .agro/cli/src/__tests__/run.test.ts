@@ -1,5 +1,5 @@
 import { EventEmitter } from "node:events";
-import { afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
+import { afterAll, afterEach, describe, expect, expectTypeOf, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -22,7 +22,9 @@ vi.mock("../cli.js", async (importOriginal) => {
 
 const { parseRunArgs, printAgroHelp, printRunHelp } = await import("../cli.js");
 
-const HOST_ENV: NodeJS.ProcessEnv = { AGRO_EXECUTION_TARGET: "docker-compose" };
+const HOST_HOME = mkdtempSync(join(tmpdir(), "agro-run-home-"));
+afterAll(() => rmSync(HOST_HOME, { recursive: true, force: true }));
+const HOST_ENV: NodeJS.ProcessEnv = { AGRO_EXECUTION_TARGET: "docker-compose", AGRO_HOME: HOST_HOME };
 const SANDBOX_ENV: NodeJS.ProcessEnv = { AGRO_EXECUTION_TARGET: "local" };
 
 const cleanups: string[] = [];
@@ -1345,7 +1347,7 @@ describe("runRun signal cleanup", () => {
   });
 
   it("destroys a microVM once even when destroy overlaps", async () => {
-    const runAsync = vi.fn(async () => ({ status: 1, stderr: "not found" }));
+    const runAsync = vi.fn(async () => ({ status: 1, stderr: `error: sandbox not found: ${net}` }));
     const target = new MicrovmExecutionTarget({ name: net, image: "img:1", worktreeRoot: "/", runAsync });
     const first = target.destroy();
     expect(target.destroy()).toBe(first);
@@ -1579,5 +1581,99 @@ describe("pidAlive", () => {
     expect(pidAlive(1)).toBe(true);
     kill.mockImplementationOnce(() => { throw Object.assign(new Error("ESRCH"), { code: "ESRCH" }); });
     expect(pidAlive(1)).toBe(false);
+  });
+});
+
+describe("runRun startup sweep of microVM run records", () => {
+  const id = "recself";
+
+  function fixture(reply: AsyncLifecycleRunner = async () => ({ status: 0 }), alive: (pid: number) => boolean = () => false) {
+    const dir = tempDir();
+    writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1 }));
+    const records = join(dir, "runs");
+    mkdirSync(records, { recursive: true });
+    const calls: string[][] = [];
+    const runAsync: AsyncLifecycleRunner = async (cmd, args, opts) => {
+      if (sweepListing(cmd, args)) return { status: 0 };
+      calls.push([cmd, ...args]);
+      return (await reply(cmd, args, opts)) ?? { status: 0 };
+    };
+    const out = io();
+    const options = {
+      bin: "agro", command: ["true"], cwd: dir, image: "img:1", run: (() => ({ status: 128 })) as LifecycleRunner, runAsync,
+      signals: new EventEmitter(), runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host",
+      now: () => 0, pidAlive: alive,
+    };
+    const record = (runId: string, extra: Record<string, unknown> = {}) => {
+      const path = join(records, `${runId}.json`);
+      writeFileSync(path, JSON.stringify({ id: runId, pid: 100, host: "test-host", kind: "microvm", name: `agro-run-${runId}`, started: "1970-01-01T00:00:00.000Z", ...extra }));
+      return path;
+    };
+    return { options, calls, out, records, record };
+  }
+
+  const msbCalls = (calls: string[][]) => calls.filter((c) => c[0] === "msb");
+
+  it("removes the microVM of a dead run on this host, then deletes its record", async () => {
+    const f = fixture();
+    const dead = f.record("deadvm");
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(msbCalls(f.calls)).toEqual([["msb", "rm", "--force", "agro-run-deadvm"]]);
+    expect(existsSync(dead)).toBe(false);
+    expect(f.out.stderr).toEqual([]);
+  });
+
+  it("keeps a record with a live pid, another host, or the current run id", async () => {
+    const f = fixture(undefined, (pid) => pid === 200);
+    const paths = [f.record("livevm", { pid: 200 }), f.record("othervm", { host: "other-host" }), f.record(id)];
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(msbCalls(f.calls)).toEqual([]);
+    for (const path of paths) expect(existsSync(path)).toBe(true);
+  });
+
+  it("keeps a malformed record and warns once with its path", async () => {
+    const f = fixture();
+    const bad = join(f.records, "badvm.json");
+    writeFileSync(bad, "{");
+    const wrongName = f.record("namevm", { name: "postgres" });
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(msbCalls(f.calls)).toEqual([]);
+    expect(existsSync(bad) && existsSync(wrongName)).toBe(true);
+    expect(f.out.stderr).toEqual([
+      `agro run: warning: kept the malformed run record ${bad}\n`,
+      `agro run: warning: kept the malformed run record ${wrongName}\n`,
+    ]);
+  });
+
+  it("keeps every record and warns once when msb is missing", async () => {
+    const f = fixture(async (cmd) => cmd === "msb" ? { status: null, error: { code: "ENOENT", message: "spawn msb ENOENT" } } : { status: 0 });
+    const paths = [f.record("avm"), f.record("bvm")];
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    for (const path of paths) expect(existsSync(path)).toBe(true);
+    expect(f.out.stderr).toEqual([`agro run: warning: kept the run records in ${f.records}: msb is not installed\n`]);
+  });
+
+  it("deletes the record on the exact msb not-found message and keeps it on any other failure", async () => {
+    const f = fixture(async (cmd, args) => {
+      if (cmd !== "msb") return { status: 0 };
+      return args[2] === "agro-run-gonevm"
+        ? { status: 1, stderr: "error: sandbox not found: agro-run-gonevm\n" }
+        : { status: 1, stderr: "error: sandbox lookup not found in cache\n" };
+    });
+    const gone = f.record("gonevm");
+    const busy = f.record("busyvm");
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(existsSync(gone)).toBe(false);
+    expect(existsSync(busy)).toBe(true);
+    expect(f.out.stderr).toEqual(["agro run: could not remove microVM agro-run-busyvm: error: sandbox lookup not found in cache\n"]);
+  });
+});
+
+describe("MicrovmExecutionTarget destroy", () => {
+  it("accepts only the exact msb 0.7.13 not-found message", async () => {
+    const gone = new MicrovmExecutionTarget({ name: "agro-run-x", image: "img:1", worktreeRoot: "/", runAsync: async () => ({ status: 1, stderr: "error: sandbox not found: agro-run-x\n" }) });
+    await expect(gone.destroy()).resolves.toBeUndefined();
+    const other = new MicrovmExecutionTarget({ name: "agro-run-x", image: "img:1", worktreeRoot: "/", runAsync: async () => ({ status: 1, stderr: "error: image not found\n" }) });
+    await expect(other.destroy()).rejects.toThrow("could not remove microVM agro-run-x: error: image not found");
   });
 });

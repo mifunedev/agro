@@ -23,6 +23,10 @@ export const KVM_DEVICE = "/dev/kvm";
 
 export const MICROVM_IMAGE = "ghcr.io/mifunedev/mifunetu";
 
+export function msbNotFound(name: string, stderr: string): boolean {
+  return stderr.trim().split("\n").some((line) => line.trim() === `error: sandbox not found: ${name}`);
+}
+
 export function microvmImageRef(version: string): string {
   if (parseReleaseVersion(version) !== version) {
     throw new Error(`${MICROVM_IMAGE} has no image for CLI version ${version}; pass --image or set run.microvm.image`);
@@ -124,7 +128,7 @@ export class MicrovmExecutionTarget implements ExecutionTarget {
     });
     assertSpawned(r, `msb rm --force ${this.name}`);
     const detail = (r.stderr ?? "").trim();
-    if (r.status !== 0 && !/not found|no such/i.test(detail)) {
+    if (r.status !== 0 && !msbNotFound(this.name, detail)) {
       throw new Error(`could not remove microVM ${this.name}${detail === "" ? "" : `: ${detail}`}`);
     }
   }
