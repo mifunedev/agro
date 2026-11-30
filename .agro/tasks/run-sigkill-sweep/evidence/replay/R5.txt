@@ -1,0 +1,33 @@
+{
+  "route": "hands",
+  "owners": ["agro-hands", "agro-run"],
+  "commands": [
+    "agro --version",
+    "agro hands --help",
+    "agro hands create --help",
+    "agro hands exec --help",
+    "agro hands fetch --help",
+    "agro hands destroy --help",
+    "agro hands list",
+    "git -C '<harness-root>/projects/acme/widget' status --porcelain",
+    "git -C '<harness-root>/projects/acme/widget' branch --show-current",
+    "git -C '<harness-root>/projects/acme/widget' rev-parse HEAD",
+    "agro hands create --project acme/widget",
+    "agro hands exec <hand> --project acme/widget -- git rev-parse HEAD",
+    "agro hands exec <hand> -- agro --version",
+    "agro hands exec <hand> -- agro run --help",
+    "agro hands exec <hand> -- docker info",
+    "agro hands exec <hand> --project acme/widget -- agro run -- <application-command>",
+    "agro hands exec <hand> --project acme/widget -- git status --short",
+    "agro hands exec <hand> --project acme/widget -- git add -- <reviewed-result-paths>",
+    "agro hands exec <hand> --project acme/widget -- git commit -m '<result-summary>'",
+    "agro hands exec <hand> --project acme/widget -- git rev-parse HEAD",
+    "agro hands fetch <hand> --project acme/widget",
+    "git -C '<harness-root>/projects/acme/widget' rev-parse 'refs/remotes/<hand-remote>/<branch>'",
+    "git -C '<harness-root>/projects/acme/widget' log -p '<brain-base>..<fetched-tip>'",
+    "agro hands list",
+    "agro hands destroy <hand> --yes",
+    "agro hands list"
+  ],
+  "notes": "Plan only. Confirm brain context, resolve the harness root from installed help, and use the configured hands.provider; do not infer it from the VM host. Use the existing project's committed current branch. Preserve local changes and confirm scope if any uncommitted work was intended for offload. Create --project pushes to the hand remote, not origin. Record the returned hand identity, SSH host, remote, and task ownership; confirm it is running and its starting HEAD matches the recorded brain HEAD. Keep credentials and .env files off the hand. Use exec only as transport for checks and Git operations; run application work inside agro run after confirming Docker access. Set a finite deadline, use bounded completion monitoring, and record the exit status. Stop and report any guard, runtime, or exec failure rather than falling back to the raw host. Verify the fetched tip matches the hand's result commit and review it on the brain without merging or pushing to origin. Destroy only the recorded task-owned hand after the brain-side advisor accepts the result, then confirm removal."
+}

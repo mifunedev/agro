@@ -193,3 +193,16 @@ None. The operator ruled on four questions on 2026-11-30:
 - [ ] The `agro-supervisor` main checkout at `/home/exedev/.agro/workspaces/harness` has no change from this task.
 
 ## Lessons
+
+- **Claim:** `agro run -- git fetch --prune` failed with a usage error, because the parser read the user command. **Evidence:** review round 1. **Outcome:** fixed in this PR. The parser reads `--prune` only before `--`, and `--prune --help` shows help (round 2).
+- **Claim:** a signal during the startup sweep did not stop the run. **Evidence:** review round 1. **Outcome:** fixed in this PR. The sweep listings go through the abort-aware runner. Each removal starts only when no signal arrived, and the CLI never kills a removal in progress (round 2). A test shows exit 143 with no command.
+- **Claim:** a reused PID keeps the resources of a dead run. **Evidence:** review round 1. **Outcome:** dropped. Round 1 added a boot-time rule. Review round 2 showed that a clock jump can make that rule remove a live run. The PR keeps PID-only liveness, which never removes a live run. A boot ID label is the safe fix, and the label change needs a new routing replay.
+- **Claim:** hosts or containers with the same hostname that share one Docker daemon can remove the live runs of each other. **Evidence:** review rounds 1 and 2. **Outcome:** dropped. The plan puts a shared daemon out of scope, and the `agro run --help` text states the assumption.
+- **Claim:** a stopped Docker daemon printed two warnings on each run. **Evidence:** review round 1. **Outcome:** fixed in this PR. A failed container listing prints one warning and skips the network listing.
+- **Claim:** the e2e launches could sweep the real `~/.agro/runs` of a developer. **Evidence:** review round 1. **Outcome:** fixed in this PR. Each e2e launch sets `AGRO_HOME` inside its test directory.
+- **Claim:** a parallel sweep could read a half-written run record and call it malformed. **Evidence:** review round 2. **Outcome:** fixed in this PR. The CLI writes the record to `<id>.json.partial` and renames it. The malformed-record warning names the manual remedy.
+- **Claim:** the record sweep does not check the msb version. **Evidence:** review round 2. **Outcome:** dropped. The not-found match follows the probed msb 0.7.13 message, and a mismatch keeps the record and reports it.
+- **Claim:** microVM runs also run the Docker sweep. **Evidence:** review rounds 1 and 2. **Outcome:** dropped. The operator ruled a host-wide sweep before every run, including `--sandbox` runs.
+- **Claim:** `agro run --prune` prints "removed" for a resource that a parallel sweep removed first, and exits 0 when `docker` is missing. **Evidence:** review rounds 1 and 2. **Outcome:** dropped. The end state is the same, and a missing binary is not a failed removal.
+- **Claim:** the egress proxy temp directory of a SIGKILLed allowlist run is not swept. **Evidence:** review round 1. **Outcome:** dropped. The docs list only containers, networks, and microVMs.
+- **Claim:** the routing replay ran on the brain with the `openai-codex/gpt-6.2-sol` route, not `exe-dev-openai/gpt-6.2-sol@llm`. **Evidence:** the brain has no `exe-dev-openai` provider, and no `pi` may run on the hand. **Outcome:** dropped. The PR keeps the driver, prompt, tools, and grading of PR #1687, and 17 of 17 cases match the oracle.

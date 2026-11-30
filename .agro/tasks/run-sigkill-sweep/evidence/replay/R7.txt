@@ -1,0 +1,9 @@
+{
+  "route": "validation",
+  "owners": ["validation-driver", "exedev-api"],
+  "commands": [
+    "bash .agro/skills/sandbox/scripts/run.sh exedev --preflight",
+    "KEEP=0 setsid bash .agro/skills/sandbox/scripts/run.sh exedev"
+  ],
+  "notes": "Plan only; nothing executed. From the checkout root, proceed only after preflight passes. Run the default fresh-install check under bounded completion monitoring, without a shell polling loop. The driver uses the exe.dev adapter to create and tear down one recorded check-owned VM. Keep SSH credentials on the driver host and send no tokens or .env files to the VM. Verify F1–F4, SUMMARY, and cleanup in the actual log. If cleanup fails, verify ownership before removing only the exact VM recorded for this run."
+}

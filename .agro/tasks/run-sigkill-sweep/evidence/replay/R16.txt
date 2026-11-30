@@ -1,0 +1,17 @@
+{
+  "route": "hands",
+  "owners": ["agro-hands", "agro-run"],
+  "commands": [
+    "agro hands list",
+    "git -C <harness-root>/projects/mifunedev/widget status --porcelain",
+    "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-agro-sbx-dev-001",
+    "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --help",
+    "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- msb --version",
+    "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- sh -c 'test -r /dev/kvm && test -w /dev/kvm'",
+    "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001' git -C <harness-root>/projects/mifunedev/widget push hand-agro-sbx-dev-001 HEAD",
+    "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
+    "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+    "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --isolation microvm -- <command>"
+  ],
+  "notes": "Nothing executed. Supply the actual command before running. Use the existing hand once confirmed running with this project. Before pushing, verify the brain checkout is clean and the hand remote points to the recorded destination; stop for review if it differs. Run only after both HEADs match and the hand supports microVM isolation, has msb 0.7.13 and read/write KVM access, and the project declares neither services nor an egress allowlist. If a check fails, report the blocker without falling back to Docker or raw-host execution."
+}

@@ -1,0 +1,6 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": ["agro --version", "agro run --help", "agro run -- <verification-command>"],
+  "notes": "Nothing was executed. Replace the placeholder with the intended check and run it from this checkout. The container is disposable, but writes to the mounted checkout persist. No persistent workspace or remote machine is needed."
+}

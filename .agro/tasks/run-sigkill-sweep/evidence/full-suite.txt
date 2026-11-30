@@ -1,0 +1,21 @@
+typecheck=0
+build=0
+     ✓ restores the old kernel on MOCK_FAIL_PIP  499ms
+     ✓ restores the old kernel on MOCK_FAIL_VENV  490ms
+     × exports the default to children in an interactive Herdr pane 23ms
+     × preserves an explicit value <0> 14ms
+     × preserves an explicit value <1> 5ms
+     × preserves an explicit value <> 4ms
+     × leaves the variable unset without a nonempty pane marker: {} 2ms
+     × leaves the variable unset without a nonempty pane marker: {"HERDR_PANE_ID":""} 2ms
+     × leaves the variable unset in a noninteractive Herdr shell 2ms
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 7 ⎯⎯⎯⎯⎯⎯⎯
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > exports the default to children in an interactive Herdr pane
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > preserves an explicit value <0>
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > preserves an explicit value <1>
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > preserves an explicit value <>
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > leaves the variable unset without a nonempty pane marker: {}
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > leaves the variable unset without a nonempty pane marker: {"HERDR_PANE_ID":""}
+ FAIL  .agro/scripts/__tests__/herdr-default.test.ts > Pi clipboard defaults in the canonical zshrc > leaves the variable unset in a noninteractive Herdr shell
+ Test Files  1 failed | 125 passed (126)
+      Tests  7 failed | 3766 passed | 15 skipped (3788)

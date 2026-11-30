@@ -1,0 +1,14 @@
+3873748 /bin/bash -c export PATH=$HOME/.local/opt/node-v22/bin:$HOME/.local/bin:$PATH; W=/home/exedev/projects/mifunedev/agro/.worktrees/bug/1690-run-sigkill-sweep; pgrep -af "agro.js run" || echo "no agro run processes"; docker ps -a --filter label=agro.run.id=b755c60f53ec --format "{{.Names}} pid={{.Label \"agro.run.pid\"}}"; T=$(mktemp -d); echo "$ AGRO_HOME=$T agro run --prune"; AGRO_HOME=$T AGRO_EXECUTION_TARGET=docker-compose node $W/.agro/cli/dist/agro.js run --prune; echo "exit=$?"; rm -rf $T; echo "$ msb rm --force agro-run-0d035c306db3"; msb rm --force agro-run-0d035c306db3; echo "exit=$?"; docker ps -a --format "{{.Names}}"; docker network ls --format "{{.Name}}" | tr "\n" " "; echo; msb ls; ls -d /tmp/agro-us006-* 2>/dev/null || echo no_temp_dirs
+agro-run-b755c60f53ec-cmd pid=3869928
+agro-run-b755c60f53ec-cache pid=3869928
+$ AGRO_HOME=/tmp/tmp.S7iAGfTvY1 agro run --prune
+removed container b29b49e7439a (run b755c60f53ec)
+removed container f0652d11dfa6 (run b755c60f53ec)
+removed network 6f2e3a11f72f (run b755c60f53ec)
+exit=0
+$ msb rm --force agro-run-0d035c306db3
+exit=0
+driverjs-walkthroughs-db
+postgres
+bridge host none 
+no_temp_dirs

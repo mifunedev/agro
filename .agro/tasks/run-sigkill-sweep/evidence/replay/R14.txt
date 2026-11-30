@@ -1,0 +1,11 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": [
+    "agro --version",
+    "agro run --help",
+    "docker info",
+    "cd \"$HARNESS_ROOT/projects/mifunedev/widget\" && agro run -- <project-test-command>"
+  ],
+  "notes": "No tests were run. Use the brain’s existing checkout; do not create or resume a hand. Resolve HARNESS_ROOT and replace <project-test-command> with the repository’s documented test command. Review the writable checkout for credentials, set a finite deadline, and record the actual exit code. If Docker is unavailable or AGRO refuses the run, stop and report the block rather than running on the raw host."
+}
