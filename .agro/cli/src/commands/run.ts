@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { homedir, hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { agroConfigPath, InvalidSandboxEntryError, readAgroConfig, type AgroConfig, type RunSettings } from "../lib/agro-config.js";
@@ -17,7 +17,17 @@ import {
   runningInsideSandbox,
   type LifecycleRunner,
 } from "../lib/execution/index.js";
-import { messageOf, spawnRunner } from "../lib/execution/runner.js";
+import {
+  assertSpawned,
+  exitCodeOf,
+  fromSyncRunner,
+  messageOf,
+  signalExitCode,
+  spawnAsyncRunner,
+  spawnRunner,
+  type AsyncLifecycleRunner,
+  type SpawnedChild,
+} from "../lib/execution/runner.js";
 import { AGRO_VERSION } from "../lib/version.js";
 import { resolveSandboxTarget } from "./lifecycle.js";
 
@@ -40,6 +50,12 @@ export interface RunOptions {
   cwd?: string;
   env?: NodeJS.ProcessEnv;
   run?: LifecycleRunner;
+  runAsync?: AsyncLifecycleRunner;
+  signals?: SignalSource;
+  graceMs?: number;
+  teardownCallTimeoutMs?: number;
+  pid?: number;
+  hostname?: string;
   runId?: () => string;
   readyIntervalMs?: number;
   readyTimeoutMs?: number;
@@ -66,6 +82,87 @@ interface EgressProxy {
   configDir?: string;
 }
 
+const RUN_SIGNALS = ["SIGINT", "SIGTERM", "SIGHUP"] as const;
+type RunSignal = (typeof RUN_SIGNALS)[number];
+
+export interface SignalSource {
+  on(signal: RunSignal, listener: () => void): void;
+  off(signal: RunSignal, listener: () => void): void;
+}
+
+class RunAborted extends Error {}
+
+interface RunContext {
+  opts: RunOptions;
+  io: RunIO;
+  runAsync: AsyncLifecycleRunner;
+  tracked: AsyncLifecycleRunner;
+  abort: AbortController;
+  firstSignal?: RunSignal;
+  escalated: boolean;
+  child?: SpawnedChild;
+  teardown?: Promise<void>;
+  docker?: {
+    name: string;
+    labels: Record<string, string>;
+    commandAttempted: boolean;
+    commandRemoval?: Promise<void>;
+    net?: RunNetwork;
+  };
+  vm?: { target: MicrovmExecutionTarget; record: string; removal?: Promise<void> };
+}
+
+async function withRunSignals(ctx: RunContext, body: () => Promise<number>): Promise<number> {
+  const signals = ctx.opts.signals ?? process;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let escalation: Promise<void> | undefined;
+  function escalate() {
+    if (ctx.escalated) return;
+    ctx.escalated = true;
+    clearTimeout(timer);
+    const child = ctx.child;
+    if (!child) return;
+    escalation = (async () => {
+      if (ctx.vm) await removeMicrovm(ctx, ctx.vm);
+      else if (ctx.docker?.commandAttempted) await removeCommand(ctx, ctx.docker);
+      if (ctx.child === child) child.kill("SIGKILL");
+    })();
+  }
+  const listeners = RUN_SIGNALS.map((sig) => {
+    const listener = () => {
+      if (ctx.firstSignal) {
+        escalate();
+        return;
+      }
+      ctx.firstSignal = sig;
+      ctx.abort.abort(new RunAborted());
+      if (sig !== "SIGINT" || !process.stdin.isTTY) ctx.child?.kill(sig);
+      timer = setTimeout(escalate, ctx.opts.graceMs ?? 10_000);
+    };
+    signals.on(sig, listener);
+    return { sig, listener };
+  });
+  let code: number;
+  try {
+    try {
+      code = await body();
+    } catch (err) {
+      if (!ctx.firstSignal) {
+        if (err instanceof InvalidSandboxEntryError) throw err;
+        ctx.io.stderr(`${ctx.opts.bin} run: ${messageOf(err)}\n`);
+      }
+      code = 1;
+    } finally {
+      await teardown(ctx);
+      await escalation;
+    }
+  } finally {
+    clearTimeout(timer);
+    for (const { sig, listener } of listeners) signals.off(sig, listener);
+  }
+  return ctx.firstSignal ? signalExitCode(ctx.firstSignal) : code;
+}
+
 const PROXY_URL = "http://proxy:3128";
 
 function runRoot(cwd: string, run: LifecycleRunner): string {
@@ -74,28 +171,40 @@ function runRoot(cwd: string, run: LifecycleRunner): string {
   return top === "" ? cwd : top;
 }
 
-function captured(run: LifecycleRunner, args: string[]): { ok: boolean; detail: string } {
-  const r = run("docker", args, { stdio: "capture" });
-  if (r.error !== undefined) return { ok: false, detail: r.error.message ?? r.error.code ?? "spawn failed" };
-  return { ok: r.status === 0, detail: (r.stderr ?? "").trim() };
+async function captured(run: AsyncLifecycleRunner, args: string[], timeoutMs?: number) {
+  try {
+    const r = await run("docker", args, { stdio: "capture", ...(timeoutMs !== undefined ? { timeoutMs } : {}) });
+    if (r.error !== undefined) return { ok: false, detail: r.error.message ?? r.error.code ?? "spawn failed" };
+    return { ok: r.status === 0, detail: (r.stderr ?? "").trim(), stdout: r.stdout ?? "" };
+  } catch (err) {
+    return { ok: false, detail: messageOf(err) };
+  }
 }
 
 function failure(what: string, detail: string): Error {
   return new Error(detail === "" ? what : `${what}: ${detail}`);
 }
 
-function createNetwork(run: LifecycleRunner, name: string, flags: string[]): void {
-  const created = captured(run, ["network", "create", ...flags, name]);
+function labelFlags(labels: Record<string, string>): string[] {
+  return Object.entries(labels).flatMap(([k, v]) => ["--label", `${k}=${v}`]);
+}
+
+async function createNetwork(ctx: RunContext, name: string, flags: string[]): Promise<void> {
+  const created = await captured(ctx.tracked, ["network", "create", ...flags, ...labelFlags(ctx.docker!.labels), name]);
   if (!created.ok) throw failure(`could not create network ${name}`, created.detail);
 }
 
-async function waitReady(run: LifecycleRunner, args: string[], what: string, opts: RunOptions): Promise<void> {
+async function waitReady(ctx: RunContext, args: string[], what: string): Promise<void> {
+  const { opts, abort } = ctx;
   const interval = opts.readyIntervalMs ?? 1000;
   const attempts = Math.max(1, Math.ceil((opts.readyTimeoutMs ?? 60_000) / interval));
-  const sleep = opts.sleep ?? delay;
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    if (captured(run, args).ok) return;
-    if (attempt < attempts) await sleep(interval);
+    if ((await captured(ctx.tracked, args, 10_000)).ok) return;
+    abort.signal.throwIfAborted();
+    if (attempt < attempts) {
+      if (opts.sleep) await opts.sleep(interval);
+      else await delay(interval, undefined, { signal: abort.signal });
+    }
   }
   throw new Error(`${what} was not ready after ${(attempts * interval) / 1000} s`);
 }
@@ -112,17 +221,20 @@ function writeProxyConfig(tempRoot: string, hosts: string[]): string {
   return dir;
 }
 
-function startProxy(run: LifecycleRunner, net: RunNetwork, proxy: EgressProxy, config: AgroConfig, opts: RunOptions): void {
-  createNetwork(run, proxy.network, []);
+async function startProxy(ctx: RunContext, net: RunNetwork, proxy: EgressProxy, config: AgroConfig): Promise<void> {
   proxy.networkCreated = true;
-  const dir = writeProxyConfig(opts.tempRoot ?? tmpdir(), egressAllowHosts(config));
+  await createNetwork(ctx, proxy.network, []);
+  ctx.abort.signal.throwIfAborted();
+  const dir = writeProxyConfig(ctx.opts.tempRoot ?? tmpdir(), egressAllowHosts(config));
   proxy.configDir = dir;
-  const started = captured(run, [
+  proxy.started = true;
+  const started = await captured(ctx.tracked, [
     "run",
     "-d",
     "--rm",
     "--name",
     proxy.container,
+    ...labelFlags(ctx.docker!.labels),
     "--network",
     proxy.network,
     "-v",
@@ -132,21 +244,27 @@ function startProxy(run: LifecycleRunner, net: RunNetwork, proxy: EgressProxy, c
     EGRESS_PROXY_IMAGE,
   ]);
   if (!started.ok) throw failure(`could not start proxy ${proxy.container}`, started.detail);
-  proxy.started = true;
-  const connected = captured(run, ["network", "connect", "--alias", "proxy", net.network, proxy.container]);
+  const connected = await captured(ctx.tracked, ["network", "connect", "--alias", "proxy", net.network, proxy.container]);
   if (!connected.ok) throw failure(`could not connect proxy ${proxy.container} to ${net.network}`, connected.detail);
 }
 
-function startServices(run: LifecycleRunner, settings: RunSettings, net: RunNetwork): void {
+function serviceContainer(net: RunNetwork, name: string): string {
+  return `${net.network}-${name === "cmd" ? "svc.cmd" : name}`;
+}
+
+async function startServices(ctx: RunContext, settings: RunSettings, net: RunNetwork): Promise<void> {
   for (const [name, service] of Object.entries(settings.services ?? {})) {
-    const container = `${net.network}-${name}`;
+    ctx.abort.signal.throwIfAborted();
+    const container = serviceContainer(net, name);
     const env = Object.entries(service.env ?? {}).flatMap(([k, v]) => ["-e", `${k}=${v}`]);
-    const started = captured(run, [
+    net.containers.push(container);
+    const started = await captured(ctx.tracked, [
       "run",
       "-d",
       "--rm",
       "--name",
       container,
+      ...labelFlags(ctx.docker!.labels),
       "--network",
       net.network,
       "--network-alias",
@@ -155,28 +273,22 @@ function startServices(run: LifecycleRunner, settings: RunSettings, net: RunNetw
       service.image,
     ]);
     if (!started.ok) throw failure(`could not start service ${name}`, started.detail);
-    net.containers.push(container);
   }
 }
 
-async function startNetwork(
-  run: LifecycleRunner,
-  config: AgroConfig,
-  settings: RunSettings,
-  net: RunNetwork,
-  opts: RunOptions,
-): Promise<void> {
-  createNetwork(run, net.network, net.egress === undefined ? [] : ["--internal"]);
+async function startNetwork(ctx: RunContext, config: AgroConfig, settings: RunSettings, net: RunNetwork): Promise<void> {
   net.networkCreated = true;
-  if (net.egress !== undefined) startProxy(run, net, net.egress, config, opts);
-  startServices(run, settings, net);
+  await createNetwork(ctx, net.network, net.egress === undefined ? [] : ["--internal"]);
+  ctx.abort.signal.throwIfAborted();
+  if (net.egress !== undefined) await startProxy(ctx, net, net.egress, config);
+  await startServices(ctx, settings, net);
   if (net.egress !== undefined) {
     const probe = ["exec", net.egress.container, "bash", "-c", "exec 3<>/dev/tcp/127.0.0.1/3128"];
-    await waitReady(run, probe, `proxy ${net.egress.container}`, opts);
+    await waitReady(ctx, probe, `proxy ${net.egress.container}`);
   }
   for (const [name, service] of Object.entries(settings.services ?? {})) {
     if (service.ready === undefined) continue;
-    await waitReady(run, ["exec", `${net.network}-${name}`, "sh", "-c", service.ready], `service ${name}`, opts);
+    await waitReady(ctx, ["exec", serviceContainer(net, name), "sh", "-c", service.ready], `service ${name}`);
   }
 }
 
@@ -193,18 +305,80 @@ function proxyEnv(settings: RunSettings): Record<string, string> {
   };
 }
 
-function removeNetwork(run: LifecycleRunner, net: RunNetwork, io: RunIO, bin: string): void {
-  const report = (what: string, detail: string) => io.stderr(`${bin} run: ${failure(what, detail).message}\n`);
-  const remove = (args: string[], what: string) => {
-    const r = captured(run, args);
-    if (!r.ok) report(what, r.detail);
-  };
-  const proxy = net.egress;
-  if (proxy?.started) remove(["rm", "-f", proxy.container], `could not remove ${proxy.container}`);
-  for (const container of net.containers) remove(["rm", "-f", container], `could not remove ${container}`);
-  if (proxy?.networkCreated) remove(["network", "rm", proxy.network], `could not remove network ${proxy.network}`);
-  if (net.networkCreated) remove(["network", "rm", net.network], `could not remove network ${net.network}`);
-  if (proxy?.configDir !== undefined) rmSync(proxy.configDir, { recursive: true, force: true });
+function reportCleanup(ctx: RunContext, what: string, detail: string): void {
+  ctx.io.stderr(`${ctx.opts.bin} run: ${failure(`could not remove ${what}`, detail).message}\n`);
+}
+
+function cleanupDocker(ctx: RunContext, args: string[]) {
+  return captured(ctx.runAsync, args, ctx.opts.teardownCallTimeoutMs ?? 30_000);
+}
+
+async function removeDocker(ctx: RunContext, name: string, network = false): Promise<void> {
+  const args = network ? ["network", "rm", name] : ["rm", "-f", name];
+  let r = await cleanupDocker(ctx, args);
+  if (network && !r.ok && /active endpoints/i.test(r.detail)) {
+    await delay(1000);
+    r = await cleanupDocker(ctx, args);
+  }
+  if (!r.ok && !/no such (container|network)|network\s+\S+\s+not found/i.test(r.detail)) {
+    reportCleanup(ctx, network ? `network ${name}` : name, r.detail);
+  }
+}
+
+function removeCommand(ctx: RunContext, docker: NonNullable<RunContext["docker"]>): Promise<void> {
+  return docker.commandRemoval ??= removeDocker(ctx, docker.name);
+}
+
+function removeMicrovm(ctx: RunContext, vm: NonNullable<RunContext["vm"]>): Promise<void> {
+  return vm.removal ??= (async () => {
+    try {
+      await vm.target.destroy();
+    } catch (err) {
+      ctx.io.stderr(`${ctx.opts.bin} run: warning: ${messageOf(err)}\n`);
+      return;
+    }
+    try {
+      rmSync(vm.record, { force: true });
+    } catch (err) {
+      reportCleanup(ctx, vm.record, messageOf(err));
+    }
+  })();
+}
+
+async function removeLabeled(ctx: RunContext, filter: string, network = false): Promise<void> {
+  const args = network ? ["network", "ls", "-q"] : ["ps", "-aq"];
+  const listed = await cleanupDocker(ctx, [...args, "--filter", filter]);
+  if (!listed.ok) {
+    reportCleanup(ctx, `labeled ${network ? "networks" : "containers"} (${filter})`, listed.detail);
+    return;
+  }
+  for (const id of new Set((listed.stdout ?? "").split(/\s+/).filter(Boolean))) await removeDocker(ctx, id, network);
+}
+
+function teardown(ctx: RunContext): Promise<void> {
+  return ctx.teardown ??= (async () => {
+    const docker = ctx.docker;
+    if (docker) {
+      if (docker.commandAttempted && ctx.firstSignal) await removeCommand(ctx, docker);
+      const net = docker.net;
+      const proxy = net?.egress;
+      const filter = `label=agro.run.id=${docker.labels["agro.run.id"]}`;
+      if (proxy?.started) await removeDocker(ctx, proxy.container);
+      for (const container of net?.containers ?? []) await removeDocker(ctx, container);
+      await removeLabeled(ctx, filter);
+      if (proxy?.networkCreated) await removeDocker(ctx, proxy.network, true);
+      if (net?.networkCreated) await removeDocker(ctx, net.network, true);
+      if (net) await removeLabeled(ctx, filter, true);
+      if (proxy?.configDir !== undefined) {
+        try {
+          rmSync(proxy.configDir, { recursive: true, force: true });
+        } catch (err) {
+          reportCleanup(ctx, proxy.configDir, messageOf(err));
+        }
+      }
+    }
+    if (ctx.vm) await removeMicrovm(ctx, ctx.vm);
+  })();
 }
 
 function newRunId(opts: RunOptions): string {
@@ -228,8 +402,8 @@ function appendUsageLine(path: string, line: string): void {
   appendFileSync(path, line);
 }
 
-function imageDigest(run: LifecycleRunner, image: string): string | null {
-  const r = run("msb", ["image", "inspect", "--format", "json", image], { stdio: "capture" });
+async function imageDigest(run: AsyncLifecycleRunner, image: string): Promise<string | null> {
+  const r = await run("msb", ["image", "inspect", "--format", "json", image], { stdio: "capture" });
   if (r.error !== undefined || r.status !== 0) return null;
   try {
     const digest: unknown = JSON.parse(r.stdout ?? "").digest;
@@ -240,71 +414,80 @@ function imageDigest(run: LifecycleRunner, image: string): string | null {
 }
 
 async function runMicrovm(
-  opts: RunOptions,
-  io: RunIO,
+  ctx: RunContext,
   run: LifecycleRunner,
   root: string,
   cwd: string,
   config: AgroConfig,
 ): Promise<number> {
+  const { opts, io } = ctx;
   const settings = config.run ?? {};
   if (Object.keys(settings.services ?? {}).length > 0 || config.access?.egress === "allowlist") {
     throw new Error("--isolation microvm with run.services or access.egress \"allowlist\" is not supported yet");
   }
   const image = opts.image ?? nonEmpty(settings.microvm?.image) ?? microvmImageRef(opts.version ?? AGRO_VERSION);
+  const id = newRunId(opts);
+  const name = `agro-run-${id}`;
   const target = new MicrovmExecutionTarget({
     worktreeRoot: root,
     image,
-    name: `agro-run-${newRunId(opts)}`,
+    name,
     run,
+    runAsync: (cmd, args, options) => args[0] === "run"
+      ? ctx.tracked(cmd, args, options) : ctx.runAsync(cmd, args, options),
+    destroyTimeoutMs: opts.teardownCallTimeoutMs ?? 30_000,
     ...(opts.access ? { access: opts.access } : {}),
   });
   await target.provision();
+  ctx.abort.signal.throwIfAborted();
+  const now = opts.now ?? Date.now;
+  const started = now();
+  const time = new Date(started).toISOString();
+  const defaultLog = usageLogPath(opts.env ?? process.env);
+  const record = join(dirname(defaultLog), `${id}.json`);
+  mkdirSync(dirname(record), { recursive: true });
+  writeFileSync(record, JSON.stringify({
+    id, pid: opts.pid ?? process.pid, host: opts.hostname ?? hostname(), kind: "microvm", name, started: time,
+  }), { flag: "wx", mode: 0o600 });
+  ctx.vm = { target, record };
+  const { exitCode } = await target.exec({ argv: opts.command, cwd, stdio: "inherit" });
+  ctx.abort.signal.throwIfAborted();
+  const bootToExitMs = now() - started;
+  const digest = await imageDigest(ctx.tracked, image);
+  ctx.abort.signal.throwIfAborted();
+  const usage: MicrovmUsage = { time, image, digest, bootToExitMs, exitCode };
   try {
-    const now = opts.now ?? Date.now;
-    const started = now();
-    const { exitCode } = await target.exec({ argv: opts.command, cwd, stdio: "inherit" });
-    const bootToExitMs = now() - started;
-    const usage: MicrovmUsage = { time: new Date(started).toISOString(), image, digest: imageDigest(run, image), bootToExitMs, exitCode };
-    try {
-      (opts.appendUsage ?? appendUsageLine)(opts.usageLogPath ?? usageLogPath(opts.env ?? process.env), `${JSON.stringify(usage)}\n`);
-    } catch (err) {
-      io.stderr(`${opts.bin} run: warning: could not write the usage log: ${messageOf(err)}\n`);
-    }
-    return exitCode;
-  } finally {
-    try {
-      await target.destroy();
-    } catch (err) {
-      io.stderr(`${opts.bin} run: warning: ${messageOf(err)}\n`);
-    }
+    (opts.appendUsage ?? appendUsageLine)(opts.usageLogPath ?? defaultLog, `${JSON.stringify(usage)}\n`);
+  } catch (err) {
+    io.stderr(`${opts.bin} run: warning: could not write the usage log: ${messageOf(err)}\n`);
   }
+  return exitCode;
 }
 
-async function runInSandbox(
-  opts: RunOptions,
-  sandbox: string,
-  io: RunIO,
-  run: LifecycleRunner,
-  env: NodeJS.ProcessEnv,
-): Promise<number> {
+async function runInSandbox(ctx: RunContext, sandbox: string, run: LifecycleRunner, env: NodeJS.ProcessEnv): Promise<number> {
+  const { opts, io } = ctx;
   const { root, container } = resolveSandboxTarget({ name: sandbox }, `${opts.bin} run`);
   const target = resolveExecutionTarget({ projectRoot: root, container, run, env });
   if ((await target.status()) !== "ready") {
     io.stderr(`${opts.bin} run: sandbox ${sandbox} is not running — start it with \`${opts.bin} restart ${sandbox}\`\n`);
     return 1;
   }
-  return (await target.exec({ argv: opts.command, user: "sandbox", stdio: "inherit" })).exitCode;
+  const result = await ctx.tracked("docker", ["exec", "-u", "sandbox", container, ...opts.command], { stdio: "inherit" });
+  assertSpawned(result, `docker exec ${container}`);
+  return exitCodeOf(result);
 }
 
-async function runInMicrovm(opts: RunOptions, name: string, io: RunIO, run: LifecycleRunner): Promise<number> {
+async function runInMicrovm(ctx: RunContext, name: string, run: LifecycleRunner): Promise<number> {
+  const { opts, io } = ctx;
   const target = new MsbVmExecutionTarget({ name, run });
   await target.provision();
   if ((await target.status()) !== "ready") {
     io.stderr(`${opts.bin} run: microVM ${name} is not running — start it with \`msb start ${name}\`\n`);
     return 1;
   }
-  return (await target.exec({ argv: opts.command, stdio: "inherit" })).exitCode;
+  const result = await ctx.tracked("msb", target.execArgv({ argv: opts.command }), { stdio: "inherit" });
+  assertSpawned(result, `msb exec ${name}`);
+  return exitCodeOf(result);
 }
 
 export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
@@ -315,43 +498,54 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
   }
   const run = opts.run ?? spawnRunner;
   const cwd = opts.cwd ?? process.cwd();
-  let net: RunNetwork | undefined;
-  try {
+  const runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
+  const ctx: RunContext = {
+    opts, io, runAsync, abort: new AbortController(), escalated: false,
+    tracked: async (cmd, args, options) => {
+      ctx.abort.signal.throwIfAborted();
+      try {
+        return await runAsync(cmd, args, { ...options, onSpawn: (child) => { ctx.child = child; } });
+      } finally {
+        delete ctx.child;
+      }
+    },
+  };
+  return withRunSignals(ctx, async () => {
     if (opts.sandbox !== undefined) {
       return opts.isolation === "microvm"
-        ? await runInMicrovm(opts, opts.sandbox, io, run)
-        : await runInSandbox(opts, opts.sandbox, io, run, env);
+        ? runInMicrovm(ctx, opts.sandbox, run)
+        : runInSandbox(ctx, opts.sandbox, run, env);
     }
     const root = runRoot(cwd, run);
     const config = readAgroConfig(agroConfigPath(root));
-    if (opts.isolation === "microvm") return await runMicrovm(opts, io, run, root, cwd, config);
+    if (opts.isolation === "microvm") return runMicrovm(ctx, run, root, cwd, config);
     const image = opts.image ?? defaultImage(config);
     const settings = config.run ?? {};
     const allowlist = config.access?.egress === "allowlist";
-    if (Object.keys(settings.services ?? {}).length === 0 && !allowlist) {
-      const target = new EphemeralExecutionTarget({ worktreeRoot: root, image, run });
-      return (await target.exec({ argv: opts.command, cwd, stdio: "inherit" })).exitCode;
-    }
     const id = newRunId(opts);
     const network = `agro-run-${id}`;
-    net = { network, networkCreated: false, containers: [] };
-    if (allowlist) {
-      net.egress = { network: `${network}-out`, networkCreated: false, container: `${network}-proxy`, started: false };
+    const name = `${network}-cmd`;
+    const labels = {
+      "agro.run.id": id,
+      "agro.run.pid": String(opts.pid ?? process.pid),
+      "agro.run.host": opts.hostname ?? hostname(),
+      "agro.run.started": new Date((opts.now ?? Date.now)()).toISOString(),
+    };
+    const docker = { name, labels, commandAttempted: false } satisfies NonNullable<RunContext["docker"]>;
+    ctx.docker = docker;
+    let net: RunNetwork | undefined;
+    if (Object.keys(settings.services ?? {}).length > 0 || allowlist) {
+      net = { network, networkCreated: false, containers: [] };
+      ctx.docker.net = net;
+      if (allowlist) net.egress = { network: `${network}-out`, networkCreated: false, container: `${network}-proxy`, started: false };
+      await startNetwork(ctx, config, settings, net);
     }
-    await startNetwork(run, config, settings, net, opts);
+    ctx.abort.signal.throwIfAborted();
     const target = new EphemeralExecutionTarget({
-      worktreeRoot: root,
-      image,
-      run,
-      network,
-      env: { ...settings.env, ...(allowlist ? proxyEnv(settings) : {}) },
+      worktreeRoot: root, image, run, runAsync: ctx.tracked, name, labels,
+      ...(net ? { network, env: { ...settings.env, ...(allowlist ? proxyEnv(settings) : {}) } } : {}),
     });
+    ctx.docker.commandAttempted = true;
     return (await target.exec({ argv: opts.command, cwd, stdio: "inherit" })).exitCode;
-  } catch (err) {
-    if (err instanceof InvalidSandboxEntryError) throw err;
-    io.stderr(`${opts.bin} run: ${messageOf(err)}\n`);
-    return 1;
-  } finally {
-    if (net !== undefined) removeNetwork(run, net, io, opts.bin);
-  }
+  });
 }

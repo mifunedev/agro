@@ -1,3 +1,4 @@
+import { EventEmitter } from "node:events";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,8 +7,8 @@ import { AGRO_COMMANDS } from "../command-table.js";
 import { runRun } from "../commands/run.js";
 import { agroConfigPath } from "../lib/agro-config.js";
 import { EGRESS_PROXY_IMAGE, EGRESS_SQUID_CONF } from "../lib/egress-policy.js";
-import { HostOnlyError } from "../lib/execution/index.js";
-import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
+import { HostOnlyError, MicrovmExecutionTarget } from "../lib/execution/index.js";
+import type { AsyncLifecycleRunner, LifecycleRunner, RunResult } from "../lib/execution/runner.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
@@ -59,6 +60,19 @@ function fakeRunner(opts: { toplevel?: string; exitCode?: number }): {
     return { status: opts.exitCode ?? 0 };
   };
   return { run, calls };
+}
+
+function lifecycleArgs(args: string[]): string[] {
+  return args.filter((arg, i) => {
+    if (arg === "--label" && args[i + 1]?.startsWith("agro.run.")) return false;
+    if (args[i - 1] === "--label" && arg.startsWith("agro.run.")) return false;
+    return args[0] !== "run" || args[1] !== "--rm" || (i !== 2 && i !== 3) || args[2] !== "--name";
+  });
+}
+
+function lifecycleCalls(calls: RecordedCall[]): string[][] {
+  return calls.filter(({ cmd, args }) => cmd === "docker" && args[0] !== "ps" && args[1] !== "ls")
+    .map(({ args }) => lifecycleArgs(args));
 }
 
 function dockerCall(calls: RecordedCall[]): RecordedCall {
@@ -352,7 +366,7 @@ describe("runRun", () => {
     }
 
     function dockerArgs(calls: RecordedCall[]): string[][] {
-      return calls.filter((c) => c.cmd === "docker").map((c) => c.args);
+      return lifecycleCalls(calls);
     }
 
     const startArgv = [
@@ -481,16 +495,20 @@ describe("runRun", () => {
       const code = await runRun(options(dir, run), out.io);
       expect(code).toBe(1);
       expect(out.stderr.join("")).toBe("agro run: could not start service cache: pull access denied\n");
-      expect(dockerArgs(calls)).toEqual([...startArgv, ["rm", "-f", PG], ["network", "rm", NET]]);
+      expect(dockerArgs(calls)).toEqual([...startArgv, ...cleanupArgv]);
     });
 
-    it("removes nothing but reports the error when the network cannot be created", async () => {
+    it("reports the create error and attempts to remove the intended network", async () => {
       const dir = withServices();
-      const { run, calls } = serviceRunner((args) => (args[0] === "network" ? { status: 1, stderr: "boom" } : undefined));
+      const { run, calls } = serviceRunner((args) => {
+        if (args[1] === "create") return { status: 1, stderr: "boom" };
+        if (args[1] === "rm") return { status: 1, stderr: "No such network" };
+        return undefined;
+      });
       const out = io();
       expect(await runRun(options(dir, run), out.io)).toBe(1);
       expect(out.stderr.join("")).toBe(`agro run: could not create network ${NET}: boom\n`);
-      expect(dockerArgs(calls)).toEqual([["network", "create", NET]]);
+      expect(dockerArgs(calls)).toEqual([["network", "create", NET], ["network", "rm", NET]]);
     });
 
     it("removes services and network when the command cannot spawn", async () => {
@@ -517,7 +535,7 @@ describe("runRun", () => {
       expect(networks[1]).not.toBe(networks[0]);
     });
 
-    it("keeps the docker argv unchanged when run.services is empty or absent", async () => {
+    it("does not configure a network when run.services is empty or absent", async () => {
       for (const runSection of [undefined, {}, { services: {} }, { services: {}, env: { A: "1" } }]) {
         const dir = tempDir();
         writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1, name: "p", run: runSection }));
@@ -574,10 +592,10 @@ describe("runRun", () => {
       const run: LifecycleRunner = (cmd, args, o) => {
         calls.push({ cmd, args: [...args], stdio: o.stdio });
         if (cmd === "git") return { status: 128 };
-        seen?.(args);
-        return reply(args) ?? { status: 0, stdout: "", stderr: "" };
+        seen?.(lifecycleArgs(args));
+        return reply(lifecycleArgs(args)) ?? { status: 0, stdout: "", stderr: "" };
       };
-      return { run, calls, docker: () => calls.filter((c) => c.cmd === "docker").map((c) => c.args) };
+      return { run, calls, docker: () => lifecycleCalls(calls) };
     }
 
     function options(dir: string, run: LifecycleRunner, tempRoot: string, sleeps: number[] = []) {
@@ -730,6 +748,7 @@ describe("runRun", () => {
         ["network", "create", "--internal", NET],
         ["network", "create", OUT],
         proxyStart,
+        ["rm", "-f", PROXY],
         ["network", "rm", OUT],
         ["network", "rm", NET],
       ]);
@@ -762,11 +781,11 @@ describe("runRun", () => {
       expect(readdirSync(tempRoot)).toEqual([]);
     });
 
-    it("removes only the internal network when the egress network cannot be created", async () => {
+    it("attempts to remove both networks when the egress network cannot be created", async () => {
       const dir = withAllowlist();
       const tempRoot = tempDir();
       const { run, docker } = recorder((args) =>
-        args[0] === "network" && args[2] === OUT ? { status: 1, stderr: "boom" } : undefined,
+        args[1] === "create" && args[2] === OUT ? { status: 1, stderr: "boom" } : undefined,
       );
       const out = io();
       expect(await runRun(options(dir, run, tempRoot), out.io)).toBe(1);
@@ -774,12 +793,13 @@ describe("runRun", () => {
       expect(docker()).toEqual([
         ["network", "create", "--internal", NET],
         ["network", "create", OUT],
+        ["network", "rm", OUT],
         ["network", "rm", NET],
       ]);
       expect(existsSync(tempRoot) && readdirSync(tempRoot)).toEqual([]);
     });
 
-    it("keeps the docker argv unchanged when access.egress is open or absent", async () => {
+    it("does not configure a proxy when access.egress is open or absent", async () => {
       for (const access of [undefined, { egress: "open" }, { egress: "open", egressAllow: ["example.org"] }]) {
         const dir = tempDir();
         writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1, name: "p", ...(access ? { access } : {}) }));
@@ -845,7 +865,7 @@ describe("runRun", () => {
     function microvm(dir: string, run: LifecycleRunner, extra: Partial<Parameters<typeof runRun>[0]> = {}) {
       const out = io();
       const done = runRun(
-        { bin: "agro", command: ["sh", "-c", "exit 7"], isolation: "microvm", cwd: dir, env: HOST_ENV, run, runId: () => ID, access: allowKvm, usageLogPath: join(dir, "usage.jsonl"), version: "1.2.3", ...extra },
+        { bin: "agro", command: ["sh", "-c", "exit 7"], isolation: "microvm", cwd: dir, env: { ...HOST_ENV, AGRO_HOME: dir }, run, runId: () => ID, access: allowKvm, usageLogPath: join(dir, "usage.jsonl"), version: "1.2.3", ...extra },
         out.io,
       );
       return { out, done };
@@ -1100,6 +1120,165 @@ describe("runRun --sandbox", () => {
     expect(await runRun({ bin: "agro", command: ["true"], sandbox: "dev", env: SANDBOX_ENV, run }, out.io)).toBe(1);
     expect(out.stderr.join("")).toBe(`${new HostOnlyError("agro run").message}\n`);
     expect(calls).toEqual([]);
+  });
+});
+
+describe("runRun signal cleanup", () => {
+  const id = "sigtest";
+  const net = `agro-run-${id}`;
+  const command = `${net}-cmd`;
+  const service = `${net}-cache`;
+  const cleanup = [["rm", "-f", command], ["rm", "-f", service], ["network", "rm", net]];
+
+  function fixture(reply?: AsyncLifecycleRunner, services: Record<string, { image: string }> = { cache: { image: "redis:7" } }) {
+    const dir = tempDir();
+    writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1, run: { services } }));
+    const signals = new EventEmitter();
+    const calls: string[][] = [];
+    const runAsync: AsyncLifecycleRunner = async (cmd, args, opts) => {
+      calls.push(args);
+      return reply?.(cmd, args, opts) ?? { status: 0 };
+    };
+    const run: LifecycleRunner = (cmd) => cmd === "msb" ? { status: 0, stdout: "msb 0.7.13" } : { status: 128 };
+    const options = {
+      bin: "agro", command: ["sleep", "60"], cwd: dir, image: "img:1", run, runAsync, signals,
+      runId: () => id, graceMs: 10, teardownCallTimeoutMs: 150, env: { ...HOST_ENV, AGRO_HOME: dir },
+      pid: 123, hostname: "test-host", now: () => 0,
+    };
+    const removals = () => calls.filter((a) => a[0] === "rm" || a[1] === "rm");
+    return { options, signals, calls, removals, dir };
+  }
+
+  it.each([
+    ["SIGTERM", false, true, 143], ["SIGINT", false, true, 130], ["SIGINT", true, false, 130], ["SIGHUP", false, true, 129],
+  ] as const)("handles %s (TTY: %s)", async (sig, tty, forwarded, code) => {
+    const kill = vi.fn(() => true);
+    const f = fixture(async (_cmd, args, opts) => {
+      if (args.includes(command) && args[0] === "run") {
+        opts.onSpawn?.({ kill });
+        f.signals.emit(sig);
+      }
+      return { status: 0 };
+    });
+    const original = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
+    Object.defineProperty(process.stdin, "isTTY", { configurable: true, value: tty });
+    try {
+      expect(await runRun(f.options, io().io)).toBe(code);
+    } finally {
+      if (original) Object.defineProperty(process.stdin, "isTTY", original);
+      else Reflect.deleteProperty(process.stdin, "isTTY");
+    }
+    expect(kill.mock.calls).toEqual(forwarded ? [[sig]] : []);
+    expect(f.removals()).toEqual(cleanup);
+    expect(f.signals.eventNames()).toEqual([]);
+  });
+
+  it.each([true, false])("escalates once (second signal: %s)", async (twice) => {
+    let finish: (r: RunResult) => void = () => {};
+    const kill = vi.fn((signal) => {
+      if (signal === "SIGKILL") finish({ status: null, signal });
+      return true;
+    });
+    const f = fixture(async (_cmd, args, opts) => {
+      if (args.includes(command) && args[0] === "run") {
+        return new Promise((resolve) => {
+          finish = resolve;
+          opts.onSpawn?.({ kill });
+          f.signals.emit("SIGTERM");
+          if (twice) {
+            f.signals.emit("SIGHUP");
+            f.signals.emit("SIGHUP");
+          }
+        });
+      }
+      if (args[0] === "rm") expect(opts.timeoutMs).toBe(150);
+      return { status: 0 };
+    });
+    expect(await runRun({ ...f.options, graceMs: twice ? 60_000 : 10 }, io().io)).toBe(143);
+    expect(f.removals()).toEqual(cleanup);
+    expect(kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
+  });
+
+  it.each([false, true])("aborts setup before the next service (label fallback: %s)", async (fallback) => {
+    const orphan = "unrecorded-container-id";
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "run" && args.includes(service)) {
+        queueMicrotask(() => f.signals.emit("SIGTERM"));
+        if (fallback) return { status: 125 };
+      }
+      if (args[0] === "ps" && args.includes(`label=agro.run.id=${id}`) && fallback) return { status: 0, stdout: `${orphan}\n` };
+      return { status: 0 };
+    }, { cache: { image: "redis:7" }, next: { image: "redis:7" } });
+    expect(await runRun(f.options, io().io)).toBe(143);
+    expect(f.calls.filter((args) => args[0] === "run")).toHaveLength(1);
+    expect(f.removals()).toEqual([
+      ["rm", "-f", service], ...(fallback ? [["rm", "-f", orphan]] : []), ["network", "rm", net],
+    ]);
+  });
+
+  it("labels the command, service, proxy and both networks", async () => {
+    const f = fixture();
+    writeFileSync(agroConfigPath(f.dir), JSON.stringify({ version: 1, access: { egress: "allowlist" }, run: { services: { cache: { image: "redis:7" } } } }));
+    expect(await runRun(f.options, io().io)).toBe(0);
+    const creates = f.calls.filter((a) => a[0] === "run" || a[1] === "create");
+    expect(creates).toHaveLength(5);
+    for (const args of creates) {
+      expect(args.flatMap((arg, i) => arg === "--label" ? [args[i + 1]] : [])).toEqual([
+        `agro.run.id=${id}`, "agro.run.pid=123", "agro.run.host=test-host", "agro.run.started=1970-01-01T00:00:00.000Z",
+      ]);
+    }
+    expect(creates.at(-1)?.slice(2, 4)).toEqual(["--name", command]);
+  });
+
+  it("keeps the cmd service alias without taking the command's container name", async () => {
+    const f = fixture(undefined, { cmd: { image: "redis:7" } });
+    expect(await runRun(f.options, io().io)).toBe(0);
+    const [svc, cmd] = f.calls.filter((a) => a[0] === "run");
+    expect(svc[svc.indexOf("--name") + 1]).not.toBe(command);
+    expect(svc[svc.indexOf("--network-alias") + 1]).toBe("cmd");
+    expect(cmd[cmd.indexOf("--name") + 1]).toBe(command);
+  });
+
+  it("destroys a microVM once even when destroy overlaps", async () => {
+    const runAsync = vi.fn(async () => ({ status: 1, stderr: "not found" }));
+    const target = new MicrovmExecutionTarget({ name: net, image: "img:1", worktreeRoot: "/", runAsync });
+    const first = target.destroy();
+    expect(target.destroy()).toBe(first);
+    await first;
+    expect(runAsync).toHaveBeenCalledTimes(1);
+  });
+
+  it("forwards SIGTERM to msb, escalates, and removes the run record after destroy", async () => {
+    const kill = vi.fn((signal) => {
+      if (signal === "SIGKILL") finish({ status: null, signal });
+      return true;
+    });
+    let finish: (r: RunResult) => void = () => {};
+    let record = "";
+    const f = fixture(async (cmd, args, opts) => {
+      expect(cmd).toBe("msb");
+      if (args[0] === "run") {
+        expect(JSON.parse(readFileSync(record, "utf8"))).toEqual({
+          id, pid: 123, host: "test-host", kind: "microvm", name: net, started: "1970-01-01T00:00:00.000Z",
+        });
+        return new Promise((resolve) => {
+          finish = resolve;
+          opts.onSpawn?.({ kill });
+          f.signals.emit("SIGTERM");
+          f.signals.emit("SIGHUP");
+        });
+      }
+      expect(existsSync(record)).toBe(true);
+      expect(opts.timeoutMs).toBe(150);
+      return { status: 0 };
+    }, {});
+    record = join(f.dir, "runs", `${id}.json`);
+    const appendUsage = vi.fn();
+    expect(await runRun({ ...f.options, isolation: "microvm", access: () => {}, appendUsage }, io().io)).toBe(143);
+    expect(f.removals()).toEqual([["rm", "--force", net]]);
+    expect(kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
+    expect(existsSync(record)).toBe(false);
+    expect(appendUsage).not.toHaveBeenCalled();
   });
 });
 
