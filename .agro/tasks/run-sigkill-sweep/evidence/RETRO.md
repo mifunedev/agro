@@ -23,7 +23,7 @@ Run: `/home/exedev/.agro/runs/state-machines-followup/`. Model gate: `harness-20
 - **Hand transcripts need a PID check.** A background `cd ... && node ... &` forks a subshell, and `setsid` forks too. The transcript script now checks that the recorded PID equals the PID that it kills, and aborts otherwise.
 - **The first microVM e2e failed on a cold image pull.** The e2e waits 15 seconds for a running VM. A pre-pull fixed the run. A cold host needs the pull before the e2e.
 - **The replay model route differs.** The brain has `gpt-6.2-sol` only through `openai-codex`, and no `pi` may run on the hand. The record keeps `observedModel: gpt-6.2-sol`, and the PR evidence names the route.
-- **Review found what the unit tests missed.** The `--prune` parser read the user command, the sweep ignored signals, and a reused PID kept a dead run forever. Each fix now has a test.
+- **Review found what the unit tests missed.** The `--prune` parser read the user command, and the sweep ignored signals. Each fix now has a test. Review round 2 also showed that the round 1 boot-time rule could remove a live run.
 - **The secret guard matched `process.env` in test source that a heredoc carried.** The edit went through the Edit tool on a local copy instead.
 
 ## (c) Lessons for later work
