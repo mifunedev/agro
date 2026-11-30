@@ -44,7 +44,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Advisor-implemented in the active session (operator: this tab only). executed: red first, run.test.ts -t \"startup sweep|pidAlive\" on 39a8caf8+tests: 5 failed, 1 passed (evidence/us002-red.txt). executed: at the start of each run the CLI lists docker ps -a and docker network ls with --filter label=agro.run.host=<os.hostname()> (test asserts the filter). executed: groups by agro.run.id; skips a live pid (pidAlive true) and EPERM (pidAlive unit test: success and EPERM alive, ESRCH dead). executed: skips the current run id (c-self kept). executed: removes containers before networks for dead runs (call-order test). executed: missing or non-numeric agro.run.pid kept with one warning per run. executed: listing or removal failure warns on stderr, command exit 7 preserved. executed: missing docker binary prints no sweep warning; the existing missing-Docker error applies (call count 2: the silent listing plus docker run). executed: sweep also runs before agro run --sandbox (test). executed: AGRO_E2E_DOCKER=1 e2e on agro-sbx-dev-001 (native node 22): SIGKILL case passes, all 4 PR1 Docker cases pass; microVM SIGTERM case passes after an image pre-pull (first try timed out on the cold pull) (evidence/us002-e2e*.txt). executed: vitest run.test.ts 87 passed; pnpm typecheck exit 0 (agro run). Existing call-list tests now ignore the two sweep listings through the sweepListing helper.",
+      "notes": "Advisor-implemented in the active session (operator: this tab only). executed: red first, run.test.ts -t \"startup sweep|pidAlive\" on 39a8caf8+tests: 5 failed, 1 passed (evidence/us002-red.txt). executed: at the start of each run the CLI lists docker ps -a and docker network ls with --filter label=agro.run.host=<os.hostname()> (test asserts the filter). executed: groups by agro.run.id; skips a live pid (pidAlive true) and EPERM (pidAlive unit test: success and EPERM alive, ESRCH dead). executed: skips the current run id (c-self kept). executed: removes containers before networks for dead runs (call-order test). executed: missing or non-numeric agro.run.pid kept with one warning per run. executed: listing or removal failure warns on stderr, command exit 7 preserved. executed: missing docker binary prints no sweep warning; the existing missing-Docker error applies (call count 2: the silent listing plus docker run). executed: sweep also runs before agro run --sandbox (test). executed: AGRO_E2E_DOCKER=1 e2e on agro-sbx-dev-001 (native node 22): SIGKILL case passes, all 4 PR1 Docker cases pass; microVM SIGTERM case passes after an image pre-pull (first try timed out on the cold pull) (evidence/us002-e2e*.txt). executed: vitest run.test.ts 87 passed; pnpm typecheck exit 0 (agro run). Existing call-list tests now ignore the two sweep listings through the sweepListing helper. Round 1 (review): sweep calls go through ctx.tracked and check the abort signal, so a signal during the sweep stops it and runs no command (exit 143 test); a run that started before the current boot (/proc/stat btime vs agro.run.started) counts as dead even when its pid is reused (test); a failed container listing warns once and skips the network listing (test); e2e launches pin AGRO_HOME to the test dir and the SIGKILL case allows 120 s. Re-verified at 1f53c233: vitest run.test.ts + microvm-target.test.ts 127 passed; typecheck 0; build 0; AGRO_E2E_DOCKER=1 e2e 8 of 8 passed on agro-sbx-dev-001 (evidence/r1-e2e.txt).",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/run.ts",
@@ -52,7 +52,8 @@
         ".agro/cli/src/__tests__/run-interrupt.e2e.test.ts"
       ],
       "external": false,
-      "commit": "dece07cb"
+      "commit": "1f53c233",
+      "rounds": 1
     },
     {
       "id": "US-003",
@@ -70,7 +71,7 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Advisor-implemented in the active session. executed: red first, 5 new tests failed on dece07cb (evidence/us003-red.txt). executed: the sweep reads each AGRO_HOME/runs/*.json record (test fixture AGRO_HOME). executed: dead pid + this host -> msb rm --force agro-run-<id>, record deleted after success (test). executed: exact not-found message from US-001 (error: sandbox not found: <name>) deletes the record; another failure keeps it and reports on stderr (test). executed: live pid, other host, and current run id kept (test). executed: malformed record (bad JSON, or name not agro-run-<id>) kept with one warning naming the file (test). executed: missing msb keeps every record with one warning (test). executed: microvm-target.ts destroy uses msbNotFound, which matches only the exact line; error: image not found now throws (test); closes R3-3. executed: vitest run.test.ts + microvm-target.test.ts 120 passed; pnpm typecheck exit 0 (native node 22 on the hand). Tests now pin HOST_ENV AGRO_HOME to a temp dir so no test reads the real ~/.agro/runs.",
+      "notes": "Advisor-implemented in the active session. executed: red first, 5 new tests failed on dece07cb (evidence/us003-red.txt). executed: the sweep reads each AGRO_HOME/runs/*.json record (test fixture AGRO_HOME). executed: dead pid + this host -> msb rm --force agro-run-<id>, record deleted after success (test). executed: exact not-found message from US-001 (error: sandbox not found: <name>) deletes the record; another failure keeps it and reports on stderr (test). executed: live pid, other host, and current run id kept (test). executed: malformed record (bad JSON, or name not agro-run-<id>) kept with one warning naming the file (test). executed: missing msb keeps every record with one warning (test). executed: microvm-target.ts destroy uses msbNotFound, which matches only the exact line; error: image not found now throws (test); closes R3-3. executed: vitest run.test.ts + microvm-target.test.ts 120 passed; pnpm typecheck exit 0 (native node 22 on the hand). Tests now pin HOST_ENV AGRO_HOME to a temp dir so no test reads the real ~/.agro/runs. Round 1 (review): record sweep uses the same abort-aware runner and boot-time liveness; the malformed-record warning names the remedy (check it and delete it by hand).",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -81,7 +82,8 @@
         ".agro/cli/src/__tests__/run.test.ts"
       ],
       "external": false,
-      "commit": "5156acdb"
+      "commit": "1f53c233",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -97,7 +99,7 @@
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Advisor-implemented in the active session. executed: red first, 4 prune tests failed (evidence/us004-red.txt). executed: agro run --prune runs the Docker and record sweeps and no docker run or msb run (call list test). executed: one stdout line per removed resource, e.g. removed container c-dead (run deadrun) (test). executed: exit 1 when a removal fails, 0 otherwise (tests; operator ruling 1); built CLI with a fresh AGRO_HOME on agro-sbx-dev-001: agro run --prune exit 0. executed: agro run --prune -- true exits 1 with agro run: --prune takes no command and no other flag (parse test and built CLI). executed: run usage text in cli.ts names agro run --prune and the --prune option (help test). executed: vitest run.test.ts 97 passed; pnpm typecheck exit 0; pnpm run build exit 0.",
+      "notes": "Advisor-implemented in the active session. executed: red first, 4 prune tests failed (evidence/us004-red.txt). executed: agro run --prune runs the Docker and record sweeps and no docker run or msb run (call list test). executed: one stdout line per removed resource, e.g. removed container c-dead (run deadrun) (test). executed: exit 1 when a removal fails, 0 otherwise (tests; operator ruling 1); built CLI with a fresh AGRO_HOME on agro-sbx-dev-001: agro run --prune exit 0. executed: agro run --prune -- true exits 1 with agro run: --prune takes no command and no other flag (parse test and built CLI). executed: run usage text in cli.ts names agro run --prune and the --prune option (help test). executed: vitest run.test.ts 97 passed; pnpm typecheck exit 0; pnpm run build exit 0. Round 1 (review): --prune is read only before --, so agro run -- git fetch --prune runs the command (parse test); help text states the unique-hostname assumption for a shared Docker daemon.",
       "dependsOn": [
         "US-002",
         "US-003"
@@ -108,7 +110,8 @@
         ".agro/cli/src/__tests__/run.test.ts"
       ],
       "external": false,
-      "commit": "6b5dee71"
+      "commit": "1f53c233",
+      "rounds": 1
     },
     {
       "id": "US-005",
