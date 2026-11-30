@@ -136,8 +136,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. Evidence files are git-ignored (.gitignore .agro/tasks/*/*), so this story has no file commit; commit = the head the after-eval ran on. executed: agro run eval.sh --verbose on head 85f7858b -> evidence/eval-after.txt, stdout 17, exit=0. executed: evidence/eval.md lists before 14, after 17, and the 3 new case ids. executed: agent-tier pass per Write-back step 2 (agro run evidence/agent-tier.sh; raw evidence/agent-tier.txt): before skill (git archive 39a8caf8) detects 3 of 3 seeded bugs, after detects 4 of 4, 0 false positives on each side, vacuous cfg rejected by distinct > 0 on both; eval.md records commands, procedure, bugs, false positives, and the limit (no seeded failing-main-cfg case). executed: ste-check finds 0 findings on lines added under .agro/skills/state-machines/ vs 39a8caf8 (5 md files scanned); eval.md ste exit 0. reasoned: Typecheck passes; no code changed since US-004, where agro run pnpm typecheck exited 0.",
       "dependsOn": [
         "US-004"
       ],
@@ -145,7 +145,8 @@
         ".agro/tasks/state-machines-skill-updates/evidence/eval-after.txt",
         ".agro/tasks/state-machines-skill-updates/evidence/eval.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "85f7858b"
     }
   ],
   "pr": 1689
