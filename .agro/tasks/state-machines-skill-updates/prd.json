@@ -70,8 +70,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session after the operator closed the worker tab (operator direction: no new tabs). executed: red, 3 cases added first, agro run eval.sh exit 1 (3 FAIL, setup-error file not found). executed: KillSweep.tla has one resource per run (N=1 in cfgs), Signal (catchable, Cleanup releases), Kill (uncatchable, no release), SweepStep guarded by constant Sweep. executed: KillSweep.cfg Sweep=TRUE -> exit 0 ok distinct 6 (eval case kill-sweep-ok). executed: KillSweepBroken.cfg Sweep=FALSE -> exit 13 liveness EventuallyReleased loopTo -1 distinct 5 (eval case pins loopTo). executed: KillSweepReach.cfg INVARIANT NeverKilledHolding -> exit 12 distinct 5. executed: bound+1 N=2 Sweep=TRUE -> ok distinct 36 (evidence/kill-sweep.txt). executed: agro run eval.sh printed 17 exit 0. reasoned: fixture is synthetic, no product code, secrets, or logs. executed: agro run pnpm typecheck exit 0.",
       "dependsOn": [
         "US-002"
       ],
@@ -83,7 +83,8 @@
         ".agro/skills/state-machines/assets/evals/cases.json",
         ".agro/tasks/state-machines-skill-updates/evidence/kill-sweep.txt"
       ],
-      "external": false
+      "external": false,
+      "commit": "bb6865cd"
     },
     {
       "id": "US-004",
