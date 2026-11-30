@@ -1677,3 +1677,58 @@ describe("MicrovmExecutionTarget destroy", () => {
     await expect(other.destroy()).rejects.toThrow("could not remove microVM agro-run-x: error: image not found");
   });
 });
+
+describe("agro run --prune", () => {
+  it("parses --prune without a command and rejects it with a command or another flag", () => {
+    expect(parseRunArgs(["--prune"])).toEqual({ ok: true, args: { help: false, prune: true, command: [] } });
+    expect(parseRunArgs(["--prune", "--", "true"], "agro")).toMatchObject({ ok: false, error: "agro run: --prune takes no command and no other flag" });
+    expect(parseRunArgs(["--prune", "--image", "img:1"], "agro")).toMatchObject({ ok: false, error: "agro run: --prune takes no command and no other flag" });
+  });
+
+  it("documents --prune in agro run --help", () => {
+    const write = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    printRunHelp("agro");
+    const text = write.mock.calls.map((c) => String(c[0])).join("");
+    expect(text).toContain("agro run --prune");
+    expect(text).toMatch(/--prune\s+Remove the resources of dead runs on this host/);
+  });
+
+  function prune(reply: AsyncLifecycleRunner) {
+    const dir = tempDir();
+    const calls: string[][] = [];
+    const runAsync: AsyncLifecycleRunner = async (cmd, args, opts) => {
+      calls.push([cmd, ...args]);
+      return (await reply(cmd, args, opts)) ?? { status: 0 };
+    };
+    const out = io();
+    const done = runRun({
+      bin: "agro", command: [], prune: true, cwd: dir, run: () => ({ status: 128 }), runAsync, signals: new EventEmitter(),
+      env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", pidAlive: () => false,
+    }, out.io);
+    return { done, calls, out };
+  }
+
+  it("runs only the sweep, prints one line per removed resource, and exits 0", async () => {
+    const p = prune(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-dead\tdeadrun\t100\n" };
+      if (args[0] === "network" && args[1] === "ls") return { status: 0, stdout: "n-dead\tdeadrun\t100\n" };
+      return { status: 0 };
+    });
+    expect(await p.done).toBe(0);
+    expect(p.calls.map((c) => c.slice(0, 3))).toEqual([
+      ["docker", "ps", "-a"], ["docker", "network", "ls"], ["docker", "rm", "-f"], ["docker", "network", "rm"],
+    ]);
+    expect(p.out.stdout).toEqual(["removed container c-dead (run deadrun)\n", "removed network n-dead (run deadrun)\n"]);
+  });
+
+  it("exits 1 when a removal fails", async () => {
+    const p = prune(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-dead\tdeadrun\t100\n" };
+      if (args[0] === "rm") return { status: 1, stderr: "permission denied\n" };
+      return { status: 0 };
+    });
+    expect(await p.done).toBe(1);
+    expect(p.out.stdout).toEqual([]);
+    expect(p.out.stderr).toEqual(["agro run: could not remove c-dead: permission denied\n"]);
+  });
+});

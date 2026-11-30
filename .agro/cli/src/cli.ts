@@ -373,6 +373,7 @@ export function printRunHelp(bin: string = AGRO_PRODUCT.bin): void {
 
 Usage:
   ${bin} run [--isolation container|microvm] [--image <ref>] [--sandbox <name>] -- <command...>
+  ${bin} run --prune
 
 \`run\` starts a throwaway container, runs the command, and removes the container.
 It mounts the git repository root, or the current directory outside a repository,
@@ -397,10 +398,16 @@ the target is the registered ${bin} sandbox <name>, as \`${bin} shell <name>\` u
 With \`--isolation microvm --sandbox <name>\`, the target is the running msb microVM
 <name>. \`--image\` cannot be combined with \`--sandbox\`.
 
+Before each command, \`run\` removes the containers, networks, and microVMs that
+earlier runs on this host left behind when they were killed (their recorded PID is
+no longer running). \`--prune\` runs only that sweep, prints one line for each
+removed resource, and exits 1 when a removal fails.
+
 Options:
   --isolation <mode>  container (default) or microvm
   --image <ref>       Image to run the command in
   --sandbox <name>    Existing sandbox to run the command in
+  --prune             Remove the resources of dead runs on this host and exit
   -h, --help          Show this help
 `);
 }
@@ -1007,6 +1014,7 @@ export function parseWorkspaceArgs(
 
 export interface RunArgs {
   help: boolean;
+  prune?: boolean;
   image?: string;
   isolation?: RunIsolation;
   sandbox?: string;
@@ -1015,6 +1023,11 @@ export interface RunArgs {
 
 export function parseRunArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<RunArgs> {
   if (isHelpFlag(rest[0])) return { ok: true, args: { help: true, command: [] } };
+  if (rest.includes("--prune")) {
+    return rest.length === 1
+      ? { ok: true, args: { help: false, prune: true, command: [] } }
+      : { ok: false, error: `${bin} run: --prune takes no command and no other flag` };
+  }
   const sep = rest.indexOf("--");
   const head = sep === -1 ? rest : rest.slice(0, sep);
   const command = sep === -1 ? [] : rest.slice(sep + 1);
@@ -1461,6 +1474,7 @@ async function main(argv: string[]): Promise<number> {
       {
         bin,
         command: a.command,
+        ...(a.prune ? { prune: true } : {}),
         ...(a.image !== undefined ? { image: a.image } : {}),
         ...(a.isolation !== undefined ? { isolation: a.isolation } : {}),
         ...(a.sandbox !== undefined ? { sandbox: a.sandbox } : {}),

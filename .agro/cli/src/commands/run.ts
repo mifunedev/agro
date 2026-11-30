@@ -67,6 +67,7 @@ export interface RunOptions {
   appendUsage?: (path: string, line: string) => void;
   writeRecord?: (path: string, contents: string) => void;
   pidAlive?: (pid: number) => boolean;
+  prune?: boolean;
   version?: string;
 }
 
@@ -684,6 +685,11 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
       }
     },
   };
+  if (opts.prune) {
+    const report = await sweep(ctx);
+    for (const item of report.removed) io.stdout(`removed ${item}\n`);
+    return report.failed > 0 ? 1 : 0;
+  }
   return withRunSignals(ctx, async () => {
     await sweep(ctx);
     ctx.abort.signal.throwIfAborted();
