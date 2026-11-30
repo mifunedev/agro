@@ -1,0 +1,9 @@
+build=0
+ ✓ .agro/cli/src/__tests__/run-interrupt.e2e.test.ts (8 tests) 39734ms
+     ✓ cleans up after SIGINT (second signal: false)  11435ms
+     ✓ cleans up after SIGTERM (second signal: false)  11333ms
+     ✓ cleans up after SIGHUP (second signal: false)  11472ms
+     ✓ cleans up after SIGTERM (second signal: true)  1515ms
+     ✓ removes the resources of a SIGKILLed run at the next run  1636ms
+     ✓ removes its VM and run record after SIGTERM  1918ms
+      Tests  8 passed (8)

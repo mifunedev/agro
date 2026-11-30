@@ -1,0 +1,11 @@
+{
+  "route": "hands",
+  "owners": ["agro-hands"],
+  "commands": [
+    "agro hands --help",
+    "agro hands pause --help",
+    "agro hands pause sbx-dev-001",
+    "agro hands list"
+  ],
+  "notes": "Nothing was executed. Run on the brain using its configured exedev provider. Confirm the installed CLI supports pause, then verify that sbx-dev-001 is paused. If the CLI refuses, report the refusal without falling back to the raw exe.dev API."
+}

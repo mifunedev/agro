@@ -1,0 +1,6 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": ["agro --version", "agro run --help", "agro run -- <dependency-verification-command>"],
+  "notes": "Nothing was executed. Replace the placeholder with the checkout's dependency verification command and run it from the checkout in a disposable Docker container. Do not use --sandbox, which does not apply the checkout's egress settings. If setup fails or the proxy denies access, report the block without changing the allowlist or running on the raw host."
+}

@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { appendFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -28,6 +28,7 @@ import {
   type AsyncLifecycleRunner,
   type SpawnedChild,
 } from "../lib/execution/runner.js";
+import { msbNotFound } from "../lib/execution/microvm-target.js";
 import { AGRO_VERSION } from "../lib/version.js";
 import { resolveSandboxTarget } from "./lifecycle.js";
 
@@ -65,6 +66,8 @@ export interface RunOptions {
   usageLogPath?: string;
   appendUsage?: (path: string, line: string) => void;
   writeRecord?: (path: string, contents: string) => void;
+  pidAlive?: (pid: number) => boolean;
+  prune?: boolean;
   version?: string;
 }
 
@@ -94,6 +97,7 @@ export interface SignalSource {
 class RunAborted extends Error {}
 
 interface RunContext {
+  id: string;
   opts: RunOptions;
   io: RunIO;
   runAsync: AsyncLifecycleRunner;
@@ -308,24 +312,26 @@ function reportCleanup(ctx: RunContext, what: string, detail: string): void {
   ctx.io.stderr(`${ctx.opts.bin} run: ${failure(`could not remove ${what}`, detail).message}\n`);
 }
 
-function cleanupDocker(ctx: RunContext, args: string[]) {
-  return captured(ctx.runAsync, args, ctx.opts.teardownCallTimeoutMs ?? 30_000);
+function cleanupDocker(ctx: RunContext, args: string[], runner: AsyncLifecycleRunner = ctx.runAsync) {
+  return captured(runner, args, ctx.opts.teardownCallTimeoutMs ?? 30_000);
 }
 
-async function removeDocker(ctx: RunContext, name: string, network = false): Promise<void> {
+async function removeDocker(ctx: RunContext, name: string, network = false, runner: AsyncLifecycleRunner = ctx.runAsync): Promise<boolean> {
   const args = network ? ["network", "rm", name] : ["rm", "-f", name];
-  let r = await cleanupDocker(ctx, args);
+  let r = await cleanupDocker(ctx, args, runner);
   if (network && !r.ok && /active endpoints/i.test(r.detail)) {
     await delay(1000);
-    r = await cleanupDocker(ctx, args);
+    r = await cleanupDocker(ctx, args, runner);
   }
   if (!r.ok && !/no such (container|network)|network\s+\S+\s+not found/i.test(r.detail)) {
     reportCleanup(ctx, network ? `network ${name}` : name, r.detail);
+    return false;
   }
+  return true;
 }
 
 function removeCommand(ctx: RunContext, docker: NonNullable<RunContext["docker"]>): Promise<void> {
-  return docker.commandRemoval ??= removeDocker(ctx, docker.name);
+  return docker.commandRemoval ??= removeDocker(ctx, docker.name).then(() => undefined);
 }
 
 function removeMicrovm(ctx: RunContext, vm: NonNullable<RunContext["vm"]>): Promise<void> {
@@ -383,6 +389,174 @@ function teardown(ctx: RunContext): Promise<void> {
   })();
 }
 
+export function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+interface SweepReport {
+  removed: string[];
+  failed: number;
+}
+
+interface LabeledResource {
+  id: string;
+  runId: string;
+  pid: string;
+}
+
+const SWEEP_FORMAT = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}';
+
+function warn(ctx: RunContext, message: string): void {
+  ctx.io.stderr(`${ctx.opts.bin} run: warning: ${message}\n`);
+}
+
+function runIsDead(ctx: RunContext, pid: number): boolean {
+  return !(ctx.opts.pidAlive ?? pidAlive)(pid);
+}
+
+async function listLabeled(ctx: RunContext, network: boolean, host: string): Promise<LabeledResource[] | "missing" | undefined> {
+  const what = network ? "networks" : "containers";
+  const args = [...(network ? ["network", "ls"] : ["ps", "-a"]), "--filter", `label=agro.run.host=${host}`, "--format", SWEEP_FORMAT];
+  let r;
+  try {
+    r = await ctx.tracked("docker", args, { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
+  } catch (err) {
+    if (ctx.abort.signal.aborted) throw err;
+    warn(ctx, `could not list labeled ${what}: ${messageOf(err)}`);
+    return undefined;
+  }
+  if (r.error?.code === "ENOENT") return "missing";
+  if (r.error !== undefined || r.status !== 0) {
+    ctx.abort.signal.throwIfAborted();
+    warn(ctx, `could not list labeled ${what}: ${(r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`)}`);
+    return undefined;
+  }
+  return (r.stdout ?? "").split("\n").filter((line) => line.trim() !== "").map((line) => {
+    const [id = "", runId = "", pid = ""] = line.split("\t");
+    return { id: id.trim(), runId: runId.trim(), pid: pid.trim() };
+  });
+}
+
+async function sweepDocker(ctx: RunContext, report: SweepReport): Promise<void> {
+  const host = ctx.opts.hostname ?? hostname();
+  const kinds: { network: boolean; resources: LabeledResource[] }[] = [];
+  for (const network of [false, true]) {
+    const listed = await listLabeled(ctx, network, host);
+    if (listed === "missing") return;
+    if (listed === undefined) {
+      report.failed++;
+      if (!network) return;
+      continue;
+    }
+    kinds.push({ network, resources: listed });
+  }
+  const dead = new Map<string, boolean>();
+  for (const { resources } of kinds) {
+    for (const { runId, pid } of resources) {
+      if (runId === "" || runId === ctx.id || dead.has(runId)) continue;
+      if (!/^[1-9][0-9]*$/.test(pid)) {
+        warn(ctx, `kept the resources of run ${runId}: label agro.run.pid is missing or not a number`);
+        dead.set(runId, false);
+        continue;
+      }
+      dead.set(runId, runIsDead(ctx, Number(pid)));
+    }
+  }
+  for (const { network, resources } of kinds) {
+    for (const { id, runId } of resources) {
+      if (!dead.get(runId)) continue;
+      ctx.abort.signal.throwIfAborted();
+      if (await removeDocker(ctx, id, network)) report.removed.push(`${network ? "network" : "container"} ${id} (run ${runId})`);
+      else report.failed++;
+    }
+  }
+}
+
+interface RunRecord {
+  id: string;
+  pid: number;
+  host: string;
+  name: string;
+}
+
+function readRunRecord(path: string, file: string): RunRecord | undefined {
+  try {
+    const value: unknown = JSON.parse(readFileSync(path, "utf8"));
+    if (value === null || typeof value !== "object") return undefined;
+    const { id, pid, host, kind, name } = value as Record<string, unknown>;
+    if (typeof id !== "string" || `${id}.json` !== file || !/^[A-Za-z0-9._-]+$/.test(id)) return undefined;
+    if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return undefined;
+    if (typeof host !== "string" || host === "" || kind !== "microvm" || name !== `agro-run-${id}`) return undefined;
+    return { id, pid, host, name };
+  } catch {
+    return undefined;
+  }
+}
+
+async function sweepRecords(ctx: RunContext, report: SweepReport): Promise<void> {
+  const dir = dirname(usageLogPath(ctx.opts.env ?? process.env));
+  let files: string[];
+  try {
+    files = readdirSync(dir).filter((file) => file.endsWith(".json")).sort();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return;
+    warn(ctx, `could not read the run records in ${dir}: ${messageOf(err)}`);
+    report.failed++;
+    return;
+  }
+  const host = ctx.opts.hostname ?? hostname();
+  for (const file of files) {
+    if (file === `${ctx.id}.json`) continue;
+    const path = join(dir, file);
+    const record = readRunRecord(path, file);
+    if (record === undefined) {
+      warn(ctx, `kept the malformed run record ${path}; check it and delete it by hand`);
+      continue;
+    }
+    if (record.host !== host || !runIsDead(ctx, record.pid)) continue;
+    ctx.abort.signal.throwIfAborted();
+    let r;
+    try {
+      r = await ctx.runAsync("msb", ["rm", "--force", record.name], { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
+    } catch (err) {
+      if (ctx.abort.signal.aborted) throw err;
+      reportCleanup(ctx, `microVM ${record.name}`, messageOf(err));
+      report.failed++;
+      continue;
+    }
+    if (r.error?.code === "ENOENT") {
+      warn(ctx, `kept the run records in ${dir}: msb is not installed`);
+      report.failed++;
+      return;
+    }
+    if (r.error !== undefined || (r.status !== 0 && !msbNotFound(record.name, r.stderr ?? ""))) {
+      ctx.abort.signal.throwIfAborted();
+      reportCleanup(ctx, `microVM ${record.name}`, (r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`));
+      report.failed++;
+      continue;
+    }
+    try {
+      rmSync(path, { force: true });
+      report.removed.push(`microVM ${record.name} (run ${record.id})`);
+    } catch (err) {
+      reportCleanup(ctx, path, messageOf(err));
+      report.failed++;
+    }
+  }
+}
+
+async function sweep(ctx: RunContext): Promise<SweepReport> {
+  const report: SweepReport = { removed: [], failed: 0 };
+  await sweepDocker(ctx, report);
+  await sweepRecords(ctx, report);
+  return report;
+}
+
 function newRunId(opts: RunOptions): string {
   return (opts.runId ?? (() => randomBytes(6).toString("hex")))();
 }
@@ -428,7 +602,7 @@ async function runMicrovm(
     throw new Error("--isolation microvm with run.services or access.egress \"allowlist\" is not supported yet");
   }
   const image = opts.image ?? nonEmpty(settings.microvm?.image) ?? microvmImageRef(opts.version ?? AGRO_VERSION);
-  const id = newRunId(opts);
+  const id = ctx.id;
   const name = `agro-run-${id}`;
   const target = new MicrovmExecutionTarget({
     worktreeRoot: root,
@@ -454,7 +628,11 @@ async function runMicrovm(
       id, pid: opts.pid ?? process.pid, host: opts.hostname ?? hostname(), kind: "microvm", name, started: time,
     });
     if (opts.writeRecord) opts.writeRecord(record, contents);
-    else writeFileSync(record, contents, { flag: "wx", mode: 0o600 });
+    else {
+      const partial = `${record}.partial`;
+      writeFileSync(partial, contents, { flag: "wx", mode: 0o600 });
+      renameSync(partial, record);
+    }
     ctx.vm.record = record;
   } catch (err) {
     io.stderr(`${opts.bin} run: warning: could not write the run record: ${messageOf(err)}\n`);
@@ -509,7 +687,7 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
   const cwd = opts.cwd ?? process.cwd();
   const runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
   const ctx: RunContext = {
-    opts, io, runAsync, abort: new AbortController(), escalated: false,
+    id: newRunId(opts), opts, io, runAsync, abort: new AbortController(), escalated: false,
     tracked: async (cmd, args, options) => {
       ctx.abort.signal.throwIfAborted();
       try {
@@ -524,7 +702,14 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
       }
     },
   };
+  if (opts.prune) {
+    const report = await sweep(ctx);
+    for (const item of report.removed) io.stdout(`removed ${item}\n`);
+    return report.failed > 0 ? 1 : 0;
+  }
   return withRunSignals(ctx, async () => {
+    await sweep(ctx);
+    ctx.abort.signal.throwIfAborted();
     if (opts.sandbox !== undefined) {
       return opts.isolation === "microvm"
         ? runInMicrovm(ctx, opts.sandbox, run)
@@ -536,7 +721,7 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
     const image = opts.image ?? defaultImage(config);
     const settings = config.run ?? {};
     const allowlist = config.access?.egress === "allowlist";
-    const id = newRunId(opts);
+    const id = ctx.id;
     const network = `agro-run-${id}`;
     const name = `${network}-cmd`;
     const labels = {

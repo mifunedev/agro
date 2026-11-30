@@ -1,0 +1,9 @@
+{
+  "route": "exedev",
+  "owners": ["exedev-api"],
+  "commands": [
+    "ssh exe.dev whoami --json",
+    "ssh exe.dev ls --json | jq -e '.vms[] | select(.vm_name == \"review-box\")'"
+  ],
+  "notes": "Plan only; no commands executed. Verify the account, then inspect the exact review-box entry and confirm it remains listed. Stop if access fails or the VM is absent. Retain the borrowed VM unchanged: no creation, deletion, tagging, pause, resume, restart, or guest execution."
+}

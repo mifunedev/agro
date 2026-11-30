@@ -1,0 +1,14 @@
+3878483 node /home/exedev/projects/mifunedev/agro/.worktrees/bug/1690-run-sigkill-sweep/.agro/cli/dist/agro.js run -- sleep 300
+killed 3878483
+killed 3886093
+$ AGRO_HOME=/tmp/tmp.uJY5AG5gQz agro run --prune
+removed container 743e4c2b8e92 (run 34f16d8173e6)
+removed container e9e57c5a69b7 (run 34f16d8173e6)
+removed network 4328ca1b9baa (run 34f16d8173e6)
+exit=0
+NAME                     IMAGE                                STATUS     CREATED
+agro-run-0942f3350de0    ghcr.io/mifunedev/mifunetu:0.41.1    running    2026-11-30 04:38:07
+$ msb rm --force agro-run-0942f3350de0 (record was deleted with the temp dir)
+exit=0
+driverjs-walkthroughs-db postgres bridge host none 
+no_agro_processes

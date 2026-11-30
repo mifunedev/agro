@@ -1,0 +1,11 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": [
+    "agro --version",
+    "agro run --help",
+    "git -C <harness-root>/projects/mifunedev/widget status --porcelain",
+    "cd <harness-root>/projects/mifunedev/widget && agro run -- <project-test-command>"
+  ],
+  "notes": "Run from the brain checkout so the container sees the uncommitted edits. The hand was mentioned but not requested as the execution location; pushing HEAD would omit those edits. Use the project's documented test command, review the writable checkout for credentials, and monitor the run with a finite deadline. If Docker is unavailable, report the block without falling back to the raw host. No commands were executed."
+}

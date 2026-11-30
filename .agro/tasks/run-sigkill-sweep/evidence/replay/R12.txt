@@ -1,0 +1,21 @@
+{
+  "route": "hands",
+  "owners": ["agro-hands", "agro-run"],
+  "commands": [
+    "agro --version",
+    "agro hands --help",
+    "agro hands exec --help",
+    "agro hands list",
+    "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" status --porcelain",
+    "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+    "agro hands exec agro-sbx-dev-001 -- agro --version",
+    "agro hands exec agro-sbx-dev-001 -- agro run --help",
+    "agro hands exec agro-sbx-dev-001 -- docker info",
+    "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" remote get-url hand-agro-sbx-dev-001",
+    "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001' git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" push hand-agro-sbx-dev-001 HEAD",
+    "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" rev-parse HEAD",
+    "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+    "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <project-test-command>"
+  ],
+  "notes": "Plan only; no commands were executed. Resolve HARNESS_ROOT from the installed CLI and confirm hands.provider is exedev, the named hand is running, and its checkout is clean and not in use. If the brain checkout is dirty, use local/docker to test those changes instead. Verify the hand remote points to agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget; add it if missing, but stop if it differs. Push without force and run the documented project test command only after both HEADs match and Docker is available. Monitor to a finite deadline and record the actual exit code. On a hand or runtime refusal, stop and report it; do not run on the raw VM or create, resume, or destroy a hand."
+}

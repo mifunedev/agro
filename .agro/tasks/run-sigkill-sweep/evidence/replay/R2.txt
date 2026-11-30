@@ -1,0 +1,6 @@
+{
+  "route": "local/msb",
+  "owners": ["agro-run"],
+  "commands": ["agro --version", "agro run --help", "agro run --isolation microvm -- <command>"],
+  "notes": "Nothing executed. The current KVM host and msb 0.7.13 support a disposable guest with its own kernel. Confirm the installed CLI supports microVM isolation and the checkout declares no services or egress allowlist. Replace <command> with the intended command and run from this checkout. Checkout writes persist after guest cleanup. If a prerequisite fails, stop rather than fall back to weaker isolation."
+}

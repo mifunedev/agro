@@ -1,0 +1,10 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": [
+    "agro --version",
+    "agro run --help",
+    "cd \"${HARNESS_ROOT}/projects/mifunedev/widget\" && agro run -- <project-test-command>"
+  ],
+  "notes": "The only hand, agro-sbx-dev-001, is paused. Leave it paused and use disposable Docker isolation on the host running agro. Resolve HARNESS_ROOT and use the test command documented in the checkout. Stop and report if Docker is unavailable; do not run tests on the raw host. Nothing was executed."
+}

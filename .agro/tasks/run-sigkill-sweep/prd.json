@@ -1,0 +1,181 @@
+{
+  "schemaVersion": 1,
+  "project": "mifunedev/agro",
+  "branchName": "bug/1690-run-sigkill-sweep",
+  "description": "A host-scoped startup sweep and agro run --prune remove the labeled Docker resources and microVM run records that a killed agro run leaves behind; docs fixes R3-1 and R3-5 ride along with one routing replay.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Probe msb 0.7.13 on the hand",
+      "description": "As the advisor, I want the exact msb messages measured on a KVM host so that the sweep matches real msb output.",
+      "acceptanceCriteria": [
+        "On `agro-sbx-dev-001`, with `PATH=\"$HOME/.local/bin:$PATH\"`, `msb --version` prints `msb 0.7.13`.",
+        "The probe records the stderr text and the exit status of `msb rm --force agro-run-probe-missing`. No microVM has the name `agro-run-probe-missing`.",
+        "The probe records whether `msb run` accepts a label option, from `msb run --help`.",
+        "The probe writes all three results verbatim to `.agro/tasks/run-sigkill-sweep/evidence/probe.md`.",
+        "The probe creates no microVM and changes no repository file outside the evidence folder."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Advisor, 2026-11-30, over SSH on agro-sbx-dev-001. executed: msb --version -> msb 0.7.13. executed: msb rm --force agro-run-probe-missing -> stderr \"error: sandbox not found: agro-run-probe-missing\", stdout empty, exit 1 (same without --force). executed: msb run --help lists --label KEY[=VALUE] (metrics attribution); msb ls supports --label filter and --format json. executed: results verbatim in evidence/probe.md. reasoned: probe ran only rm on a missing name, --help, and ls; msb ls -> No sandboxes found; no repo file changed outside evidence.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/run-sigkill-sweep/evidence/probe.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Sweep labeled Docker resources of dead runs",
+      "description": "As an operator, I want each `agro run` to remove the labeled residue of killed runs so that a SIGKILL leaks nothing for good.",
+      "acceptanceCriteria": [
+        "Red first: a new `run.test.ts` case fails on `origin/development`. The case has a dead PID label on this host and expects `docker rm -f` for the stale container.",
+        "At the start of each `agro run`, the CLI lists containers and networks with the label `agro.run.host` equal to `os.hostname()`.",
+        "The CLI groups the matches by `agro.run.id` and skips a group when `process.kill(pid, 0)` succeeds or throws `EPERM`.",
+        "The CLI skips the group of the current run id.",
+        "The sweep also runs before an `agro run --sandbox` command. The sweep touches only labeled resources and run records, never a long-lived sandbox.",
+        "For a group with a dead PID, the CLI removes containers before networks, in the teardown order of `run.ts` `teardown`.",
+        "A resource with a missing or non-numeric `agro.run.pid` label stays in place, and the CLI prints one warning to stderr.",
+        "A sweep failure prints a warning to stderr and does not change the exit code of the command.",
+        "When the `docker` binary is missing, the sweep prints no warning. The run continues, and the existing missing-Docker error applies.",
+        "`run-interrupt.e2e.test.ts` has a case that SIGKILLs `agro run` with one service, then runs `agro run` again and finds no resource with the first run id. The case runs only with `AGRO_E2E_DOCKER=1`.",
+        "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` exit 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session (operator: this tab only). executed: red first, run.test.ts -t \"startup sweep|pidAlive\" on 39a8caf8+tests: 5 failed, 1 passed (evidence/us002-red.txt). executed: at the start of each run the CLI lists docker ps -a and docker network ls with --filter label=agro.run.host=<os.hostname()> (test asserts the filter). executed: groups by agro.run.id; skips a live pid (pidAlive true) and EPERM (pidAlive unit test: success and EPERM alive, ESRCH dead). executed: skips the current run id (c-self kept). executed: removes containers before networks for dead runs (call-order test). executed: missing or non-numeric agro.run.pid kept with one warning per run. executed: listing or removal failure warns on stderr, command exit 7 preserved. executed: missing docker binary prints no sweep warning; the existing missing-Docker error applies (call count 2: the silent listing plus docker run). executed: sweep also runs before agro run --sandbox (test). executed: AGRO_E2E_DOCKER=1 e2e on agro-sbx-dev-001 (native node 22): SIGKILL case passes, all 4 PR1 Docker cases pass; microVM SIGTERM case passes after an image pre-pull (first try timed out on the cold pull) (evidence/us002-e2e*.txt). executed: vitest run.test.ts 87 passed; pnpm typecheck exit 0 (agro run). Existing call-list tests now ignore the two sweep listings through the sweepListing helper. Round 1 (review): sweep calls go through ctx.tracked and check the abort signal, so a signal during the sweep stops it and runs no command (exit 143 test); a run that started before the current boot (/proc/stat btime vs agro.run.started) counts as dead even when its pid is reused (test); a failed container listing warns once and skips the network listing (test); e2e launches pin AGRO_HOME to the test dir and the SIGKILL case allows 120 s. Re-verified at 1f53c233: vitest run.test.ts + microvm-target.test.ts 127 passed; typecheck 0; build 0; AGRO_E2E_DOCKER=1 e2e 8 of 8 passed on agro-sbx-dev-001 (evidence/r1-e2e.txt). Round 2 (review): the boot-time rule is reverted to pid-only liveness (a clock jump could remove a live run); sweep removals use the untracked runner with an abort check between removals. Re-verified at 12170f19: 127 unit tests passed; typecheck 0; build 0; e2e 8 of 8 (evidence/r2-checks.txt).",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/run.ts",
+        ".agro/cli/src/__tests__/run.test.ts",
+        ".agro/cli/src/__tests__/run-interrupt.e2e.test.ts"
+      ],
+      "external": false,
+      "commit": "12170f19",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Sweep the microVM run records of dead runs",
+      "description": "As an operator, I want each `agro run` to remove the microVM of a killed run so that no orphan VM keeps running.",
+      "acceptanceCriteria": [
+        "Red first: a new `run.test.ts` case fails on `origin/development`. The case has a record in `${AGRO_HOME}/runs/` with a dead PID on this host and expects `msb rm --force <name>`.",
+        "At the start of each `agro run`, the CLI reads each `${AGRO_HOME:-~/.agro}/runs/*.json` record.",
+        "For a record with this host and a dead PID, the CLI runs `msb rm --force <name>`. The CLI deletes the record only after the removal succeeds or msb reports the exact not-found message from US-001.",
+        "The CLI skips a record with a live PID, another host, or the current run id.",
+        "A malformed record file stays in place, and the CLI prints one warning to stderr that names the file.",
+        "When the `msb` binary is missing, the CLI keeps each record and prints one warning to stderr.",
+        "The regex at `.agro/cli/src/lib/execution/microvm-target.ts:127` matches only the exact not-found message from US-001. This change closes review item R3-3.",
+        "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` exit 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. executed: red first, 5 new tests failed on dece07cb (evidence/us003-red.txt). executed: the sweep reads each AGRO_HOME/runs/*.json record (test fixture AGRO_HOME). executed: dead pid + this host -> msb rm --force agro-run-<id>, record deleted after success (test). executed: exact not-found message from US-001 (error: sandbox not found: <name>) deletes the record; another failure keeps it and reports on stderr (test). executed: live pid, other host, and current run id kept (test). executed: malformed record (bad JSON, or name not agro-run-<id>) kept with one warning naming the file (test). executed: missing msb keeps every record with one warning (test). executed: microvm-target.ts destroy uses msbNotFound, which matches only the exact line; error: image not found now throws (test); closes R3-3. executed: vitest run.test.ts + microvm-target.test.ts 120 passed; pnpm typecheck exit 0 (native node 22 on the hand). Tests now pin HOST_ENV AGRO_HOME to a temp dir so no test reads the real ~/.agro/runs. Round 1 (review): record sweep uses the same abort-aware runner and boot-time liveness; the malformed-record warning names the remedy (check it and delete it by hand). Round 2 (review): msb rm through the untracked runner after an abort check; runMicrovm writes the record to <id>.json.partial and renames it.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/run.ts",
+        ".agro/cli/src/lib/execution/microvm-target.ts",
+        ".agro/cli/src/__tests__/run.test.ts"
+      ],
+      "external": false,
+      "commit": "12170f19",
+      "rounds": 2
+    },
+    {
+      "id": "US-004",
+      "title": "Add agro run --prune",
+      "description": "As an operator, I want `agro run --prune` to run only the sweep so that I can clean up after a killed run without starting a command.",
+      "acceptanceCriteria": [
+        "`agro run --prune` runs the sweeps of US-002 and US-003 and starts no container and no microVM.",
+        "`agro run --prune` prints one line to stdout for each removed resource and each removed record.",
+        "`agro run --prune` exits 1 when a removal fails, and exits 0 otherwise.",
+        "`agro run --prune -- <command>` exits 1 with a usage error.",
+        "The `run` usage text in `.agro/cli/src/cli.ts` names `--prune`.",
+        "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` exit 0."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. executed: red first, 4 prune tests failed (evidence/us004-red.txt). executed: agro run --prune runs the Docker and record sweeps and no docker run or msb run (call list test). executed: one stdout line per removed resource, e.g. removed container c-dead (run deadrun) (test). executed: exit 1 when a removal fails, 0 otherwise (tests; operator ruling 1); built CLI with a fresh AGRO_HOME on agro-sbx-dev-001: agro run --prune exit 0. executed: agro run --prune -- true exits 1 with agro run: --prune takes no command and no other flag (parse test and built CLI). executed: run usage text in cli.ts names agro run --prune and the --prune option (help test). executed: vitest run.test.ts 97 passed; pnpm typecheck exit 0; pnpm run build exit 0. Round 1 (review): --prune is read only before --, so agro run -- git fetch --prune runs the command (parse test); help text states the unique-hostname assumption for a shared Docker daemon. Round 2 (review): --prune --help shows help (parse test); help text names containers that share the daemon and the PID visibility assumption.",
+      "dependsOn": [
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/commands/run.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/run.test.ts"
+      ],
+      "external": false,
+      "commit": "12170f19",
+      "rounds": 2
+    },
+    {
+      "id": "US-005",
+      "title": "Update the docs, the changelog, and the routing replay",
+      "description": "As a reader, I want accurate lifecycle docs for the sweep and the signal limits so that the docs promise only real behaviour.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` `### Interrupting a run` describes the startup sweep and `agro run --prune`. The text \"there is no automatic sweep\" is gone.",
+        "R3-1: the docs state that a `SIGINT` sent with `kill` while stdin is a TTY is not forwarded, and the grace escalation applies.",
+        "R3-5: services step 5 no longer reads as guaranteed cleanup. The step states that cleanup is an attempt, and that cleanup errors go to stderr.",
+        "R3-5: the docs restore the dropped guidance \"Inspect cleanup errors. Remove only resources that belong to the approved run.\" in the egress section.",
+        "R3-5: the docs restore the dropped deadline guidance. At the deadline, the agent stops the run and inspects cleanup errors and owned resources.",
+        "`.agro/skills/sandbox/references/local-docker.md` line 103 names the sweep and `--prune`.",
+        "`CHANGELOG.md` `## [Unreleased]` has one entry for the sweep and `--prune`.",
+        "The implementer refreshes `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` with the 17-case fresh decision-only replay driver of PR #1687 (`replay.mts`: `freeze`, three case ranges, `build`). The PR evidence records the exact commands.",
+        "`pnpm vitest run .agro/scripts/__tests__/sandbox-routing.test.ts .agro/scripts/__tests__/sandbox-skill.test.ts .agro/cli/src/__tests__/compose-verbs.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. executed: docs/lifecycle-commands.md Interrupting a run describes the startup sweep and agro run --prune; the text there is no automatic sweep is gone (git diff). executed: R3-1, the docs say a SIGINT sent with kill while stdin is a TTY reaches only the CLI and the grace period applies. executed: R3-5, services step 5 now says Attempt to remove ... Cleanup errors go to stderr. executed: R3-5, egress section restores Inspect cleanup errors. Remove only resources that belong to the approved run. executed: R3-5, readiness paragraph restores At the deadline, the agent stops the run and inspects cleanup errors and owned resources. executed: local-docker.md Cleanup names the sweep and --prune. executed: CHANGELOG Unreleased Fixed has one #1690 entry. executed: decisions.json refreshed with the PR #1687 driver replay.mts (node replay.mts freeze; node replay.mts 1 6; node replay.mts 7 12; node replay.mts 13 17; node replay.mts build), 17 fresh read-only pi --no-session decision calls, all 17 routes and owners match the oracle; run on agro-supervisor against a snapshot of the instruction files (docs sha256 92da4844... equals the worktree); deviation: model route openai-codex/gpt-6.2-sol (the brain has no exe-dev-openai provider, and no pi may run on the hand); raw outputs, driver, and frozen hashes in evidence/replay/. executed: vitest sandbox-routing, sandbox-skill, compose-verbs, docs tests 80 passed. executed: pnpm typecheck exit 0. STE: 0 findings on added docs lines.",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/sandbox/references/local-docker.md",
+        "CHANGELOG.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/scripts/__tests__/sandbox-skill.test.ts",
+        ".agro/cli/src/__tests__/compose-verbs.test.ts"
+      ],
+      "external": false,
+      "commit": "6be8d925"
+    },
+    {
+      "id": "US-006",
+      "title": "Record the model gate and the live review evidence",
+      "description": "As a reviewer, I want the LiveSweep gate and a live kill-and-sweep transcript so that the PR proves the SIGKILL residual is gone.",
+      "acceptanceCriteria": [
+        "`external` The advisor runs `scripts/check.sh -config spec/RunCleanupLiveSweep.cfg spec/RunCleanup.tla` in the run directory. The check exits 0 with `distinct > 0`.",
+        "`external` The advisor confirms that `spec/RunCleanupLive.cfg` still exits 13 with `loopTo:-1`.",
+        "Before any live resource exists, the transcript runs `docker info --format '{{.ServerVersion}}'` and `msb ls` on `agro-sbx-dev-001`. If either command fails, the story sets `blocked` and creates nothing.",
+        "`.agro/tasks/run-sigkill-sweep/evidence/manual-review.md` holds the transcript. Each command runs through the `agro` entry point, with `AGRO_HOME=<new temp dir>` inline and `PATH=\"$HOME/.local/bin:$PATH\"`.",
+        "Container path: the transcript SIGKILLs `agro run` with one service and lists the labeled residue. Then the transcript runs `agro run --prune` and shows an empty listing for that run id.",
+        "MicroVM path: the transcript SIGKILLs `agro run --isolation microvm`, shows the record and the VM, runs `agro run --prune`, and shows that both are gone.",
+        "The transcript deletes each resource and each temp directory that it creates.",
+        "The live run has operator approval before it starts. `external`"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Advisor, active session, operator-approved live run on agro-sbx-dev-001. executed (advisor criterion): check.sh -config spec/RunCleanupLiveSweep.cfg spec/RunCleanup.tla in the run dir -> exit 0 ok distinct 39 depth 10. executed: RunCleanupLive.cfg -> exit 13 liveness EventuallyReleased loopTo -1. executed: gates first, docker info --format {{.ServerVersion}} -> 29.1.3, msb ls -> No sandboxes found. executed: evidence/manual-review.md + live-transcript.txt, agro entry point = branch build node .agro/cli/dist/agro.js, AGRO_HOME=<new temp dir> inline, PATH with ~/.local/bin. executed: container path SIGKILL -> 2 containers + network remain -> agro run --prune removes 3 resources, exit 0 -> listings empty. executed: microVM path SIGKILL -> record + running VM -> agro run --prune removes the VM and the record, exit 0 -> msb ls empty. executed: final prune and rm -rf of the temp dir; docker ps -a shows only the two pre-existing containers; msb ls empty. Two earlier attempts mis-captured the PID; the sweep kept the live runs (guard observed); the advisor stopped its own two CLI processes, pruned, and removed two VMs whose records were gone (live-cleanup-*.txt). reasoned: operator approved the live run in PR2_START.md ruling 4. Re-run on the final code 12170f19 after review round 2: container path removed 2 containers + 1 network, microVM path removed the VM and the record, both exit 0; failure path exit 1; host clean afterwards (evidence/live-transcript.txt, manual-review.md).",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005"
+      ],
+      "files": [
+        ".agro/tasks/run-sigkill-sweep/evidence/manual-review.md"
+      ],
+      "external": false,
+      "commit": "12170f19"
+    }
+  ],
+  "pr": 1691,
+  "reviewed": "12170f19"
+}

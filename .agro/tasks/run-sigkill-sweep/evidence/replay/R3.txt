@@ -1,0 +1,6 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": ["agro --version", "agro run --help", "agro run -- <project integration test command>"],
+  "notes": "Plan only; nothing was executed. Before running, temporarily merge into the checkout's agro.json: run.services.postgres with image postgres:17-alpine, env.POSTGRES_PASSWORD set to the disposable value agro, and ready set to 'pg_isready -U postgres'; set run.env.TEST_DATABASE_URL to postgres://postgres:agro@postgres:5432/postgres. Substitute the project's actual integration test command and run it once with a finite deadline. agro run starts a fresh PostgreSQL container on a per-run network and attempts to remove both on exit or failure. Record the exit code, check for cleanup errors, and revert only the temporary config changes."
+}

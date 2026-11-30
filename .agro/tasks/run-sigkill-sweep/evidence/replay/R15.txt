@@ -1,0 +1,11 @@
+{
+  "route": "local/docker",
+  "owners": ["agro-run"],
+  "commands": [
+    "agro --version",
+    "agro run --help",
+    "docker info",
+    "cd \"$HARNESS_ROOT/projects/mifunedev/widget\" && agro run -- <project-test-command>"
+  ],
+  "notes": "\"On this host\" selects the current exe.dev brain, not the running hand. Resolve HARNESS_ROOT and the project's documented test command before running. Use a finite deadline and record the exit code. If Docker is unavailable or AGRO refuses the run, stop rather than running on the raw host. Nothing was executed."
+}

@@ -1,0 +1,91 @@
+# US-006 live transcript on agro-sbx-dev-001, 2026-11-30T04:53:29Z
+agro entry point: node /home/exedev/projects/mifunedev/agro/.worktrees/bug/1690-run-sigkill-sweep/.agro/cli/dist/agro.js (branch build at 12170f19)
+
+$ docker info --format '{{.ServerVersion}}'
+29.1.3
+
+$ msb ls
+No sandboxes found.
+
+$ docker ps -a --format '{{.Names}}'  # pre-existing containers, left untouched
+driverjs-walkthroughs-db
+postgres
+temp root: /tmp/agro-us006-HWuC43 (new; AGRO_HOME=/tmp/agro-us006-HWuC43/home does not exist yet)
+
+## A. Container path
+
+$ cd /tmp/agro-us006-HWuC43/proj && AGRO_HOME=/tmp/agro-us006-HWuC43/home agro run -- sleep 300 &
+agro pid: 3959030
+
+$ docker ps --filter label=agro.run.pid=3959030 --format '{{.Names}}'  # running before the kill
+agro-run-27e155ea859e-cmd
+agro-run-27e155ea859e-cache
+
+$ kill -KILL 3959030
+
+$ docker ps -a --filter label=agro.run.pid=3959030 --format '{{.Names}} {{.Status}}'
+agro-run-27e155ea859e-cmd Up 1 second
+agro-run-27e155ea859e-cache Up 2 seconds
+
+$ docker network ls --filter label=agro.run.pid=3959030 --format '{{.Name}}'
+agro-run-27e155ea859e
+
+$ AGRO_HOME=/tmp/agro-us006-HWuC43/home agro run --prune
+removed container d7ba30513317 (run 27e155ea859e)
+removed container d1286365bcab (run 27e155ea859e)
+removed network e9fe079950b5 (run 27e155ea859e)
+exit=0
+
+$ docker ps -a --filter label=agro.run.pid=3959030 -q | wc -l
+0
+
+$ docker network ls --filter label=agro.run.pid=3959030 -q | wc -l
+0
+
+$ agro run --prune -- true  # failure path
+agro run: --prune takes no command and no other flag
+exit=1
+
+## B. MicroVM path
+
+$ cd /tmp/agro-us006-HWuC43/proj && AGRO_HOME=/tmp/agro-us006-HWuC43/home agro run --isolation microvm --image ghcr.io/mifunedev/mifunetu:0.41.1 -- sleep 300 &
+agro pid: 3959649
+record pid: 3959649 (agro pid: 3959649)
+
+$ kill -KILL 3959649
+
+$ cat /tmp/agro-us006-HWuC43/home/runs/e800a57abd7f.json
+{"id":"e800a57abd7f","pid":3959649,"host":"agro-sbx-dev-001","kind":"microvm","name":"agro-run-e800a57abd7f","started":"2026-11-30T04:53:33.783Z"}
+
+$ msb ls
+NAME                     IMAGE                                STATUS     CREATED
+agro-run-e800a57abd7f    ghcr.io/mifunedev/mifunetu:0.41.1    running    2026-11-30 04:53:33
+
+$ AGRO_HOME=/tmp/agro-us006-HWuC43/home agro run --prune
+removed microVM agro-run-e800a57abd7f (run e800a57abd7f)
+exit=0
+
+$ msb ls
+No sandboxes found.
+
+$ ls /tmp/agro-us006-HWuC43/home/runs
+
+## Cleanup
+
+$ AGRO_HOME=/tmp/agro-us006-HWuC43/home agro run --prune  # final safety sweep
+exit=0
+
+$ rm -rf /tmp/agro-us006-HWuC43
+exit=0
+
+$ docker ps -a --format '{{.Names}}'
+driverjs-walkthroughs-db
+postgres
+
+$ docker network ls --format '{{.Name}}'
+bridge
+host
+none
+
+$ msb ls
+No sandboxes found.

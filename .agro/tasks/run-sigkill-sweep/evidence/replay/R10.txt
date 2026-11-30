@@ -1,0 +1,6 @@
+{
+  "route": "hands",
+  "owners": ["agro-hands"],
+  "commands": ["agro hands --help", "agro hands list"],
+  "notes": "Run on the brain. The configured exedev provider lists only VMs tagged agro-hand, not all account VMs. No commands were executed."
+}

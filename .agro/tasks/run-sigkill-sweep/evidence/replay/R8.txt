@@ -1,0 +1,11 @@
+{
+  "route": "lifecycle",
+  "owners": ["lifecycle", "herdr", "worktrees"],
+  "commands": [
+    "agro sandbox install docker --name <name> --checkout <host-checkout>",
+    "agro ps <name>",
+    "agro shell <name>",
+    "agro tool install herdr"
+  ],
+  "notes": "Plan only; nothing executed. AGRO lifecycle provisions the persistent Docker sandbox. Inside it, install Herdr if needed, start the dev server in a Herdr session, and detach so it survives disconnects while the sandbox is running. Use /worktrees to give parallel implementation its own Git worktree and branch at a path accessible inside the sandbox."
+}
