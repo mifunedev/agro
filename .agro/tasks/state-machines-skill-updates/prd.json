@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "project": "mifunedev/agro",
   "branchName": "skill/1688-state-machines-skill-updates",
-  "description": "State-machines skill updates from the signal-safe run retro: the eight queued lessons of RETRO.md \u00a7 (c), the first active pattern, and a kill-and-sweep eval fixture.",
+  "description": "State-machines skill updates from the signal-safe run retro: the eight queued lessons of RETRO.md § (c), the first active pattern, and a kill-and-sweep eval fixture.",
   "review": true,
   "userStories": [
     {
@@ -18,8 +18,8 @@
         "`external` `jq -e . run.json` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor on agro-supervisor, 2026-11-30. executed: findings.md F1 label CONFIRMED-BUG, L3, H3 ruling = merge of #1687 as 39a8caf8 (grep). executed: run.json stops.H3=ruled, F1 label CONFIRMED-BUG level L3 (jq). executed: run.json top-level calibration field, F1 rank 1 sum 4 of 6 (jq). executed: findings.md Run notes record the not-found result for both old agro-run networks on agro-sbx-dev-001 (verified over ssh this session). executed: jq -e . run.json exit 0. Pre-ruling copies: findings.pre-h3.md, run.pre-h3.json.",
       "dependsOn": [],
       "files": [
         "/home/exedev/.local/state/agro/state-machines/harness-20261130T005341Z/findings.md",
@@ -34,8 +34,8 @@
       "acceptanceCriteria": [
         "Before any edit under `.agro/skills/state-machines/`, the worker runs `bash .agro/skills/state-machines/scripts/eval.sh --verbose` and saves stdout, stderr, and the exit status to `.agro/tasks/state-machines-skill-updates/evidence/eval-before.txt`.",
         "The baseline file shows stdout `14` and exit status 0.",
-        "`SKILL.md` \u00a7 4 states this rule: when the main cfg fails, add an environment-off control cfg. Apply the four pass gates to the control cfg.",
-        "`references/modeling.md` \u00a7 5 states the same rule and gives the example control `Interruptible=FALSE` from the signal-safe run.",
+        "`SKILL.md` § 4 states this rule: when the main cfg fails, add an environment-off control cfg. Apply the four pass gates to the control cfg.",
+        "`references/modeling.md` § 5 states the same rule and gives the example control `Interruptible=FALSE` from the signal-safe run.",
         "`SKILL.md` has an optional step \"6b. Fixed-model gate\" after step 6.",
         "Step 6b holds a cfg table template with the columns cfg, constants, expected exit, and design choice gated.",
         "Step 6b states that a fixed-model row that fails blocks the fix plan until the plan changes or the row changes.",
@@ -89,15 +89,15 @@
       "title": "Add the pattern, the discovery smells, and the report rules",
       "description": "As a skill user, I want the confirmed pattern and the retro rules so that the next run finds signal-path leaks.",
       "acceptanceCriteria": [
-        "`references/patterns.md` has a new entry `cleanup-survives-termination` with `status: active`, in the entry format of \u00a7 1, and the Contents list names the entry.",
+        "`references/patterns.md` has a new entry `cleanup-survives-termination` with `status: active`, in the entry format of § 1, and the Contents list names the entry.",
         "The entry `evidence` names run `harness-20261130T005341Z` finding F1, L3 evidence, and the human ruling from US-001.",
         "The entry `see_fail` names `Sweep = FALSE` with exit 13 and `loopTo:-1` and cites `assets/evals/KillSweepBroken.cfg`.",
         "The entry holds no product code, no secrets, and no production log content.",
-        "`references/discovery.md` \u00a7 2 coupling pass lists two \"signal-path cleanup\" smells. Smell 1: a `finally` around `spawnSync` does not run on `SIGINT`, `SIGTERM`, or `SIGHUP`. Smell 2: a blocking `spawnSync` starves JS signal handlers.",
-        "`references/discovery.md` \u00a7 6 records the calibration data point: the confirmed finding came from the rank-1 candidate with sum 4 of 6.",
+        "`references/discovery.md` § 2 coupling pass lists two \"signal-path cleanup\" smells. Smell 1: a `finally` around `spawnSync` does not run on `SIGINT`, `SIGTERM`, or `SIGHUP`. Smell 2: a blocking `spawnSync` starves JS signal handlers.",
+        "`references/discovery.md` § 6 records the calibration data point: the confirmed finding came from the rank-1 candidate with sum 4 of 6.",
         "`assets/run.json` has the same `calibration` field as the run record of US-001.",
-        "`assets/findings.md` has a \"Below-model risks\" list for each finding, and `SKILL.md` \u00a7 6 names that list in the report contents.",
-        "`SKILL.md` \u00a7 5 states that a PLAUSIBLE-BUG finding must cite a proposed repro diff under `${RUN}/proposed/`.",
+        "`assets/findings.md` has a \"Below-model risks\" list for each finding, and `SKILL.md` § 6 names that list in the report contents.",
+        "`SKILL.md` § 5 states that a PLAUSIBLE-BUG finding must cite a proposed repro diff under `${RUN}/proposed/`.",
         "`bash .agro/skills/state-machines/scripts/eval.sh` prints `17` and exits 0.",
         "`CHANGELOG.md` `## [Unreleased]` has one entry for the state-machines skill update.",
         "Typecheck passes"
@@ -144,5 +144,6 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1689
 }
