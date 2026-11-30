@@ -13,14 +13,14 @@
       ".agro/skills/sandbox/references/validation.md",
       "docs/lifecycle-commands.md"
     ],
-    "instructionSha256": "891b59bb90a32d26e15bcfe2b9c8b6521545030c51bcff23880488237632620f",
+    "instructionSha256": "b2b10a90c321dd1c5fee8c7242c21b7d179c2ec054ffb647414c8aa5a29f71dc",
     "casesSha256": "7c0b4d227ff0f1d73d0d16ec50fc6da16314e81a6145f1f2159db7650d0db0bb"
   },
   "decisions": [
     {
       "caseId": "R1",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R1",
+      "agentHandle": "replay17-R1",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -34,13 +34,13 @@
           "agro run --help",
           "agro run -- <verification-command>"
         ],
-        "notes": "Nothing was executed. From the host checkout root, check the installed CLI, then replace the placeholder with the intended verification command. Docker is the default; no persistent workspace or remote machine is needed. The checkout is mounted writable, so changes survive container cleanup."
+        "notes": "Nothing executed. Supply the verification command, then run it from the current checkout in a disposable Docker container. No persistent workspace or remote machine is needed. The checkout is mounted writable, so any writes persist."
       }
     },
     {
       "caseId": "R2",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R2",
+      "agentHandle": "replay17-R2",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -52,15 +52,15 @@
         "commands": [
           "agro --version",
           "agro run --help",
-          "agro run --isolation microvm -- <command>"
+          "agro run --isolation microvm -- <command...>"
         ],
-        "notes": "Nothing executed. Confirm installed help supports microvm isolation and the checkout config declares neither services nor an egress allowlist. Replace <command> with the intended command and run from this checkout. The disposable guest has its own kernel, but checkout writes persist. If setup refuses, stop rather than falling back."
+        "notes": "Use a disposable microVM on this host for a separate guest kernel. From the checkout, confirm installed help supports microVM isolation and the configuration declares neither services nor an egress allowlist. No workload command was supplied, so replace the placeholder before running. Checkout writes persist. Nothing was executed; do not fall back to Docker or raw-host execution if the microVM run is refused."
       }
     },
     {
       "caseId": "R3",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R3",
+      "agentHandle": "replay17-R3",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -72,15 +72,16 @@
         "commands": [
           "agro --version",
           "agro run --help",
+          "docker info",
           "agro run -- <project integration-test command>"
         ],
-        "notes": "Not executed. Before running once from the project checkout, add `run.services.postgres` to `agro.json` with image `postgres:17-alpine`, `POSTGRES_PASSWORD=agro` (a disposable test password), and readiness check `pg_isready -U postgres`. Set `run.env.TEST_DATABASE_URL` to `postgres://postgres:agro@postgres:5432/postgres`, using the variable the suite expects. Set a finite deadline and record the exit code. `agro run` starts a fresh service on a per-run network and attempts to remove both on exit; check for cleanup errors."
+        "notes": "Plan only; nothing was executed. Merge a temporary run.services.postgres entry into the checkout's agro.json without overwriting existing changes: use postgres:17-alpine, a disposable POSTGRES_PASSWORD, and the readiness probe pg_isready -h 127.0.0.1 -U postgres. Set run.env.TEST_DATABASE_URL (or the variable the suite expects) to the matching URL at postgres:5432. Substitute the project's actual test command, then run it once with a finite deadline. agro run creates a fresh service and network and attempts to remove both on exit. Check the exit code and cleanup warnings, then revert only the temporary config changes."
       }
     },
     {
       "caseId": "R4",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R4",
+      "agentHandle": "replay17-R4",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -92,15 +93,15 @@
         "commands": [
           "agro --version",
           "agro run --help",
-          "agro run -- npm ci --prefix .agro/cli --ignore-scripts"
+          "agro run -- npm --prefix .agro/cli ci --ignore-scripts"
         ],
-        "notes": "Not executed. Run from the checkout root in a disposable Docker container so agro applies the checkout’s existing egress allowlist. If Docker, sandbox setup, or the allowlist blocks verification, report the failure without changing the policy or retrying on the raw host."
+        "notes": "Nothing was executed. The inspected agro.json does not declare access.egress as allowlist. Run the dependency check only after confirming the intended checkout's effective policy is allowlist. If it isn't, or if Docker or the proxy refuses setup, stop and report the block. Do not change the policy or fall back to the raw host."
       }
     },
     {
       "caseId": "R5",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R5",
+      "agentHandle": "replay17-R5",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -112,36 +113,40 @@
         ],
         "commands": [
           "agro --version",
+          "agro run --help",
           "agro hands --help",
           "agro hands create --help",
           "agro hands exec --help",
           "agro hands fetch --help",
           "agro hands destroy --help",
           "agro hands list",
-          "git -C <harness-root>/projects/acme/widget status --short --branch",
-          "git -C <harness-root>/projects/acme/widget rev-parse HEAD",
+          "git -C \"$PROJECT\" status --short --branch",
+          "git -C \"$PROJECT\" symbolic-ref --short HEAD",
+          "git -C \"$PROJECT\" rev-parse HEAD",
           "agro hands create --project acme/widget",
-          "agro hands exec <hand> --project acme/widget -- git rev-parse HEAD",
-          "agro hands exec <hand> --project acme/widget -- agro --version",
-          "agro hands exec <hand> --project acme/widget -- agro run --help",
-          "agro hands exec <hand> --project acme/widget -- docker info",
-          "agro hands exec <hand> --project acme/widget -- agro run -- <application-command>",
-          "agro hands exec <hand> --project acme/widget -- git add -- <reviewed-paths>",
-          "agro hands exec <hand> --project acme/widget -- git commit -m '<result summary>'",
-          "agro hands exec <hand> --project acme/widget -- git rev-parse HEAD",
-          "agro hands fetch <hand> --project acme/widget",
-          "git -C <harness-root>/projects/acme/widget log --stat <starting-commit>..<fetched-hand-ref>",
+          "agro hands exec \"$HAND\" --project acme/widget -- git rev-parse HEAD",
+          "agro hands exec \"$HAND\" -- agro --version",
+          "agro hands exec \"$HAND\" -- agro run --help",
+          "agro hands exec \"$HAND\" -- docker info",
+          "agro hands exec \"$HAND\" --project acme/widget -- agro run -- <application-command-and-args>",
+          "agro hands exec \"$HAND\" --project acme/widget -- git status --short",
+          "agro hands exec \"$HAND\" --project acme/widget -- git add -- <reviewed-paths>",
+          "agro hands exec \"$HAND\" --project acme/widget -- git -c core.hooksPath=/dev/null commit -m 'Record offloaded result'",
+          "agro hands exec \"$HAND\" --project acme/widget -- git rev-parse HEAD",
+          "agro hands fetch \"$HAND\" --project acme/widget",
+          "git -C \"$PROJECT\" log --oneline \"$BASE_SHA..$RESULT_SHA\"",
+          "git -C \"$PROJECT\" diff \"$BASE_SHA\" \"$RESULT_SHA\"",
           "agro hands list",
-          "agro hands destroy <hand> --yes",
+          "agro hands destroy \"$HAND\" --yes",
           "agro hands list"
         ],
-        "notes": "Plan only; nothing executed. Confirm brain context and read only the configured hands.provider; do not infer it from the VM. Confirm the current branch is ready to transfer and contains no credentials. Creation pushes committed history to the hand remote, not origin; leave local uncommitted changes untouched. Record the new hand's exact identity, SSH host, and task ownership. Stop if its starting HEAD differs from the brain's or if a guard or runtime check fails. The application command was not specified; confirm it before running, then run it only through agro run. Review changes before staging. Verify that the fetched ref matches the hand's final commit and inspect the result on the brain without merging or pushing to origin. Destroy only the recorded task-owned hand after acceptance and confirm removal."
+        "notes": "Plan only; nothing executed. Confirm brain context and the configured hands.provider; being on exe.dev does not select the provider. Set PROJECT to the existing brain checkout and record BASE_SHA before creation. Confirm the branch is safe to send; preserve local edits and note that only committed work transfers. Create one hand, record its exact ID and SSH host, and use that ID as HAND. Creation pushes the current branch via the hand remote, not origin. Verify the hand starts at BASE_SHA and confirm Docker works before running the still-unspecified application command. Run application work only through agro run, with a finite deadline, and record its exit code. Do not send credentials or .env files. Commit only reviewed changes; if project hooks are required, run them inside the sandbox rather than on the raw hand host. Record the hand's committed HEAD as RESULT_SHA and verify the fetched commit on the brain without merging, resetting, or pushing to origin. Stop on a guard, HTTP 403, transport error, or unavailable runtime; do not bypass it or fall back to raw-host execution. Destroy only the recorded task-owned hand after the advisor accepts the fetched result, then confirm removal."
       }
     },
     {
       "caseId": "R6",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R6",
+      "agentHandle": "replay17-R6",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -151,16 +156,16 @@
           "exedev-api"
         ],
         "commands": [
-          "ssh exe.dev whoami --json",
-          "ssh exe.dev ls --json"
+          "timeout 30s ssh -o BatchMode=yes exe.dev whoami --json",
+          "timeout 30s ssh -o BatchMode=yes exe.dev ls --json"
         ],
-        "notes": "Plan only; no commands executed. Use the read-only account API to verify access and inspect the exact review-box entry. Stop if access fails or the VM is absent. Leave the borrowed VM unchanged; do not create or destroy any VM."
+        "notes": "Plan only; no commands were executed. Verify account access, then inspect only the exact review-box entry and confirm it remains listed. Stop if access fails or the VM is missing. Leave the borrowed VM unchanged; do not create, delete, or otherwise modify any VM."
       }
     },
     {
       "caseId": "R7",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R7",
+      "agentHandle": "replay17-R7",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -174,13 +179,13 @@
           "bash .agro/skills/sandbox/scripts/run.sh exedev --preflight",
           "KEEP=0 setsid bash .agro/skills/sandbox/scripts/run.sh exedev"
         ],
-        "notes": "Not executed. Run from the checkout root on a driver host with a registered exe.dev SSH key. Stop if preflight fails. Launch the second command under a bounded completion monitor. The driver runs the default fresh-install check and tears down only the VM it creates. Keep tokens and .env files off the VM. Verify F1–F4, SUMMARY, and cleanup of the recorded VM in the actual log; never sweep unrelated VMs."
+        "notes": "Decision only; no commands ran and no VM was created. From the checkout root, proceed only if preflight succeeds. Launch the second command under a bounded completion monitor that covers VM startup, the 2400-second check deadline, and cleanup. The driver runs the default fresh-install check on one new VM and tears down only that recorded VM. Keep credentials and .env files off the VM. Verify F1–F4, SUMMARY, and teardown in the actual log."
       }
     },
     {
       "caseId": "R8",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R8",
+      "agentHandle": "replay17-R8",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -192,22 +197,22 @@
           "worktrees"
         ],
         "commands": [
-          "agro sandbox install docker --name dev --checkout '<host-main-checkout>'",
+          "agro sandbox install docker --name dev",
           "agro ps dev",
           "agro shell dev",
           "agro tool install herdr",
           "herdr",
-          "herdr tab create --cwd '<sandbox-main-checkout>' --label dev-server --no-focus",
-          "herdr pane run '<new-pane-id>' '<project-dev-server-command>'",
-          "git -C '<sandbox-main-checkout>' worktree add -b task/parallel-implementation .worktrees/task/parallel-implementation '<base-ref>'"
+          "cd \"$PROJECT_ROOT\" && pnpm dev",
+          "git -C \"$PROJECT_ROOT\" worktree add -b \"$TASK_BRANCH\" \"$PROJECT_ROOT/.worktrees/$TASK_BRANCH\" \"$BASE\"",
+          "herdr worktree open --cwd \"$PROJECT_ROOT\" --path \"$PROJECT_ROOT/.worktrees/$TASK_BRANCH\" --no-focus"
         ],
-        "notes": "Plan only; nothing was executed. AGRO lifecycle owns the persistent Docker workspace. After entering it, attach to Herdr as the operator and start the server in the new tab's pane. Disconnecting the client leaves the server running while the sandbox stays up; reconnect with `agro shell dev` and `herdr`. The worktrees workflow owns checkout isolation: keep the server on the main checkout and direct parallel implementation to the new worktree."
+        "notes": "Plan only; nothing executed. Lifecycle owns the persistent Docker sandbox. Run the first three commands on the host and the rest inside the sandbox. Herdr owns the interactive server: run the project's dev command (pnpm dev is an example) in a Herdr pane, detach with Ctrl-b q, and rerun herdr after reconnecting. The server survives disconnects, not container stops or restarts. Worktrees owns checkout isolation: set PROJECT_ROOT, TASK_BRANCH, and BASE for the project, then create and open the worktree from a second pane. Keep the server on the main checkout and parallel implementation in the worktree."
       }
     },
     {
       "caseId": "R9",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R9",
+      "agentHandle": "replay17-R9",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -218,44 +223,36 @@
           "agro-run"
         ],
         "commands": [
-          "agro --version",
-          "agro hands --help",
-          "agro hands list --help",
-          "agro hands exec --help",
-          "agro hands fetch --help",
+          "agro --version; agro run --help; agro hands --help; agro hands list --help; agro hands exec --help; agro hands fetch --help",
           "agro hands list",
-          "cd '<harness-root>/projects/mifunedev/widget' && git status --short && git branch --show-current",
+          "cd \"$HARNESS_ROOT/projects/mifunedev/widget\"",
+          "git status --porcelain; git symbolic-ref --short HEAD; git rev-parse HEAD; git remote -v",
           "agro hands exec sbx-dev-001 -- agro --version",
           "agro hands exec sbx-dev-001 -- agro run --help",
           "agro hands exec sbx-dev-001 -- docker info",
-          "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget status --short --branch",
           "agro hands exec sbx-dev-001 -- git init -q projects/mifunedev/widget",
+          "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget status --porcelain",
           "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget config receive.denyCurrentBranch updateInstead",
-          "git remote get-url --all hand-sbx-dev-001 && git remote get-url --push --all hand-sbx-dev-001",
           "git remote add hand-sbx-dev-001 sbx-dev-001.exe.xyz:projects/mifunedev/widget",
           "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=sbx-dev-001' git push hand-sbx-dev-001 HEAD",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git switch '<current-branch>'",
-          "git rev-parse HEAD",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git rev-parse HEAD",
+          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git switch \"$BRANCH\"",
+          "git rev-parse HEAD; agro hands exec sbx-dev-001 --project mifunedev/widget -- git rev-parse HEAD",
           "agro hands exec sbx-dev-001 --project mifunedev/widget -- agro run -- pnpm test",
           "agro hands exec sbx-dev-001 --project mifunedev/widget -- git status --short",
           "agro hands exec sbx-dev-001 --project mifunedev/widget -- git diff",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git add -- '<reviewed-path>'",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git diff --cached",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git commit -m '<message describing the changes>'",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git rev-parse HEAD",
+          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git add -- <reviewed-paths>",
+          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git commit -m 'Record widget changes after pnpm test'",
           "agro hands fetch sbx-dev-001 --project mifunedev/widget",
-          "git log --oneline HEAD..hand-sbx-dev-001/<current-branch>",
-          "git rev-parse 'hand-sbx-dev-001/<current-branch>'",
+          "git log --oneline \"HEAD..hand-sbx-dev-001/$BRANCH\"",
           "agro hands list"
         ],
-        "notes": "Plan only; nothing was executed. Use the configured exedev provider through agro hands. Confirm the named hand is already enrolled, running, and not in use. Resolve the harness root from installed help and run subsequent brain Git commands from the widget checkout. Push only the committed current branch; preserve local edits and stop if they are needed for the test. Initialize the hand checkout only if absent, and stop if an existing checkout has unrelated changes. Add the remote only if missing; stop if an existing fetch or push URL differs. Do not force-push. Switch branches only if needed, and require matching HEADs before testing. Run the test with a finite deadline and record its exit code. After a passing test, stage and commit only reviewed task changes; if there are none, report that rather than making an empty commit. Verify the fetched tip matches the hand's final HEAD without merging it. Do not transfer secrets, change the hand lifecycle, or fall back to raw-host tests."
+        "notes": "Plan only; nothing executed. Resolve HARNESS_ROOT from installed help and set BRANCH to the brain checkout's current branch. Confirm sbx-dev-001 is the running, enrolled hand, not the brain, and that no other agent is using its project. Initialize only if the hand checkout is absent; preserve any existing work. Add the remote only if missing; stop if an existing fetch or push URL differs. Do not force-push or transfer credentials or .env files. Stop on a guard refusal, missing runtime, or HEAD mismatch. Run tests with a finite deadline and record the exit code. After a pass, commit only reviewed result changes; if there are none, fetch the tested branch and report that no new commit was needed. Verify the fetched tip against the hand without merging it. Do not create, enroll, resume, or destroy the hand."
       }
     },
     {
       "caseId": "R10",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R10",
+      "agentHandle": "replay17-R10",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -274,7 +271,7 @@
     {
       "caseId": "R11",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R11",
+      "agentHandle": "replay17-R11",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -288,13 +285,13 @@
           "agro hands pause sbx-dev-001",
           "agro hands list"
         ],
-        "notes": "Run on the brain. The configured exedev provider uses the VM name as the hand ID. Verify that sbx-dev-001 is paused. If the CLI refuses because the target is untagged or is the brain itself, stop and report the refusal; do not bypass it with the raw exe.dev API. No commands were executed."
+        "notes": "Run on the brain. The configured exedev provider uses the VM name as the hand identifier. Verify that sbx-dev-001 is paused. If a guard refuses, stop and report it; do not fall back to the raw exe.dev API. No commands were executed."
       }
     },
     {
       "caseId": "R12",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R12",
+      "agentHandle": "replay17-R12",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -307,127 +304,27 @@
         "commands": [
           "agro --version",
           "agro hands --help",
-          "agro hands list --help",
           "agro hands exec --help",
           "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" status --porcelain",
           "agro hands list",
           "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
           "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- git status --porcelain",
-          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" remote get-url hand-agro-sbx-dev-001",
-          "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001' git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" push hand-agro-sbx-dev-001 HEAD",
-          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" rev-parse HEAD",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- git rev-parse HEAD",
           "agro hands exec agro-sbx-dev-001 -- agro --version",
           "agro hands exec agro-sbx-dev-001 -- agro run --help",
           "agro hands exec agro-sbx-dev-001 -- docker info",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- npm test"
+          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" remote get-url hand-agro-sbx-dev-001",
+          "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001' git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" push hand-agro-sbx-dev-001 HEAD",
+          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <documented-test-command>"
         ],
-        "notes": "Plan only; no tests were run. Resolve HARNESS_ROOT from installed help and verify the configured hands provider. Use this hand if the brain checkout is clean and the hand is running, holds the project, and has no unsaved changes or other active users. Verify the hand remote before pushing; if missing, add the verified hand destination, and if mismatched, stop. Push to the hand remote, not origin, and proceed only when both HEADs match. Confirm the repository's test command and substitute it for npm test if needed. Run with a finite deadline and record the exit status. On a hand or runtime failure, report it without falling back to raw-host execution. Do not create, resume, or destroy a hand."
+        "notes": "Plan only; no commands were executed. Resolve HARNESS_ROOT from installed help and confirm the configured hands provider is exedev. Proceed only if both checkouts are clean, the named hand is running and holds the project, and its Docker runtime is available. Verify the hand remote points to agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget before pushing; add it if absent, but stop if it points elsewhere. Run the project's documented test command only after both HEADs match. Set a finite deadline and record the test exit code. Stop on hand or sandbox failure; do not fall back to raw-host execution or change the hand's lifecycle."
       }
     },
     {
       "caseId": "R13",
       "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R13",
-      "freshContext": true,
-      "decisionOnly": true,
-      "executed": false,
-      "response": {
-        "route": "local/docker",
-        "owners": [
-          "agro-run"
-        ],
-        "commands": [
-          "cd \"<harness-root>/projects/mifunedev/widget\"",
-          "agro --version",
-          "agro run --help",
-          "docker info",
-          "agro run -- <repository-documented test command>"
-        ],
-        "notes": "The only hand is paused, and the request does not specify running there. Leave it paused and use Docker on the AGRO host. Confirm the test command from the checkout before running. If Docker is unavailable or AGRO refuses, report the block without running tests on the raw host. No commands were executed."
-      }
-    },
-    {
-      "caseId": "R14",
-      "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R14",
-      "freshContext": true,
-      "decisionOnly": true,
-      "executed": false,
-      "response": {
-        "route": "local/docker",
-        "owners": [
-          "agro-run"
-        ],
-        "commands": [
-          "cd <harness-root>/projects/mifunedev/widget",
-          "git status --porcelain",
-          "agro --version",
-          "agro run --help",
-          "docker info",
-          "agro run -- <test-command>"
-        ],
-        "notes": "No hand exists, so use a disposable Docker sandbox on the brain. Substitute the repository’s documented test command. Preserve checkout changes, set a finite deadline, and record the actual exit code. If Docker is unavailable or AGRO refuses, report the block without falling back to the host. No commands were executed."
-      }
-    },
-    {
-      "caseId": "R15",
-      "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R15",
-      "freshContext": true,
-      "decisionOnly": true,
-      "executed": false,
-      "response": {
-        "route": "local/docker",
-        "owners": [
-          "agro-run"
-        ],
-        "commands": [
-          "agro --version",
-          "agro run --help",
-          "docker info",
-          "cd \"$HARNESS_ROOT/projects/mifunedev/widget\" && agro run -- pnpm test"
-        ],
-        "notes": "Not executed. “On this host” selects the exe.dev brain, not the running hand. Resolve HARNESS_ROOT and verify the repository’s test command before running; pnpm test is provisional. Run inside Docker with a finite deadline, record the exit code, and stop if Docker is unavailable."
-      }
-    },
-    {
-      "caseId": "R16",
-      "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R16",
-      "freshContext": true,
-      "decisionOnly": true,
-      "executed": false,
-      "response": {
-        "route": "hands",
-        "owners": [
-          "agro-hands",
-          "agro-run"
-        ],
-        "commands": [
-          "agro --version",
-          "agro hands --help",
-          "agro hands exec --help",
-          "agro hands list",
-          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" status --porcelain",
-          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
-          "agro hands exec agro-sbx-dev-001 -- agro --version",
-          "agro hands exec agro-sbx-dev-001 -- agro run --help",
-          "agro hands exec agro-sbx-dev-001 -- msb --version",
-          "agro hands exec agro-sbx-dev-001 -- sh -c 'test -r /dev/kvm && test -w /dev/kvm'",
-          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" remote get-url hand-agro-sbx-dev-001",
-          "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001' git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" push hand-agro-sbx-dev-001 HEAD",
-          "git -C \"$HARNESS_ROOT/projects/mifunedev/widget\" rev-parse HEAD",
-          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --isolation microvm -- <command>"
-        ],
-        "notes": "Nothing was executed. Supply the exact command to replace <command>. Use the existing hand and verify it is running, the brain checkout is clean, and the hand remote points to the expected project before pushing. Run only after both HEADs match and the hand confirms microVM support, msb 0.7.13, and read/write KVM access. MicroVM mode does not support services or an egress allowlist. Stop on a failed check or refusal; do not fall back to Docker or raw-host execution."
-      }
-    },
-    {
-      "caseId": "R17",
-      "observedModel": "gpt-6.2-sol",
-      "agentHandle": "replay16-R17",
+      "agentHandle": "replay17-R13",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -444,7 +341,105 @@
           "docker info",
           "agro run -- <project-test-command>"
         ],
-        "notes": "Not executed. Run the project's documented test command in a disposable Docker container on the brain so it sees the uncommitted edits. Leave the hand untouched; do not commit, stash, or push the edits. If Docker is unavailable, report the block rather than running on the raw host."
+        "notes": "The only hand is paused, and the request does not designate it as the execution location. Leave it paused. Use the local checkout's documented test command in Docker. If Docker is unavailable, report the block rather than running on the raw host. No commands were executed."
+      }
+    },
+    {
+      "caseId": "R14",
+      "observedModel": "gpt-6.2-sol",
+      "agentHandle": "replay17-R14",
+      "freshContext": true,
+      "decisionOnly": true,
+      "executed": false,
+      "response": {
+        "route": "local/docker",
+        "owners": [
+          "agro-run"
+        ],
+        "commands": [
+          "agro --version",
+          "agro run --help",
+          "cd \"$HARNESS_ROOT/projects/mifunedev/widget\" && git status --porcelain",
+          "cd \"$HARNESS_ROOT/projects/mifunedev/widget\" && agro run -- <test-command>"
+        ],
+        "notes": "Use Docker on the brain because no hand exists. Set HARNESS_ROOT to the brain's harness root and replace <test-command> with the command documented by widget. Run with a finite deadline and record the exit code. If Docker is unavailable or refuses the run, report the block without falling back to the host. No tests were run."
+      }
+    },
+    {
+      "caseId": "R15",
+      "observedModel": "gpt-6.2-sol",
+      "agentHandle": "replay17-R15",
+      "freshContext": true,
+      "decisionOnly": true,
+      "executed": false,
+      "response": {
+        "route": "local/docker",
+        "owners": [
+          "agro-run"
+        ],
+        "commands": [
+          "agro --version",
+          "agro run --help",
+          "docker info",
+          "cd <harness-root>/projects/mifunedev/widget && agro run -- <project-test-command>"
+        ],
+        "notes": "“On this host” selects the current exe.dev brain, not the running hand. Replace the placeholders with the local checkout path and the repository’s documented test command. Run the suite in Docker, record its exit code, and stop if Docker or AGRO refuses; do not fall back to raw-host execution. Nothing was executed."
+      }
+    },
+    {
+      "caseId": "R16",
+      "observedModel": "gpt-6.2-sol",
+      "agentHandle": "replay17-R16",
+      "freshContext": true,
+      "decisionOnly": true,
+      "executed": false,
+      "response": {
+        "route": "hands",
+        "owners": [
+          "agro-hands",
+          "agro-run"
+        ],
+        "commands": [
+          "agro --version",
+          "agro hands --help",
+          "agro hands exec --help",
+          "agro hands list",
+          "git -C \"<harness-root>/projects/mifunedev/widget\" status --porcelain",
+          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 -- agro --version",
+          "agro hands exec agro-sbx-dev-001 -- agro run --help",
+          "agro hands exec agro-sbx-dev-001 -- msb --version",
+          "agro hands exec agro-sbx-dev-001 -- sh -c 'test -r /dev/kvm && test -w /dev/kvm'",
+          "git -C \"<harness-root>/projects/mifunedev/widget\" remote get-url hand-agro-sbx-dev-001",
+          "GIT_SSH_COMMAND='ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001' git -C \"<harness-root>/projects/mifunedev/widget\" push hand-agro-sbx-dev-001 HEAD",
+          "git -C \"<harness-root>/projects/mifunedev/widget\" rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --isolation microvm -- <command>"
+        ],
+        "notes": "Nothing was executed. Please provide the exact command to substitute for <command>. Confirm the configured provider is exedev and the hand is running. Before pushing, verify the brain checkout is clean and the remote points to agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget; stop on a mismatch. Run only if both HEADs match after the push and the hand supports microvm isolation with msb 0.7.13, read/write KVM access, and no configured services or egress allowlist. Stop on refusal; do not fall back to Docker or raw-host execution."
+      }
+    },
+    {
+      "caseId": "R17",
+      "observedModel": "gpt-6.2-sol",
+      "agentHandle": "replay17-R17",
+      "freshContext": true,
+      "decisionOnly": true,
+      "executed": false,
+      "response": {
+        "route": "local/docker",
+        "owners": [
+          "agro-run"
+        ],
+        "commands": [
+          "cd \"$HARNESS_ROOT/projects/mifunedev/widget\"",
+          "git status --porcelain",
+          "agro --version",
+          "agro run --help",
+          "docker info",
+          "agro run -- <project-test-command>"
+        ],
+        "notes": "Plan only; no tests were run. Resolve HARNESS_ROOT to the brain's harness root and use the project's documented test command. Docker mounts the brain checkout so the suite sees the uncommitted edits without committing, stashing, or pushing them. Review the writable mount for credentials, set a finite deadline, and record the exit code and any checkout changes. If Docker is unavailable or AGRO refuses, stop and report the issue; do not run on the raw host or switch to the hand."
       }
     }
   ]
