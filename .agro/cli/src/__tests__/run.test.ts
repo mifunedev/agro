@@ -4,7 +4,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AGRO_COMMANDS } from "../command-table.js";
-import { runRun } from "../commands/run.js";
+import { pidAlive, runRun } from "../commands/run.js";
 import { agroConfigPath } from "../lib/agro-config.js";
 import { EGRESS_PROXY_IMAGE, EGRESS_SQUID_CONF } from "../lib/egress-policy.js";
 import { EphemeralExecutionTarget, HostOnlyError, MicrovmExecutionTarget } from "../lib/execution/index.js";
@@ -38,6 +38,10 @@ function tempDir(): string {
   return dir;
 }
 
+function sweepListing(cmd: string, args: readonly string[]): boolean {
+  return cmd === "docker" && args.includes("--format") && args.some((arg) => arg.startsWith("label=agro.run.host="));
+}
+
 interface RecordedCall {
   cmd: string;
   args: string[];
@@ -51,6 +55,7 @@ function fakeRunner(opts: { toplevel?: string; exitCode?: number }): {
 } {
   const calls: RecordedCall[] = [];
   const run: LifecycleRunner = (cmd, args, o) => {
+    if (sweepListing(cmd, args)) return { status: 0 };
     calls.push({ cmd, args, stdio: o.stdio, ...(o.cwd !== undefined ? { cwd: o.cwd } : {}) });
     if (cmd === "git") {
       return opts.toplevel === undefined
@@ -329,7 +334,7 @@ describe("runRun", () => {
     expect(out.stderr).toEqual([services
       ? "agro run: could not create network agro-run-missing: spawn docker ENOENT\n"
       : "agro run: failed to run docker run img:1 (spawn docker ENOENT)\n"]);
-    expect(docker).toHaveBeenCalledTimes(1);
+    expect(docker).toHaveBeenCalledTimes(2);
   });
 
   describe("services", () => {
@@ -362,6 +367,7 @@ describe("runRun", () => {
     ): { run: LifecycleRunner; calls: RecordedCall[] } {
       const calls: RecordedCall[] = [];
       const run: LifecycleRunner = (cmd, args, o) => {
+        if (sweepListing(cmd, args)) return { status: 0 };
         calls.push({ cmd, args: [...args], stdio: o.stdio });
         if (cmd === "git") return { status: 128 };
         return reply(args) ?? { status: 0, stdout: "", stderr: "" };
@@ -594,6 +600,7 @@ describe("runRun", () => {
     function recorder(reply: (args: string[]) => RunResult | undefined = () => undefined, seen?: (args: string[]) => void) {
       const calls: RecordedCall[] = [];
       const run: LifecycleRunner = (cmd, args, o) => {
+        if (sweepListing(cmd, args)) return { status: 0 };
         calls.push({ cmd, args: [...args], stdio: o.stdio });
         if (cmd === "git") return { status: 128 };
         seen?.(lifecycleArgs(args));
@@ -847,6 +854,7 @@ describe("runRun", () => {
     }): { run: LifecycleRunner; calls: RecordedCall[] } {
       const calls: RecordedCall[] = [];
       const run: LifecycleRunner = (cmd, args, o) => {
+        if (sweepListing(cmd, args)) return { status: 0 };
         calls.push({ cmd, args, stdio: o.stdio });
         if (cmd === "git") {
           return opts.toplevel === undefined ? { status: 128 } : { status: 0, stdout: `${opts.toplevel}\n` };
@@ -1049,6 +1057,7 @@ describe("runRun --sandbox", () => {
   function sandboxRunner(state: string, exitCode = 0): { run: LifecycleRunner; calls: RecordedCall[] } {
     const calls: RecordedCall[] = [];
     const run: LifecycleRunner = (cmd, args, o) => {
+      if (sweepListing(cmd, args)) return { status: 0 };
       calls.push({ cmd, args, stdio: o.stdio, ...(o.cwd !== undefined ? { cwd: o.cwd } : {}) });
       if (cmd === "docker" && args[0] === "inspect") return { status: 0, stdout: `${state}\n`, stderr: "" };
       return { status: exitCode };
@@ -1140,6 +1149,7 @@ describe("runRun signal cleanup", () => {
     const signals = new EventEmitter();
     const calls: string[][] = [];
     const runAsync: AsyncLifecycleRunner = async (cmd, args, opts) => {
+      if (sweepListing("docker", args)) return { status: 0 };
       calls.push(args);
       return reply?.(cmd, args, opts) ?? { status: 0 };
     };
@@ -1386,6 +1396,7 @@ describe("runRun --isolation microvm --sandbox", () => {
   function vmRunner(opts: { state?: string; inspectStatus?: number; exitCode?: number }): { run: LifecycleRunner; calls: RecordedCall[] } {
     const calls: RecordedCall[] = [];
     const run: LifecycleRunner = (cmd, args, o) => {
+      if (sweepListing(cmd, args)) return { status: 0 };
       calls.push({ cmd, args, stdio: o.stdio, ...(o.cwd !== undefined ? { cwd: o.cwd } : {}) });
       if (cmd === "msb" && args[0] === "--version") return { status: 0, stdout: "msb 0.7.13\n" };
       if (cmd === "msb" && args[0] === "inspect") {
@@ -1455,6 +1466,7 @@ describe("runRun --isolation microvm --sandbox", () => {
   it("exits 1 with the remedy when msb is the wrong version", async () => {
     const calls: RecordedCall[] = [];
     const run: LifecycleRunner = (cmd, args, o) => {
+      if (sweepListing(cmd, args)) return { status: 0 };
       calls.push({ cmd, args, stdio: o.stdio });
       return args[0] === "--version" ? { status: 0, stdout: "msb 0.8.0\n" } : { status: 0 };
     };
@@ -1462,5 +1474,110 @@ describe("runRun --isolation microvm --sandbox", () => {
     expect(await done).toBe(1);
     expect(out.stderr.join("")).toMatch(/^agro run: msb reports "msb 0\.8\.0", not 0\.7\.13; install msb/);
     expect(calls.map((c) => c.args[0])).toEqual(["--version"]);
+  });
+});
+
+describe("runRun startup sweep", () => {
+  const id = "sweepself";
+  const format = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}';
+
+  function fixture(reply: AsyncLifecycleRunner, alive: (pid: number) => boolean = () => false) {
+    const dir = tempDir();
+    writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1 }));
+    const calls: string[][] = [];
+    const runAsync: AsyncLifecycleRunner = async (cmd, args, opts) => {
+      calls.push([cmd, ...args]);
+      return (await reply(cmd, args, opts)) ?? { status: 0 };
+    };
+    const run: LifecycleRunner = () => ({ status: 128 });
+    const out = io();
+    const options = {
+      bin: "agro", command: ["true"], cwd: dir, image: "img:1", run, runAsync, signals: new EventEmitter(),
+      runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", now: () => 0, pidAlive: alive,
+    };
+    return { options, calls, out, dir };
+  }
+
+  const listing = (network: boolean) => [...(network ? ["network", "ls"] : ["ps", "-a"]), "--filter", "label=agro.run.host=test-host", "--format", format];
+
+  it("removes the containers, then the networks, of dead runs on this host before the command", async () => {
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-dead\tdeadrun\t100\nc-live\tliverun\t200\nc-self\tsweepself\t100\nc-perm\tpermrun\t300\n" };
+      if (args[0] === "network" && args[1] === "ls") return { status: 0, stdout: "n-dead\tdeadrun\t100\nn-live\tliverun\t200\n" };
+      return { status: 0 };
+    }, (pid) => pid !== 100);
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(f.calls.slice(0, 4)).toEqual([
+      ["docker", ...listing(false)], ["docker", ...listing(true)],
+      ["docker", "rm", "-f", "c-dead"], ["docker", "network", "rm", "n-dead"],
+    ]);
+    expect(f.calls[4]?.[1]).toBe("run");
+    expect(f.calls).toHaveLength(5);
+    expect(f.out.stderr).toEqual([]);
+  });
+
+  it("keeps a resource whose pid label is missing or not a number and warns once per run", async () => {
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-bad\tbadrun\tabc\nc-bad2\tbadrun\tabc\nc-none\tnonerun\t\n" };
+      if (args[0] === "network" && args[1] === "ls") return { status: 0, stdout: "n-bad\tbadrun\tabc\n" };
+      return { status: 0 };
+    });
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(f.calls.filter((c) => c[1] === "rm" || c[2] === "rm")).toEqual([]);
+    expect(f.out.stderr).toEqual([
+      "agro run: warning: kept the resources of run badrun: label agro.run.pid is missing or not a number\n",
+      "agro run: warning: kept the resources of run nonerun: label agro.run.pid is missing or not a number\n",
+    ]);
+  });
+
+  it("warns on a failed listing or removal and keeps the exit code of the command", async () => {
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-dead\tdeadrun\t100\n" };
+      if (args[0] === "network" && args[1] === "ls") return { status: 1, stderr: "Cannot connect to the Docker daemon\n" };
+      if (args[0] === "rm") return { status: 1, stderr: "permission denied\n" };
+      if (args[0] === "run") return { status: 7 };
+      return { status: 0 };
+    });
+    expect(await runRun(f.options, f.out.io)).toBe(7);
+    expect(f.out.stderr).toEqual([
+      "agro run: warning: could not list labeled networks: Cannot connect to the Docker daemon\n",
+      "agro run: could not remove c-dead: permission denied\n",
+    ]);
+  });
+
+  it("prints no sweep warning when the docker binary is missing", async () => {
+    const f = fixture(async () => ({ status: null, error: { code: "ENOENT", message: "spawn docker ENOENT" } }));
+    expect(await runRun(f.options, f.out.io)).toBe(1);
+    expect(f.out.stderr.filter((line) => /warning|list labeled/.test(line))).toEqual([]);
+    expect(f.calls.filter((c) => c[1] === "network")).toEqual([]);
+  });
+
+  it("sweeps before an agro run --sandbox command too", async () => {
+    const home = tempDir();
+    vi.stubEnv("AGRO_HOME", home);
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = join(home, "sandboxes", "dev");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "dev-box" })}\n`);
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-dead\tdeadrun\t100\n" };
+      return { status: 0 };
+    });
+    const run: LifecycleRunner = (cmd, args) => cmd === "docker" && args[0] === "inspect" ? { status: 0, stdout: "running\n" } : { status: 0 };
+    expect(await runRun({ ...f.options, run, sandbox: "dev", env: { ...HOST_ENV, AGRO_HOME: home } }, f.out.io)).toBe(0);
+    expect(f.calls.slice(0, 3)).toEqual([["docker", ...listing(false)], ["docker", ...listing(true)], ["docker", "rm", "-f", "c-dead"]]);
+    expect(f.calls[3]?.slice(0, 2)).toEqual(["docker", "exec"]);
+  });
+});
+
+describe("pidAlive", () => {
+  it("treats ESRCH as dead and success or EPERM as alive", () => {
+    const kill = vi.spyOn(process, "kill");
+    kill.mockImplementationOnce(() => true);
+    expect(pidAlive(1)).toBe(true);
+    kill.mockImplementationOnce(() => { throw Object.assign(new Error("EPERM"), { code: "EPERM" }); });
+    expect(pidAlive(1)).toBe(true);
+    kill.mockImplementationOnce(() => { throw Object.assign(new Error("ESRCH"), { code: "ESRCH" }); });
+    expect(pidAlive(1)).toBe(false);
   });
 });

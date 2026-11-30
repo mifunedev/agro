@@ -65,6 +65,7 @@ export interface RunOptions {
   usageLogPath?: string;
   appendUsage?: (path: string, line: string) => void;
   writeRecord?: (path: string, contents: string) => void;
+  pidAlive?: (pid: number) => boolean;
   version?: string;
 }
 
@@ -94,6 +95,7 @@ export interface SignalSource {
 class RunAborted extends Error {}
 
 interface RunContext {
+  id: string;
   opts: RunOptions;
   io: RunIO;
   runAsync: AsyncLifecycleRunner;
@@ -312,7 +314,7 @@ function cleanupDocker(ctx: RunContext, args: string[]) {
   return captured(ctx.runAsync, args, ctx.opts.teardownCallTimeoutMs ?? 30_000);
 }
 
-async function removeDocker(ctx: RunContext, name: string, network = false): Promise<void> {
+async function removeDocker(ctx: RunContext, name: string, network = false): Promise<boolean> {
   const args = network ? ["network", "rm", name] : ["rm", "-f", name];
   let r = await cleanupDocker(ctx, args);
   if (network && !r.ok && /active endpoints/i.test(r.detail)) {
@@ -321,11 +323,13 @@ async function removeDocker(ctx: RunContext, name: string, network = false): Pro
   }
   if (!r.ok && !/no such (container|network)|network\s+\S+\s+not found/i.test(r.detail)) {
     reportCleanup(ctx, network ? `network ${name}` : name, r.detail);
+    return false;
   }
+  return true;
 }
 
 function removeCommand(ctx: RunContext, docker: NonNullable<RunContext["docker"]>): Promise<void> {
-  return docker.commandRemoval ??= removeDocker(ctx, docker.name);
+  return docker.commandRemoval ??= removeDocker(ctx, docker.name).then(() => undefined);
 }
 
 function removeMicrovm(ctx: RunContext, vm: NonNullable<RunContext["vm"]>): Promise<void> {
@@ -383,6 +387,89 @@ function teardown(ctx: RunContext): Promise<void> {
   })();
 }
 
+export function pidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (err) {
+    return (err as NodeJS.ErrnoException).code !== "ESRCH";
+  }
+}
+
+interface SweepReport {
+  removed: string[];
+  failed: number;
+}
+
+interface LabeledResource {
+  id: string;
+  runId: string;
+  pid: string;
+}
+
+const SWEEP_FORMAT = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}';
+
+function warn(ctx: RunContext, message: string): void {
+  ctx.io.stderr(`${ctx.opts.bin} run: warning: ${message}\n`);
+}
+
+async function listLabeled(ctx: RunContext, network: boolean, host: string): Promise<LabeledResource[] | "missing" | undefined> {
+  const args = [...(network ? ["network", "ls"] : ["ps", "-a"]), "--filter", `label=agro.run.host=${host}`, "--format", SWEEP_FORMAT];
+  let r;
+  try {
+    r = await ctx.runAsync("docker", args, { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
+  } catch (err) {
+    warn(ctx, `could not list labeled ${network ? "networks" : "containers"}: ${messageOf(err)}`);
+    return undefined;
+  }
+  if (r.error?.code === "ENOENT") return "missing";
+  if (r.error !== undefined || r.status !== 0) {
+    warn(ctx, `could not list labeled ${network ? "networks" : "containers"}: ${(r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`)}`);
+    return undefined;
+  }
+  return (r.stdout ?? "").split("\n").filter((line) => line.trim() !== "").map((line) => {
+    const [id = "", runId = "", pid = ""] = line.split("\t");
+    return { id: id.trim(), runId: runId.trim(), pid: pid.trim() };
+  });
+}
+
+async function sweepDocker(ctx: RunContext, report: SweepReport): Promise<void> {
+  const host = ctx.opts.hostname ?? hostname();
+  const alive = ctx.opts.pidAlive ?? pidAlive;
+  const kinds: { network: boolean; resources: LabeledResource[] }[] = [];
+  for (const network of [false, true]) {
+    const listed = await listLabeled(ctx, network, host);
+    if (listed === "missing") return;
+    if (listed === undefined) report.failed++;
+    else kinds.push({ network, resources: listed });
+  }
+  const dead = new Map<string, boolean>();
+  for (const { resources } of kinds) {
+    for (const { runId, pid } of resources) {
+      if (runId === "" || runId === ctx.id || dead.has(runId)) continue;
+      if (!/^[1-9][0-9]*$/.test(pid)) {
+        warn(ctx, `kept the resources of run ${runId}: label agro.run.pid is missing or not a number`);
+        dead.set(runId, false);
+        continue;
+      }
+      dead.set(runId, !alive(Number(pid)));
+    }
+  }
+  for (const { network, resources } of kinds) {
+    for (const { id, runId } of resources) {
+      if (!dead.get(runId)) continue;
+      if (await removeDocker(ctx, id, network)) report.removed.push(`${network ? "network" : "container"} ${id} (run ${runId})`);
+      else report.failed++;
+    }
+  }
+}
+
+async function sweep(ctx: RunContext): Promise<SweepReport> {
+  const report: SweepReport = { removed: [], failed: 0 };
+  await sweepDocker(ctx, report);
+  return report;
+}
+
 function newRunId(opts: RunOptions): string {
   return (opts.runId ?? (() => randomBytes(6).toString("hex")))();
 }
@@ -428,7 +515,7 @@ async function runMicrovm(
     throw new Error("--isolation microvm with run.services or access.egress \"allowlist\" is not supported yet");
   }
   const image = opts.image ?? nonEmpty(settings.microvm?.image) ?? microvmImageRef(opts.version ?? AGRO_VERSION);
-  const id = newRunId(opts);
+  const id = ctx.id;
   const name = `agro-run-${id}`;
   const target = new MicrovmExecutionTarget({
     worktreeRoot: root,
@@ -509,7 +596,7 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
   const cwd = opts.cwd ?? process.cwd();
   const runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
   const ctx: RunContext = {
-    opts, io, runAsync, abort: new AbortController(), escalated: false,
+    id: newRunId(opts), opts, io, runAsync, abort: new AbortController(), escalated: false,
     tracked: async (cmd, args, options) => {
       ctx.abort.signal.throwIfAborted();
       try {
@@ -525,6 +612,8 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
     },
   };
   return withRunSignals(ctx, async () => {
+    await sweep(ctx);
+    ctx.abort.signal.throwIfAborted();
     if (opts.sandbox !== undefined) {
       return opts.isolation === "microvm"
         ? runInMicrovm(ctx, opts.sandbox, run)
@@ -536,7 +625,7 @@ export async function runRun(opts: RunOptions, io: RunIO): Promise<number> {
     const image = opts.image ?? defaultImage(config);
     const settings = config.run ?? {};
     const allowlist = config.access?.egress === "allowlist";
-    const id = newRunId(opts);
+    const id = ctx.id;
     const network = `agro-run-${id}`;
     const name = `${network}-cmd`;
     const labels = {

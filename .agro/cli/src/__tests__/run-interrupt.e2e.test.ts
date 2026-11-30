@@ -43,6 +43,15 @@ function launch(dir: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   return { child, closed, stderr: () => stderr };
 }
 
+function launchSync(dir: string, args: string[], env: NodeJS.ProcessEnv = {}) {
+  return spawnSync(process.execPath, [agro, "run", ...args], {
+    cwd: dir,
+    env: { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose", TMPDIR: dir, ...env },
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+}
+
 function running(child: ChildProcess): boolean {
   return child.exitCode === null && child.signalCode === null;
 }
@@ -165,6 +174,38 @@ describe.skipIf(!dockerAvailable || !enabled)("agro run interrupted in Docker", 
       await run.closed;
     }
   }, 40_000);
+
+  it("removes the resources of a SIGKILLed run at the next run", async () => {
+    const suffix = `svc${randomBytes(6).toString("hex")}`;
+    const dir = join(tmpdir(), `agro-e2e-${suffix}`);
+    mkdirSync(dir);
+    const config = (services: boolean) => writeFileSync(join(dir, "agro.json"), JSON.stringify({
+      version: 1, image: { ref: "alpine:3.20" }, ...(services ? { run: { services: { [suffix]: { image: "redis:7-alpine" } } } } : {}),
+    }));
+    config(true);
+    const run = launch(dir, []);
+    const owned: DockerRun = { dir, suffix };
+    runs.push(owned);
+    try {
+      const network = await until(() => {
+        if (!running(run.child)) throw new Error(`agro exited during setup: ${run.stderr()}`);
+        return serviceNames(suffix)[0]?.slice(0, -(suffix.length + 1));
+      }, "the test service");
+      owned.network = network;
+      await until(() => list("ps", "-q", "--filter", `network=${network}`).length >= 2 ? true : undefined, "the command container");
+      const filter = `label=agro.run.id=${network.slice("agro-run-".length)}`;
+      expect(run.child.kill("SIGKILL")).toBe(true);
+      expect(await run.closed).toEqual({ code: null, signal: "SIGKILL" });
+      expect(list("ps", "-aq", "--filter", filter).length).toBeGreaterThan(0);
+      config(false);
+      const next = launchSync(dir, ["--", "true"]);
+      expect({ status: next.status, containers: list("ps", "-aq", "--filter", filter), networks: list("network", "ls", "-q", "--filter", filter) }, next.stderr)
+        .toEqual({ status: 0, containers: [], networks: [] });
+    } finally {
+      if (running(run.child)) run.child.kill("SIGKILL");
+      await run.closed;
+    }
+  }, 90_000);
 });
 
 function hasMsb(): boolean {
