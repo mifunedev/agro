@@ -265,10 +265,10 @@ with a completion notice.
 
 ### Interrupting a run
 
-`agro run` cleans up its containers, networks, temporary proxy configuration,
-and disposable microVM on `SIGINT`, `SIGTERM`, or `SIGHUP`, including during
-setup. It forwards the first signal to the active child unless the terminal
-already delivered `SIGINT`. A second signal or a 10-second grace period forces
+`agro run` attempts to clean up its containers, networks, temporary proxy
+configuration, and disposable microVM on `SIGINT`, `SIGTERM`, or `SIGHUP`,
+including during setup. It forwards the first signal to the active child
+unless the terminal already delivered `SIGINT`. A second signal or a 10-second grace period forces
 the command to stop. After cleanup, the CLI exits with the code for the first
 signal: 130, 143, or 129, respectively. Cleanup errors go to stderr. With
 `--sandbox`, the CLI forwards signals but leaves the existing sandbox running.
