@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1686-signal-safe-run-cleanup",
+  "description": "Signal-safe cleanup for agro run: SIGINT/SIGTERM/SIGHUP handlers, async spawn, label-based idempotent teardown (FIX_SPEC PR1).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Signal-safe agro run teardown (FIX_SPEC PR1)",
+      "description": "As an operator or agent running agro run, I want the run's containers, networks, and microVM removed on SIGINT, SIGTERM, or SIGHUP so that interrupted runs leave nothing behind.",
+      "acceptanceCriteria": [
+        "The unit tests in § 6.1 (items 1-11) exist in .agro/cli/src/__tests__/run.test.ts and pass: `npx vitest run .agro/cli/src/__tests__/run.test.ts` exits 0.",
+        "`.agro/cli/src/__tests__/run-interrupt.e2e.test.ts` exists, skips without AGRO_E2E_DOCKER=1, fails on d5f06017 and passes on the fix with AGRO_E2E_DOCKER=1; both outputs are saved under .agro/tasks/signal-safe-run-cleanup/evidence/.",
+        "`pnpm run typecheck` exits 0.",
+        "`pnpm run build` exits 0.",
+        "`pnpm test` exits 0, or its failures match evidence/baseline.md.",
+        "docs/lifecycle-commands.md states the SIGINT/SIGTERM/SIGHUP cleanup contract, the agro.run.* labels, and the residual SIGKILL case with its manual remedy.",
+        "CHANGELOG.md has one ### Fixed entry under ## [Unreleased] that links #1686.",
+        "No file outside the § 2 list and .agro/tasks/signal-safe-run-cleanup/ changes."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/execution/runner.ts",
+        ".agro/cli/src/commands/run.ts",
+        ".agro/cli/src/lib/execution/ephemeral-target.ts",
+        ".agro/cli/src/lib/execution/microvm-target.ts",
+        ".agro/cli/src/__tests__/run.test.ts",
+        ".agro/cli/src/__tests__/run-interrupt.e2e.test.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/tasks/signal-safe-run-cleanup/evidence/"
+      ]
+    }
+  ]
+}
