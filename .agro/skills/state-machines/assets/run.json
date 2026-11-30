@@ -1,0 +1,17 @@
+{
+  "schema": "state-machines-run/v1",
+  "skillSha": "<git sha of .agro/skills/state-machines>",
+  "everystateVersion": "0.4.2",
+  "target": { "repo": "<owner/name>", "commit": "<sha>", "scope": "<path or subsystem>" },
+  "mode": "interactive | unattended",
+  "stops": { "H1": "reviewed | UNREVIEWED", "H2": "reviewed | UNREVIEWED", "H3": "ruled | awaiting" },
+  "inventory": [
+    { "rank": 1, "name": "<candidate>", "files": ["<file:line-range>"], "checks": { "money": 0, "racingWriters": 0, "retries": 0, "stallable": 0, "history": 0, "guardBypass": 0 }, "sum": 0, "decision": "MODEL | DEFER | SKIP", "promise": "<one sentence>" }
+  ],
+  "checks": "<path to checks.jsonl, one record per check.sh run>",
+  "gates": { "distinctPositive": false, "witnessExit": null, "mutationExit": null, "boundPlusOne": null },
+  "findings": [
+    { "id": "F1", "label": "PLAUSIBLE-BUG", "level": "L2", "candidateRank": 1, "pattern": "<pattern id | null>" }
+  ],
+  "retro": { "patternCandidate": null, "evalCandidate": null, "skillGap": null }
+}

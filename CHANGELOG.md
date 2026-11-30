@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add the `state-machines` skill to find implicit state machines, model the riskiest promise in TLA+, check it with a pinned everystate 0.4.2, and label counterexamples by evidence ([#1684](https://github.com/mifunedev/agro/issues/1684)).
+
 ## [0.41.1] - 2026-11-29
 
 ### Changed
