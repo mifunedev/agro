@@ -366,10 +366,10 @@ function teardown(ctx: RunContext): Promise<void> {
         if (docker.commandAttempted && ctx.firstSignal) await removeCommand(ctx, docker);
         if (proxy?.started) await removeDocker(ctx, proxy.container);
         for (const container of net?.containers ?? []) await removeDocker(ctx, container);
-        await removeLabeled(ctx, filter);
+        if (net || ctx.firstSignal) await removeLabeled(ctx, filter);
         if (proxy?.networkCreated) await removeDocker(ctx, proxy.network, true);
         if (net?.networkCreated) await removeDocker(ctx, net.network, true);
-        await removeLabeled(ctx, filter, true);
+        if (net || ctx.firstSignal) await removeLabeled(ctx, filter, true);
       }
       if (proxy?.configDir !== undefined) {
         try {

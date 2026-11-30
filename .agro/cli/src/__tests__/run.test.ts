@@ -1240,15 +1240,23 @@ describe("runRun signal cleanup", () => {
     expect(f.removals()).toEqual(cleanup);
   });
 
-  it("sweeps labeled containers and networks after a plain run", async () => {
+  it("skips label sweeps after a successful plain run", async () => {
+    const f = fixture(undefined, {});
+    expect(await runRun(f.options, io().io)).toBe(0);
+    expect(f.calls.map((args) => args[0])).toEqual(["run"]);
+  });
+
+  it("sweeps labeled containers and networks after SIGTERM interrupts a plain run", async () => {
     const filter = `label=agro.run.id=${id}`;
     const f = fixture(async (_cmd, args) => {
+      if (args[0] === "run") f.signals.emit("SIGTERM");
       if (args[0] === "ps") return { status: 0, stdout: "leftover-container\n" };
       if (args[0] === "network" && args[1] === "ls") return { status: 0, stdout: "leftover-network\n" };
       return { status: 0 };
     }, {});
-    expect(await runRun(f.options, io().io)).toBe(0);
+    expect(await runRun(f.options, io().io)).toBe(143);
     expect(f.calls.slice(1)).toEqual([
+      ["rm", "-f", command],
       ["ps", "-aq", "--filter", filter], ["rm", "-f", "leftover-container"],
       ["network", "ls", "-q", "--filter", filter], ["network", "rm", "leftover-network"],
     ]);
