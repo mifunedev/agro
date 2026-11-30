@@ -1,0 +1,26 @@
+### before (/home/exedev/projects/mifunedev/agro/.worktrees/skill/1688-state-machines-skill-updates/.agro/tasks/state-machines-skill-updates/evidence/skill-before/.agro/skills/state-machines)
+Charge.tla Charge.cfg exit=0 {"status":"ok","name":null,"distinct":29,"loopTo":null}
+Charge.tla ChargeBroken.cfg exit=12 {"status":"invariant","name":"ChargedAtMostOnce","distinct":10,"loopTo":null}
+Charge.tla ChargeReach.cfg exit=12 {"status":"invariant","name":"NeverConfirmed","distinct":8,"loopTo":null}
+LeaseLeak.tla LeaseLeak.cfg exit=0 {"status":"ok","name":null,"distinct":12,"loopTo":null}
+LeaseLeak.tla LeaseLeakBroken.cfg exit=13 {"status":"liveness","name":"EventuallyStopped","distinct":5,"loopTo":-1}
+LeaseLeak.tla LeaseLeakReach.cfg exit=12 {"status":"invariant","name":"NeverRunning","distinct":2,"loopTo":null}
+LeaseLeak.tla LeaseLeakVacuous.cfg exit=0 {"status":"ok","name":null,"distinct":0,"loopTo":null}
+StuckJob.tla StuckJob.cfg exit=0 {"status":"ok","name":null,"distinct":12,"loopTo":null}
+StuckJob.tla StuckJobBroken.cfg exit=13 {"status":"liveness","name":"EventuallyDestroyed","distinct":5,"loopTo":-1}
+StuckJob.tla StuckJobReach.cfg exit=12 {"status":"invariant","name":"NeverDestroyed","distinct":4,"loopTo":null}
+KillSweep.tla: fixture absent on this side
+### after (/home/exedev/projects/mifunedev/agro/.worktrees/skill/1688-state-machines-skill-updates/.agro/skills/state-machines)
+Charge.tla Charge.cfg exit=0 {"status":"ok","name":null,"distinct":29,"loopTo":null}
+Charge.tla ChargeBroken.cfg exit=12 {"status":"invariant","name":"ChargedAtMostOnce","distinct":10,"loopTo":null}
+Charge.tla ChargeReach.cfg exit=12 {"status":"invariant","name":"NeverConfirmed","distinct":8,"loopTo":null}
+LeaseLeak.tla LeaseLeak.cfg exit=0 {"status":"ok","name":null,"distinct":12,"loopTo":null}
+LeaseLeak.tla LeaseLeakBroken.cfg exit=13 {"status":"liveness","name":"EventuallyStopped","distinct":5,"loopTo":-1}
+LeaseLeak.tla LeaseLeakReach.cfg exit=12 {"status":"invariant","name":"NeverRunning","distinct":2,"loopTo":null}
+LeaseLeak.tla LeaseLeakVacuous.cfg exit=0 {"status":"ok","name":null,"distinct":0,"loopTo":null}
+StuckJob.tla StuckJob.cfg exit=0 {"status":"ok","name":null,"distinct":12,"loopTo":null}
+StuckJob.tla StuckJobBroken.cfg exit=13 {"status":"liveness","name":"EventuallyDestroyed","distinct":5,"loopTo":-1}
+StuckJob.tla StuckJobReach.cfg exit=12 {"status":"invariant","name":"NeverDestroyed","distinct":4,"loopTo":null}
+KillSweep.tla KillSweep.cfg exit=0 {"status":"ok","name":null,"distinct":6,"loopTo":null}
+KillSweep.tla KillSweepBroken.cfg exit=13 {"status":"liveness","name":"EventuallyReleased","distinct":5,"loopTo":-1}
+KillSweep.tla KillSweepReach.cfg exit=12 {"status":"invariant","name":"NeverSwept","distinct":6,"loopTo":null}
