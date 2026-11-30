@@ -127,8 +127,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. executed: docs/lifecycle-commands.md Interrupting a run describes the startup sweep and agro run --prune; the text there is no automatic sweep is gone (git diff). executed: R3-1, the docs say a SIGINT sent with kill while stdin is a TTY reaches only the CLI and the grace period applies. executed: R3-5, services step 5 now says Attempt to remove ... Cleanup errors go to stderr. executed: R3-5, egress section restores Inspect cleanup errors. Remove only resources that belong to the approved run. executed: R3-5, readiness paragraph restores At the deadline, the agent stops the run and inspects cleanup errors and owned resources. executed: local-docker.md Cleanup names the sweep and --prune. executed: CHANGELOG Unreleased Fixed has one #1690 entry. executed: decisions.json refreshed with the PR #1687 driver replay.mts (node replay.mts freeze; node replay.mts 1 6; node replay.mts 7 12; node replay.mts 13 17; node replay.mts build), 17 fresh read-only pi --no-session decision calls, all 17 routes and owners match the oracle; run on agro-supervisor against a snapshot of the instruction files (docs sha256 92da4844... equals the worktree); deviation: model route openai-codex/gpt-6.2-sol (the brain has no exe-dev-openai provider, and no pi may run on the hand); raw outputs, driver, and frozen hashes in evidence/replay/. executed: vitest sandbox-routing, sandbox-skill, compose-verbs, docs tests 80 passed. executed: pnpm typecheck exit 0. STE: 0 findings on added docs lines.",
       "dependsOn": [
         "US-004"
       ],
@@ -140,7 +140,8 @@
         ".agro/scripts/__tests__/sandbox-skill.test.ts",
         ".agro/cli/src/__tests__/compose-verbs.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "6be8d925"
     },
     {
       "id": "US-006",
