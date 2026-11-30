@@ -105,8 +105,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session (operator direction: no worker tabs). executed: patterns.md section 9 cleanup-survives-termination, status active, YAML entry format of section 1, Contents item 9 (git diff). executed: evidence names run harness-20261130T005341Z F1, L3 e2e base and fix, human ruling of 2026-11-30 (US-001). executed: see_fail Sweep = FALSE -> exit 13 with loopTo:-1, cites assets/evals/KillSweepBroken.cfg. reasoned: entry is generic (in-process release, Signal vs Kill, Sweep); no product code, secrets, or logs. executed: discovery.md section 2 coupling pass lists both spawnSync signal-path cleanup smells. executed: discovery.md section 6 calibration table, harness-20261130T005341Z F1 rank 1 sum 4 of 6. executed: assets/run.json has top-level calibration field with the run-record shape; jq -e exit 0. executed: assets/findings.md template has a Below-model risks line; SKILL.md section 6 report contents list names below-model risks. executed: SKILL.md section 5 says each PLAUSIBLE-BUG finding must cite a proposed repro diff under RUN/proposed/. executed: agro run eval.sh printed 17 exit 0. executed: CHANGELOG Unreleased Added has one #1688 entry. executed: agro run pnpm typecheck exit 0. executed: ste-check reports 0 findings on added lines (one finding fixed before commit).",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -120,7 +120,8 @@
         ".agro/skills/state-machines/SKILL.md",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "f09ac62d"
     },
     {
       "id": "US-005",
