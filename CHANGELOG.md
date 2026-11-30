@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add the `state-machines` skill to find implicit state machines, model the riskiest promise in TLA+, check it with a pinned everystate 0.4.2, and label counterexamples by evidence ([#1684](https://github.com/mifunedev/agro/issues/1684)).
 
+### Fixed
+
+- `agro run` cleans up its disposable Docker and microVM resources on SIGINT, SIGTERM, and SIGHUP, and reports signal exits as `128 + signal number` instead of 1 ([#1686](https://github.com/mifunedev/agro/issues/1686)).
+
 ## [0.41.1] - 2026-11-29
 
 ### Changed

@@ -158,7 +158,7 @@ describe("sandbox skill", () => {
       expect(text).toContain("60 attempts");
       expect(text).toContain("1 second between failed attempts");
       expect(text).toContain("Probe execution time adds to the wait");
-      expect(text).toContain("no timeout");
+      expect(text).toContain("Each probe has a 10-second timeout");
       expect(text).toContain("not a hard 60-second wall-clock limit");
       expect(text).toContain("operator");
       expect(text).toContain("monitor");

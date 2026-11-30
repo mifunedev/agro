@@ -68,7 +68,7 @@ Each service gets a fresh container and its service name as a network alias.
 The command reaches PostgreSQL at `postgres:5432` on the per-run network.
 Readiness uses `sh -c` inside each service.
 For services and proxy, readiness defaults to 60 attempts with 1 second between failed attempts.
-Probe execution time adds to the wait. Captured probes have no timeout.
+Probe execution time adds to the wait. Each probe has a 10-second timeout.
 The attempt limit is not a hard 60-second wall-clock limit.
 Without `ready`, the service has no readiness probe.
 
@@ -98,10 +98,14 @@ Inspect the checkout diff for expected writes. Disposable containers provide no 
 
 ## Cleanup
 
-`agro run` removes the command container and temporary identity files after execution.
-The service/allowlist path makes best-effort attempts to remove recorded services, proxy, networks, and temporary proxy configuration after success or failure.
+`agro run` removes temporary identity files after execution and makes a best-effort attempt to remove its command container.
+The service/allowlist path makes best-effort attempts to remove recorded services, proxy, networks, and temporary proxy configuration after success or failure, including interruption during setup.
+`SIGINT`, `SIGTERM`, and `SIGHUP` trigger cleanup; `SIGKILL`, an OOM kill, or host failure can leave resources behind.
 Inspect cleanup errors. Remove only resources that belong to the approved run.
-Existing-sandbox execution leaves the sandbox running.
+Each cleanup call has a 30-second timeout; further signals do not shorten cleanup.
+With `--sandbox`, the CLI forwards signals to its local `docker exec` or `msb exec` client.
+The client does not pass them to the process inside the sandbox, so that process can keep running.
+The sandbox stays running.
 
 ## Failure remedies
 

@@ -2,7 +2,11 @@ import { accessSync, constants } from "node:fs";
 import { parseReleaseVersion } from "../version.js";
 import {
   assertSpawned,
+  exitCodeOf,
+  fromSyncRunner,
+  spawnAsyncRunner,
   spawnRunner,
+  type AsyncLifecycleRunner,
   type LifecycleRunner,
 } from "./runner.js";
 import type {
@@ -43,6 +47,8 @@ export interface MicrovmTargetOptions {
   image: string;
   name: string;
   run?: LifecycleRunner;
+  runAsync?: AsyncLifecycleRunner;
+  destroyTimeoutMs?: number;
   access?: (path: string, mode: number) => void;
   env?: Record<string, string>;
 }
@@ -56,14 +62,19 @@ export class MicrovmExecutionTarget implements ExecutionTarget {
   private readonly image: string;
   private readonly name: string;
   private readonly run: LifecycleRunner;
+  private readonly runAsync: AsyncLifecycleRunner;
+  private readonly destroyTimeoutMs: number | undefined;
   private readonly access: (path: string, mode: number) => void;
   private readonly env: Record<string, string>;
+  private destroyed: Promise<void> | undefined;
 
   constructor(opts: MicrovmTargetOptions) {
     this.worktreeRoot = opts.worktreeRoot;
     this.image = opts.image;
     this.name = opts.name;
     this.run = opts.run ?? spawnRunner;
+    this.runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
+    this.destroyTimeoutMs = opts.destroyTimeoutMs;
     this.access = opts.access ?? accessSync;
     this.env = opts.env ?? {};
     this.workspace = { hostRoot: opts.worktreeRoot, targetRoot: opts.worktreeRoot };
@@ -89,23 +100,31 @@ export class MicrovmExecutionTarget implements ExecutionTarget {
 
   async exec(request: ExecRequest): Promise<ExecResult> {
     const inherit = request.stdio === "inherit";
-    const r = this.run("msb", this.runArgv(request), {
+    const r = await this.runAsync("msb", this.runArgv(request), {
       stdio: inherit ? "inherit" : "capture",
       ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
     });
     assertSpawned(r, `msb run ${this.image}`);
     return {
-      exitCode: r.status ?? 1,
+      exitCode: exitCodeOf(r),
       stdout: r.stdout ?? "",
       stderr: r.stderr ?? "",
     };
   }
 
-  async destroy(): Promise<void> {
-    const r = this.run("msb", ["rm", "--force", this.name], { stdio: "capture" });
+  destroy(): Promise<void> {
+    this.destroyed ??= this.remove();
+    return this.destroyed;
+  }
+
+  private async remove(): Promise<void> {
+    const r = await this.runAsync("msb", ["rm", "--force", this.name], {
+      stdio: "capture",
+      ...(this.destroyTimeoutMs !== undefined ? { timeoutMs: this.destroyTimeoutMs } : {}),
+    });
     assertSpawned(r, `msb rm --force ${this.name}`);
-    if (r.status !== 0) {
-      const detail = (r.stderr ?? "").trim();
+    const detail = (r.stderr ?? "").trim();
+    if (r.status !== 0 && !/not found|no such/i.test(detail)) {
       throw new Error(`could not remove microVM ${this.name}${detail === "" ? "" : `: ${detail}`}`);
     }
   }

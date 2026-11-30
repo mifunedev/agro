@@ -192,8 +192,8 @@ itself; `agro update` does.
 ## Running a command in a disposable container: `agro run`
 
 Run `agro run [--image <ref>] -- <command...>` on the host. The command refuses
-inside a sandbox and exits 1. `agro run` runs `docker run --rm` with the command and
-removes the container when the command stops.
+inside a sandbox and exits 1. `agro run` runs the command in a `docker run --rm`
+container named `agro-run-<id>-cmd`, with a fresh ID for each invocation.
 
 The image is `--image <ref>`, else `image.ref` in `agro.json`, else the official
 image for the CLI version.
@@ -249,20 +249,49 @@ When services exist, each `agro run` does these steps:
 
 1. Create one Docker network with the name `agro-run-<id>`, where `<id>` is new for each invocation.
 2. Start a new container for each service on that network. The container name is
-   `agro-run-<id>-<service>`, and the network alias is the service name. The command
-   reaches the service at the host name `postgres` in the example.
+   `agro-run-<id>-<service>` (`agro-run-<id>-svc.cmd` or `agro-run-<id>-svc.proxy`
+   for a service named `cmd` or `proxy`, respectively).
+   The network alias is the service name, so the command reaches the service at
+   the host name `postgres` in the example.
 3. Execute the `ready` command of each service with the readiness limits below.
    If all attempts fail, `agro run` exits 1 and names the service.
 4. Run the command on the same network with the variables from `run.env`.
-5. Make best-effort attempts to remove recorded service containers and the network after success or failure.
+5. Remove the run's containers and network when the command exits or setup fails.
 
 For services and proxy, readiness defaults to 60 attempts with 1 second between failed attempts.
-Probe execution time adds to the wait. Captured probes have no timeout.
-The attempt limit is not a hard 60-second wall-clock limit.
-Before execution, the executing agent sets and records a finite deadline within the operator-approved run scope.
-The agent uses a background monitor with a completion notice.
-At the deadline, the agent stops the run and inspects cleanup errors and owned resources.
-Remove only resources that belong to the approved run. Do not use shell sleep loops.
+Probe execution time adds to the wait. Each probe has a 10-second timeout;
+the attempt limit is not a hard 60-second wall-clock limit. Before execution,
+set and record a deadline within the operator-approved scope and use a monitor
+with a completion notice.
+
+### Interrupting a run
+
+`agro run` attempts to clean up its containers, networks, temporary proxy
+configuration, and disposable microVM on `SIGINT`, `SIGTERM`, or `SIGHUP`,
+including during setup. It forwards the first signal to the active child
+unless the terminal already delivered `SIGINT`. A second signal or a 10-second grace period forces
+the command to stop. After cleanup, the CLI exits with the code for the first
+signal: 130, 143, or 129, respectively. Cleanup errors go to stderr. Each cleanup
+call has a 30-second timeout; further signals do not shorten cleanup.
+
+With `--sandbox`, the CLI forwards signals to its local `docker exec` or
+`msb exec` client. The client does not pass them to the process inside the
+sandbox, so that process can keep running. The sandbox stays running.
+
+All containers and networks created by a run carry `agro.run.id`, `agro.run.pid`,
+`agro.run.host`, and `agro.run.started` (ISO 8601). `SIGKILL`, an OOM kill, or
+host failure can leave resources behind; there is no automatic sweep. Verify
+that the recorded PID is no longer running on the recorded host before removing
+anything. Set `run_id` and `run_host` to the exact label values, inspect the
+matches, then remove containers before networks:
+
+```bash
+docker rm -f $(docker ps -aq --filter "label=agro.run.id=$run_id" --filter "label=agro.run.host=$run_host")
+docker network rm $(docker network ls -q --filter "label=agro.run.id=$run_id" --filter "label=agro.run.host=$run_host")
+```
+
+Skip either command if its listing is empty. Remove only the failed run's own
+temporary proxy directory if it remains.
 
 ### Egress allowlist: `access.egress: "allowlist"`
 
@@ -291,8 +320,8 @@ The command gets these environment variables in addition to `run.env`:
 
 A client that ignores the proxy variables cannot reach the internet.
 
-After success or failure, `agro run` makes best-effort attempts to remove recorded proxy and service containers, both networks, and temporary proxy configuration.
-Inspect cleanup errors. Remove only resources that belong to the approved run.
+Cleanup removes the proxy and service containers before the networks, then
+removes the temporary proxy configuration.
 
 `agro.json` is a tracked file. Do not put secrets in `run.services` or `run.env`.
 
@@ -336,11 +365,15 @@ The microVM gets these limits:
 - The microVM gets no host environment variables, no host home directory, and no
   Docker socket.
 
-Each run has the sandbox name `agro-run-<id>`, where `<id>` is new for each
-invocation. `agro run` removes the sandbox with `msb rm --force` after the command
-stops, also after a failure. If the removal fails, `agro run` prints a warning.
+Each run has the VM name `agro-run-<id>`, where `<id>` is new for each
+invocation. Before starting the VM, `agro run` writes a record to
+`${AGRO_HOME:-~/.agro}/runs/<id>.json` with the run ID, PID, host, kind, VM name,
+and start time. The CLI removes the VM with `msb rm --force` on exit and deletes
+the record only after removal succeeds. If the run was killed and the record
+remains, verify that its PID is no longer running on the recorded host, then run
+`msb rm --force <recorded-name>` there and delete the record after success.
 
-After each run, `agro run` appends one JSON line to
+When a command finishes without interruption, `agro run` appends one JSON line to
 `${AGRO_HOME:-~/.agro}/runs/microvm.jsonl`. Each line has these fields:
 
 - `time`: the start time in ISO 8601 format.

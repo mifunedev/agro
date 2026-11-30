@@ -3,7 +3,11 @@ import { tmpdir, userInfo } from "node:os";
 import { isAbsolute, join, relative, resolve } from "node:path";
 import {
   assertSpawned,
+  exitCodeOf,
+  fromSyncRunner,
+  spawnAsyncRunner,
   spawnRunner,
+  type AsyncLifecycleRunner,
   type LifecycleRunner,
 } from "./runner.js";
 import type {
@@ -28,11 +32,14 @@ export interface EphemeralTargetOptions {
   worktreeRoot: string;
   image: string;
   run?: LifecycleRunner;
+  runAsync?: AsyncLifecycleRunner;
   hostIds?: () => HostIds;
   gitCommonDir?: (root: string) => string | undefined;
   tempRoot?: string;
   network?: string;
   env?: Record<string, string>;
+  name?: string;
+  labels?: Record<string, string>;
 }
 
 export class EphemeralExecutionTarget implements ExecutionTarget {
@@ -43,21 +50,27 @@ export class EphemeralExecutionTarget implements ExecutionTarget {
   private readonly worktreeRoot: string;
   private readonly image: string;
   private readonly run: LifecycleRunner;
+  private readonly runAsync: AsyncLifecycleRunner;
   private readonly hostIds: () => HostIds;
   private readonly gitCommonDir: (root: string) => string | undefined;
   private readonly tempRoot: string;
   private readonly network: string | undefined;
   private readonly env: Record<string, string>;
+  private readonly name: string | undefined;
+  private readonly labels: Record<string, string>;
 
   constructor(opts: EphemeralTargetOptions) {
     this.worktreeRoot = opts.worktreeRoot;
     this.image = opts.image;
     this.run = opts.run ?? spawnRunner;
+    this.runAsync = opts.runAsync ?? (opts.run ? fromSyncRunner(opts.run) : spawnAsyncRunner);
     this.hostIds = opts.hostIds ?? defaultHostIds;
     this.gitCommonDir = opts.gitCommonDir ?? ((root) => gitCommonDirVia(this.run, root));
     this.tempRoot = opts.tempRoot ?? tmpdir();
     this.network = opts.network;
     this.env = opts.env ?? {};
+    this.name = opts.name;
+    this.labels = opts.labels ?? {};
     this.workspace = { hostRoot: opts.worktreeRoot, targetRoot: opts.worktreeRoot };
   }
 
@@ -80,13 +93,13 @@ export class EphemeralExecutionTarget implements ExecutionTarget {
     const identityDir = writeIdentityFiles(this.tempRoot, ids);
     try {
       const inherit = request.stdio === "inherit";
-      const r = this.run("docker", this.runArgv(request, ids, identityDir), {
+      const r = await this.runAsync("docker", this.runArgv(request, ids, identityDir), {
         stdio: inherit ? "inherit" : "capture",
         ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
       });
       assertSpawned(r, `docker run ${this.image}`);
       return {
-        exitCode: r.status ?? 1,
+        exitCode: exitCodeOf(r),
         stdout: r.stdout ?? "",
         stderr: r.stderr ?? "",
       };
@@ -103,6 +116,8 @@ export class EphemeralExecutionTarget implements ExecutionTarget {
     const argv = [
       "run",
       "--rm",
+      ...(this.name === undefined ? [] : ["--name", this.name]),
+      ...Object.entries(this.labels).flatMap(([k, v]) => ["--label", `${k}=${v}`]),
       ...(this.network === undefined ? [] : ["--network", this.network]),
       "-v",
       `${this.worktreeRoot}:${this.worktreeRoot}`,

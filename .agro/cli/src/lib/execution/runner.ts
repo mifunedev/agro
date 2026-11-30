@@ -1,5 +1,6 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
+import { constants } from "node:os";
 import { basename, join } from "node:path";
 import { resolveProjectLayout } from "../layout.js";
 import { invokedFromImage } from "../install-kind.js";
@@ -10,6 +11,7 @@ export interface RunResult {
   error?: { code?: string; message?: string };
   stdout?: string;
   stderr?: string;
+  signal?: NodeJS.Signals | null;
 }
 
 export type LifecycleRunner = (
@@ -41,6 +43,72 @@ export const spawnRunner: LifecycleRunner = (cmd, args, opts) => {
     stderr: typeof r.stderr === "string" ? r.stderr : undefined,
   };
 };
+
+export interface SpawnedChild {
+  kill(signal?: NodeJS.Signals): boolean;
+}
+
+export type AsyncLifecycleRunner = (
+  cmd: string,
+  args: string[],
+  opts: {
+    stdio: "inherit" | "capture";
+    env?: NodeJS.ProcessEnv;
+    cwd?: string;
+    timeoutMs?: number;
+    onSpawn?: (child: SpawnedChild) => void;
+  },
+) => Promise<RunResult>;
+
+export const spawnAsyncRunner: AsyncLifecycleRunner = (cmd, args, opts) =>
+  new Promise((resolve) => {
+    const capture = opts.stdio === "capture";
+    const child = spawn(cmd, args, {
+      env: opts.env,
+      ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}),
+      stdio: capture ? ["ignore", "pipe", "pipe"] : "inherit",
+    });
+    let stdout = "";
+    let stderr = "";
+    let error: { code?: string; message?: string } | undefined;
+    const timer =
+      opts.timeoutMs === undefined
+        ? undefined
+        : setTimeout(() => {
+            error = { code: "ETIMEDOUT", message: `${cmd} timed out after ${opts.timeoutMs} ms` };
+            child.kill("SIGKILL");
+            child.stdout?.destroy();
+            child.stderr?.destroy();
+          }, opts.timeoutMs);
+    child.stdout?.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+    child.on("error", (err: Error & { code?: string }) => {
+      error ??= { code: err.code, message: err.message };
+    });
+    child.once("close", (status, signal) => {
+      clearTimeout(timer);
+      resolve({
+        status: error === undefined ? status : null,
+        error,
+        signal,
+        ...(capture ? { stdout, stderr } : {}),
+      });
+    });
+    opts.onSpawn?.(child);
+  });
+
+export function fromSyncRunner(run: LifecycleRunner): AsyncLifecycleRunner {
+  return async (cmd, args, { onSpawn: _onSpawn, ...opts }) => run(cmd, args, opts);
+}
+
+export function signalExitCode(signal: NodeJS.Signals): number {
+  return 128 + constants.signals[signal];
+}
+
+export function exitCodeOf(r: RunResult): number {
+  if (r.status !== null) return r.status;
+  return r.signal ? signalExitCode(r.signal) : 1;
+}
 
 export class ExecutionSpawnError extends Error {
   readonly code?: string;
