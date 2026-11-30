@@ -96,8 +96,8 @@
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` exit 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session. executed: red first, 4 prune tests failed (evidence/us004-red.txt). executed: agro run --prune runs the Docker and record sweeps and no docker run or msb run (call list test). executed: one stdout line per removed resource, e.g. removed container c-dead (run deadrun) (test). executed: exit 1 when a removal fails, 0 otherwise (tests; operator ruling 1); built CLI with a fresh AGRO_HOME on agro-sbx-dev-001: agro run --prune exit 0. executed: agro run --prune -- true exits 1 with agro run: --prune takes no command and no other flag (parse test and built CLI). executed: run usage text in cli.ts names agro run --prune and the --prune option (help test). executed: vitest run.test.ts 97 passed; pnpm typecheck exit 0; pnpm run build exit 0.",
       "dependsOn": [
         "US-002",
         "US-003"
@@ -107,7 +107,8 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/__tests__/run.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "6b5dee71"
     },
     {
       "id": "US-005",
