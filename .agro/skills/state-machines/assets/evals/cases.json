@@ -1,0 +1,15 @@
+[
+  {"id": "charge-ok", "dir": "example", "args": ["Charge.tla"], "expect": {"exit": 0, "status": "ok", "distinct": 29}},
+  {"id": "charge-broken", "dir": "example", "args": ["-config", "ChargeBroken.cfg", "Charge.tla"], "expect": {"exit": 12, "status": "invariant", "name": "ChargedAtMostOnce", "distinct": 10}},
+  {"id": "charge-reach", "dir": "example", "args": ["-config", "ChargeReach.cfg", "ChargeReach.tla"], "expect": {"exit": 12, "status": "invariant", "name": "NeverConfirmed", "distinct": 8}},
+  {"id": "conform-ok", "dir": "example", "args": ["conform", "-trace", "charge-ok.jsonl", "Charge.tla"], "expect": {"exit": 0, "status": "conforms"}},
+  {"id": "conform-double", "dir": "example", "args": ["conform", "-trace", "charge-double.jsonl", "Charge.tla"], "expect": {"exit": 20, "status": "mismatch"}},
+  {"id": "conform-double-broken-model", "dir": "example", "args": ["conform", "-trace", "charge-double.jsonl", "-config", "ChargeBroken.cfg", "Charge.tla"], "expect": {"exit": 12, "status": "invariant", "name": "ChargedAtMostOnce"}},
+  {"id": "lease-leak-ok", "dir": "evals", "args": ["-config", "LeaseLeak.cfg", "LeaseLeak.tla"], "expect": {"exit": 0, "status": "ok", "distinct": 12}},
+  {"id": "lease-leak-broken", "dir": "evals", "args": ["-config", "LeaseLeakBroken.cfg", "LeaseLeak.tla"], "expect": {"exit": 13, "status": "liveness", "name": "EventuallyStopped", "distinct": 5}},
+  {"id": "lease-leak-reach", "dir": "evals", "args": ["-config", "LeaseLeakReach.cfg", "LeaseLeak.tla"], "expect": {"exit": 12, "status": "invariant", "name": "NeverRunning", "distinct": 2}},
+  {"id": "lease-leak-vacuous", "dir": "evals", "args": ["-config", "LeaseLeakVacuous.cfg", "LeaseLeak.tla"], "expect": {"exit": 0, "status": "ok", "distinct": 0}},
+  {"id": "stuck-job-ok", "dir": "evals", "args": ["-config", "StuckJob.cfg", "StuckJob.tla"], "expect": {"exit": 0, "status": "ok", "distinct": 12}},
+  {"id": "stuck-job-broken", "dir": "evals", "args": ["-config", "StuckJobBroken.cfg", "StuckJob.tla"], "expect": {"exit": 13, "status": "liveness", "name": "EventuallyDestroyed", "distinct": 5}},
+  {"id": "stuck-job-reach", "dir": "evals", "args": ["-config", "StuckJobReach.cfg", "StuckJob.tla"], "expect": {"exit": 12, "status": "invariant", "name": "NeverDestroyed", "distinct": 4}}
+]
