@@ -43,15 +43,16 @@
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` exit 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-implemented in the active session (operator: this tab only). executed: red first, run.test.ts -t \"startup sweep|pidAlive\" on 39a8caf8+tests: 5 failed, 1 passed (evidence/us002-red.txt). executed: at the start of each run the CLI lists docker ps -a and docker network ls with --filter label=agro.run.host=<os.hostname()> (test asserts the filter). executed: groups by agro.run.id; skips a live pid (pidAlive true) and EPERM (pidAlive unit test: success and EPERM alive, ESRCH dead). executed: skips the current run id (c-self kept). executed: removes containers before networks for dead runs (call-order test). executed: missing or non-numeric agro.run.pid kept with one warning per run. executed: listing or removal failure warns on stderr, command exit 7 preserved. executed: missing docker binary prints no sweep warning; the existing missing-Docker error applies (call count 2: the silent listing plus docker run). executed: sweep also runs before agro run --sandbox (test). executed: AGRO_E2E_DOCKER=1 e2e on agro-sbx-dev-001 (native node 22): SIGKILL case passes, all 4 PR1 Docker cases pass; microVM SIGTERM case passes after an image pre-pull (first try timed out on the cold pull) (evidence/us002-e2e*.txt). executed: vitest run.test.ts 87 passed; pnpm typecheck exit 0 (agro run). Existing call-list tests now ignore the two sweep listings through the sweepListing helper.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/run.ts",
         ".agro/cli/src/__tests__/run.test.ts",
         ".agro/cli/src/__tests__/run-interrupt.e2e.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "dece07cb"
     },
     {
       "id": "US-003",
