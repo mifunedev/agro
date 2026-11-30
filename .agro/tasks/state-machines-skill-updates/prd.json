@@ -43,15 +43,16 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-verified on agro-sbx-dev-001 (agro run; no native node on the hand). executed: evidence/eval-before.txt written before any edit, stdout 14, exit=0. executed: agro run -- eval.sh printed 14, exit 0 after the edit. executed: pnpm typecheck exit 0 (agro run). reasoned from diff of 9b9cc328: SKILL.md 4 has the failing-main-cfg paragraph (environment-off control, four gates on control); modeling.md 5 has the same rule with the Interruptible=FALSE example; SKILL.md has 6b. Fixed-model gate (optional) after step 6 with the table columns cfg, Constants, Expected exit, Design choice gated; item 4 says a failing row blocks the fix plan until the plan or the row changes. STE: 0 findings on added lines (worker run).",
       "dependsOn": [],
       "files": [
         ".agro/skills/state-machines/SKILL.md",
         ".agro/skills/state-machines/references/modeling.md",
         ".agro/tasks/state-machines-skill-updates/evidence/eval-before.txt"
       ],
-      "external": false
+      "external": false,
+      "commit": "9b9cc328"
     },
     {
       "id": "US-003",
