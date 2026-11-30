@@ -227,6 +227,10 @@ Give each finding exactly one label:
   repro test. That trace is synthetic. It never counts as independent
   evidence.
 
+Each PLAUSIBLE-BUG finding must cite a proposed repro diff under
+`${RUN}/proposed/`. The diff is a failing test that a reviewer can apply in a
+disposable checkout.
+
 Unattended runs stop here. They write the findings and leave every label at
 PLAUSIBLE-BUG or below.
 
@@ -240,6 +244,8 @@ Fill `assets/findings.md` in `${RUN}` with:
 - the pass gates;
 - the `conform` sources and flags;
 - the findings, grouped by label;
+- the below-model risks of each finding: the failure modes of each code path
+  that the model abstracts away;
 - a "Not covered" section.
 
 Then fill `run.json`.

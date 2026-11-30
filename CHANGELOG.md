@@ -11,6 +11,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Added
 
 - Add the `state-machines` skill to find implicit state machines, model the riskiest promise in TLA+, check it with a pinned everystate 0.4.2, and label counterexamples by evidence ([#1684](https://github.com/mifunedev/agro/issues/1684)).
+- Add to the `state-machines` skill a gate rule for a failing main cfg, an optional fixed-model gate, the first `active` pattern `cleanup-survives-termination`, signal-path cleanup smells, below-model risks in findings, and a kill-and-sweep eval fixture ([#1688](https://github.com/mifunedev/agro/issues/1688)).
 
 ### Fixed
 

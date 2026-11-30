@@ -25,6 +25,7 @@ everystate: 0.4.2
 - Repro: <`${RUN}/proposed/<file>` | recorded trace>; conform: `<command>` -> <exit> at line <n>
 - Flags: <-hidden N | -stutter | none>, justified by: <logger fact>
 - Assumptions and omissions: <…>
+- Below-model risks: <per-path failure modes that the model abstracts away, for the reviewer to check in code> | none
 - H3 ruling: <who ruled and what | awaiting H3> · Next action: <…>
 
 ## Not covered
