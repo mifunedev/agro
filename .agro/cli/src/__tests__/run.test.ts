@@ -1481,11 +1481,12 @@ describe("runRun --isolation microvm --sandbox", () => {
 
 describe("runRun startup sweep", () => {
   const id = "sweepself";
-  const format = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}';
+  const format = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}\t{{.Label "agro.run.started"}}';
 
-  function fixture(reply: AsyncLifecycleRunner, alive: (pid: number) => boolean = () => false) {
+  function fixture(reply: AsyncLifecycleRunner, alive: (pid: number) => boolean = () => false, bootTimeMs: number | null = null) {
     const dir = tempDir();
     writeFileSync(agroConfigPath(dir), JSON.stringify({ version: 1 }));
+    const signals = new EventEmitter();
     const calls: string[][] = [];
     const runAsync: AsyncLifecycleRunner = async (cmd, args, opts) => {
       calls.push([cmd, ...args]);
@@ -1494,10 +1495,10 @@ describe("runRun startup sweep", () => {
     const run: LifecycleRunner = () => ({ status: 128 });
     const out = io();
     const options = {
-      bin: "agro", command: ["true"], cwd: dir, image: "img:1", run, runAsync, signals: new EventEmitter(),
-      runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", now: () => 0, pidAlive: alive,
+      bin: "agro", command: ["true"], cwd: dir, image: "img:1", run, runAsync, signals,
+      runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", now: () => 0, pidAlive: alive, bootTimeMs,
     };
-    return { options, calls, out, dir };
+    return { options, calls, out, dir, signals };
   }
 
   const listing = (network: boolean) => [...(network ? ["network", "ls"] : ["ps", "-a"]), "--filter", "label=agro.run.host=test-host", "--format", format];
@@ -1530,6 +1531,34 @@ describe("runRun startup sweep", () => {
       "agro run: warning: kept the resources of run badrun: label agro.run.pid is missing or not a number\n",
       "agro run: warning: kept the resources of run nonerun: label agro.run.pid is missing or not a number\n",
     ]);
+  });
+
+  it("treats a run that started before the current boot as dead even when its pid is in use", async () => {
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") return { status: 0, stdout: "c-old\toldrun\t100\t1970-01-01T00:00:00.000Z\nc-new\tnewrun\t100\t1970-01-01T00:00:05.000Z\n" };
+      return { status: 0 };
+    }, () => true, 2000);
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(f.calls.filter((c) => c[1] === "rm")).toEqual([["docker", "rm", "-f", "c-old"]]);
+  });
+
+  it("stops the sweep and runs no command on a signal during the sweep", async () => {
+    const f = fixture(async (_cmd, args) => {
+      if (args[0] === "ps") {
+        f.signals.emit("SIGTERM");
+        return { status: 0, stdout: "c-dead\tdeadrun\t100\n" };
+      }
+      return { status: 0 };
+    });
+    expect(await runRun(f.options, f.out.io)).toBe(143);
+    expect(f.calls).toEqual([["docker", ...listing(false)]]);
+  });
+
+  it("warns once and skips the network listing when the container listing fails", async () => {
+    const f = fixture(async (_cmd, args) => args[0] === "ps" ? { status: 1, stderr: "Cannot connect to the Docker daemon\n" } : { status: 0 });
+    expect(await runRun(f.options, f.out.io)).toBe(0);
+    expect(f.out.stderr).toEqual(["agro run: warning: could not list labeled containers: Cannot connect to the Docker daemon\n"]);
+    expect(f.calls.filter((c) => c[1] === "network")).toEqual([]);
   });
 
   it("warns on a failed listing or removal and keeps the exit code of the command", async () => {
@@ -1602,7 +1631,7 @@ describe("runRun startup sweep of microVM run records", () => {
     const options = {
       bin: "agro", command: ["true"], cwd: dir, image: "img:1", run: (() => ({ status: 128 })) as LifecycleRunner, runAsync,
       signals: new EventEmitter(), runId: () => id, env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host",
-      now: () => 0, pidAlive: alive,
+      now: () => 0, pidAlive: alive, bootTimeMs: null,
     };
     const record = (runId: string, extra: Record<string, unknown> = {}) => {
       const path = join(records, `${runId}.json`);
@@ -1640,8 +1669,8 @@ describe("runRun startup sweep of microVM run records", () => {
     expect(msbCalls(f.calls)).toEqual([]);
     expect(existsSync(bad) && existsSync(wrongName)).toBe(true);
     expect(f.out.stderr).toEqual([
-      `agro run: warning: kept the malformed run record ${bad}\n`,
-      `agro run: warning: kept the malformed run record ${wrongName}\n`,
+      `agro run: warning: kept the malformed run record ${bad}; check it and delete it by hand\n`,
+      `agro run: warning: kept the malformed run record ${wrongName}; check it and delete it by hand\n`,
     ]);
   });
 
@@ -1681,6 +1710,7 @@ describe("MicrovmExecutionTarget destroy", () => {
 describe("agro run --prune", () => {
   it("parses --prune without a command and rejects it with a command or another flag", () => {
     expect(parseRunArgs(["--prune"])).toEqual({ ok: true, args: { help: false, prune: true, command: [] } });
+    expect(parseRunArgs(["--", "git", "fetch", "--prune"])).toEqual({ ok: true, args: { help: false, command: ["git", "fetch", "--prune"] } });
     expect(parseRunArgs(["--prune", "--", "true"], "agro")).toMatchObject({ ok: false, error: "agro run: --prune takes no command and no other flag" });
     expect(parseRunArgs(["--prune", "--image", "img:1"], "agro")).toMatchObject({ ok: false, error: "agro run: --prune takes no command and no other flag" });
   });
@@ -1703,7 +1733,7 @@ describe("agro run --prune", () => {
     const out = io();
     const done = runRun({
       bin: "agro", command: [], prune: true, cwd: dir, run: () => ({ status: 128 }), runAsync, signals: new EventEmitter(),
-      env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", pidAlive: () => false,
+      env: { ...HOST_ENV, AGRO_HOME: dir }, pid: 4242, hostname: "test-host", pidAlive: () => false, bootTimeMs: null,
     }, out.io);
     return { done, calls, out };
   }

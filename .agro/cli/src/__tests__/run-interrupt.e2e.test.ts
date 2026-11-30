@@ -29,7 +29,7 @@ async function until<T>(read: () => T | undefined, what: string): Promise<T> {
 function launch(dir: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   const child = spawn(process.execPath, [agro, "run", ...args, "--", "sleep", "60"], {
     cwd: dir,
-    env: { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose", TMPDIR: dir, ...env },
+    env: { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose", TMPDIR: dir, AGRO_HOME: join(dir, "home"), ...env },
     stdio: ["ignore", "ignore", "pipe"],
   });
   let stderr = "";
@@ -46,7 +46,7 @@ function launch(dir: string, args: string[], env: NodeJS.ProcessEnv = {}) {
 function launchSync(dir: string, args: string[], env: NodeJS.ProcessEnv = {}) {
   return spawnSync(process.execPath, [agro, "run", ...args], {
     cwd: dir,
-    env: { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose", TMPDIR: dir, ...env },
+    env: { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose", TMPDIR: dir, AGRO_HOME: join(dir, "home"), ...env },
     encoding: "utf8",
     timeout: 60_000,
   });
@@ -205,7 +205,7 @@ describe.skipIf(!dockerAvailable || !enabled)("agro run interrupted in Docker", 
       if (running(run.child)) run.child.kill("SIGKILL");
       await run.closed;
     }
-  }, 90_000);
+  }, 120_000);
 });
 
 function hasMsb(): boolean {

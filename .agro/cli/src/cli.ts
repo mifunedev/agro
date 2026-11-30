@@ -401,7 +401,8 @@ With \`--isolation microvm --sandbox <name>\`, the target is the running msb mic
 Before each command, \`run\` removes the containers, networks, and microVMs that
 earlier runs on this host left behind when they were killed (their recorded PID is
 no longer running). \`--prune\` runs only that sweep, prints one line for each
-removed resource, and exits 1 when a removal fails.
+removed resource, and exits 1 when a removal fails. The sweep assumes that each
+host that shares one Docker daemon has its own hostname.
 
 Options:
   --isolation <mode>  container (default) or microvm
@@ -1023,12 +1024,12 @@ export interface RunArgs {
 
 export function parseRunArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<RunArgs> {
   if (isHelpFlag(rest[0])) return { ok: true, args: { help: true, command: [] } };
-  if (rest.includes("--prune")) {
+  const sep = rest.indexOf("--");
+  if ((sep === -1 ? rest : rest.slice(0, sep)).includes("--prune")) {
     return rest.length === 1
       ? { ok: true, args: { help: false, prune: true, command: [] } }
       : { ok: false, error: `${bin} run: --prune takes no command and no other flag` };
   }
-  const sep = rest.indexOf("--");
   const head = sep === -1 ? rest : rest.slice(0, sep);
   const command = sep === -1 ? [] : rest.slice(sep + 1);
   const args: RunArgs = { help: false, command };

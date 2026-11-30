@@ -67,6 +67,7 @@ export interface RunOptions {
   appendUsage?: (path: string, line: string) => void;
   writeRecord?: (path: string, contents: string) => void;
   pidAlive?: (pid: number) => boolean;
+  bootTimeMs?: number | null;
   prune?: boolean;
   version?: string;
 }
@@ -312,16 +313,16 @@ function reportCleanup(ctx: RunContext, what: string, detail: string): void {
   ctx.io.stderr(`${ctx.opts.bin} run: ${failure(`could not remove ${what}`, detail).message}\n`);
 }
 
-function cleanupDocker(ctx: RunContext, args: string[]) {
-  return captured(ctx.runAsync, args, ctx.opts.teardownCallTimeoutMs ?? 30_000);
+function cleanupDocker(ctx: RunContext, args: string[], runner: AsyncLifecycleRunner = ctx.runAsync) {
+  return captured(runner, args, ctx.opts.teardownCallTimeoutMs ?? 30_000);
 }
 
-async function removeDocker(ctx: RunContext, name: string, network = false): Promise<boolean> {
+async function removeDocker(ctx: RunContext, name: string, network = false, runner: AsyncLifecycleRunner = ctx.runAsync): Promise<boolean> {
   const args = network ? ["network", "rm", name] : ["rm", "-f", name];
-  let r = await cleanupDocker(ctx, args);
+  let r = await cleanupDocker(ctx, args, runner);
   if (network && !r.ok && /active endpoints/i.test(r.detail)) {
     await delay(1000);
-    r = await cleanupDocker(ctx, args);
+    r = await cleanupDocker(ctx, args, runner);
   }
   if (!r.ok && !/no such (container|network)|network\s+\S+\s+not found/i.test(r.detail)) {
     reportCleanup(ctx, network ? `network ${name}` : name, r.detail);
@@ -398,6 +399,16 @@ export function pidAlive(pid: number): boolean {
   }
 }
 
+export function bootTimeMs(): number | undefined {
+  try {
+    const line = readFileSync("/proc/stat", "utf8").split("\n").find((l) => l.startsWith("btime "));
+    const seconds = Number(line?.slice("btime ".length));
+    return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 interface SweepReport {
   removed: string[];
   failed: number;
@@ -407,60 +418,75 @@ interface LabeledResource {
   id: string;
   runId: string;
   pid: string;
+  started: string;
 }
 
-const SWEEP_FORMAT = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}';
+const SWEEP_FORMAT = '{{.ID}}\t{{.Label "agro.run.id"}}\t{{.Label "agro.run.pid"}}\t{{.Label "agro.run.started"}}';
 
 function warn(ctx: RunContext, message: string): void {
   ctx.io.stderr(`${ctx.opts.bin} run: warning: ${message}\n`);
 }
 
+function runIsDead(ctx: RunContext, pid: number, started: string): boolean {
+  const boot = ctx.opts.bootTimeMs === undefined ? bootTimeMs() : ctx.opts.bootTimeMs ?? undefined;
+  const startedMs = Date.parse(started);
+  if (boot !== undefined && Number.isFinite(startedMs) && startedMs < boot) return true;
+  return !(ctx.opts.pidAlive ?? pidAlive)(pid);
+}
+
 async function listLabeled(ctx: RunContext, network: boolean, host: string): Promise<LabeledResource[] | "missing" | undefined> {
+  const what = network ? "networks" : "containers";
   const args = [...(network ? ["network", "ls"] : ["ps", "-a"]), "--filter", `label=agro.run.host=${host}`, "--format", SWEEP_FORMAT];
   let r;
   try {
-    r = await ctx.runAsync("docker", args, { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
+    r = await ctx.tracked("docker", args, { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
   } catch (err) {
-    warn(ctx, `could not list labeled ${network ? "networks" : "containers"}: ${messageOf(err)}`);
+    if (ctx.abort.signal.aborted) throw err;
+    warn(ctx, `could not list labeled ${what}: ${messageOf(err)}`);
     return undefined;
   }
   if (r.error?.code === "ENOENT") return "missing";
   if (r.error !== undefined || r.status !== 0) {
-    warn(ctx, `could not list labeled ${network ? "networks" : "containers"}: ${(r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`)}`);
+    ctx.abort.signal.throwIfAborted();
+    warn(ctx, `could not list labeled ${what}: ${(r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`)}`);
     return undefined;
   }
   return (r.stdout ?? "").split("\n").filter((line) => line.trim() !== "").map((line) => {
-    const [id = "", runId = "", pid = ""] = line.split("\t");
-    return { id: id.trim(), runId: runId.trim(), pid: pid.trim() };
+    const [id = "", runId = "", pid = "", started = ""] = line.split("\t");
+    return { id: id.trim(), runId: runId.trim(), pid: pid.trim(), started: started.trim() };
   });
 }
 
 async function sweepDocker(ctx: RunContext, report: SweepReport): Promise<void> {
   const host = ctx.opts.hostname ?? hostname();
-  const alive = ctx.opts.pidAlive ?? pidAlive;
   const kinds: { network: boolean; resources: LabeledResource[] }[] = [];
   for (const network of [false, true]) {
     const listed = await listLabeled(ctx, network, host);
     if (listed === "missing") return;
-    if (listed === undefined) report.failed++;
-    else kinds.push({ network, resources: listed });
+    if (listed === undefined) {
+      report.failed++;
+      if (!network) return;
+      continue;
+    }
+    kinds.push({ network, resources: listed });
   }
   const dead = new Map<string, boolean>();
   for (const { resources } of kinds) {
-    for (const { runId, pid } of resources) {
+    for (const { runId, pid, started } of resources) {
       if (runId === "" || runId === ctx.id || dead.has(runId)) continue;
       if (!/^[1-9][0-9]*$/.test(pid)) {
         warn(ctx, `kept the resources of run ${runId}: label agro.run.pid is missing or not a number`);
         dead.set(runId, false);
         continue;
       }
-      dead.set(runId, !alive(Number(pid)));
+      dead.set(runId, runIsDead(ctx, Number(pid), started));
     }
   }
   for (const { network, resources } of kinds) {
     for (const { id, runId } of resources) {
       if (!dead.get(runId)) continue;
-      if (await removeDocker(ctx, id, network)) report.removed.push(`${network ? "network" : "container"} ${id} (run ${runId})`);
+      ctx.abort.signal.throwIfAborted();
+      if (await removeDocker(ctx, id, network, ctx.tracked)) report.removed.push(`${network ? "network" : "container"} ${id} (run ${runId})`);
       else report.failed++;
     }
   }
@@ -471,17 +497,18 @@ interface RunRecord {
   pid: number;
   host: string;
   name: string;
+  started: string;
 }
 
 function readRunRecord(path: string, file: string): RunRecord | undefined {
   try {
     const value: unknown = JSON.parse(readFileSync(path, "utf8"));
     if (value === null || typeof value !== "object") return undefined;
-    const { id, pid, host, kind, name } = value as Record<string, unknown>;
+    const { id, pid, host, kind, name, started } = value as Record<string, unknown>;
     if (typeof id !== "string" || `${id}.json` !== file || !/^[A-Za-z0-9._-]+$/.test(id)) return undefined;
     if (typeof pid !== "number" || !Number.isInteger(pid) || pid <= 0) return undefined;
     if (typeof host !== "string" || host === "" || kind !== "microvm" || name !== `agro-run-${id}`) return undefined;
-    return { id, pid, host, name };
+    return { id, pid, host, name, started: typeof started === "string" ? started : "" };
   } catch {
     return undefined;
   }
@@ -499,20 +526,20 @@ async function sweepRecords(ctx: RunContext, report: SweepReport): Promise<void>
     return;
   }
   const host = ctx.opts.hostname ?? hostname();
-  const alive = ctx.opts.pidAlive ?? pidAlive;
   for (const file of files) {
     if (file === `${ctx.id}.json`) continue;
     const path = join(dir, file);
     const record = readRunRecord(path, file);
     if (record === undefined) {
-      warn(ctx, `kept the malformed run record ${path}`);
+      warn(ctx, `kept the malformed run record ${path}; check it and delete it by hand`);
       continue;
     }
-    if (record.host !== host || alive(record.pid)) continue;
+    if (record.host !== host || !runIsDead(ctx, record.pid, record.started)) continue;
     let r;
     try {
-      r = await ctx.runAsync("msb", ["rm", "--force", record.name], { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
+      r = await ctx.tracked("msb", ["rm", "--force", record.name], { stdio: "capture", timeoutMs: ctx.opts.teardownCallTimeoutMs ?? 30_000 });
     } catch (err) {
+      if (ctx.abort.signal.aborted) throw err;
       reportCleanup(ctx, `microVM ${record.name}`, messageOf(err));
       report.failed++;
       continue;
@@ -523,6 +550,7 @@ async function sweepRecords(ctx: RunContext, report: SweepReport): Promise<void>
       return;
     }
     if (r.error !== undefined || (r.status !== 0 && !msbNotFound(record.name, r.stderr ?? ""))) {
+      ctx.abort.signal.throwIfAborted();
       reportCleanup(ctx, `microVM ${record.name}`, (r.stderr ?? "").trim() || (r.error?.message ?? `exit ${r.status}`));
       report.failed++;
       continue;
