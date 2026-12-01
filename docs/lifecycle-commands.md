@@ -945,11 +945,17 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
   named `agro-hand-<name>` exists. For a volume, the refusal names the remedy
-  `agro hands destroy <name>`. When `create` or `fork` fails, the command
-  removes only the volume that the same call created.
-- Each call labels its new volume with an owner value. When two creates use
-  the same name, the losing call never removes the hand or the volume of the
-  winning call.
+  `agro hands destroy <name>`. If the command cannot verify the owner of the
+  new volume, the command exits 1 and names the same remedy.
+- Each call labels its new volume and its new container with the same owner
+  value. When `create` or `fork` fails, the command removes only the resources
+  with its own owner value. If `docker run` fails after Docker creates the
+  container, the command removes that container and its own volume. The
+  command never removes a resource with another owner value.
+- When two calls use the same name, the losing call never removes the hand or
+  the volume of the winning call. `fork` claims the name with the
+  owner-labeled volume before `docker commit`. Thus a losing `fork` never
+  commits to the fork image of the winning call and never removes that image.
 - Readiness: before `create` and `fork` return, the command waits up to 30
   seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
   removes the new hand and exits 1.
@@ -958,7 +964,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - `create` pulls the image only when the image is missing. The pull uses an
   empty `DOCKER_CONFIG`, because the image is public. The pull keeps the active
   Docker endpoint: `DOCKER_HOST`, else the endpoint of the current docker
-  context.
+  context. A context that `DOCKER_CONTEXT` selects counts as the current
+  context. The pull runs without `DOCKER_CONTEXT`, so the empty
+  `DOCKER_CONFIG` works.
 - `create` installs `@mifune/agro@<CLI version>` in the hand and runs
   `agro --version`. If the install or the version check fails, `create` removes
   the container and the volume and exits 1.
@@ -1023,9 +1031,12 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 
 - If `destroy` removes the container but not the volume, run
   `agro hands destroy <name>` again. The second call removes the leftover
-  labeled volume.
+  labeled volume. The call also works when an unrelated container uses the
+  bare name `<name>`.
 - Guards: no verb changes a container without the label `agro.hand=1`. No
   verb changes the brain container. A refused verb exits 1 without a change.
+- The host-name brain guard applies only to a brain in a container. A brain
+  in host mode can give a hand the host name of the brain.
 - The docker provider refuses `--operator`, the `check` verb, and the
   console-only `create` flags except `--spec`: `--disposable`, `--profile`,
   `--docker`, `--t3`, `--code-server`, `--desktop`, `--ssh-key`, `--count`,
