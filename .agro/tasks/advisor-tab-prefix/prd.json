@@ -54,7 +54,32 @@
         "CHANGELOG.md"
       ],
       "commit": "776c7e6e"
+    },
+    {
+      "id": "US-003",
+      "title": "Clear the terser audit advisory with an override",
+      "description": "As a maintainer, I want the CI security audit to pass so that this PR can reach review. The operator decided to fix GHSA-6jpm-p5cq-9q44 in this PR.",
+      "acceptanceCriteria": [
+        "`jq -r '.pnpm.overrides.terser' package.json` prints `^5.51.3`.",
+        "`grep -c 'terser@5.46.1' pnpm-lock.yaml` prints `0`, and `pnpm-lock.yaml` resolves `terser` to a version of `5.51.3` or later.",
+        "`git diff --name-only origin/development...HEAD` lists `package.json` and `pnpm-lock.yaml`. The `pnpm-lock.yaml` diff changes only `terser` entries and the `terser@` references in other dependency keys.",
+        "`pnpm install --frozen-lockfile` exits 0.",
+        "`pnpm run security:audit` exits 0.",
+        "`pnpm typecheck`, `pnpm run build:harness`, and `pnpm test` exit 0.",
+        "`CHANGELOG.md` has a `### Security` section under `## [Unreleased]`, after `### Fixed`. The section has one imperative line of 250 characters or less that names the `terser` override, GHSA-6jpm-p5cq-9q44, and the PR #1696 link.",
+        "CI for PR #1696 is green on the head that contains the US-003 commit."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "CHANGELOG.md"
+      ]
     }
-  ],
-  "blocked": "CI security audit failed twice (run 46736623453, attempts 1 and 2): pnpm audit reports moderate GHSA-6jpm-p5cq-9q44 in terser via vitest>vite>terser (patched >=5.51.3). The prose-only diff did not cause it. A fix needs a dependency or audit-policy change outside this brief. The operator decides: a separate fix on development (like PR #1666), then merge development into this branch and rerun CI."
+  ]
 }

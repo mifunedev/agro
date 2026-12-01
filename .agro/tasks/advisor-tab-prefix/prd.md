@@ -32,6 +32,21 @@ Status: DRAFT
 - [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
 
+### US-003: Clear the `terser` audit advisory with an override
+
+**Description:** As a maintainer, I want the CI security audit to pass so that this PR can reach review. The operator decided to fix GHSA-6jpm-p5cq-9q44 in this PR.
+
+**Acceptance Criteria:**
+
+- [ ] `jq -r '.pnpm.overrides.terser' package.json` prints `^5.51.3`.
+- [ ] `grep -c 'terser@5.46.1' pnpm-lock.yaml` prints `0`, and `pnpm-lock.yaml` resolves `terser` to a version of `5.51.3` or later.
+- [ ] `git diff --name-only origin/development...HEAD` lists `package.json` and `pnpm-lock.yaml`. The `pnpm-lock.yaml` diff changes only `terser` entries and the `terser@` references in other dependency keys.
+- [ ] `pnpm install --frozen-lockfile` exits 0.
+- [ ] `pnpm run security:audit` exits 0.
+- [ ] `pnpm typecheck`, `pnpm run build:harness`, and `pnpm test` exit 0.
+- [ ] `CHANGELOG.md` has a `### Security` section under `## [Unreleased]`, after `### Fixed`. The section has one imperative line of 250 characters or less that names the `terser` override, GHSA-6jpm-p5cq-9q44, and the PR #1696 link.
+- [ ] CI for PR #1696 is green on the head that contains the US-003 commit.
+
 ## Summary
 
 The supervisor skill tells the supervisor how to start an advisor in a new Herdr tab. Duty 1 "Tab names" in `.agro/skills/supervisor/SKILL.md` requires an `agent-*` prefix for every agent tab. The Duty 1 example uses `--label agent-advisor-1`. The supervisor brief asks for an `advisor-*` prefix on advisor tabs.
@@ -46,6 +61,8 @@ A bounded worker made the first edit in commit `30d7f116` before the operator am
 |---|---|---|
 | `.agro/skills/supervisor/SKILL.md` | Duty 1 "Tab names" bullet, `herdr tab create` example, `herdr agent rename` example | Canonical source of the tab naming rule |
 | `CHANGELOG.md` | `## [Unreleased]` → `### Changed` | User-facing change record |
+| `package.json` | `pnpm.overrides` | Pins transitive dependency versions. The `vite` and `undici` overrides follow the same pattern |
+| `pnpm-lock.yaml` | `terser` entries | Resolved dependency graph |
 | `.claude/skills/supervisor/SKILL.md` | Provider mirror | Resolves to the canonical source through a symlink. The task does not edit it |
 
 ## Interface Integration Points
@@ -86,7 +103,7 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] Each US-001 and US-002 criterion passes on the task branch.
+- [ ] Each US-001, US-002, and US-003 criterion passes on the task branch.
 - [ ] Two `/code-review` passes on the full diff `origin/development...HEAD` leave no confirmed finding open.
 - [ ] CI for the task PR is green.
 
