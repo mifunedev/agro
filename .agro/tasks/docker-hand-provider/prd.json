@@ -75,8 +75,8 @@
         "`npm test` exits 0 apart from the failures in `evidence/baseline.md`, and `npm run typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Commit e03142e3. Executed by advisor: npm run typecheck exit 0; npm test exit 0 (129 files, 3912 passed, 8 skipped); npm run build:harness exit 0; with a temp AGRO_HOME: node .agro/cli/dist/agro.js config set hands.provider docker exit 0, hands list printed no hands exit 0, hands list --json printed [] exit 0, hands check refused exit 1. C1 HAND_PROVIDER_IDS includes docker, config set succeeds (executed). C2 reasoned from diff and tests: the non-console branch selects dockerPreflight and createDockerProvider when providerId is docker; it refuses --operator, check, and console-only create flags except --spec; preflight failure exits 2 (hands-docker test). C3 sshOptions appends -o Port only when sshPort is set; exec, project push, and fetch tests prove it; exedev exact-argv tests unchanged and green. C4 list table NAME STATUS SPEC SSH HOST and printRunning lines. C5 help names console|exedev|docker and a docker hands section with spec mapping, 75% rule, label guard. C6 hands-docker.test.ts has 23 tests over every verb, preflight exit 2, unlabeled refusal, list --json. C7 three exact-list assertions name docker. C8 executed above.",
       "dependsOn": [
         "US-002"
       ],
@@ -87,7 +87,8 @@
         ".agro/cli/src/lib/__tests__/host-config.test.ts",
         ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
         ".agro/cli/src/__tests__/config-secret.test.ts"
-      ]
+      ],
+      "commit": "e03142e3"
     },
     {
       "id": "US-004",
