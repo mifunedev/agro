@@ -165,5 +165,6 @@
       "commit": "df095d9a"
     }
   ],
-  "pr": 1695
+  "pr": 1695,
+  "blocked": "BLOCKED (2 decisions for the supervisor). (1) CI red: pnpm audit fails on GHSA-6jpm-p5cq-9q44 (terser via vitest>vite>terser), published 2026-12-01 20:29-20:30 UTC; repo-wide, not caused by this diff; fixing needs a dependency decision (terser override or audit exception) outside the brief, and no story owns package.json. (2) Review pass 2 found 6 important provider defects (same-name race cleanup removes another hand; host/none networks; silent host mode in a container with a custom hostname; agro-hand- name prefix; stranded volume after partial destroy; admission fails when a hand disappears). Repair needs US-002 round 3, above the 2-round cap. Need: authorize round 3 (or accept the findings as follow-ups) and choose the audit fix path."
 }

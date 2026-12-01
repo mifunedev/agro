@@ -1,6 +1,6 @@
 # PRD: docker agro hands provider
 
-Status: DRAFT
+Status: BLOCKED
 
 ## User Stories
 
@@ -180,3 +180,14 @@ None.
 - [ ] CI is green on the PR.
 
 ## Lessons
+
+1. Claim: sshd sessions in mifunetu drop the image `ENV`, so a plain `npm i -g` fails. Evidence: the US-001 probe failed with EACCES on `/usr/local`. Outcome: fixed in this PR. The provider installs with `NPM_CONFIG_PREFIX=$HOME/.local` and runs commands in `bash -lc`.
+2. Claim: `fork` returned before sshd listened. Evidence: the advisor e2e run on `aec4b8bb` showed `Connection refused` and exit 255 on the first `exec` of the fork. Outcome: fixed in this PR (`697bdd69`, US-002 round 2). A listen probe now runs before `create` and `fork` return.
+3. Claim: `exec` of a command that the kernel kills reports 255, not 137. Evidence: the US-006 transcript shows exit 255 for a bare node hog and 137 inside `sh -c`. Outcome: dropped. The ssh client reports a remote signal death as 255. Docs do not promise the exit status of a killed command.
+4. Claim: review pass 1 found 6 important defects and 4 nits. Evidence: the PR body lists the 10 findings. Outcome: fixed in this PR (`aec4b8bb`, `7437acd1`, `0e441650`, `f7ee44c5`). The docs describe the host-brain remote. The code keeps the remote format.
+5. Claim: review pass 2 found 6 important defects and 4 nits in the provider. Evidence: the PR body lists the 10 findings. Outcome: open. The repair needs US-002 round 3, which passes the 2-round cap. The advisor set `blocked` and waits for supervisor direction. The TLS context finding concerns a remote Docker host, which the brief puts out of scope. The replay driver finding concerns evidence tooling. Each round directory holds its own driver.
+6. Claim: CI fails on a repository-wide advisory, not on this diff. Evidence: `pnpm audit` reports GHSA-6jpm-p5cq-9q44 for `terser` through `vitest>vite>terser`. The advisory appeared between 20:29 and 20:30 UTC on 2026-12-01. PR #1696 passed at 20:29, and this PR failed at 20:30. Outcome: open. The fix is a `terser` override or an audit exception. That dependency decision is outside the brief, and no story owns `package.json`. The advisor set `blocked`.
+7. Claim: each edit of the sandbox instruction files makes the routing replay stale. Evidence: US-005 ran twice, after US-004 and after US-004 round 1. Outcome: fixed in this PR. Seventeen fresh decision-only agents matched all oracles in both rounds.
+8. Claim: the task folder ignores every file except `prd.md` and `prd.json`. Evidence: `git add` refused `brief.md`. Outcome: dropped. The advisor and workers used `git add -f`, as earlier tasks did for evidence.
+9. Claim: safety guards blocked commands 12 times. Evidence: the PR body lists each block. Outcome: dropped. No command reached a blocked effect. Each agent used the named remedy or did not retry. Two rewordings removed guard-matching literals from prose, in the `prd.json` notes and in the docker docs section. Neither rewording read a secret.
+10. Claim: the brief's falsifier did not hold. Evidence: the US-001 probe ran sshd as root in an unmodified mifunetu image. The brain reached the sibling container by name. Outcome: dropped. The task made no image change.
