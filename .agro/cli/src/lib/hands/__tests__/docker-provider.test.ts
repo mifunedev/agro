@@ -135,6 +135,7 @@ function inspectLine(fields: {
   label?: string;
   handName?: string;
   spec?: string;
+  mode?: string;
 }): RunResult {
   return ok(
     [
@@ -145,6 +146,7 @@ function inspectLine(fields: {
       fields.label ?? "1",
       fields.handName ?? fields.name.replace(/^agro-hand-/, ""),
       fields.spec ?? "n2",
+      fields.mode ?? "",
     ].join("\t") + "\n",
   );
 }
@@ -163,6 +165,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     `agro.hand.spec=n${n}`,
     "--label",
     "agro.hand.owner=c0ffee",
+    "--label",
+    network[0] === "--network" ? "agro.hand.mode=container" : "agro.hand.mode=host",
     "--restart",
     "unless-stopped",
     "--init",
@@ -256,17 +260,17 @@ describe("docker provider list", () => {
     const { provider, calls } = setup({
       [LIST]: ok(
         [
-          `${ID}\tagro-hand-alpha\trunning\talpha\tn2`,
+          `${ID}\tagro-hand-alpha\trunning\talpha\tn2\t`,
           "garbage line without tabs",
-          `${ID2}\tagro-hand-beta\texited\tbeta\tn4`,
-          `${"d".repeat(64)}\tother\trunning\t\t`,
+          `${ID2}\tagro-hand-beta\texited\tbeta\tn4\t`,
+          `${"d".repeat(64)}\tother\trunning\t\t\t`,
           "",
         ].join("\n"),
       ),
       [port("alpha")]: ok("127.0.0.1:49153\n"),
     });
     const result = await provider.list();
-    expect(calls[0]).toEqual({
+    expect(calls.find((c) => c.args[0] === "ps")).toEqual({
       cmd: "docker",
       args: ["ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--format", PS_FORMAT],
     });
@@ -654,7 +658,7 @@ describe("docker provider failure environments", () => {
 });
 
 describe("docker provider lifecycle verbs", () => {
-  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n4" });
+  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n4", state: "exited" });
 
   it("pause stops the hand container", async () => {
     const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("stop", ID)]: ok() });
@@ -743,9 +747,7 @@ describe("docker provider lifecycle verbs", () => {
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(`${ID}\n`),
       [mems(ID)]: ok(`${8 * GIB}\n`),
-      [key("pause", ID)]: ok(),
-      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
-      [key("unpause", ID)]: ok(),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
       [volumeCreate("copy")]: ok("agro-hand-copy\n"),
       [owner("copy")]: ok("c0ffee\n"),
       [key(...copy)]: ok(),
@@ -761,10 +763,8 @@ describe("docker provider lifecycle verbs", () => {
     const result = await provider.fork("alpha", { name: "copy" }, silent);
     expect(mutations(calls)).toEqual([
       volumeCreate("copy").slice(7),
-      `pause ${ID}`,
-      `commit --pause=false ${ID} agro-hand-copy:fork`,
+      `commit ${ID} agro-hand-copy:fork`,
       "run --rm --label agro.hand= --label agro.hand.name= --label agro.hand.spec= --label agro.hand.owner= --user root --memory 1g --memory-swap 1g --cpus 1 --pids-limit 256 -v agro-hand-alpha:/from -v agro-hand-copy:/to --entrypoint sh agro-hand-copy:fork -c cp -a /from/. /to/",
-      `unpause ${ID}`,
       runArgv("copy", 4, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork").join(" "),
     ]);
     expect(result.ok).toBe(true);
@@ -919,7 +919,7 @@ describe("docker provider review round 1", () => {
   });
 
   it("does not remove a volume this call did not create", async () => {
-    const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+    const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2", state: "exited" });
     const { provider, calls } = setup({
       [inspect("agro-hand-alpha")]: SOURCE,
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
@@ -927,9 +927,7 @@ describe("docker provider review round 1", () => {
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(""),
-      [key("pause", ID)]: ok(),
-      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
-      [key("unpause", ID)]: ok(),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
       [volumeCreate("copy")]: { status: 1, stderr: "volume create raced\n" },
     });
     const result = await provider.fork("alpha", { name: "copy" }, silent);
@@ -959,7 +957,7 @@ describe("docker provider review round 1", () => {
   });
 
   it("removes a fork and its image when the post-run admission sum exceeds the limit", async () => {
-    const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n4" });
+    const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n4", state: "exited" });
     const { provider, calls } = setup({
       [inspect("agro-hand-alpha")]: SOURCE,
       ...CLEANUP_OK,
@@ -971,9 +969,7 @@ describe("docker provider review round 1", () => {
       [mems(ID)]: ok(`${8 * GIB}\n`),
       [mems(ID2)]: ok(`${8 * GIB}\n`),
       [mems("d".repeat(64))]: ok(`${4 * GIB}\n`),
-      [key("pause", ID)]: ok(),
-      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
-      [key("unpause", ID)]: ok(),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
       [volumeCreate("copy")]: ok("agro-hand-copy\n"),
       [owner("copy")]: ok("c0ffee\n"),
       [key(
@@ -1080,15 +1076,13 @@ describe("docker provider sshd readiness", () => {
     ];
     const { provider, calls } = setup({
       ...CLEANUP_OK,
-      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2" }),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2", state: "exited" }),
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(""),
-      [key("pause", ID)]: ok(),
-      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
-      [key("unpause", ID)]: ok(),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
       [volumeCreate("copy")]: ok("agro-hand-copy\n"),
       [owner("copy")]: ok("c0ffee\n"),
       [key(...copy)]: ok(),
@@ -1110,7 +1104,7 @@ describe("docker provider sshd readiness", () => {
 
 describe("docker provider review pass 2", () => {
   const HOST_RUN = (name: string, n = 2) => key(...runArgv(name, n, ["-p", "127.0.0.1::22"]));
-  const RACE_SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+  const RACE_SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2", state: "exited" });
 
   it("a losing create leaves the winner's volume when the owner label names another call", async () => {
     const { provider, calls } = setup(createScript("alpha", { [owner("alpha")]: ok("beef01\n") }));
@@ -1131,9 +1125,7 @@ describe("docker provider review pass 2", () => {
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(""),
-      [key("pause", ID)]: ok(),
-      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
-      [key("unpause", ID)]: ok(),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
       [volumeCreate("copy")]: ok("agro-hand-copy\n"),
       [owner("copy")]: ok("beef01\n"),
     });
@@ -1297,7 +1289,7 @@ describe("docker provider review pass 3", () => {
   const HOST_RUN = (name: string, n = 2) => key(...runArgv(name, n, ["-p", "127.0.0.1::22"]));
   const containerOwner = (name: string) =>
     key("container", "inspect", "--format", '{{index .Config.Labels "agro.hand.owner"}}', `agro-hand-${name}`);
-  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2", state: "exited" });
   const forkBase: Script = {
     [inspect("agro-hand-alpha")]: SOURCE,
     [INFO]: ok(`${MEM_TOTAL} 32\n`),
@@ -1305,9 +1297,7 @@ describe("docker provider review pass 3", () => {
     [volumeLabels("alpha")]: ok("1\talpha\n"),
     [volumeExists("copy")]: noVolume("agro-hand-copy"),
     [IDS]: ok(""),
-    [key("pause", ID)]: ok(),
-    [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
-    [key("unpause", ID)]: ok(),
+    [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
     [volumeCreate("copy")]: ok("agro-hand-copy\n"),
   };
 
@@ -1474,7 +1464,7 @@ describe("docker provider review pass A", () => {
 });
 
 describe("docker provider review pass C1", () => {
-  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2", state: "exited" });
 
   it.each(["create", "fork"])("%s refuses a name with a trailing dash", async (verb) => {
     const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [volumeLabels("alpha")]: ok("1\talpha\n") });
@@ -1511,10 +1501,9 @@ describe("docker provider review pass C1", () => {
       [IDS]: ok(""),
       [volumeCreate("copy")]: ok("agro-hand-copy\n"),
       [owner("copy")]: ok("c0ffee\n"),
-      [key("pause", ID)]: ok(),
     });
     await provider.fork("alpha", { name: "copy" }, silent);
-    expect(calls.find((c) => c.args[0] === "commit")?.args).toEqual(["commit", "--pause=false", ID, "agro-hand-copy:fork"]);
+    expect(calls.find((c) => c.args[0] === "commit")?.args).toEqual(["commit", ID, "agro-hand-copy:fork"]);
   });
 
   it.each(["\t\n", "1\tother\n"])("refuses to fork a hand whose volume is missing or foreign (%j)", async (labels) => {
@@ -1611,7 +1600,7 @@ describe("docker provider agro-hands network and review pass C2", () => {
 
   it("makes no connect call when it lists hands", async () => {
     const { provider, calls } = setup(
-      { ...brainNets("agro-sbx-local_default"), [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\n`) },
+      { ...brainNets("agro-sbx-local_default"), [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\tcontainer\n`) },
       inContainer,
     );
     expect((await provider.list()).ok).toBe(true);
@@ -1828,10 +1817,8 @@ describe("docker provider review pass E1", () => {
     [IDS]: ok(""),
     [volumeCreate("copy")]: ok("agro-hand-copy\n"),
     [owner("copy")]: ok("c0ffee\n"),
-    [key("pause", ID)]: ok(),
-    [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
+    [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
     [key(...COPY)]: ok(),
-    [key("unpause", ID)]: ok(),
     [key(...runArgv("copy", 2, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork"))]: ok(`${ID2}\n`),
     [probe("copy")]: ok(),
     [port("copy")]: ok("127.0.0.1:49300\n"),
@@ -1840,31 +1827,6 @@ describe("docker provider review pass E1", () => {
   const snapshot = (calls: Call[]) =>
     calls.filter((c) => ["pause", "unpause", "commit"].includes(c.args[0]) || c.args.includes("cp -a /from/. /to/")).map((c) => c.args[0] === "run" ? "copy" : c.args.join(" "));
 
-  it("pauses a running source around the commit and the volume copy", async () => {
-    const { provider, calls } = setup(forkCalls("running"));
-    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
-    expect(snapshot(calls)).toEqual([`pause ${ID}`, `commit --pause=false ${ID} agro-hand-copy:fork`, "copy", `unpause ${ID}`]);
-  });
-
-  it("unpauses the source when the copy fails", async () => {
-    const { provider, calls } = setup(forkCalls("running", { [key(...COPY)]: { status: 1, stderr: "cp: no space\n" } }));
-    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(false);
-    expect(snapshot(calls)).toEqual([`pause ${ID}`, `commit --pause=false ${ID} agro-hand-copy:fork`, "copy", `unpause ${ID}`]);
-  });
-
-  it("unpauses the source when the commit fails", async () => {
-    const { provider, calls } = setup(
-      forkCalls("running", { [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: { status: 1, stderr: "no space\n" } }),
-    );
-    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(false);
-    expect(snapshot(calls)).toEqual([`pause ${ID}`, `commit --pause=false ${ID} agro-hand-copy:fork`, `unpause ${ID}`]);
-  });
-
-  it("does not pause a stopped source", async () => {
-    const { provider, calls } = setup(forkCalls("exited"));
-    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
-    expect(snapshot(calls)).toEqual([`commit --pause=false ${ID} agro-hand-copy:fork`, "copy"]);
-  });
 });
 
 describe("docker provider review pass F1", () => {
@@ -1884,28 +1846,6 @@ describe("docker provider review pass F1", () => {
     });
     expect(await provider.pause("alpha")).toEqual({ ok: true, value: undefined });
     expect(mutations(calls)).toEqual([`unpause ${ID}`, `stop ${ID}`]);
-  });
-
-  it("reports both the snapshot and the unpause failure of a fork", async () => {
-    const { provider } = setup({
-      ...CLEANUP_OK,
-      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2" }),
-      [volumeLabels("alpha")]: ok("1\talpha\n"),
-      [INFO]: ok(`${MEM_TOTAL} 32\n`),
-      [exists("copy")]: noSuch("agro-hand-copy"),
-      [volumeExists("copy")]: noVolume("agro-hand-copy"),
-      [IDS]: ok(""),
-      [volumeCreate("copy")]: ok("agro-hand-copy\n"),
-      [owner("copy")]: ok("c0ffee\n"),
-      [key("pause", ID)]: ok(),
-      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: { status: 1, stderr: "no space left\n" },
-      [key("unpause", ID)]: { status: 1, stderr: "cannot unpause\n" },
-    });
-    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
-      ok: false,
-      error:
-        "docker commit failed with status 1: no space left; docker unpause failed with status 1: cannot unpause; run agro hands resume alpha to unpause it",
-    });
   });
 
   it("destroy agro-hand-foo never touches the container or volume of hand foo", async () => {
@@ -2011,7 +1951,7 @@ describe("docker provider review pass G1", () => {
 
   it("counts the 1 GiB copy container in fork admission", async () => {
     const { provider, calls } = setup({
-      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4" }),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", state: "exited" }),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
@@ -2024,5 +1964,121 @@ describe("docker provider review pass G1", () => {
       error: "refusing n4: hand memory caps would total 18.0 GiB, above the 75% limit of 17.6 GiB of host memory",
     });
     expect(mutations(calls)).toEqual([]);
+  });
+});
+
+describe("docker provider stopped-source fork and placement mode", () => {
+  const forkSource = (state: string): Script => ({
+    [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2", state }),
+    [volumeLabels("alpha")]: ok("1\talpha\n"),
+    [INFO]: ok(`${MEM_TOTAL} 32\n`),
+    [exists("copy")]: noSuch("agro-hand-copy"),
+    [volumeExists("copy")]: noVolume("agro-hand-copy"),
+    [IDS]: ok(""),
+    [volumeCreate("copy")]: ok("agro-hand-copy\n"),
+    [owner("copy")]: ok("c0ffee\n"),
+    [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
+    [key(
+      "run",
+      "--rm",
+      "--label",
+      "agro.hand=",
+      "--label",
+      "agro.hand.name=",
+      "--label",
+      "agro.hand.spec=",
+      "--label",
+      "agro.hand.owner=",
+      "--user",
+      "root",
+      "--memory",
+      "1g",
+      "--memory-swap",
+      "1g",
+      "--cpus",
+      "1",
+      "--pids-limit",
+      "256",
+      "-v",
+      "agro-hand-alpha:/from",
+      "-v",
+      "agro-hand-copy:/to",
+      "--entrypoint",
+      "sh",
+      "agro-hand-copy:fork",
+      "-c",
+      "cp -a /from/. /to/",
+    )]: ok(),
+    [key(...runArgv("copy", 2, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork"))]: ok(`${ID2}\n`),
+    [probe("copy")]: ok(),
+    [port("copy")]: ok("127.0.0.1:49300\n"),
+  });
+
+  it.each(["running", "paused", "restarting"])("refuses to fork a %s source with no call after the lookup", async (state) => {
+    const { provider, calls } = setup(forkSource(state));
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "fork needs a stopped source; run agro hands pause alpha first",
+    });
+    expect(calls.map((c) => c.args.join(" "))).toEqual([inspect("agro-hand-alpha").slice(7)]);
+  });
+
+  it.each(["exited", "created"])("forks a %s source with a plain commit and no pause", async (state) => {
+    const { provider, calls } = setup(forkSource(state));
+    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
+    expect(calls.find((c) => c.args[0] === "commit")?.args).toEqual(["commit", ID, "agro-hand-copy:fork"]);
+    expect(calls.some((c) => c.args[0] === "pause" || c.args[0] === "unpause")).toBe(false);
+  });
+
+  it("labels a hand created in host mode and returns it with a host destination", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...runArgv("alpha", 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)[0]).toContain("agro.hand.mode=host");
+  });
+
+  it("refuses to resolve a host-made hand from a brain in container mode", async () => {
+    const { provider } = setup(
+      { ...brainNets("agro-sbx-local_default"), [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "host" }) },
+      { inContainer: () => true },
+    );
+    expect(await provider.resolve("alpha")).toEqual({
+      ok: false,
+      error: "hand alpha was created by a brain in host mode; run this verb from a brain in host mode",
+    });
+  });
+
+  it("refuses to resolve a container-made hand from a brain in host mode", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+      [port("alpha")]: ok("127.0.0.1:49153\n"),
+    });
+    expect(await provider.resolve("alpha")).toEqual({
+      ok: false,
+      error: "hand alpha was created by a brain in container mode; run this verb from a brain in container mode",
+    });
+    expect(calls.some((c) => c.args[0] === "port")).toBe(false);
+  });
+
+  it("lists a mismatched hand with no SSH destination", async () => {
+    const { provider } = setup({
+      [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\tcontainer\n${ID2}\tagro-hand-beta\trunning\tbeta\tn2\thost\n`),
+      [port("beta")]: ok("127.0.0.1:49154\n"),
+    });
+    const result = await provider.list();
+    expect(result.ok).toBe(true);
+    if (!result.ok) return;
+    expect(result.value.map((hand) => [hand.name, hand.sshHost, hand.sshDest])).toEqual([
+      ["alpha", null, null],
+      ["beta", "127.0.0.1", "sandbox@127.0.0.1"],
+    ]);
+  });
+
+  it("refuses to list hands through a remote endpoint in host mode", async () => {
+    const { provider, calls } = setup({ [LIST]: ok("") }, { env: { PATH: "/usr/bin", DOCKER_HOST: "tcp://10.0.0.5:2376" } });
+    expect(await provider.list()).toEqual({
+      ok: false,
+      error: "docker hands need a local Docker endpoint in host mode; tcp://10.0.0.5:2376 is remote",
+    });
+    expect(calls.some((c) => c.args[0] === "ps")).toBe(false);
   });
 });

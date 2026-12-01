@@ -13,6 +13,7 @@ export const PS_FORMAT = [
   "{{.State}}",
   '{{.Label "agro.hand.name"}}',
   '{{.Label "agro.hand.spec"}}',
+  '{{.Label "agro.hand.mode"}}',
 ].join("\t");
 export const INSPECT_FORMAT = [
   "{{.Id}}",
@@ -22,6 +23,7 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand"}}',
   '{{index .Config.Labels "agro.hand.name"}}',
   '{{index .Config.Labels "agro.hand.spec"}}',
+  '{{index .Config.Labels "agro.hand.mode"}}',
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const START_SCRIPT = [
@@ -50,6 +52,7 @@ const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
 const YOUNG_VOLUME_MS = 10 * 60 * 1000;
 const FULL_ID = /^[0-9a-f]{64}$/;
 const SHORT_ID = /^[0-9a-f]{12}$/;
+const STOPPED_STATES = ["exited", "created"];
 const VOLUME_LABELS_FORMAT = '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}';
 const VOLUME_OWNER_FORMAT = '{{index .Labels "agro.hand.owner"}}';
 const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
@@ -76,6 +79,7 @@ interface HandContainer {
   image: string | null;
   handName: string;
   spec: string | null;
+  mode: HandMode | null;
 }
 
 interface InspectedContainer extends HandContainer {
@@ -84,6 +88,7 @@ interface InspectedContainer extends HandContainer {
 
 interface Placement {
   args: string[];
+  mode: HandMode;
 }
 
 interface Plan {
@@ -151,24 +156,30 @@ function forkImage(name: string): string {
   return `${containerName(name)}:fork`;
 }
 
+type HandMode = "host" | "container";
+
+function modeOf(value: string): HandMode | null {
+  return value === "host" || value === "container" ? value : null;
+}
+
 function specOf(value: string): string | null {
   return SPEC.test(value) ? value : null;
 }
 
 function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
-  if (fields.length !== 5) return undefined;
-  const [id, name, state, handName, spec] = fields.map((field) => field.trim());
+  if (fields.length !== 6) return undefined;
+  const [id, name, state, handName, spec, mode] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || !HAND_NAME.test(handName) || name !== containerName(handName) || state === "") {
     return undefined;
   }
-  return { id, name, state, image: null, handName, spec: specOf(spec) };
+  return { id, name, state, image: null, handName, spec: specOf(spec), mode: modeOf(mode) };
 }
 
 function parseInspect(stdout: string | undefined): InspectedContainer | undefined {
   const fields = (stdout ?? "").replace(/\r?\n$/, "").split("\t");
-  if (fields.length !== 7) return undefined;
-  const [id, rawName, state, image, label, handName, spec] = fields.map((field) => field.trim());
+  if (fields.length !== 8) return undefined;
+  const [id, rawName, state, image, label, handName, spec, mode] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || rawName === "") return undefined;
   return {
     id,
@@ -177,6 +188,7 @@ function parseInspect(stdout: string | undefined): InspectedContainer | undefine
     image: image === "" ? null : image,
     handName,
     spec: specOf(spec),
+    mode: modeOf(mode),
     labeled: label === "1",
   };
 }
@@ -278,10 +290,18 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return undefined;
   }
 
+  function callerMode(): HandMode {
+    return containerMode() ? "container" : "host";
+  }
+
+  function mismatched(container: HandContainer): boolean {
+    return container.mode !== null && container.mode !== callerMode();
+  }
+
   function describe(container: HandContainer): Hand {
-    const port = publishedPort(container);
-    const running = container.state === "running";
-    const host = !running ? null : containerMode() ? container.name : port === undefined ? null : "127.0.0.1";
+    const reachable = container.state === "running" && !mismatched(container);
+    const port = reachable ? publishedPort(container) : undefined;
+    const host = !reachable ? null : containerMode() ? container.name : port === undefined ? null : "127.0.0.1";
     return {
       id: container.id,
       label: container.handName,
@@ -452,7 +472,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   function placement(): HandOutcome<Placement> {
     const mode = readyForHands();
     if (!mode.ok) return mode;
-    return { ok: true, value: { args: mode.value === "host" ? ["-p", "127.0.0.1::22"] : ["--network", HANDS_NETWORK] } };
+    const args = mode.value === "host" ? ["-p", "127.0.0.1::22"] : ["--network", HANDS_NETWORK];
+    return { ok: true, value: { args, mode: mode.value } };
   }
 
   function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
@@ -582,6 +603,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       `agro.hand.spec=${spec}`,
       "--label",
       `agro.hand.owner=${planned.owner}`,
+      "--label",
+      `agro.hand.mode=${placed.mode}`,
       "--restart",
       "unless-stopped",
       "--init",
@@ -615,7 +638,10 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       return started.ok ? fail(`docker run returned no container id for ${containerName(name)}`) : started;
     }
     created.containerId = id;
-    return { ok: true, value: { id, name: containerName(name), state: "running", image, handName: name, spec } };
+    return {
+      ok: true,
+      value: { id, name: containerName(name), state: "running", image, handName: name, spec, mode: placed.mode },
+    };
   }
 
   function installAgro(name: string): HandOutcome<void> {
@@ -653,6 +679,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   async function fork(ref: string, request: HandRequest): Promise<HandOutcome<ForkOutcome>> {
     const source = lookup("fork", ref);
     if (!source.ok) return source;
+    if (!STOPPED_STATES.includes(source.value.state)) {
+      return fail(`fork needs a stopped source; run agro hands pause ${source.value.handName} first`);
+    }
     if (!isHandVolume(source.value.handName)) {
       return fail(
         `the volume ${containerName(source.value.handName)} of hand ${source.value.handName} is missing or is not a hand volume`,
@@ -665,27 +694,15 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const created: Created = { volume: false };
     const volume = claimVolume(planned.value, created);
     if (!volume.ok) return volume;
-    const paused = source.value.state === "running";
-    if (paused) {
-      const pausedSource = call(["pause", source.value.id]);
-      if (!pausedSource.ok) return abandon(name, created, pausedSource.error);
-    }
     const snapshot = snapshotSource(source.value, name, image, created);
-    const resumed: HandOutcome<string> = paused ? call(["unpause", source.value.id]) : { ok: true, value: "" };
-    const settled: HandOutcome<string> =
-      snapshot.ok || resumed.ok
-        ? snapshot.ok && !resumed.ok
-          ? resumed
-          : snapshot
-        : fail(`${snapshot.error}; ${resumed.error}; run agro hands resume ${source.value.handName} to unpause it`);
-    if (!settled.ok) return abandon(name, created, settled.error);
+    if (!snapshot.ok) return abandon(name, created, snapshot.error);
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
     return { ok: true, value: { hand: describe(started.value), job: null } };
   }
 
   function snapshotSource(source: HandContainer, name: string, image: string, created: Created): HandOutcome<string> {
-    const committed = call(["commit", "--pause=false", source.id, image]);
+    const committed = call(["commit", source.id, image]);
     if (!committed.ok) return committed;
     created.image = image;
     return call([
@@ -786,6 +803,10 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     async list() {
       const networks = brainNetworks();
       if (!networks.ok) return networks;
+      if (networks.value === null) {
+        const local = requireLocalEndpoint();
+        if (!local.ok) return local;
+      }
       const listed = call(["ps", "-a", "--no-trunc", "--filter", `label=${HAND_LABEL}`, "--format", PS_FORMAT]);
       if (!listed.ok) return listed;
       const containers = listed.value
@@ -798,7 +819,12 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       const ready = readyForHands();
       if (!ready.ok) return ready;
       const found = lookup("resolve", ref);
-      return found.ok ? { ok: true, value: describe(found.value) } : found;
+      if (!found.ok) return found;
+      const { mode, handName } = found.value;
+      if (mode !== null && mismatched(found.value)) {
+        return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode`);
+      }
+      return { ok: true, value: describe(found.value) };
     },
     create: (request) => create(request),
     fork: (ref, request) => fork(ref, request),
