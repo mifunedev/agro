@@ -966,6 +966,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   commits to the fork image of the winning call and never removes that image.
 - `fork` needs the labeled volume of the source hand. If that volume is
   missing or is not a hand volume, `fork` exits 1 and creates nothing.
+- `fork` pauses a running source hand with `docker pause` for the commit and
+  the volume copy, then runs `docker unpause`. The source does not run during
+  the copy. `fork` does not pause a stopped source. If the unpause fails,
+  `fork` removes the new hand and exits 1.
 - `fork` copies the volume in a temporary copy container. The copy container
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
@@ -1034,8 +1038,14 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   the networks. The provider never connects that brain to `agro-hands`. A
   brain in egress mode has only an internal network, so the brain cannot run
   docker hands.
-- When `destroy` removes the last labeled hand, the provider disconnects the
-  brain from `agro-hands` and removes the network.
+- Concurrent first calls are safe. A `docker network create` or
+  `docker network connect` that finds the network or the endpoint already
+  there counts as a success, after the label check.
+- The labeled network and the brain connection stay after the last hand is
+  gone. `destroy` does not disconnect the brain and does not remove
+  `agro-hands`. To remove the network when no hand remains, run
+  `docker network disconnect agro-hands <brain>`, then
+  `docker network rm agro-hands`.
 - `agro destroy` runs `docker compose down -v` and removes the sandbox
   network. The hands are not on the sandbox network, so the hands do not stop
   the removal. The hands continue to run on `agro-hands` after the brain is
@@ -1066,7 +1076,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   |---|---|
   | `list` | `docker ps -a --filter label=agro.hand=1` |
   | `create` | `docker volume create`, `docker run`, then the agro install in the hand |
-  | `fork` | `docker commit` to `agro-hand-<new>:fork`, a volume copy, then `docker run` |
+  | `fork` | `docker pause` of a running source, `docker commit` to `agro-hand-<new>:fork`, a volume copy, `docker unpause`, then `docker run` |
   | `pause` | `docker stop` |
   | `resume` | `docker start` |
   | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
@@ -1079,10 +1089,11 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   progress.
 - Guards: no verb changes a container without the label `agro.hand=1`. A
   refused verb exits 1 without a change.
-- Operator exception: the provider makes only two changes to the brain
-  container: `docker network connect agro-hands <brain>` and
-  `docker network disconnect agro-hands <brain>`. No verb makes another
-  change to the brain container.
+- Operator exception: the operator allows two changes to the brain container:
+  `docker network connect agro-hands <brain>` and
+  `docker network disconnect agro-hands <brain>`. The provider runs only
+  `docker network connect agro-hands <brain>`. No verb makes another change
+  to the brain container.
 - The two brain guards apply only to a brain in a container. One guard
   compares the host name, and the other guard compares the container id. A
   brain in host mode can give a hand the host name of the brain.

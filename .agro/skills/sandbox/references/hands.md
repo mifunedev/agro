@@ -230,7 +230,8 @@ Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator
 Do not inspect the token or switch credentials to bypass the refusal.
 The `exedev` provider refuses a write to a VM without the tag `agro-hand` and to the brain itself.
 The `docker` provider refuses a write to a container without the label `agro.hand=1` and to the brain container.
-The only brain container changes are `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`.
+The operator allows two brain container changes: `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`.
+The provider runs only `docker network connect agro-hands <brain>`. `agro-hands` stays after the last hand is gone.
 If a guard refuses, stop and report the refusal. Do not tag a VM or rename a target to pass the guard.
 If `ssh exe.dev whoami` fails, `agro hands` exits 2.
 Ask the operator to register the brain SSH key with the exe.dev account.
