@@ -150,14 +150,15 @@
         "The transcript ends with `docker ps -a --filter label=agro.hand=1 -q` and `docker volume ls --filter name=agro-hand- -q` empty, and with every test container removed."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Commit df095d9a. Worker transcript covers C1-C7. Advisor reran the gates on this host from a fresh build: build exit 0; docker version 29.9.3 exit 0; create --name adv --project e2e/demo exit 0; exec adv -- agro --version printed 0.41.1 exit 0; commit in hand 81a1cff exit 0; fetch exit 0 and hand-adv/main shows 81a1cff; destroy --yes exit 0; n1 memory hog in sh -c wrapper: Killed, node_exit=137, exec exit 137, container running OOMKilled=true, agro --version still 0.41.1; create --spec n10 refused exit 1 (20.0 GiB above 17.6 GiB) with no new container; destroy of unlabeled agro-hand-advunl refused exit 1 and the container stayed Up until docker rm -f; final label, volume, and name listings empty. C4 note: without a wrapper shell, exec returns 255 because ssh reports a remote signal death as 255; node itself exits 137.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/tasks/docker-hand-provider/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "df095d9a"
     }
   ],
   "pr": 1695
