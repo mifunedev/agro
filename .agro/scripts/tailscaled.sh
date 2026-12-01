@@ -12,7 +12,15 @@ RESTART_LOOP='delay=$1; shift; while :; do "$@"; echo "tailscaled exited $?; res
 STATE_DIR="$HOME/.tailscale"
 export PATH="${NPM_USER_PREFIX:-$HOME/.local}/bin:$PATH"
 
-daemon_answers() { timeout "$LIVENESS_TIMEOUT" tailscale version --daemon >/dev/null 2>&1; }
+daemon_answers() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$LIVENESS_TIMEOUT" tailscale version --daemon >/dev/null 2>&1
+  elif command -v gtimeout >/dev/null 2>&1; then
+    gtimeout "$LIVENESS_TIMEOUT" tailscale version --daemon >/dev/null 2>&1
+  else
+    tailscale version --daemon >/dev/null 2>&1
+  fi
+}
 
 unit_text() {
   cat <<EOF

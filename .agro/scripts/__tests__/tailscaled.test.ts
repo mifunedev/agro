@@ -21,6 +21,7 @@ interface Options {
   attempts?: number;
   decoy?: boolean;
   hang?: boolean;
+  timeoutAs?: "timeout" | "gtimeout" | "none";
 }
 
 const TOOLS = ["bash", "cat", "cp", "id", "install", "mktemp", "rm", "sleep", "timeout", "touch"];
@@ -49,7 +50,11 @@ function run(opts: Options = {}) {
   const argvFile = join(temp, "new-session.argv");
   mkdirSync(bin);
   mkdirSync(tools);
-  for (const tool of TOOLS) symlinkSync(toolPaths[tool], join(tools, tool));
+  const timeoutAs = opts.timeoutAs ?? "timeout";
+  for (const tool of TOOLS) {
+    if (tool !== "timeout") symlinkSync(toolPaths[tool], join(tools, tool));
+    else if (timeoutAs !== "none") symlinkSync(toolPaths[tool], join(tools, timeoutAs));
+  }
   mkdirSync(home);
   mkdirSync(join(prefix, "bin"), { recursive: true });
   mkdirSync(join(temp, "unit"));
@@ -274,6 +279,21 @@ exit 3`,
     expect(result.status).toBe(1);
     expect(Date.now() - started).toBeLessThan(10_000);
     expect(calls.filter((c) => c === "tailscale version --daemon")).toHaveLength(3);
+  });
+
+  it("bounds each liveness call with gtimeout when timeout is absent", () => {
+    const started = Date.now();
+    const { result, calls } = run({ hang: true, attempts: 2, timeoutAs: "gtimeout" });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(calls.filter((c) => c === "tailscale version --daemon")).toHaveLength(3);
+  });
+
+  it("detects a running daemon without timeout or gtimeout and starts nothing", () => {
+    const { result, calls } = run({ answersAfter: 1, systemd: true, timeoutAs: "none" });
+    expect(result.status).toBe(0);
+    expect(calls).toEqual(["tailscale version --daemon"]);
   });
 
   it("waits for the daemon and exits 0 on the first answer", () => {

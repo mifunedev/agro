@@ -116,7 +116,7 @@ agro tool setup t3-mobile enable
 | --- | --- |
 | `enable` stops at `tailscale up` | finish the browser login, then run `enable` again |
 | `tailscaled` does not answer | on systemd, run `systemctl status agro-tailscaled.service` and `journalctl -u agro-tailscaled.service`; on tmux, run `tmux capture-pane -pt agent-tailscaled` |
-| `enable` prints `tailscaled: not installed; skipping daemon start` | install Tailscale, or put the `tailscaled` binary on `PATH`, then run `enable` again |
+| `enable` prints `agro tool setup t3-mobile: tailscaled not found on PATH or at <prefix>/bin/tailscaled` and exits 1 | install Tailscale, or put the `tailscaled` binary on `PATH`, then run `enable` again |
 | Node does not satisfy the range | the T3 server needs `^22.16 \|\| ^23.11 \|\| >=24.10`; raise the Node pin in `.devcontainer/Dockerfile` and rebuild |
 | port 3773 does not answer | read `/t3 logs`; the provider backend can fail to start |
 | phone shows the page but cannot connect | confirm that the phone is on the same tailnet and that the MagicDNS name resolves |
