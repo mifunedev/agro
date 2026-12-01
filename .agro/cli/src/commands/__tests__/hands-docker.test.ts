@@ -93,7 +93,10 @@ function fakeDocker(options: FakeOptions = {}) {
       const target = args[args.length - 1];
       return { status: 1, stdout: "", stderr: `Error response from daemon: get ${target}: no such volume\n` };
     }
-    if (first === "volume" && second === "inspect") return ok("1\n");
+    if (first === "volume" && second === "inspect" && args[3] === '{{index .Labels "agro.hand.owner"}}') return ok("c0ffee\n");
+    if (first === "volume" && second === "inspect") {
+      return ok(`1\t${args[args.length - 1].replace(/^agro-hand-/, "")}\n`);
+    }
     if (first === "network" && second === "inspect") return ok("false\n");
     return ok("");
   };
@@ -110,7 +113,7 @@ function dockerCalls(calls: RunCall[]): string[][] {
   return calls.filter((c) => c.cmd === "docker").map((c) => c.args);
 }
 
-function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}) {
+function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}, markers: string[] = []) {
   const home = tempDir();
   const root = join(home, ".agro", "workspaces", "harness");
   mkdirSync(join(root, ...PROJECT_SUFFIX, ".git"), { recursive: true });
@@ -124,7 +127,7 @@ function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}) {
     userHome: () => home,
     homeDir: () => "/home/sandbox",
     readFile: (path) => (path === keyPath ? `${KEY}\n` : undefined),
-    exists: (path) => path === keyPath || path.endsWith(join(...PROJECT_SUFFIX, ".git")),
+    exists: (path) => path === keyPath || markers.includes(path) || path.endsWith(join(...PROJECT_SUFFIX, ".git")),
     readCredentials: () => undefined,
     fetch: (async () => {
       throw new Error("docker hands never call the console");
@@ -265,11 +268,20 @@ describe("agro hands with hands.provider docker", () => {
 
   it("execs over SSH by container name without a port inside a container", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
-    const h = harness(r.run, { inContainer: () => true });
+    const h = harness(r.run, {}, ["/.dockerenv"]);
     expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
     expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc 'true'"]]);
     expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
+  });
+
+  it("uses host mode on a VM with only the sandbox marker and no /.dockerenv", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run, { inContainer: () => true }, ["/etc/agro/sandbox"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    const ssh = r.calls.filter((c) => c.cmd === "ssh");
+    expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "-o", "Port=49153", "--", "sandbox@127.0.0.1", "bash -lc 'true'"]]);
+    expect(dockerCalls(r.calls).some((args) => args[2] === NETWORKS_FORMAT)).toBe(false);
   });
 
   it("fetches the hand remote with the published port", async () => {
@@ -337,5 +349,6 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("A plain `git fetch hand-<name>` does\nnot know the published port.");
     expect(help).toContain("A brain container needs a user-defined network that is not internal.");
     expect(help).toContain("`create` refuses the default bridge and internal networks.");
+    expect(help).toContain("refuse a brain container with a custom host name.");
   });
 });

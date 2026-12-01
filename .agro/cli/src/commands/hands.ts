@@ -340,7 +340,8 @@ Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
 name on the brain network. Another brain reaches it on a port of 127.0.0.1.
 A brain container needs a user-defined network that is not internal.
-\`create\` refuses the default bridge and internal networks.
+\`create\` refuses the default bridge and internal networks. The verbs
+refuse a brain container with a custom host name.
 
 For a brain on the host, the remote hand-<name> has no port, and the port
 changes after \`pause\` and \`resume\`. Use \`${bin} hands fetch\` or
@@ -1091,7 +1092,7 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
     run: deps.run,
     env: deps.env,
     hostname: deps.hostname,
-    inContainer: deps.inContainer,
+    inContainer: () => deps.exists(DOCKERENV_FILE),
     version: deps.version,
     publicKey: () => (deps.exists(keyPath) ? deps.readFile(keyPath) : undefined),
     makeTempDir: deps.makeTempDir,
