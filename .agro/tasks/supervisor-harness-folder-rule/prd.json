@@ -88,11 +88,13 @@
         "The retry step states what the session changes before the retry.",
         "The `CHANGELOG.md` line for #1697 names supervisor and advisor sessions for the operator rule, and `### Changed` has exactly one line that links #1697.",
         "The change lands as new commits after `6879a4b7`. No earlier commit changes.",
-        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0."
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.",
+        "Review repair: the machine check reads only the local node with `tailscale status --self --peers=false`.",
+        "Review repair: the subsection states that the check inside the sandbox cannot see the bind-mount source, so the sandbox must start from the harness folder."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "Round 0: worker commit 8bc4bd4a. Advisor verified at 8bc4bd4a. 1 executed: subsection names tailscale status --self first, agro-supervisor, agro-supervisor.tail64cf51.ts.net. 2 executed: hostname -s on the host is a secondary signal; inside a container use the Tailscale identity. 3 executed: neither signal -> do not guess, confirm before apply or skip. 4 executed: fixed ~/.agro/workspaces/harness; harnessRoot in ~/.agro/config.json does not change the rule. 5 executed: /home/sandbox/harness is the harness folder only when the sandbox started from it. 6 executed: retry re-derives the path and passes it again to herdr tab create --cwd. 7 executed: changelog #1697 line names every supervisor and advisor session; awk count 1; 245 chars. 8 executed: git merge-base --is-ancestor 6879a4b7 HEAD exit 0. 9 executed: ste-check supervisor + AGENTS.md exit 0. AGENTS.md unchanged (no conflict). pnpm test 127 files, 3820 passed (exit 0).",
+      "passes": false,
+      "notes": "Round 0: worker commit 8bc4bd4a. Advisor verified at 8bc4bd4a. 1 executed: subsection names tailscale status --self first, agro-supervisor, agro-supervisor.tail64cf51.ts.net. 2 executed: hostname -s on the host is a secondary signal; inside a container use the Tailscale identity. 3 executed: neither signal -> do not guess, confirm before apply or skip. 4 executed: fixed ~/.agro/workspaces/harness; harnessRoot in ~/.agro/config.json does not change the rule. 5 executed: /home/sandbox/harness is the harness folder only when the sandbox started from it. 6 executed: retry re-derives the path and passes it again to herdr tab create --cwd. 7 executed: changelog #1697 line names every supervisor and advisor session; awk count 1; 245 chars. 8 executed: git merge-base --is-ancestor 6879a4b7 HEAD exit 0. 9 executed: ste-check supervisor + AGENTS.md exit 0. AGENTS.md unchanged (no conflict). pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review at e26a7e3a confirmed tailscale status --self lists peers (tailscale status --help: --peers default true), and the in-sandbox check cannot see the mount source. Disproved: the in-container Tailscale node name is the machine name (this sandbox reports agro-sbx-local).",
       "dependsOn": [
         "US-002"
       ],
@@ -101,7 +103,8 @@
         "AGENTS.md",
         "CHANGELOG.md"
       ],
-      "commit": "8bc4bd4a"
+      "commit": "8bc4bd4a",
+      "rounds": 1
     }
   ],
   "pr": 1697

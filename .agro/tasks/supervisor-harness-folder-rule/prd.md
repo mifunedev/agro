@@ -63,6 +63,8 @@ Status: DRAFT
 - [ ] The retry step states what the session changes before the retry.
 - [ ] The `CHANGELOG.md` line for #1697 names supervisor and advisor sessions for the operator rule, and `### Changed` has exactly one line that links #1697.
 - [ ] The change lands as new commits after `6879a4b7`. No earlier commit changes.
+- [ ] Review repair: the machine check reads only the local node with `tailscale status --self --peers=false`.
+- [ ] Review repair: the subsection states that the check inside the sandbox cannot see the bind-mount source, so the sandbox must start from the harness folder.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.
 
 ## Summary
@@ -133,6 +135,7 @@ None
 
 - [ ] Every US-001 criterion passes on the task branch. A later US-002 repair criterion supersedes a conflicting US-001 criterion.
 - [ ] Every US-002 criterion passes on the task branch.
+- [ ] Every US-003 criterion passes on the task branch.
 - [ ] `pnpm test` exits 0, or each failure also appears in `evidence/baseline.md`.
 
 ## Lessons
