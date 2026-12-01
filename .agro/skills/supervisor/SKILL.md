@@ -78,16 +78,19 @@ Each advisor tab on `agro-supervisor` opens at the exact harness folder root.
 After launch, a session that started at the root can run work below the root,
 for example in a worktree under `.worktrees/`.
 
-The harness folder has two views. On the VM host, the path is
-`~/.agro/workspaces/harness`. Inside the sandbox, the bind mount in
-`.devcontainer/docker-compose.yml` shows the same folder at
-`/home/sandbox/harness`.
+The harness folder has two views. On the VM host, the path is the fixed
+`~/.agro/workspaces/harness`. The `harnessRoot` value in `~/.agro/config.json`
+does not change this rule. Inside the sandbox, the bind mount in
+`.devcontainer/docker-compose.yml` shows a folder at `/home/sandbox/harness`.
+`/home/sandbox/harness` is the harness folder only when the sandbox started from
+the harness folder.
 
-Check the machine first with `hostname -s`. Only on the VM host does
-`hostname -s` print `agro-supervisor`. Inside the sandbox, `hostname -s` prints
-the container ID and does not identify the machine. If `hostname -s` prints a
-container ID, confirm the machine from the VM host before you apply or skip the
-rule.
+Check the machine first with `tailscale status --self`. On `agro-supervisor`,
+the Tailscale machine name is `agro-supervisor`, and the MagicDNS name is
+`agro-supervisor.tail64cf51.ts.net`. On the host, `hostname -s` also prints
+`agro-supervisor` as a secondary signal. Inside a container, the hostname is the
+container ID, so use the Tailscale identity. If neither signal is available, do
+not guess. Confirm the machine before you apply or skip the rule.
 
 Use the harness folder path on the side where Herdr runs. Inside the sandbox,
 the path is `/home/sandbox/harness`. On the VM host, the path is the output of
@@ -98,7 +101,8 @@ equal that path exactly. Do not compare with the literal `~` path. The check
 applies before launch only, because `foreground_cwd` moves after launch.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
-one time. After a second mismatch, do not launch. Stop and report the blocker
+one time. Before the retry, derive the harness folder path again and pass the
+path again to `herdr tab create --cwd`. After a second mismatch, do not launch. Stop and report the blocker
 through § Duty 5, with both reported directories.
 
 ## Monitor capabilities
