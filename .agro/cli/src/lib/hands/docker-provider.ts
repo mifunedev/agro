@@ -53,6 +53,7 @@ const YOUNG_VOLUME_MS = 10 * 60 * 1000;
 const FULL_ID = /^[0-9a-f]{64}$/;
 const SHORT_ID = /^[0-9a-f]{12}$/;
 const STOPPED_STATES = ["exited", "created"];
+const LOCAL_ENDPOINT = /^(?:(?:unix|npipe):\/\/|tcp:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?\/?$)/;
 const VOLUME_LABELS_FORMAT = '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}';
 const VOLUME_OWNER_FORMAT = '{{index .Labels "agro.hand.owner"}}';
 const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
@@ -152,8 +153,12 @@ function containerName(name: string): string {
   return `${HAND_PREFIX}${name}`;
 }
 
-function forkImage(name: string): string {
-  return `${containerName(name)}:fork`;
+function forkImage(name: string, owner: string): string {
+  return `${containerName(name)}:fork-${owner}`;
+}
+
+function isForkImage(name: string, image: string | null): image is string {
+  return image !== null && image.startsWith(`${containerName(name)}:fork`);
 }
 
 type HandMode = "host" | "container";
@@ -266,7 +271,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function requireLocalEndpoint(): HandOutcome<void> {
     const endpoint = dockerEndpoint();
-    if (endpoint === "" || /^(unix|npipe):\/\//.test(endpoint)) return { ok: true, value: undefined };
+    if (endpoint === "" || LOCAL_ENDPOINT.test(endpoint)) return { ok: true, value: undefined };
     return fail(`docker hands need a local Docker endpoint in host mode; ${endpoint} is remote`);
   }
 
@@ -690,24 +695,26 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const planned = plan("fork", request, source.value.spec ?? DEFAULT_SPEC);
     if (!planned.ok) return planned;
     const { name } = planned.value;
-    const image = forkImage(name);
+    const image = forkImage(name, planned.value.owner);
     const created: Created = { volume: false };
+    const committed = call(["commit", source.value.id, image]);
+    if (!committed.ok) return committed;
+    created.image = image;
     const volume = claimVolume(planned.value, created);
-    if (!volume.ok) return volume;
-    const snapshot = snapshotSource(source.value, name, image, created);
-    if (!snapshot.ok) return abandon(name, created, snapshot.error);
+    if (!volume.ok) return abandon(name, created, volume.error);
+    const copied = copyVolume(source.value, name, image);
+    if (!copied.ok) return abandon(name, created, copied.error);
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
     return { ok: true, value: { hand: describe(started.value), job: null } };
   }
 
-  function snapshotSource(source: HandContainer, name: string, image: string, created: Created): HandOutcome<string> {
-    const committed = call(["commit", source.id, image]);
-    if (!committed.ok) return committed;
-    created.image = image;
+  function copyVolume(source: HandContainer, name: string, image: string): HandOutcome<string> {
     return call([
       "run",
       "--rm",
+      "--network",
+      "none",
       "--label",
       "agro.hand=",
       "--label",
@@ -743,6 +750,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     steps: (container: HandContainer) => string[][],
     ref: string,
   ): Promise<HandOutcome<void>> {
+    const brain = brainNetworks();
+    if (!brain.ok) return brain;
     const found = lookup(verb, ref);
     if (!found.ok) return found;
     for (const args of steps(found.value)) {
@@ -753,6 +762,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   async function destroy(ref: string): Promise<HandOutcome<void>> {
+    const brain = brainNetworks();
+    if (!brain.ok) return brain;
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
@@ -762,10 +773,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const { container } = found.value;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
-    const image: HandOutcome<void> =
-      container.image === forkImage(container.handName)
-        ? removeForkImage(container.handName)
-        : { ok: true, value: undefined };
+    const image: HandOutcome<void> = isForkImage(container.handName, container.image)
+      ? removeImage(container.image)
+      : { ok: true, value: undefined };
     if (isHandVolume(container.handName)) {
       const dropped = removeVolume(container.handName);
       if (!dropped.ok) return dropped;
@@ -782,13 +792,22 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if ((deps.now ?? Date.now)() - createdAt < YOUNG_VOLUME_MS) {
       return fail(`volume ${volume} is less than 10 minutes old and may belong to a create in progress; retry later`);
     }
+    const users = call(["ps", "-a", "-q", "--filter", `volume=${volume}`]);
+    if (!users.ok) return users;
+    if (users.value.trim() !== "") return fail(`volume ${volume} is in use by a container; retry later`);
     const dropped = removeVolume(name);
     if (!dropped.ok) return dropped;
-    return removeForkImage(name);
+    const tags = call(["image", "ls", "--format", "{{.Tag}}", volume]);
+    if (!tags.ok) return tags;
+    for (const tag of tags.value.split(/\s+/).filter((value) => value.startsWith("fork"))) {
+      const removed = removeImage(`${volume}:${tag}`);
+      if (!removed.ok) return removed;
+    }
+    return { ok: true, value: undefined };
   }
 
-  function removeForkImage(name: string): HandOutcome<void> {
-    const removed = docker(run, ["image", "rm", forkImage(name)]);
+  function removeImage(image: string): HandOutcome<void> {
+    const removed = docker(run, ["image", "rm", image]);
     if (succeeded(removed) || /No such image/.test(removed.stderr ?? "")) return { ok: true, value: undefined };
     return fail(failure("image rm", removed));
   }
