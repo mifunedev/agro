@@ -18,12 +18,13 @@
         "If sshd cannot run or the brain cannot reach the container, the transcript records the failure and the worker reports `BLOCKED`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Commit 1d58af34. Executed (advisor read the transcript and reran the cleanup listings): C1 capped container started as root with init, memory and swap 4g, cpus 2, pids 1024, oom 1000, label agro.hand.probe=1, on network agro-sbx-local_default; the transcript confirms each cap. C2 the start command writes authorized_keys from a throwaway temp key and the sshd drop-in, then runs sshd -D; ~/.ssh was not read. C3 ssh by container name printed 1000, /home/sandbox, /usr/local/bin/npm, exit 0. C4 the literal npm i -g failed EACCES because sshd drops the image ENV; with NPM_CONFIG_PREFIX=HOME/.local it printed 0.41.1, exit 0. This is a design input for US-002. C5 container and volume removed; advisor reran the label and volume listings: empty. C6 not triggered: the falsifier is refuted.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/docker-hand-provider/evidence/probe.md"
-      ]
+      ],
+      "commit": "1d58af34"
     },
     {
       "id": "US-002",
