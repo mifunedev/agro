@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -366,7 +366,7 @@ describe("client-slack bridge supervisor", () => {
 
 describe("devcontainer entrypoint tailscaled start", () => {
   const RUN_DIR_LINE = "install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true";
-  const CALL = 'gosu sandbox bash "$CONTROL_DIR/scripts/tailscaled.sh"';
+  const CALL = 'gosu sandbox bash -lc "exec bash \\"$CONTROL_DIR\\"/scripts/tailscaled.sh"';
   const dirs: string[] = [];
 
   afterEach(() => {
@@ -388,12 +388,15 @@ describe("devcontainer entrypoint tailscaled start", () => {
     const control = join(dir, "control");
     mkdirSync(bin);
     mkdirSync(join(control, "scripts"), { recursive: true });
-    writeFileSync(join(bin, "gosu"), '#!/bin/sh\nshift\nexec "$@"\n');
+    writeFileSync(join(bin, "gosu"), '#!/bin/sh\n[ "$2 $3" = "bash -lc" ] || exit 97\nexec bash -c "$4"\n');
     chmodSync(join(bin, "gosu"), 0o755);
+    for (const tool of ["bash", "install"]) {
+      symlinkSync(execFileSync("bash", ["-c", 'command -v "$1"', "_", tool], { encoding: "utf8" }).trim(), join(bin, tool));
+    }
     writeFileSync(join(control, "scripts/tailscaled.sh"), script);
-    const result = spawnSync("bash", ["-c", `set -e\n${block()}echo BOOT_CONTINUED\n`], {
+    const result = spawnSync(join(bin, "bash"), ["-c", `set -e\n${block()}echo BOOT_CONTINUED\n`], {
       encoding: "utf8",
-      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, CONTROL_DIR: control },
+      env: { PATH: bin, HOME: dir, CONTROL_DIR: control },
     });
     return { status: result.status, output: `${result.stdout}${result.stderr}` };
   }
