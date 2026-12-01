@@ -129,15 +129,15 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Commit e776f950. Executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests); jq over decisions.json shows 17 decisions R1..R17, observedModel claude-opus-5-5, unique handles replay1694-Rn, routes matching the oracles. Worker executed replay.mts run 1 17 exit 0 and build exit 0; build calls gradeDecisions, which checks provenance equals sourceProvenance(). Decision agents: claude -p with --safe-mode, no session persistence, Read/Glob/Grep only; raw outputs force-added under evidence/replay. | Round 1 (stale after US-004 round 1): f7ee44c5. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); handles replay1694r1-R1..R17 from a fresh frozen replay. | Round 3 approved by the operator: replay driver with claude --json-schema, all 17 cases fresh. | Round 3 (operator-approved json-schema driver): f38684e6. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); decisions.json holds 17 decisions replay1694r4-R1..R17 from claude-opus-5-5; the round-4 driver uses --json-schema and has no session or absolute paths. Rounds 2 and 3 flake evidence committed unedited. | Round 4 (final docs): 1061fb65. Replay round 5 stopped at R16 (clarify on a prompt with no command; evidence committed); advisor ran a fresh full round 6. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); 17 decisions replay1694r6-R1..R17. | Round 5 (round 11 docs): bb7e5121. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); 17 decisions replay1694r7-R1..R17.",
+      "passes": true,
+      "notes": "Commit e776f950. Executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests); jq over decisions.json shows 17 decisions R1..R17, observedModel claude-opus-5-5, unique handles replay1694-Rn, routes matching the oracles. Worker executed replay.mts run 1 17 exit 0 and build exit 0; build calls gradeDecisions, which checks provenance equals sourceProvenance(). Decision agents: claude -p with --safe-mode, no session persistence, Read/Glob/Grep only; raw outputs force-added under evidence/replay. | Round 1 (stale after US-004 round 1): f7ee44c5. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); handles replay1694r1-R1..R17 from a fresh frozen replay. | Round 3 approved by the operator: replay driver with claude --json-schema, all 17 cases fresh. | Round 3 (operator-approved json-schema driver): f38684e6. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); decisions.json holds 17 decisions replay1694r4-R1..R17 from claude-opus-5-5; the round-4 driver uses --json-schema and has no session or absolute paths. Rounds 2 and 3 flake evidence committed unedited. | Round 4 (final docs): 1061fb65. Replay round 5 stopped at R16 (clarify on a prompt with no command; evidence committed); advisor ran a fresh full round 6. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); 17 decisions replay1694r6-R1..R17. | Round 5 (round 11 docs): bb7e5121. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); 17 decisions replay1694r7-R1..R17. | Round 6 (round 12 docs): d9d76e25. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); 17 decisions replay1694r8-R1..R17.",
       "dependsOn": [
         "US-004"
       ],
       "files": [
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
-      "commit": "bb7e5121",
+      "commit": "d9d76e25",
       "rounds": 6
     },
     {
