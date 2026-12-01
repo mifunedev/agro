@@ -967,9 +967,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   cannot remove its own container, volume, or image, the error names the
   cleanup failure and the remedy `agro hands destroy <name>`.
 - When two calls use the same name, the losing call never removes the hand or
-  the volume of the winning call. `fork` claims the name with the
-  owner-labeled volume before `docker commit`. Thus a losing `fork` never
-  commits to the fork image of the winning call and never removes that image.
+  the volume of the winning call. `fork` commits the stopped source to the
+  unique image tag `agro-hand-<name>:fork-<owner value>`. Then `fork` claims
+  the name with the owner-labeled volume and copies the volume. A losing
+  `fork` removes only its own image.
 - `fork` needs the labeled volume of the source hand. If that volume is
   missing or is not a hand volume, `fork` exits 1 and creates nothing.
 - `fork` needs a stopped source. For a running, paused, or restarting source,
@@ -979,7 +980,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
   with swap off, 1 CPU, and 256 processes. The caps of the new hand do not
-  apply to the copy container.
+  apply to the copy container. The copy container runs with no network
+  (`--network none`).
 - Readiness: before `create` and `fork` return, the command waits up to 30
   seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
   removes the new hand and exits 1.
@@ -1027,7 +1029,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Network: the brain uses container mode when `/.dockerenv` exists. In
   container mode, the brain container must keep its default host name: the
   12-character prefix of its container id. Before a network connect, the
-  provider checks that the brain container id starts with the host name. For
+  provider checks that the brain container id starts with the host name.
+  `pause`, `resume`, and `destroy` do the same brain identity check. For
   another host name, the verbs exit 1 with the remedy: run the brain container
   with its default host name.
 - In container mode, each hand runs only on the Docker network `agro-hands`.
@@ -1065,8 +1068,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   with an ephemeral port. Each call reads the port with `docker port`.
 - In host mode, the Docker endpoint must be local. The endpoint is
   `DOCKER_HOST`, else the endpoint of the current docker context. The
-  endpoint must be a `unix://` or `npipe://` socket. The provider refuses a
-  remote endpoint, for example `ssh://` or `tcp://`, with
+  endpoint must be a `unix://` or `npipe://` socket, or a local TCP endpoint:
+  `tcp://127.0.0.1`, `tcp://localhost`, or `tcp://[::1]`, on any port. The
+  provider refuses a remote endpoint, for example `ssh://` or a `tcp://`
+  address on another host, with
   `docker hands need a local Docker endpoint in host mode; <endpoint> is remote`.
   `list` also needs a local Docker endpoint in host mode.
 - In host mode, the remote `hand-<name>` stores
@@ -1075,15 +1080,16 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   the hand. A plain `git fetch hand-<name>` does not know the port.
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
   `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
-  providers. If the brain remote `hand-<name>` exists and its URL starts with
-  `sandbox@agro-hand-`, `create --project` points the remote at the new hand.
-  The command then prints
+  providers. Docker `create --project` marks each remote that it creates with
+  `git config remote.<remote>.agroHand docker`. If the brain remote
+  `hand-<name>` exists and has this marker, `create --project` points the
+  remote at the new hand. The command then prints
   `agro hands create: remote <remote> pointed <old-url> -> <new-url>` to
   stderr. If the remote already has the new URL, the command keeps the remote
   and prints no notice. A host-mode remote URL never changes, so
-  `create --project` keeps that remote without a notice. For another existing
-  remote, and for console and exe.dev hands, `create --project` fails when the
-  remote exists.
+  `create --project` keeps that remote without a notice. For an existing
+  remote without the marker, and for console and exe.dev hands,
+  `create --project` fails when the remote exists.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
@@ -1093,7 +1099,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   |---|---|
   | `list` | `docker ps -a --filter label=agro.hand=1` |
   | `create` | `docker volume create`, `docker run`, then the agro install in the hand |
-  | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork`, a volume copy, then `docker run` |
+  | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork-<owner value>`, a volume copy, then `docker run` |
   | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
   | `resume` | `docker start`; for a paused hand, `docker unpause` |
   | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
@@ -1102,7 +1108,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   `agro hands destroy <name>` again. The second call removes the leftover
   labeled volume and the fork image. `destroy` refuses a leftover volume
   less than 10 minutes old, because the volume can belong to a create in
-  progress.
+  progress. `destroy` also refuses a leftover volume while a container uses
+  the volume, with `volume agro-hand-<name> is in use by a container; retry later`.
 - Guards: no verb changes a container without the label `agro.hand=1`. A
   refused verb exits 1 without a change.
 - Operator exception: the operator allows two changes to the brain container:
