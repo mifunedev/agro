@@ -179,8 +179,8 @@
         "`.agro/tasks/tailscale-autostart/evidence/manual-review.md` gains a section from the sandbox: the worker stops the existing `agent-tailscaled` session, runs `bash .agro/scripts/tailscaled.sh`, runs `pkill -x tailscaled`, and shows a new `tailscaled` PID within 10 seconds and `timeout 5 tailscale version --daemon` exit 0. The worker leaves the session running."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor: bash -n exit 0; pnpm test exit 0 (127 files, 3821 passed); typecheck exit 0; ste-check tailscale-mobile.md exit 0. Advisor live crash test: pkill -x tailscaled PID 749578 -> new PID 804006 within 10 s, timeout 5 tailscale version --daemon exit 0. Worker evidence: PIDs 749308 -> 749371 -> 749578, restart line tailscaled exited 0; restarting in 2s. Test asserts new-session argv and runs loop with exiting stub (second start observed).",
       "dependsOn": [
         "US-001",
         "US-006"
@@ -190,7 +190,8 @@
         ".agro/scripts/__tests__/tailscaled.test.ts",
         ".agro/skills/t3/references/tailscale-mobile.md",
         ".agro/tasks/tailscale-autostart/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "06eeeb67"
     }
   ],
   "pr": 1693,
