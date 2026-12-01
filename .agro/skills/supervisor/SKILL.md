@@ -87,14 +87,16 @@ folder on the host.
 
 Advisors start only in the sandbox. Pass `/home/sandbox/harness` to
 `herdr tab create --cwd`. Before the harness launches, run the working-directory
-check of § Duty 1 with `herdr pane get <pane>`. Both reported directories must
-equal `/home/sandbox/harness`. The check applies before launch only, because
-`foreground_cwd` moves after launch.
+check of § Duty 1 with `herdr pane get <pane>`. The `cwd` value must equal
+`/home/sandbox/harness`. A non-empty `foreground_cwd` must also equal
+`/home/sandbox/harness`. An empty `foreground_cwd` is unknown, not a mismatch.
+The check applies before launch only, because `foreground_cwd` moves after
+launch.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
 one time. Before the retry, pass `/home/sandbox/harness` again to
 `herdr tab create --cwd`. After a second mismatch, do not launch.
-Stop and report the blocker through § Duty 5, with both reported directories.
+Stop and report the blocker through § Duty 5, with the reported directories.
 
 ## Monitor capabilities
 
