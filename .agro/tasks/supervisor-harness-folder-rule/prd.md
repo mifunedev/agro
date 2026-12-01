@@ -168,6 +168,7 @@ None
 - [ ] Every US-002 criterion passes on the task branch.
 - [ ] Every US-003 criterion passes on the task branch.
 - [ ] Every US-004 criterion passes on the task branch. US-004 supersedes each earlier criterion that names a machine, a machine check, or a machine exclusion.
+- [ ] Every US-005 criterion passes on the task branch.
 - [ ] `pnpm test` exits 0, or each failure also appears in `evidence/baseline.md`.
 
 ## Lessons
