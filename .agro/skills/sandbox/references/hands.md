@@ -78,6 +78,7 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
   Send no token, `.env` file, or private key to a hand.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, `agro hands` exits 2.
   A docker hand gets only the brain SSH public key.
+  The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
 - A fork copies the hand disk, including credentials.
   Fork only when every credential on the source hand can go to the new hand.
 - Use `/worktrees` for checkout isolation.
@@ -166,6 +167,7 @@ For an existing hand, such as an enrolled exe.dev VM or an existing console or d
    Pin the alias in `GIT_SSH_COMMAND` yourself.
    The alias is the VM name for an exe.dev hand and the hand uuid for a console hand.
    For a docker hand, the alias is the full container id.
+   The port of a docker hand changes after `pause` and `resume`. Read the port again before each push.
    For a docker hand with an SSH port, add `-o Port=<ssh-port>` from `agro hands list --json`:
 
    ```bash

@@ -940,9 +940,17 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
   The brain pins the host key by the full container id.
-- The image is `ghcr.io/mifunedev/mifunetu:<CLI version>`. `create` pulls the
-  image only when the image is missing. The pull uses an empty `DOCKER_CONFIG`,
-  because the image is public.
+- Host keys: a fork gets new sshd host keys. A restart of a hand keeps the
+  sshd host keys.
+- Name collisions: `create` and `fork` exit 1 when a container or a volume
+  named `agro-hand-<name>` exists. When `create` or `fork` fails, the command
+  removes only the volume that the same call created.
+- The image is `ghcr.io/mifunedev/mifunetu:<CLI version>`. A dev or prerelease
+  CLI build refuses `create` with `docker hands need a released CLI version`.
+- `create` pulls the image only when the image is missing. The pull uses an
+  empty `DOCKER_CONFIG`, because the image is public. The pull keeps the active
+  Docker endpoint: `DOCKER_HOST`, else the endpoint of the current docker
+  context.
 - `create` installs `@mifune/agro@<CLI version>` in the hand and runs
   `agro --version`. If the install or the version check fails, `create` removes
   the container and the volume and exits 1.
@@ -967,16 +975,29 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   The host and the hand container continue to run.
 - Admission: `create` and `fork` add the memory caps of all labeled hands,
   running or stopped, to the new cap. If the total is more than 75% of the
-  `docker info` MemTotal, the command exits 1 and creates no hand.
-- Network: a brain in a container attaches the hand to the Docker networks of
-  the brain. SSH connects to `sandbox@agro-hand-<name>` on port 22. A brain on
-  the host publishes the hand sshd on `127.0.0.1` with an ephemeral port. Each
-  call reads the port with `docker port`.
+  `docker info` MemTotal, the command exits 1 and creates no hand. The command
+  does the check again after `docker run`. If concurrent creates go above the
+  75% limit, the command removes the later hand and exits 1.
+- Network: the brain uses container mode only when the brain runs in a
+  container that this Docker daemon knows. In that case, `docker inspect` of
+  the brain host name succeeds.
+- In container mode, the hand joins the brain networks except the default
+  `bridge` network and internal networks. If no other network remains,
+  `create` exits 1 and names the networks. A brain in egress mode has only an
+  internal network, so the brain cannot run docker hands. SSH connects to
+  `sandbox@agro-hand-<name>` on port 22.
+- In all other cases, the hand publishes sshd on `127.0.0.1` with an ephemeral
+  port. A VM booted from the AGRO image is one example. Each call reads the
+  port with `docker port`.
+- On a host brain, the remote `hand-<name>` stores
+  `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
+  after `pause` and `resume`. Use `agro hands fetch` or `agro hands exec` for
+  the hand. A plain `git fetch hand-<name>` does not know the port.
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
   `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
   providers.
-- `create` prints the name, the status, the spec, and the SSH host. A brain on
-  the host also gets the SSH port. `list --json` prints `name`, `status`,
+- `create` prints the name, the status, the spec, and the SSH host. A host
+  brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
 - The verbs map to Docker commands:
 
