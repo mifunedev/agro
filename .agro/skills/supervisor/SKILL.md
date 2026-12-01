@@ -61,6 +61,43 @@ behavior, not an identity, a model, or a terminal.
 
 § Composition names the skill that owns each related rule.
 
+### Harness folder and operator rules
+
+**Operator rule.** The operator rule applies to every supervisor and advisor
+session, prompt, and output, on every machine. Sessions always call the human
+in the loop "operator", never a personal name.
+
+**Harness folder rule.** The harness folder rule applies to the supervisor
+role. Every supervisor session, each advisor that the supervisor spawns, and
+their workspace operations start in the sandbox at `/home/sandbox/harness`, the
+sandbox view of the harness folder `~/.agro/workspaces/harness` on the host. A
+session, an advisor spawn, or a workspace operation with any other start folder
+is a violation. Each advisor tab opens at the exact harness folder root. After
+launch, a session that started at the root can run work below the root, for
+example in a worktree under `.worktrees/`.
+
+The harness folder has two views. On the host, the path is the fixed
+`~/.agro/workspaces/harness`. The `harnessRoot` value in `~/.agro/config.json`
+does not change this rule. Inside the sandbox, the bind mount in
+`.devcontainer/docker-compose.yml` shows a folder at `/home/sandbox/harness`.
+`/home/sandbox/harness` is the harness folder only when the sandbox started from
+the harness folder. The working-directory check is best-effort, because the
+check cannot see the bind-mount source. Start the sandbox from the harness
+folder on the host.
+
+Advisors start only in the sandbox. Pass `/home/sandbox/harness` to
+`herdr tab create --cwd`. Before the harness launches, run the working-directory
+check of § Duty 1 with `herdr pane get <pane>`. The `cwd` value must equal
+`/home/sandbox/harness`. A non-empty `foreground_cwd` must also equal
+`/home/sandbox/harness`. An empty `foreground_cwd` is unknown, not a mismatch.
+The check applies before launch only, because `foreground_cwd` moves after
+launch.
+
+If a directory differs, do not launch the harness. Close the owned tab and retry
+one time. Before the retry, pass `/home/sandbox/harness` again to
+`herdr tab create --cwd`. After a second mismatch, do not launch.
+Stop and report the blocker through § Duty 5, with the reported directories.
+
 ## Monitor capabilities
 
 The supervisor requires three harness capabilities:
@@ -122,6 +159,8 @@ herdr tab create --workspace w7 --cwd /home/sandbox/harness \
 ```
 
 Clear the inherited supervisor destination in the tab environment.
+§ Harness folder and operator rules names the harness folder path in the
+sandbox.
 
 Confirm the resolved working directory before you launch the harness.
 

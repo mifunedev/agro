@@ -1,0 +1,198 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/supervisor-harness-folder-rule",
+  "description": "Harness folder and operator rules: the supervisor skill holds a role-scoped rule that every supervisor session, advisor spawn, and workspace operation starts from ~/.agro/workspaces/harness, and the operator rule. The delegate skill points to both.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the agro-supervisor harness folder rule",
+      "description": "As the operator, I want a standing harness folder rule in the supervisor skill so that no supervised work on `agro-supervisor` starts from another directory. The rule covers every session, advisor spawn, and workspace operation on that machine.",
+      "acceptanceCriteria": [
+        "`.agro/skills/supervisor/SKILL.md` has a `### Harness folder rule on agro-supervisor` subsection inside `## Role boundary`, after the behavior table and before `## Monitor capabilities`. US-002 retitles the subsection to `### Harness folder and operator rules` at the same place.",
+        "The subsection states that the rule applies only on the `agro-supervisor` machine, and that the rule does not apply on `agro-sbx-local` or on any other machine.",
+        "The subsection states that on `agro-supervisor` every session, every advisor spawn, and every workspace operation starts from `~/.agro/workspaces/harness`, and that an action that does not start from that folder is a violation.",
+        "The subsection gives a machine check that uses `hostname`, and a working-directory check that compares the resolved pane directory from `herdr pane get` with the harness folder.",
+        "`git grep -c \"~/.agro/workspaces/harness\" -- .agro/skills/supervisor/SKILL.md` prints a count of 1 or more.",
+        "`.agro/skills/delegate/SKILL.md` has exactly one new line, and the line points to the supervisor subsection by its heading without a copy of the rule text.",
+        "`CHANGELOG.md` has exactly one new line under `## [Unreleased]` in `### Changed`, and the line links the task PR.",
+        "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/delegate/SKILL.md` exits 0.",
+        "Review pass 1 repair: the subsection states that the machine check runs on the `agro-supervisor` VM host, where `$HOME/.agro/workspaces/harness` exists.",
+        "Review pass 1 repair: the subsection states that a worktree, a project clone, or another path below the harness folder starts from the harness folder.",
+        "Review pass 1 repair: the subsection compares the resolved pane directory with the expanded absolute path, before the harness launches.",
+        "Review pass 1 repair: after a second mismatch, the subsection stops the launch and sends the blocker to Duty 5."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Round 0: worker commit b4281d18. Advisor verified on the task branch at b4281d18. 1 executed: grep -n shows ### Harness folder rule on agro-supervisor at line 64, between ## Role boundary (25) and ## Monitor capabilities (86), after the behavior table (exit 0). 2 executed: diff shows only-on agro-supervisor scope and the agro-sbx-local exclusion. 3 executed: diff shows the every session, advisor spawn, and workspace operation sentence and the violation sentence. 4 executed: diff shows hostname -s check and herdr pane get <pane> comparison against the harness folder. 5 executed: git grep -c prints 1 (exit 0). 6 executed: git diff --numstat shows 1 0 for delegate SKILL.md; the line is a link to the supervisor heading. 7 executed: awk over ### Changed finds 1 line linking #1697. 8 executed: git diff --name-only | grep -c ^.claude/ prints 0. 9 executed: ste-check supervisor exit 0. 10 executed: ste-check delegate exit 0. Also: .claude/skills mirrors resolve to .agro sources; pnpm test 127 files, 3820 passed, 8 skipped (exit 0). Round 1 reopened: review pass 1 on b4281d18 confirmed findings (VM host scope, paths below the harness folder, absolute path compare before launch, one retry then Duty 5). Round 1: worker commit 63279df3 (later carried by 79f0f0d2). Advisor verified at 79f0f0d2. 1-10 executed again: heading now ### Harness folder and operator rules at the same place (US-002 retitle); scope, agro-sbx-local exclusion, rule, violation, hostname -s, herdr pane get present; git grep count >=1; delegate line still one line; changelog 1 line in ### Changed; .claude count 0; ste-check exit 0. 11 executed: text says run on the agro-supervisor VM host where $HOME/.agro/workspaces/harness exists. 12 executed: .worktrees/, projects/, and paths below count as a start from the harness folder. 13 executed: compare with realpath output before launch only. 14 executed: retry one time, then stop and report through § Duty 5. pnpm test 127 files, 3820 passed (exit 0). Superseded: the US-002 round 1 repair replaces criterion 12 (paths below the folder, projects/) with the exact-root tab rule, and US-002 criterion 13 widens criterion 6 (item 16 states both scopes). Superseded by US-004: each criterion that names a machine, a machine check, or a machine exclusion no longer applies.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/delegate/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "63279df3",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Add the operator rule and the glossary entries",
+      "description": "As the operator, I want each session to call the human in the loop \"operator\" so that no output uses a personal name. I also want the glossary to name both standing rules.",
+      "acceptanceCriteria": [
+        "The supervisor subsection that holds the harness folder rule also holds the operator rule. The heading names both rules.",
+        "The operator rule applies to every supervisor and advisor session, prompt, and output, on every machine. The rule calls the human in the loop \"operator\", never a personal name.",
+        "The harness folder rule in the same subsection still states the `agro-supervisor`-only scope and the `agro-sbx-local` exclusion.",
+        "`AGENTS.md` `## A small glossary` has exactly one `**operator**` entry, and the entry states the operator rule.",
+        "`AGENTS.md` `## A small glossary` has one new entry for the harness folder rule, and the entry states that the rule applies only on `agro-supervisor`.",
+        "`docs/glossary.md` does not exist.",
+        "The `CHANGELOG.md` line for #1697 covers both rules, and `### Changed` has exactly one line that links #1697.",
+        "The delegate pointer links the current subsection heading, and the anchor matches the heading slug.",
+        "The change lands as new commits after `d0117e29`. `git merge-base --is-ancestor d0117e29 HEAD` exits 0.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.",
+        "Review repair: the subsection requires each advisor tab to open at the exact harness folder root, and the `realpath` check compares for equality. Only work after launch, such as a worktree under `.worktrees/`, runs below the root. The subsection does not allow a tab in `projects/`.",
+        "Review repair: Duty 1 points to the subsection for the harness folder path on `agro-supervisor`.",
+        "Review repair: the delegate pointer is one line and states that the operator rule applies on every machine and the harness folder rule applies only on `agro-supervisor`.",
+        "Review repair 2: the subsection names the harness folder path on the VM host and the path inside the sandbox, `/home/sandbox/harness`. The `.devcontainer/docker-compose.yml` bind mount sets the sandbox path.",
+        "Review repair 2: the subsection states that `hostname -s` identifies the machine only on the VM host, and not inside the sandbox.",
+        "Review repair 2: the violation sentence names only a session, an advisor spawn, or a workspace operation.",
+        "Review repair 2: the Duty 1 sentence after the example no longer says to replace `/home/sandbox/harness` inside the sandbox."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Round 0: worker commit 79f0f0d2. Advisor verified at 79f0f0d2. 1 executed: awk prints ### Harness folder and operator rules with **Operator rule.** and **Harness folder rule.** 2 executed: operator rule names every supervisor and advisor session, prompt, output, every machine, operator, never a personal name. 3 executed: agro-supervisor-only scope and agro-sbx-local exclusion present. 4 executed: grep -c ^- **operator** AGENTS.md -> 1, entry extended. 5 executed: AGENTS.md:107 **harness folder** entry, agro-supervisor only. 6 executed: ls docs/glossary.md fails. 7 executed: awk count of 1697 in ### Changed -> 1, line 233 chars, covers both rules. 8 executed: delegate:165 anchor #harness-folder-and-operator-rules matches the heading slug. 9 executed: git merge-base --is-ancestor d0117e29 HEAD exit 0; no amend. 10 executed: ste-check on supervisor, AGENTS.md, delegate exit 0. pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review pass after the change at 77024bfd confirmed findings (tab at exact root vs below-root allowance and projects/ conflict with Duty 1; Duty 1 path pointer; delegate pointer scope). Round 1: worker commit 6d898b70. Advisor verified at 6d898b70. Criteria 1-10 still hold (heading, both rules, glossary, changelog, anchor, ancestry of d0117e29, ste-check exit 0). 11 executed: subsection says each advisor tab opens at the exact harness folder root and only post-launch work runs below; awk|grep -c projects/ -> 0; realpath check stays equality. 12 executed: Duty 1 sentence after the herdr tab create example points to § Harness folder and operator rules. 13 executed: git diff --numstat 79f0f0d2 HEAD delegate -> 1 1; item 16 states both scopes. ste-check on supervisor, delegate, AGENTS.md exit 0. pnpm test 127 files, 3820 passed (exit 0). Round 2 reopened: review pass 2 after the change at 712deddb confirmed findings (host vs sandbox path, hostname inside sandbox, violation wording, Duty 1 sentence). Round 2: worker commit f92714f2. Advisor verified at f92714f2. 14 executed: subsection names ~/.agro/workspaces/harness on the VM host and /home/sandbox/harness inside the sandbox via the docker-compose bind mount. 15 executed: hostname -s identifies the machine only on the VM host; a container ID needs confirmation from the VM host. 16 executed: violation sentence names only a session, an advisor spawn, or a workspace operation. 17 executed: Duty 1 line 164-166 points to the subsection and does not replace /home/sandbox/harness. ste-check exit 0; git grep -c ~/.agro/workspaces/harness -> 1; .claude count 0; pnpm test 127 files, 3820 passed (exit 0). Superseded by US-004: each criterion that names a machine, a machine check, or a machine exclusion no longer applies.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/delegate/SKILL.md",
+        "CHANGELOG.md",
+        "AGENTS.md"
+      ],
+      "commit": "f92714f2",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Apply the operator decisions on machine identity and the harness path",
+      "description": "As the operator, I want the rule to identify `agro-supervisor` by its Tailscale name so that a session in the sandbox can apply the rule. The rule keeps the fixed path.",
+      "acceptanceCriteria": [
+        "The subsection names `tailscale status --self` as the source of truth for the machine, with the name `agro-supervisor` and the MagicDNS name `<MagicDNS name>`.",
+        "The subsection names `hostname -s` on the host as a secondary signal, and states that a session inside a container uses the Tailscale identity.",
+        "The subsection states that a session with neither signal does not guess, and confirms the machine before the session applies or skips the rule.",
+        "The subsection keeps the fixed path `~/.agro/workspaces/harness`, and states that `harnessRoot` in `~/.agro/config.json` does not change the rule.",
+        "The subsection states that `/home/sandbox/harness` is the harness folder only when the sandbox started from the harness folder.",
+        "The retry step states what the session changes before the retry.",
+        "The `CHANGELOG.md` line for #1697 names supervisor and advisor sessions for the operator rule, and `### Changed` has exactly one line that links #1697.",
+        "The change lands as new commits after `6879a4b7`. No earlier commit changes.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.",
+        "Review repair: the machine check reads only the local node with `tailscale status --self --peers=false`.",
+        "Review repair: the subsection states that the check inside the sandbox cannot see the bind-mount source, so the sandbox must start from the harness folder."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Round 0: worker commit 8bc4bd4a. Advisor verified at 8bc4bd4a. 1 executed: subsection names tailscale status --self first, agro-supervisor, <MagicDNS name>. 2 executed: hostname -s on the host is a secondary signal; inside a container use the Tailscale identity. 3 executed: neither signal -> do not guess, confirm before apply or skip. 4 executed: fixed ~/.agro/workspaces/harness; harnessRoot in ~/.agro/config.json does not change the rule. 5 executed: /home/sandbox/harness is the harness folder only when the sandbox started from it. 6 executed: retry re-derives the path and passes it again to herdr tab create --cwd. 7 executed: changelog #1697 line names every supervisor and advisor session; awk count 1; 245 chars. 8 executed: git merge-base --is-ancestor 6879a4b7 HEAD exit 0. 9 executed: ste-check supervisor + AGENTS.md exit 0. AGENTS.md unchanged (no conflict). pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review at e26a7e3a confirmed tailscale status --self lists peers (tailscale status --help: --peers default true), and the in-sandbox check cannot see the mount source. Disproved: the in-container Tailscale node name is the machine name (this sandbox reports agro-sbx-local). Round 1: worker commit 7e51244a. Advisor verified at 7e51244a. Criteria 1-9 still hold. 10 executed: subsection uses tailscale status --self --peers=false, reads the second column. 11 executed: sentence says the in-sandbox check cannot see the bind-mount source; start the sandbox from the harness folder on the VM host. Over-long line rewrapped (awk length>90 prints nothing). ste-check exit 0. pnpm test 127 files, 3820 passed (exit 0). Superseded by US-004: each criterion that names a machine, a machine check, or a machine exclusion no longer applies.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "AGENTS.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "7e51244a",
+      "rounds": 1
+    },
+    {
+      "id": "US-004",
+      "title": "Scope the harness folder rule by role, without a machine name",
+      "description": "As the operator, I want the harness folder rule scoped to the supervisor role. A machine name differs on each user's machine, so the repository names no machine.",
+      "acceptanceCriteria": [
+        "`grep -rn \"agro-supervisor\\|ts\\.net\" .agro/skills AGENTS.md CHANGELOG.md` prints no line.",
+        "The subsection contains no `agro-sbx-local`, no `exe.dev`, no `tailscale`, and no `hostname -s`.",
+        "The harness folder rule applies to the supervisor role: every supervisor session, each advisor that the supervisor spawns, and their workspace operations start from `~/.agro/workspaces/harness`.",
+        "The subsection keeps the fixed path, the `harnessRoot` sentence, the sandbox view, the exact-root tab sentence, the `herdr pane get` check, and the retry.",
+        "The operator rule is unchanged, and `AGENTS.md` has exactly one `**operator**` entry.",
+        "The `AGENTS.md` harness folder entry names no machine.",
+        "The delegate pointer stays one line and names no machine. The `CHANGELOG.md` #1697 line names no machine, and `### Changed` has exactly one line that links #1697.",
+        "The change lands as new commits after `436c784c`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.",
+        "Review repair: the first harness folder sentence qualifies `~/.agro/workspaces/harness` as the host path and points to the sandbox view."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Round 0: worker commit e881e88b. Advisor verified at e881e88b. 1 executed: grep -rn agro-supervisor|ts\\.net over .agro/skills AGENTS.md CHANGELOG.md -> no line (exit 1). 2 executed: grep -c -E agro-sbx-local|exe.dev|tailscale|hostname -s over the subsection -> 0. 3 executed: subsection scopes the rule to the supervisor role, each spawned advisor, and their workspace operations. 4 executed: fixed path, harnessRoot sentence, sandbox view, exact-root tab, herdr pane get check, retry present. 5 executed: operator paragraph unchanged; grep -c ^- **operator** -> 1. 6 executed: AGENTS.md:107 entry names no machine. 7 executed: delegate item 16 one line, no machine; changelog #1697 line no machine, awk count 1. 8 executed: git merge-base --is-ancestor 436c784c HEAD exit 0. 9 executed: ste-check on supervisor, delegate, AGENTS.md exit 0. pnpm test 127 files, 3820 passed (exit 0). Round 1: review at 71efd5b2 found the unqualified ~ path; worker commit abe8813b. Advisor verified at abe8813b: the sentence reads ~/.agro/workspaces/harness on the host, or its sandbox view below; ste-check exit 0; awk length>90 prints nothing; machine grep no line; pnpm test 127 files, 3820 passed (exit 0).",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/delegate/SKILL.md",
+        "AGENTS.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "abe8813b",
+      "rounds": 1
+    },
+    {
+      "id": "US-005",
+      "title": "Start advisors only in the sandbox",
+      "description": "As the operator, I want advisors to start only in the sandbox so that the rule keeps `AGENTS.md` non-negotiable 1.",
+      "acceptanceCriteria": [
+        "The subsection has no host branch for Herdr: no `realpath \"$HOME/.agro/workspaces/harness\"` and no instruction to open an advisor tab on the host.",
+        "The subsection states that advisors start only in the sandbox, at `/home/sandbox/harness`.",
+        "The subsection states that the in-sandbox working-directory check is best-effort and cannot see the bind-mount source.",
+        "The `AGENTS.md` harness folder entry scopes the rule to the supervisor and the advisors it spawns.",
+        "Delegate item 16 scopes the harness folder rule to the supervisor and the advisors it spawns, and no line of the item is longer than 90 characters.",
+        "`grep -rn \"agro-supervisor\\|ts\\.net\" .agro/skills AGENTS.md CHANGELOG.md` prints no line.",
+        "The change lands as new commits after `f02f853d`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Round 0: worker commit 5a15e588. Advisor verified at 5a15e588. 1 executed: grep -c realpath over the subsection -> 0; no host-side tab instruction. 2 executed: subsection says advisors start only in the sandbox and passes /home/sandbox/harness. 3 executed: check is best-effort because it cannot see the bind-mount source. 4 executed: AGENTS.md:107-110 scopes to the supervisor and the advisors it spawns. 5 executed: item 16 scope sentence present; awk length>90 over lines 165-168 -> 0. 6 executed: grep agro-supervisor|<tailnet ID> over .agro/skills AGENTS.md CHANGELOG.md -> no line; the ts.net pattern matches only pre-existing generic <tailnet> placeholders in the t3 skill and CHANGELOG #1394, outside this PR. 7 executed: new commit after f02f853d. 8 executed: ste-check exit 0. pnpm test 127 files, 3820 passed (exit 0).",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/delegate/SKILL.md",
+        "AGENTS.md"
+      ],
+      "commit": "5a15e588",
+      "rounds": 0
+    },
+    {
+      "id": "US-006",
+      "title": "Treat an empty foreground_cwd as unknown",
+      "description": "As the operator, I want the pre-launch check to accept an empty `foreground_cwd` so that a fresh pane does not block an advisor launch.",
+      "acceptanceCriteria": [
+        "The subsection requires `cwd` to equal `/home/sandbox/harness`.",
+        "The subsection requires a non-empty `foreground_cwd` to equal `/home/sandbox/harness`, and states that an empty `foreground_cwd` is unknown, not a mismatch.",
+        "The `CHANGELOG.md` #1697 line names no host path for advisor spawns, and `### Changed` has exactly one line that links #1697.",
+        "The change lands as new commits after `3065621b`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.",
+        "Review repair: the AGENTS.md harness folder entry states that `/home/sandbox/harness` is the harness folder only in a sandbox started from the harness folder.",
+        "Review repair: the first harness folder sentence requires supervisor sessions and advisor spawns to start in the sandbox at `/home/sandbox/harness`, with no host start."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Round 0: worker commit 9b8b3b46. Advisor verified at 9b8b3b46. 1 executed: subsection says the cwd value must equal /home/sandbox/harness. 2 executed: a non-empty foreground_cwd must also equal it; an empty foreground_cwd is unknown, not a mismatch. 3 executed: CHANGELOG #1697 line names /home/sandbox/harness only, no ~/.agro path; awk count 1; 246 chars. 4 executed: new commit after 3065621b. 5 executed: ste-check exit 0. Machine grep no line. pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review at f865a33d found the unconditional glossary sandbox view and a host start in the first rule sentence. Round 1: worker commit fb7dc47b. Advisor verified at fb7dc47b. 6 executed: AGENTS.md:107-110 says a sandbox started from the harness folder shows it at /home/sandbox/harness. 7 executed: first rule sentence says sessions and advisor spawns start in the sandbox at /home/sandbox/harness, no host start. Criteria 1-5 still hold. ste-check exit 0; awk length>90 none; machine grep no line; pnpm test 127 files, 3820 passed (exit 0).",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "CHANGELOG.md",
+        "AGENTS.md"
+      ],
+      "rounds": 1,
+      "commit": "fb7dc47b"
+    }
+  ],
+  "pr": 1697,
+  "reviewed": "2a8d869f"
+}
