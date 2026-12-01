@@ -1,10 +1,12 @@
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
-import { delimiter, join } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 import { isHelpFlag } from "../controllers/sandbox.js";
 import { isOneOf } from "../command-table.js";
-import { requireLifecycleScript, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
-import { resolveProjectRoot } from "../lib/project.js";
+import { runningInsideSandbox } from "../lib/execution/detect.js";
+import { spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
+import { brainHarnessRoot } from "../lib/hands/provider.js";
+import { resolveControlDir } from "../lib/layout.js";
 import { findTool } from "../lib/tools/catalog.js";
 import type { LifecycleIO } from "./lifecycle.js";
 
@@ -27,6 +29,8 @@ export interface T3MobileOptions {
 }
 
 const USAGE_EXIT = 2;
+const DAEMON_SCRIPT = "tailscaled.sh";
+const SANDBOX_HARNESS_ROOT = "/home/sandbox/harness";
 
 const ACTION_SUMMARIES: Readonly<Record<T3MobileAction, string>> = {
   enable: "Start Tailscale, publish T3 Code over Serve, then pair a phone",
@@ -167,9 +171,36 @@ function stepFailure(io: LifecycleIO, bin: string, what: string, r: RunResult): 
   return r.status ?? 1;
 }
 
+function daemonScriptIn(root: string): string {
+  return join(resolveControlDir(root), "scripts", DAEMON_SCRIPT);
+}
+
+function ancestors(dir: string): string[] {
+  const chain = [resolve(dir)];
+  for (let parent = dirname(chain[0]); parent !== chain.at(-1); parent = dirname(parent)) chain.push(parent);
+  return chain;
+}
+
+function harnessRoots(host: T3MobileHost): string[] {
+  const recorded = brainHarnessRoot(host.env, host.home);
+  return runningInsideSandbox(host.env, host.exists) ? [SANDBOX_HARNESS_ROOT, recorded] : [recorded];
+}
+
+function findDaemonScript(host: T3MobileHost): { script?: string; expected: string[] } {
+  const expected = harnessRoots(host).map(daemonScriptIn);
+  const candidates = [...ancestors(host.cwd).map(daemonScriptIn), ...expected];
+  return { script: candidates.find((path) => host.exists(path)), expected };
+}
+
 function ensureDaemon(ctx: SetupContext): number {
   const { io, host, onPath, step } = ctx;
-  const script = requireLifecycleScript(resolveProjectRoot(host.cwd), "tailscaled.sh");
+  const { script, expected } = findDaemonScript(host);
+  if (script === undefined) {
+    io.stderr(
+      `${ctx.bin} tool setup t3-mobile: ${DAEMON_SCRIPT} not found in this directory's project or at ${expected.join(" or ")}\n`,
+    );
+    return 1;
+  }
 
   if (onPath("tailscale") === undefined) {
     const installArgv = findTool("tailscale")?.installArgv;

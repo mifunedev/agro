@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -9,18 +9,25 @@ import { findTool } from "../lib/tools/catalog.js";
 
 const HOME = "/home/node";
 const PREFIX = `${HOME}/.local`;
-const PROJECT = realpathSync(mkdtempSync(join(tmpdir(), "agro-t3-mobile-test-")));
-const NESTED = join(PROJECT, "projects", "app");
-const SCRIPT = join(PROJECT, ".agro", "scripts", "tailscaled.sh");
-mkdirSync(join(PROJECT, ".agro", "scripts"), { recursive: true });
-mkdirSync(NESTED, { recursive: true });
-writeFileSync(SCRIPT, "exit 0\n");
-afterAll(() => rmSync(PROJECT, { recursive: true, force: true }));
+const AGRO_HOME = "/fake/agro-home";
+const DEFAULT_HARNESS = `${AGRO_HOME}/workspaces/harness`;
+const SANDBOX_HARNESS = "/home/sandbox/harness";
+const PROJECT = "/work/harness";
+const NESTED = `${PROJECT}/projects/app`;
+const scriptIn = (root: string) => `${root}/.agro/scripts/tailscaled.sh`;
+const SCRIPT = scriptIn(PROJECT);
+
+const RECORDED_HOME = mkdtempSync(join(tmpdir(), "agro-t3-mobile-home-"));
+writeFileSync(join(RECORDED_HOME, "config.json"), JSON.stringify({ version: 1, harnessRoot: "/srv/harness" }));
+afterAll(() => rmSync(RECORDED_HOME, { recursive: true, force: true }));
 
 interface FakeHostOptions {
   installed?: boolean;
   t3?: boolean;
   cwd?: string;
+  scriptRoots?: string[];
+  inSandbox?: boolean;
+  agroHome?: string;
 }
 
 function fakeHost(o: FakeHostOptions) {
@@ -30,8 +37,14 @@ function fakeHost(o: FakeHostOptions) {
     paths.add(`${PREFIX}/bin/tailscaled`);
   }
   if (o.t3) paths.add(`${PREFIX}/bin/t3`);
+  for (const root of o.scriptRoots ?? [PROJECT]) paths.add(scriptIn(root));
   const host: T3MobileHost = {
-    env: { PATH: "/usr/bin:/bin", HOME },
+    env: {
+      PATH: "/usr/bin:/bin",
+      HOME,
+      AGRO_HOME: o.agroHome ?? AGRO_HOME,
+      ...(o.inSandbox ? { AGRO_EXECUTION_TARGET: "local" } : { AGRO_EXECUTION_TARGET: "docker-compose" }),
+    },
     home: HOME,
     cwd: o.cwd ?? NESTED,
     exists: (path) => paths.has(path),
@@ -112,23 +125,52 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     expect(r.calls.some(isUpstream)).toBe(false);
   });
 
-  it("outside an AGRO project rejects and runs no tailscale up", async () => {
-    const outside = realpathSync(mkdtempSync(join(tmpdir(), "agro-t3-mobile-outside-")));
-    try {
-      const calls: string[][] = [];
-      const run: LifecycleRunner = (cmd, args) => {
-        calls.push([cmd, ...args]);
-        return { status: 0 };
-      };
-      const io = { stdout: () => {}, stderr: () => {} };
-      const host = fakeHost({ cwd: outside }).host;
-      await expect(runToolSetup(["t3-mobile", "enable"], { bin: "agro", run, host }, io)).rejects.toThrow(
-        /not an AGRO-equipped repo/,
-      );
-      expect(calls.some(isUpstream)).toBe(false);
-    } finally {
-      rmSync(outside, { recursive: true, force: true });
-    }
+  it("outside any project falls back to the default harness root", async () => {
+    const r = await enable({ cwd: `${HOME}/t3-app`, scriptRoots: [DEFAULT_HARNESS] }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls).toEqual([["bash", scriptIn(DEFAULT_HARNESS)], ...UPSTREAM_ENABLE, NPX_PAIR]);
+  });
+
+  it("outside any project falls back to the recorded harnessRoot", async () => {
+    const r = await enable(
+      { cwd: HOME, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", DEFAULT_HARNESS] },
+      () => () => undefined,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
+  });
+
+  it("inside the sandbox outside any project falls back to the sandbox harness checkout", async () => {
+    const r = await enable({ cwd: HOME, inSandbox: true, scriptRoots: [SANDBOX_HARNESS] }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
+  });
+
+  it("a nested project whose control directory lacks the script uses the enclosing harness script", async () => {
+    const r = await enable({ cwd: `${NESTED}/src`, scriptRoots: [PROJECT] }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(DAEMON_START);
+  });
+
+  it("a project without the script falls back to the harness root", async () => {
+    const r = await enable({ cwd: "/work/other-app", scriptRoots: [DEFAULT_HARNESS] }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(DEFAULT_HARNESS)]);
+  });
+
+  it("no script anywhere exits 1 with one stderr line naming the expected path and runs nothing", async () => {
+    const r = await enable({ cwd: HOME, scriptRoots: [] }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(scriptIn(DEFAULT_HARNESS));
+    expect(r.stderr.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("no script anywhere inside the sandbox names the sandbox harness path", async () => {
+    const r = await enable({ cwd: HOME, inSandbox: true, scriptRoots: [] }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(scriptIn(SANDBOX_HARNESS));
   });
 
   it("a missing tailscale binary runs the catalog installArgv on this machine before the script", async () => {
