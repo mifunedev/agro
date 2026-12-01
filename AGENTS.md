@@ -85,6 +85,8 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 
 - **you** means the root orchestrator reading this file.
 - **operator** means the person who owns the project and directs the agents.
+  Every supervisor and advisor session, prompt, and output on every machine
+  calls this person "operator", never a personal name.
 - **application agent** means the coding agent that owns implementation inside the
   sandbox.
 - **advisor** means the active session's behavior of deciding, assigning, and
@@ -102,6 +104,10 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **hand** means a node that a brain creates and manages through `agro hands`.
 - **console node** means an agro-console node created with operator authority
   through `agro hands --provider console --operator` or the credentials fallback.
+- **harness folder** means `~/.agro/workspaces/harness` on the `agro-supervisor`
+  machine. Only on `agro-supervisor`, every session, advisor spawn, and workspace
+  operation starts from the harness folder. See
+  [`/supervisor` § Harness folder and operator rules](.agro/skills/supervisor/SKILL.md#harness-folder-and-operator-rules).
 - **control plane** means only the portable `.agro/` machinery that manages lifecycle,
   agent identity, task procedures, and checks.
 - **coding harness** means Claude Code, Codex, Pi, or another agent interface running

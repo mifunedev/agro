@@ -17,7 +17,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - `agro tool install tailscale` and each container boot start `tailscaled` through `.agro/scripts/tailscaled.sh`, and `agro tool setup t3-mobile enable` uses the same script. `tailscale up` stays a manual step ([#1692](https://github.com/mifunedev/agro/issues/1692)).
 - Name supervisor advisor tabs `advisor-*`, remove the `agent-*` tab rule, and keep `dev-*` for development environment tabs ([#1696](https://github.com/mifunedev/agro/pull/1696)).
-- Require supervisor sessions, advisor spawns, and workspace operations on the `agro-supervisor` machine to start from `~/.agro/workspaces/harness` ([#1697](https://github.com/mifunedev/agro/pull/1697)).
+- Require `agro-supervisor` sessions, advisor spawns, and workspace operations to start from `~/.agro/workspaces/harness`, and require every session to call the human "operator" ([#1697](https://github.com/mifunedev/agro/pull/1697)).
 
 ### Fixed
 

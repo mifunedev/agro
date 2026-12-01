@@ -162,7 +162,7 @@ directly.
     Each parallel call uses absolute paths, for example `git -C <path>`.
 15. Wait for worker commits in a foreground call. The Stop hook blocks a stop
     while the story is open, and the hook escalates after 3 blocks.
-16. On `agro-supervisor`, follow [`/supervisor` § Harness folder rule on agro-supervisor](../supervisor/SKILL.md#harness-folder-rule-on-agro-supervisor).
+16. On `agro-supervisor`, follow [`/supervisor` § Harness folder and operator rules](../supervisor/SKILL.md#harness-folder-and-operator-rules).
 
 A single-story wave runs in the main checkout unless § DECIDE answers worktree.
 

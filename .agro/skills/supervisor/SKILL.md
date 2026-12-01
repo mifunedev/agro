@@ -61,11 +61,15 @@ behavior, not an identity, a model, or a terminal.
 
 § Composition names the skill that owns each related rule.
 
-### Harness folder rule on agro-supervisor
+### Harness folder and operator rules
 
-The harness folder rule applies only on the `agro-supervisor` machine, the
-exe.dev brain VM.
-The rule does not apply on `agro-sbx-local` or any other machine.
+**Operator rule.** The operator rule applies to every supervisor and advisor
+session, prompt, and output, on every machine. Sessions always call the human
+in the loop "operator", never a personal name.
+
+**Harness folder rule.** The harness folder rule applies only on the
+`agro-supervisor` machine, the exe.dev brain VM. The rule does not apply on
+`agro-sbx-local` or any other machine.
 
 On `agro-supervisor`, every session, every advisor spawn, and every workspace
 operation starts from the harness folder `~/.agro/workspaces/harness`. An action
