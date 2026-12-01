@@ -48,8 +48,8 @@
         "`npx vitest run .agro/cli/src/lib/hands` exits 0 and `npm run typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Commit d624ddad. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0 (68 tests); npm run typecheck exit 0. Reasoned from code review of docker-provider.ts and test names: C1 both exports, all HandProvider methods. C2 sshPort optional, set only by docker-provider. C3 list filters label; lookup refuses unlabeled, brain id prefix, brain name, bare hostname (it.each over 5 verbs). C4 exact run argv tests for n2 host mode and n4 container mode with all caps. C5 spec regex and NCPU bound, 7 refusal cases, default n2. C6 admission sums HostConfig.Memory of all labeled containers plus new cap vs 0.75 MemTotal; refusal names sum, limit, spec; no run follows. C7 pull only after image inspect fails, DOCKER_CONFIG temp dir removed in finally. C8 pubkey only via AGRO_HAND_PUBKEY; install with NPM_CONFIG_PREFIX and version check; failure removes container and volume. C9 container mode uses brain networks and container name; host mode publishes 127.0.0.1::22 and reads docker port. C10 hostKeyAlias full id, remoteName hand-name, quote escaping. C11 stop/start/rm -f plus labeled volume rm. C12 fork commit, volume copy, same caps, admission. C13 preflight with remedy. C14 failure-environment tests present.",
+      "passes": true,
+      "notes": "Commit d624ddad. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0 (68 tests); npm run typecheck exit 0. Reasoned from code review of docker-provider.ts and test names: C1 both exports, all HandProvider methods. C2 sshPort optional, set only by docker-provider. C3 list filters label; lookup refuses unlabeled, brain id prefix, brain name, bare hostname (it.each over 5 verbs). C4 exact run argv tests for n2 host mode and n4 container mode with all caps. C5 spec regex and NCPU bound, 7 refusal cases, default n2. C6 admission sums HostConfig.Memory of all labeled containers plus new cap vs 0.75 MemTotal; refusal names sum, limit, spec; no run follows. C7 pull only after image inspect fails, DOCKER_CONFIG temp dir removed in finally. C8 pubkey only via AGRO_HAND_PUBKEY; install with NPM_CONFIG_PREFIX and version check; failure removes container and volume. C9 container mode uses brain networks and container name; host mode publishes 127.0.0.1::22 and reads docker port. C10 hostKeyAlias full id, remoteName hand-name, quote escaping. C11 stop/start/rm -f plus labeled volume rm. C12 fork commit, volume copy, same caps, admission. C13 preflight with remedy. C14 failure-environment tests present. | Round 1 (review pass 1 findings 1,2,3,4,6,7,8,9,10): aec4b8bb. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0; npm run typecheck exit 0. Reasoned from diff: container mode needs inContainer and a successful brain inspect, memoized; internal and default bridge networks skipped with a clear refusal; pull keeps DOCKER_HOST or the docker context endpoint; existing volume refused and cleanup removes only volumes created by the call; admission rechecked after docker run with rollback; dev version message; id-prefix brain match only for hex hostnames; host keys regenerate when /etc/hostname differs (fork).",
       "dependsOn": [
         "US-001"
       ],
@@ -58,7 +58,7 @@
         ".agro/cli/src/lib/hands/provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
       ],
-      "commit": "d624ddad",
+      "commit": "aec4b8bb",
       "rounds": 1
     },
     {
