@@ -122,8 +122,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Round 0: worker commit e881e88b. Advisor verified at e881e88b. 1 executed: grep -rn agro-supervisor|tail64cf51 over .agro/skills AGENTS.md CHANGELOG.md -> no line (exit 1). 2 executed: grep -c -E agro-sbx-local|exe.dev|tailscale|hostname -s over the subsection -> 0. 3 executed: subsection scopes the rule to the supervisor role, each spawned advisor, and their workspace operations. 4 executed: fixed path, harnessRoot sentence, sandbox view, exact-root tab, herdr pane get check, retry present. 5 executed: operator paragraph unchanged; grep -c ^- **operator** -> 1. 6 executed: AGENTS.md:107 entry names no machine. 7 executed: delegate item 16 one line, no machine; changelog #1697 line no machine, awk count 1. 8 executed: git merge-base --is-ancestor 436c784c HEAD exit 0. 9 executed: ste-check on supervisor, delegate, AGENTS.md exit 0. pnpm test 127 files, 3820 passed (exit 0).",
       "dependsOn": [
         "US-003"
       ],
@@ -132,7 +132,8 @@
         ".agro/skills/delegate/SKILL.md",
         "AGENTS.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "e881e88b"
     }
   ],
   "pr": 1697
