@@ -83,10 +83,13 @@ The harness folder has two views. On the VM host, the path is the fixed
 does not change this rule. Inside the sandbox, the bind mount in
 `.devcontainer/docker-compose.yml` shows a folder at `/home/sandbox/harness`.
 `/home/sandbox/harness` is the harness folder only when the sandbox started from
-the harness folder.
+the harness folder. Inside the sandbox, the working-directory check cannot see
+the bind-mount source, so start the sandbox from the harness folder on the VM
+host.
 
-Check the machine first with `tailscale status --self`. On `agro-supervisor`,
-the Tailscale machine name is `agro-supervisor`, and the MagicDNS name is
+Check the machine first with `tailscale status --self --peers=false`. The
+command prints only the local node. The second column, the Tailscale machine
+name, must read `agro-supervisor`. The MagicDNS name is
 `agro-supervisor.tail64cf51.ts.net`. On the host, `hostname -s` also prints
 `agro-supervisor` as a secondary signal. Inside a container, the hostname is the
 container ID, so use the Tailscale identity. If neither signal is available, do
@@ -102,8 +105,8 @@ applies before launch only, because `foreground_cwd` moves after launch.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
 one time. Before the retry, derive the harness folder path again and pass the
-path again to `herdr tab create --cwd`. After a second mismatch, do not launch. Stop and report the blocker
-through § Duty 5, with both reported directories.
+path again to `herdr tab create --cwd`. After a second mismatch, do not launch.
+Stop and report the blocker through § Duty 5, with both reported directories.
 
 ## Monitor capabilities
 
