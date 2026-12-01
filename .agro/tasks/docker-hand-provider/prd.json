@@ -126,14 +126,15 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Commit e776f950. Executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests); jq over decisions.json shows 17 decisions R1..R17, observedModel claude-opus-5-5, unique handles replay1694-Rn, routes matching the oracles. Worker executed replay.mts run 1 17 exit 0 and build exit 0; build calls gradeDecisions, which checks provenance equals sourceProvenance(). Decision agents: claude -p with --safe-mode, no session persistence, Read/Glob/Grep only; raw outputs force-added under evidence/replay.",
       "dependsOn": [
         "US-004"
       ],
       "files": [
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
-      ]
+      ],
+      "commit": "e776f950"
     },
     {
       "id": "US-006",
