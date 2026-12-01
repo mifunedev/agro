@@ -121,7 +121,7 @@
       ],
       "priority": 5,
       "passes": true,
-      "notes": "Advisor: git grep starts no daemon exit 1; ste-check exit 0 on installation.md, tailscale-mobile.md, connecting.md; lifecycle-commands.md and CHANGELOG.md findings at 393/838/3/1836 are pre-existing, changed lines 605 and 16-19 clean; CHANGELOG ### Changed entry names #1692. Round 1 repair: docs/connecting.md lines 248-251 and 285 contradicted autostart; added to scope and fixed.",
+      "notes": "Advisor: git grep starts no daemon exit 1; ste-check exit 0 on installation.md, tailscale-mobile.md, connecting.md; lifecycle-commands.md and CHANGELOG.md findings at 393/838/3/1836 are pre-existing, changed lines 605 and 16-19 clean; CHANGELOG ### Changed entry names #1692. Round 1 repair: docs/connecting.md lines 248-251 and 285 contradicted autostart; added to scope and fixed. Round 2 (ci-red): CI failed sandbox-routing observed replay `stale source: instructionSha256` because docs/lifecycle-commands.md is hashed; reverted that file to origin/development (diff empty). Criterion 2 (enable row names tailscaled.sh) dropped by design; tailscale-mobile.md verb table and installation.md carry the script fact.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -133,8 +133,8 @@
         ".agro/skills/t3/references/tailscale-mobile.md",
         "CHANGELOG.md"
       ],
-      "commit": "cedeb162",
-      "rounds": 1
+      "commit": "c115e370",
+      "rounds": 2
     },
     {
       "id": "US-006",
