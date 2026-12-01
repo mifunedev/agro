@@ -24,8 +24,16 @@
         "`.agro/scripts/__tests__/tailscaled.test.ts` covers each criterion above with stub `tailscale`, `tailscaled`, `tmux`, `sudo`, and `systemctl` binaries on a temporary `PATH`, and `pnpm exec vitest run .agro/scripts/__tests__/tailscaled.test.ts` exits 0 at the repository root.",
         "`.agro/scripts/README.md` lists `tailscaled.sh` with one line that states the purpose."
       ],
-      "priority": 1, "passes": false, "notes": "", "dependsOn": [],
-      "files": [".agro/scripts/tailscaled.sh", ".agro/scripts/__tests__/tailscaled.test.ts", ".agro/scripts/README.md"]
+      "priority": 1,
+      "passes": true,
+      "notes": "Advisor re-ran: bash -n exit 0; vitest tailscaled.test.ts 14/14 exit 0; grep tailscale up|login|serve none (exit 1); README row present. Worker executed: real liveness `tailscale version --daemon` exit 1 down, exit 0 up+logged-out (tailscale status exits 1 there); systemd/tmux/session/wait/absent cases covered by stub tests; unit diff vs tailscaledUnit = Description only; pnpm test + typecheck exit 0. Test-only env TAILSCALED_UNIT_PATH added.",
+      "dependsOn": [],
+      "files": [
+        ".agro/scripts/tailscaled.sh",
+        ".agro/scripts/__tests__/tailscaled.test.ts",
+        ".agro/scripts/README.md"
+      ],
+      "commit": "e721ad53"
     },
     {
       "id": "US-002",
@@ -38,8 +46,16 @@
         "`.agro/scripts/__tests__/entrypoint.test.ts` asserts the call, the order after `/var/run/tailscale`, and the failure tolerance, and the test file passes.",
         "The `tool-catalog.test.ts` assertions that `entrypoint.sh` contains no `INSTALL_TAILSCALE`, no pinned tarball name, and no checksum still pass."
       ],
-      "priority": 2, "passes": false, "notes": "", "dependsOn": ["US-001"],
-      "files": [".devcontainer/entrypoint.sh", ".agro/scripts/__tests__/entrypoint.test.ts"]
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".devcontainer/entrypoint.sh",
+        ".agro/scripts/__tests__/entrypoint.test.ts"
+      ]
     },
     {
       "id": "US-003",
@@ -54,8 +70,18 @@
         "Tests in `.agro/cli/src/__tests__/tool.test.ts` cover the fresh sandbox install, the already-installed case, the host install, and the script failure, and the test file passes.",
         "`.agro/cli/src/__tests__/tool-catalog.test.ts` asserts that the `installArgv` of `tailscale` still contains no `tailscale up` and no `tailscaled --tun`, and the test file passes."
       ],
-      "priority": 3, "passes": false, "notes": "", "dependsOn": ["US-001"],
-      "files": [".agro/cli/src/lib/tools/catalog.ts", ".agro/cli/src/commands/tool.ts", ".agro/cli/src/__tests__/tool.test.ts", ".agro/cli/src/__tests__/tool-catalog.test.ts"]
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/__tests__/tool.test.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts"
+      ]
     },
     {
       "id": "US-004",
@@ -68,8 +94,16 @@
         "`.agro/cli/src/__tests__/t3-mobile.test.ts` replaces the systemd and tmux daemon tests with tests of the script call and the failure path, and the test file passes.",
         "`git grep -n \"agent-tailscaled\" -- .agro/cli/src ':!*__tests__*'` prints no line."
       ],
-      "priority": 4, "passes": false, "notes": "", "dependsOn": ["US-001"],
-      "files": [".agro/cli/src/commands/t3-mobile.ts", ".agro/cli/src/__tests__/t3-mobile.test.ts"]
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/t3-mobile.ts",
+        ".agro/cli/src/__tests__/t3-mobile.test.ts"
+      ]
     },
     {
       "id": "US-005",
@@ -82,8 +116,20 @@
         "`CHANGELOG.md` has one entry under `## [Unreleased]` that names the issue.",
         "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed documentation file, or reports no finding on a changed line."
       ],
-      "priority": 5, "passes": false, "notes": "", "dependsOn": ["US-002", "US-003", "US-004"],
-      "files": ["docs/installation.md", "docs/lifecycle-commands.md", ".agro/skills/t3/references/tailscale-mobile.md", "CHANGELOG.md"]
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        "docs/installation.md",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/t3/references/tailscale-mobile.md",
+        "CHANGELOG.md"
+      ]
     },
     {
       "id": "US-006",
@@ -97,8 +143,18 @@
         "The transcript runs no `tailscale up` and no `tailscale logout`. The story leaves the `agent-tailscaled` session running for the operator.",
         "`external`: the operator restarts the container with `agro restart <name>` on the host, and `tmux has-session -t agent-tailscaled` exits 0 in the sandbox after the restart."
       ],
-      "priority": 6, "passes": false, "notes": "", "dependsOn": ["US-002", "US-003", "US-004"],
-      "files": [".agro/tasks/tailscale-autostart/evidence/manual-review.md"]
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/tailscale-autostart/evidence/manual-review.md"
+      ]
     }
-  ]
+  ],
+  "pr": 1693
 }
