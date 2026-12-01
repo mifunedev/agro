@@ -22,14 +22,16 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/delegate/SKILL.md` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Round 0: worker commit b4281d18. Advisor verified on the task branch at b4281d18. 1 executed: grep -n shows ### Harness folder rule on agro-supervisor at line 64, between ## Role boundary (25) and ## Monitor capabilities (86), after the behavior table (exit 0). 2 executed: diff shows only-on agro-supervisor scope and the agro-sbx-local exclusion. 3 executed: diff shows the every session, advisor spawn, and workspace operation sentence and the violation sentence. 4 executed: diff shows hostname -s check and herdr pane get <pane> comparison against the harness folder. 5 executed: git grep -c prints 1 (exit 0). 6 executed: git diff --numstat shows 1 0 for delegate SKILL.md; the line is a link to the supervisor heading. 7 executed: awk over ### Changed finds 1 line linking #1697. 8 executed: git diff --name-only | grep -c ^.claude/ prints 0. 9 executed: ste-check supervisor exit 0. 10 executed: ste-check delegate exit 0. Also: .claude/skills mirrors resolve to .agro sources; pnpm test 127 files, 3820 passed, 8 skipped (exit 0).",
       "dependsOn": [],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
         ".agro/skills/delegate/SKILL.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "b4281d18"
     }
-  ]
+  ],
+  "pr": 1697
 }
