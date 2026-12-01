@@ -20,6 +20,27 @@ Status: DRAFT
 - [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/delegate/SKILL.md` exits 0.
+- [ ] Review pass 1 repair: the subsection states that the machine check runs on the `agro-supervisor` VM host, where `$HOME/.agro/workspaces/harness` exists.
+- [ ] Review pass 1 repair: the subsection states that a worktree, a project clone, or another path below the harness folder starts from the harness folder.
+- [ ] Review pass 1 repair: the subsection compares the resolved pane directory with the expanded absolute path, before the harness launches.
+- [ ] Review pass 1 repair: after a second mismatch, the subsection stops the launch and sends the blocker to Duty 5.
+
+### US-002: Add the operator rule and the glossary entries
+
+**Description:** As the operator, I want each session to call the human in the loop "operator" so that no output uses a personal name. I also want the glossary to name both standing rules.
+
+**Acceptance Criteria:**
+
+- [ ] The supervisor subsection that holds the harness folder rule also holds the operator rule. The heading names both rules.
+- [ ] The operator rule applies to every supervisor and advisor session, prompt, and output, on every machine. The rule calls the human in the loop "operator", never a personal name.
+- [ ] The harness folder rule in the same subsection still states the `agro-supervisor`-only scope and the `agro-sbx-local` exclusion.
+- [ ] `AGENTS.md` `## A small glossary` has exactly one `**operator**` entry, and the entry states the operator rule.
+- [ ] `AGENTS.md` `## A small glossary` has one new entry for the harness folder rule, and the entry states that the rule applies only on `agro-supervisor`.
+- [ ] `docs/glossary.md` does not exist.
+- [ ] The `CHANGELOG.md` line for #1697 covers both rules, and `### Changed` has exactly one line that links #1697.
+- [ ] The delegate pointer links the current subsection heading, and the anchor matches the heading slug.
+- [ ] The change lands as new commits after `d0117e29`. `git merge-base --is-ancestor d0117e29 HEAD` exits 0.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.
 
 ## Summary
 
@@ -41,6 +62,9 @@ Selected approach: put the full rule in `## Role boundary` of the supervisor ski
 | `.agro/skills/supervisor/SKILL.md` | `## Role boundary` | Holds the full machine-scoped rule |
 | `.agro/skills/delegate/SKILL.md` | `## Waves` | Holds one pointer line to the supervisor rule |
 | `CHANGELOG.md` | `## [Unreleased]` `### Changed` | Records the user-visible workflow change |
+| `AGENTS.md` | `## A small glossary` | Holds the operator entry and the harness folder entry |
+
+A second operator direction adds the operator rule to the same supervisor subsection. The operator rule applies on every machine. The glossary in `AGENTS.md` names both rules. The repository retired `docs/glossary.md`.
 
 ## Interface Integration Points
 
