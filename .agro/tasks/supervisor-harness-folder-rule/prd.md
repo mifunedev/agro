@@ -1,4 +1,4 @@
-# PRD: Harness folder rule on agro-supervisor
+# PRD: Harness folder and operator rules
 
 Status: DRAFT
 
@@ -55,7 +55,7 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] The subsection names `tailscale status --self` as the source of truth for the machine, with the name `agro-supervisor` and the MagicDNS name `agro-supervisor.tail64cf51.ts.net`.
+- [ ] The subsection names `tailscale status --self` as the source of truth for the machine, with the name `agro-supervisor` and the MagicDNS name `<MagicDNS name>`.
 - [ ] The subsection names `hostname -s` on the host as a secondary signal, and states that a session inside a container uses the Tailscale identity.
 - [ ] The subsection states that a session with neither signal does not guess, and confirms the machine before the session applies or skips the rule.
 - [ ] The subsection keeps the fixed path `~/.agro/workspaces/harness`, and states that `harnessRoot` in `~/.agro/config.json` does not change the rule.
@@ -73,7 +73,7 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `grep -rn "agro-supervisor\|tail64cf51" .agro/skills AGENTS.md CHANGELOG.md` prints no line.
+- [ ] `grep -rn "agro-supervisor\|ts\.net" .agro/skills AGENTS.md CHANGELOG.md` prints no line.
 - [ ] The subsection contains no `agro-sbx-local`, no `exe.dev`, no `tailscale`, and no `hostname -s`.
 - [ ] The harness folder rule applies to the supervisor role: every supervisor session, each advisor that the supervisor spawns, and their workspace operations start from `~/.agro/workspaces/harness`.
 - [ ] The subsection keeps the fixed path, the `harnessRoot` sentence, the sandbox view, the exact-root tab sentence, the `herdr pane get` check, and the retry.
@@ -85,7 +85,7 @@ Status: DRAFT
 
 ## Summary
 
-The operator decided to add a machine-scoped standing rule. The rule applies only on the `agro-supervisor` machine. Every session, advisor spawn, and workspace operation on `agro-supervisor` must start from the harness folder `~/.agro/workspaces/harness`. A start from another folder is a violation.
+The operator decided to add a standing harness folder rule. The first direction scoped the rule to one named machine. A later operator direction replaced that scope with the supervisor role, because a machine name differs on each user's machine (US-004). Every supervisor session, advisor spawn, and workspace operation must start from the harness folder `~/.agro/workspaces/harness`. A start from another folder is a violation.
 
 Verified current state:
 
@@ -111,7 +111,7 @@ A second operator direction adds the operator rule to the same supervisor subsec
 
 | Surface | Change Type | Description |
 |---|---|---|
-| Supervisor skill | Added rule | Machine-scoped harness folder rule for `agro-supervisor` |
+| Supervisor skill | Added rule | Role-scoped harness folder rule and the operator rule |
 | Delegate skill | Added pointer | One line that names the supervisor rule |
 
 ## Storage
@@ -135,7 +135,7 @@ N/A. The change edits prose in skill files and stores no state.
 
 - One source of truth for each policy.
 - Keep the change to the smallest realistic edit.
-- Scope the rule to one machine and state the scope explicitly.
+- Scope the rule by role, and name no machine.
 
 ## Out of Scope
 
@@ -152,6 +152,7 @@ None
 - [ ] Every US-001 criterion passes on the task branch. A later US-002 repair criterion supersedes a conflicting US-001 criterion.
 - [ ] Every US-002 criterion passes on the task branch.
 - [ ] Every US-003 criterion passes on the task branch.
+- [ ] Every US-004 criterion passes on the task branch. US-004 supersedes each earlier criterion that names a machine, a machine check, or a machine exclusion.
 - [ ] `pnpm test` exits 0, or each failure also appears in `evidence/baseline.md`.
 
 ## Lessons
@@ -168,3 +169,6 @@ None
 - Claim: the final review at `995f08c6` repeats operator decisions and dropped nits: the in-container Tailscale node, `harnessRoot`, the MagicDNS name in a portable skill, the retry, the glossary, the item 16 placement, and the `prd.md` status. Evidence: the final review pass. Outcome: dropped; each one is an operator decision or an earlier drop, so the pass has no new finding.
 - Claim: `prd.md` keeps `Status: DRAFT` while `prd.json` records acceptance. Evidence: `.agro/tasks/AGENTS.md` makes `prd.json` the state record. Outcome: dropped, by convention.
 - Claim: a safety hook blocked a `python3` heredoc edit for the advisor and for the worker. Evidence: the CC Safety Net rule `analysis.unsupported-heredoc`. Outcome: dropped; both used the Edit tool, the remedy the guard allows, and neither used a workaround.
+- Claim: the operator rejected a named machine in the repository. Evidence: an operator direction after the PR was ready; a machine name differs on each user's machine. Outcome: fixed in this PR (`e881e88b`). The rule applies to the supervisor role, with no machine identifier and no machine check. The advisor decided that the role scope needs no agro-console alias. That decision makes the Tailscale and hostname check of US-003 unnecessary. US-004 supersedes the machine criteria of US-001, US-002, and US-003.
+- Claim: the task files kept the private tailnet ID. Evidence: the review at `6f7ee3e7`. Outcome: fixed in this PR; the advisor replaced the ID in `prd.md` and `prd.json` with a placeholder. Earlier commits on the PR branch still hold the ID, because the brief forbids a history rewrite. A squash merge keeps the ID out of the base branch.
+- Claim: the review at `6f7ee3e7` repeats the `harnessRoot` decision, the retry, the glossary sandbox path, and the item 16 placement. Evidence: the review pass. Outcome: dropped; each one is an operator decision or an earlier drop.
