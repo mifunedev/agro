@@ -67,36 +67,24 @@ behavior, not an identity, a model, or a terminal.
 session, prompt, and output, on every machine. Sessions always call the human
 in the loop "operator", never a personal name.
 
-**Harness folder rule.** The harness folder rule applies only on the
-`agro-supervisor` machine, the exe.dev brain VM. The rule does not apply on
-`agro-sbx-local` or any other machine.
+**Harness folder rule.** The harness folder rule applies to the supervisor
+role. Every supervisor session, each advisor that the supervisor spawns, and
+their workspace operations start from the harness folder
+`~/.agro/workspaces/harness`. A session, an advisor spawn, or a workspace
+operation with any other start folder is a violation. Each advisor tab opens at
+the exact harness folder root. After launch, a session that started at the root
+can run work below the root, for example in a worktree under `.worktrees/`.
 
-On `agro-supervisor`, every session, every advisor spawn, and every workspace
-operation starts from the harness folder. A session, an advisor spawn, or a
-workspace operation with any other start folder is a violation.
-Each advisor tab on `agro-supervisor` opens at the exact harness folder root.
-After launch, a session that started at the root can run work below the root,
-for example in a worktree under `.worktrees/`.
-
-The harness folder has two views. On the VM host, the path is the fixed
+The harness folder has two views. On the host, the path is the fixed
 `~/.agro/workspaces/harness`. The `harnessRoot` value in `~/.agro/config.json`
 does not change this rule. Inside the sandbox, the bind mount in
 `.devcontainer/docker-compose.yml` shows a folder at `/home/sandbox/harness`.
 `/home/sandbox/harness` is the harness folder only when the sandbox started from
 the harness folder. Inside the sandbox, the working-directory check cannot see
-the bind-mount source, so start the sandbox from the harness folder on the VM
-host.
-
-Check the machine first with `tailscale status --self --peers=false`. The
-command prints only the local node. The second column, the Tailscale machine
-name, must read `agro-supervisor`. The MagicDNS name is
-`agro-supervisor.tail64cf51.ts.net`. On the host, `hostname -s` also prints
-`agro-supervisor` as a secondary signal. Inside a container, the hostname is the
-container ID, so use the Tailscale identity. If neither signal is available, do
-not guess. Confirm the machine before you apply or skip the rule.
+the bind-mount source, so start the sandbox from the harness folder on the host.
 
 Use the harness folder path on the side where Herdr runs. Inside the sandbox,
-the path is `/home/sandbox/harness`. On the VM host, the path is the output of
+the path is `/home/sandbox/harness`. On the host, the path is the output of
 `realpath "$HOME/.agro/workspaces/harness"`. Pass that path to
 `herdr tab create --cwd`. Before the harness launches, run the working-directory
 check of § Duty 1 with `herdr pane get <pane>`. Both reported directories must
@@ -168,9 +156,9 @@ herdr tab create --workspace w7 --cwd /home/sandbox/harness \
   --env AGRO_SUPERVISOR_PANE= --label advisor-1 --no-focus
 ```
 
-Clear the inherited supervisor destination in the tab environment. On
-`agro-supervisor`, § Harness folder and operator rules names the harness folder
-path for the VM host and for the sandbox.
+Clear the inherited supervisor destination in the tab environment.
+§ Harness folder and operator rules names the harness folder path for the host
+and for the sandbox.
 
 Confirm the resolved working directory before you launch the harness.
 

@@ -104,9 +104,9 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **hand** means a node that a brain creates and manages through `agro hands`.
 - **console node** means an agro-console node created with operator authority
   through `agro hands --provider console --operator` or the credentials fallback.
-- **harness folder** means `~/.agro/workspaces/harness` on the `agro-supervisor`
-  machine. Only on `agro-supervisor`, every session, advisor spawn, and workspace
-  operation starts from the harness folder. See
+- **harness folder** means `~/.agro/workspaces/harness` on the host. Every
+  supervisor session, advisor spawn, and workspace operation starts from the
+  harness folder. See
   [`/supervisor` § Harness folder and operator rules](.agro/skills/supervisor/SKILL.md#harness-folder-and-operator-rules).
 - **control plane** means only the portable `.agro/` machinery that manages lifecycle,
   agent identity, task procedures, and checks.
