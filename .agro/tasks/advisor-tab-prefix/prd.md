@@ -22,7 +22,7 @@ Status: DRAFT
 
 The supervisor skill tells the supervisor how to start an advisor in a new Herdr tab. Duty 1 "Tab names" in `.agro/skills/supervisor/SKILL.md` requires an `agent-*` prefix for every agent tab. The Duty 1 example uses `--label agent-advisor-1`. The supervisor brief asks for an `advisor-*` prefix on advisor tabs.
 
-Decision: each agent tab that is not an advisor tab keeps `agent-*`. The `dev-*` prefix stays the same. The brief changes only the advisor prefix. The `agent-*` mention in `.agro/skills/t3/references/sandbox-processes.md` names a different rule and stays correct.
+Decision: a non-advisor agent tab keeps `agent-*`. The `dev-*` prefix stays the same. The brief changes only the advisor prefix. The `agent-*` mention in `.agro/skills/t3/references/sandbox-processes.md` names a different rule and stays correct.
 
 A bounded worker made the edit in commit `30d7f116` before the operator amendment required this plan. The plan records commit `30d7f116` as the US-001 deliverable. The advisor verifies the commit against the US-001 criteria and does not dispatch the story again.
 
