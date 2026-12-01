@@ -140,6 +140,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     `agro.hand.name=${name}`,
     "--label",
     `agro.hand.spec=n${n}`,
+    "--label",
+    "agro.hand.owner=c0ffee",
     "--restart",
     "unless-stopped",
     "--init",
@@ -366,8 +368,8 @@ describe("docker provider guards", () => {
 
   it.each(VERBS)("%s refuses a labeled container that is the brain", async (verb) => {
     const { provider, calls } = setup(
-      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }) },
-      { hostname: () => "agro-hand-alpha" },
+      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [key("inspect", "--format", NETWORKS_FORMAT, "agro-hand-alpha")]: ok("agro-sbx-local_default \n") },
+      { hostname: () => "agro-hand-alpha", inContainer: () => true },
     );
     const result = await act(provider, verb, "alpha");
     expect(result).toEqual({ ok: false, error: `refusing to ${verb} alpha: it is this brain` });
@@ -505,7 +507,7 @@ describe("docker provider create", () => {
     const pull = calls.find((c) => c.args[0] === "pull");
     expect(pull?.env).toEqual({ PATH: "/usr/bin", DOCKER_CONFIG: TMP });
     expect(temps).toEqual({ made: [TMP], removed: [TMP] });
-    expect(calls.filter((c) => c.args[0] !== "pull").every((c) => c.env === undefined)).toBe(true);
+    expect(calls.filter((c) => !["pull", "context"].includes(c.args[0])).every((c) => c.env === undefined)).toBe(true);
   });
 
   it("removes the temp DOCKER_CONFIG when the pull fails", async () => {
@@ -716,8 +718,8 @@ describe("docker provider lifecycle verbs", () => {
     const { provider, calls } = setup(forkScript());
     const result = await provider.fork("alpha", { name: "copy" }, silent);
     expect(mutations(calls)).toEqual([
-      `commit ${ID} agro-hand-copy:fork`,
       volumeCreate("copy").slice(7),
+      `commit ${ID} agro-hand-copy:fork`,
       "run --rm --user root -v agro-hand-alpha:/from -v agro-hand-copy:/to --entrypoint sh agro-hand-copy:fork -c cp -a /from/. /to/",
       runArgv("copy", 4, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork").join(" "),
     ]);
@@ -885,7 +887,7 @@ describe("docker provider review round 1", () => {
     const result = await provider.fork("alpha", { name: "copy" }, silent);
     expect(result.ok).toBe(false);
     expect(calls.some((c) => c.args.join(" ") === "volume rm agro-hand-copy")).toBe(false);
-    expect(calls.at(-1)?.args.join(" ")).toBe("image rm agro-hand-copy:fork");
+    expect(calls.some((c) => c.args[0] === "commit" || c.args[0] === "image")).toBe(false);
   });
 
   it("removes a new hand when the post-run admission sum exceeds the limit", async () => {
@@ -1223,5 +1225,130 @@ describe("docker provider review pass 2", () => {
     expect(SSHD_PROBE_SCRIPT).toBe(
       'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1',
     );
+  });
+});
+
+describe("docker provider review pass 3", () => {
+  const HOST_RUN = (name: string, n = 2) => key(...runArgv(name, n, ["-p", "127.0.0.1::22"]));
+  const containerOwner = (name: string) =>
+    key("container", "inspect", "--format", '{{index .Config.Labels "agro.hand.owner"}}', `agro-hand-${name}`);
+  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+  const forkBase: Script = {
+    [inspect("agro-hand-alpha")]: SOURCE,
+    [INFO]: ok(`${MEM_TOTAL} 32\n`),
+    [exists("copy")]: noSuch("agro-hand-copy"),
+    [volumeExists("copy")]: noVolume("agro-hand-copy"),
+    [IDS]: ok(""),
+    [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
+    [volumeCreate("copy")]: ok("agro-hand-copy\n"),
+  };
+
+  it("a fork that loses the volume claim runs no commit and no image rm", async () => {
+    const { provider, calls } = setup({ ...forkBase, [owner("copy")]: ok("beef01\n") });
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "a volume named agro-hand-copy already exists",
+    });
+    expect(calls.some((c) => c.args[0] === "commit")).toBe(false);
+    expect(calls.some((c) => c.args[0] === "image" && c.args[1] === "rm")).toBe(false);
+  });
+
+  it("removes a container that docker run left behind with this call's owner label", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [HOST_RUN("alpha")]: { status: 125, stderr: "docker: Error response from daemon: failed to start\n" },
+        [containerOwner("alpha")]: ok("c0ffee\n"),
+        [key("rm", "-f", "agro-hand-alpha")]: ok(),
+        [key("volume", "rm", "agro-hand-alpha")]: ok(),
+      }),
+    );
+    const result = await provider.create({ name: "alpha" }, silent);
+    expect(result.ok).toBe(false);
+    expect(calls.slice(-2).map((c) => c.args.join(" "))).toEqual(["rm -f agro-hand-alpha", "volume rm agro-hand-alpha"]);
+  });
+
+  it("leaves a container that docker run reports when another call owns it", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [HOST_RUN("alpha")]: { status: 125, stderr: "docker: Conflict. The container name is already in use\n" },
+        [containerOwner("alpha")]: ok("beef01\n"),
+      }),
+    );
+    const result = await provider.create({ name: "alpha" }, silent);
+    expect(result.ok).toBe(false);
+    expect(calls.some((c) => c.args[0] === "rm")).toBe(false);
+    expect(calls.filter((c) => c.args[0] === "volume" && c.args[1] === "rm").map((c) => c.args[2])).toEqual([
+      "agro-hand-alpha",
+    ]);
+  });
+
+  it("drops DOCKER_CONTEXT from the pull env and pins the resolved endpoint", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
+        [CONTEXT]: ok("unix:///home/sandbox/.colima/default/docker.sock\n"),
+        [PULL]: ok(),
+        [HOST_RUN(name)]: ok(`${ID}\n`),
+      }),
+      { env: { PATH: "/usr/bin", DOCKER_CONTEXT: "colima" } },
+    );
+    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    expect(calls.find((c) => c.args[0] === "context")?.env).toEqual({ PATH: "/usr/bin", DOCKER_CONTEXT: "colima" });
+    expect(calls.find((c) => c.args[0] === "pull")?.env).toEqual({
+      PATH: "/usr/bin",
+      DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock",
+      DOCKER_CONFIG: TMP,
+    });
+  });
+
+  it("drops DOCKER_CONTEXT from the pull env when the endpoint does not resolve", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
+        [CONTEXT]: { status: 1, stderr: "context not found\n" },
+        [PULL]: ok(),
+        [HOST_RUN(name)]: ok(`${ID}\n`),
+      }),
+      { env: { PATH: "/usr/bin", DOCKER_CONTEXT: "colima" } },
+    );
+    await provider.create({ name }, silent);
+    expect(calls.find((c) => c.args[0] === "pull")?.env).toEqual({ PATH: "/usr/bin", DOCKER_CONFIG: TMP });
+  });
+
+  it("lets a host brain create a hand named like its host name", async () => {
+    const { provider, calls } = setup(createScript("dev", { [HOST_RUN("dev")]: ok(`${ID}\n`) }), {
+      hostname: () => "dev",
+    });
+    expect((await provider.create({ name: "dev" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toHaveLength(1);
+  });
+
+  it("destroy removes a labeled leftover volume next to an unrelated unlabeled container", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-web")]: noSuch("agro-hand-web"),
+      [inspect("web")]: inspectLine({ id: ID2, name: "web", label: "", handName: "", spec: "" }),
+      [volumeLabels("web")]: ok("1\tweb\n"),
+      [key("volume", "rm", "agro-hand-web")]: ok(),
+    });
+    expect(await provider.destroy("web")).toEqual({ ok: true, value: undefined });
+    expect(calls.some((c) => c.args[0] === "rm")).toBe(false);
+    expect(calls.filter((c) => c.args[0] === "volume" && c.args[1] === "rm").map((c) => c.args[2])).toEqual([
+      "agro-hand-web",
+    ]);
+  });
+
+  it("reports an unverifiable volume owner and keeps the volume", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", { [owner("alpha")]: { status: 1, stderr: "Error response from daemon: timeout\n" } }),
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error:
+        "could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; run agro hands destroy alpha to remove a leftover volume",
+    });
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
+    expect(dockerRuns(calls)).toEqual([]);
   });
 });
