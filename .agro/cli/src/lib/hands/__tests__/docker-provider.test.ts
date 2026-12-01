@@ -688,10 +688,10 @@ describe("docker provider lifecycle verbs", () => {
     const copy = [
       "run",
       "--rm",
-      "--label", "agro.hand=", "--label", "agro.hand.name=",
+      "--label", "agro.hand=", "--label", "agro.hand.name=", "--label", "agro.hand.spec=", "--label", "agro.hand.owner=",
       "--user",
       "root",
-      "--memory", "8g", "--memory-swap", "8g", "--cpus", "4", "--pids-limit", "1024",
+      "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--pids-limit", "256",
       "-v",
       "agro-hand-alpha:/from",
       "-v",
@@ -726,7 +726,7 @@ describe("docker provider lifecycle verbs", () => {
     expect(mutations(calls)).toEqual([
       volumeCreate("copy").slice(7),
       `commit ${ID} agro-hand-copy:fork`,
-      "run --rm --label agro.hand= --label agro.hand.name= --user root --memory 8g --memory-swap 8g --cpus 4 --pids-limit 1024 -v agro-hand-alpha:/from -v agro-hand-copy:/to --entrypoint sh agro-hand-copy:fork -c cp -a /from/. /to/",
+      "run --rm --label agro.hand= --label agro.hand.name= --label agro.hand.spec= --label agro.hand.owner= --user root --memory 1g --memory-swap 1g --cpus 1 --pids-limit 256 -v agro-hand-alpha:/from -v agro-hand-copy:/to --entrypoint sh agro-hand-copy:fork -c cp -a /from/. /to/",
       runArgv("copy", 4, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork").join(" "),
     ]);
     expect(result.ok).toBe(true);
@@ -752,10 +752,10 @@ describe("docker provider lifecycle verbs", () => {
         [key(
           "run",
           "--rm",
-      "--label", "agro.hand=", "--label", "agro.hand.name=",
+      "--label", "agro.hand=", "--label", "agro.hand.name=", "--label", "agro.hand.spec=", "--label", "agro.hand.owner=",
           "--user",
           "root",
-      "--memory", "8g", "--memory-swap", "8g", "--cpus", "4", "--pids-limit", "1024",
+      "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--pids-limit", "256",
           "-v",
           "agro-hand-alpha:/from",
           "-v",
@@ -935,10 +935,10 @@ describe("docker provider review round 1", () => {
       [key(
         "run",
         "--rm",
-      "--label", "agro.hand=", "--label", "agro.hand.name=",
+      "--label", "agro.hand=", "--label", "agro.hand.name=", "--label", "agro.hand.spec=", "--label", "agro.hand.owner=",
         "--user",
         "root",
-      "--memory", "8g", "--memory-swap", "8g", "--cpus", "4", "--pids-limit", "1024",
+      "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--pids-limit", "256",
         "-v",
         "agro-hand-alpha:/from",
         "-v",
@@ -1020,10 +1020,10 @@ describe("docker provider sshd readiness", () => {
     const copy = [
       "run",
       "--rm",
-      "--label", "agro.hand=", "--label", "agro.hand.name=",
+      "--label", "agro.hand=", "--label", "agro.hand.name=", "--label", "agro.hand.spec=", "--label", "agro.hand.owner=",
       "--user",
       "root",
-      "--memory", "4g", "--memory-swap", "4g", "--cpus", "2", "--pids-limit", "1024",
+      "--memory", "1g", "--memory-swap", "1g", "--cpus", "1", "--pids-limit", "256",
       "-v",
       "agro-hand-alpha:/from",
       "-v",

@@ -591,7 +591,6 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       return committed;
     }
     created.image = image;
-    const memory = `${2 * planned.value.cpus}g`;
     const copied = call([
       "run",
       "--rm",
@@ -599,16 +598,20 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       "agro.hand=",
       "--label",
       "agro.hand.name=",
+      "--label",
+      "agro.hand.spec=",
+      "--label",
+      "agro.hand.owner=",
       "--user",
       "root",
       "--memory",
-      memory,
+      "1g",
       "--memory-swap",
-      memory,
+      "1g",
       "--cpus",
-      `${planned.value.cpus}`,
+      "1",
       "--pids-limit",
-      "1024",
+      "256",
       "-v",
       `${containerName(source.value.handName)}:/from`,
       "-v",
