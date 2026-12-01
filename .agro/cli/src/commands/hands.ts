@@ -623,7 +623,7 @@ function currentBranch(deps: HandsDeps, path: string): string | undefined {
   return result.status === 0 && branch !== undefined && branch !== "" ? branch : undefined;
 }
 
-const DOCKER_REMOTE_PREFIXES = [`sandbox@${HAND_PREFIX}`, "sandbox@127.0.0.1:"] as const;
+const DOCKER_REMOTE_PREFIX = `sandbox@${HAND_PREFIX}`;
 
 function pointRemote(
   deps: HandsDeps,
@@ -638,8 +638,8 @@ function pointRemote(
   const current = git(["get-url", remote]);
   if (current.status !== 0) return { action: "add", result: added };
   const previous = current.stdout?.trim() ?? "";
-  if (!DOCKER_REMOTE_PREFIXES.some((prefix) => previous.startsWith(prefix))) return { action: "add", result: added };
   if (previous === url) return { action: "set-url", result: current };
+  if (!previous.startsWith(DOCKER_REMOTE_PREFIX)) return { action: "add", result: added };
   return { action: "set-url", result: git(["set-url", remote, url]), previous };
 }
 

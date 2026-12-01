@@ -38,6 +38,7 @@ interface HandFixture {
   state?: string;
   label?: string;
   spec?: string;
+  mode?: string;
 }
 
 interface FakeOptions {
@@ -61,6 +62,7 @@ function inspectLine(hand: HandFixture): RunResult {
       hand.label ?? "1",
       hand.name.replace(/^agro-hand-/, ""),
       hand.spec ?? "n2",
+      hand.mode ?? "host",
     ].join("\t") + "\n",
   );
 }
@@ -78,7 +80,7 @@ function fakeDocker(options: FakeOptions = {}) {
       return ok(
         hands
           .filter((hand) => (hand.label ?? "1") === "1")
-          .map((hand) => [hand.id, hand.name, hand.state ?? "running", hand.name.replace(/^agro-hand-/, ""), hand.spec ?? "n2"].join("\t"))
+          .map((hand) => [hand.id, hand.name, hand.state ?? "running", hand.name.replace(/^agro-hand-/, ""), hand.spec ?? "n2", hand.mode ?? "host"].join("\t"))
           .join("\n") + "\n",
       );
     }
@@ -266,6 +268,17 @@ describe("agro hands with hands.provider docker", () => {
     );
   });
 
+  it("refuses to retarget a localhost remote that is not a docker hand container", async () => {
+    const r = fakeDocker({ remotes: { "hand-dev": "sandbox@127.0.0.1:projects/other/repo" } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
+    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
+    expect(remoteCalls.some(([action]) => action === "set-url")).toBe(false);
+    expect(r.remotes["hand-dev"]).toBe("sandbox@127.0.0.1:projects/other/repo");
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
+    expect(h.stderr()).toBe("agro hands create: git remote add hand-dev failed: error: remote hand-dev already exists.\n");
+  });
+
   it("refuses to retarget a hand remote that points at an exe.dev VM", async () => {
     const r = fakeDocker({ remotes: { "hand-foo": "foo.exe.xyz:projects/acme/widget" } });
     const h = harness(r.run);
@@ -355,7 +368,7 @@ describe("agro hands with hands.provider docker", () => {
   });
 
   it("execs over SSH by container name without a port inside a container", async () => {
-    const r = fakeDocker({ hands: [ALPHA] });
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
     const h = harness(r.run, {}, ["/.dockerenv"]);
     expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
@@ -364,7 +377,7 @@ describe("agro hands with hands.provider docker", () => {
   });
 
   it("connects a recreated brain container to agro-hands before exec", async () => {
-    const r = fakeDocker({ hands: [ALPHA], brainNetworks: "agro-sbx-local_default" });
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }], brainNetworks: "agro-sbx-local_default" });
     const h = harness(r.run, {}, ["/.dockerenv"]);
     expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
     const connectAt = r.calls.findIndex((c) => c.cmd === "docker" && c.args[0] === "network" && c.args[1] === "connect");
@@ -415,20 +428,15 @@ describe("agro hands with hands.provider docker", () => {
   });
 
   it("forks with --name and --spec and prints the fork", async () => {
-    const r = fakeDocker({ hands: [ALPHA], memCaps: [4 * GIB] });
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited" }], memCaps: [4 * GIB] });
     const h = harness(r.run);
     expect(await runHands(["fork", "alpha", "--name", "copy", "--spec", "n4"], h.io, h.deps)).toBe(0);
     const calls = dockerCalls(r.calls);
-    const pauseAt = calls.findIndex((args) => args[0] === "pause");
     const commitAt = calls.findIndex((args) => args[0] === "commit");
     const copyAt = calls.findIndex((args) => args[0] === "run" && args[1] === "--rm");
-    const unpauseAt = calls.findIndex((args) => args[0] === "unpause");
-    expect(calls[pauseAt]).toEqual(["pause", ID]);
-    expect(calls[commitAt]).toEqual(["commit", "--pause=false", ID, "agro-hand-copy:fork"]);
-    expect(calls[unpauseAt]).toEqual(["unpause", ID]);
-    expect(pauseAt).toBeLessThan(commitAt);
+    expect(calls[commitAt]).toEqual(["commit", ID, "agro-hand-copy:fork"]);
     expect(commitAt).toBeLessThan(copyAt);
-    expect(copyAt).toBeLessThan(unpauseAt);
+    expect(calls.some((args) => args[0] === "pause" || args[0] === "unpause")).toBe(false);
     expect(h.stdout()).toBe("name: copy\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
   });
 
