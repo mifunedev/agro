@@ -120,3 +120,13 @@ None
 - [ ] `pnpm test` exits 0, or each failure also appears in `evidence/baseline.md`.
 
 ## Lessons
+
+- Claim: a session inside the sandbox cannot identify `agro-supervisor`. Evidence: compose sets no `hostname:`, so `hostname -s` prints the container ID; review passes 1, 2, and 3 raised the gap. Outcome: dropped from this PR as blocked; the operator must choose the in-sandbox machine signal.
+- Claim: the rule ignores the `harnessRoot` override in `~/.agro/config.json`. Evidence: `.agro/cli/src/cli.ts:470` and `.agro/cli/src/commands/hands.ts:311`; review passes 1, 2, and 3 raised the gap. Outcome: dropped from this PR as blocked; the operator named the fixed path, and the operator must confirm the path or the override.
+- Claim: the mismatch procedure looped without an exit. Evidence: review pass 1. Outcome: fixed in this PR (`63279df3`).
+- Claim: the round 1 text allowed a tab in `projects/`, against the Duty 1 "The harness root" bullet. Evidence: the first review pass after the operator rule. Outcome: fixed in this PR (`6d898b70`).
+- Claim: the delegate pointer said "On `agro-supervisor`" while the operator rule applies on every machine. Evidence: the worker report and the first review pass after the operator rule. Outcome: fixed in this PR (`6d898b70`).
+- Claim: the rule compared host paths that do not exist inside the sandbox. Evidence: `.devcontainer/docker-compose.yml:13` bind mount; the second review pass after the operator rule. Outcome: fixed in this PR (`f92714f2`).
+- Claim: the third review pass left nits: the changelog scope wording, the sandbox path in the glossary entry, the retry action, a definition of "workspace operation", the item 16 placement, and the bind-mount source condition. Evidence: the third review pass at `4dd649a9`. Outcome: dropped from this PR as blocked; US-002 reached 2 repair rounds.
+- Claim: `prd.md` keeps `Status: DRAFT` while `prd.json` records acceptance. Evidence: `.agro/tasks/AGENTS.md` makes `prd.json` the state record. Outcome: dropped, by convention.
+- Claim: a safety hook blocked a `python3` heredoc edit for the advisor and for the worker. Evidence: the CC Safety Net rule `analysis.unsupported-heredoc`. Outcome: dropped; both used the Edit tool, the remedy the guard allows, and neither used a workaround.
