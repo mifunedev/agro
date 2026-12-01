@@ -120,8 +120,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed documentation file, or reports no finding on a changed line."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor: git grep starts no daemon exit 1; ste-check exit 0 on installation.md, tailscale-mobile.md, connecting.md; lifecycle-commands.md and CHANGELOG.md findings at 393/838/3/1836 are pre-existing, changed lines 605 and 16-19 clean; CHANGELOG ### Changed entry names #1692. Round 1 repair: docs/connecting.md lines 248-251 and 285 contradicted autostart; added to scope and fixed.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -132,7 +132,9 @@
         "docs/lifecycle-commands.md",
         ".agro/skills/t3/references/tailscale-mobile.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "cedeb162",
+      "rounds": 1
     },
     {
       "id": "US-006",
@@ -147,8 +149,8 @@
         "`external`: the operator restarts the container with `agro restart <name>` on the host, and `tmux has-session -t agent-tailscaled` exits 0 in the sandbox after the restart."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor read evidence: daemon down (tailscale status exit 1), worktree-built agro.js tool install tailscale exit 0, tailscale version --daemon exit 0, tmux has-session exit 0, second install pgrep -c 1 same PID; no tailscale up/logout. Advisor re-ran: tmux has-session -t agent-tailscaled exit 0, tailscale version --daemon exit 0. External container-restart criterion pending operator.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -156,7 +158,8 @@
       ],
       "files": [
         ".agro/tasks/tailscale-autostart/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "65180ccd"
     }
   ],
   "pr": 1693
