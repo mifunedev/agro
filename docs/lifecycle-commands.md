@@ -937,6 +937,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   must match `^[a-z0-9][a-z0-9-]{0,39}$`. Without `--name`, the name is
   `hand-<6 hex>`. The verbs look for the container `agro-hand-<hand>` first.
   Thus a hand whose name starts with `agro-hand-` resolves by its name.
+- A verb matches a hand only by its exact name, its exact container name
+  `agro-hand-<name>`, or its full container id. A short id prefix never
+  matches a hand.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
@@ -944,9 +947,12 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Host keys: a fork gets new sshd host keys. A restart of a hand keeps the
   sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
-  named `agro-hand-<name>` exists. For a volume, the refusal names the remedy
-  `agro hands destroy <name>`. If the command cannot verify the owner of the
-  new volume, the command exits 1 and names the same remedy.
+  named `agro-hand-<name>` exists. For a labeled hand volume, the refusal
+  names the remedy `agro hands destroy <name>`. For a volume without hand
+  labels, the refusal says that the volume is not a hand volume and names the
+  remedy `docker volume rm agro-hand-<name>`. If the command cannot verify the
+  owner of the new volume, the command exits 1 and names the remedy
+  `agro hands destroy <name>`.
 - Each call labels its new volume and its new container with the same owner
   value. When `create` or `fork` fails, the command removes only the resources
   with its own owner value. If `docker run` fails after Docker creates the
@@ -956,6 +962,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   the volume of the winning call. `fork` claims the name with the
   owner-labeled volume before `docker commit`. Thus a losing `fork` never
   commits to the fork image of the winning call and never removes that image.
+- `fork` copies the volume in a temporary copy container. The copy container
+  has no hand labels. The copy container gets the same memory, CPU, and
+  process caps as the new hand.
 - Readiness: before `create` and `fork` return, the command waits up to 30
   seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
   removes the new hand and exits 1.
@@ -1014,7 +1023,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   the hand. A plain `git fetch hand-<name>` does not know the port.
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
   `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
-  providers.
+  providers. If the brain remote `hand-<name>` exists, `create --project`
+  keeps the remote and points the remote at the new hand.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
@@ -1035,8 +1045,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   bare name `<name>`.
 - Guards: no verb changes a container without the label `agro.hand=1`. No
   verb changes the brain container. A refused verb exits 1 without a change.
-- The host-name brain guard applies only to a brain in a container. A brain
-  in host mode can give a hand the host name of the brain.
+- The two brain guards apply only to a brain in a container. One guard
+  compares the host name, and the other guard compares the container id. A
+  brain in host mode can give a hand the host name of the brain.
 - The docker provider refuses `--operator`, the `check` verb, and the
   console-only `create` flags except `--spec`: `--disposable`, `--profile`,
   `--docker`, `--t3`, `--code-server`, `--desktop`, `--ssh-key`, `--count`,
