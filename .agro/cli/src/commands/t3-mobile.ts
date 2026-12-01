@@ -112,6 +112,7 @@ interface SetupContext {
   bin: string;
   io: LifecycleIO;
   host: T3MobileHost;
+  binDir: string;
   onPath: (binary: string) => string | undefined;
   step: (argv: readonly string[], what?: string) => number | undefined;
 }
@@ -132,6 +133,7 @@ function setupContext(opts: T3MobileOptions, io: LifecycleIO): SetupContext {
     bin: opts.bin,
     io,
     host,
+    binDir,
     onPath: (binary) => pathDirs.find((dir) => host.exists(join(dir, binary))),
     step: (argv, what = argv.join(" ")) => {
       const r = run(argv[0], argv.slice(1), { stdio: "inherit", env });
@@ -188,12 +190,12 @@ function harnessRoots(host: T3MobileHost): string[] {
 
 function findDaemonScript(host: T3MobileHost): { script?: string; expected: string[] } {
   const expected = harnessRoots(host).map(daemonScriptIn);
-  const candidates = [...ancestors(host.cwd).map(daemonScriptIn), ...expected];
+  const candidates = [...expected, ...ancestors(host.cwd).map(daemonScriptIn)];
   return { script: candidates.find((path) => host.exists(path)), expected };
 }
 
 function ensureDaemon(ctx: SetupContext): number {
-  const { io, host, onPath, step } = ctx;
+  const { io, host, binDir, onPath, step } = ctx;
   const { script, expected } = findDaemonScript(host);
   if (script === undefined) {
     io.stderr(
@@ -211,6 +213,11 @@ function ensureDaemon(ctx: SetupContext): number {
     io.stdout("installing Tailscale on this machine…\n");
     const failed = step([...installArgv], "the tailscale install");
     if (failed !== undefined) return failed;
+  }
+
+  if (onPath("tailscaled") === undefined) {
+    io.stderr(`${ctx.bin} tool setup t3-mobile: tailscaled not found on PATH or at ${join(binDir, "tailscaled")}\n`);
+    return 1;
   }
 
   return step(["bash", script], "scripts/tailscaled.sh") ?? 0;

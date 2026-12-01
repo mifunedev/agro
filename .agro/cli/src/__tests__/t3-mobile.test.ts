@@ -23,6 +23,7 @@ afterAll(() => rmSync(RECORDED_HOME, { recursive: true, force: true }));
 
 interface FakeHostOptions {
   installed?: boolean;
+  daemonDir?: string | null;
   t3?: boolean;
   cwd?: string;
   scriptRoots?: string[];
@@ -34,7 +35,7 @@ function fakeHost(o: FakeHostOptions) {
   const paths = new Set<string>();
   if (o.installed !== false) {
     paths.add(`${PREFIX}/bin/tailscale`);
-    paths.add(`${PREFIX}/bin/tailscaled`);
+    if (o.daemonDir !== null) paths.add(`${o.daemonDir ?? `${PREFIX}/bin`}/tailscaled`);
   }
   if (o.t3) paths.add(`${PREFIX}/bin/t3`);
   for (const root of o.scriptRoots ?? [PROJECT]) paths.add(scriptIn(root));
@@ -175,7 +176,13 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
 
   it("a missing tailscale binary runs the catalog installArgv on this machine before the script", async () => {
     const installArgv = [...(findTool("tailscale")?.installArgv ?? [])];
-    const r = await enable({ installed: false }, () => () => undefined);
+    const r = await enable({ installed: false }, (paths) => (argv) => {
+      if (argv.join("\0") === installArgv.join("\0")) {
+        paths.add(`${PREFIX}/bin/tailscale`);
+        paths.add(`${PREFIX}/bin/tailscaled`);
+      }
+      return undefined;
+    });
     expect(installArgv.length).toBeGreaterThan(0);
     expect(r.code).toBe(0);
     expect(r.calls.slice(0, 2)).toEqual([installArgv, DAEMON_START]);
@@ -194,6 +201,55 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     const r = await enable({}, () => () => undefined);
     expect(r.stdout).not.toContain("installing Tailscale");
     expect(r.calls[0]).toEqual(DAEMON_START);
+  });
+
+  it("no tailscaled anywhere exits 1 with one stderr line naming the prefix path and runs no script or upstream", async () => {
+    const r = await enable({ daemonDir: null }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(`${PREFIX}/bin/tailscaled`);
+    expect(r.stderr.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("an install that leaves no tailscaled exits 1 before the script", async () => {
+    const installArgv = [...(findTool("tailscale")?.installArgv ?? [])];
+    const r = await enable({ installed: false }, (paths) => (argv) => {
+      if (argv.join("\0") === installArgv.join("\0")) paths.add(`${PREFIX}/bin/tailscale`);
+      return undefined;
+    });
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([installArgv]);
+    expect(r.stderr).toContain(`${PREFIX}/bin/tailscaled`);
+  });
+
+  it("a tailscaled elsewhere on PATH satisfies the daemon check", async () => {
+    const r = await enable({ daemonDir: "/usr/bin" }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(DAEMON_START);
+  });
+
+  it("the harness copy wins over a script in the current project", async () => {
+    const r = await enable({ cwd: "/work/other-app", scriptRoots: ["/work/other-app", DEFAULT_HARNESS] }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(DEFAULT_HARNESS)]);
+  });
+
+  it("inside the sandbox the sandbox checkout wins over the recorded harness and the current project", async () => {
+    const r = await enable(
+      { cwd: PROJECT, inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: [PROJECT, "/srv/harness", SANDBOX_HARNESS] },
+      () => () => undefined,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
+  });
+
+  it("the recorded harness wins over the current project outside the sandbox", async () => {
+    const r = await enable(
+      { cwd: PROJECT, agroHome: RECORDED_HOME, scriptRoots: [PROJECT, "/srv/harness"] },
+      () => () => undefined,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
   });
 });
 
