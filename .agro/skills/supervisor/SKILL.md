@@ -105,9 +105,8 @@ root, in bypass permissions mode. Four conditions hold together.
   blocks the advisor on a person who is not watching, and the run stalls with no
   signal to the supervisor.
 - **Tab names.** Prefix every created tab with its purpose. Use an `advisor-*`
-  name for an advisor tab. Use an `agent-*` name for another agent tab. Use a
-  `dev-*` name for a development environment tab. Put the prefix in the tab
-  name or label.
+  name for an advisor tab. Use a `dev-*` name for a development environment
+  tab. Put the prefix in the tab name or label.
 
 Read the supervisor's own pane id and workspace first.
 
