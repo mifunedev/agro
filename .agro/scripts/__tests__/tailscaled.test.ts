@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, symlinkSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -16,9 +16,15 @@ interface Options {
   systemd?: boolean;
   sudoOk?: boolean;
   hasSession?: boolean;
+  newSession?: "ok" | "raced" | "failed";
   existingUnit?: (tailscaled: string, home: string) => string;
   attempts?: number;
 }
+
+const TOOLS = ["bash", "cat", "cp", "id", "install", "mktemp", "rm", "sleep", "touch"];
+const toolPaths = Object.fromEntries(
+  TOOLS.map((tool) => [tool, execFileSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).trim()]),
+);
 
 function stub(path: string, body: string): void {
   writeFileSync(path, `#!/usr/bin/env bash\n${body}\n`);
@@ -36,7 +42,11 @@ function run(opts: Options = {}) {
   const installed = join(temp, "installed.unit");
   const unitPath = join(temp, "unit", "agro-tailscaled.service");
   const systemdDir = join(temp, "run-systemd");
+  const tools = join(temp, "tools");
+  const marker = join(temp, "session-created");
   mkdirSync(bin);
+  mkdirSync(tools);
+  for (const tool of TOOLS) symlinkSync(toolPaths[tool], join(tools, tool));
   mkdirSync(home);
   mkdirSync(join(prefix, "bin"), { recursive: true });
   mkdirSync(join(temp, "unit"));
@@ -51,7 +61,9 @@ n=$(( $(cat "$COUNTER" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUNTER"
   for (const name of ["tmux", "sudo", "systemctl"]) {
     const extra =
       name === "tmux"
-        ? `[ "$1" = has-session ] && exit "$HAS_SESSION_EXIT"; exit 0`
+        ? `if [ "$1" = has-session ]; then [ -e "$SESSION_MARKER" ] && exit 0; exit "$HAS_SESSION_EXIT"; fi
+case "$NEW_SESSION" in raced) touch "$SESSION_MARKER"; exit 1 ;; failed) exit 1 ;; esac
+exit 0`
         : name === "sudo"
           ? `[ "$2" = true ] && exit "$SUDO_TRUE_EXIT"
 [ "$2" = install ] && cp "$5" "$INSTALLED"
@@ -64,10 +76,12 @@ exit 0`
   if (where !== "none") stub(tailscaled, `echo "tailscaled $*" >> "$CALL_LOG"`);
   if (opts.existingUnit) writeFileSync(unitPath, opts.existingUnit(tailscaled, home));
 
-  const result = spawnSync("bash", [SCRIPT], {
+  const result = spawnSync(toolPaths.bash, [SCRIPT], {
     encoding: "utf8",
     env: {
-      PATH: `${bin}:/usr/bin:/bin`,
+      PATH: `${bin}:${tools}`,
+      SESSION_MARKER: marker,
+      NEW_SESSION: opts.newSession ?? "ok",
       HOME: home,
       NPM_USER_PREFIX: prefix,
       CALL_LOG: log,
@@ -186,6 +200,22 @@ describe("tailscaled.sh", () => {
     const { result, calls } = run({ answersAfter: 2, hasSession: true });
     expect(result.status).toBe(0);
     expect(startCalls(calls)).toEqual(["tmux has-session -t =agent-tailscaled"]);
+  });
+
+  it("tolerates a concurrent run that created the session first", () => {
+    const { result, calls } = run({ answersAfter: 2, newSession: "raced" });
+    expect(result.status).toBe(0);
+    expect(startCalls(calls).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([
+      "tmux has-session",
+      "tmux new-session",
+      "tmux has-session",
+    ]);
+  });
+
+  it("exits nonzero when tmux new-session fails and no session exists", () => {
+    const { result, calls } = run({ answersAfter: 2, newSession: "failed" });
+    expect(result.status).not.toBe(0);
+    expect(calls.filter((c) => c === "tailscale version --daemon")).toHaveLength(1);
   });
 
   it("waits for the daemon and exits 0 on the first answer", () => {

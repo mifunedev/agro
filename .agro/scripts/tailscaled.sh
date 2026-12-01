@@ -53,7 +53,8 @@ start_systemd() {
 start_tmux() {
   install -d -m 0700 "$STATE_DIR"
   if ! tmux has-session -t "=$SESSION" 2>/dev/null; then
-    tmux new-session -d -s "$SESSION" "$1" --tun=userspace-networking "--statedir=$STATE_DIR"
+    tmux new-session -d -s "$SESSION" "$1" --tun=userspace-networking "--statedir=$STATE_DIR" ||
+      tmux has-session -t "=$SESSION" 2>/dev/null
   fi
 }
 
