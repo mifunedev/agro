@@ -44,6 +44,10 @@ Status: DRAFT
 - [ ] Review repair: the subsection requires each advisor tab to open at the exact harness folder root, and the `realpath` check compares for equality. Only work after launch, such as a worktree under `.worktrees/`, runs below the root. The subsection does not allow a tab in `projects/`.
 - [ ] Review repair: Duty 1 points to the subsection for the harness folder path on `agro-supervisor`.
 - [ ] Review repair: the delegate pointer is one line and states that the operator rule applies on every machine and the harness folder rule applies only on `agro-supervisor`.
+- [ ] Review repair 2: the subsection names the harness folder path on the VM host and the path inside the sandbox, `/home/sandbox/harness`. The `.devcontainer/docker-compose.yml` bind mount sets the sandbox path.
+- [ ] Review repair 2: the subsection states that `hostname -s` identifies the machine only on the VM host, and not inside the sandbox.
+- [ ] Review repair 2: the violation sentence names only a session, an advisor spawn, or a workspace operation.
+- [ ] Review repair 2: the Duty 1 sentence after the example no longer says to replace `/home/sandbox/harness` inside the sandbox.
 
 ## Summary
 
@@ -101,7 +105,7 @@ N/A. The change edits prose in skill files and stores no state.
 
 ## Out of Scope
 
-- Changes to the sandbox example `--cwd /home/sandbox/harness` in Duty 1.
+- Changes to the code of the Duty 1 sandbox example `--cwd /home/sandbox/harness`. A prose sentence after the example points to the subsection.
 - Changes to `.claude/` mirrors, `envctl`, any `.env` file, or the sandbox environment.
 - A manual review evidence story: the change has no user interface, server, CLI, or API change.
 
@@ -111,7 +115,8 @@ None
 
 ## Acceptance Criteria
 
-- [ ] Every US-001 criterion passes on the task branch.
+- [ ] Every US-001 criterion passes on the task branch. A later US-002 repair criterion supersedes a conflicting US-001 criterion.
+- [ ] Every US-002 criterion passes on the task branch.
 - [ ] `pnpm test` exits 0, or each failure also appears in `evidence/baseline.md`.
 
 ## Lessons
