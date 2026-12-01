@@ -119,11 +119,12 @@
         "The `AGENTS.md` harness folder entry names no machine.",
         "The delegate pointer stays one line and names no machine. The `CHANGELOG.md` #1697 line names no machine, and `### Changed` has exactly one line that links #1697.",
         "The change lands as new commits after `436c784c`.",
-        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0."
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.",
+        "Review repair: the first harness folder sentence qualifies `~/.agro/workspaces/harness` as the host path and points to the sandbox view."
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Round 0: worker commit e881e88b. Advisor verified at e881e88b. 1 executed: grep -rn agro-supervisor|ts\\.net over .agro/skills AGENTS.md CHANGELOG.md -> no line (exit 1). 2 executed: grep -c -E agro-sbx-local|exe.dev|tailscale|hostname -s over the subsection -> 0. 3 executed: subsection scopes the rule to the supervisor role, each spawned advisor, and their workspace operations. 4 executed: fixed path, harnessRoot sentence, sandbox view, exact-root tab, herdr pane get check, retry present. 5 executed: operator paragraph unchanged; grep -c ^- **operator** -> 1. 6 executed: AGENTS.md:107 entry names no machine. 7 executed: delegate item 16 one line, no machine; changelog #1697 line no machine, awk count 1. 8 executed: git merge-base --is-ancestor 436c784c HEAD exit 0. 9 executed: ste-check on supervisor, delegate, AGENTS.md exit 0. pnpm test 127 files, 3820 passed (exit 0).",
+      "notes": "Round 0: worker commit e881e88b. Advisor verified at e881e88b. 1 executed: grep -rn agro-supervisor|ts\\.net over .agro/skills AGENTS.md CHANGELOG.md -> no line (exit 1). 2 executed: grep -c -E agro-sbx-local|exe.dev|tailscale|hostname -s over the subsection -> 0. 3 executed: subsection scopes the rule to the supervisor role, each spawned advisor, and their workspace operations. 4 executed: fixed path, harnessRoot sentence, sandbox view, exact-root tab, herdr pane get check, retry present. 5 executed: operator paragraph unchanged; grep -c ^- **operator** -> 1. 6 executed: AGENTS.md:107 entry names no machine. 7 executed: delegate item 16 one line, no machine; changelog #1697 line no machine, awk count 1. 8 executed: git merge-base --is-ancestor 436c784c HEAD exit 0. 9 executed: ste-check on supervisor, delegate, AGENTS.md exit 0. pnpm test 127 files, 3820 passed (exit 0). Round 1: review at 71efd5b2 found the unqualified ~ path; worker commit abe8813b. Advisor verified at abe8813b: the sentence reads ~/.agro/workspaces/harness on the host, or its sandbox view below; ste-check exit 0; awk length>90 prints nothing; machine grep no line; pnpm test 127 files, 3820 passed (exit 0).",
       "dependsOn": [
         "US-003"
       ],
@@ -133,7 +134,8 @@
         "AGENTS.md",
         "CHANGELOG.md"
       ],
-      "commit": "e881e88b"
+      "commit": "abe8813b",
+      "rounds": 1
     }
   ],
   "pr": 1697
