@@ -165,5 +165,6 @@
       "commit": "5a15e588"
     }
   ],
-  "pr": 1697
+  "pr": 1697,
+  "blocked": "Operator decision needed: the pre-launch check requires cwd and foreground_cwd to equal /home/sandbox/harness; a fresh pane may report an empty foreground_cwd. Compare only cwd, or treat an empty foreground_cwd as unknown? Also: should the CHANGELOG line drop the host path for advisor spawns? Usage limit reached; review pass pending."
 }
