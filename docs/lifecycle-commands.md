@@ -935,7 +935,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   `start Docker or mount the Docker socket into this brain`.
 - `<hand>` is the hand name. `create --name <name>` sets the name. The name
   must match `^[a-z0-9][a-z0-9-]{0,39}$`. Without `--name`, the name is
-  `hand-<6 hex>`.
+  `hand-<6 hex>`. The verbs look for the container `agro-hand-<hand>` first.
+  Thus a hand whose name starts with `agro-hand-` resolves by its name.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
@@ -943,8 +944,15 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Host keys: a fork gets new sshd host keys. A restart of a hand keeps the
   sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
-  named `agro-hand-<name>` exists. When `create` or `fork` fails, the command
+  named `agro-hand-<name>` exists. For a volume, the refusal names the remedy
+  `agro hands destroy <name>`. When `create` or `fork` fails, the command
   removes only the volume that the same call created.
+- Each call labels its new volume with an owner value. When two creates use
+  the same name, the losing call never removes the hand or the volume of the
+  winning call.
+- Readiness: before `create` and `fork` return, the command waits up to 30
+  seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
+  removes the new hand and exits 1.
 - The image is `ghcr.io/mifunedev/mifunetu:<CLI version>`. A dev or prerelease
   CLI build refuses `create` with `docker hands need a released CLI version`.
 - `create` pulls the image only when the image is missing. The pull uses an
@@ -976,20 +984,23 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Admission: `create` and `fork` add the memory caps of all labeled hands,
   running or stopped, to the new cap. If the total is more than 75% of the
   `docker info` MemTotal, the command exits 1 and creates no hand. The command
-  does the check again after `docker run`. If concurrent creates go above the
-  75% limit, the command removes the later hand and exits 1.
-- Network: the brain uses container mode only when the brain runs in a
-  container that this Docker daemon knows. In that case, `docker inspect` of
-  the brain host name succeeds.
-- In container mode, the hand joins the brain networks except the default
-  `bridge` network and internal networks. If no other network remains,
+  does the check again after `docker run`. Each concurrent create does this
+  second check. If concurrent creates go above the 75% limit, one hand or
+  both hands roll back, and each call that rolls back exits 1.
+- Network: the brain uses container mode when `/.dockerenv` exists. In
+  container mode, `docker inspect` of the brain host name must succeed. If
+  Docker does not know the brain container by its host name, the verbs exit 1
+  with the remedy: run the brain container with its default host name. A
+  custom `--hostname` causes this refusal.
+- In container mode, the hand joins the brain networks except `bridge`,
+  `host`, `none`, and internal networks. If no other network remains,
   `create` exits 1 and names the networks. A brain in egress mode has only an
   internal network, so the brain cannot run docker hands. SSH connects to
   `sandbox@agro-hand-<name>` on port 22.
-- In all other cases, the hand publishes sshd on `127.0.0.1` with an ephemeral
-  port. A VM booted from the AGRO image is one example. Each call reads the
-  port with `docker port`.
-- On a host brain, the remote `hand-<name>` stores
+- Without `/.dockerenv`, the brain uses host mode. A VM booted from the AGRO
+  image uses host mode. In host mode, the hand publishes sshd on `127.0.0.1`
+  with an ephemeral port. Each call reads the port with `docker port`.
+- In host mode, the remote `hand-<name>` stores
   `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
   after `pause` and `resume`. Use `agro hands fetch` or `agro hands exec` for
   the hand. A plain `git fetch hand-<name>` does not know the port.
@@ -1010,6 +1021,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   | `resume` | `docker start` |
   | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
 
+- If `destroy` removes the container but not the volume, run
+  `agro hands destroy <name>` again. The second call removes the leftover
+  labeled volume.
 - Guards: no verb changes a container without the label `agro.hand=1`. No
   verb changes the brain container. A refused verb exits 1 without a change.
 - The docker provider refuses `--operator`, the `check` verb, and the

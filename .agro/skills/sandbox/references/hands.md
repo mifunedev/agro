@@ -79,6 +79,7 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, `agro hands` exits 2.
   A docker hand gets only the brain SSH public key.
   The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
+  The brain container needs its default host name. The docker provider refuses a brain container with a custom `--hostname`.
 - A fork copies the hand disk, including credentials.
   Fork only when every credential on the source hand can go to the new hand.
 - Use `/worktrees` for checkout isolation.
