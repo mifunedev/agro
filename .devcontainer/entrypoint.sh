@@ -509,6 +509,9 @@ else
 fi
 
 install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true
+if ! gosu sandbox bash "$CONTROL_DIR/scripts/tailscaled.sh"; then
+  echo "[entrypoint] tailscaled failed to start; continuing boot"
+fi
 
 for hook in /usr/local/bin/*-entrypoint-hook.sh; do
   [ -x "$hook" ] && "$hook"

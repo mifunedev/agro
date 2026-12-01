@@ -364,6 +364,62 @@ describe("client-slack bridge supervisor", () => {
   });
 });
 
+describe("devcontainer entrypoint tailscaled start", () => {
+  const RUN_DIR_LINE = "install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true";
+  const CALL = 'gosu sandbox bash "$CONTROL_DIR/scripts/tailscaled.sh"';
+  const dirs: string[] = [];
+
+  afterEach(() => {
+    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  });
+
+  function block(): string {
+    const text = entrypoint();
+    const start = text.indexOf(RUN_DIR_LINE);
+    const call = text.indexOf(CALL, start);
+    const end = text.indexOf("\nfi\n", call);
+    return text.slice(start, end + "\nfi\n".length);
+  }
+
+  function boot(script: string): { status: number | null; output: string } {
+    const dir = mkdtempSync(join(tmpdir(), "entrypoint-tailscaled-"));
+    dirs.push(dir);
+    const bin = join(dir, "bin");
+    const control = join(dir, "control");
+    mkdirSync(bin);
+    mkdirSync(join(control, "scripts"), { recursive: true });
+    writeFileSync(join(bin, "gosu"), '#!/bin/sh\nshift\nexec "$@"\n');
+    chmodSync(join(bin, "gosu"), 0o755);
+    writeFileSync(join(control, "scripts/tailscaled.sh"), script);
+    const result = spawnSync("bash", ["-c", `set -e\n${block()}echo BOOT_CONTINUED\n`], {
+      encoding: "utf8",
+      env: { PATH: `${bin}:/usr/bin:/bin`, HOME: dir, CONTROL_DIR: control },
+    });
+    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+  }
+
+  it("starts tailscaled.sh as the sandbox user after creating /var/run/tailscale", () => {
+    const text = entrypoint();
+    const runDir = text.indexOf(RUN_DIR_LINE);
+    expect(runDir).toBeGreaterThan(-1);
+    expect(text.indexOf(CALL)).toBeGreaterThan(runDir);
+    expect(text).toContain(`if ! ${CALL}; then`);
+  });
+
+  it("prints one entrypoint line and continues the boot when tailscaled.sh fails", () => {
+    const { status, output } = boot("#!/usr/bin/env bash\nexit 1\n");
+    expect(status).toBe(0);
+    expect(output.split("\n").filter((line) => line.startsWith("[entrypoint]"))).toHaveLength(1);
+    expect(output).toContain("BOOT_CONTINUED");
+  });
+
+  it("prints only the script's skip line when tailscaled is not installed", () => {
+    const { status, output } = boot(readFileSync(join(ROOT, ".agro/scripts/tailscaled.sh"), "utf8"));
+    expect(status).toBe(0);
+    expect(output).toBe("tailscaled: not installed; skipping daemon start\nBOOT_CONTINUED\n");
+  });
+});
+
 describe("devcontainer bootstrap supervision", () => {
   const BOOTSTRAP_UNIT = join(ROOT, ".devcontainer/agro-bootstrap.service");
 
