@@ -163,8 +163,29 @@
         "AGENTS.md"
       ],
       "commit": "5a15e588"
+    },
+    {
+      "id": "US-006",
+      "title": "Treat an empty foreground_cwd as unknown",
+      "description": "As the operator, I want the pre-launch check to accept an empty `foreground_cwd` so that a fresh pane does not block an advisor launch.",
+      "acceptanceCriteria": [
+        "The subsection requires `cwd` to equal `/home/sandbox/harness`.",
+        "The subsection requires a non-empty `foreground_cwd` to equal `/home/sandbox/harness`, and states that an empty `foreground_cwd` is unknown, not a mismatch.",
+        "The `CHANGELOG.md` #1697 line names no host path for advisor spawns, and `### Changed` has exactly one line that links #1697.",
+        "The change lands as new commits after `3065621b`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "CHANGELOG.md"
+      ]
     }
   ],
-  "pr": 1697,
-  "blocked": "Operator decision needed: the pre-launch check requires cwd and foreground_cwd to equal /home/sandbox/harness; a fresh pane may report an empty foreground_cwd. Compare only cwd, or treat an empty foreground_cwd as unknown? Also: should the CHANGELOG line drop the host path for advisor spawns? Usage limit reached; review pass pending."
+  "pr": 1697
 }

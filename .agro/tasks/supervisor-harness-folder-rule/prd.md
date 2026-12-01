@@ -98,6 +98,18 @@ Status: DRAFT
 - [ ] The change lands as new commits after `f02f853d`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.
 
+### US-006: Treat an empty foreground_cwd as unknown
+
+**Description:** As the operator, I want the pre-launch check to accept an empty `foreground_cwd` so that a fresh pane does not block an advisor launch.
+
+**Acceptance Criteria:**
+
+- [ ] The subsection requires `cwd` to equal `/home/sandbox/harness`.
+- [ ] The subsection requires a non-empty `foreground_cwd` to equal `/home/sandbox/harness`, and states that an empty `foreground_cwd` is unknown, not a mismatch.
+- [ ] The `CHANGELOG.md` #1697 line names no host path for advisor spawns, and `### Changed` has exactly one line that links #1697.
+- [ ] The change lands as new commits after `3065621b`.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
+
 ## Summary
 
 The operator decided to add a standing harness folder rule. The first direction scoped the rule to one named machine. A later operator direction replaced that scope with the supervisor role, because a machine name differs on each user's machine (US-004). Every supervisor session, advisor spawn, and workspace operation must start from the harness folder `~/.agro/workspaces/harness`. A start from another folder is a violation.
