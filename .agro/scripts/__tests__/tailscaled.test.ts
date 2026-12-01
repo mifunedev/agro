@@ -46,6 +46,7 @@ function run(opts: Options = {}) {
   const systemdDir = join(temp, "run-systemd");
   const tools = join(temp, "tools");
   const marker = join(temp, "session-created");
+  const argvFile = join(temp, "new-session.argv");
   mkdirSync(bin);
   mkdirSync(tools);
   for (const tool of TOOLS) symlinkSync(toolPaths[tool], join(tools, tool));
@@ -65,6 +66,7 @@ n=$(( $(cat "$COUNTER" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUNTER"
     const extra =
       name === "tmux"
         ? `if [ "$1" = has-session ]; then [ -e "$SESSION_MARKER" ] && exit 0; exit "$HAS_SESSION_EXIT"; fi
+printf '%s\\0' "$@" > "$NEW_SESSION_ARGV"
 case "$NEW_SESSION" in raced) touch "$SESSION_MARKER"; exit 1 ;; failed) exit 1 ;; esac
 exit 0`
         : name === "sudo"
@@ -87,6 +89,7 @@ exit 0`
       ...(opts.hang ? { TAILSCALE_HANG: "1", TAILSCALED_LIVENESS_TIMEOUT: "1" } : {}),
       PATH: `${bin}:${tools}`,
       SESSION_MARKER: marker,
+      NEW_SESSION_ARGV: argvFile,
       NEW_SESSION: opts.newSession ?? "ok",
       HOME: home,
       NPM_USER_PREFIX: prefix,
@@ -102,7 +105,8 @@ exit 0`
     },
   });
   const calls = existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : [];
-  return { result, calls, home, tailscaled, unitPath, installed: existsSync(installed) ? readFileSync(installed, "utf8") : undefined };
+  const newSessionArgv = existsSync(argvFile) ? readFileSync(argvFile, "utf8").split("\0").slice(0, -1) : [];
+  return { result, calls, newSessionArgv, temp, home, tailscaled, unitPath, installed: existsSync(installed) ? readFileSync(installed, "utf8") : undefined };
 }
 
 const user = execFileSync("id", ["-un"], { encoding: "utf8" }).trim();
@@ -184,13 +188,46 @@ describe("tailscaled.sh", () => {
   });
 
   it("starts the tmux session when systemd is absent", () => {
-    const { result, calls, tailscaled, home } = run({ answersAfter: 2, tailscaledIn: "prefix" });
+    const { result, calls, newSessionArgv, tailscaled, home } = run({ answersAfter: 2, tailscaledIn: "prefix" });
     expect(result.status).toBe(0);
-    expect(startCalls(calls)).toEqual([
-      "tmux has-session -t =agent-tailscaled",
-      `tmux new-session -d -s agent-tailscaled ${tailscaled} --tun=userspace-networking --statedir=${home}/.tailscale`,
+    expect(startCalls(calls).map((c) => c.split(" ").slice(0, 2).join(" "))).toEqual([
+      "tmux has-session",
+      "tmux new-session",
+    ]);
+    expect(calls[1]).toBe("tmux has-session -t =agent-tailscaled");
+    expect(newSessionArgv.slice(0, 6)).toEqual(["new-session", "-d", "-s", "agent-tailscaled", "bash", "-c"]);
+    expect(newSessionArgv.slice(7)).toEqual([
+      "tailscaled",
+      "2",
+      tailscaled,
+      "--tun=userspace-networking",
+      `--statedir=${home}/.tailscale`,
     ]);
     expect(statSync(join(home, ".tailscale")).mode & 0o777).toBe(0o700);
+  });
+
+  it("runs tailscaled in a restart loop inside the tmux session", () => {
+    const { newSessionArgv, temp } = run({ answersAfter: 2 });
+    const runs = join(temp, "runs");
+    const daemon = join(temp, "exiting-tailscaled");
+    stub(
+      daemon,
+      `n=$(( $(cat "${runs}" 2>/dev/null || echo 0) + 1 )); echo "$n" > "${runs}"
+echo "daemon run $n: $*"
+[ "$n" -ge 2 ] && kill "$PPID"
+exit 3`,
+    );
+    const [, , , , , flag, loop, name, , , ...args] = newSessionArgv;
+    const loopRun = spawnSync(toolPaths.bash, [flag, loop, name, "0", daemon, ...args], {
+      encoding: "utf8",
+      timeout: 5_000,
+      env: { PATH: Object.values(toolPaths).map((p) => p.replace(/\/[^/]+$/, "")).join(":") },
+    });
+    expect(loopRun.error).toBeUndefined();
+    expect(readFileSync(runs, "utf8").trim()).toBe("2");
+    expect(loopRun.stdout).toContain("daemon run 1: --tun=userspace-networking");
+    expect(loopRun.stdout).toContain("tailscaled exited 3; restarting in 0s");
+    expect(loopRun.stdout).toContain("daemon run 2:");
   });
 
   it("falls back to tmux when systemd exists but sudo needs a password", () => {

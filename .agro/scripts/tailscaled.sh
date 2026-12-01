@@ -7,6 +7,8 @@ SESSION="agent-tailscaled"
 SYSTEMD_RUN_DIR="${SYSTEMD_RUN_DIR:-/run/systemd/system}"
 WAIT_ATTEMPTS="${TAILSCALED_WAIT_ATTEMPTS:-40}"
 LIVENESS_TIMEOUT="${TAILSCALED_LIVENESS_TIMEOUT:-5}"
+RESTART_DELAY="${TAILSCALED_RESTART_DELAY:-2}"
+RESTART_LOOP='delay=$1; shift; while :; do "$@"; echo "tailscaled exited $?; restarting in ${delay}s"; sleep "$delay"; done'
 STATE_DIR="$HOME/.tailscale"
 export PATH="${NPM_USER_PREFIX:-$HOME/.local}/bin:$PATH"
 
@@ -54,7 +56,8 @@ start_systemd() {
 start_tmux() {
   install -d -m 0700 "$STATE_DIR"
   if ! tmux has-session -t "=$SESSION" 2>/dev/null; then
-    tmux new-session -d -s "$SESSION" "$1" --tun=userspace-networking "--statedir=$STATE_DIR" ||
+    tmux new-session -d -s "$SESSION" bash -c "$RESTART_LOOP" tailscaled "$RESTART_DELAY" \
+      "$1" --tun=userspace-networking "--statedir=$STATE_DIR" ||
       tmux has-session -t "=$SESSION" 2>/dev/null
   fi
 }

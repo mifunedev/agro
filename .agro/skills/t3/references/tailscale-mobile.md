@@ -17,7 +17,7 @@ The tmux sessions follow the sandbox tmux convention (see
 | Session | Process | Started by |
 | --- | --- | --- |
 | `agent-t3code` | `npx --yes t3@latest serve` | `/t3 start` |
-| `agent-tailscaled` | `tailscaled` in userspace-networking mode, when systemd is not available | the container entrypoint at each boot, `agro tool install tailscale`, and `agro tool setup t3-mobile enable` |
+| `agent-tailscaled` | `tailscaled` in userspace-networking mode, when systemd is not available. After `tailscaled` exits, the session prints the exit status, waits 2 seconds, and starts `tailscaled` again. | the container entrypoint at each boot, `agro tool install tailscale`, and `agro tool setup t3-mobile enable` |
 
 The container entrypoint does not start `agent-t3code`. Nothing runs
 `tailscale up` for you. A person joins the tailnet explicitly.

@@ -91,3 +91,64 @@ Daemon: 1.102.3-t9329c3677-ga522f65e9
 ```
 
 The run started no second daemon. The PID stayed 392814.
+
+## US-007: restart loop on the tmux path
+
+The worker ran this check in the sandbox on branch `feat/1692-us-007`, with the US-007 `tailscaled.sh`. The operator approved stopping the earlier `agent-tailscaled` session (PID 392814). No command ran `tailscale up`, `login`, `logout`, or `serve`.
+
+Cycle 1: replace the old session and kill the daemon once.
+
+```
+$ pgrep -a tailscaled
+392814 /home/sandbox/.local/bin/tailscaled --tun=userspace-networking --statedir=/home/sandbox/.tailscale
+[exit 0]
+$ tmux kill-session -t agent-tailscaled
+[exit 0]
+$ pgrep -a tailscaled
+[exit 1]
+$ bash .agro/scripts/tailscaled.sh
+[exit 0]
+$ pgrep -a tailscaled
+749308 /home/sandbox/.local/bin/tailscaled --tun=userspace-networking --statedir=/home/sandbox/.tailscale
+[exit 0]
+$ pkill -x tailscaled
+[exit 0]
+$ pgrep -a tailscaled
+749371 /home/sandbox/.local/bin/tailscaled --tun=userspace-networking --statedir=/home/sandbox/.tailscale
+[exit 0]
+$ timeout 5 tailscale version --daemon | tail -1
+Daemon: 1.102.3-t9329c3677-ga522f65e9
+[exit 0]
+```
+
+The poll loop in cycle 1 waited at most 10 s for the new PID. The elapsed time was not measured, because `bc` is not installed.
+
+Cycle 2: kill the daemon again, measure the restart, and capture the pane inside the 2 s delay.
+
+```
+$ pgrep -a tailscaled
+749371 /home/sandbox/.local/bin/tailscaled --tun=userspace-networking --statedir=/home/sandbox/.tailscale
+[exit 0]
+$ pkill -x tailscaled
+[exit 0]
+$ tmux capture-pane -pt agent-tailscaled | tail -3
+flushing log.
+logger closing down
+tailscaled exited 0; restarting in 2s
+[exit 0]
+$ pgrep -a tailscaled
+749578 /home/sandbox/.local/bin/tailscaled --tun=userspace-networking --statedir=/home/sandbox/.tailscale
+[exit 0]
+new PID 749578 replaced 749371 2020 ms after pkill
+$ timeout 5 tailscale version --daemon | tail -1
+Daemon: 1.102.3-t9329c3677-ga522f65e9
+[exit 0]
+$ tmux capture-pane -pt agent-tailscaled -S - | grep restarting
+tailscaled exited 0; restarting in 2s
+tailscaled exited 0; restarting in 2s
+[exit 0]
+$ tmux has-session -t agent-tailscaled
+[exit 0]
+```
+
+The `agent-tailscaled` session stays running for the operator with PID 749578.
