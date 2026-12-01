@@ -835,7 +835,7 @@ describe("agro tool install tailscale — starts the daemon", () => {
     expect(calls.filter(sandboxStart)).toHaveLength(1);
   });
 
-  it("runs the start script on the host after a host install", async () => {
+  it("installs only the binaries on the host and starts no daemon", async () => {
     const repo = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
@@ -843,10 +843,20 @@ describe("agro tool install tailscale — starts the daemon", () => {
     const { calls, run } = hostRunner(absentOnHost("tailscale"));
     const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX, yes: true };
     expect(await runToolInstall("tailscale", opts, makeIo().io)).toBe(0);
-    const install = calls.findIndex((c) => installerCalls([c]).length === 1);
-    const start = calls.findIndex((c) => isStart(c) && c.cmd === "bash" && c.args.includes(defaultRoot(home)));
-    expect(install).toBeGreaterThanOrEqual(0);
-    expect(start).toBeGreaterThan(install);
+    expect(installerCalls(calls)).toHaveLength(1);
+    expect(calls.some((c) => c.args.some((a) => a.includes("tailscaled.sh")))).toBe(false);
+  });
+
+  it("skips the start with a notice when the control directory has no start script", async () => {
+    const root = makeRepo();
+    const isProbe = (cmd: string, args: string[]): boolean =>
+      isExecOf(cmd, args, "/home/sandbox/harness/.agro/scripts/tailscaled.sh") && args.includes("test");
+    const { calls, run } = liveHost((cmd, args) => (isProbe(cmd, args) ? { status: 1, stdout: "", stderr: "" } : undefined));
+    const { io, out, err } = makeIo();
+    expect(await runToolInstall("tailscale", { bin: "agro", cwd: root, run }, io)).toBe(0);
+    expect(calls.some((c) => isProbe(c.cmd, c.args) && c.args[c.args.indexOf("-u") + 1] === "sandbox")).toBe(true);
+    expect(calls.some(isStart)).toBe(false);
+    expect(out.join("") + err.join("")).toContain("scripts/tailscaled.sh not found");
   });
 
   it("exits with the start script's code and names it when the script fails", async () => {

@@ -201,9 +201,10 @@ The Docker CLI reaches the host daemon only when `access.dockerSocket` is `true`
 That setting applies the `.devcontainer/docker-compose.docker-sock.yml` overlay.
 See [Security considerations](security-considerations.md).
 
-`agro tool install tailscale` installs the binaries and starts `tailscaled`
-through `.agro/scripts/tailscaled.sh`. Each container boot starts `tailscaled`
-again. Nothing runs `tailscale up` for you. Run `tailscale up` to join a tailnet.
+When `agro tool install tailscale` installs into the sandbox, it installs the
+binaries and starts `tailscaled` through `.agro/scripts/tailscaled.sh`. Each
+container boot starts `tailscaled` again. A host install (`--host`) installs the
+binaries only and does not start `tailscaled`. Nothing runs `tailscale up` for you. Run `tailscale up` to join a tailnet.
 See [Connecting → Mobile access over Tailscale](connecting.md#mobile-access-over-tailscale).
 
 `agro tool install ffmpeg` installs `ffmpeg` and `ffprobe`. If `ffmpeg` has no
