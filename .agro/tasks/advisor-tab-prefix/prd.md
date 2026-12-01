@@ -51,7 +51,7 @@ Status: DRAFT
 
 The supervisor skill tells the supervisor how to start an advisor in a new Herdr tab. Duty 1 "Tab names" in `.agro/skills/supervisor/SKILL.md` requires an `agent-*` prefix for every agent tab. The Duty 1 example uses `--label agent-advisor-1`. The supervisor brief asks for an `advisor-*` prefix on advisor tabs.
 
-Decision (US-002 supersedes the US-001 decision): the supervisor skill drops the `agent-*` tab rule. The supervisor creates a tab only to start an advisor. A worker runs as a native subagent of its advisor and gets no tab. No skill, doc, or script under `.agro/` or `docs/` creates an `agent-*` Herdr tab. The `agent-*` names in the `t3` skill and in `docs/connecting.md` are headless tmux sessions, which follow a different rule. The `dev-*` prefix stays.
+Decision (US-002 supersedes the US-001 decision): the supervisor skill drops the `agent-*` tab rule. The supervisor creates an agent tab only to start an advisor. The operator brief keeps the `dev-*` rule for development environment tabs. A worker runs as a native subagent of its advisor and gets no tab. No skill, doc, or script under `.agro/` or `docs/` creates an `agent-*` Herdr tab. The `agent-*` names in the `t3` skill and in `docs/connecting.md` are headless tmux sessions, which follow a different rule. The `dev-*` prefix stays.
 
 A bounded worker made the first edit in commit `30d7f116` before the operator amendment required this plan. Review pass 1 reopened US-001. A second bounded worker repaired the story in commit `2e01843f`. The advisor accepted US-001 at commit `2e01843f`.
 
@@ -75,7 +75,7 @@ A bounded worker made the first edit in commit `30d7f116` before the operator am
 
 ## Storage
 
-N/A. The change edits prose only and stores no state.
+N/A. US-001 and US-002 edit prose. US-003 changes the dependency graph in `package.json` and `pnpm-lock.yaml`. No story stores application state.
 
 ## Architectural Decisions
 
@@ -85,7 +85,8 @@ N/A. The change edits prose only and stores no state.
 
 | Test File | Case(s) | Validates |
 |---|---|---|
-| N/A | N/A | No test covers the supervisor skill text. The US-001 criteria use `git grep` and `ste-check.sh` as checks |
+| N/A | N/A | No test covers the supervisor skill text. The US-001 and US-002 criteria use `git grep` and `ste-check.sh` as checks |
+| Existing suite | `pnpm install --frozen-lockfile`, `pnpm run security:audit`, `pnpm typecheck`, `pnpm run build:harness`, `pnpm test` | US-003: the lockfile installs, the audit passes, and the test toolchain still works without `terser` |
 
 ## Design Principles
 

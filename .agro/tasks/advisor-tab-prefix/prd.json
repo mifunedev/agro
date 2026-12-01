@@ -44,7 +44,7 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Worker commit 776c7e6e; advisor verified on the task branch. 1 executed: sed -n 107,110p shows advisor-* and dev-* only (exit 0). 2 executed: grep -c agent-\\* SKILL.md -> 0. 3 executed: grep -c --label advisor-1 -> 1; grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: CHANGELOG.md:19 one imperative sentence with #1696 link, 210 chars. 5 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 5 reworded to cover the US-003 Security lines; rechecked at b26a5458: git diff -U0 adds 1 Changed bullet + 4 Security lines, removes 0 (exit 0).",
       "dependsOn": [
         "US-001"
@@ -53,7 +53,8 @@
         ".agro/skills/supervisor/SKILL.md",
         "CHANGELOG.md"
       ],
-      "commit": "776c7e6e"
+      "commit": "776c7e6e",
+      "rounds": 1
     },
     {
       "id": "US-003",
