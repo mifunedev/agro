@@ -69,7 +69,7 @@ Status: DRAFT
 
 ### US-004: Scope the harness folder rule by role, without a machine name
 
-**Description:** As the operator, I want the harness folder rule scoped to the supervisor role so that no machine name in the repository differs from the name on a user's machine.
+**Description:** As the operator, I want the harness folder rule scoped to the supervisor role. A machine name differs on each user's machine, so the repository names no machine.
 
 **Acceptance Criteria:**
 

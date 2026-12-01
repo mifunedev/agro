@@ -109,7 +109,7 @@
     {
       "id": "US-004",
       "title": "Scope the harness folder rule by role, without a machine name",
-      "description": "As the operator, I want the harness folder rule scoped to the supervisor role so that no machine name in the repository differs from the name on a user's machine.",
+      "description": "As the operator, I want the harness folder rule scoped to the supervisor role. A machine name differs on each user's machine, so the repository names no machine.",
       "acceptanceCriteria": [
         "`grep -rn \"agro-supervisor\\|tail64cf51\" .agro/skills AGENTS.md CHANGELOG.md` prints no line.",
         "The subsection contains no `agro-sbx-local`, no `exe.dev`, no `tailscale`, and no `hostname -s`.",
