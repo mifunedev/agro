@@ -69,10 +69,10 @@ in the loop "operator", never a personal name.
 
 **Harness folder rule.** The harness folder rule applies to the supervisor
 role. Every supervisor session, each advisor that the supervisor spawns, and
-their workspace operations start from the harness folder:
-`~/.agro/workspaces/harness` on the host, or its sandbox view below. A session,
-an advisor spawn, or a workspace operation with any other start folder is a
-violation. Each advisor tab opens at the exact harness folder root. After
+their workspace operations start in the sandbox at `/home/sandbox/harness`, the
+sandbox view of the harness folder `~/.agro/workspaces/harness` on the host. A
+session, an advisor spawn, or a workspace operation with any other start folder
+is a violation. Each advisor tab opens at the exact harness folder root. After
 launch, a session that started at the root can run work below the root, for
 example in a worktree under `.worktrees/`.
 
