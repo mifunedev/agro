@@ -628,13 +628,16 @@ function pointRemote(
   path: string,
   remote: string,
   url: string,
+  retarget: boolean,
 ): { action: "add" | "set-url"; result: RunResult; previous?: string } {
   const git = (args: string[]) => deps.run("git", ["-C", path, "remote", ...args], { stdio: "capture" });
   const added = git(["add", remote, url]);
-  if (added.status === 0) return { action: "add", result: added };
+  if (added.status === 0 || !retarget) return { action: "add", result: added };
   const current = git(["get-url", remote]);
   if (current.status !== 0) return { action: "add", result: added };
-  return { action: "set-url", result: git(["set-url", remote, url]), previous: current.stdout?.trim() ?? "" };
+  const previous = current.stdout?.trim() ?? "";
+  if (previous === url) return { action: "set-url", result: current };
+  return { action: "set-url", result: git(["set-url", remote, url]), previous };
 }
 
 function pushProject(
@@ -647,6 +650,7 @@ function pushProject(
   remote: string,
   slug: ProjectSlug,
   local: { path: string; branch: string },
+  retarget: boolean,
 ): number {
   const folder = handProjectPath(slug);
   const prepared = runSsh(
@@ -661,7 +665,7 @@ function pushProject(
     return prepared;
   }
   const url = `${sshDest}:${folder}`;
-  const added = pointRemote(deps, local.path, remote, url);
+  const added = pointRemote(deps, local.path, remote, url, retarget);
   if (added.result.status !== 0) {
     io.stderr(
       `${prefix}: git remote ${added.action} ${remote} failed: ${added.result.stderr?.trim() || messageOf(added.result.error)}\n`,
@@ -743,7 +747,7 @@ async function runCreate(
     return 0;
   }
   printRunning(io, running, providerId);
-  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local);
+  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
   const desktopState = await waitForDesktop();
   if (desktopState !== undefined) printDesktop(io, running, desktopState);
   return placed;
@@ -865,6 +869,7 @@ function placeProject(
   hand: Hand,
   slug: ProjectSlug | undefined,
   local: { path: string; branch: string } | undefined,
+  retarget: boolean,
 ): number {
   if (slug === undefined) return 0;
   const { sshDest, remoteName } = hand;
@@ -873,7 +878,7 @@ function placeProject(
     return 1;
   }
   io.stdout(`project: ~/${handProjectPath(slug)}\n`);
-  if (local !== undefined) return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local);
+  if (local !== undefined) return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local, retarget);
   const cloned = runSsh(
     deps,
     provider,

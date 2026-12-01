@@ -81,12 +81,14 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "container" && second === "inspect") {
       const target = args[args.length - 1];
-      const found = hands.find((hand) => hand.name === target);
-      if (args[3] === INSPECT_FORMAT) return found === undefined ? noSuch(target) : inspectLine(found);
-      return found === undefined ? noSuch(target) : ok(`${found.id}\n`);
+      if (args[3] === NETWORKS_FORMAT) return target === BRAIN_HOST ? ok("agro-sbx-local_default \n") : noSuch(target);
+      const index = hands.findIndex((hand) => hand.name === target || hand.id === target);
+      const found = hands[index];
+      if (found === undefined) return noSuch(target);
+      if (args[3] === INSPECT_FORMAT) return inspectLine(found);
+      if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
+      return ok(`${found.id}\n`);
     }
-    if (first === "inspect" && args[2] === NETWORKS_FORMAT) return ok("agro-sbx-local_default \n");
-    if (first === "inspect") return ok((options.memCaps ?? []).join("\n") + "\n");
     if (first === "run" && second === "-d") return ok(`${ID2}\n`);
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
@@ -258,6 +260,46 @@ describe("agro hands with hands.provider docker", () => {
     );
   });
 
+  it("keeps an existing docker hand remote with the same URL without set-url or a notice", async () => {
+    const r = fakeDocker({ remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
+    expect(remoteCalls).toEqual([
+      ["add", "hand-w", "sandbox@127.0.0.1:projects/acme/widget"],
+      ["get-url", "hand-w"],
+    ]);
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("fails a console create --project when the hand remote already exists", async () => {
+    const r = fakeDocker({ remotes: { "hand-7": "sandbox@old.example:projects/acme/widget" } });
+    const replies = [
+      { status: 202, body: { id: "3f1c2d4e-0000-4000-8000-000000000007", status: "queued" } },
+      {
+        status: 200,
+        body: { id: "3f1c2d4e-0000-4000-8000-000000000007", status: "running", orgIndex: 7, alias: "calm-lynx", sshHost: "hand-7.example" },
+      },
+    ];
+    const h = harness(r.run, {
+      env: { AGRO_CONSOLE_TOKEN: "brn_docker_test_token", AGRO_CONSOLE_URL: "https://c.example" },
+      fetch: (async () => {
+        const reply = replies.length > 1 ? replies.shift()! : replies[0];
+        return new Response(JSON.stringify(reply.body), { status: reply.status });
+      }) as typeof fetch,
+      sleep: async () => {},
+      now: () => 0,
+      timeoutMs: 60_000,
+    });
+    expect(await runHands(["create", "--provider", "console", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
+    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
+    expect(remoteCalls).toEqual([["add", "hand-7", "sandbox@hand-7.example:projects/acme/widget"]]);
+    expect(r.remotes["hand-7"]).toBe("sandbox@old.example:projects/acme/widget");
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
+    expect(h.stderr()).toContain("agro hands create: git remote add hand-7 failed: error: remote hand-7 already exists.\n");
+  });
+
   it.each([
     ["--count", "2"],
     ["--json"],
@@ -330,8 +372,8 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stdout()).toBe("paused alpha\nresumed alpha\n");
     const writes = dockerCalls(r.calls).filter((args) => ["stop", "start"].includes(args[0]));
     expect(writes).toEqual([
-      ["stop", "agro-hand-alpha"],
-      ["start", "agro-hand-alpha"],
+      ["stop", ID],
+      ["start", ID],
     ]);
   });
 
@@ -350,7 +392,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stdout()).toBe("destroyed alpha\n");
     const writes = dockerCalls(r.calls).filter((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"));
     expect(writes).toEqual([
-      ["rm", "-f", "agro-hand-alpha"],
+      ["rm", "-f", ID],
       ["volume", "rm", "agro-hand-alpha"],
     ]);
   });
