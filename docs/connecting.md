@@ -245,10 +245,10 @@ To show the tailnet state and the Serve mapping, run
 | tmux session `agent-t3code` | `npx --yes t3@latest serve` | `/t3 status`; `/t3 logs` |
 
 Each runtime survives a disconnect. `/t3 status` and `/t3 logs` read the T3
-session without an attach. The systemd unit starts again at boot. On the tmux
-runtime, the daemon is not running after a container recreate. After a container
-recreate, repeat steps 1 and 2. `tailscale up` asks for a login again only after
-a logout.
+session without an attach. The container entrypoint runs
+`.agro/scripts/tailscaled.sh` at each boot. When `tailscaled` does not answer,
+the script starts `tailscaled` again. After a container recreate, repeat step 1.
+`tailscale up` asks for a login again only after a logout.
 
 ### Revoke access
 
@@ -282,7 +282,7 @@ mapping.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `tailscale status` cannot reach the daemon | `tailscaled` not running | run `agro tool setup t3-mobile enable` again; on systemd, run `systemctl status agro-tailscaled.service` and `journalctl -u agro-tailscaled.service`; on tmux, run `tmux capture-pane -pt agent-tailscaled` |
-| `enable` reports `tailscaled not found` | no `tailscaled` binary on `PATH` | install Tailscale, or put `tailscaled` on `PATH`; then run `enable` again |
+| `enable` prints `tailscaled: not installed; skipping daemon start`, then `tailscale up` fails | no `tailscaled` binary on `PATH` | install Tailscale, or put `tailscaled` on `PATH`; then run `enable` again |
 | Backend state is not `Running` | node never joined, or logged out | run `agro tool setup t3-mobile enable`, then complete the browser login |
 | No `ts.net` URL in the pair output | Serve not configured | run `agro tool setup t3-mobile status`; then run `agro tool setup t3-mobile enable` |
 | Serve answers after T3 Code stops | the Serve mapping persists | `agro tool setup t3-mobile disable` |
