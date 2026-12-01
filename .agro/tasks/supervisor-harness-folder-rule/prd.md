@@ -81,6 +81,7 @@ Status: DRAFT
 - [ ] The `AGENTS.md` harness folder entry names no machine.
 - [ ] The delegate pointer stays one line and names no machine. The `CHANGELOG.md` #1697 line names no machine, and `### Changed` has exactly one line that links #1697.
 - [ ] The change lands as new commits after `436c784c`.
+- [ ] Review repair: the first harness folder sentence qualifies `~/.agro/workspaces/harness` as the host path and points to the sandbox view.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.
 
 ### US-005: Start advisors only in the sandbox
@@ -108,6 +109,8 @@ Status: DRAFT
 - [ ] The subsection requires a non-empty `foreground_cwd` to equal `/home/sandbox/harness`, and states that an empty `foreground_cwd` is unknown, not a mismatch.
 - [ ] The `CHANGELOG.md` #1697 line names no host path for advisor spawns, and `### Changed` has exactly one line that links #1697.
 - [ ] The change lands as new commits after `3065621b`.
+- [ ] Review repair: the `AGENTS.md` harness folder entry states that `/home/sandbox/harness` is the harness folder only in a sandbox started from the harness folder.
+- [ ] Review repair: the first harness folder sentence requires supervisor sessions and advisor spawns to start in the sandbox at `/home/sandbox/harness`, with no host start.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
 
 ## Summary
@@ -205,4 +208,7 @@ None
 - Claim: the review at `7e8b2a58` raised new points. The host branch of the path paragraph lets an advisor start on the host, against `AGENTS.md` non-negotiable 1. The glossary entry and delegate item 16 read as rules for every agent, not only the supervisor role. Evidence: the review pass at `7e8b2a58`. Outcome: fixed in this PR (`5a15e588`) by operator decisions 1 to 3. Advisors start only in the sandbox, the glossary entry and item 16 apply to the supervisor and the advisors it spawns, and the in-sandbox check is best-effort.
 - Claim: the private tailnet ID stays in the PR branch history. Evidence: the ID came in through a supervisor brief, and commits before `71efd5b2` hold it in `refs/pull/1697/head`. Outcome: dropped by operator decision 4; the operator accepts the exposure with no history rewrite. If the operator treats the name as sensitive, the remedy is a tailnet rename.
 - Claim: exe.dev test fixtures on `development` still use the machine name. Evidence: `.agro/cli/src/commands/__tests__/hands-exedev.test.ts` and `.agro/cli/src/commands/__tests__/fixtures/exedev-ls.json`. Outcome: dropped by operator decision; the fixtures stay unchanged.
+- Claim: the pre-launch check failed on a fresh pane with an empty `foreground_cwd`, and the CHANGELOG line named the host path for advisor spawns. Evidence: the review at `7e8b2a58`, and operator decisions. Outcome: fixed in this PR (`9b8b3b46`).
+- Claim: the glossary gave the sandbox view with no condition, and the first rule sentence allowed a host start. Evidence: the review at `f865a33d`. Outcome: fixed in this PR (`fb7dc47b`).
+- Claim: the final review at `2a8d869f` has no new finding to repair. Evidence: the review repeats `harnessRoot` (operator decision 2), the retry, "workspace operation", the item 16 placement, machine names in the task files, and the `prd.md` status; an empty `cwd` already fails the equality check. Outcome: dropped; each one is an operator decision or an earlier drop.
 - Claim: the review at `6f7ee3e7` repeats the `harnessRoot` decision, the retry, the glossary sandbox path, and the item 16 placement. Evidence: the review pass. Outcome: dropped; each one is an operator decision or an earlier drop.
