@@ -30,6 +30,7 @@ import {
 import type { ExecutionTarget } from "../lib/execution/target.js";
 import { sourceDocsUrl } from "../lib/docs.js";
 import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../lib/harnesses/catalog.js";
+import { NAMES } from "../lib/layout.js";
 import {
   readHostConfig,
   recordHarnessRoot,
@@ -125,6 +126,38 @@ async function sandboxMarkerExists(target: ExecutionTarget, entry: ToolEntry): P
     stdio: "capture",
   });
   return r.exitCode === 0;
+}
+
+function sandboxTargetRoot(target: ExecutionTarget): string {
+  return target.kind === "docker-compose" ? "/home/sandbox/harness" : target.workspace.targetRoot;
+}
+
+async function runSandboxStartScript(
+  entry: ToolEntry,
+  target: ExecutionTarget,
+  bin: string,
+  io: ToolIO,
+): Promise<number> {
+  if (entry.startScript === undefined) return 0;
+  const controlDir = `${sandboxTargetRoot(target)}/${NAMES.controlDir}`;
+  const present = await target.exec({
+    argv: ["test", "-f", `${controlDir}/${entry.startScript}`],
+    user: "sandbox",
+    stdio: "capture",
+  });
+  if (present.exitCode !== 0) {
+    io.stdout(`${entry.id}: ${entry.startScript} not found under ${controlDir}; not starting ${entry.id}.\n`);
+    return 0;
+  }
+  const r = await target.exec({
+    argv: ["bash", "-lc", 'exec bash "$1/$2"', "start-script", controlDir, entry.startScript],
+    user: "sandbox",
+    stdio: "inherit",
+  });
+  if (r.exitCode !== 0) {
+    io.stderr(`${bin} tool: starting ${entry.id} with ${entry.startScript} failed (exit ${r.exitCode}).\n`);
+  }
+  return r.exitCode;
 }
 
 function platformOf(opts: ToolOptions): NodeJS.Platform {
@@ -492,7 +525,7 @@ export async function runToolInstall(
   const already = await probeInstalled(target, entry, "sandbox");
   if (already === true && await sandboxMarkerExists(target, entry)) {
     io.stdout(`${entry.id}: already installed (${entry.binary})\n`);
-    return 0;
+    return await runSandboxStartScript(entry, target, opts.bin, io);
   }
   if (already === null) {
     io.stderr("docker is required to install into the running sandbox but was not found on PATH\n");
@@ -513,6 +546,9 @@ export async function runToolInstall(
   }
 
   if (!(await markSandboxInstall(target, sandboxMarkerPath(entry), true, opts.bin, "tool", io))) return 1;
+
+  const started = await runSandboxStartScript(entry, target, opts.bin, io);
+  if (started !== 0) return started;
 
   io.stdout(`${entry.id}: installed — see ${sourceDocsUrl(entry.docsPath)}\n`);
   return 0;

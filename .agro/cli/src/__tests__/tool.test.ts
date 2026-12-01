@@ -803,6 +803,80 @@ describe("agro tool install on the host", () => {
   });
 });
 
+describe("agro tool install tailscale — starts the daemon", () => {
+  const START = "scripts/tailscaled.sh";
+  const isStart = (c: RecordedCall): boolean => c.args.includes(START);
+  const sandboxStart = (c: RecordedCall): boolean =>
+    isStart(c) && c.cmd === "docker" && c.args[0] === "exec" &&
+    c.args[c.args.indexOf("-u") + 1] === "sandbox" &&
+    c.args[c.args.indexOf("bash") + 1] === "-lc" &&
+    c.args.includes("/home/sandbox/harness/.agro");
+  const isSandboxInstall = (c: RecordedCall): boolean =>
+    c.cmd === "docker" && c.args[0] === "exec" && c.args.some((a) => a.includes("pkgs.tailscale.com"));
+
+  it("runs the start script as the sandbox user after a fresh sandbox install", async () => {
+    const root = makeRepo();
+    const { calls, run } = liveHost((cmd, args) =>
+      isExecOf(cmd, args, "command -v tailscale") ? { status: 1, stdout: "", stderr: "" } : undefined,
+    );
+    expect(await runToolInstall("tailscale", { bin: "agro", cwd: root, run, yes: true }, makeIo().io)).toBe(0);
+    const install = calls.findIndex(isSandboxInstall);
+    const start = calls.findIndex(sandboxStart);
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(start).toBeGreaterThan(install);
+    expect(calls.filter(isStart)).toHaveLength(1);
+  });
+
+  it("still runs the start script when the sandbox reports already installed", async () => {
+    const root = makeRepo();
+    const { calls, run } = liveHost();
+    const { io, out } = makeIo();
+    expect(await runToolInstall("tailscale", { bin: "agro", cwd: root, run }, io)).toBe(0);
+    expect(out.join("")).toContain("tailscale: already installed");
+    expect(calls.some(isSandboxInstall)).toBe(false);
+    expect(calls.filter(sandboxStart)).toHaveLength(1);
+  });
+
+  it("installs only the binaries on the host and starts no daemon", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    const { calls, run } = hostRunner(absentOnHost("tailscale"));
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX, yes: true };
+    expect(await runToolInstall("tailscale", opts, makeIo().io)).toBe(0);
+    expect(installerCalls(calls)).toHaveLength(1);
+    expect(calls.some((c) => c.args.some((a) => a.includes("tailscaled.sh")))).toBe(false);
+  });
+
+  it("skips the start with a notice when the control directory has no start script", async () => {
+    const root = makeRepo();
+    const isProbe = (cmd: string, args: string[]): boolean =>
+      isExecOf(cmd, args, "/home/sandbox/harness/.agro/scripts/tailscaled.sh") && args.includes("test");
+    const { calls, run } = liveHost((cmd, args) => (isProbe(cmd, args) ? { status: 1, stdout: "", stderr: "" } : undefined));
+    const { io, out, err } = makeIo();
+    expect(await runToolInstall("tailscale", { bin: "agro", cwd: root, run }, io)).toBe(0);
+    expect(calls.some((c) => isProbe(c.cmd, c.args) && c.args[c.args.indexOf("-u") + 1] === "sandbox")).toBe(true);
+    expect(calls.some(isStart)).toBe(false);
+    expect(out.join("") + err.join("")).toContain("scripts/tailscaled.sh not found");
+  });
+
+  it("exits with the start script's code and names it when the script fails", async () => {
+    const root = makeRepo();
+    const { run } = liveHost((cmd, args) => (args.includes(START) ? { status: 5, stdout: "", stderr: "" } : undefined));
+    const { io, err } = makeIo();
+    expect(await runToolInstall("tailscale", { bin: "agro", cwd: root, run }, io)).toBe(5);
+    expect(err.join("")).toContain("exit 5");
+  });
+
+  it("runs no start script for a tool that declares none", async () => {
+    const root = makeRepo();
+    const { calls, run } = liveHost();
+    expect(await runToolInstall("agent-browser", { bin: "agro", cwd: root, run, yes: true }, makeIo().io)).toBe(0);
+    expect(calls.some(isStart)).toBe(false);
+  });
+});
+
 describe("agro tool uninstall", () => {
   it("removes from the sandbox prefix as the sandbox user, reading no receipt", async () => {
     const repo = makeRepo();

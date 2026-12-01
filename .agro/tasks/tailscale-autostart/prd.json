@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1692-tailscale-autostart",
+  "description": "Start tailscaled whenever Tailscale is installed: one idempotent .agro/scripts/tailscaled.sh called by the entrypoint, agro tool install tailscale, and agro tool setup t3-mobile enable.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the idempotent tailscaled start script",
+      "description": "As an operator, I want one script that starts `tailscaled` when the daemon is down so that each caller shares one start procedure.",
+      "acceptanceCriteria": [
+        "`.agro/scripts/tailscaled.sh` exists, and `bash -n .agro/scripts/tailscaled.sh` exits 0.",
+        "The worker runs the real `tailscale` 1.102.3 binary in the sandbox and records the result of the selected liveness command in two states: daemon down, and daemon up but logged out. The liveness command exits nonzero in the first state and exits 0 in the second state.",
+        "The script uses that liveness command. The script does not use `tailscale status` as the liveness check.",
+        "If the daemon answers, the script exits 0 and runs no `tmux`, `sudo`, or `systemctl` command.",
+        "If no `tailscaled` binary is on `PATH` or in `${NPM_USER_PREFIX:-$HOME/.local}/bin`, the script prints one line to stdout and exits 0.",
+        "If `${SYSTEMD_RUN_DIR:-/run/systemd/system}` exists and `sudo -n true` exits 0, the script writes `/etc/systemd/system/agro-tailscaled.service` through `sudo -n install`, runs `sudo -n systemctl daemon-reload` when the unit text changed, and runs `sudo -n systemctl enable --now agro-tailscaled.service`.",
+        "The unit text matches the current output of `tailscaledUnit` in `.agro/cli/src/commands/t3-mobile.ts`, except the `Description` line names Tailscale without T3 Code.",
+        "Otherwise, if the tmux session `agent-tailscaled` does not exist, the script runs `tmux new-session -d -s agent-tailscaled <tailscaled> --tun=userspace-networking --statedir=$HOME/.tailscale`.",
+        "If the tmux session `agent-tailscaled` exists, the script starts no second session.",
+        "After the start step, the script runs the liveness command up to `${TAILSCALED_WAIT_ATTEMPTS:-40}` times at 0.5-second intervals. The script exits 0 on the first success. Otherwise the script prints the debug command for the selected runtime to stderr and exits 1.",
+        "The script never runs `tailscale up`, `tailscale login`, or `tailscale serve`.",
+        "`.agro/scripts/__tests__/tailscaled.test.ts` covers each criterion above with stub `tailscale`, `tailscaled`, `tmux`, `sudo`, and `systemctl` binaries on a temporary `PATH`, and `pnpm exec vitest run .agro/scripts/__tests__/tailscaled.test.ts` exits 0 at the repository root.",
+        "`.agro/scripts/README.md` lists `tailscaled.sh` with one line that states the purpose."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Advisor re-ran: bash -n exit 0; vitest tailscaled.test.ts 14/14 exit 0; grep tailscale up|login|serve none (exit 1); README row present. Worker executed: real liveness `tailscale version --daemon` exit 1 down, exit 0 up+logged-out (tailscale status exits 1 there); systemd/tmux/session/wait/absent cases covered by stub tests; unit diff vs tailscaledUnit = Description only; pnpm test + typecheck exit 0. Test-only env TAILSCALED_UNIT_PATH added. Review round 1: concurrent new-session race tolerated (re-check has-session); tests use hermetic PATH. Advisor: pnpm test exit 0 (3811 passed), bash -n exit 0. Review round 2: liveness bounded by timeout 5 (TAILSCALED_LIVENESS_TIMEOUT); install prefix first on PATH. Advisor: pnpm test exit 0 (3820), live bash .agro/scripts/tailscaled.sh exit 0 against running daemon.",
+      "dependsOn": [],
+      "files": [
+        ".agro/scripts/tailscaled.sh",
+        ".agro/scripts/__tests__/tailscaled.test.ts",
+        ".agro/scripts/README.md"
+      ],
+      "commit": "b5fb3ce9",
+      "rounds": 2
+    },
+    {
+      "id": "US-002",
+      "title": "Start tailscaled at container boot",
+      "description": "As an operator, I want the entrypoint to start `tailscaled` on each boot so that a container restart does not stop Tailscale.",
+      "acceptanceCriteria": [
+        "`.devcontainer/entrypoint.sh` runs `gosu sandbox bash \"$CONTROL_DIR/scripts/tailscaled.sh\"` after the line that creates `/var/run/tailscale`.",
+        "If the script exits nonzero, the entrypoint prints one `[entrypoint]` line and continues the boot.",
+        "If `tailscaled` is not installed, the entrypoint boot output contains the one line from the script and no error.",
+        "`.agro/scripts/__tests__/entrypoint.test.ts` asserts the call, the order after `/var/run/tailscale`, and the failure tolerance, and the test file passes.",
+        "The `tool-catalog.test.ts` assertions that `entrypoint.sh` contains no `INSTALL_TAILSCALE`, no pinned tarball name, and no checksum still pass."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Advisor on integrated branch: bash -n entrypoint exit 0; pnpm test exit 0 (127 files, 3802 passed) incl entrypoint.test.ts and tool-catalog.test.ts; call at entrypoint.sh:512 after /var/run/tailscale line 511, wrapped in if ! ... echo [entrypoint]. Worker executed set -e tolerance and not-installed tests with stub gosu. Reasoned: real gosu HOME=/home/sandbox not run. Review round 1: boot call now gosu sandbox bash -lc exec bash tailscaled.sh (login env for tmux server); hermetic test PATH. Advisor: entrypoint.sh:512 verified, pnpm test exit 0. Review round 2: boot call guarded by [ -f script ]. Advisor: pnpm test exit 0, bash -n exit 0. Operator approved round 3 on 2026-11-30. Round 3: boot launches start in background (start_tailscaled &, log /tmp/agro-tailscaled-boot.log); slow-script test boots <2 s. Advisor: pnpm test exit 0 (3820), bash -n exit 0. Criterion 3 changed by design: skip line goes to boot log.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".devcontainer/entrypoint.sh",
+        ".agro/scripts/__tests__/entrypoint.test.ts"
+      ],
+      "commit": "104f38f9",
+      "rounds": 3
+    },
+    {
+      "id": "US-003",
+      "title": "Start tailscaled after `agro tool install tailscale`",
+      "description": "As an operator, I want `agro tool install tailscale` to leave a running daemon so that `tailscale up` works without a second command.",
+      "acceptanceCriteria": [
+        "The tool catalog entry for `tailscale` declares the control-directory script `scripts/tailscaled.sh` in one new optional field. No other catalog entry sets the field.",
+        "After a successful sandbox install, `runToolInstall` runs the script in the sandbox as the `sandbox` user through the same execution target as the install.",
+        "If the sandbox reports `tailscale: already installed`, `runToolInstall` still runs the script.",
+        "After a successful host install, the host install path runs the script on the host.",
+        "If the script exits nonzero, `agro tool install tailscale` prints the script exit code and exits with that code.",
+        "Tests in `.agro/cli/src/__tests__/tool.test.ts` cover the fresh sandbox install, the already-installed case, the host install, and the script failure, and the test file passes.",
+        "`.agro/cli/src/__tests__/tool-catalog.test.ts` asserts that the `installArgv` of `tailscale` still contains no `tailscale up` and no `tailscaled --tun`, and the test file passes."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Advisor: pnpm test exit 0 incl tool.test.ts (fresh, already-installed, host, failure exit 5) and tool-catalog.test.ts (startScript only on tailscale; no tailscale up / tailscaled --tun); typecheck exit 0. Field startScript resolved via remoteControlDirScript. Worker notes: host already-installed path does not run script; sandboxTargetRoot duplicated from harness.ts. Review round 1: host install no longer starts daemon; missing script in older control dir skipped with notice (exit 0); docs/installation.md states host install installs binaries only (ste exit 0). Advisor: pnpm test exit 0, typecheck exit 0. Review round 2: sandbox start runs via bash -lc as sandbox. Advisor: pnpm test exit 0, typecheck exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/__tests__/tool.test.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts",
+        "docs/installation.md"
+      ],
+      "commit": "ce8ad33d",
+      "rounds": 2
+    },
+    {
+      "id": "US-004",
+      "title": "Make `t3-mobile enable` use the shared script",
+      "description": "As a maintainer, I want `agro tool setup t3-mobile enable` to call the shared script so that the daemon start has one owner.",
+      "acceptanceCriteria": [
+        "`ensureDaemon` in `.agro/cli/src/commands/t3-mobile.ts` keeps the install step and replaces the systemd and tmux start code with one run of `scripts/tailscaled.sh` from the control directory.",
+        "`tailscaledUnit`, `UNIT_NAME`, `UNIT_PATH`, `TMUX_SESSION`, `SYSTEMD_RUN_DIR`, `writeTemp`, and the wait loop are deleted from `t3-mobile.ts` when no remaining code uses them.",
+        "If the script exits nonzero, `enable` exits with that code and runs no `tailscale up`.",
+        "`.agro/cli/src/__tests__/t3-mobile.test.ts` replaces the systemd and tmux daemon tests with tests of the script call and the failure path, and the test file passes.",
+        "`git grep -n \"agent-tailscaled\" -- .agro/cli/src ':!*__tests__*'` prints no line."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Advisor: pnpm test exit 0 incl t3-mobile.test.ts; typecheck exit 0; git grep agent-tailscaled in non-test cli src exit 1 (no lines). Worker: tailscaledUnit/UNIT_*/TMUX_SESSION/SYSTEMD_RUN_DIR/writeTemp/wait loop deleted; script failure exit 7 propagates, no tailscale up. Output change: no tailscaled: running line; enable now requires an AGRO project. Review round 1: script resolved from cwd ancestors that contain it, then /home/sandbox/harness in sandbox, then brainHarnessRoot; none found -> exit 1 with message, no throw. Advisor: pnpm test exit 0, typecheck exit 0. Review round 2: exit 1 naming <prefix>/bin/tailscaled when daemon binary missing; harness copies preferred over cwd ancestors. Advisor: pnpm test exit 0, typecheck exit 0. Operator approved round 3 on 2026-11-30. Round 3: ancestor walk removed; only harness roots; planted cwd script never runs. Advisor: pnpm test exit 0, typecheck exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/t3-mobile.ts",
+        ".agro/cli/src/__tests__/t3-mobile.test.ts"
+      ],
+      "commit": "adfe2ea4",
+      "rounds": 3
+    },
+    {
+      "id": "US-005",
+      "title": "Update the documentation and the changelog",
+      "description": "As an operator, I want the documentation to state that the daemon starts automatically so that I know `tailscale up` is the only manual step.",
+      "acceptanceCriteria": [
+        "`docs/installation.md` replaces \"`agro tool install tailscale` installs the binaries only. It starts no daemon.\" with text that states the install starts the daemon and each boot starts the daemon again.",
+        "The `enable` row in `docs/lifecycle-commands.md` states that `enable` starts the daemon through `.agro/scripts/tailscaled.sh`.",
+        "`.agro/skills/t3/references/tailscale-mobile.md` replaces \"The container entrypoint starts neither session.\" and updates the `agent-tailscaled` row in the Sessions table to name the entrypoint and `agro tool install tailscale` as starters.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` that names the issue.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed documentation file, or reports no finding on a changed line."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Advisor: git grep starts no daemon exit 1; ste-check exit 0 on installation.md, tailscale-mobile.md, connecting.md; lifecycle-commands.md and CHANGELOG.md findings at 393/838/3/1836 are pre-existing, changed lines 605 and 16-19 clean; CHANGELOG ### Changed entry names #1692. Round 1 repair: docs/connecting.md lines 248-251 and 285 contradicted autostart; added to scope and fixed. Round 2 (ci-red): CI failed sandbox-routing observed replay `stale source: instructionSha256` because docs/lifecycle-commands.md is hashed; reverted that file to origin/development (diff empty). Criterion 2 (enable row names tailscaled.sh) dropped by design; tailscale-mobile.md verb table and installation.md carry the script fact. Operator approved round 3 on 2026-11-30. Round 3: connecting.md:285 quotes ensureDaemon message. Advisor: lifecycle-commands.md unchanged vs origin/development; pnpm test exit 0.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        "docs/installation.md",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/t3/references/tailscale-mobile.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "df42e21f",
+      "rounds": 3
+    },
+    {
+      "id": "US-006",
+      "title": "Record the manual review evidence",
+      "description": "As a reviewer, I want a command transcript from a real sandbox so that the PR proves the daemon starts without `t3-mobile`.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tailscale-autostart/evidence/manual-review.md` holds a transcript from the sandbox.",
+        "The transcript starts with the daemon down: `tailscale status` prints `failed to connect to local tailscaled`.",
+        "The transcript runs `agro tool install tailscale` from the worktree, then shows the liveness command exit 0 and `tmux has-session -t agent-tailscaled` exit 0.",
+        "The transcript runs `agro tool install tailscale` a second time and shows that no second `tailscaled` process starts.",
+        "The transcript runs no `tailscale up` and no `tailscale logout`. The story leaves the `agent-tailscaled` session running for the operator.",
+        "`external`: the operator restarts the container with `agro restart <name>` on the host, and `tmux has-session -t agent-tailscaled` exits 0 in the sandbox after the restart."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Advisor read evidence: daemon down (tailscale status exit 1), worktree-built agro.js tool install tailscale exit 0, tailscale version --daemon exit 0, tmux has-session exit 0, second install pgrep -c 1 same PID; no tailscale up/logout. Advisor re-ran: tmux has-session -t agent-tailscaled exit 0, tailscale version --daemon exit 0. External container-restart criterion pending operator.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/tailscale-autostart/evidence/manual-review.md"
+      ],
+      "commit": "65180ccd"
+    },
+    {
+      "id": "US-007",
+      "title": "Restart tailscaled after an exit on the tmux path",
+      "description": "As an operator, I want the tmux session to restart `tailscaled` after an exit so that a crash does not stop Tailscale until the next boot.",
+      "acceptanceCriteria": [
+        "On the tmux path, the session `agent-tailscaled` runs `tailscaled` in a loop. After each exit, the loop prints one line with the exit status, waits 2 seconds, and starts `tailscaled` again.",
+        "The loop keeps the `agent-tailscaled` session open, so `tmux capture-pane -pt agent-tailscaled` shows the output of the last exit.",
+        "The systemd path, the liveness check, the wait, and the concurrent-start handling do not change.",
+        "`.agro/scripts/__tests__/tailscaled.test.ts` asserts the loop command that the script passes to `tmux new-session`, and runs that command with a stub `tailscaled` that exits, and observes a second start. `pnpm exec vitest run .agro/scripts/__tests__/tailscaled.test.ts` exits 0.",
+        "The `agent-tailscaled` row in `.agro/skills/t3/references/tailscale-mobile.md` states that the session restarts `tailscaled` after an exit. `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/t3/references/tailscale-mobile.md` exits 0.",
+        "`.agro/tasks/tailscale-autostart/evidence/manual-review.md` gains a section from the sandbox: the worker stops the existing `agent-tailscaled` session, runs `bash .agro/scripts/tailscaled.sh`, runs `pkill -x tailscaled`, and shows a new `tailscaled` PID within 10 seconds and `timeout 5 tailscale version --daemon` exit 0. The worker leaves the session running."
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "Advisor: bash -n exit 0; pnpm test exit 0 (127 files, 3821 passed); typecheck exit 0; ste-check tailscale-mobile.md exit 0. Advisor live crash test: pkill -x tailscaled PID 749578 -> new PID 804006 within 10 s, timeout 5 tailscale version --daemon exit 0. Worker evidence: PIDs 749308 -> 749371 -> 749578, restart line tailscaled exited 0; restarting in 2s. Test asserts new-session argv and runs loop with exiting stub (second start observed). Review round 1: liveness uses timeout, else gtimeout, else unbounded (macOS); tailscale-mobile.md troubleshooting row quotes ensureDaemon message. Advisor: pnpm test exit 0 (3823), typecheck exit 0, ste exit 0, live script exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-006"
+      ],
+      "files": [
+        ".agro/scripts/tailscaled.sh",
+        ".agro/scripts/__tests__/tailscaled.test.ts",
+        ".agro/skills/t3/references/tailscale-mobile.md",
+        ".agro/tasks/tailscale-autostart/evidence/manual-review.md"
+      ],
+      "commit": "f78d7678",
+      "rounds": 1
+    }
+  ],
+  "pr": 1693,
+  "reviewed": "df42e21f3188"
+}

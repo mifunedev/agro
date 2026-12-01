@@ -9,6 +9,7 @@ Use `agro` for lifecycle operations; each script's callers determine its executi
 | `docker-compose.sh`, `paths.sh`, `check-host-port.sh`, `agro-path` | Lifecycle execution, compatibility, and path resolution. |
 | `link-providers.sh` | Create or check canonical provider links. |
 | `gateway.sh` | Named messaging sessions. |
+| `tailscaled.sh` | Start `tailscaled` once when the daemon is down, through systemd or the `agent-tailscaled` tmux session. |
 | `provision-python.sh` | Sandbox Python defaults and kernel environment. |
 | `sandbox-healthcheck.sh`, `sandbox-boot-smoke.sh`, `sandbox-upgrade-smoke.sh` | Runtime health, boot, and upgrade checks. |
 | `verify-sandbox-image.sh`, `node-pnpm-parity.sh`, `check-pnpm-pin.sh` | Image and dependency parity checks. |

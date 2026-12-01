@@ -509,6 +509,15 @@ else
 fi
 
 install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true
+start_tailscaled() {
+  if ! gosu sandbox bash -lc "exec bash \"$CONTROL_DIR\"/scripts/tailscaled.sh"; then
+    echo "[entrypoint] tailscaled failed to start"
+  fi
+}
+if [ -f "$CONTROL_DIR/scripts/tailscaled.sh" ]; then
+  start_tailscaled >/tmp/agro-tailscaled-boot.log 2>&1 </dev/null &
+  echo "[entrypoint] tailscaled start launched; log: /tmp/agro-tailscaled-boot.log"
+fi
 
 for hook in /usr/local/bin/*-entrypoint-hook.sh; do
   [ -x "$hook" ] && "$hook"

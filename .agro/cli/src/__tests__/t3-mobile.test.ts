@@ -1,4 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
+import { afterAll, describe, expect, it } from "vitest";
 import { AGRO_COMMANDS, INSTALLER_SUBCOMMANDS, TOOL_SUBCOMMANDS } from "../command-table.js";
 import { runToolSetup, T3_MOBILE_ACTIONS, type T3MobileHost } from "../commands/t3-mobile.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
@@ -6,66 +9,50 @@ import { findTool } from "../lib/tools/catalog.js";
 
 const HOME = "/home/node";
 const PREFIX = `${HOME}/.local`;
-const UNIT_PATH = "/etc/systemd/system/agro-tailscaled.service";
-const TEMP_PATH = "/tmp/agro-t3-mobile/agro-tailscaled.service";
+const AGRO_HOME = "/fake/agro-home";
+const DEFAULT_HARNESS = `${AGRO_HOME}/workspaces/harness`;
+const SANDBOX_HARNESS = "/home/sandbox/harness";
+const scriptIn = (root: string) => `${root}/.agro/scripts/tailscaled.sh`;
+const SCRIPT = scriptIn(DEFAULT_HARNESS);
 
-const EXPECTED_UNIT = `[Unit]
-Description=AGRO userspace Tailscale daemon for T3 Code mobile access
-After=network-online.target
-Wants=network-online.target
-Conflicts=tailscaled.service
-ConditionPathExists=${PREFIX}/bin/tailscaled
+function cwdChain(): string[] {
+  const chain = [process.cwd()];
+  for (let parent = dirname(chain[0]); parent !== chain.at(-1); parent = dirname(parent)) chain.push(parent);
+  return chain;
+}
 
-[Service]
-Type=simple
-User=node
-Group=staff
-WorkingDirectory=${HOME}
-Environment=HOME=${HOME}
-RuntimeDirectory=tailscale
-RuntimeDirectoryMode=0755
-ExecStartPre=/usr/bin/install -d -m 0700 ${HOME}/.tailscale
-ExecStart=${PREFIX}/bin/tailscaled --tun=userspace-networking --statedir=${HOME}/.tailscale
-Restart=on-failure
-
-[Install]
-WantedBy=multi-user.target
-`;
+const RECORDED_HOME = mkdtempSync(join(tmpdir(), "agro-t3-mobile-home-"));
+writeFileSync(join(RECORDED_HOME, "config.json"), JSON.stringify({ version: 1, harnessRoot: "/srv/harness" }));
+afterAll(() => rmSync(RECORDED_HOME, { recursive: true, force: true }));
 
 interface FakeHostOptions {
-  systemd?: boolean;
   installed?: boolean;
-  unit?: string;
+  daemonDir?: string | null;
   t3?: boolean;
-  tailscaledDir?: string | null;
+  scriptRoots?: string[];
+  inSandbox?: boolean;
+  agroHome?: string;
 }
 
 function fakeHost(o: FakeHostOptions) {
-  const files = new Map<string, string>();
   const paths = new Set<string>();
-  if (o.systemd) paths.add("/run/systemd/system");
   if (o.installed !== false) {
     paths.add(`${PREFIX}/bin/tailscale`);
-    if (o.tailscaledDir !== null) paths.add(`${o.tailscaledDir ?? `${PREFIX}/bin`}/tailscaled`);
+    if (o.daemonDir !== null) paths.add(`${o.daemonDir ?? `${PREFIX}/bin`}/tailscaled`);
   }
-  if (o.unit !== undefined) files.set(UNIT_PATH, o.unit);
   if (o.t3) paths.add(`${PREFIX}/bin/t3`);
-  const temps: string[] = [];
-  const removed: string[] = [];
+  for (const root of o.scriptRoots ?? [DEFAULT_HARNESS]) paths.add(scriptIn(root));
   const host: T3MobileHost = {
-    env: { PATH: "/usr/bin:/bin", HOME },
-    user: "node",
-    group: "staff",
+    env: {
+      PATH: "/usr/bin:/bin",
+      HOME,
+      AGRO_HOME: o.agroHome ?? AGRO_HOME,
+      ...(o.inSandbox ? { AGRO_EXECUTION_TARGET: "local" } : { AGRO_EXECUTION_TARGET: "docker-compose" }),
+    },
     home: HOME,
     exists: (path) => paths.has(path),
-    readFile: (path) => files.get(path),
-    writeTemp: (text) => {
-      temps.push(text);
-      return { path: TEMP_PATH, cleanup: () => void removed.push(TEMP_PATH) };
-    },
-    sleep: async () => {},
   };
-  return { host, paths, temps, removed };
+  return { host, paths };
 }
 
 type Responder = (argv: string[]) => RunResult | undefined;
@@ -83,20 +70,17 @@ async function invoke(action: string, o: FakeHostOptions, respond: (paths: Set<s
     stdios.push(runOpts.stdio);
     return responder(argv) ?? { status: 0 };
   };
+  const out: string[] = [];
   const err: string[] = [];
-  const io = { stdout: () => {}, stderr: (s: string) => void err.push(s) };
+  const io = { stdout: (s: string) => void out.push(s), stderr: (s: string) => void err.push(s) };
   const code = await runToolSetup(["t3-mobile", action], { bin: "agro", run, host: fake.host }, io);
-  return { code, calls, envs, stdios, stderr: err.join(""), ...fake };
+  return { code, calls, envs, stdios, stdout: out.join(""), stderr: err.join(""), ...fake };
 }
 
 const enable = (o: FakeHostOptions, respond: (paths: Set<string>) => Responder) => invoke("enable", o, respond);
 
-const isStatusProbe = (argv: string[]) => argv[0] === "tailscale" && argv[1] === "status" && argv[2] === "--json";
-const isEnableNow = (argv: string[]) => argv.join(" ") === "sudo -n systemctl enable --now agro-tailscaled.service";
-const isTmuxStart = (argv: string[]) => argv[0] === "tmux" && argv[1] === "new-session";
-const SUDO_PROBE = ["sudo", "-n", "true"];
-const isSudoProbe = (argv: string[]) => argv.join(" ") === SUDO_PROBE.join(" ");
-const nonProbe = (calls: string[][]) => calls.filter((c) => !isStatusProbe(c));
+const DAEMON_START = ["bash", SCRIPT];
+const isDaemonStart = (argv: string[]) => argv.join("\0") === DAEMON_START.join("\0");
 const UPSTREAM_ENABLE = [
   ["tailscale", "up"],
   ["tailscale", "serve", "--bg", "--https=443", "http://127.0.0.1:3773"],
@@ -105,204 +89,158 @@ const NPX_PAIR = ["npx", "--yes", "t3@latest", "pair", "--tailscale"];
 const T3_PAIR = ["t3", "pair", "--tailscale"];
 const isUpstream = (argv: string[]) =>
   [...UPSTREAM_ENABLE, NPX_PAIR, T3_PAIR].some((u) => u.join("\0") === argv.join("\0"));
-const daemonSteps = (calls: string[][]) => nonProbe(calls).filter((c) => !isUpstream(c));
-
-function daemonAnswersAfter(startCall: (argv: string[]) => boolean): Responder {
-  let started = false;
-  return (argv) => {
-    if (startCall(argv)) started = true;
-    if (isStatusProbe(argv)) {
-      return started
-        ? { status: 0, stdout: '{"BackendState":"NeedsLogin"}' }
-        : { status: 1, stderr: "failed to connect to local tailscaled" };
-    }
-    if (argv[0] === "tmux" && argv[1] === "has-session") return { status: 1 };
-    return undefined;
-  };
-}
 
 describe("agro tool setup t3-mobile enable — daemon", () => {
-  it("systemd path writes the console unit, reloads, enables --now, then waits for status --json to exit 0", async () => {
-    const r = await enable({ systemd: true }, () => daemonAnswersAfter(isEnableNow));
+  it("runs the control-directory tailscaled.sh once with inherited stdio before tailscale up", async () => {
+    const r = await enable({}, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(r.temps).toEqual([EXPECTED_UNIT]);
-    expect(daemonSteps(r.calls)).toEqual([
-      SUDO_PROBE,
-      ["sudo", "-n", "install", "-m", "0644", TEMP_PATH, UNIT_PATH],
-      ["sudo", "-n", "systemctl", "daemon-reload"],
-      ["sudo", "-n", "systemctl", "enable", "--now", "agro-tailscaled.service"],
-    ]);
-    expect(r.removed).toEqual([TEMP_PATH]);
-    expect(isStatusProbe(r.calls.filter((c) => !isUpstream(c)).at(-1) ?? [])).toBe(true);
+    expect(r.calls).toEqual([DAEMON_START, ...UPSTREAM_ENABLE, NPX_PAIR]);
+    expect(r.stdios[0]).toBe("inherit");
     expect(r.calls.flat()).not.toContain("docker");
-  });
-
-  it("systemd path uses a tailscaled found elsewhere on PATH in ConditionPathExists and ExecStart", async () => {
-    const r = await enable({ systemd: true, tailscaledDir: "/usr/bin" }, () => daemonAnswersAfter(isEnableNow));
-    expect(r.code).toBe(0);
-    expect(r.temps).toEqual([EXPECTED_UNIT.replaceAll(`${PREFIX}/bin/tailscaled`, "/usr/bin/tailscaled")]);
-  });
-
-  it("tmux path uses a tailscaled found elsewhere on PATH", async () => {
-    const r = await enable({ tailscaledDir: "/usr/bin" }, () => daemonAnswersAfter(isTmuxStart));
-    expect(r.code).toBe(0);
-    expect(r.calls.find(isTmuxStart)?.[5]).toBe("/usr/bin/tailscaled");
-  });
-
-  it.each([[true], [false]])("no tailscaled anywhere exits 1 with no sudo or tmux call (systemd %s)", async (systemd) => {
-    const r = await enable({ systemd, tailscaledDir: null }, () => daemonAnswersAfter(isTmuxStart));
-    expect(r.code).toBe(1);
     expect(r.calls.some((c) => c[0] === "sudo" || c[0] === "tmux")).toBe(false);
-    expect(r.temps).toEqual([]);
-    expect(r.stderr).toContain(`${PREFIX}/bin/tailscaled`);
+  });
+
+  it("puts the install prefix bin first on PATH for the script", async () => {
+    const r = await enable({}, () => () => undefined);
+    expect(r.envs[0]?.PATH?.split(":")[0]).toBe(`${PREFIX}/bin`);
+    expect(r.envs[0]?.NPM_USER_PREFIX).toBe(PREFIX);
+  });
+
+  it("a failing script stops enable with its exit status, names it on stderr, and runs no tailscale up", async () => {
+    const r = await enable({}, () => (argv) => (isDaemonStart(argv) ? { status: 7 } : undefined));
+    expect(r.code).toBe(7);
+    expect(r.calls).toEqual([DAEMON_START]);
+    expect(r.stderr).toContain("tailscaled.sh exited 7");
     expect(r.stderr.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("a script that cannot start exits 1 and runs no tailscale up", async () => {
+    const r = await enable({}, () => (argv) =>
+      isDaemonStart(argv) ? { status: null, error: { code: "ENOENT", message: "spawn bash ENOENT" } } : undefined,
+    );
+    expect(r.code).toBe(1);
     expect(r.calls.some(isUpstream)).toBe(false);
   });
 
-  it("systemd path with an identical unit skips the write and daemon-reload", async () => {
-    const r = await enable({ systemd: true, unit: EXPECTED_UNIT }, () => daemonAnswersAfter(isEnableNow));
+  it("uses the recorded harnessRoot copy", async () => {
+    const r = await enable({ agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", DEFAULT_HARNESS] }, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(r.temps).toEqual([]);
-    expect(daemonSteps(r.calls)).toEqual([SUDO_PROBE, ["sudo", "-n", "systemctl", "enable", "--now", "agro-tailscaled.service"]]);
+    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
   });
 
-  it("systemd path with a different unit rewrites it", async () => {
-    const r = await enable({ systemd: true, unit: "stale" }, () => daemonAnswersAfter(isEnableNow));
-    expect(r.code).toBe(0);
-    expect(r.temps).toEqual([EXPECTED_UNIT]);
-  });
-
-  it("tmux path starts tailscaled in the detached agent-tailscaled session", async () => {
-    const r = await enable({}, () => daemonAnswersAfter(isTmuxStart));
-    expect(r.code).toBe(0);
-    expect(daemonSteps(r.calls)).toEqual([
-      ["tmux", "has-session", "-t", "agent-tailscaled"],
-      [
-        "tmux",
-        "new-session",
-        "-d",
-        "-s",
-        "agent-tailscaled",
-        `${PREFIX}/bin/tailscaled`,
-        "--tun=userspace-networking",
-        `--statedir=${HOME}/.tailscale`,
-      ],
-    ]);
-    expect(r.calls.flat()).not.toContain("sudo");
-    expect(r.calls.flat()).not.toContain("docker");
-  });
-
-  it("systemd present but sudo -n true fails takes the tmux path with no other sudo call", async () => {
-    const daemon = daemonAnswersAfter(isTmuxStart);
-    const r = await enable({ systemd: true }, () => (argv) => (isSudoProbe(argv) ? { status: 1 } : daemon(argv)));
-    expect(r.code).toBe(0);
-    expect(r.temps).toEqual([]);
-    expect(r.calls.filter((c) => c[0] === "sudo")).toEqual([SUDO_PROBE]);
-    expect(r.calls.some(isTmuxStart)).toBe(true);
-  });
-
-  it("systemd present and sudo unavailable to spawn takes the tmux path", async () => {
-    const daemon = daemonAnswersAfter(isTmuxStart);
-    const r = await enable({ systemd: true }, () => (argv) =>
-      isSudoProbe(argv) ? { status: null, error: { code: "ENOENT", message: "spawn sudo ENOENT" } } : daemon(argv),
+  it("inside the sandbox the sandbox checkout wins over the recorded harness", async () => {
+    const r = await enable(
+      { inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", SANDBOX_HARNESS] },
+      () => () => undefined,
     );
     expect(r.code).toBe(0);
-    expect(r.calls.filter((c) => c[0] === "sudo")).toEqual([SUDO_PROBE]);
-    expect(r.calls.some(isTmuxStart)).toBe(true);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
   });
 
-  it("no systemd takes the tmux path without the sudo -n true probe", async () => {
-    const r = await enable({}, () => daemonAnswersAfter(isTmuxStart));
+  it("inside the sandbox falls back to the recorded harness when the checkout lacks the script", async () => {
+    const r = await enable({ inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness"] }, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(r.calls.some(isSudoProbe)).toBe(false);
-    expect(r.calls.some(isTmuxStart)).toBe(true);
+    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
   });
 
-  it("tmux path with an existing agent-tailscaled session starts no second daemon", async () => {
-    let probes = 0;
-    const r = await enable({}, () => (argv) => {
-      if (isStatusProbe(argv)) return { status: probes++ === 0 ? 1 : 0 };
-      return undefined;
-    });
+  it("never runs a script from the current directory or its parents, even with no harness copy", async () => {
+    const r = await enable({ scriptRoots: cwdChain() }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(scriptIn(DEFAULT_HARNESS));
+  });
+
+  it("runs the harness copy, not a script planted in the current directory", async () => {
+    const r = await enable({ scriptRoots: [...cwdChain(), DEFAULT_HARNESS] }, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(daemonSteps(r.calls)).toEqual([["tmux", "has-session", "-t", "agent-tailscaled"]]);
+    expect(r.calls.filter((c) => c[0] === "bash")).toEqual([DAEMON_START]);
   });
 
-  it("a missing tailscale binary runs the catalog installArgv on this machine first", async () => {
+  it("no harness script exits 1 with one stderr line naming the expected path before any install", async () => {
+    const r = await enable({ installed: false, scriptRoots: [] }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(scriptIn(DEFAULT_HARNESS));
+    expect(r.stderr.trim().split("\n")).toHaveLength(1);
+  });
+
+  it("no harness script inside the sandbox names the sandbox and recorded harness paths", async () => {
+    const r = await enable({ inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: [] }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(scriptIn(SANDBOX_HARNESS));
+    expect(r.stderr).toContain(scriptIn("/srv/harness"));
+  });
+
+  it("a missing tailscale binary runs the catalog installArgv on this machine before the script", async () => {
     const installArgv = [...(findTool("tailscale")?.installArgv ?? [])];
-    const r = await enable({ installed: false }, (paths) => {
-      const daemon = daemonAnswersAfter(isTmuxStart);
-      return (argv) => {
-        if (argv.join("\0") === installArgv.join("\0")) {
-          paths.add(`${PREFIX}/bin/tailscale`);
-          paths.add(`${PREFIX}/bin/tailscaled`);
-        }
-        return daemon(argv);
-      };
+    const r = await enable({ installed: false }, (paths) => (argv) => {
+      if (argv.join("\0") === installArgv.join("\0")) {
+        paths.add(`${PREFIX}/bin/tailscale`);
+        paths.add(`${PREFIX}/bin/tailscaled`);
+      }
+      return undefined;
     });
     expect(installArgv.length).toBeGreaterThan(0);
     expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(installArgv);
+    expect(r.calls.slice(0, 2)).toEqual([installArgv, DAEMON_START]);
     expect(r.envs[0]?.NPM_USER_PREFIX).toBe(PREFIX);
-    expect(r.calls.some(isTmuxStart)).toBe(true);
+    expect(r.stdout).toContain("installing Tailscale on this machine");
   });
 
-  it("a failed catalog install stops enable with its exit status", async () => {
+  it("a failed catalog install stops enable with its exit status before the script", async () => {
     const r = await enable({ installed: false }, () => (argv) => (argv[0] === "bash" ? { status: 3 } : undefined));
     expect(r.code).toBe(3);
     expect(r.calls).toHaveLength(1);
+    expect(r.calls.some(isDaemonStart)).toBe(false);
   });
 
-  it("an already-reachable daemon (status --json exits 0 while logged out) starts nothing", async () => {
-    const r = await enable({ systemd: true }, () => (argv) =>
-      isStatusProbe(argv) ? { status: 0, stdout: '{"BackendState":"NeedsLogin"}' } : undefined,
-    );
-    expect(r.code).toBe(0);
-    expect(r.calls.filter((c) => !isUpstream(c))).toEqual([["tailscale", "status", "--json"]]);
-    expect(r.temps).toEqual([]);
+  it("an installed tailscale skips the catalog install", async () => {
+    const r = await enable({}, () => () => undefined);
+    expect(r.stdout).not.toContain("installing Tailscale");
+    expect(r.calls[0]).toEqual(DAEMON_START);
   });
 
-  it("puts the install prefix bin first on PATH for tailscale calls", async () => {
-    const r = await enable({}, () => (argv) => (isStatusProbe(argv) ? { status: 0 } : undefined));
-    expect(r.code).toBe(0);
-    expect(r.envs[0]?.PATH?.split(":")[0]).toBe(`${PREFIX}/bin`);
+  it("no tailscaled anywhere exits 1 with one stderr line naming the prefix path and runs no script or upstream", async () => {
+    const r = await enable({ daemonDir: null }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(`${PREFIX}/bin/tailscaled`);
+    expect(r.stderr.trim().split("\n")).toHaveLength(1);
   });
 
-  it("fails when status --json never exits 0 after the start", async () => {
-    const r = await enable({}, () => (argv) => {
-      if (isStatusProbe(argv)) return { status: 1, stderr: "failed to connect to local tailscaled" };
-      if (argv[0] === "tmux" && argv[1] === "has-session") return { status: 1 };
+  it("an install that leaves no tailscaled exits 1 before the script", async () => {
+    const installArgv = [...(findTool("tailscale")?.installArgv ?? [])];
+    const r = await enable({ installed: false }, (paths) => (argv) => {
+      if (argv.join("\0") === installArgv.join("\0")) paths.add(`${PREFIX}/bin/tailscale`);
       return undefined;
     });
     expect(r.code).toBe(1);
-    expect(r.stderr).toContain("tailscaled did not answer");
+    expect(r.calls).toEqual([installArgv]);
+    expect(r.stderr).toContain(`${PREFIX}/bin/tailscaled`);
   });
 
-  it("stops with the exit status of a failed sudo step", async () => {
-    const r = await enable({ systemd: true }, () => (argv) => {
-      if (isStatusProbe(argv)) return { status: 1 };
-      if (argv[0] === "sudo" && argv[2] === "install") return { status: 4 };
-      return undefined;
-    });
-    expect(r.code).toBe(4);
-    expect(daemonSteps(r.calls)).toEqual([SUDO_PROBE, ["sudo", "-n", "install", "-m", "0644", TEMP_PATH, UNIT_PATH]]);
-    expect(r.removed).toEqual([TEMP_PATH]);
+  it("a tailscaled elsewhere on PATH satisfies the daemon check", async () => {
+    const r = await enable({ daemonDir: "/usr/bin" }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(DAEMON_START);
   });
 });
 
-const daemonUp: Responder = (argv) => (isStatusProbe(argv) ? { status: 0 } : undefined);
+
+const daemonUp: Responder = () => undefined;
 
 describe("agro tool setup t3-mobile — upstream commands", () => {
   it("enable runs tailscale up, serve, then pair after the daemon step", async () => {
     const r = await enable({}, () => daemonUp);
     expect(r.code).toBe(0);
-    expect(r.calls).toEqual([["tailscale", "status", "--json"], ...UPSTREAM_ENABLE, NPX_PAIR]);
+    expect(r.calls).toEqual([DAEMON_START, ...UPSTREAM_ENABLE, NPX_PAIR]);
   });
 
   it("enable stops at a failed tailscale up and exits with its status", async () => {
     const r = await enable({}, () => (argv) => (argv.join(" ") === "tailscale up" ? { status: 1 } : daemonUp(argv)));
     expect(r.code).toBe(1);
-    expect(r.calls).toEqual([["tailscale", "status", "--json"], ["tailscale", "up"]]);
+    expect(r.calls).toEqual([DAEMON_START, ["tailscale", "up"]]);
   });
 
   it("enable passes through the serve exit status and skips pair", async () => {
@@ -312,16 +250,6 @@ describe("agro tool setup t3-mobile — upstream commands", () => {
     expect(r.code).toBe(3);
     expect(r.calls.at(-1)).toEqual(UPSTREAM_ENABLE[1]);
     expect(r.calls).not.toContainEqual(NPX_PAIR);
-  });
-
-  it("enable runs no upstream command when the daemon step fails", async () => {
-    const r = await enable({}, () => (argv) => {
-      if (isStatusProbe(argv)) return { status: 1 };
-      if (argv[0] === "tmux" && argv[1] === "has-session") return { status: 1 };
-      return undefined;
-    });
-    expect(r.code).toBe(1);
-    expect(r.calls.some(isUpstream)).toBe(false);
   });
 
   it("enable uses t3 on PATH for the pair step", async () => {
@@ -397,7 +325,7 @@ describe("agro tool setup t3-mobile — upstream commands", () => {
     "%s runs every upstream command with inherited stdio",
     async (action) => {
       const r = await invoke(action, {}, () => daemonUp);
-      const upstream = r.calls.map((c, i) => [c, r.stdios[i]] as const).filter(([c]) => !isStatusProbe(c));
+      const upstream = r.calls.map((c, i) => [c, r.stdios[i]] as const);
       expect(upstream.length).toBeGreaterThan(0);
       for (const [, stdio] of upstream) expect(stdio).toBe("inherit");
     },

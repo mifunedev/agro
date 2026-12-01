@@ -628,6 +628,12 @@ describe("tailscale is installed from the catalog, not the boot path", () => {
     expect(argv).not.toMatch(/(^|[^d])tailscaled\s+--tun/);
   });
 
+  it("declares the daemon start script, and no other tool declares one", () => {
+    expect(ts.startScript).toBe("scripts/tailscaled.sh");
+    expect(existsSync(join(REPO_ROOT, ".agro", ts.startScript!))).toBe(true);
+    expect(TOOL_CATALOG.filter((t) => t.startScript !== undefined).map((t) => t.id)).toEqual(["tailscale"]);
+  });
+
   it("drops log cosmetics, which would eat the exit code", () => {
     const argv = ts.installArgv!.join(" ");
     expect(argv).not.toContain("[entrypoint]");
