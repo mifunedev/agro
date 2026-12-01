@@ -357,10 +357,14 @@ describe("docker provider guards", () => {
   });
 
   it.each(VERBS)("%s refuses the brain container by id prefix", async (verb) => {
-    const { provider, calls } = setup({
+    const { provider, calls } = setup(
+      {
       [inspect("agro-hand-agro-sbx-local")]: noSuch("agro-hand-agro-sbx-local"),
       [inspect("agro-sbx-local")]: inspectLine({ id: BRAIN_ID, name: "agro-sbx-local" }),
-    });
+        ...brainNets("agro-sbx-local_default"),
+      },
+      { inContainer: () => true },
+    );
     const result = await act(provider, verb, "agro-sbx-local");
     expect(result).toEqual({ ok: false, error: `refusing to ${verb} agro-sbx-local: it is this brain` });
     expect(mutations(calls)).toEqual([]);
@@ -376,11 +380,11 @@ describe("docker provider guards", () => {
     expect(mutations(calls)).toEqual([]);
   });
 
-  it.each(VERBS)("%s refuses the brain hostname before any docker call", async (verb) => {
-    const { provider, calls } = setup({});
+  it.each(VERBS)("%s refuses the brain hostname before any container inspect", async (verb) => {
+    const { provider, calls } = setup(brainNets("agro-sbx-local_default"), { inContainer: () => true });
     const result = await act(provider, verb, BRAIN_HOST);
     expect(result).toEqual({ ok: false, error: `refusing to ${verb} ${BRAIN_HOST}: it is this brain` });
-    expect(calls).toEqual([]);
+    expect(calls.some((c) => c.args[0] === "container")).toBe(false);
   });
 });
 
@@ -684,8 +688,10 @@ describe("docker provider lifecycle verbs", () => {
     const copy = [
       "run",
       "--rm",
+      "--label", "agro.hand=", "--label", "agro.hand.name=",
       "--user",
       "root",
+      "--memory", "8g", "--memory-swap", "8g", "--cpus", "4", "--pids-limit", "1024",
       "-v",
       "agro-hand-alpha:/from",
       "-v",
@@ -720,7 +726,7 @@ describe("docker provider lifecycle verbs", () => {
     expect(mutations(calls)).toEqual([
       volumeCreate("copy").slice(7),
       `commit ${ID} agro-hand-copy:fork`,
-      "run --rm --user root -v agro-hand-alpha:/from -v agro-hand-copy:/to --entrypoint sh agro-hand-copy:fork -c cp -a /from/. /to/",
+      "run --rm --label agro.hand= --label agro.hand.name= --user root --memory 8g --memory-swap 8g --cpus 4 --pids-limit 1024 -v agro-hand-alpha:/from -v agro-hand-copy:/to --entrypoint sh agro-hand-copy:fork -c cp -a /from/. /to/",
       runArgv("copy", 4, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork").join(" "),
     ]);
     expect(result.ok).toBe(true);
@@ -746,8 +752,10 @@ describe("docker provider lifecycle verbs", () => {
         [key(
           "run",
           "--rm",
+      "--label", "agro.hand=", "--label", "agro.hand.name=",
           "--user",
           "root",
+      "--memory", "8g", "--memory-swap", "8g", "--cpus", "4", "--pids-limit", "1024",
           "-v",
           "agro-hand-alpha:/from",
           "-v",
@@ -864,7 +872,7 @@ describe("docker provider review round 1", () => {
   });
 
   it("refuses a name whose volume already exists", async () => {
-    const { provider, calls } = setup(createScript("alpha", { [volumeExists("alpha")]: ok("agro-hand-alpha\n") }));
+    const { provider, calls } = setup(createScript("alpha", { [volumeExists("alpha")]: ok("agro-hand-alpha\n"), [volumeLabels("alpha")]: ok("1\talpha\n") }));
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error: "a volume named agro-hand-alpha already exists; run agro hands destroy alpha to remove a leftover volume",
@@ -927,8 +935,10 @@ describe("docker provider review round 1", () => {
       [key(
         "run",
         "--rm",
+      "--label", "agro.hand=", "--label", "agro.hand.name=",
         "--user",
         "root",
+      "--memory", "8g", "--memory-swap", "8g", "--cpus", "4", "--pids-limit", "1024",
         "-v",
         "agro-hand-alpha:/from",
         "-v",
@@ -1010,8 +1020,10 @@ describe("docker provider sshd readiness", () => {
     const copy = [
       "run",
       "--rm",
+      "--label", "agro.hand=", "--label", "agro.hand.name=",
       "--user",
       "root",
+      "--memory", "4g", "--memory-swap", "4g", "--cpus", "2", "--pids-limit", "1024",
       "-v",
       "agro-hand-alpha:/from",
       "-v",
@@ -1350,5 +1362,54 @@ describe("docker provider review pass 3", () => {
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
+  });
+});
+
+describe("docker provider review pass A", () => {
+  const HOST_RUN = (name: string, n = 2) => key(...runArgv(name, n, ["-p", "127.0.0.1::22"]));
+  const CAFE_ID = `cafe91${"0".repeat(58)}`;
+  const prefixScript: Script = {
+    [inspect("agro-hand-cafe")]: noSuch("agro-hand-cafe"),
+    [inspect("cafe")]: inspectLine({ id: CAFE_ID, name: "agro-hand-web" }),
+    [key("rm", "-f", "agro-hand-web")]: ok(),
+    [key("stop", "agro-hand-web")]: ok(),
+  };
+
+  it.each<"destroy" | "pause" | "fork">(["destroy", "pause", "fork"])(
+    "%s does not match a hand by a container id prefix",
+    async (verb) => {
+      const { provider, calls } = setup(prefixScript);
+      const result =
+        verb === "fork" ? await provider.fork("cafe", { name: "copy" }, silent) : await provider[verb]("cafe");
+      expect(result).toEqual({ ok: false, error: "no docker hand named cafe" });
+      expect(mutations(calls)).toEqual([]);
+    },
+  );
+
+  it("accepts a bare reference that is the full container id", async () => {
+    const { provider } = setup({
+      [inspect(`agro-hand-${CAFE_ID}`)]: noSuch(`agro-hand-${CAFE_ID}`),
+      [inspect(CAFE_ID)]: inspectLine({ id: CAFE_ID, name: "agro-hand-web" }),
+      [port("web")]: ok("127.0.0.1:49153\n"),
+    });
+    const result = await provider.resolve(CAFE_ID);
+    expect(result.ok && result.value.name).toBe("web");
+  });
+
+  it("names docker volume rm for an existing volume that is not a hand volume", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", { [volumeExists("alpha")]: ok("agro-hand-alpha\n"), [volumeLabels("alpha")]: ok("\t\n") }),
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: "a volume named agro-hand-alpha already exists and is not a hand volume; remove it with docker volume rm agro-hand-alpha",
+    });
+    expect(dockerRuns(calls)).toEqual([]);
+  });
+
+  it("lets a host brain with a hex host name create a hand of that name", async () => {
+    const { provider, calls } = setup(createScript(BRAIN_HOST, { [HOST_RUN(BRAIN_HOST)]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: BRAIN_HOST }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toHaveLength(1);
   });
 });

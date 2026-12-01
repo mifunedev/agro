@@ -198,13 +198,13 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function isBrain(container: { id: string; name: string }): boolean {
     const host = brainHost();
-    if (host === "") return false;
-    return (deps.inContainer() && container.name === host) || (CONTAINER_ID.test(host) && container.id.startsWith(host));
+    if (host === "" || !deps.inContainer()) return false;
+    return container.name === host || (CONTAINER_ID.test(host) && container.id.startsWith(host));
   }
 
   function isBrainName(name: string): boolean {
     const host = brainHost();
-    return host !== "" && name === host && (deps.inContainer() || CONTAINER_ID.test(host));
+    return deps.inContainer() && host !== "" && name === host;
   }
 
   let brainNetworksMemo: HandOutcome<string[] | null> | undefined;
@@ -284,6 +284,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       }
       const container = parseInspect(result.stdout);
       if (container === undefined) return fail(`docker container inspect returned malformed output for ${target}`);
+      const exact =
+        target === containerName(ref) ? container.name === target : container.name === ref || container.id === ref;
+      if (!exact) continue;
       if (isBrain(container)) return brainRefusal(verb, ref);
       if (!container.labeled) {
         const error = `refusing to ${verb} ${container.name}: it is not labeled ${HAND_LABEL}`;
@@ -396,7 +399,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!notFound(existing)) return fail(failure("container inspect", existing));
     if (succeeded(docker(run, ["volume", "inspect", "--format", "{{.Name}}", containerName(name)]))) {
       return fail(
-        `a volume named ${containerName(name)} already exists; run agro hands destroy ${name} to remove a leftover volume`,
+        isHandVolume(name)
+          ? `a volume named ${containerName(name)} already exists; run agro hands destroy ${name} to remove a leftover volume`
+          : `a volume named ${containerName(name)} already exists and is not a hand volume; remove it with docker volume rm ${containerName(name)}`,
       );
     }
     const { memTotal } = facts.value;
@@ -586,11 +591,24 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       return committed;
     }
     created.image = image;
+    const memory = `${2 * planned.value.cpus}g`;
     const copied = call([
       "run",
       "--rm",
+      "--label",
+      "agro.hand=",
+      "--label",
+      "agro.hand.name=",
       "--user",
       "root",
+      "--memory",
+      memory,
+      "--memory-swap",
+      memory,
+      "--cpus",
+      `${planned.value.cpus}`,
+      "--pids-limit",
+      "1024",
       "-v",
       `${containerName(source.value.handName)}:/from`,
       "-v",
