@@ -509,7 +509,8 @@ else
 fi
 
 install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true
-if ! gosu sandbox bash -lc "exec bash \"$CONTROL_DIR\"/scripts/tailscaled.sh"; then
+if [ -f "$CONTROL_DIR/scripts/tailscaled.sh" ] \
+   && ! gosu sandbox bash -lc "exec bash \"$CONTROL_DIR\"/scripts/tailscaled.sh"; then
   echo "[entrypoint] tailscaled failed to start; continuing boot"
 fi
 

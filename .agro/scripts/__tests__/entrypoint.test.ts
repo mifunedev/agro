@@ -381,7 +381,7 @@ describe("devcontainer entrypoint tailscaled start", () => {
     return text.slice(start, end + "\nfi\n".length);
   }
 
-  function boot(script: string): { status: number | null; output: string } {
+  function boot(script: string | null): { status: number | null; output: string } {
     const dir = mkdtempSync(join(tmpdir(), "entrypoint-tailscaled-"));
     dirs.push(dir);
     const bin = join(dir, "bin");
@@ -393,7 +393,7 @@ describe("devcontainer entrypoint tailscaled start", () => {
     for (const tool of ["bash", "install"]) {
       symlinkSync(execFileSync("bash", ["-c", 'command -v "$1"', "_", tool], { encoding: "utf8" }).trim(), join(bin, tool));
     }
-    writeFileSync(join(control, "scripts/tailscaled.sh"), script);
+    if (script !== null) writeFileSync(join(control, "scripts/tailscaled.sh"), script);
     const result = spawnSync(join(bin, "bash"), ["-c", `set -e\n${block()}echo BOOT_CONTINUED\n`], {
       encoding: "utf8",
       env: { PATH: bin, HOME: dir, CONTROL_DIR: control },
@@ -406,7 +406,14 @@ describe("devcontainer entrypoint tailscaled start", () => {
     const runDir = text.indexOf(RUN_DIR_LINE);
     expect(runDir).toBeGreaterThan(-1);
     expect(text.indexOf(CALL)).toBeGreaterThan(runDir);
-    expect(text).toContain(`if ! ${CALL}; then`);
+    expect(text).toContain(`if [ -f "$CONTROL_DIR/scripts/tailscaled.sh" ] \\\n   && ! ${CALL}; then`);
+  });
+
+  it("skips the start without a failure line when the control dir has no tailscaled.sh", () => {
+    const { status, output } = boot(null);
+    expect(status).toBe(0);
+    expect(output).not.toContain("[entrypoint] tailscaled failed");
+    expect(output).toBe("BOOT_CONTINUED\n");
   });
 
   it("prints one entrypoint line and continues the boot when tailscaled.sh fails", () => {
