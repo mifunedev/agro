@@ -138,5 +138,6 @@
       "rounds": 1
     }
   ],
-  "pr": 1697
+  "pr": 1697,
+  "blocked": "Operator decision needed after 3 failed reviews: (1) drop the host-side Herdr branch so advisors start only in the sandbox (AGENTS.md non-negotiable 1)? (2) scope the glossary entry and delegate item 16 to the supervisor and the advisors it spawns? (3) accept the in-sandbox cwd check as best-effort? (4) rewrite PR history to remove the tailnet ID in refs/pull/1697/head, or accept it?"
 }
