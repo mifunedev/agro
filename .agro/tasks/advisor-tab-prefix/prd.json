@@ -15,13 +15,13 @@
         "The Duty 1 `herdr tab create` example in `.agro/skills/supervisor/SKILL.md` uses `--label advisor-1`.",
         "`.agro/skills/supervisor/SKILL.md` still contains the line `herdr agent rename w7:p4 advisor-1`.",
         "The `### Changed` section under `## [Unreleased]` in `CHANGELOG.md` has exactly one new line, and the line records the prefix change.",
-        "`git grep -n \"agent-advisor\" -- . ':!.claude' ':!.agro/tasks'` prints only the new `CHANGELOG.md` line.",
+        "`git grep -n \"agent-advisor\" -- . ':!.claude' ':!.agro/tasks' ':!CHANGELOG.md'` prints no line.",
         "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`.",
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Round 0: worker commit 30d7f116 predates the plan (operator amendment). Round 1: review pass 1 repair, worker commit 2e01843f (changelog format, Four conditions). Advisor verified on the task branch at 2e01843f. 1 executed: sed -n 107,110p shows advisor-*, agent-*, dev-* (3 matching lines, exit 0). 2 executed: grep -c -- --label advisor-1 -> 1 (exit 0). 3 executed: grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 under ### Changed; line is 214 chars (exit 0). 5 executed: git grep agent-advisor excluding .claude and .agro/tasks -> CHANGELOG.md:19 only (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 1 reworded (US-002 replaces the agent-* clause); criterion 4 scoped to ### Changed; rechecked at b26a5458: Changed section adds one line (exit 0).",
+      "notes": "Round 0: worker commit 30d7f116 predates the plan (operator amendment). Round 1: review pass 1 repair, worker commit 2e01843f (changelog format, Four conditions). Advisor verified on the task branch at 2e01843f. 1 executed: sed -n 107,110p shows advisor-*, agent-*, dev-* (3 matching lines, exit 0). 2 executed: grep -c -- --label advisor-1 -> 1 (exit 0). 3 executed: grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 under ### Changed; line is 214 chars (exit 0). 5 executed: git grep agent-advisor excluding .claude and .agro/tasks -> CHANGELOG.md:19 only (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 1 reworded (US-002 replaces the agent-* clause); criterion 4 scoped to ### Changed; rechecked at b26a5458: Changed section adds one line (exit 0). After US-002 round 1 (6b540e02): criterion 5 reworded to exclude CHANGELOG.md; git grep agent-advisor excluding .claude, .agro/tasks, CHANGELOG.md -> no line (exit 1, expected).",
       "dependsOn": [],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
@@ -44,8 +44,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Worker commit 776c7e6e; advisor verified on the task branch. 1 executed: sed -n 107,110p shows advisor-* and dev-* only (exit 0). 2 executed: grep -c agent-\\* SKILL.md -> 0. 3 executed: grep -c --label advisor-1 -> 1; grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: CHANGELOG.md:19 one imperative sentence with #1696 link, 210 chars. 5 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 5 reworded to cover the US-003 Security lines; rechecked at b26a5458: git diff -U0 adds 1 Changed bullet + 4 Security lines, removes 0 (exit 0).",
+      "passes": true,
+      "notes": "Worker commit 776c7e6e; advisor verified on the task branch. 1 executed: sed -n 107,110p shows advisor-* and dev-* only (exit 0). 2 executed: grep -c agent-\\* SKILL.md -> 0. 3 executed: grep -c --label advisor-1 -> 1; grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: CHANGELOG.md:19 one imperative sentence with #1696 link, 210 chars. 5 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 5 reworded to cover the US-003 Security lines; rechecked at b26a5458: git diff -U0 adds 1 Changed bullet + 4 Security lines, removes 0 (exit 0). Round 1 (review pass 2, changelog wording): worker commit 6b540e02. Advisor verified: 1 grep -c agent-\\* SKILL.md -> 0; 3 --label advisor-1 -> 1; 4 CHANGELOG.md:19 one imperative sentence, 181 chars, #1696 link, names advisor-*, agent-* removal, dev-*; 5 git diff -U0 removes 0 lines, adds 1 Changed bullet + Security lines; 6 no .claude path; 7 ste-check exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -53,7 +53,7 @@
         ".agro/skills/supervisor/SKILL.md",
         "CHANGELOG.md"
       ],
-      "commit": "776c7e6e",
+      "commit": "6b540e02",
       "rounds": 1
     },
     {
