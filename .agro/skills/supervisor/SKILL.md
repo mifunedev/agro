@@ -73,9 +73,10 @@ in the loop "operator", never a personal name.
 
 On `agro-supervisor`, every session, every advisor spawn, and every workspace
 operation starts from the harness folder `~/.agro/workspaces/harness`. An action
-outside the harness folder is a violation. A worktree under `.worktrees/`, a
-project clone under `projects/`, or any other path below the harness folder
-counts as a start from the harness folder.
+outside the harness folder is a violation. Each advisor tab on
+`agro-supervisor` opens at the exact harness folder root. After launch, a
+session that started at the root can run work below the root, for example in a
+worktree under `.worktrees/`.
 
 Run the rule and its checks on the `agro-supervisor` VM host, where
 `$HOME/.agro/workspaces/harness` exists. Check the machine first on the VM host.
@@ -156,7 +157,9 @@ herdr tab create --workspace w7 --cwd /home/sandbox/harness \
   --env AGRO_SUPERVISOR_PANE= --label advisor-1 --no-focus
 ```
 
-Clear the inherited supervisor destination in the tab environment.
+Clear the inherited supervisor destination in the tab environment. On
+`agro-supervisor`, use the harness folder path of § Harness folder and operator
+rules instead of `/home/sandbox/harness`.
 
 Confirm the resolved working directory before you launch the harness.
 
