@@ -105,8 +105,35 @@
       ],
       "commit": "7e51244a",
       "rounds": 1
+    },
+    {
+      "id": "US-004",
+      "title": "Scope the harness folder rule by role, without a machine name",
+      "description": "As the operator, I want the harness folder rule scoped to the supervisor role so that no machine name in the repository differs from the name on a user's machine.",
+      "acceptanceCriteria": [
+        "`grep -rn \"agro-supervisor\\|tail64cf51\" .agro/skills AGENTS.md CHANGELOG.md` prints no line.",
+        "The subsection contains no `agro-sbx-local`, no `exe.dev`, no `tailscale`, and no `hostname -s`.",
+        "The harness folder rule applies to the supervisor role: every supervisor session, each advisor that the supervisor spawns, and their workspace operations start from `~/.agro/workspaces/harness`.",
+        "The subsection keeps the fixed path, the `harnessRoot` sentence, the sandbox view, the exact-root tab sentence, the `herdr pane get` check, and the retry.",
+        "The operator rule is unchanged, and `AGENTS.md` has exactly one `**operator**` entry.",
+        "The `AGENTS.md` harness folder entry names no machine.",
+        "The delegate pointer stays one line and names no machine. The `CHANGELOG.md` #1697 line names no machine, and `### Changed` has exactly one line that links #1697.",
+        "The change lands as new commits after `436c784c`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/delegate/SKILL.md",
+        "AGENTS.md",
+        "CHANGELOG.md"
+      ]
     }
   ],
-  "pr": 1697,
-  "reviewed": "995f08c6"
+  "pr": 1697
 }

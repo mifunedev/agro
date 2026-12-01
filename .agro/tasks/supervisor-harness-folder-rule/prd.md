@@ -67,6 +67,22 @@ Status: DRAFT
 - [ ] Review repair: the subsection states that the check inside the sandbox cannot see the bind-mount source, so the sandbox must start from the harness folder.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.
 
+### US-004: Scope the harness folder rule by role, without a machine name
+
+**Description:** As the operator, I want the harness folder rule scoped to the supervisor role so that no machine name in the repository differs from the name on a user's machine.
+
+**Acceptance Criteria:**
+
+- [ ] `grep -rn "agro-supervisor\|tail64cf51" .agro/skills AGENTS.md CHANGELOG.md` prints no line.
+- [ ] The subsection contains no `agro-sbx-local`, no `exe.dev`, no `tailscale`, and no `hostname -s`.
+- [ ] The harness folder rule applies to the supervisor role: every supervisor session, each advisor that the supervisor spawns, and their workspace operations start from `~/.agro/workspaces/harness`.
+- [ ] The subsection keeps the fixed path, the `harnessRoot` sentence, the sandbox view, the exact-root tab sentence, the `herdr pane get` check, and the retry.
+- [ ] The operator rule is unchanged, and `AGENTS.md` has exactly one `**operator**` entry.
+- [ ] The `AGENTS.md` harness folder entry names no machine.
+- [ ] The delegate pointer stays one line and names no machine. The `CHANGELOG.md` #1697 line names no machine, and `### Changed` has exactly one line that links #1697.
+- [ ] The change lands as new commits after `436c784c`.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.
+
 ## Summary
 
 The operator decided to add a machine-scoped standing rule. The rule applies only on the `agro-supervisor` machine. Every session, advisor spawn, and workspace operation on `agro-supervisor` must start from the harness folder `~/.agro/workspaces/harness`. A start from another folder is a violation.
