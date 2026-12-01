@@ -96,7 +96,7 @@ Status: DRAFT
 - [ ] On the tmux path, the session `agent-tailscaled` runs `tailscaled` in a loop. After each exit, the loop prints one line with the exit status, waits 2 seconds, and starts `tailscaled` again.
 - [ ] The loop keeps the `agent-tailscaled` session open, so `tmux capture-pane -pt agent-tailscaled` shows the output of the last exit.
 - [ ] The systemd path, the liveness check, the wait, and the concurrent-start handling do not change.
-- [ ] `.agro/scripts/__tests__/tailscaled.test.ts` asserts the loop command that the script passes to `tmux new-session`, and runs that command with a stub `tailscaled` that exits, and observes a second start. `pnpm exec vitest run .agro/scripts/__tests__/tailscaled.test.ts` exits 0.
+- [ ] `.agro/scripts/__tests__/tailscaled.test.ts` asserts the loop command that the script passes to `tmux new-session`. The test runs that command with an exiting stub `tailscaled` and observes a second start. `pnpm exec vitest run .agro/scripts/__tests__/tailscaled.test.ts` exits 0.
 - [ ] The `agent-tailscaled` row in `.agro/skills/t3/references/tailscale-mobile.md` states that the session restarts `tailscaled` after an exit. `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/t3/references/tailscale-mobile.md` exits 0.
 - [ ] `.agro/tasks/tailscale-autostart/evidence/manual-review.md` gains a section from the sandbox: the worker stops the existing `agent-tailscaled` session, runs `bash .agro/scripts/tailscaled.sh`, runs `pkill -x tailscaled`, and shows a new `tailscaled` PID within 10 seconds and `timeout 5 tailscale version --daemon` exit 0. The worker leaves the session running.
 
