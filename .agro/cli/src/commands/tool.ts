@@ -30,7 +30,7 @@ import {
 import type { ExecutionTarget } from "../lib/execution/target.js";
 import { sourceDocsUrl } from "../lib/docs.js";
 import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../lib/harnesses/catalog.js";
-import { NAMES, remoteControlDirScript } from "../lib/layout.js";
+import { NAMES } from "../lib/layout.js";
 import {
   readHostConfig,
   recordHarnessRoot,
@@ -139,18 +139,18 @@ async function runSandboxStartScript(
   io: ToolIO,
 ): Promise<number> {
   if (entry.startScript === undefined) return 0;
-  const root = sandboxTargetRoot(target);
+  const controlDir = `${sandboxTargetRoot(target)}/${NAMES.controlDir}`;
   const present = await target.exec({
-    argv: ["test", "-f", `${root}/${NAMES.controlDir}/${entry.startScript}`],
+    argv: ["test", "-f", `${controlDir}/${entry.startScript}`],
     user: "sandbox",
     stdio: "capture",
   });
   if (present.exitCode !== 0) {
-    io.stdout(`${entry.id}: ${entry.startScript} not found under ${root}/${NAMES.controlDir}; not starting ${entry.id}.\n`);
+    io.stdout(`${entry.id}: ${entry.startScript} not found under ${controlDir}; not starting ${entry.id}.\n`);
     return 0;
   }
   const r = await target.exec({
-    argv: remoteControlDirScript(root, entry.startScript, []),
+    argv: ["bash", "-lc", 'exec bash "$1/$2"', "start-script", controlDir, entry.startScript],
     user: "sandbox",
     stdio: "inherit",
   });

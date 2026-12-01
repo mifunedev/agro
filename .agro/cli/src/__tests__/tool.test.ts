@@ -808,7 +808,9 @@ describe("agro tool install tailscale — starts the daemon", () => {
   const isStart = (c: RecordedCall): boolean => c.args.includes(START);
   const sandboxStart = (c: RecordedCall): boolean =>
     isStart(c) && c.cmd === "docker" && c.args[0] === "exec" &&
-    c.args[c.args.indexOf("-u") + 1] === "sandbox" && c.args.includes("/home/sandbox/harness");
+    c.args[c.args.indexOf("-u") + 1] === "sandbox" &&
+    c.args[c.args.indexOf("bash") + 1] === "-lc" &&
+    c.args.includes("/home/sandbox/harness/.agro");
   const isSandboxInstall = (c: RecordedCall): boolean =>
     c.cmd === "docker" && c.args[0] === "exec" && c.args.some((a) => a.includes("pkgs.tailscale.com"));
 
