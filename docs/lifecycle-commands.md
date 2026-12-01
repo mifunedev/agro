@@ -936,13 +936,12 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - `<hand>` is the hand name. `create --name <name>` sets the name. The name
   must match `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`: 1 to 40 characters,
   with no dash at the start or the end. Without `--name`, the name is 6
-  lowercase hex characters, and the brain remote is `hand-<hex>`. The verbs
-  look for the container `agro-hand-<hand>` first.
-  Thus a hand whose name starts with `agro-hand-` resolves by its name.
-- A verb matches a hand only by its exact name, its exact container name
-  `agro-hand-<name>`, or its full container id. A short id prefix never
-  matches a hand. After the label check, each verb acts on the hand by its
-  full container id.
+  lowercase hex characters, and the brain remote is `hand-<hex>`.
+- A plain hand name matches only the container `agro-hand-<name>`. The exact
+  container name `agro-hand-<name>` and the full container id also match. The
+  verbs look for `agro-hand-<hand>` first, so a hand whose name starts with
+  `agro-hand-` resolves by its name. A short id prefix never matches a hand.
+  After the label check, each verb acts on the hand by its full container id.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
@@ -1020,11 +1019,27 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   Docker does not know the brain container by its host name, the verbs exit 1
   with the remedy: run the brain container with its default host name. A
   custom `--hostname` causes this refusal.
-- In container mode, the hand joins the brain networks except `bridge`,
-  `host`, `none`, and internal networks. If no other network remains,
-  `create` exits 1 and names the networks. A brain in egress mode has only an
-  internal network, so the brain cannot run docker hands. SSH connects to
-  `sandbox@agro-hand-<name>` on port 22.
+- In container mode, each hand runs only on the Docker network `agro-hands`.
+  The network has the label `agro.hand.network=1`. The provider creates the
+  network when the network is missing. The provider refuses a network named
+  `agro-hands` without that label. SSH connects to `sandbox@agro-hand-<name>`
+  on port 22.
+- Before `create`, `fork`, and each verb that resolves a hand, the provider
+  connects the brain container to `agro-hands` when the brain is not on the
+  network. The verbs that resolve a hand include `exec`, `fetch`, and
+  `create --project`. Thus a recreated brain container reaches its hands again
+  on its next verb.
+- The brain needs one network of its own other than `bridge`, `host`, `none`,
+  and internal networks. If no such network remains, the verbs exit 1 and name
+  the networks. The provider never connects that brain to `agro-hands`. A
+  brain in egress mode has only an internal network, so the brain cannot run
+  docker hands.
+- When `destroy` removes the last labeled hand, the provider disconnects the
+  brain from `agro-hands` and removes the network.
+- `agro destroy` runs `docker compose down -v` and removes the sandbox
+  network. The hands are not on the sandbox network, so the hands do not stop
+  the removal. The hands continue to run on `agro-hands` after the brain is
+  gone. Run `agro hands destroy <hand>` to remove each hand.
 - Without `/.dockerenv`, the brain uses host mode. A VM booted from the AGRO
   image uses host mode. In host mode, the hand publishes sshd on `127.0.0.1`
   with an ephemeral port. Each call reads the port with `docker port`.
@@ -1038,8 +1053,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   keeps the remote and points the remote at the new hand. The command then
   prints `agro hands create: remote <remote> pointed <old-url> -> <new-url>`
   to stderr. If the remote already has the new URL, the command keeps the
-  remote and prints no notice. Only docker hands get this retarget. For
-  console and exe.dev hands, `create --project` fails when the remote exists.
+  remote and prints no notice. The retarget applies only to docker hands, and
+  only when the old URL points at a docker hand: `sandbox@agro-hand-...` or
+  `sandbox@127.0.0.1:`. For another old URL, and for console and exe.dev
+  hands, `create --project` fails when the remote exists.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
@@ -1056,10 +1073,16 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 
 - If `destroy` removes the container but not the volume, run
   `agro hands destroy <name>` again. The second call removes the leftover
-  labeled volume. The call also works when an unrelated container uses the
-  bare name `<name>`.
-- Guards: no verb changes a container without the label `agro.hand=1`. No
-  verb changes the brain container. A refused verb exits 1 without a change.
+  labeled volume and the fork image. The call also works when an unrelated
+  container uses the bare name `<name>`. `destroy` refuses a leftover volume
+  less than 10 minutes old, because the volume can belong to a create in
+  progress.
+- Guards: no verb changes a container without the label `agro.hand=1`. A
+  refused verb exits 1 without a change.
+- Operator exception: the provider makes only two changes to the brain
+  container: `docker network connect agro-hands <brain>` and
+  `docker network disconnect agro-hands <brain>`. No verb makes another
+  change to the brain container.
 - The two brain guards apply only to a brain in a container. One guard
   compares the host name, and the other guard compares the container id. A
   brain in host mode can give a hand the host name of the brain.
