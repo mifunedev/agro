@@ -162,7 +162,8 @@
         ".agro/skills/delegate/SKILL.md",
         "AGENTS.md"
       ],
-      "commit": "5a15e588"
+      "commit": "5a15e588",
+      "rounds": 0
     },
     {
       "id": "US-006",
@@ -176,15 +177,17 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Round 0: worker commit 9b8b3b46. Advisor verified at 9b8b3b46. 1 executed: subsection says the cwd value must equal /home/sandbox/harness. 2 executed: a non-empty foreground_cwd must also equal it; an empty foreground_cwd is unknown, not a mismatch. 3 executed: CHANGELOG #1697 line names /home/sandbox/harness only, no ~/.agro path; awk count 1; 246 chars. 4 executed: new commit after 3065621b. 5 executed: ste-check exit 0. Machine grep no line. pnpm test 127 files, 3820 passed (exit 0).",
       "dependsOn": [
         "US-005"
       ],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "rounds": 0,
+      "commit": "9b8b3b46"
     }
   ],
   "pr": 1697
