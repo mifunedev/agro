@@ -83,6 +83,21 @@ Status: DRAFT
 - [ ] The change lands as new commits after `436c784c`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.
 
+### US-005: Start advisors only in the sandbox
+
+**Description:** As the operator, I want advisors to start only in the sandbox so that the rule keeps `AGENTS.md` non-negotiable 1.
+
+**Acceptance Criteria:**
+
+- [ ] The subsection has no host branch for Herdr: no `realpath "$HOME/.agro/workspaces/harness"` and no instruction to open an advisor tab on the host.
+- [ ] The subsection states that advisors start only in the sandbox, at `/home/sandbox/harness`.
+- [ ] The subsection states that the in-sandbox working-directory check is best-effort and cannot see the bind-mount source.
+- [ ] The `AGENTS.md` harness folder entry scopes the rule to the supervisor and the advisors it spawns.
+- [ ] Delegate item 16 scopes the harness folder rule to the supervisor and the advisors it spawns, and no line of the item is longer than 90 characters.
+- [ ] `grep -rn "agro-supervisor\|ts\.net" .agro/skills AGENTS.md CHANGELOG.md` prints no line.
+- [ ] The change lands as new commits after `f02f853d`.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0.
+
 ## Summary
 
 The operator decided to add a standing harness folder rule. The first direction scoped the rule to one named machine. A later operator direction replaced that scope with the supervisor role, because a machine name differs on each user's machine (US-004). Every supervisor session, advisor spawn, and workspace operation must start from the harness folder `~/.agro/workspaces/harness`. A start from another folder is a violation.
