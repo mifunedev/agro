@@ -623,7 +623,11 @@ function currentBranch(deps: HandsDeps, path: string): string | undefined {
   return result.status === 0 && branch !== undefined && branch !== "" ? branch : undefined;
 }
 
-const DOCKER_REMOTE_PREFIX = `sandbox@${HAND_PREFIX}`;
+const DOCKER_REMOTE_MARK = "docker";
+
+function remoteMarkKey(remote: string): string {
+  return `remote.${remote}.agroHand`;
+}
 
 function pointRemote(
   deps: HandsDeps,
@@ -631,16 +635,21 @@ function pointRemote(
   remote: string,
   url: string,
   retarget: boolean,
-): { action: "add" | "set-url"; result: RunResult; previous?: string } {
-  const git = (args: string[]) => deps.run("git", ["-C", path, "remote", ...args], { stdio: "capture" });
-  const added = git(["add", remote, url]);
+): { action: "add" | "set-url" | "keep"; result: RunResult; previous?: string } {
+  const git = (args: string[]) => deps.run("git", ["-C", path, ...args], { stdio: "capture" });
+  const added = git(["remote", "add", remote, url]);
   if (added.status === 0 || !retarget) return { action: "add", result: added };
-  const current = git(["get-url", remote]);
+  const current = git(["remote", "get-url", remote]);
   if (current.status !== 0) return { action: "add", result: added };
   const previous = current.stdout?.trim() ?? "";
-  if (previous === url) return { action: "set-url", result: current };
-  if (!previous.startsWith(DOCKER_REMOTE_PREFIX)) return { action: "add", result: added };
-  return { action: "set-url", result: git(["set-url", remote, url]), previous };
+  if (previous === url) return { action: "keep", result: current };
+  const mark = git(["config", "--get", remoteMarkKey(remote)]);
+  if (mark.status !== 0 || mark.stdout?.trim() !== DOCKER_REMOTE_MARK) return { action: "add", result: added };
+  return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
+}
+
+function markRemote(deps: HandsDeps, path: string, remote: string): RunResult {
+  return deps.run("git", ["-C", path, "config", remoteMarkKey(remote), DOCKER_REMOTE_MARK], { stdio: "capture" });
 }
 
 function pushProject(
@@ -676,6 +685,15 @@ function pushProject(
     return added.result.status ?? 1;
   }
   if (added.previous !== undefined) io.stderr(`${prefix}: remote ${remote} pointed ${added.previous} -> ${url}\n`);
+  if (retarget && added.action !== "keep") {
+    const marked = markRemote(deps, local.path, remote);
+    if (marked.status !== 0) {
+      io.stderr(
+        `${prefix}: git config ${remoteMarkKey(remote)} failed: ${marked.stderr?.trim() || messageOf(marked.error)}\n`,
+      );
+      return marked.status ?? 1;
+    }
+  }
   const pushed = deps.run("git", ["-C", local.path, "push", remote, local.branch], {
     stdio: "inherit",
     env: gitEnv(deps, hand),
