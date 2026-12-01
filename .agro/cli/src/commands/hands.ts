@@ -40,7 +40,7 @@ import {
   type HandProvider,
 } from "../lib/hands/provider.js";
 import { DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
-import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
+import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
 import type { HandProviderId } from "../lib/host-config.js";
@@ -623,6 +623,18 @@ function currentBranch(deps: HandsDeps, path: string): string | undefined {
   return result.status === 0 && branch !== undefined && branch !== "" ? branch : undefined;
 }
 
+function pointRemote(
+  deps: HandsDeps,
+  path: string,
+  remote: string,
+  url: string,
+): { action: "add" | "set-url"; result: RunResult } {
+  const git = (args: string[]) => deps.run("git", ["-C", path, "remote", ...args], { stdio: "capture" });
+  const added = git(["add", remote, url]);
+  if (added.status === 0 || git(["get-url", remote]).status !== 0) return { action: "add", result: added };
+  return { action: "set-url", result: git(["set-url", remote, url]) };
+}
+
 function pushProject(
   io: HandsIO,
   deps: HandsDeps,
@@ -646,12 +658,12 @@ function pushProject(
     io.stderr(`${prefix}: preparing ~/${folder} on hand ${hand.label} failed with status ${prepared}\n`);
     return prepared;
   }
-  const added = deps.run("git", ["-C", local.path, "remote", "add", remote, `${sshDest}:${folder}`], {
-    stdio: "capture",
-  });
-  if (added.status !== 0) {
-    io.stderr(`${prefix}: git remote add ${remote} failed: ${added.stderr?.trim() || messageOf(added.error)}\n`);
-    return added.status ?? 1;
+  const added = pointRemote(deps, local.path, remote, `${sshDest}:${folder}`);
+  if (added.result.status !== 0) {
+    io.stderr(
+      `${prefix}: git remote ${added.action} ${remote} failed: ${added.result.stderr?.trim() || messageOf(added.result.error)}\n`,
+    );
+    return added.result.status ?? 1;
   }
   const pushed = deps.run("git", ["-C", local.path, "push", remote, local.branch], {
     stdio: "inherit",

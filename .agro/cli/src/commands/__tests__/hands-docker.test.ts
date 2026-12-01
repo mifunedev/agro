@@ -43,6 +43,7 @@ interface FakeOptions {
   preflight?: RunResult;
   hands?: HandFixture[];
   memCaps?: number[];
+  remotes?: Record<string, string>;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -100,13 +101,23 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "network" && second === "inspect") return ok("false\n");
     return ok("");
   };
+  const remotes = { ...options.remotes };
+  const remote = ([action, name, url]: string[]): RunResult => {
+    const known = Object.hasOwn(remotes, name);
+    if (action === "get-url") return known ? ok(`${remotes[name]}\n`) : { status: 2, stderr: `error: No such remote '${name}'\n` };
+    if (action === "add" && known) return { status: 3, stderr: `error: remote ${name} already exists.\n` };
+    if (action === "set-url" && !known) return { status: 2, stderr: `error: No such remote '${name}'\n` };
+    remotes[name] = url;
+    return ok("");
+  };
   const run: LifecycleRunner = (cmd, args, opts) => {
     calls.push({ cmd, args, gitSsh: opts.env?.GIT_SSH_COMMAND });
     if (cmd === "docker") return docker(args);
     if (cmd === "git" && args.includes("symbolic-ref")) return ok("main\n");
+    if (cmd === "git" && args[2] === "remote") return remote(args.slice(3));
     return { status: 0 };
   };
-  return { calls, run };
+  return { calls, run, remotes };
 }
 
 function dockerCalls(calls: RunCall[]): string[][] {
@@ -222,11 +233,26 @@ describe("agro hands with hands.provider docker", () => {
       "--",
     ]);
     expect(ssh.args[7]).toBe("sandbox@127.0.0.1");
-    const remote = r.calls.find((c) => c.cmd === "git" && c.args.includes("remote"))!;
+    const remote = r.calls.find((c) => c.cmd === "git" && c.args.includes("add"))!;
     expect(remote.args.slice(-3)).toEqual(["add", "hand-dev", "sandbox@127.0.0.1:projects/acme/widget"]);
     const push = r.calls.find((c) => c.cmd === "git" && c.args.includes("push"))!;
     expect(push.gitSsh).toBe(`ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${ID2} -o Port=49153`);
     expect(h.stdout()).toContain("remote: hand-dev\n");
+  });
+
+  it("reuses an existing hand remote on create --project and points it at the new hand", async () => {
+    const r = fakeDocker({ remotes: { "hand-w": "sandbox@agro-hand-w:projects/acme/widget" } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
+    expect(remoteCalls).toEqual([
+      ["add", "hand-w", "sandbox@127.0.0.1:projects/acme/widget"],
+      ["get-url", "hand-w"],
+      ["set-url", "hand-w", "sandbox@127.0.0.1:projects/acme/widget"],
+    ]);
+    expect(r.remotes["hand-w"]).toBe("sandbox@127.0.0.1:projects/acme/widget");
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
+    expect(h.stdout()).toContain("remote: hand-w\n");
   });
 
   it.each([
