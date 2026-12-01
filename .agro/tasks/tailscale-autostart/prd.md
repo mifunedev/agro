@@ -179,3 +179,15 @@ None.
 - [ ] CI is green on the task PR.
 
 ## Lessons
+
+1. Claim: an edit to `docs/lifecycle-commands.md` makes the sandbox routing replay stale. Evidence: CI on `55686fb2` failed `sandbox-routing.test.ts` with `stale source: instructionSha256`. The advisor did not run the full suite after the docs story integrated. Outcome: fixed in this PR. US-005 round 2 restored the file to `origin/development`. The advisor dropped US-005 criterion 2 by design.
+2. Claim: review round 1 found four defects. `enable` failed outside an AGRO project. An older control directory without the script failed the start. A host install started a daemon or a root unit without consent. The boot start launched the tmux server with the root entrypoint environment. Evidence: `/code-review high 1693` on `ffb347fa`. Outcome: fixed in this PR (`def50514`, `30808578`, `f01405e7`, `faef528c`).
+3. Claim: review round 1 found a concurrent-start race and test PATH leaks to system binaries. Evidence: the same review. Outcome: fixed in this PR (`def50514`, `30808578`).
+4. Claim: review round 2 found six defects. The liveness call had no timeout. `enable` had no `tailscaled` guard. The install start used a non-login shell. The prefix sat at the end of PATH. The boot call had no file guard. The script lookup preferred the cwd. Evidence: `/code-review high 1693` on `f31efa91`. Outcome: fixed in this PR (`b5fb3ce9`, `faefa59e`, `ce8ad33d`, `c0351c26`).
+5. Claim: `agro tool uninstall tailscale` leaves the daemon running. Evidence: review rounds 1 and 2. Outcome: dropped. A container restart stops the daemon, and a stop step adds catalog machinery for a rare path.
+6. Claim: `agro tool install tailscale` from a nested project with an older `.agro/` skips the start, while `enable` falls back to the harness. Evidence: review round 2. Outcome: dropped. The boot start covers the case, and a shared resolver adds machinery. The operator capped review at two rounds.
+7. Claim: the tmux debug hint points at a session that closes when `tailscaled` exits. Evidence: review round 1. Outcome: dropped. The behavior predates this PR in `t3-mobile.ts`.
+8. Claim: `sandboxTargetRoot` and the `/home/sandbox/harness` literal now exist in `tool.ts`, `harness.ts`, and `t3-mobile.ts`. Evidence: US-003 and US-004 worker reports. Outcome: dropped. One shared constant needs an edit to `harness.ts`, which this PR does not change, and the copies carry no behavior risk.
+9. Claim: `INSTALL_TAILSCALE` is a retired-key guard, not dormant configuration. Evidence: `RETIRED_KEYS` in `.agro/cli/src/lib/config-render.ts` and `env-file.test.ts:131`. Outcome: dropped. The plan keeps the guard.
+10. Claim: `/usr/local/bin/agro` does not contain branch changes, and `pnpm -C .agro/cli build` failed without `npm ci`. Evidence: US-006 worker report. Outcome: dropped. Tooling friction; root `pnpm build` exits 0.
+11. Claim: the image build failed once on a `hadolint` download with HTTP 618. Evidence: run `46580873213`. Outcome: dropped. A network flake; the rerun passed.

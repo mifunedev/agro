@@ -72,3 +72,22 @@ The PID stays `392814` and the count stays `1`. The daemon answers and the node 
 ## D. Container restart (pending the operator)
 
 Pending: the operator restarts the container on the host, then confirms whether `tailscale version --daemon` answers after the restart. This transcript does not cover that step.
+
+## Final-code recheck (advisor)
+
+The advisor ran this check on `56117819`, after both review rounds, with the worktree build `node .agro/cli/dist/agro.js` (`pnpm build` exit 0). The daemon from section B was still up.
+
+```
+$ node .agro/cli/dist/agro.js tool install tailscale
+tailscale: already installed (tailscale)
+[exit 0]
+$ pgrep -a tailscaled
+392814 /home/sandbox/.local/bin/tailscaled --tun=userspace-networking --statedir=/home/sandbox/.tailscale
+$ tmux has-session -t agent-tailscaled
+[exit 0]
+$ timeout 5 tailscale version --daemon | tail -1
+Daemon: 1.102.3-t9329c3677-ga522f65e9
+[exit 0]
+```
+
+The run started no second daemon. The PID stayed 392814.
