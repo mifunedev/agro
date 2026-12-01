@@ -127,7 +127,7 @@ Selected approach: put the full rule in `## Role boundary` of the supervisor ski
 
 | File | Function(s) / Symbol(s) | Role |
 |---|---|---|
-| `.agro/skills/supervisor/SKILL.md` | `## Role boundary` | Holds the full machine-scoped rule |
+| `.agro/skills/supervisor/SKILL.md` | `## Role boundary` | Holds the role-scoped harness folder rule and the operator rule |
 | `.agro/skills/delegate/SKILL.md` | `## Waves` | Holds one pointer line to the supervisor rule |
 | `CHANGELOG.md` | `## [Unreleased]` `### Changed` | Records the user-visible workflow change |
 | `AGENTS.md` | `## A small glossary` | Holds the operator entry and the harness folder entry |
@@ -181,6 +181,7 @@ None
 - [ ] Every US-003 criterion passes on the task branch.
 - [ ] Every US-004 criterion passes on the task branch. US-004 supersedes each earlier criterion that names a machine, a machine check, or a machine exclusion.
 - [ ] Every US-005 criterion passes on the task branch.
+- [ ] Every US-006 criterion passes on the task branch.
 - [ ] `pnpm test` exits 0, or each failure also appears in `evidence/baseline.md`.
 
 ## Lessons
