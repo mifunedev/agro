@@ -14,7 +14,7 @@ Status: DRAFT
 - [ ] The Duty 1 `herdr tab create` example in `.agro/skills/supervisor/SKILL.md` uses `--label advisor-1`.
 - [ ] `.agro/skills/supervisor/SKILL.md` still contains the line `herdr agent rename w7:p4 advisor-1`.
 - [ ] `CHANGELOG.md` has exactly one new line under `## [Unreleased]` → `### Changed` that records the prefix change.
-- [ ] `git grep -n "agent-advisor" -- . ':!.claude'` prints only the new `CHANGELOG.md` line.
+- [ ] `git grep -n "agent-advisor" -- . ':!.claude' ':!.agro/tasks'` prints only the new `CHANGELOG.md` line.
 - [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
 
