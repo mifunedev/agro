@@ -72,26 +72,30 @@ in the loop "operator", never a personal name.
 `agro-sbx-local` or any other machine.
 
 On `agro-supervisor`, every session, every advisor spawn, and every workspace
-operation starts from the harness folder `~/.agro/workspaces/harness`. An action
-outside the harness folder is a violation. Each advisor tab on
-`agro-supervisor` opens at the exact harness folder root. After launch, a
-session that started at the root can run work below the root, for example in a
-worktree under `.worktrees/`.
+operation starts from the harness folder. A session, an advisor spawn, or a
+workspace operation with any other start folder is a violation.
+Each advisor tab on `agro-supervisor` opens at the exact harness folder root.
+After launch, a session that started at the root can run work below the root,
+for example in a worktree under `.worktrees/`.
 
-Run the rule and its checks on the `agro-supervisor` VM host, where
-`$HOME/.agro/workspaces/harness` exists. Check the machine first on the VM host.
-On the brain, `hostname -s` prints `agro-supervisor`.
+The harness folder has two views. On the VM host, the path is
+`~/.agro/workspaces/harness`. Inside the sandbox, the bind mount in
+`.devcontainer/docker-compose.yml` shows the same folder at
+`/home/sandbox/harness`.
 
-```bash
-hostname -s
-realpath "$HOME/.agro/workspaces/harness"
-```
+Check the machine first with `hostname -s`. Only on the VM host does
+`hostname -s` print `agro-supervisor`. Inside the sandbox, `hostname -s` prints
+the container ID and does not identify the machine. If `hostname -s` prints a
+container ID, confirm the machine from the VM host before you apply or skip the
+rule.
 
-On `agro-supervisor`, pass `--cwd "$HOME/.agro/workspaces/harness"` to
-`herdr tab create`. Before the harness launches, run the working-directory check
-of § Duty 1 with `herdr pane get <pane>`. Compare both reported directories with
-the `realpath` output, not with the literal `~` path. The check applies before
-launch only, because `foreground_cwd` moves after launch.
+Use the harness folder path on the side where Herdr runs. Inside the sandbox,
+the path is `/home/sandbox/harness`. On the VM host, the path is the output of
+`realpath "$HOME/.agro/workspaces/harness"`. Pass that path to
+`herdr tab create --cwd`. Before the harness launches, run the working-directory
+check of § Duty 1 with `herdr pane get <pane>`. Both reported directories must
+equal that path exactly. Do not compare with the literal `~` path. The check
+applies before launch only, because `foreground_cwd` moves after launch.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
 one time. After a second mismatch, do not launch. Stop and report the blocker
@@ -158,8 +162,8 @@ herdr tab create --workspace w7 --cwd /home/sandbox/harness \
 ```
 
 Clear the inherited supervisor destination in the tab environment. On
-`agro-supervisor`, use the harness folder path of § Harness folder and operator
-rules instead of `/home/sandbox/harness`.
+`agro-supervisor`, § Harness folder and operator rules names the harness folder
+path for the VM host and for the sandbox.
 
 Confirm the resolved working directory before you launch the harness.
 
