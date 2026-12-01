@@ -10,10 +10,10 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] The Duty 1 "Tab names" bullet in `.agro/skills/supervisor/SKILL.md` names `advisor-*` for an advisor tab, `agent-*` for another agent tab, and `dev-*` for a development environment tab.
+- [ ] The Duty 1 "Tab names" bullet in `.agro/skills/supervisor/SKILL.md` names `advisor-*` for an advisor tab and `dev-*` for a development environment tab. US-002 criterion 1 replaces the original `agent-*` clause of this criterion.
 - [ ] The Duty 1 `herdr tab create` example in `.agro/skills/supervisor/SKILL.md` uses `--label advisor-1`.
 - [ ] `.agro/skills/supervisor/SKILL.md` still contains the line `herdr agent rename w7:p4 advisor-1`.
-- [ ] `CHANGELOG.md` has exactly one new line under `## [Unreleased]` → `### Changed` that records the prefix change.
+- [ ] The `### Changed` section under `## [Unreleased]` in `CHANGELOG.md` has exactly one new line, and the line records the prefix change.
 - [ ] `git grep -n "agent-advisor" -- . ':!.claude' ':!.agro/tasks'` prints only the new `CHANGELOG.md` line.
 - [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
@@ -28,7 +28,7 @@ Status: DRAFT
 - [ ] `grep -c 'agent-\*' .agro/skills/supervisor/SKILL.md` prints `0`.
 - [ ] `.agro/skills/supervisor/SKILL.md` still contains `--label advisor-1` and `herdr agent rename w7:p4 advisor-1`.
 - [ ] The US-001 line in `CHANGELOG.md` under `## [Unreleased]` → `### Changed` records the `advisor-*` prefix, the removal of the `agent-*` tab rule, and the `dev-*` prefix in one imperative sentence of 250 characters or less with the PR #1696 link.
-- [ ] `git diff --numstat origin/development...HEAD -- CHANGELOG.md` prints `1	0	CHANGELOG.md`.
+- [ ] `git diff -U0 origin/development...HEAD -- CHANGELOG.md` removes no line and adds one bullet under `### Changed`. The US-003 `### Security` lines are the only other additions.
 - [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
 
@@ -70,6 +70,8 @@ A bounded worker made the first edit in commit `30d7f116` before the operator am
 | Surface | Change Type | Description |
 |---|---|---|
 | Supervisor skill text | Rule change | The advisor tab prefix changes from `agent-advisor-*` to `advisor-*` |
+| Supervisor skill text | Rule removal | The skill drops the `agent-*` tab rule. The `dev-*` rule stays |
+| `package.json` `pnpm.overrides` | Dependency resolution | The `terser` override `^5.51.3` removes `terser@5.46.1` and its optional dependencies from `pnpm-lock.yaml` |
 
 ## Storage
 
@@ -111,7 +113,7 @@ None.
 
 - **Pipeline deviation.** The first brief approved a tight path with no plan. A worker made commit `30d7f116`, and the advisor opened draft PR #1696 before the operator amendment required the full pipeline. The advisor kept that work, wrote this plan and `prd.json`, and recorded `30d7f116` as round 0 of US-001. Outcome: fixed in this PR.
 - **No issue.** The brief says that the change needs no issue, and the amendment adds no issue step. The tracker rule in `.agro/skills/prd/references/tracker.md` requires `--issue <N>` and a `branchName` of `<prefix>/<N>-<slug>`. `next.sh` binds a task to the current branch by `branchName`, so `prd.json` uses `skill/advisor-tab-prefix`. Outcome: dropped. The brief decides the issue question.
-- **Decision.** A non-advisor agent tab keeps `agent-*`, and a development environment tab keeps `dev-*`. The brief changes only the advisor prefix, and the `agent-*` rule in `.agro/skills/t3/references/sandbox-processes.md` stays correct. Outcome: fixed in this PR.
+- **Decision (replaced by US-002).** US-001 kept `agent-*` for a non-advisor agent tab. The second assignment asked for an investigation. No skill, doc, script, or live tab on agro-sbx-local showed a non-advisor agent tab, so US-002 removed the `agent-*` tab rule. The `dev-*` prefix stays. The `agent-*` tmux session names in the `t3` skill stay. Live tabs on agro-supervisor stay unverified: SSH host key verification and the tailnet SSH policy blocked access. Outcome: fixed in this PR.
 - **Grep result.** On `origin/development`, `git grep -n "agent-advisor" -- . ':!.claude'` found one match: the `--label agent-advisor-1` example in `.agro/skills/supervisor/SKILL.md`. This PR changes that match. Outcome: fixed in this PR.
 - **Review pass 1, changelog format.** The first `CHANGELOG.md` line had two sentences and no link. `/git` § Changelog requires one imperative sentence with a PR or issue link. Worker commit `2e01843f` rewrote the line. Outcome: fixed in this PR.
 - **Review pass 1, condition count.** Duty 1 said "Three conditions hold together." above four bullets. The "Tab names" bullet that this PR changes is the fourth bullet. Worker commit `2e01843f` changed the word to "Four". Outcome: fixed in this PR.
