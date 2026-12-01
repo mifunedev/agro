@@ -39,8 +39,8 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] `jq -r '.pnpm.overrides.terser' package.json` prints `^5.51.3`.
-- [ ] `grep -c 'terser@5.46.1' pnpm-lock.yaml` prints `0`, and `pnpm-lock.yaml` resolves `terser` to a version of `5.51.3` or later.
-- [ ] `git diff --name-only origin/development...HEAD` lists `package.json` and `pnpm-lock.yaml`. The `pnpm-lock.yaml` diff changes only `terser` entries and the `terser@` references in other dependency keys.
+- [ ] `grep -c 'terser@5.46.1' pnpm-lock.yaml` prints `0`. `pnpm-lock.yaml` has no `terser` version below `5.51.3`. `terser` is an optional peer of `vite`, and the lockfile can omit `terser`.
+- [ ] `git diff --name-only origin/development...HEAD` lists `package.json` and `pnpm-lock.yaml`. The `pnpm-lock.yaml` diff changes no version of a package that it keeps. The diff removes only `terser` and the optional packages that only `terser` uses.
 - [ ] `pnpm install --frozen-lockfile` exits 0.
 - [ ] `pnpm run security:audit` exits 0.
 - [ ] `pnpm typecheck`, `pnpm run build:harness`, and `pnpm test` exit 0.
