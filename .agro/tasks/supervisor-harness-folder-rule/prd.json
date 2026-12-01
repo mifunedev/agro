@@ -152,8 +152,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md .agro/skills/delegate/SKILL.md AGENTS.md` exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Round 0: worker commit 5a15e588. Advisor verified at 5a15e588. 1 executed: grep -c realpath over the subsection -> 0; no host-side tab instruction. 2 executed: subsection says advisors start only in the sandbox and passes /home/sandbox/harness. 3 executed: check is best-effort because it cannot see the bind-mount source. 4 executed: AGENTS.md:107-110 scopes to the supervisor and the advisors it spawns. 5 executed: item 16 scope sentence present; awk length>90 over lines 165-168 -> 0. 6 executed: grep agro-supervisor|tail64cf51 over .agro/skills AGENTS.md CHANGELOG.md -> no line; the ts.net pattern matches only pre-existing generic <tailnet> placeholders in the t3 skill and CHANGELOG #1394, outside this PR. 7 executed: new commit after f02f853d. 8 executed: ste-check exit 0. pnpm test 127 files, 3820 passed (exit 0).",
       "dependsOn": [
         "US-004"
       ],
@@ -161,7 +161,8 @@
         ".agro/skills/supervisor/SKILL.md",
         ".agro/skills/delegate/SKILL.md",
         "AGENTS.md"
-      ]
+      ],
+      "commit": "5a15e588"
     }
   ],
   "pr": 1697
