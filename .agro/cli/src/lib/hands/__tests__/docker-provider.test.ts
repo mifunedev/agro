@@ -87,6 +87,9 @@ const inspect = (target: string) => key("container", "inspect", "--format", INSP
 const volumeCreate = (name: string) =>
   key("volume", "create", "--label", "agro.hand=1", "--label", `agro.hand.name=${name}`, `agro-hand-${name}`);
 const install = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "bash", "-lc", INSTALL_SCRIPT);
+const PROBE_SCRIPT =
+  'i=0; while [ $i -lt 120 ]; do grep -qi ":0016 00000000:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
 const mems = (...ids: string[]) => key("inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
 const volumeExists = (name: string) => key("volume", "inspect", "--format", "{{.Name}}", `agro-hand-${name}`);
@@ -169,6 +172,7 @@ function createScript(name: string, extra: Script = {}): Script {
     [IDS]: ok(""),
     [IMAGE_INSPECT]: ok("sha256:abc\n"),
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
+    [probe(name)]: ok(),
     [install(name)]: ok(`added 1 package in 516ms\n${VERSION}\n`),
     [port(name)]: ok("127.0.0.1:49153\n"),
     ...extra,
@@ -399,7 +403,7 @@ describe("docker provider create", () => {
         remoteName: "hand-alpha",
       },
     });
-    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "image", "volume", "run", "ps", "exec", "port"]);
+    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "image", "volume", "run", "ps", "exec", "exec", "port"]);
   });
 
   it("runs the exact capped container for n4 on the brain networks inside a container", async () => {
@@ -688,6 +692,7 @@ describe("docker provider lifecycle verbs", () => {
       [key(...copy)]: ok(),
       [key(...runArgv("copy", 4, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork"))]: ok(`${ID2}\n`),
       [port("copy")]: ok("127.0.0.1:49300\n"),
+      [probe("copy")]: ok(),
       ...extra,
     };
   }
@@ -705,6 +710,7 @@ describe("docker provider lifecycle verbs", () => {
     if (!result.ok) return;
     expect(result.value.job).toBeNull();
     expect(result.value.hand).toMatchObject({ id: ID2, name: "copy", spec: "n4", sshPort: 49300, hostKeyAlias: ID2 });
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy")]);
   });
 
   it("fork refuses when admission fails and commits nothing", async () => {
@@ -956,5 +962,75 @@ describe("docker provider review round 1", () => {
     expect(START_SCRIPT_UNDER_TEST).toContain(
       'if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A',
     );
+  });
+});
+
+describe("docker provider sshd readiness", () => {
+  it("waits for sshd before the agro install in create", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, { [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`) }),
+    );
+    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+    expect(execs).toEqual([probe(name), install(name)]);
+  });
+
+  it("removes the container and volume when sshd never listens in create", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`),
+        [probe(name)]: { status: 1, stdout: "", stderr: "" },
+        [key("rm", "-f", "agro-hand-alpha")]: ok(),
+        [key("volume", "rm", "agro-hand-alpha")]: ok(),
+      }),
+    );
+    expect(await provider.create({ name }, silent)).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 30 s",
+    });
+    expect(calls.some((c) => c.args.join(" ") === install(name).slice(7))).toBe(false);
+    expect(calls.slice(-2).map((c) => c.args.join(" "))).toEqual(["rm -f agro-hand-alpha", "volume rm agro-hand-alpha"]);
+  });
+
+  it("waits for sshd before fork returns and cleans up when it never listens", async () => {
+    const copy = [
+      "run",
+      "--rm",
+      "--user",
+      "root",
+      "-v",
+      "agro-hand-alpha:/from",
+      "-v",
+      "agro-hand-copy:/to",
+      "--entrypoint",
+      "sh",
+      "agro-hand-copy:fork",
+      "-c",
+      "cp -a /from/. /to/",
+    ];
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2" }),
+      [INFO]: ok(`${MEM_TOTAL} 32\n`),
+      [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
+      [IDS]: ok(""),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
+      [volumeCreate("copy")]: ok("agro-hand-copy\n"),
+      [key(...copy)]: ok(),
+      [key(...runArgv("copy", 2, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork"))]: ok(`${ID2}\n`),
+      [probe("copy")]: { status: 1, stdout: "", stderr: "" },
+    });
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "sshd did not start in hand copy within 30 s",
+    });
+    expect(calls.slice(-4).map((c) => c.args.join(" "))).toEqual([
+      probe("copy").slice(7),
+      "rm -f agro-hand-copy",
+      "volume rm agro-hand-copy",
+      "image rm agro-hand-copy:fork",
+    ]);
   });
 });

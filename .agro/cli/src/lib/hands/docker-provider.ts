@@ -37,7 +37,10 @@ export const START_SCRIPT = [
   "exec /usr/sbin/sshd -D -e",
 ].join(" && ");
 
-const HAND_NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
+export const SSHD_PROBE_SCRIPT =
+  'i=0; while [ $i -lt 120 ]; do grep -qi ":0016 00000000:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+
+const HAND_NAME =/^[a-z0-9][a-z0-9-]{0,39}$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const DEFAULT_BRIDGE = "bridge";
@@ -405,6 +408,11 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!admitted.ok) {
       cleanup(planned.name, created);
       return admitted;
+    }
+    const probed = docker(run, ["exec", "--user", "root", containerName(planned.name), "sh", "-c", SSHD_PROBE_SCRIPT]);
+    if (!succeeded(probed)) {
+      cleanup(planned.name, created);
+      return fail(`sshd did not start in hand ${planned.name} within 30 s`);
     }
     return started;
   }
