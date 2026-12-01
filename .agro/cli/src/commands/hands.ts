@@ -628,11 +628,13 @@ function pointRemote(
   path: string,
   remote: string,
   url: string,
-): { action: "add" | "set-url"; result: RunResult } {
+): { action: "add" | "set-url"; result: RunResult; previous?: string } {
   const git = (args: string[]) => deps.run("git", ["-C", path, "remote", ...args], { stdio: "capture" });
   const added = git(["add", remote, url]);
-  if (added.status === 0 || git(["get-url", remote]).status !== 0) return { action: "add", result: added };
-  return { action: "set-url", result: git(["set-url", remote, url]) };
+  if (added.status === 0) return { action: "add", result: added };
+  const current = git(["get-url", remote]);
+  if (current.status !== 0) return { action: "add", result: added };
+  return { action: "set-url", result: git(["set-url", remote, url]), previous: current.stdout?.trim() ?? "" };
 }
 
 function pushProject(
@@ -658,13 +660,15 @@ function pushProject(
     io.stderr(`${prefix}: preparing ~/${folder} on hand ${hand.label} failed with status ${prepared}\n`);
     return prepared;
   }
-  const added = pointRemote(deps, local.path, remote, `${sshDest}:${folder}`);
+  const url = `${sshDest}:${folder}`;
+  const added = pointRemote(deps, local.path, remote, url);
   if (added.result.status !== 0) {
     io.stderr(
       `${prefix}: git remote ${added.action} ${remote} failed: ${added.result.stderr?.trim() || messageOf(added.result.error)}\n`,
     );
     return added.result.status ?? 1;
   }
+  if (added.previous !== undefined) io.stderr(`${prefix}: remote ${remote} pointed ${added.previous} -> ${url}\n`);
   const pushed = deps.run("git", ["-C", local.path, "push", remote, local.branch], {
     stdio: "inherit",
     env: gitEnv(deps, hand),

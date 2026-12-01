@@ -253,6 +253,9 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.remotes["hand-w"]).toBe("sandbox@127.0.0.1:projects/acme/widget");
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
     expect(h.stdout()).toContain("remote: hand-w\n");
+    expect(h.stderr()).toBe(
+      "agro hands create: remote hand-w pointed sandbox@agro-hand-w:projects/acme/widget -> sandbox@127.0.0.1:projects/acme/widget\n",
+    );
   });
 
   it.each([
