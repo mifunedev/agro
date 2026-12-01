@@ -48,8 +48,8 @@
         "The `tool-catalog.test.ts` assertions that `entrypoint.sh` contains no `INSTALL_TAILSCALE`, no pinned tarball name, and no checksum still pass."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Advisor on integrated branch: bash -n entrypoint exit 0; pnpm test exit 0 (127 files, 3802 passed) incl entrypoint.test.ts and tool-catalog.test.ts; call at entrypoint.sh:512 after /var/run/tailscale line 511, wrapped in if ! ... echo [entrypoint]. Worker executed set -e tolerance and not-installed tests with stub gosu. Reasoned: real gosu HOME=/home/sandbox not run. Review round 1: boot call now gosu sandbox bash -lc exec bash tailscaled.sh (login env for tmux server); hermetic test PATH. Advisor: entrypoint.sh:512 verified, pnpm test exit 0. Review round 2: boot call guarded by [ -f script ]. Advisor: pnpm test exit 0, bash -n exit 0. Operator approved round 3 on 2026-11-30.",
+      "passes": true,
+      "notes": "Advisor on integrated branch: bash -n entrypoint exit 0; pnpm test exit 0 (127 files, 3802 passed) incl entrypoint.test.ts and tool-catalog.test.ts; call at entrypoint.sh:512 after /var/run/tailscale line 511, wrapped in if ! ... echo [entrypoint]. Worker executed set -e tolerance and not-installed tests with stub gosu. Reasoned: real gosu HOME=/home/sandbox not run. Review round 1: boot call now gosu sandbox bash -lc exec bash tailscaled.sh (login env for tmux server); hermetic test PATH. Advisor: entrypoint.sh:512 verified, pnpm test exit 0. Review round 2: boot call guarded by [ -f script ]. Advisor: pnpm test exit 0, bash -n exit 0. Operator approved round 3 on 2026-11-30. Round 3: boot launches start in background (start_tailscaled &, log /tmp/agro-tailscaled-boot.log); slow-script test boots <2 s. Advisor: pnpm test exit 0 (3820), bash -n exit 0. Criterion 3 changed by design: skip line goes to boot log.",
       "dependsOn": [
         "US-001"
       ],
@@ -57,7 +57,7 @@
         ".devcontainer/entrypoint.sh",
         ".agro/scripts/__tests__/entrypoint.test.ts"
       ],
-      "commit": "faefa59e",
+      "commit": "104f38f9",
       "rounds": 3
     },
     {
@@ -101,8 +101,8 @@
         "`git grep -n \"agent-tailscaled\" -- .agro/cli/src ':!*__tests__*'` prints no line."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Advisor: pnpm test exit 0 incl t3-mobile.test.ts; typecheck exit 0; git grep agent-tailscaled in non-test cli src exit 1 (no lines). Worker: tailscaledUnit/UNIT_*/TMUX_SESSION/SYSTEMD_RUN_DIR/writeTemp/wait loop deleted; script failure exit 7 propagates, no tailscale up. Output change: no tailscaled: running line; enable now requires an AGRO project. Review round 1: script resolved from cwd ancestors that contain it, then /home/sandbox/harness in sandbox, then brainHarnessRoot; none found -> exit 1 with message, no throw. Advisor: pnpm test exit 0, typecheck exit 0. Review round 2: exit 1 naming <prefix>/bin/tailscaled when daemon binary missing; harness copies preferred over cwd ancestors. Advisor: pnpm test exit 0, typecheck exit 0. Operator approved round 3 on 2026-11-30.",
+      "passes": true,
+      "notes": "Advisor: pnpm test exit 0 incl t3-mobile.test.ts; typecheck exit 0; git grep agent-tailscaled in non-test cli src exit 1 (no lines). Worker: tailscaledUnit/UNIT_*/TMUX_SESSION/SYSTEMD_RUN_DIR/writeTemp/wait loop deleted; script failure exit 7 propagates, no tailscale up. Output change: no tailscaled: running line; enable now requires an AGRO project. Review round 1: script resolved from cwd ancestors that contain it, then /home/sandbox/harness in sandbox, then brainHarnessRoot; none found -> exit 1 with message, no throw. Advisor: pnpm test exit 0, typecheck exit 0. Review round 2: exit 1 naming <prefix>/bin/tailscaled when daemon binary missing; harness copies preferred over cwd ancestors. Advisor: pnpm test exit 0, typecheck exit 0. Operator approved round 3 on 2026-11-30. Round 3: ancestor walk removed; only harness roots; planted cwd script never runs. Advisor: pnpm test exit 0, typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -110,7 +110,7 @@
         ".agro/cli/src/commands/t3-mobile.ts",
         ".agro/cli/src/__tests__/t3-mobile.test.ts"
       ],
-      "commit": "c0351c26",
+      "commit": "adfe2ea4",
       "rounds": 3
     },
     {
@@ -125,8 +125,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed documentation file, or reports no finding on a changed line."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Advisor: git grep starts no daemon exit 1; ste-check exit 0 on installation.md, tailscale-mobile.md, connecting.md; lifecycle-commands.md and CHANGELOG.md findings at 393/838/3/1836 are pre-existing, changed lines 605 and 16-19 clean; CHANGELOG ### Changed entry names #1692. Round 1 repair: docs/connecting.md lines 248-251 and 285 contradicted autostart; added to scope and fixed. Round 2 (ci-red): CI failed sandbox-routing observed replay `stale source: instructionSha256` because docs/lifecycle-commands.md is hashed; reverted that file to origin/development (diff empty). Criterion 2 (enable row names tailscaled.sh) dropped by design; tailscale-mobile.md verb table and installation.md carry the script fact. Operator approved round 3 on 2026-11-30.",
+      "passes": true,
+      "notes": "Advisor: git grep starts no daemon exit 1; ste-check exit 0 on installation.md, tailscale-mobile.md, connecting.md; lifecycle-commands.md and CHANGELOG.md findings at 393/838/3/1836 are pre-existing, changed lines 605 and 16-19 clean; CHANGELOG ### Changed entry names #1692. Round 1 repair: docs/connecting.md lines 248-251 and 285 contradicted autostart; added to scope and fixed. Round 2 (ci-red): CI failed sandbox-routing observed replay `stale source: instructionSha256` because docs/lifecycle-commands.md is hashed; reverted that file to origin/development (diff empty). Criterion 2 (enable row names tailscaled.sh) dropped by design; tailscale-mobile.md verb table and installation.md carry the script fact. Operator approved round 3 on 2026-11-30. Round 3: connecting.md:285 quotes ensureDaemon message. Advisor: lifecycle-commands.md unchanged vs origin/development; pnpm test exit 0.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -138,7 +138,7 @@
         ".agro/skills/t3/references/tailscale-mobile.md",
         "CHANGELOG.md"
       ],
-      "commit": "c115e370",
+      "commit": "df42e21f",
       "rounds": 3
     },
     {
@@ -196,5 +196,5 @@
     }
   ],
   "pr": 1693,
-  "reviewed": "c0351c26a4b2"
+  "reviewed": "df42e21f3188"
 }
