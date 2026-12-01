@@ -56,7 +56,7 @@ Here, `local` means the host running `agro`, even on a remote VM.
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro hands list [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>]` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro hands list [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>]` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -709,9 +709,10 @@ lists the hands.
 
 The field `hands.provider` in the host config
 `${AGRO_HOME:-~/.agro}/config.json` selects the provider: `console` (the
-default) or `exedev`. `--provider console|exedev` selects the provider for one
-call and overrides `hands.provider`. Put `--provider` before or after the verb.
-Run `agro config set hands.provider exedev` to select exe.dev hands. See
+default), `exedev`, or `docker`. `--provider console|exedev|docker` selects the
+provider for one call and overrides `hands.provider`. Put `--provider` before or
+after the verb. Run `agro config set hands.provider exedev` to select exe.dev
+hands. Run `agro config set hands.provider docker` to select docker hands. See
 [Configuration → Host config](configuration.md#host-config).
 
 Before application build/test/install workloads, inspect the hand's installed capabilities through SSH.
@@ -776,13 +777,14 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   projects/<owner>/<repo> config receive.denyCurrentBranch updateInstead`. Then
   add the brain remote and run `git push <remote> HEAD` with
   `GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<alias>"`.
-  The alias is the VM name for an exe.dev hand and the hand uuid for a console hand.
+  The alias is the VM name for an exe.dev hand, the hand uuid for a console hand,
+  and the full container id for a docker hand.
 
 ### Console hands
 
 - A console verb runs with brain authority or operator authority. `--operator`
   selects operator authority. Put `--operator` before or after the verb. The
-  exe.dev provider refuses `--operator` and exits 1.
+  exe.dev and docker providers refuse `--operator` and exit 1.
 - With `--operator`, each verb reads the token and the URL as `agro auth` does:
   `AGRO_CONSOLE_TOKEN` with `AGRO_CONSOLE_URL`, else the `agro auth login`
   credentials with the credentials URL. Without a URL, the verb uses
@@ -889,7 +891,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   the org credit. The credit line never changes the exit status.
 - `--profile`, `--docker`, `--t3`, `--code-server`, `--desktop`,
   `--disposable`, `--ssh-key`, `--count`, `--json` on `create`, and the `check` verb apply only to console
-  hands. The exe.dev provider refuses them and exits 1.
+  hands. The exe.dev and docker providers refuse them and exit 1.
 
 ### exe.dev hands
 
@@ -916,13 +918,86 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   | `destroy` | `ssh exe.dev rm <hand>` |
 
 - `create` waits up to 15 minutes for the status `running`. `--spec` applies
-  only to console hands. The exe.dev verbs refuse `--spec`.
+  only to console hands and docker hands. The exe.dev verbs refuse `--spec`.
 - Guards: `fork`, `pause`, `resume`, and `destroy` exit 1 without a change when
   the VM lacks the tag `agro-hand`. Each write verb exits 1 without a change
   when the hand, the fork name, or the create name names the brain. The brain
   is the VM whose name or SSH host label equals the host name.
 - exe.dev account authority is broader than a brain token. The tag guard and the
   brain guard are the only fence.
+
+### Docker hands
+
+- A docker hand is a container on the Docker host of the brain. The hand uses
+  local host resources and no paid provider. The verbs need no console token.
+- Each verb first runs `docker version --format '{{.Server.Version}}'`. If the
+  check fails, the verb exits 2 and prints the remedy:
+  `start Docker or mount the Docker socket into this brain`.
+- `<hand>` is the hand name. `create --name <name>` sets the name. The name
+  must match `^[a-z0-9][a-z0-9-]{0,39}$`. Without `--name`, the name is
+  `hand-<6 hex>`.
+- Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
+  `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
+  `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
+  The brain pins the host key by the full container id.
+- The image is `ghcr.io/mifunedev/mifunetu:<CLI version>`. `create` pulls the
+  image only when the image is missing. The pull uses an empty `DOCKER_CONFIG`,
+  because the image is public.
+- `create` installs `@mifune/agro@<CLI version>` in the hand and runs
+  `agro --version`. If the install or the version check fails, `create` removes
+  the container and the volume and exits 1.
+- Only the default brain SSH public key goes to the hand. No token, secret
+  file, or private key goes to the hand. If the brain SSH public key does not
+  exist, `create` exits 1.
+- `--spec nN` gives the hand N CPUs and 2N GiB memory. N is an integer from 1
+  to the host CPU count. The default spec is `n2`. `fork` takes the spec of the
+  source hand. `fork --spec` sets another spec.
+- Each hand always gets these caps:
+
+  | Cap | `docker run` flags |
+  |---|---|
+  | Memory | `--memory 2Ng --memory-swap 2Ng` (swap off) |
+  | CPU | `--cpus N` |
+  | Processes | `--pids-limit 1024` |
+  | OOM priority | `--oom-score-adj 1000` |
+  | Restart | `--restart unless-stopped` |
+  | Init process | `--init` |
+
+  A process that goes above the memory cap gets the OOM kill inside the hand.
+  The host and the hand container continue to run.
+- Admission: `create` and `fork` add the memory caps of all labeled hands,
+  running or stopped, to the new cap. If the total is more than 75% of the
+  `docker info` MemTotal, the command exits 1 and creates no hand.
+- Network: a brain in a container attaches the hand to the Docker networks of
+  the brain. SSH connects to `sandbox@agro-hand-<name>` on port 22. A brain on
+  the host publishes the hand sshd on `127.0.0.1` with an ephemeral port. Each
+  call reads the port with `docker port`.
+- Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
+  `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
+  providers.
+- `create` prints the name, the status, the spec, and the SSH host. A brain on
+  the host also gets the SSH port. `list --json` prints `name`, `status`,
+  `spec`, `sshHost`, and `sshPort` for each hand.
+- The verbs map to Docker commands:
+
+  | Verb | Docker command |
+  |---|---|
+  | `list` | `docker ps -a --filter label=agro.hand=1` |
+  | `create` | `docker volume create`, `docker run`, then the agro install in the hand |
+  | `fork` | `docker commit` to `agro-hand-<new>:fork`, a volume copy, then `docker run` |
+  | `pause` | `docker stop` |
+  | `resume` | `docker start` |
+  | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
+
+- Guards: no verb changes a container without the label `agro.hand=1`. No
+  verb changes the brain container. A refused verb exits 1 without a change.
+- The docker provider refuses `--operator`, the `check` verb, and the
+  console-only `create` flags except `--spec`: `--disposable`, `--profile`,
+  `--docker`, `--t3`, `--code-server`, `--desktop`, `--ssh-key`, `--count`,
+  and `--json`. Each refusal exits 1.
+- Docker hands have no disk or IO caps, no GPUs, no desktop, and no Docker
+  inside the hand. The provider uses only the local Docker host, not a remote
+  Docker host.
 
 ## Langfuse tracing: `agro config langfuse` and `agro langfuse`
 
