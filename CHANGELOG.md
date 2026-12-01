@@ -13,6 +13,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Add the `state-machines` skill to find implicit state machines, model the riskiest promise in TLA+, check it with a pinned everystate 0.4.2, and label counterexamples by evidence ([#1684](https://github.com/mifunedev/agro/issues/1684)).
 - Add to the `state-machines` skill a gate rule for a failing main cfg, an optional fixed-model gate, the first `active` pattern `cleanup-survives-termination`, signal-path cleanup smells, below-model risks in findings, and a kill-and-sweep eval fixture ([#1688](https://github.com/mifunedev/agro/issues/1688)).
 
+### Changed
+
+- `agro tool install tailscale` and each container boot start `tailscaled` through `.agro/scripts/tailscaled.sh`, and `agro tool setup t3-mobile enable` uses the same script. `tailscale up` stays a manual step ([#1692](https://github.com/mifunedev/agro/issues/1692)).
+
 ### Fixed
 
 - `agro run` cleans up its disposable Docker and microVM resources on SIGINT, SIGTERM, and SIGHUP, and reports signal exits as `128 + signal number` instead of 1 ([#1686](https://github.com/mifunedev/agro/issues/1686)).
