@@ -1,6 +1,6 @@
 # PRD: docker agro hands provider
 
-Status: BLOCKED
+Status: DRAFT
 
 ## User Stories
 

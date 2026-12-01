@@ -48,8 +48,8 @@
         "`npx vitest run .agro/cli/src/lib/hands` exits 0 and `npm run typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": true,
-      "notes": "Commit d624ddad. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0 (68 tests); npm run typecheck exit 0. Reasoned from code review of docker-provider.ts and test names: C1 both exports, all HandProvider methods. C2 sshPort optional, set only by docker-provider. C3 list filters label; lookup refuses unlabeled, brain id prefix, brain name, bare hostname (it.each over 5 verbs). C4 exact run argv tests for n2 host mode and n4 container mode with all caps. C5 spec regex and NCPU bound, 7 refusal cases, default n2. C6 admission sums HostConfig.Memory of all labeled containers plus new cap vs 0.75 MemTotal; refusal names sum, limit, spec; no run follows. C7 pull only after image inspect fails, DOCKER_CONFIG temp dir removed in finally. C8 pubkey only via AGRO_HAND_PUBKEY; install with NPM_CONFIG_PREFIX and version check; failure removes container and volume. C9 container mode uses brain networks and container name; host mode publishes 127.0.0.1::22 and reads docker port. C10 hostKeyAlias full id, remoteName hand-name, quote escaping. C11 stop/start/rm -f plus labeled volume rm. C12 fork commit, volume copy, same caps, admission. C13 preflight with remedy. C14 failure-environment tests present. | Round 1 (review pass 1 findings 1,2,3,4,6,7,8,9,10): aec4b8bb. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0; npm run typecheck exit 0. Reasoned from diff: container mode needs inContainer and a successful brain inspect, memoized; internal and default bridge networks skipped with a clear refusal; pull keeps DOCKER_HOST or the docker context endpoint; existing volume refused and cleanup removes only volumes created by the call; admission rechecked after docker run with rollback; dev version message; id-prefix brain match only for hex hostnames; host keys regenerate when /etc/hostname differs (fork). | Round 2 (advisor e2e found fork returned before sshd listened: exec Connection refused, exit 255): 697bdd69. Executed by advisor: npm run typecheck exit 0; npm test exit 0 (129 files, 3927 passed). Real-host rerun from a fresh build: create, exec agro --version 0.41.1, commit in hand, fetch, fork then immediate exec on fork exit 0, fork host key distinct from source, restart kept the key, pause/resume, destroy both; OOM node_exit=137 OOMKilled=true container running; n10 refused exit 1; unlabeled destroy refused exit 1; final listings empty.",
+      "passes": false,
+      "notes": "Commit d624ddad. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0 (68 tests); npm run typecheck exit 0. Reasoned from code review of docker-provider.ts and test names: C1 both exports, all HandProvider methods. C2 sshPort optional, set only by docker-provider. C3 list filters label; lookup refuses unlabeled, brain id prefix, brain name, bare hostname (it.each over 5 verbs). C4 exact run argv tests for n2 host mode and n4 container mode with all caps. C5 spec regex and NCPU bound, 7 refusal cases, default n2. C6 admission sums HostConfig.Memory of all labeled containers plus new cap vs 0.75 MemTotal; refusal names sum, limit, spec; no run follows. C7 pull only after image inspect fails, DOCKER_CONFIG temp dir removed in finally. C8 pubkey only via AGRO_HAND_PUBKEY; install with NPM_CONFIG_PREFIX and version check; failure removes container and volume. C9 container mode uses brain networks and container name; host mode publishes 127.0.0.1::22 and reads docker port. C10 hostKeyAlias full id, remoteName hand-name, quote escaping. C11 stop/start/rm -f plus labeled volume rm. C12 fork commit, volume copy, same caps, admission. C13 preflight with remedy. C14 failure-environment tests present. | Round 1 (review pass 1 findings 1,2,3,4,6,7,8,9,10): aec4b8bb. Executed by advisor: npx vitest run .agro/cli/src/lib/hands exit 0; npm run typecheck exit 0. Reasoned from diff: container mode needs inContainer and a successful brain inspect, memoized; internal and default bridge networks skipped with a clear refusal; pull keeps DOCKER_HOST or the docker context endpoint; existing volume refused and cleanup removes only volumes created by the call; admission rechecked after docker run with rollback; dev version message; id-prefix brain match only for hex hostnames; host keys regenerate when /etc/hostname differs (fork). | Round 2 (advisor e2e found fork returned before sshd listened: exec Connection refused, exit 255): 697bdd69. Executed by advisor: npm run typecheck exit 0; npm test exit 0 (129 files, 3927 passed). Real-host rerun from a fresh build: create, exec agro --version 0.41.1, commit in hand, fetch, fork then immediate exec on fork exit 0, fork host key distinct from source, restart kept the key, pause/resume, destroy both; OOM node_exit=137 OOMKilled=true container running; n10 refused exit 1; unlabeled destroy refused exit 1; final listings empty. | Round 3 authorized by the operator (supervisor direction, 2026-12-01) above the 2-round cap, for the 6 review pass 2 defects and the IPv6 probe nit.",
       "dependsOn": [
         "US-001"
       ],
@@ -59,7 +59,7 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
       ],
       "commit": "697bdd69",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-003",
@@ -76,7 +76,7 @@
         "`npm test` exits 0 apart from the failures in `evidence/baseline.md`, and `npm run typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Commit e03142e3. Executed by advisor: npm run typecheck exit 0; npm test exit 0 (129 files, 3912 passed, 8 skipped); npm run build:harness exit 0; with a temp AGRO_HOME: node .agro/cli/dist/agro.js config set hands.provider docker exit 0, hands list printed no hands exit 0, hands list --json printed [] exit 0, hands check refused exit 1. C1 HAND_PROVIDER_IDS includes docker, config set succeeds (executed). C2 reasoned from diff and tests: the non-console branch selects dockerPreflight and createDockerProvider when providerId is docker; it refuses --operator, check, and console-only create flags except --spec; preflight failure exits 2 (hands-docker test). C3 sshOptions appends -o Port only when sshPort is set; exec, project push, and fetch tests prove it; exedev exact-argv tests unchanged and green. C4 list table NAME STATUS SPEC SSH HOST and printRunning lines. C5 help names console|exedev|docker and a docker hands section with spec mapping, 75% rule, label guard. C6 hands-docker.test.ts has 23 tests over every verb, preflight exit 2, unlabeled refusal, list --json. C7 three exact-list assertions name docker. C8 executed above. | Round 1 (review pass 1 findings 5, 2, 10 help text; fake runner for hardened provider): 7437acd1. Executed by advisor: npm run typecheck exit 0; npm test exit 0 (129 files, 3924 passed, 8 skipped). Reasoned from diff: help says a host-brain remote has no port and to use agro hands fetch or exec; help says a brain container needs a non-internal user-defined network.",
       "dependsOn": [
         "US-002"
@@ -90,7 +90,7 @@
         ".agro/cli/src/__tests__/config-secret.test.ts"
       ],
       "commit": "7437acd1",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-004",
@@ -105,7 +105,7 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-skill.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": true,
+      "passes": false,
       "notes": "Commit 587e58cc. Executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-skill.test.ts exit 0 (11 tests); wc -l SKILL.md = 106; changelog entry 243 bytes with the #1694 issue link; ste-check on each changed file filtered to the added line ranges of git diff -U0: no findings on new lines. Reasoned from diff: C1 lifecycle-commands.md lists --provider console|exedev|docker and the Docker hands section covers identity, label guard, brain guard, spec mapping, caps table, 75% admission, network mode, preflight exit 2, and the verb table. C2 configuration.md enum names docker. C3 SKILL.md route table and hands.md provider table name docker; tested literals kept. Expected: sandbox-routing.test.ts stale provenance until US-005. Guard hits disclosed by the worker: two heredoc edits blocked (secret path literals in prose); edits made with Edit and the prose reworded to omit the literals. | Round 1 (review pass 1 docs): 0e441650. Executed by advisor: sandbox-skill.test.ts exit 0 (11 tests); ste-check no findings on new lines; SKILL.md unchanged. Reasoned from diff: Docker hands section documents container-mode detection, skipped bridge and internal networks, egress refusal, host-brain remote without port, name and volume collisions, post-run admission recheck, pull endpoint, fork host keys, dev-version refusal.",
       "dependsOn": [
         "US-003"
@@ -118,7 +118,7 @@
         "CHANGELOG.md"
       ],
       "commit": "0e441650",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-005",
@@ -129,7 +129,7 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 5,
-      "passes": true,
+      "passes": false,
       "notes": "Commit e776f950. Executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests); jq over decisions.json shows 17 decisions R1..R17, observedModel claude-opus-5-5, unique handles replay1694-Rn, routes matching the oracles. Worker executed replay.mts run 1 17 exit 0 and build exit 0; build calls gradeDecisions, which checks provenance equals sourceProvenance(). Decision agents: claude -p with --safe-mode, no session persistence, Read/Glob/Grep only; raw outputs force-added under evidence/replay. | Round 1 (stale after US-004 round 1): f7ee44c5. Executed by advisor: sandbox-routing.test.ts exit 0 (33 tests); handles replay1694r1-R1..R17 from a fresh frozen replay.",
       "dependsOn": [
         "US-004"
@@ -138,7 +138,7 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
       "commit": "f7ee44c5",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-006",
@@ -165,6 +165,5 @@
       "commit": "df095d9a"
     }
   ],
-  "pr": 1695,
-  "blocked": "BLOCKED (1 decision for the supervisor). The CI audit item is resolved: merge 2931bd66 brings the terser override from #1696. Open: review pass 2 found 6 important provider defects (same-name race cleanup removes another hand; host/none networks; silent host mode in a container with a custom hostname; agro-hand- name prefix; stranded volume after partial destroy; admission fails when a hand disappears). Repair needs US-002 round 3, above the 2-round cap. Question: authorize US-002 round 3 to fix these 6 findings (plus the docs and IPv6 probe nits), or accept them as follow-ups and mark PR #1695 ready without them?"
+  "pr": 1695
 }
