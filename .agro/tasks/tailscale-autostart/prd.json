@@ -25,15 +25,15 @@
         "`.agro/scripts/README.md` lists `tailscaled.sh` with one line that states the purpose."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Advisor re-ran: bash -n exit 0; vitest tailscaled.test.ts 14/14 exit 0; grep tailscale up|login|serve none (exit 1); README row present. Worker executed: real liveness `tailscale version --daemon` exit 1 down, exit 0 up+logged-out (tailscale status exits 1 there); systemd/tmux/session/wait/absent cases covered by stub tests; unit diff vs tailscaledUnit = Description only; pnpm test + typecheck exit 0. Test-only env TAILSCALED_UNIT_PATH added.",
+      "passes": true,
+      "notes": "Advisor re-ran: bash -n exit 0; vitest tailscaled.test.ts 14/14 exit 0; grep tailscale up|login|serve none (exit 1); README row present. Worker executed: real liveness `tailscale version --daemon` exit 1 down, exit 0 up+logged-out (tailscale status exits 1 there); systemd/tmux/session/wait/absent cases covered by stub tests; unit diff vs tailscaledUnit = Description only; pnpm test + typecheck exit 0. Test-only env TAILSCALED_UNIT_PATH added. Review round 1: concurrent new-session race tolerated (re-check has-session); tests use hermetic PATH. Advisor: pnpm test exit 0 (3811 passed), bash -n exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/scripts/tailscaled.sh",
         ".agro/scripts/__tests__/tailscaled.test.ts",
         ".agro/scripts/README.md"
       ],
-      "commit": "e721ad53",
+      "commit": "def50514",
       "rounds": 1
     },
     {
@@ -48,8 +48,8 @@
         "The `tool-catalog.test.ts` assertions that `entrypoint.sh` contains no `INSTALL_TAILSCALE`, no pinned tarball name, and no checksum still pass."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Advisor on integrated branch: bash -n entrypoint exit 0; pnpm test exit 0 (127 files, 3802 passed) incl entrypoint.test.ts and tool-catalog.test.ts; call at entrypoint.sh:512 after /var/run/tailscale line 511, wrapped in if ! ... echo [entrypoint]. Worker executed set -e tolerance and not-installed tests with stub gosu. Reasoned: real gosu HOME=/home/sandbox not run.",
+      "passes": true,
+      "notes": "Advisor on integrated branch: bash -n entrypoint exit 0; pnpm test exit 0 (127 files, 3802 passed) incl entrypoint.test.ts and tool-catalog.test.ts; call at entrypoint.sh:512 after /var/run/tailscale line 511, wrapped in if ! ... echo [entrypoint]. Worker executed set -e tolerance and not-installed tests with stub gosu. Reasoned: real gosu HOME=/home/sandbox not run. Review round 1: boot call now gosu sandbox bash -lc exec bash tailscaled.sh (login env for tmux server); hermetic test PATH. Advisor: entrypoint.sh:512 verified, pnpm test exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -57,7 +57,7 @@
         ".devcontainer/entrypoint.sh",
         ".agro/scripts/__tests__/entrypoint.test.ts"
       ],
-      "commit": "d7bd5483",
+      "commit": "30808578",
       "rounds": 1
     },
     {
@@ -74,8 +74,8 @@
         "`.agro/cli/src/__tests__/tool-catalog.test.ts` asserts that the `installArgv` of `tailscale` still contains no `tailscale up` and no `tailscaled --tun`, and the test file passes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Advisor: pnpm test exit 0 incl tool.test.ts (fresh, already-installed, host, failure exit 5) and tool-catalog.test.ts (startScript only on tailscale; no tailscale up / tailscaled --tun); typecheck exit 0. Field startScript resolved via remoteControlDirScript. Worker notes: host already-installed path does not run script; sandboxTargetRoot duplicated from harness.ts.",
+      "passes": true,
+      "notes": "Advisor: pnpm test exit 0 incl tool.test.ts (fresh, already-installed, host, failure exit 5) and tool-catalog.test.ts (startScript only on tailscale; no tailscale up / tailscaled --tun); typecheck exit 0. Field startScript resolved via remoteControlDirScript. Worker notes: host already-installed path does not run script; sandboxTargetRoot duplicated from harness.ts. Review round 1: host install no longer starts daemon; missing script in older control dir skipped with notice (exit 0); docs/installation.md states host install installs binaries only (ste exit 0). Advisor: pnpm test exit 0, typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -86,7 +86,7 @@
         ".agro/cli/src/__tests__/tool-catalog.test.ts",
         "docs/installation.md"
       ],
-      "commit": "dee8d204",
+      "commit": "f01405e7",
       "rounds": 1
     },
     {
@@ -101,8 +101,8 @@
         "`git grep -n \"agent-tailscaled\" -- .agro/cli/src ':!*__tests__*'` prints no line."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Advisor: pnpm test exit 0 incl t3-mobile.test.ts; typecheck exit 0; git grep agent-tailscaled in non-test cli src exit 1 (no lines). Worker: tailscaledUnit/UNIT_*/TMUX_SESSION/SYSTEMD_RUN_DIR/writeTemp/wait loop deleted; script failure exit 7 propagates, no tailscale up. Output change: no tailscaled: running line; enable now requires an AGRO project.",
+      "passes": true,
+      "notes": "Advisor: pnpm test exit 0 incl t3-mobile.test.ts; typecheck exit 0; git grep agent-tailscaled in non-test cli src exit 1 (no lines). Worker: tailscaledUnit/UNIT_*/TMUX_SESSION/SYSTEMD_RUN_DIR/writeTemp/wait loop deleted; script failure exit 7 propagates, no tailscale up. Output change: no tailscaled: running line; enable now requires an AGRO project. Review round 1: script resolved from cwd ancestors that contain it, then /home/sandbox/harness in sandbox, then brainHarnessRoot; none found -> exit 1 with message, no throw. Advisor: pnpm test exit 0, typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -110,7 +110,7 @@
         ".agro/cli/src/commands/t3-mobile.ts",
         ".agro/cli/src/__tests__/t3-mobile.test.ts"
       ],
-      "commit": "d7031978",
+      "commit": "faef528c",
       "rounds": 1
     },
     {
