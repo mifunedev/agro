@@ -10,7 +10,7 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `.agro/skills/supervisor/SKILL.md` has a `### Harness folder rule on agro-supervisor` subsection inside `## Role boundary`, after the behavior table and before `## Monitor capabilities`.
+- [ ] `.agro/skills/supervisor/SKILL.md` has a `### Harness folder rule on agro-supervisor` subsection inside `## Role boundary`, after the behavior table and before `## Monitor capabilities`. US-002 retitles the subsection to `### Harness folder and operator rules` at the same place.
 - [ ] The subsection states that the rule applies only on the `agro-supervisor` machine, and that the rule does not apply on `agro-sbx-local` or on any other machine.
 - [ ] The subsection states that on `agro-supervisor` every session, every advisor spawn, and every workspace operation starts from `~/.agro/workspaces/harness`, and that an action that does not start from that folder is a violation.
 - [ ] The subsection gives a machine check that uses `hostname`, and a working-directory check that compares the resolved pane directory from `herdr pane get` with the harness folder.
@@ -41,6 +41,9 @@ Status: DRAFT
 - [ ] The delegate pointer links the current subsection heading, and the anchor matches the heading slug.
 - [ ] The change lands as new commits after `d0117e29`. `git merge-base --is-ancestor d0117e29 HEAD` exits 0.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.
+- [ ] Review repair: the subsection requires each advisor tab to open at the exact harness folder root, and the `realpath` check compares for equality. Only work after launch, such as a worktree under `.worktrees/`, runs below the root. The subsection does not allow a tab in `projects/`.
+- [ ] Review repair: Duty 1 points to the subsection for the harness folder path on `agro-supervisor`.
+- [ ] Review repair: the delegate pointer is one line and states that the operator rule applies on every machine and the harness folder rule applies only on `agro-supervisor`.
 
 ## Summary
 
