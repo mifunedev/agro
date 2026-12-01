@@ -179,8 +179,8 @@
         "Review repair: the first harness folder sentence requires supervisor sessions and advisor spawns to start in the sandbox at `/home/sandbox/harness`, with no host start."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "Round 0: worker commit 9b8b3b46. Advisor verified at 9b8b3b46. 1 executed: subsection says the cwd value must equal /home/sandbox/harness. 2 executed: a non-empty foreground_cwd must also equal it; an empty foreground_cwd is unknown, not a mismatch. 3 executed: CHANGELOG #1697 line names /home/sandbox/harness only, no ~/.agro path; awk count 1; 246 chars. 4 executed: new commit after 3065621b. 5 executed: ste-check exit 0. Machine grep no line. pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review at f865a33d found the unconditional glossary sandbox view and a host start in the first rule sentence.",
+      "passes": true,
+      "notes": "Round 0: worker commit 9b8b3b46. Advisor verified at 9b8b3b46. 1 executed: subsection says the cwd value must equal /home/sandbox/harness. 2 executed: a non-empty foreground_cwd must also equal it; an empty foreground_cwd is unknown, not a mismatch. 3 executed: CHANGELOG #1697 line names /home/sandbox/harness only, no ~/.agro path; awk count 1; 246 chars. 4 executed: new commit after 3065621b. 5 executed: ste-check exit 0. Machine grep no line. pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review at f865a33d found the unconditional glossary sandbox view and a host start in the first rule sentence. Round 1: worker commit fb7dc47b. Advisor verified at fb7dc47b. 6 executed: AGENTS.md:107-110 says a sandbox started from the harness folder shows it at /home/sandbox/harness. 7 executed: first rule sentence says sessions and advisor spawns start in the sandbox at /home/sandbox/harness, no host start. Criteria 1-5 still hold. ste-check exit 0; awk length>90 none; machine grep no line; pnpm test 127 files, 3820 passed (exit 0).",
       "dependsOn": [
         "US-005"
       ],
@@ -190,7 +190,7 @@
         "AGENTS.md"
       ],
       "rounds": 1,
-      "commit": "9b8b3b46"
+      "commit": "fb7dc47b"
     }
   ],
   "pr": 1697
