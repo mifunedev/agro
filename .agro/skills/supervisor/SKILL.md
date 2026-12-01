@@ -61,6 +61,28 @@ behavior, not an identity, a model, or a terminal.
 
 § Composition names the skill that owns each related rule.
 
+### Harness folder rule on agro-supervisor
+
+The harness folder rule applies only on the `agro-supervisor` machine, the
+exe.dev brain VM.
+The rule does not apply on `agro-sbx-local` or any other machine.
+
+On `agro-supervisor`, every session, every advisor spawn, and every workspace
+operation starts from the harness folder `~/.agro/workspaces/harness`. An action
+outside the harness folder is a violation.
+
+Check the machine first. On the brain, `hostname -s` prints `agro-supervisor`.
+
+```bash
+hostname -s
+```
+
+On `agro-supervisor`, pass `--cwd "$HOME/.agro/workspaces/harness"` to
+`herdr tab create`. Then run the working-directory check of § Duty 1 with
+`herdr pane get <pane>`. Both reported directories must equal the harness
+folder. If a directory differs, do not launch the harness. Close the owned tab
+and start again from the harness folder.
+
 ## Monitor capabilities
 
 The supervisor requires three harness capabilities:
