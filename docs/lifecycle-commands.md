@@ -969,7 +969,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - `fork` pauses a running source hand with `docker pause` for the commit and
   the volume copy, then runs `docker unpause`. The source does not run during
   the copy. `fork` does not pause a stopped source. If the unpause fails,
-  `fork` removes the new hand and exits 1.
+  `fork` removes the new hand and exits 1. If the fork fails and the unpause
+  of the source also fails, the error names both failures and tells you to
+  run `agro hands resume <source>`.
 - `fork` copies the volume in a temporary copy container. The copy container
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
@@ -1077,8 +1079,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   | `list` | `docker ps -a --filter label=agro.hand=1` |
   | `create` | `docker volume create`, `docker run`, then the agro install in the hand |
   | `fork` | `docker pause` of a running source, `docker commit` to `agro-hand-<new>:fork`, a volume copy, `docker unpause`, then `docker run` |
-  | `pause` | `docker stop` |
-  | `resume` | `docker start` |
+  | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
+  | `resume` | `docker start`; for a paused hand, `docker unpause` |
   | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
 
 - If `destroy` removes the container but not the volume, run
