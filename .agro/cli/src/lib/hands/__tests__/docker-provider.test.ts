@@ -80,7 +80,7 @@ const INFO = key("info", "--format", "{{.MemTotal}} {{.NCPU}}");
 const IDS = key("ps", "-a", "-q", "--no-trunc", "--filter", "label=agro.hand=1");
 const IMAGE_INSPECT = key("image", "inspect", "--format", "{{.Id}}", IMAGE);
 const PULL = key("pull", IMAGE);
-const NETS = key("inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST);
+const NETS = key("container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST);
 const LIST = key("ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--format", PS_FORMAT);
 
 const exists = (name: string) => key("container", "inspect", "--format", "{{.Id}}", `agro-hand-${name}`);
@@ -95,7 +95,7 @@ const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
-const mems = (...ids: string[]) => key("inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
+const mems = (...ids: string[]) => key("container", "inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
 const volumeExists = (name: string) => key("volume", "inspect", "--format", "{{.Name}}", `agro-hand-${name}`);
 const internal = (net: string) => key("network", "inspect", "--format", "{{.Internal}}", net);
 const CONTEXT = key("context", "inspect", "--format", "{{.Endpoints.docker.Host}}");
@@ -372,7 +372,7 @@ describe("docker provider guards", () => {
 
   it.each(VERBS)("%s refuses a labeled container that is the brain", async (verb) => {
     const { provider, calls } = setup(
-      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [key("inspect", "--format", NETWORKS_FORMAT, "agro-hand-alpha")]: ok("agro-sbx-local_default \n") },
+      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [key("container", "inspect", "--format", NETWORKS_FORMAT, "agro-hand-alpha")]: ok("agro-sbx-local_default \n") },
       { hostname: () => "agro-hand-alpha", inContainer: () => true },
     );
     const result = await act(provider, verb, "alpha");
@@ -384,7 +384,7 @@ describe("docker provider guards", () => {
     const { provider, calls } = setup(brainNets("agro-sbx-local_default"), { inContainer: () => true });
     const result = await act(provider, verb, BRAIN_HOST);
     expect(result).toEqual({ ok: false, error: `refusing to ${verb} ${BRAIN_HOST}: it is this brain` });
-    expect(calls.some((c) => c.args[0] === "container")).toBe(false);
+    expect(calls.some((c) => c.args[3] === INSPECT_FORMAT)).toBe(false);
   });
 });
 
@@ -440,10 +440,11 @@ describe("docker provider create", () => {
   });
 
   it("generates a default name", async () => {
-    const name = "hand-c0ffee";
+    const name = "c0ffee";
     const { provider } = setup(createScript(name, { [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`) }));
     const result = await provider.create({}, silent);
     expect(result.ok && result.value.name).toBe(name);
+    expect(result.ok && result.value.remoteName).toBe("hand-c0ffee");
   });
 
   it.each(["n0", "n33", "m2", "2", "n02", "n2x", ""])("refuses spec %j and runs no container", async (spec) => {
@@ -593,7 +594,7 @@ describe("docker provider failure environments", () => {
       { inContainer: () => true },
     );
     const result = await provider.create({ name }, silent);
-    expect(calls.find((c) => c.args[0] === "inspect" && c.args[2] === NETWORKS_FORMAT)?.args.at(-1)).toBe(BRAIN_HOST);
+    expect(calls.find((c) => c.args[0] === "container" && c.args[3] === NETWORKS_FORMAT)?.args.at(-1)).toBe(BRAIN_HOST);
     expect(result.ok && result.value.sshDest).toBe("sandbox@agro-hand-alpha");
   });
 
@@ -624,22 +625,22 @@ describe("docker provider lifecycle verbs", () => {
   const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n4" });
 
   it("pause stops the hand container", async () => {
-    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("stop", "agro-hand-alpha")]: ok() });
+    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("stop", ID)]: ok() });
     expect(await provider.pause("alpha")).toEqual({ ok: true, value: undefined });
-    expect(mutations(calls)).toEqual(["stop agro-hand-alpha"]);
+    expect(mutations(calls)).toEqual([`stop ${ID}`]);
   });
 
   it("resume starts the hand container", async () => {
-    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("start", "agro-hand-alpha")]: ok() });
+    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("start", ID)]: ok() });
     expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
-    expect(mutations(calls)).toEqual(["start agro-hand-alpha"]);
+    expect(mutations(calls)).toEqual([`start ${ID}`]);
   });
 
   it("accepts the full container name as a reference", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-agro-hand-alpha")]: noSuch("agro-hand-agro-hand-alpha"),
       [inspect("agro-hand-alpha")]: SOURCE,
-      [key("stop", "agro-hand-alpha")]: ok(),
+      [key("stop", ID)]: ok(),
     });
     expect(await provider.pause("agro-hand-alpha")).toEqual({ ok: true, value: undefined });
     expect(calls.filter((c) => c.args[0] === "container").map((c) => c.args.at(-1))).toEqual([
@@ -651,13 +652,13 @@ describe("docker provider lifecycle verbs", () => {
   it("destroy removes the container and the labeled hand volume only", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-alpha")]: SOURCE,
-      [key("rm", "-f", "agro-hand-alpha")]: ok(),
+      [key("rm", "-f", ID)]: ok(),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [key("volume", "rm", "agro-hand-alpha")]: ok(),
     });
     expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
     expect(mutations(calls)).toEqual([
-      "rm -f agro-hand-alpha",
+      `rm -f ${ID}`,
       "volume rm agro-hand-alpha",
     ]);
   });
@@ -665,7 +666,7 @@ describe("docker provider lifecycle verbs", () => {
   it("destroy keeps a volume without the hand label", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-alpha")]: SOURCE,
-      [key("rm", "-f", "agro-hand-alpha")]: ok(),
+      [key("rm", "-f", ID)]: ok(),
       [volumeLabels("alpha")]: ok("\t\n"),
     });
     expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
@@ -675,7 +676,7 @@ describe("docker provider lifecycle verbs", () => {
   it("destroy removes the fork image of a forked hand and ignores a missing image", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-copy")]: inspectLine({ name: "agro-hand-copy", image: "agro-hand-copy:fork" }),
-      [key("rm", "-f", "agro-hand-copy")]: ok(),
+      [key("rm", "-f", ID)]: ok(),
       [key("image", "rm", "agro-hand-copy:fork")]: { status: 1, stderr: "Error: No such image: agro-hand-copy:fork\n" },
       [volumeLabels("copy")]: ok("1\tcopy\n"),
       [key("volume", "rm", "agro-hand-copy")]: ok(),
@@ -706,6 +707,7 @@ describe("docker provider lifecycle verbs", () => {
       [inspect("agro-hand-alpha")]: SOURCE,
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(`${ID}\n`),
       [mems(ID)]: ok(`${8 * GIB}\n`),
@@ -786,7 +788,7 @@ describe("docker provider review round 1", () => {
     const result = await provider.create({ name }, silent);
     expect(dockerRuns(calls)).toEqual([runArgv(name, 2, ["-p", "127.0.0.1::22"])]);
     expect(result.ok && result.value).toMatchObject({ sshDest: "sandbox@127.0.0.1", sshPort: 49153 });
-    expect(calls.some((c) => c.args[2] === NETWORKS_FORMAT)).toBe(false);
+    expect(calls.some((c) => c.args[3] === NETWORKS_FORMAT)).toBe(false);
   });
 
   it("resolves through the published port on an AGRO VM", async () => {
@@ -887,6 +889,7 @@ describe("docker provider review round 1", () => {
       [inspect("agro-hand-alpha")]: SOURCE,
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(""),
       [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
@@ -924,6 +927,7 @@ describe("docker provider review round 1", () => {
       [inspect("agro-hand-alpha")]: SOURCE,
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: [ok(`${ID}\n`), ok(`${ID}\n${ID2}\n${"d".repeat(64)}\n`)],
       [mems(ID)]: ok(`${8 * GIB}\n`),
@@ -1038,6 +1042,7 @@ describe("docker provider sshd readiness", () => {
       [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2" }),
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(""),
       [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
@@ -1080,6 +1085,7 @@ describe("docker provider review pass 2", () => {
       [inspect("agro-hand-alpha")]: RACE_SOURCE,
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
       [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(""),
       [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
@@ -1149,8 +1155,8 @@ describe("docker provider review pass 2", () => {
         [HOST_RUN(name)]: ok(`${ID}\n`),
         [inspect(container)]: inspectLine({ name: container }),
         [port(name)]: ok("127.0.0.1:49153\n"),
-        [key("stop", container)]: ok(),
-        [key("rm", "-f", container)]: ok(),
+        [key("stop", ID)]: ok(),
+        [key("rm", "-f", ID)]: ok(),
         [volumeLabels(name)]: ok(`1\t${name}\n`),
         [key("volume", "rm", container)]: ok(),
       }),
@@ -1160,7 +1166,7 @@ describe("docker provider review pass 2", () => {
     expect(resolved.ok && resolved.value.name).toBe(name);
     expect(await provider.pause(name)).toEqual({ ok: true, value: undefined });
     expect(await provider.destroy(name)).toEqual({ ok: true, value: undefined });
-    expect(calls.some((c) => c.args.join(" ") === `rm -f ${container}`)).toBe(true);
+    expect(calls.some((c) => c.args.join(" ") === `rm -f ${ID}`)).toBe(true);
   });
 
   it("destroy removes a leftover labeled volume and the name can be created again", async () => {
@@ -1194,7 +1200,7 @@ describe("docker provider review pass 2", () => {
   it("destroy reports a failed volume removal after removing the container", async () => {
     const { provider } = setup({
       [inspect("agro-hand-alpha")]: RACE_SOURCE,
-      [key("rm", "-f", "agro-hand-alpha")]: ok(),
+      [key("rm", "-f", ID)]: ok(),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [key("volume", "rm", "agro-hand-alpha")]: { status: 1, stderr: "volume is in use\n" },
     });
@@ -1228,7 +1234,7 @@ describe("docker provider review pass 2", () => {
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "docker inspect failed with status 1: permission denied",
+      error: "docker container inspect failed with status 1: permission denied",
     });
     expect(dockerRuns(calls)).toEqual([]);
   });
@@ -1249,6 +1255,7 @@ describe("docker provider review pass 3", () => {
     [inspect("agro-hand-alpha")]: SOURCE,
     [INFO]: ok(`${MEM_TOTAL} 32\n`),
     [exists("copy")]: noSuch("agro-hand-copy"),
+    [volumeLabels("alpha")]: ok("1\talpha\n"),
     [volumeExists("copy")]: noVolume("agro-hand-copy"),
     [IDS]: ok(""),
     [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
@@ -1411,5 +1418,66 @@ describe("docker provider review pass A", () => {
     const { provider, calls } = setup(createScript(BRAIN_HOST, { [HOST_RUN(BRAIN_HOST)]: ok(`${ID}\n`) }));
     expect((await provider.create({ name: BRAIN_HOST }, silent)).ok).toBe(true);
     expect(dockerRuns(calls)).toHaveLength(1);
+  });
+});
+
+describe("docker provider review pass C1", () => {
+  const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+
+  it.each(["create", "fork"])("%s refuses a name with a trailing dash", async (verb) => {
+    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [volumeLabels("alpha")]: ok("1\talpha\n") });
+    const result =
+      verb === "create"
+        ? await provider.create({ name: "foo-" }, silent)
+        : await provider.fork("alpha", { name: "foo-" }, silent);
+    expect(result.ok).toBe(false);
+    if (!result.ok) expect(result.error).toMatch(/^--name must match /);
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each(["a", `a${"b".repeat(38)}c`])("accepts the name %s", async (name) => {
+    const { provider, calls } = setup(
+      createScript(name, { [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`) }),
+    );
+    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toHaveLength(1);
+  });
+
+  it("refuses a 41-character name", async () => {
+    const { provider, calls } = setup({});
+    expect((await provider.create({ name: "a".repeat(41) }, silent)).ok).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("commits the fork source by its full container id", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [INFO]: ok(`${MEM_TOTAL} 32\n`),
+      [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
+      [IDS]: ok(""),
+      [volumeCreate("copy")]: ok("agro-hand-copy\n"),
+      [owner("copy")]: ok("c0ffee\n"),
+    });
+    await provider.fork("alpha", { name: "copy" }, silent);
+    expect(calls.find((c) => c.args[0] === "commit")?.args).toEqual(["commit", ID, "agro-hand-copy:fork"]);
+  });
+
+  it.each(["\t\n", "1\tother\n"])("refuses to fork a hand whose volume is missing or foreign (%j)", async (labels) => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [volumeLabels("alpha")]: ok(labels),
+      [INFO]: ok(`${MEM_TOTAL} 32\n`),
+      [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
+      [IDS]: ok(""),
+    });
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "the volume agro-hand-alpha of hand alpha is missing or is not a hand volume",
+    });
+    expect(calls.some((c) => c.args[0] === "commit")).toBe(false);
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
   });
 });

@@ -40,7 +40,7 @@ export const START_SCRIPT = [
 export const SSHD_PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 
-const HAND_NAME =/^[a-z0-9][a-z0-9-]{0,39}$/;
+const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const UNROUTABLE_NETWORKS = ["bridge", "host", "none"];
@@ -216,14 +216,14 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function readBrainNetworks(): HandOutcome<string[] | null> {
     if (!deps.inContainer()) return { ok: true, value: null };
-    const result = docker(run, ["inspect", "--format", NETWORKS_FORMAT, brainHost()]);
+    const result = docker(run, ["container", "inspect", "--format", NETWORKS_FORMAT, brainHost()]);
     if (succeeded(result)) return { ok: true, value: (result.stdout ?? "").split(/\s+/).filter((net) => net !== "") };
     if (notFound(result)) {
       return fail(
         `this brain runs in a container that Docker does not know by its host name ${brainHost()}; run the brain container with its default host name`,
       );
     }
-    return fail(failure("inspect", result));
+    return fail(failure("container inspect", result));
   }
 
   function containerMode(): boolean {
@@ -322,15 +322,15 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const list = ids.value.split(/\s+/).filter((id) => id !== "");
     let total = 0;
     for (const id of list) {
-      const cap = docker(run, ["inspect", "--format", "{{.HostConfig.Memory}}", id]);
+      const cap = docker(run, ["container", "inspect", "--format", "{{.HostConfig.Memory}}", id]);
       if (!succeeded(cap)) {
         if (notFound(cap)) continue;
-        return fail(failure("inspect", cap));
+        return fail(failure("container inspect", cap));
       }
       const line = (cap.stdout ?? "").trim();
       const bytes = Number(line);
       if (line === "" || !Number.isSafeInteger(bytes)) {
-        return fail(`docker inspect returned an unreadable memory cap: ${line}`);
+        return fail(`docker container inspect returned an unreadable memory cap: ${line}`);
       }
       total += bytes;
     }
@@ -377,7 +377,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
-    const name = request.name ?? `hand-${deps.randomHex()}`;
+    const name = request.name ?? deps.randomHex();
     if (!HAND_NAME.test(name)) return fail(`--name must match ${HAND_NAME.source}`);
     if (isBrainName(name) || (deps.inContainer() && containerName(name) === brainHost())) {
       return brainRefusal(verb, name);
@@ -578,6 +578,11 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   async function fork(ref: string, request: HandRequest): Promise<HandOutcome<ForkOutcome>> {
     const source = lookup("fork", ref);
     if (!source.ok) return source;
+    if (!isHandVolume(source.value.handName)) {
+      return fail(
+        `the volume ${containerName(source.value.handName)} of hand ${source.value.handName} is missing or is not a hand volume`,
+      );
+    }
     const planned = plan("fork", request, source.value.spec ?? DEFAULT_SPEC);
     if (!planned.ok) return planned;
     const { name } = planned.value;
@@ -646,7 +651,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       return fail(found.value.kind === "none" ? `no docker hand named ${ref}` : found.value.error);
     }
     const { container } = found.value;
-    const removed = call(["rm", "-f", container.name]);
+    const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
     if (container.image === forkImage(container.handName)) docker(run, ["image", "rm", container.image]);
     if (!isHandVolume(container.handName)) return { ok: true, value: undefined };
@@ -679,8 +684,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     },
     create: (request) => create(request),
     fork: (ref, request) => fork(ref, request),
-    pause: (ref) => act("pause", (container) => ["stop", container.name], ref),
-    resume: (ref) => act("resume", (container) => ["start", container.name], ref),
+    pause: (ref) => act("pause", (container) => ["stop", container.id], ref),
+    resume: (ref) => act("resume", (container) => ["start", container.id], ref),
     destroy,
   };
 }
