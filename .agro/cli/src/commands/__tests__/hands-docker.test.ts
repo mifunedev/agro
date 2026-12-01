@@ -89,7 +89,12 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "run" && second === "-d") return ok(`${ID2}\n`);
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
+    if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
+      const target = args[args.length - 1];
+      return { status: 1, stdout: "", stderr: `Error response from daemon: get ${target}: no such volume\n` };
+    }
     if (first === "volume" && second === "inspect") return ok("1\n");
+    if (first === "network" && second === "inspect") return ok("false\n");
     return ok("");
   };
   const run: LifecycleRunner = (cmd, args, opts) => {
@@ -328,5 +333,9 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("2N GiB");
     expect(help).toContain("75%");
     expect(help).toContain("docker version");
+    expect(help).toContain("Use `agro hands fetch` or\n`agro hands exec` for the remote.");
+    expect(help).toContain("A plain `git fetch hand-<name>` does\nnot know the published port.");
+    expect(help).toContain("A brain container needs a user-defined network that is not internal.");
+    expect(help).toContain("`create` refuses the default bridge and internal networks.");
   });
 });

@@ -339,6 +339,13 @@ sshHost, and sshPort.
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
 name on the brain network. Another brain reaches it on a port of 127.0.0.1.
+A brain container needs a user-defined network that is not internal.
+\`create\` refuses the default bridge and internal networks.
+
+For a brain on the host, the remote hand-<name> has no port, and the port
+changes after \`pause\` and \`resume\`. Use \`${bin} hands fetch\` or
+\`${bin} hands exec\` for the remote. A plain \`git fetch hand-<name>\` does
+not know the published port.
 
 Projects:
 A project lives at ~/projects/<owner>/<repo> on the hand and at
