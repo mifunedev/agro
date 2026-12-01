@@ -138,7 +138,7 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
       "commit": "f7ee44c5",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-006",
@@ -165,6 +165,5 @@
       "commit": "df095d9a"
     }
   ],
-  "pr": 1695,
-  "blocked": "PAUSED: the session usage limit was reached before US-005. Remaining: build the claude --json-schema replay driver and rerun all 17 cases (US-005, operator-approved); live e2e on the round 9 build; two /code-review passes on the final diff; Lessons, PR body, and ADR update for rounds 8-9 and the operator exception; /ci-status; gh pr ready when green. Clear this field to resume."
+  "pr": 1695
 }
