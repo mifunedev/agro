@@ -44,6 +44,11 @@ const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const UNROUTABLE_NETWORKS = ["bridge", "host", "none"];
+const HANDS_NETWORK = "agro-hands";
+const HANDS_NETWORK_LABEL = "agro.hand.network=1";
+const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
+const YOUNG_VOLUME_MS = 10 * 60 * 1000;
+const FULL_ID = /^[0-9a-f]{64}$/;
 const VOLUME_LABELS_FORMAT = '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}';
 const VOLUME_OWNER_FORMAT = '{{index .Labels "agro.hand.owner"}}';
 const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
@@ -60,6 +65,7 @@ export interface DockerDeps {
   makeTempDir: () => string;
   removeTempDir: (path: string) => void;
   randomHex: () => string;
+  now?: () => number;
 }
 
 interface HandContainer {
@@ -77,7 +83,6 @@ interface InspectedContainer extends HandContainer {
 
 interface Placement {
   args: string[];
-  extraNetworks: string[];
 }
 
 interface Plan {
@@ -126,7 +131,7 @@ function docker(run: LifecycleRunner, args: string[], env?: NodeJS.ProcessEnv): 
 }
 
 function notFound(result: RunResult): boolean {
-  return result.error === undefined && /No such (container|object)/.test(result.stderr ?? "");
+  return result.error === undefined && /No such (container|object|network)|network \S+ not found/.test(result.stderr ?? "");
 }
 
 function gib(bytes: number): string {
@@ -276,7 +281,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function findContainer(verb: string, ref: string): HandOutcome<Found> {
     if (isBrainName(ref)) return brainRefusal(verb, ref);
-    for (const target of [containerName(ref), ref]) {
+    const targets = ref.startsWith(HAND_PREFIX) || FULL_ID.test(ref) ? [containerName(ref), ref] : [containerName(ref)];
+    for (const target of targets) {
       const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
       if (!succeeded(result)) {
         if (notFound(result)) continue;
@@ -357,23 +363,69 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: internal.value.trim() !== "true" };
   }
 
+  let handsNetworkJoined = false;
+
+  function requireUsableBrainNetwork(networks: string[]): HandOutcome<void> {
+    const own = networks.filter((network) => network !== HANDS_NETWORK);
+    for (const network of own) {
+      const checked = usableNetwork(network);
+      if (!checked.ok) return checked;
+      if (checked.value) return { ok: true, value: undefined };
+    }
+    return fail(
+      `the brain networks (${own.join(", ")}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`,
+    );
+  }
+
+  function ensureHandsNetwork(): HandOutcome<void> {
+    const label = docker(run, ["network", "inspect", "--format", NETWORK_LABEL_FORMAT, HANDS_NETWORK]);
+    if (succeeded(label)) {
+      if ((label.stdout ?? "").trim() === "1") return { ok: true, value: undefined };
+      return fail(
+        `a network named ${HANDS_NETWORK} exists without the label ${HANDS_NETWORK_LABEL}; remove or rename it`,
+      );
+    }
+    if (!notFound(label)) return fail(failure("network inspect", label));
+    const created = call(["network", "create", "--label", HANDS_NETWORK_LABEL, HANDS_NETWORK]);
+    return created.ok ? { ok: true, value: undefined } : created;
+  }
+
+  function joinHandsNetwork(): HandOutcome<void> {
+    const networks = brainNetworks();
+    if (!networks.ok) return networks;
+    if (networks.value === null || handsNetworkJoined) return { ok: true, value: undefined };
+    const usable = requireUsableBrainNetwork(networks.value);
+    if (!usable.ok) return usable;
+    const ensured = ensureHandsNetwork();
+    if (!ensured.ok) return ensured;
+    if (!networks.value.includes(HANDS_NETWORK)) {
+      const connected = call(["network", "connect", HANDS_NETWORK, brainHost()]);
+      if (!connected.ok) return connected;
+      brainNetworksMemo = { ok: true, value: [...networks.value, HANDS_NETWORK] };
+    }
+    handsNetworkJoined = true;
+    return { ok: true, value: undefined };
+  }
+
+  function releaseHandsNetwork(): void {
+    const networks = brainNetworks();
+    if (!networks.ok || networks.value === null) return;
+    const left = docker(run, ["ps", "-a", "-q", "--filter", `label=${HAND_LABEL}`]);
+    if (!succeeded(left) || (left.stdout ?? "").trim() !== "") return;
+    if (networks.value.includes(HANDS_NETWORK)) docker(run, ["network", "disconnect", HANDS_NETWORK, brainHost()]);
+    const label = docker(run, ["network", "inspect", "--format", NETWORK_LABEL_FORMAT, HANDS_NETWORK]);
+    if (succeeded(label) && (label.stdout ?? "").trim() === "1") docker(run, ["network", "rm", HANDS_NETWORK]);
+    brainNetworksMemo = { ok: true, value: networks.value.filter((network) => network !== HANDS_NETWORK) };
+    handsNetworkJoined = false;
+  }
+
   function placement(): HandOutcome<Placement> {
     const networks = brainNetworks();
     if (!networks.ok) return networks;
-    if (networks.value === null) return { ok: true, value: { args: ["-p", "127.0.0.1::22"], extraNetworks: [] } };
-    const usable: string[] = [];
-    for (const network of networks.value) {
-      const checked = usableNetwork(network);
-      if (!checked.ok) return checked;
-      if (checked.value) usable.push(network);
-    }
-    const [first, ...rest] = usable;
-    if (first === undefined) {
-      return fail(
-        `the brain networks (${networks.value.join(", ")}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`,
-      );
-    }
-    return { ok: true, value: { args: ["--network", first], extraNetworks: rest } };
+    if (networks.value === null) return { ok: true, value: { args: ["-p", "127.0.0.1::22"] } };
+    const joined = joinHandsNetwork();
+    if (!joined.ok) return joined;
+    return { ok: true, value: { args: ["--network", HANDS_NETWORK] } };
   }
 
   function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
@@ -525,18 +577,13 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       "-c",
       START_SCRIPT,
     ]);
-    if (!started.ok) {
+    const id = started.ok ? started.value.trim() : "";
+    if (!started.ok || !CONTAINER_ID.test(id)) {
       const owner = docker(run, ["container", "inspect", "--format", CONTAINER_OWNER_FORMAT, containerName(name)]);
       if (succeeded(owner) && (owner.stdout ?? "").trim() === planned.owner) created.containerId = containerName(name);
-      return started;
+      return started.ok ? fail(`docker run returned no container id for ${containerName(name)}`) : started;
     }
-    const id = started.value.trim();
-    if (!CONTAINER_ID.test(id)) return fail(`docker run returned no container id for ${containerName(name)}`);
     created.containerId = id;
-    for (const network of placed.extraNetworks) {
-      const connected = call(["network", "connect", network, containerName(name)]);
-      if (!connected.ok) return connected;
-    }
     return { ok: true, value: { id, name: containerName(name), state: "running", image, handName: name, spec } };
   }
 
@@ -644,18 +691,50 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   async function destroy(ref: string): Promise<HandOutcome<void>> {
+    const destroyed = destroyHand(ref);
+    if (destroyed.ok) releaseHandsNetwork();
+    return destroyed;
+  }
+
+  function destroyHand(ref: string): HandOutcome<void> {
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
-      if (HAND_NAME.test(ref) && isHandVolume(ref)) return removeVolume(ref);
+      if (HAND_NAME.test(ref) && isHandVolume(ref)) return removeLeftover(ref);
       return fail(found.value.kind === "none" ? `no docker hand named ${ref}` : found.value.error);
     }
     const { container } = found.value;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
-    if (container.image === forkImage(container.handName)) docker(run, ["image", "rm", container.image]);
-    if (!isHandVolume(container.handName)) return { ok: true, value: undefined };
-    return removeVolume(container.handName);
+    const image: HandOutcome<void> =
+      container.image === forkImage(container.handName)
+        ? removeForkImage(container.handName)
+        : { ok: true, value: undefined };
+    if (isHandVolume(container.handName)) {
+      const dropped = removeVolume(container.handName);
+      if (!dropped.ok) return dropped;
+    }
+    return image;
+  }
+
+  function removeLeftover(name: string): HandOutcome<void> {
+    const volume = containerName(name);
+    const created = docker(run, ["volume", "inspect", "--format", "{{.CreatedAt}}", volume]);
+    if (!succeeded(created)) return fail(failure("volume inspect", created));
+    const createdAt = Date.parse((created.stdout ?? "").trim());
+    if (Number.isNaN(createdAt)) return fail(`could not read the creation time of volume ${volume}`);
+    if ((deps.now ?? Date.now)() - createdAt < YOUNG_VOLUME_MS) {
+      return fail(`volume ${volume} is less than 10 minutes old and may belong to a create in progress; retry later`);
+    }
+    const dropped = removeVolume(name);
+    if (!dropped.ok) return dropped;
+    return removeForkImage(name);
+  }
+
+  function removeForkImage(name: string): HandOutcome<void> {
+    const removed = docker(run, ["image", "rm", forkImage(name)]);
+    if (succeeded(removed) || /No such image/.test(removed.stderr ?? "")) return { ok: true, value: undefined };
+    return fail(failure("image rm", removed));
   }
 
   function removeVolume(name: string): HandOutcome<void> {
@@ -677,8 +756,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       return { ok: true, value: containers.map(describe) };
     },
     async resolve(ref) {
-      const networks = brainNetworks();
-      if (!networks.ok) return networks;
+      const joined = joinHandsNetwork();
+      if (!joined.ok) return joined;
       const found = lookup("resolve", ref);
       return found.ok ? { ok: true, value: describe(found.value) } : found;
     },
