@@ -934,12 +934,15 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   check fails, the verb exits 2 and prints the remedy:
   `start Docker or mount the Docker socket into this brain`.
 - `<hand>` is the hand name. `create --name <name>` sets the name. The name
-  must match `^[a-z0-9][a-z0-9-]{0,39}$`. Without `--name`, the name is
-  `hand-<6 hex>`. The verbs look for the container `agro-hand-<hand>` first.
+  must match `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`: 1 to 40 characters,
+  with no dash at the start or the end. Without `--name`, the name is 6
+  lowercase hex characters, and the brain remote is `hand-<hex>`. The verbs
+  look for the container `agro-hand-<hand>` first.
   Thus a hand whose name starts with `agro-hand-` resolves by its name.
 - A verb matches a hand only by its exact name, its exact container name
   `agro-hand-<name>`, or its full container id. A short id prefix never
-  matches a hand.
+  matches a hand. After the label check, each verb acts on the hand by its
+  full container id.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
@@ -962,6 +965,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   the volume of the winning call. `fork` claims the name with the
   owner-labeled volume before `docker commit`. Thus a losing `fork` never
   commits to the fork image of the winning call and never removes that image.
+- `fork` needs the labeled volume of the source hand. If that volume is
+  missing or is not a hand volume, `fork` exits 1 and creates nothing.
 - `fork` copies the volume in a temporary copy container. The copy container
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
@@ -984,6 +989,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Only the default brain SSH public key goes to the hand. No token, secret
   file, or private key goes to the hand. If the brain SSH public key does not
   exist, `create` exits 1.
+- Each container start writes the `authorized_keys` file of the user
+  `sandbox` again, with only the brain public key. A key that a user adds on
+  the hand does not stay after `pause` and `resume`, a Docker daemon restart,
+  or a host reboot.
 - `--spec nN` gives the hand N CPUs and 2N GiB memory. N is an integer from 1
   to the host CPU count. The default spec is `n2`. `fork` takes the spec of the
   source hand. `fork --spec` sets another spec.
@@ -1028,7 +1037,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   providers. If the brain remote `hand-<name>` exists, `create --project`
   keeps the remote and points the remote at the new hand. The command then
   prints `agro hands create: remote <remote> pointed <old-url> -> <new-url>`
-  to stderr.
+  to stderr. If the remote already has the new URL, the command keeps the
+  remote and prints no notice. Only docker hands get this retarget. For
+  console and exe.dev hands, `create --project` fails when the remote exists.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
