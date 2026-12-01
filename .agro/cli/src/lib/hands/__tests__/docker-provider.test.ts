@@ -6,6 +6,7 @@ import {
   INSPECT_FORMAT,
   NETWORKS_FORMAT,
   PS_FORMAT,
+  START_SCRIPT as START_SCRIPT_UNDER_TEST,
   type DockerDeps,
 } from "../docker-provider.js";
 import type { Hand, HandProvider } from "../provider.js";
@@ -21,7 +22,7 @@ const ID2 = "c2".repeat(32);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
-  'install -d -m 700 -o 1000 -g 1000 /home/sandbox/.ssh && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /home/sandbox/.ssh/authorized_keys && chown 1000:1000 /home/sandbox/.ssh/authorized_keys && chmod 600 /home/sandbox/.ssh/authorized_keys && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\n" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
+  'install -d -m 700 -o 1000 -g 1000 /home/sandbox/.ssh && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /home/sandbox/.ssh/authorized_keys && chown 1000:1000 /home/sandbox/.ssh/authorized_keys && chmod 600 /home/sandbox/.ssh/authorized_keys && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\n" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
 const INSTALL_SCRIPT = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${VERSION} && agro --version`;
 
 interface Call {
@@ -88,6 +89,15 @@ const volumeCreate = (name: string) =>
 const install = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "bash", "-lc", INSTALL_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
 const mems = (...ids: string[]) => key("inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
+const volumeExists = (name: string) => key("volume", "inspect", "--format", "{{.Name}}", `agro-hand-${name}`);
+const internal = (net: string) => key("network", "inspect", "--format", "{{.Internal}}", net);
+const CONTEXT = key("context", "inspect", "--format", "{{.Endpoints.docker.Host}}");
+const noVolume = (name: string): RunResult => ({ status: 1, stdout: "", stderr: `Error: No such volume: ${name}\n` });
+const noObject = (what: string): RunResult => ({ status: 1, stdout: "", stderr: `Error: No such object: ${what}\n` });
+const brainNets = (...nets: string[]): Script => ({
+  [NETS]: ok(`${nets.join(" ")} \n`),
+  ...Object.fromEntries(nets.map((net) => [internal(net), ok("false\n")])),
+});
 
 function inspectLine(fields: {
   id?: string;
@@ -155,6 +165,7 @@ function createScript(name: string, extra: Script = {}): Script {
   return {
     [INFO]: ok(`${MEM_TOTAL} 32\n`),
     [exists(name)]: noSuch(`agro-hand-${name}`),
+    [volumeExists(name)]: noVolume(`agro-hand-${name}`),
     [IDS]: ok(""),
     [IMAGE_INSPECT]: ok("sha256:abc\n"),
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
@@ -281,7 +292,7 @@ describe("docker provider resolve", () => {
 
   it("uses the container name and no port inside a container", async () => {
     const { provider, calls } = setup(
-      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }) },
+      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), ...brainNets("agro-sbx-local_default") },
       { inContainer: () => true },
     );
     const result = await provider.resolve("alpha");
@@ -319,7 +330,7 @@ function act(provider: HandProvider, verb: Verb, ref: string) {
 
 function mutations(calls: Call[]): string[] {
   return calls
-    .filter((c) => ["stop", "start", "rm", "commit", "run", "volume", "image"].includes(c.args[0]))
+    .filter((c) => ["stop", "start", "rm", "commit", "run", "volume", "image"].includes(c.args[0]) && c.args[1] !== "inspect")
     .map((c) => c.args.join(" "));
 }
 
@@ -388,7 +399,7 @@ describe("docker provider create", () => {
         remoteName: "hand-alpha",
       },
     });
-    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "ps", "image", "volume", "run", "exec", "port"]);
+    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "image", "volume", "run", "ps", "exec", "port"]);
   });
 
   it("runs the exact capped container for n4 on the brain networks inside a container", async () => {
@@ -396,7 +407,7 @@ describe("docker provider create", () => {
     const argv = runArgv(name, 4, ["--network", "agro-sbx-local_default"]);
     const { provider, calls } = setup(
       createScript(name, {
-        [NETS]: ok("agro-sbx-local_default extra_net \n"),
+        ...brainNets("agro-sbx-local_default", "extra_net"),
         [key(...argv)]: ok(`${ID}\n`),
         [key("network", "connect", "extra_net", "agro-hand-beta")]: ok(),
       }),
@@ -457,7 +468,7 @@ describe("docker provider create", () => {
       error: "refusing n4: hand memory caps would total 20.0 GiB, above the 75% limit of 17.6 GiB of host memory",
     });
     expect(dockerRuns(calls)).toEqual([]);
-    expect(calls.some((c) => c.args[0] === "volume")).toBe(false);
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
   });
 
   it("refuses a single spec larger than the limit", async () => {
@@ -512,14 +523,6 @@ describe("docker provider create", () => {
     expect(temps.made).toEqual([]);
   });
 
-  it("refuses a dev CLI version that has no image", async () => {
-    const { provider, calls } = setup({}, { version: "0.0.0-dev" });
-    const result = await provider.create({ name: "alpha" }, silent);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("has no image for CLI version 0.0.0-dev");
-    expect(dockerRuns(calls)).toEqual([]);
-  });
-
   it.each<[string, RunResult]>([
     ["a failed install", { status: 1, stdout: "", stderr: "npm ERR! 404 Not Found\n" }],
     ["a wrong version", ok("added 1 package\n0.40.0\n")],
@@ -561,14 +564,15 @@ describe("docker provider failure environments", () => {
     const result = await provider.create({ name }, silent);
     expect(result.ok && result.value.hostKeyAlias).toBe(ID);
     expect(calls.every((c) => c.cmd === "docker")).toBe(true);
-    expect(calls.some((c) => c.args.some((a) => a.includes("known_hosts") || a.includes("ssh_host_")))).toBe(false);
+    const passed = calls.flatMap((c) => c.args.filter((a) => a !== START_SCRIPT_UNDER_TEST));
+    expect(passed.some((a) => a.includes("known_hosts") || a.includes("ssh_host_"))).toBe(false);
   });
 
   it("works from a container hostname", async () => {
     const name = "alpha";
     const argv = runArgv(name, 2, ["--network", "agro-sbx-local_default"]);
     const { provider, calls } = setup(
-      createScript(name, { [NETS]: ok("agro-sbx-local_default \n"), [key(...argv)]: ok(`${ID}\n`) }),
+      createScript(name, { ...brainNets("agro-sbx-local_default"), [key(...argv)]: ok(`${ID}\n`) }),
       { inContainer: () => true },
     );
     const result = await provider.create({ name }, silent);
@@ -630,7 +634,6 @@ describe("docker provider lifecycle verbs", () => {
     expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
     expect(mutations(calls)).toEqual([
       "rm -f agro-hand-alpha",
-      'volume inspect --format {{index .Labels "agro.hand"}} agro-hand-alpha',
       "volume rm agro-hand-alpha",
     ]);
   });
@@ -677,6 +680,7 @@ describe("docker provider lifecycle verbs", () => {
       [inspect("agro-hand-alpha")]: SOURCE,
       [INFO]: ok(`${MEM_TOTAL} 32\n`),
       [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
       [IDS]: ok(`${ID}\n`),
       [mems(ID)]: ok(`${8 * GIB}\n`),
       [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
@@ -740,5 +744,217 @@ describe("docker provider lifecycle verbs", () => {
       "volume rm agro-hand-copy",
       "image rm agro-hand-copy:fork",
     ]);
+  });
+});
+
+describe("docker provider review round 1", () => {
+  const HOST_RUN = (name: string, n = 2) => key(...runArgv(name, n, ["-p", "127.0.0.1::22"]));
+
+  it("uses host mode on an AGRO VM where the hostname is no container", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, { [NETS]: noObject(BRAIN_HOST), [HOST_RUN(name)]: ok(`${ID}\n`) }),
+      { inContainer: () => true },
+    );
+    const result = await provider.create({ name }, silent);
+    expect(dockerRuns(calls)).toEqual([runArgv(name, 2, ["-p", "127.0.0.1::22"])]);
+    expect(result.ok && result.value).toMatchObject({ sshDest: "sandbox@127.0.0.1", sshPort: 49153 });
+    expect(calls.filter((c) => c.args[2] === NETWORKS_FORMAT)).toHaveLength(1);
+  });
+
+  it("resolves through the published port on an AGRO VM", async () => {
+    const { provider } = setup(
+      {
+        [NETS]: noObject(BRAIN_HOST),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
+        [port("alpha")]: ok("127.0.0.1:49200\n"),
+      },
+      { inContainer: () => true },
+    );
+    const result = await provider.resolve("alpha");
+    expect(result.ok && result.value).toMatchObject({ sshDest: "sandbox@127.0.0.1", sshPort: 49200 });
+  });
+
+  it("skips internal networks and the default bridge", async () => {
+    const name = "alpha";
+    const argv = runArgv(name, 2, ["--network", "user_net"]);
+    const { provider, calls } = setup(
+      createScript(name, {
+        [NETS]: ok("bridge locked user_net other_net \n"),
+        [internal("locked")]: ok("true\n"),
+        [internal("user_net")]: ok("false\n"),
+        [internal("other_net")]: ok("false\n"),
+        [key(...argv)]: ok(`${ID}\n`),
+        [key("network", "connect", "other_net", "agro-hand-alpha")]: ok(),
+      }),
+      { inContainer: () => true },
+    );
+    const result = await provider.create({ name }, silent);
+    expect(result.ok).toBe(true);
+    expect(dockerRuns(calls)).toEqual([argv]);
+    const connects = calls.filter((c) => c.args[0] === "network" && c.args[1] === "connect").map((c) => c.args[2]);
+    expect(connects).toEqual(["other_net"]);
+    expect(calls.some((c) => c.args.join(" ") === "network inspect --format {{.Internal}} bridge")).toBe(false);
+  });
+
+  it("refuses when no brain network is usable", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", { [NETS]: ok("bridge locked \n"), [internal("locked")]: ok("true\n") }),
+      { inContainer: () => true },
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error:
+        "the brain networks (bridge, locked) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true",
+    });
+    expect(dockerRuns(calls)).toEqual([]);
+  });
+
+  it("keeps an explicit DOCKER_HOST for the pull", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
+        [PULL]: ok(),
+        [HOST_RUN(name)]: ok(`${ID}\n`),
+      }),
+      { env: { PATH: "/usr/bin", DOCKER_HOST: "tcp://10.0.0.5:2376" } },
+    );
+    await provider.create({ name }, silent);
+    expect(calls.find((c) => c.args[0] === "pull")?.env).toEqual({
+      PATH: "/usr/bin",
+      DOCKER_HOST: "tcp://10.0.0.5:2376",
+      DOCKER_CONFIG: TMP,
+    });
+    expect(calls.some((c) => c.args[0] === "context")).toBe(false);
+  });
+
+  it("pins the active docker context endpoint for the pull", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
+        [CONTEXT]: ok("unix:///home/sandbox/.colima/docker.sock\n"),
+        [PULL]: ok(),
+        [HOST_RUN(name)]: ok(`${ID}\n`),
+      }),
+      { env: { PATH: "/usr/bin", DOCKER_HOST: "" } },
+    );
+    await provider.create({ name }, silent);
+    expect(calls.find((c) => c.args[0] === "pull")?.env).toEqual({
+      PATH: "/usr/bin",
+      DOCKER_HOST: "unix:///home/sandbox/.colima/docker.sock",
+      DOCKER_CONFIG: TMP,
+    });
+  });
+
+  it("refuses a name whose volume already exists", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [volumeExists("alpha")]: ok("agro-hand-alpha\n") }));
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: "a volume named agro-hand-alpha already exists",
+    });
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
+    expect(dockerRuns(calls)).toEqual([]);
+  });
+
+  it("does not remove a volume this call did not create", async () => {
+    const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n2" });
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [INFO]: ok(`${MEM_TOTAL} 32\n`),
+      [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
+      [IDS]: ok(""),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
+      [volumeCreate("copy")]: { status: 1, stderr: "volume create raced\n" },
+    });
+    const result = await provider.fork("alpha", { name: "copy" }, silent);
+    expect(result.ok).toBe(false);
+    expect(calls.some((c) => c.args.join(" ") === "volume rm agro-hand-copy")).toBe(false);
+    expect(calls.at(-1)?.args.join(" ")).toBe("image rm agro-hand-copy:fork");
+  });
+
+  it("removes a new hand when the post-run admission sum exceeds the limit", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [IDS]: [ok(""), ok(`${ID}\n${ID2}\n`)],
+        [mems(ID, ID2)]: ok(`${8 * GIB}\n${12 * GIB}\n`),
+        [key(...runArgv(name, 4, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`),
+        [key("rm", "-f", "agro-hand-alpha")]: ok(),
+        [key("volume", "rm", "agro-hand-alpha")]: ok(),
+      }),
+    );
+    expect(await provider.create({ name, spec: "n4" }, silent)).toEqual({
+      ok: false,
+      error: "refusing n4: hand memory caps would total 20.0 GiB, above the 75% limit of 17.6 GiB of host memory",
+    });
+    expect(calls.some((c) => c.args[0] === "exec")).toBe(false);
+    expect(calls.slice(-2).map((c) => c.args.join(" "))).toEqual(["rm -f agro-hand-alpha", "volume rm agro-hand-alpha"]);
+  });
+
+  it("removes a fork and its image when the post-run admission sum exceeds the limit", async () => {
+    const SOURCE = inspectLine({ name: "agro-hand-alpha", spec: "n4" });
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [INFO]: ok(`${MEM_TOTAL} 32\n`),
+      [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
+      [IDS]: [ok(`${ID}\n`), ok(`${ID}\n${ID2}\n${"d".repeat(64)}\n`)],
+      [mems(ID)]: ok(`${8 * GIB}\n`),
+      [mems(ID, ID2, "d".repeat(64))]: ok(`${8 * GIB}\n${8 * GIB}\n${4 * GIB}\n`),
+      [key("commit", ID, "agro-hand-copy:fork")]: ok("sha256:fork\n"),
+      [volumeCreate("copy")]: ok("agro-hand-copy\n"),
+      [key(
+        "run",
+        "--rm",
+        "--user",
+        "root",
+        "-v",
+        "agro-hand-alpha:/from",
+        "-v",
+        "agro-hand-copy:/to",
+        "--entrypoint",
+        "sh",
+        "agro-hand-copy:fork",
+        "-c",
+        "cp -a /from/. /to/",
+      )]: ok(),
+      [key(...runArgv("copy", 4, ["-p", "127.0.0.1::22"], "agro-hand-copy:fork"))]: ok(`${ID2}\n`),
+    });
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "refusing n4: hand memory caps would total 20.0 GiB, above the 75% limit of 17.6 GiB of host memory",
+    });
+    expect(calls.slice(-3).map((c) => c.args.join(" "))).toEqual([
+      "rm -f agro-hand-copy",
+      "volume rm agro-hand-copy",
+      "image rm agro-hand-copy:fork",
+    ]);
+  });
+
+  it("names the released-version need for a dev CLI", async () => {
+    const { provider, calls } = setup({}, { version: "0.0.0-dev" });
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: "docker hands need a released CLI version; this CLI is 0.0.0-dev",
+    });
+    expect(calls).toEqual([]);
+  });
+
+  it("matches the brain by id prefix only for a hex hostname", async () => {
+    const { provider } = setup(
+      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [port("alpha")]: ok("127.0.0.1:49153\n") },
+      { hostname: () => "a1a1" },
+    );
+    const result = await provider.resolve("alpha");
+    expect(result.ok && result.value.id).toBe(ID);
+  });
+
+  it("regenerates sshd host keys only when the container hostname changes", () => {
+    expect(START_SCRIPT_UNDER_TEST).toContain(
+      'if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A',
+    );
   });
 });
