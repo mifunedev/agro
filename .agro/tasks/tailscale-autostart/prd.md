@@ -89,7 +89,7 @@ Status: DRAFT
 
 ### US-007: Restart tailscaled after an exit on the tmux path
 
-**Description:** As an operator, I want the tmux session to restart `tailscaled` after an exit so that a crash does not stop Tailscale until the next boot.
+**Description:** As an operator, I want the tmux session to restart `tailscaled` after an exit so that a crash stops Tailscale for seconds, not until boot.
 
 **Acceptance Criteria:**
 
