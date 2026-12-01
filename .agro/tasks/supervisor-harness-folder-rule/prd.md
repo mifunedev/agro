@@ -49,6 +49,22 @@ Status: DRAFT
 - [ ] Review repair 2: the violation sentence names only a session, an advisor spawn, or a workspace operation.
 - [ ] Review repair 2: the Duty 1 sentence after the example no longer says to replace `/home/sandbox/harness` inside the sandbox.
 
+### US-003: Apply the operator decisions on machine identity and the harness path
+
+**Description:** As the operator, I want the rule to identify `agro-supervisor` by its Tailscale name so that a session in the sandbox can apply the rule. The rule keeps the fixed path.
+
+**Acceptance Criteria:**
+
+- [ ] The subsection names `tailscale status --self` as the source of truth for the machine, with the name `agro-supervisor` and the MagicDNS name `agro-supervisor.tail64cf51.ts.net`.
+- [ ] The subsection names `hostname -s` on the host as a secondary signal, and states that a session inside a container uses the Tailscale identity.
+- [ ] The subsection states that a session with neither signal does not guess, and confirms the machine before the session applies or skips the rule.
+- [ ] The subsection keeps the fixed path `~/.agro/workspaces/harness`, and states that `harnessRoot` in `~/.agro/config.json` does not change the rule.
+- [ ] The subsection states that `/home/sandbox/harness` is the harness folder only when the sandbox started from the harness folder.
+- [ ] The retry step states what the session changes before the retry.
+- [ ] The `CHANGELOG.md` line for #1697 names supervisor and advisor sessions for the operator rule, and `### Changed` has exactly one line that links #1697.
+- [ ] The change lands as new commits after `6879a4b7`. No earlier commit changes.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md AGENTS.md` exits 0.
+
 ## Summary
 
 The operator decided to add a machine-scoped standing rule. The rule applies only on the `agro-supervisor` machine. Every session, advisor spawn, and workspace operation on `agro-supervisor` must start from the harness folder `~/.agro/workspaces/harness`. A start from another folder is a violation.
