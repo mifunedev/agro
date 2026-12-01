@@ -945,6 +945,11 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
   The brain pins the host key by the full container id.
+- Each hand has the label `agro.hand.mode=container` or
+  `agro.hand.mode=host`. A brain in one mode cannot reach a hand from the
+  other mode. `list` shows no SSH host for that hand. `exec` and `fetch` exit
+  1 with
+  `hand <name> was created by a brain in <mode> mode; run this verb from a brain in <mode> mode`.
 - Host keys: a fork gets new sshd host keys. A restart of a hand keeps the
   sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
@@ -967,12 +972,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   commits to the fork image of the winning call and never removes that image.
 - `fork` needs the labeled volume of the source hand. If that volume is
   missing or is not a hand volume, `fork` exits 1 and creates nothing.
-- `fork` pauses a running source hand with `docker pause` for the commit and
-  the volume copy, then runs `docker unpause`. The source does not run during
-  the copy. `fork` does not pause a stopped source. If the unpause fails,
-  `fork` removes the new hand and exits 1. If the fork fails and the unpause
-  of the source also fails, the error names both failures and tells you to
-  run `agro hands resume <source>`.
+- `fork` needs a stopped source. For a running, paused, or restarting source,
+  `fork` exits 1 with
+  `fork needs a stopped source; run agro hands pause <source> first`.
 - `fork` copies the volume in a temporary copy container. The copy container
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
@@ -1066,20 +1068,22 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   endpoint must be a `unix://` or `npipe://` socket. The provider refuses a
   remote endpoint, for example `ssh://` or `tcp://`, with
   `docker hands need a local Docker endpoint in host mode; <endpoint> is remote`.
+  `list` also needs a local Docker endpoint in host mode.
 - In host mode, the remote `hand-<name>` stores
   `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
   after `pause` and `resume`. Use `agro hands fetch` or `agro hands exec` for
   the hand. A plain `git fetch hand-<name>` does not know the port.
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
   `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
-  providers. If the brain remote `hand-<name>` exists, `create --project`
-  keeps the remote and points the remote at the new hand. The command then
-  prints `agro hands create: remote <remote> pointed <old-url> -> <new-url>`
-  to stderr. If the remote already has the new URL, the command keeps the
-  remote and prints no notice. The retarget applies only to docker hands, and
-  only when the old URL points at a docker hand: `sandbox@agro-hand-...` or
-  `sandbox@127.0.0.1:`. For another old URL, and for console and exe.dev
-  hands, `create --project` fails when the remote exists.
+  providers. If the brain remote `hand-<name>` exists and its URL starts with
+  `sandbox@agro-hand-`, `create --project` points the remote at the new hand.
+  The command then prints
+  `agro hands create: remote <remote> pointed <old-url> -> <new-url>` to
+  stderr. If the remote already has the new URL, the command keeps the remote
+  and prints no notice. A host-mode remote URL never changes, so
+  `create --project` keeps that remote without a notice. For another existing
+  remote, and for console and exe.dev hands, `create --project` fails when the
+  remote exists.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
@@ -1089,7 +1093,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   |---|---|
   | `list` | `docker ps -a --filter label=agro.hand=1` |
   | `create` | `docker volume create`, `docker run`, then the agro install in the hand |
-  | `fork` | `docker pause` of a running source, `docker commit` to `agro-hand-<new>:fork`, a volume copy, `docker unpause`, then `docker run` |
+  | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork`, a volume copy, then `docker run` |
   | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
   | `resume` | `docker start`; for a paused hand, `docker unpause` |
   | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
