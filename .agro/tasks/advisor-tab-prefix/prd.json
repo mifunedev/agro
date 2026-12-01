@@ -55,5 +55,6 @@
       ],
       "commit": "776c7e6e"
     }
-  ]
+  ],
+  "blocked": "CI security audit failed twice (run 46736623453, attempts 1 and 2): pnpm audit reports moderate GHSA-6jpm-p5cq-9q44 in terser via vitest>vite>terser (patched >=5.51.3). The prose-only diff did not cause it. A fix needs a dependency or audit-policy change outside this brief. The operator decides: a separate fix on development (like PR #1666), then merge development into this branch and rerun CI."
 }
