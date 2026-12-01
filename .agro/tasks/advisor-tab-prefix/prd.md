@@ -24,7 +24,7 @@ The supervisor skill tells the supervisor how to start an advisor in a new Herdr
 
 Decision: a non-advisor agent tab keeps `agent-*`. The `dev-*` prefix stays the same. The brief changes only the advisor prefix. The `agent-*` mention in `.agro/skills/t3/references/sandbox-processes.md` names a different rule and stays correct.
 
-A bounded worker made the edit in commit `30d7f116` before the operator amendment required this plan. The plan records commit `30d7f116` as the US-001 deliverable. The advisor verifies the commit against the US-001 criteria and does not dispatch the story again.
+A bounded worker made the first edit in commit `30d7f116` before the operator amendment required this plan. Review pass 1 reopened US-001. A second bounded worker repaired the story in commit `2e01843f`. The advisor accepted US-001 at commit `2e01843f`.
 
 ## Key Integration Points
 
@@ -77,3 +77,15 @@ None.
 - [ ] CI for the task PR is green.
 
 ## Lessons
+
+- **Pipeline deviation.** The first brief approved a tight path with no plan. A worker made commit `30d7f116`, and the advisor opened draft PR #1696 before the operator amendment required the full pipeline. The advisor kept that work, wrote this plan and `prd.json`, and recorded `30d7f116` as round 0 of US-001. Outcome: fixed in this PR.
+- **No issue.** The brief says that the change needs no issue, and the amendment adds no issue step. The tracker rule in `.agro/skills/prd/references/tracker.md` requires `--issue <N>` and a `branchName` of `<prefix>/<N>-<slug>`. `next.sh` binds a task to the current branch by `branchName`, so `prd.json` uses `skill/advisor-tab-prefix`. Outcome: dropped. The brief decides the issue question.
+- **Decision.** A non-advisor agent tab keeps `agent-*`, and a development environment tab keeps `dev-*`. The brief changes only the advisor prefix, and the `agent-*` rule in `.agro/skills/t3/references/sandbox-processes.md` stays correct. Outcome: fixed in this PR.
+- **Grep result.** On `origin/development`, `git grep -n "agent-advisor" -- . ':!.claude'` found one match: the `--label agent-advisor-1` example in `.agro/skills/supervisor/SKILL.md`. This PR changes that match. Outcome: fixed in this PR.
+- **Review pass 1, changelog format.** The first `CHANGELOG.md` line had two sentences and no link. `/git` § Changelog requires one imperative sentence with a PR or issue link. Worker commit `2e01843f` rewrote the line. Outcome: fixed in this PR.
+- **Review pass 1, condition count.** Duty 1 said "Three conditions hold together." above four bullets. The "Tab names" bullet that this PR changes is the fourth bullet. Worker commit `2e01843f` changed the word to "Four". Outcome: fixed in this PR.
+- **Review pass 1, plan splice.** An advisor edit of `prd.md` repeated one Summary paragraph and dropped the Decision paragraph. The advisor restored the Summary. Outcome: fixed in this PR.
+- **Review passes 1 and 2, plan status.** `prd.md` keeps `Status: DRAFT` and empty checkboxes, and `prd.json` records `passes: true`. `.agro/tasks/AGENTS.md` keeps completion in `prd.json`, not in prose. Outcome: dropped. The repository convention covers the status.
+- **Review pass 2, deliverable commit.** `prd.md` named `30d7f116` as the deliverable, but the accepted commit is `2e01843f`. The advisor corrected the Summary. Outcome: fixed in this PR.
+- **Criterion 5 scope.** The task plan quotes `agent-advisor`, so the plan files matched the US-001 grep. The advisor added `':!.agro/tasks'` to the criterion, because the criterion checks canonical sources. Outcome: fixed in this PR.
+- **Guard block.** The safety hook blocked a `python3 -` stdin heredoc that the advisor used to edit `prd.md`. The advisor used the remedy that the hook named: a quoted heredoc with `cat`. A `sleep` wait was also blocked. The advisor waited with an `until` loop, as the block message named. No session used a workaround. Outcome: dropped. The guards worked as designed.
