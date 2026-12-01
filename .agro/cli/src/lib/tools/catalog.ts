@@ -20,6 +20,7 @@ export interface ToolEntry {
   readonly notHostCapableReason?: (bin: string) => string;
   readonly uninstallArgv: readonly string[] | null;
   readonly hostUninstallArgv?: readonly string[];
+  readonly startScript?: string;
   readonly docsPath: string;
 }
 
@@ -275,6 +276,7 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       `${HARNESS_PREFIX_TOKEN}/bin/tailscale`,
       `${HARNESS_PREFIX_TOKEN}/bin/tailscaled`,
     ]),
+    startScript: "scripts/tailscaled.sh",
     docsPath: TOOLS_DOC,
   }),
   Object.freeze({
