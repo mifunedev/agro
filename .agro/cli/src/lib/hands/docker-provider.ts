@@ -134,6 +134,10 @@ function notFound(result: RunResult): boolean {
   return result.error === undefined && /No such (container|object|network)|network \S+ not found/.test(result.stderr ?? "");
 }
 
+function alreadyExists(result: RunResult): boolean {
+  return result.error === undefined && /already exists/.test(result.stderr ?? "");
+}
+
 function gib(bytes: number): string {
   return (bytes / GIB).toFixed(1);
 }
@@ -377,17 +381,23 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     );
   }
 
+  function handsNetworkLabel(): RunResult {
+    return docker(run, ["network", "inspect", "--format", NETWORK_LABEL_FORMAT, HANDS_NETWORK]);
+  }
+
+  function acceptHandsNetwork(label: RunResult): HandOutcome<void> {
+    if (!succeeded(label)) return fail(failure("network inspect", label));
+    if ((label.stdout ?? "").trim() === "1") return { ok: true, value: undefined };
+    return fail(`a network named ${HANDS_NETWORK} exists without the label ${HANDS_NETWORK_LABEL}; remove or rename it`);
+  }
+
   function ensureHandsNetwork(): HandOutcome<void> {
-    const label = docker(run, ["network", "inspect", "--format", NETWORK_LABEL_FORMAT, HANDS_NETWORK]);
-    if (succeeded(label)) {
-      if ((label.stdout ?? "").trim() === "1") return { ok: true, value: undefined };
-      return fail(
-        `a network named ${HANDS_NETWORK} exists without the label ${HANDS_NETWORK_LABEL}; remove or rename it`,
-      );
-    }
-    if (!notFound(label)) return fail(failure("network inspect", label));
-    const created = call(["network", "create", "--label", HANDS_NETWORK_LABEL, HANDS_NETWORK]);
-    return created.ok ? { ok: true, value: undefined } : created;
+    const label = handsNetworkLabel();
+    if (succeeded(label) || !notFound(label)) return acceptHandsNetwork(label);
+    const created = docker(run, ["network", "create", "--label", HANDS_NETWORK_LABEL, HANDS_NETWORK]);
+    if (succeeded(created)) return { ok: true, value: undefined };
+    if (alreadyExists(created)) return acceptHandsNetwork(handsNetworkLabel());
+    return fail(failure("network create", created));
   }
 
   function joinHandsNetwork(): HandOutcome<void> {
@@ -399,25 +409,14 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const ensured = ensureHandsNetwork();
     if (!ensured.ok) return ensured;
     if (!networks.value.includes(HANDS_NETWORK)) {
-      const connected = call(["network", "connect", HANDS_NETWORK, brainHost()]);
-      if (!connected.ok) return connected;
+      const connected = docker(run, ["network", "connect", HANDS_NETWORK, brainHost()]);
+      if (!succeeded(connected) && !alreadyExists(connected)) return fail(failure("network connect", connected));
       brainNetworksMemo = { ok: true, value: [...networks.value, HANDS_NETWORK] };
     }
     handsNetworkJoined = true;
     return { ok: true, value: undefined };
   }
 
-  function releaseHandsNetwork(): void {
-    const networks = brainNetworks();
-    if (!networks.ok || networks.value === null) return;
-    const left = docker(run, ["ps", "-a", "-q", "--filter", `label=${HAND_LABEL}`]);
-    if (!succeeded(left) || (left.stdout ?? "").trim() !== "") return;
-    if (networks.value.includes(HANDS_NETWORK)) docker(run, ["network", "disconnect", HANDS_NETWORK, brainHost()]);
-    const label = docker(run, ["network", "inspect", "--format", NETWORK_LABEL_FORMAT, HANDS_NETWORK]);
-    if (succeeded(label) && (label.stdout ?? "").trim() === "1") docker(run, ["network", "rm", HANDS_NETWORK]);
-    brainNetworksMemo = { ok: true, value: networks.value.filter((network) => network !== HANDS_NETWORK) };
-    handsNetworkJoined = false;
-  }
 
   function placement(): HandOutcome<Placement> {
     const networks = brainNetworks();
@@ -637,13 +636,31 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const created: Created = { volume: false };
     const volume = claimVolume(planned.value, created);
     if (!volume.ok) return volume;
-    const committed = call(["commit", source.value.id, image]);
-    if (!committed.ok) {
-      cleanup(name, created);
-      return committed;
+    const paused = source.value.state === "running";
+    if (paused) {
+      const pausedSource = call(["pause", source.value.id]);
+      if (!pausedSource.ok) {
+        cleanup(name, created);
+        return pausedSource;
+      }
     }
+    const snapshot = snapshotSource(source.value, name, image, created);
+    const resumed: HandOutcome<string> = paused ? call(["unpause", source.value.id]) : { ok: true, value: "" };
+    const settled = snapshot.ok && !resumed.ok ? resumed : snapshot;
+    if (!settled.ok) {
+      cleanup(name, created);
+      return settled;
+    }
+    const started = startAdmitted(planned.value, image, created);
+    if (!started.ok) return started;
+    return { ok: true, value: { hand: describe(started.value), job: null } };
+  }
+
+  function snapshotSource(source: HandContainer, name: string, image: string, created: Created): HandOutcome<string> {
+    const committed = call(["commit", "--pause=false", source.id, image]);
+    if (!committed.ok) return committed;
     created.image = image;
-    const copied = call([
+    return call([
       "run",
       "--rm",
       "--label",
@@ -665,7 +682,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       "--pids-limit",
       "256",
       "-v",
-      `${containerName(source.value.handName)}:/from`,
+      `${containerName(source.handName)}:/from`,
       "-v",
       `${containerName(name)}:/to`,
       "--entrypoint",
@@ -674,13 +691,6 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       "-c",
       "cp -a /from/. /to/",
     ]);
-    if (!copied.ok) {
-      cleanup(name, created);
-      return copied;
-    }
-    const started = startAdmitted(planned.value, image, created);
-    if (!started.ok) return started;
-    return { ok: true, value: { hand: describe(started.value), job: null } };
   }
 
   async function act(verb: string, args: (container: HandContainer) => string[], ref: string): Promise<HandOutcome<void>> {
@@ -691,12 +701,6 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   async function destroy(ref: string): Promise<HandOutcome<void>> {
-    const destroyed = destroyHand(ref);
-    if (destroyed.ok) releaseHandsNetwork();
-    return destroyed;
-  }
-
-  function destroyHand(ref: string): HandOutcome<void> {
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
