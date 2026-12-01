@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/supervisor-harness-folder-rule",
+  "description": "Harness folder rule on agro-supervisor: the supervisor skill holds a machine-scoped rule that every session, advisor spawn, and workspace operation on agro-supervisor starts from ~/.agro/workspaces/harness. The delegate skill points to the rule.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the agro-supervisor harness folder rule",
+      "description": "As the operator, I want a standing harness folder rule in the supervisor skill so that no supervised work on `agro-supervisor` starts from another directory. The rule covers every session, advisor spawn, and workspace operation on that machine.",
+      "acceptanceCriteria": [
+        "`.agro/skills/supervisor/SKILL.md` has a `### Harness folder rule on agro-supervisor` subsection inside `## Role boundary`, after the behavior table and before `## Monitor capabilities`.",
+        "The subsection states that the rule applies only on the `agro-supervisor` machine, and that the rule does not apply on `agro-sbx-local` or on any other machine.",
+        "The subsection states that on `agro-supervisor` every session, every advisor spawn, and every workspace operation starts from `~/.agro/workspaces/harness`, and that an action that does not start from that folder is a violation.",
+        "The subsection gives a machine check that uses `hostname`, and a working-directory check that compares the resolved pane directory from `herdr pane get` with the harness folder.",
+        "`git grep -c \"~/.agro/workspaces/harness\" -- .agro/skills/supervisor/SKILL.md` prints a count of 1 or more.",
+        "`.agro/skills/delegate/SKILL.md` has exactly one new line, and the line points to the supervisor subsection by its heading without a copy of the rule text.",
+        "`CHANGELOG.md` has exactly one new line under `## [Unreleased]` in `### Changed`, and the line links the task PR.",
+        "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/delegate/SKILL.md` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/delegate/SKILL.md",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
