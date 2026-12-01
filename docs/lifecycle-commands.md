@@ -963,8 +963,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   owner-labeled volume before `docker commit`. Thus a losing `fork` never
   commits to the fork image of the winning call and never removes that image.
 - `fork` copies the volume in a temporary copy container. The copy container
-  has no hand labels. The copy container gets the same memory, CPU, and
-  process caps as the new hand.
+  has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
+  `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
+  with swap off, 1 CPU, and 256 processes. The caps of the new hand do not
+  apply to the copy container.
 - Readiness: before `create` and `fork` return, the command waits up to 30
   seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
   removes the new hand and exits 1.
@@ -1024,7 +1026,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
   `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
   providers. If the brain remote `hand-<name>` exists, `create --project`
-  keeps the remote and points the remote at the new hand.
+  keeps the remote and points the remote at the new hand. The command then
+  prints `agro hands create: remote <remote> pointed <old-url> -> <new-url>`
+  to stderr.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
   `spec`, `sshHost`, and `sshPort` for each hand.
