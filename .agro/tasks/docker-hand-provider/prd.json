@@ -165,5 +165,6 @@
       "commit": "df095d9a"
     }
   ],
-  "pr": 1695
+  "pr": 1695,
+  "blocked": "BLOCKED (2 decisions for the supervisor). (1) US-005 failed twice: routing replay rounds 2 and 3 both stopped at case R3, where the agent gave the correct route and owners in malformed JSON. Question: approve a round-4 driver that uses claude --json-schema structured output and reruns all 17 cases fresh? (2) Review pass on the full diff at c63a633d found 3 important provider findings beyond the authorized round 3: fork tag race (a losing same-name fork moves and removes the winner's agro-hand-<name>:fork tag); a failed docker run -d leaves a Created container and its volume; DOCKER_CONTEXT breaks the pull. Plus 4 nits. Question: authorize US-002 round 4 (and US-004/US-005 follow-on rounds) to fix them, or accept them as follow-ups?"
 }

@@ -1,6 +1,6 @@
 # PRD: docker agro hands provider
 
-Status: DRAFT
+Status: BLOCKED
 
 ## User Stories
 
@@ -185,7 +185,17 @@ None.
 2. Claim: `fork` returned before sshd listened. Evidence: the advisor e2e run on `aec4b8bb` showed `Connection refused` and exit 255 on the first `exec` of the fork. Outcome: fixed in this PR (`697bdd69`, US-002 round 2). A listen probe now runs before `create` and `fork` return.
 3. Claim: `exec` of a command that the kernel kills reports 255, not 137. Evidence: the US-006 transcript shows exit 255 for a bare node hog and 137 inside `sh -c`. Outcome: dropped. The ssh client reports a remote signal death as 255. Docs do not promise the exit status of a killed command.
 4. Claim: review pass 1 found 6 important defects and 4 nits. Evidence: the PR body lists the 10 findings. Outcome: fixed in this PR (`aec4b8bb`, `7437acd1`, `0e441650`, `f7ee44c5`). The docs describe the host-brain remote. The code keeps the remote format.
-5. Claim: review pass 2 found 6 important defects and 4 nits in the provider. Evidence: the PR body lists the 10 findings. Outcome: open. The repair needs US-002 round 3, which passes the 2-round cap. The advisor set `blocked` and waits for supervisor direction. The TLS context finding concerns a remote Docker host, which the brief puts out of scope. The replay driver finding concerns evidence tooling. Each round directory holds its own driver.
+5. Claim: review pass 2 found 6 important defects and 4 nits in the provider. Evidence: the PR body lists the 10 findings. Outcome: fixed in this PR for the 6 defects and 2 nits. The operator authorized US-002 round 3. The fix commits are `aabc37a6` (provider), `edfa58e4` (CLI wiring), and `7286e4a2` (docs). Each defect has a test that failed before the fix.
+   - D1, same-name race: fixed. Cleanup removes only the container id of this call, and a volume owner label guards the volume. In a live race on this host, the losing call exited 1 and the winning hand kept running.
+   - D2, `host` and `none` networks: fixed. Unit tests prove the rejection.
+   - D3, custom host name: fixed. Container mode reads `/.dockerenv`, and the verbs refuse a container brain that Docker does not know by its host name. Unit tests prove the refusal. The live host has the default host name.
+   - D4, `agro-hand-` names: fixed. A live create, exec, and destroy of `agro-hand-x` succeeded.
+   - D5, leftover volume: fixed. Live: after `docker rm -f` of the container, create refused with the remedy, `destroy lv` removed the volume, and a second create succeeded.
+   - D6, admission when a hand disappears: fixed. Unit tests prove the skip.
+   - Docs nit "the later hand": fixed. IPv6 probe nit: fixed.
+   - TLS context nit: dropped, because a remote Docker host is out of scope. Replay driver nit: fixed in the round-2 driver, which reads `REPLAY_SCRATCH`.
+11. Claim: the routing replay failed twice after US-004 round 2. Evidence: in replay rounds 2 and 3, case R3 gave the correct route and owners in malformed JSON. In round 2, a stray `}` closed the object early. In round 3, the agent wrote a fenced block and a second object. Outcome: open. The supervisor rule "any criterion that fails twice" applies. The advisor set `blocked`. The worker proposes `--json-schema` structured output in a new round-4 driver.
+12. Claim: a third review pass, on the full diff at `c63a633d`, found 4 important findings and 4 nits. Evidence: the PR body lists the 8 findings. The important findings are the stale replay fixture (item 11), a fork tag race, a Created container after a failed `docker run -d`, and a pull that `DOCKER_CONTEXT` breaks. Outcome: open. The repair needs US-002 round 4, and the operator authorized round 3 only. The advisor set `blocked`.
 6. Claim: CI fails on a repository-wide advisory, not on this diff. Evidence: `pnpm audit` reports GHSA-6jpm-p5cq-9q44 for `terser` through `vitest>vite>terser`. The advisory appeared between 20:29 and 20:30 UTC on 2026-12-01. PR #1696 passed at 20:29, and this PR failed at 20:30. Outcome: fixed in this PR. The operator landed the `terser` override on `development` in #1696 (`eef3262`). The advisor merged `origin/development` into the task branch with merge commit `2931bd66`. After the merge, `pnpm run security:audit` reports no known vulnerabilities, `npm run typecheck` exits 0, and `npm test` exits 0 with 3927 tests. The merge changes no file of this task, so no confirming review ran.
 7. Claim: each edit of the sandbox instruction files makes the routing replay stale. Evidence: US-005 ran twice, after US-004 and after US-004 round 1. Outcome: fixed in this PR. Seventeen fresh decision-only agents matched all oracles in both rounds.
 8. Claim: the task folder ignores every file except `prd.md` and `prd.json`. Evidence: `git add` refused `brief.md`. Outcome: dropped. The advisor and workers used `git add -f`, as earlier tasks did for evidence.
