@@ -44,6 +44,7 @@ interface FakeOptions {
   hands?: HandFixture[];
   memCaps?: number[];
   remotes?: Record<string, string>;
+  brainNetworks?: string;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -81,7 +82,9 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "container" && second === "inspect") {
       const target = args[args.length - 1];
-      if (args[3] === NETWORKS_FORMAT) return target === BRAIN_HOST ? ok("agro-sbx-local_default \n") : noSuch(target);
+      if (args[3] === NETWORKS_FORMAT) {
+        return target === BRAIN_HOST ? ok(`${options.brainNetworks ?? "agro-sbx-local_default agro-hands"} \n`) : noSuch(target);
+      }
       const index = hands.findIndex((hand) => hand.name === target || hand.id === target);
       const found = hands[index];
       if (found === undefined) return noSuch(target);
@@ -100,7 +103,8 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "volume" && second === "inspect") {
       return ok(`1\t${args[args.length - 1].replace(/^agro-hand-/, "")}\n`);
     }
-    if (first === "network" && second === "inspect") return ok("false\n");
+    if (first === "network" && second === "inspect" && args[3] === "{{.Internal}}") return ok("false\n");
+    if (first === "network" && second === "inspect") return ok("1\n");
     return ok("");
   };
   const remotes = { ...options.remotes };
@@ -260,6 +264,17 @@ describe("agro hands with hands.provider docker", () => {
     );
   });
 
+  it("refuses to retarget a hand remote that points at an exe.dev VM", async () => {
+    const r = fakeDocker({ remotes: { "hand-foo": "foo.exe.xyz:projects/acme/widget" } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "foo", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
+    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
+    expect(remoteCalls.some(([action]) => action === "set-url")).toBe(false);
+    expect(r.remotes["hand-foo"]).toBe("foo.exe.xyz:projects/acme/widget");
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
+    expect(h.stderr()).toBe("agro hands create: git remote add hand-foo failed: error: remote hand-foo already exists.\n");
+  });
+
   it("keeps an existing docker hand remote with the same URL without set-url or a notice", async () => {
     const r = fakeDocker({ remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" } });
     const h = harness(r.run);
@@ -344,6 +359,17 @@ describe("agro hands with hands.provider docker", () => {
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
     expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc 'true'"]]);
     expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
+  });
+
+  it("connects a recreated brain container to agro-hands before exec", async () => {
+    const r = fakeDocker({ hands: [ALPHA], brainNetworks: "agro-sbx-local_default" });
+    const h = harness(r.run, {}, ["/.dockerenv"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    const connectAt = r.calls.findIndex((c) => c.cmd === "docker" && c.args[0] === "network" && c.args[1] === "connect");
+    const sshAt = r.calls.findIndex((c) => c.cmd === "ssh");
+    expect(r.calls[connectAt].args).toEqual(["network", "connect", "agro-hands", BRAIN_HOST]);
+    expect(connectAt).toBeLessThan(sshAt);
+    expect(r.calls[sshAt].args).toEqual([...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc 'true'"]);
   });
 
   it("uses host mode on a VM with only the sandbox marker and no /.dockerenv", async () => {
