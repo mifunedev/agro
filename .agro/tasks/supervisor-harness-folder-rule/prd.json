@@ -57,8 +57,8 @@
         "Review repair: the delegate pointer is one line and states that the operator rule applies on every machine and the harness folder rule applies only on `agro-supervisor`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Round 0: worker commit 79f0f0d2. Advisor verified at 79f0f0d2. 1 executed: awk prints ### Harness folder and operator rules with **Operator rule.** and **Harness folder rule.** 2 executed: operator rule names every supervisor and advisor session, prompt, output, every machine, operator, never a personal name. 3 executed: agro-supervisor-only scope and agro-sbx-local exclusion present. 4 executed: grep -c ^- **operator** AGENTS.md -> 1, entry extended. 5 executed: AGENTS.md:107 **harness folder** entry, agro-supervisor only. 6 executed: ls docs/glossary.md fails. 7 executed: awk count of 1697 in ### Changed -> 1, line 233 chars, covers both rules. 8 executed: delegate:165 anchor #harness-folder-and-operator-rules matches the heading slug. 9 executed: git merge-base --is-ancestor d0117e29 HEAD exit 0; no amend. 10 executed: ste-check on supervisor, AGENTS.md, delegate exit 0. pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review pass after the change at 77024bfd confirmed findings (tab at exact root vs below-root allowance and projects/ conflict with Duty 1; Duty 1 path pointer; delegate pointer scope).",
+      "passes": true,
+      "notes": "Round 0: worker commit 79f0f0d2. Advisor verified at 79f0f0d2. 1 executed: awk prints ### Harness folder and operator rules with **Operator rule.** and **Harness folder rule.** 2 executed: operator rule names every supervisor and advisor session, prompt, output, every machine, operator, never a personal name. 3 executed: agro-supervisor-only scope and agro-sbx-local exclusion present. 4 executed: grep -c ^- **operator** AGENTS.md -> 1, entry extended. 5 executed: AGENTS.md:107 **harness folder** entry, agro-supervisor only. 6 executed: ls docs/glossary.md fails. 7 executed: awk count of 1697 in ### Changed -> 1, line 233 chars, covers both rules. 8 executed: delegate:165 anchor #harness-folder-and-operator-rules matches the heading slug. 9 executed: git merge-base --is-ancestor d0117e29 HEAD exit 0; no amend. 10 executed: ste-check on supervisor, AGENTS.md, delegate exit 0. pnpm test 127 files, 3820 passed (exit 0). Round 1 reopened: review pass after the change at 77024bfd confirmed findings (tab at exact root vs below-root allowance and projects/ conflict with Duty 1; Duty 1 path pointer; delegate pointer scope). Round 1: worker commit 6d898b70. Advisor verified at 6d898b70. Criteria 1-10 still hold (heading, both rules, glossary, changelog, anchor, ancestry of d0117e29, ste-check exit 0). 11 executed: subsection says each advisor tab opens at the exact harness folder root and only post-launch work runs below; awk|grep -c projects/ -> 0; realpath check stays equality. 12 executed: Duty 1 sentence after the herdr tab create example points to § Harness folder and operator rules. 13 executed: git diff --numstat 79f0f0d2 HEAD delegate -> 1 1; item 16 states both scopes. ste-check on supervisor, delegate, AGENTS.md exit 0. pnpm test 127 files, 3820 passed (exit 0).",
       "dependsOn": [
         "US-001"
       ],
@@ -68,7 +68,7 @@
         "CHANGELOG.md",
         "AGENTS.md"
       ],
-      "commit": "79f0f0d2",
+      "commit": "6d898b70",
       "rounds": 1
     }
   ],
