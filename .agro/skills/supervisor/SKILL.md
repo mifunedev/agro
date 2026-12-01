@@ -93,7 +93,7 @@ The run record then holds the only handle inventory.
 ## Duty 1 — start an advisor session
 
 Start the advisor in a new tab in the supervisor's own workspace, at the harness
-root, in bypass permissions mode. Three conditions hold together.
+root, in bypass permissions mode. Four conditions hold together.
 
 - **A new tab, never a split pane.** A split divides the supervisor's own tab
   and shrinks both. `herdr agent start` splits by default, so create the tab
