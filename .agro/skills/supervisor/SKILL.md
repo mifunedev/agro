@@ -69,19 +69,28 @@ The rule does not apply on `agro-sbx-local` or any other machine.
 
 On `agro-supervisor`, every session, every advisor spawn, and every workspace
 operation starts from the harness folder `~/.agro/workspaces/harness`. An action
-outside the harness folder is a violation.
+outside the harness folder is a violation. A worktree under `.worktrees/`, a
+project clone under `projects/`, or any other path below the harness folder
+counts as a start from the harness folder.
 
-Check the machine first. On the brain, `hostname -s` prints `agro-supervisor`.
+Run the rule and its checks on the `agro-supervisor` VM host, where
+`$HOME/.agro/workspaces/harness` exists. Check the machine first on the VM host.
+On the brain, `hostname -s` prints `agro-supervisor`.
 
 ```bash
 hostname -s
+realpath "$HOME/.agro/workspaces/harness"
 ```
 
 On `agro-supervisor`, pass `--cwd "$HOME/.agro/workspaces/harness"` to
-`herdr tab create`. Then run the working-directory check of § Duty 1 with
-`herdr pane get <pane>`. Both reported directories must equal the harness
-folder. If a directory differs, do not launch the harness. Close the owned tab
-and start again from the harness folder.
+`herdr tab create`. Before the harness launches, run the working-directory check
+of § Duty 1 with `herdr pane get <pane>`. Compare both reported directories with
+the `realpath` output, not with the literal `~` path. The check applies before
+launch only, because `foreground_cwd` moves after launch.
+
+If a directory differs, do not launch the harness. Close the owned tab and retry
+one time. After a second mismatch, do not launch. Stop and report the blocker
+through § Duty 5, with both reported directories.
 
 ## Monitor capabilities
 
