@@ -103,8 +103,8 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-skill.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Commit 587e58cc. Executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-skill.test.ts exit 0 (11 tests); wc -l SKILL.md = 106; changelog entry 243 bytes with the #1694 issue link; ste-check on each changed file filtered to the added line ranges of git diff -U0: no findings on new lines. Reasoned from diff: C1 lifecycle-commands.md lists --provider console|exedev|docker and the Docker hands section covers identity, label guard, brain guard, spec mapping, caps table, 75% admission, network mode, preflight exit 2, and the verb table. C2 configuration.md enum names docker. C3 SKILL.md route table and hands.md provider table name docker; tested literals kept. Expected: sandbox-routing.test.ts stale provenance until US-005. Guard hits disclosed by the worker: two heredoc edits blocked (secret path literals in prose); edits made with Edit and the prose reworded to omit the literals.",
       "dependsOn": [
         "US-003"
       ],
@@ -114,7 +114,8 @@
         ".agro/skills/sandbox/SKILL.md",
         ".agro/skills/sandbox/references/hands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "587e58cc"
     },
     {
       "id": "US-005",
