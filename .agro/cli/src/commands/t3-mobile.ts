@@ -1,6 +1,6 @@
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
+import { delimiter, join } from "node:path";
 import { isHelpFlag } from "../controllers/sandbox.js";
 import { isOneOf } from "../command-table.js";
 import { runningInsideSandbox } from "../lib/execution/detect.js";
@@ -18,7 +18,6 @@ export type T3MobileAction = (typeof T3_MOBILE_ACTIONS)[number];
 export interface T3MobileHost {
   env: NodeJS.ProcessEnv;
   home: string;
-  cwd: string;
   exists: (path: string) => boolean;
 }
 
@@ -159,7 +158,6 @@ function defaultHost(): T3MobileHost {
   return {
     env: process.env,
     home: userInfo().homedir,
-    cwd: process.cwd(),
     exists: existsSync,
   };
 }
@@ -177,12 +175,6 @@ function daemonScriptIn(root: string): string {
   return join(resolveControlDir(root), "scripts", DAEMON_SCRIPT);
 }
 
-function ancestors(dir: string): string[] {
-  const chain = [resolve(dir)];
-  for (let parent = dirname(chain[0]); parent !== chain.at(-1); parent = dirname(parent)) chain.push(parent);
-  return chain;
-}
-
 function harnessRoots(host: T3MobileHost): string[] {
   const recorded = brainHarnessRoot(host.env, host.home);
   return runningInsideSandbox(host.env, host.exists) ? [SANDBOX_HARNESS_ROOT, recorded] : [recorded];
@@ -190,8 +182,7 @@ function harnessRoots(host: T3MobileHost): string[] {
 
 function findDaemonScript(host: T3MobileHost): { script?: string; expected: string[] } {
   const expected = harnessRoots(host).map(daemonScriptIn);
-  const candidates = [...expected, ...ancestors(host.cwd).map(daemonScriptIn)];
-  return { script: candidates.find((path) => host.exists(path)), expected };
+  return { script: expected.find((path) => host.exists(path)), expected };
 }
 
 function ensureDaemon(ctx: SetupContext): number {
@@ -199,7 +190,7 @@ function ensureDaemon(ctx: SetupContext): number {
   const { script, expected } = findDaemonScript(host);
   if (script === undefined) {
     io.stderr(
-      `${ctx.bin} tool setup t3-mobile: ${DAEMON_SCRIPT} not found in this directory's project or at ${expected.join(" or ")}\n`,
+      `${ctx.bin} tool setup t3-mobile: ${DAEMON_SCRIPT} not found at ${expected.join(" or ")}\n`,
     );
     return 1;
   }

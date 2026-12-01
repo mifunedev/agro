@@ -1,6 +1,6 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
 import { AGRO_COMMANDS, INSTALLER_SUBCOMMANDS, TOOL_SUBCOMMANDS } from "../command-table.js";
 import { runToolSetup, T3_MOBILE_ACTIONS, type T3MobileHost } from "../commands/t3-mobile.js";
@@ -12,10 +12,14 @@ const PREFIX = `${HOME}/.local`;
 const AGRO_HOME = "/fake/agro-home";
 const DEFAULT_HARNESS = `${AGRO_HOME}/workspaces/harness`;
 const SANDBOX_HARNESS = "/home/sandbox/harness";
-const PROJECT = "/work/harness";
-const NESTED = `${PROJECT}/projects/app`;
 const scriptIn = (root: string) => `${root}/.agro/scripts/tailscaled.sh`;
-const SCRIPT = scriptIn(PROJECT);
+const SCRIPT = scriptIn(DEFAULT_HARNESS);
+
+function cwdChain(): string[] {
+  const chain = [process.cwd()];
+  for (let parent = dirname(chain[0]); parent !== chain.at(-1); parent = dirname(parent)) chain.push(parent);
+  return chain;
+}
 
 const RECORDED_HOME = mkdtempSync(join(tmpdir(), "agro-t3-mobile-home-"));
 writeFileSync(join(RECORDED_HOME, "config.json"), JSON.stringify({ version: 1, harnessRoot: "/srv/harness" }));
@@ -25,7 +29,6 @@ interface FakeHostOptions {
   installed?: boolean;
   daemonDir?: string | null;
   t3?: boolean;
-  cwd?: string;
   scriptRoots?: string[];
   inSandbox?: boolean;
   agroHome?: string;
@@ -38,7 +41,7 @@ function fakeHost(o: FakeHostOptions) {
     if (o.daemonDir !== null) paths.add(`${o.daemonDir ?? `${PREFIX}/bin`}/tailscaled`);
   }
   if (o.t3) paths.add(`${PREFIX}/bin/t3`);
-  for (const root of o.scriptRoots ?? [PROJECT]) paths.add(scriptIn(root));
+  for (const root of o.scriptRoots ?? [DEFAULT_HARNESS]) paths.add(scriptIn(root));
   const host: T3MobileHost = {
     env: {
       PATH: "/usr/bin:/bin",
@@ -47,7 +50,6 @@ function fakeHost(o: FakeHostOptions) {
       ...(o.inSandbox ? { AGRO_EXECUTION_TARGET: "local" } : { AGRO_EXECUTION_TARGET: "docker-compose" }),
     },
     home: HOME,
-    cwd: o.cwd ?? NESTED,
     exists: (path) => paths.has(path),
   };
   return { host, paths };
@@ -98,12 +100,6 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     expect(r.calls.some((c) => c[0] === "sudo" || c[0] === "tmux")).toBe(false);
   });
 
-  it("finds the script when run at the project root", async () => {
-    const r = await enable({ cwd: PROJECT }, () => () => undefined);
-    expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(DAEMON_START);
-  });
-
   it("puts the install prefix bin first on PATH for the script", async () => {
     const r = await enable({}, () => () => undefined);
     expect(r.envs[0]?.PATH?.split(":")[0]).toBe(`${PREFIX}/bin`);
@@ -126,52 +122,54 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     expect(r.calls.some(isUpstream)).toBe(false);
   });
 
-  it("outside any project falls back to the default harness root", async () => {
-    const r = await enable({ cwd: `${HOME}/t3-app`, scriptRoots: [DEFAULT_HARNESS] }, () => () => undefined);
-    expect(r.code).toBe(0);
-    expect(r.calls).toEqual([["bash", scriptIn(DEFAULT_HARNESS)], ...UPSTREAM_ENABLE, NPX_PAIR]);
-  });
-
-  it("outside any project falls back to the recorded harnessRoot", async () => {
-    const r = await enable(
-      { cwd: HOME, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", DEFAULT_HARNESS] },
-      () => () => undefined,
-    );
+  it("uses the recorded harnessRoot copy", async () => {
+    const r = await enable({ agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", DEFAULT_HARNESS] }, () => () => undefined);
     expect(r.code).toBe(0);
     expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
   });
 
-  it("inside the sandbox outside any project falls back to the sandbox harness checkout", async () => {
-    const r = await enable({ cwd: HOME, inSandbox: true, scriptRoots: [SANDBOX_HARNESS] }, () => () => undefined);
+  it("inside the sandbox the sandbox checkout wins over the recorded harness", async () => {
+    const r = await enable(
+      { inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", SANDBOX_HARNESS] },
+      () => () => undefined,
+    );
     expect(r.code).toBe(0);
     expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
   });
 
-  it("a nested project whose control directory lacks the script uses the enclosing harness script", async () => {
-    const r = await enable({ cwd: `${NESTED}/src`, scriptRoots: [PROJECT] }, () => () => undefined);
+  it("inside the sandbox falls back to the recorded harness when the checkout lacks the script", async () => {
+    const r = await enable({ inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness"] }, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(DAEMON_START);
+    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
   });
 
-  it("a project without the script falls back to the harness root", async () => {
-    const r = await enable({ cwd: "/work/other-app", scriptRoots: [DEFAULT_HARNESS] }, () => () => undefined);
-    expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(["bash", scriptIn(DEFAULT_HARNESS)]);
+  it("never runs a script from the current directory or its parents, even with no harness copy", async () => {
+    const r = await enable({ scriptRoots: cwdChain() }, () => () => undefined);
+    expect(r.code).toBe(1);
+    expect(r.calls).toEqual([]);
+    expect(r.stderr).toContain(scriptIn(DEFAULT_HARNESS));
   });
 
-  it("no script anywhere exits 1 with one stderr line naming the expected path and runs nothing", async () => {
-    const r = await enable({ cwd: HOME, scriptRoots: [] }, () => () => undefined);
+  it("runs the harness copy, not a script planted in the current directory", async () => {
+    const r = await enable({ scriptRoots: [...cwdChain(), DEFAULT_HARNESS] }, () => () => undefined);
+    expect(r.code).toBe(0);
+    expect(r.calls.filter((c) => c[0] === "bash")).toEqual([DAEMON_START]);
+  });
+
+  it("no harness script exits 1 with one stderr line naming the expected path before any install", async () => {
+    const r = await enable({ installed: false, scriptRoots: [] }, () => () => undefined);
     expect(r.code).toBe(1);
     expect(r.calls).toEqual([]);
     expect(r.stderr).toContain(scriptIn(DEFAULT_HARNESS));
     expect(r.stderr.trim().split("\n")).toHaveLength(1);
   });
 
-  it("no script anywhere inside the sandbox names the sandbox harness path", async () => {
-    const r = await enable({ cwd: HOME, inSandbox: true, scriptRoots: [] }, () => () => undefined);
+  it("no harness script inside the sandbox names the sandbox and recorded harness paths", async () => {
+    const r = await enable({ inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: [] }, () => () => undefined);
     expect(r.code).toBe(1);
     expect(r.calls).toEqual([]);
     expect(r.stderr).toContain(scriptIn(SANDBOX_HARNESS));
+    expect(r.stderr).toContain(scriptIn("/srv/harness"));
   });
 
   it("a missing tailscale binary runs the catalog installArgv on this machine before the script", async () => {
@@ -226,30 +224,6 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     const r = await enable({ daemonDir: "/usr/bin" }, () => () => undefined);
     expect(r.code).toBe(0);
     expect(r.calls[0]).toEqual(DAEMON_START);
-  });
-
-  it("the harness copy wins over a script in the current project", async () => {
-    const r = await enable({ cwd: "/work/other-app", scriptRoots: ["/work/other-app", DEFAULT_HARNESS] }, () => () => undefined);
-    expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(["bash", scriptIn(DEFAULT_HARNESS)]);
-  });
-
-  it("inside the sandbox the sandbox checkout wins over the recorded harness and the current project", async () => {
-    const r = await enable(
-      { cwd: PROJECT, inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: [PROJECT, "/srv/harness", SANDBOX_HARNESS] },
-      () => () => undefined,
-    );
-    expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
-  });
-
-  it("the recorded harness wins over the current project outside the sandbox", async () => {
-    const r = await enable(
-      { cwd: PROJECT, agroHome: RECORDED_HOME, scriptRoots: [PROJECT, "/srv/harness"] },
-      () => () => undefined,
-    );
-    expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
   });
 });
 
