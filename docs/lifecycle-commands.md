@@ -937,11 +937,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   must match `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`: 1 to 40 characters,
   with no dash at the start or the end. Without `--name`, the name is 6
   lowercase hex characters, and the brain remote is `hand-<hex>`.
-- A plain hand name matches only the container `agro-hand-<name>`. The exact
-  container name `agro-hand-<name>` and the full container id also match. The
-  verbs look for `agro-hand-<hand>` first, so a hand whose name starts with
-  `agro-hand-` resolves by its name. A short id prefix never matches a hand.
-  After the label check, each verb acts on the hand by its full container id.
+- A hand reference is the hand name or the full 64-character container id.
+  The container name is not a reference: `agro-hand-foo` names a hand called
+  `agro-hand-foo`. A short id prefix never matches a hand. After the label
+  check, each verb acts on the hand by its full container id.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
   `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
@@ -959,7 +958,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   value. When `create` or `fork` fails, the command removes only the resources
   with its own owner value. If `docker run` fails after Docker creates the
   container, the command removes that container and its own volume. The
-  command never removes a resource with another owner value.
+  command never removes a resource with another owner value. If the command
+  cannot remove its own container, volume, or image, the error names the
+  cleanup failure and the remedy `agro hands destroy <name>`.
 - When two calls use the same name, the losing call never removes the hand or
   the volume of the winning call. `fork` claims the name with the
   owner-labeled volume before `docker commit`. Thus a losing `fork` never
@@ -1015,16 +1016,18 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   A process that goes above the memory cap gets the OOM kill inside the hand.
   The host and the hand container continue to run.
 - Admission: `create` and `fork` add the memory caps of all labeled hands,
-  running or stopped, to the new cap. If the total is more than 75% of the
+  running or stopped, to the new cap. `fork` also adds 1 GiB for the temporary
+  copy container. If the total is more than 75% of the
   `docker info` MemTotal, the command exits 1 and creates no hand. The command
   does the check again after `docker run`. Each concurrent create does this
   second check. If concurrent creates go above the 75% limit, one hand or
   both hands roll back, and each call that rolls back exits 1.
 - Network: the brain uses container mode when `/.dockerenv` exists. In
-  container mode, `docker inspect` of the brain host name must succeed. If
-  Docker does not know the brain container by its host name, the verbs exit 1
-  with the remedy: run the brain container with its default host name. A
-  custom `--hostname` causes this refusal.
+  container mode, the brain container must keep its default host name: the
+  12-character prefix of its container id. Before a network connect, the
+  provider checks that the brain container id starts with the host name. For
+  another host name, the verbs exit 1 with the remedy: run the brain container
+  with its default host name.
 - In container mode, each hand runs only on the Docker network `agro-hands`.
   The network has the label `agro.hand.network=1`. The provider creates the
   network when the network is missing. The provider refuses a network named
@@ -1035,6 +1038,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   network. The verbs that resolve a hand include `exec`, `fetch`, and
   `create --project`. Thus a recreated brain container reaches its hands again
   on its next verb.
+- Exposure: all hands and the brain container share the `agro-hands` bridge.
+  A hand can reach a service that the brain or another hand listens on, on
+  any interface. Bind a service for the brain only to `127.0.0.1`.
 - The brain needs one network of its own other than `bridge`, `host`, `none`,
   and internal networks. If no such network remains, the verbs exit 1 and name
   the networks. The provider never connects that brain to `agro-hands`. A
@@ -1055,6 +1061,11 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Without `/.dockerenv`, the brain uses host mode. A VM booted from the AGRO
   image uses host mode. In host mode, the hand publishes sshd on `127.0.0.1`
   with an ephemeral port. Each call reads the port with `docker port`.
+- In host mode, the Docker endpoint must be local. The endpoint is
+  `DOCKER_HOST`, else the endpoint of the current docker context. The
+  endpoint must be a `unix://` or `npipe://` socket. The provider refuses a
+  remote endpoint, for example `ssh://` or `tcp://`, with
+  `docker hands need a local Docker endpoint in host mode; <endpoint> is remote`.
 - In host mode, the remote `hand-<name>` stores
   `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
   after `pause` and `resume`. Use `agro hands fetch` or `agro hands exec` for
@@ -1085,8 +1096,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 
 - If `destroy` removes the container but not the volume, run
   `agro hands destroy <name>` again. The second call removes the leftover
-  labeled volume and the fork image. The call also works when an unrelated
-  container uses the bare name `<name>`. `destroy` refuses a leftover volume
+  labeled volume and the fork image. `destroy` refuses a leftover volume
   less than 10 minutes old, because the volume can belong to a create in
   progress.
 - Guards: no verb changes a container without the label `agro.hand=1`. A
