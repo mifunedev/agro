@@ -17,11 +17,16 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Changed
 
 - `agro tool install tailscale` and each container boot start `tailscaled` through `.agro/scripts/tailscaled.sh`, and `agro tool setup t3-mobile enable` uses the same script. `tailscale up` stays a manual step ([#1692](https://github.com/mifunedev/agro/issues/1692)).
+- Name supervisor advisor tabs `advisor-*`, remove the `agent-*` tab rule, and keep `dev-*` for development environment tabs ([#1696](https://github.com/mifunedev/agro/pull/1696)).
 
 ### Fixed
 
 - `agro run` cleans up its disposable Docker and microVM resources on SIGINT, SIGTERM, and SIGHUP, and reports signal exits as `128 + signal number` instead of 1 ([#1686](https://github.com/mifunedev/agro/issues/1686)).
 - `agro run` removes the containers, networks, and microVMs that a killed run left behind on the same host before each command, and `agro run --prune` runs only that sweep ([#1690](https://github.com/mifunedev/agro/issues/1690)).
+
+### Security
+
+- Add a `terser` override `^5.51.3` to clear the moderate advisory GHSA-6jpm-p5cq-9q44 in the test toolchain ([#1696](https://github.com/mifunedev/agro/pull/1696)).
 
 ## [0.41.1] - 2026-11-29
 

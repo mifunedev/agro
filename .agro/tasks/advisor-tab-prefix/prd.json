@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/advisor-tab-prefix",
+  "description": "Advisor tab prefix in the supervisor skill: advisor tabs use advisor-*, the agent-* tab rule is removed, development environment tabs keep dev-*. A terser override clears GHSA-6jpm-p5cq-9q44.",
+  "review": true,
+  "pr": 1696,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Name advisor tabs with an advisor-* prefix",
+      "description": "As a supervisor, I want advisor tabs to carry an `advisor-*` prefix so that a tab label shows the advisor role. The label then agrees with the `herdr agent rename <pane> advisor-1` name.",
+      "acceptanceCriteria": [
+        "The Duty 1 \"Tab names\" bullet in `.agro/skills/supervisor/SKILL.md` names `advisor-*` for an advisor tab and `dev-*` for a development environment tab. US-002 criterion 1 replaces the original `agent-*` clause of this criterion.",
+        "The Duty 1 `herdr tab create` example in `.agro/skills/supervisor/SKILL.md` uses `--label advisor-1`.",
+        "`.agro/skills/supervisor/SKILL.md` still contains the line `herdr agent rename w7:p4 advisor-1`.",
+        "The `### Changed` section under `## [Unreleased]` in `CHANGELOG.md` has exactly one new line, and the line records the prefix change.",
+        "`git grep -n \"agent-advisor\" -- . ':!.claude' ':!.agro/tasks' ':!CHANGELOG.md'` prints no line.",
+        "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Round 0: worker commit 30d7f116 predates the plan (operator amendment). Round 1: review pass 1 repair, worker commit 2e01843f (changelog format, Four conditions). Advisor verified on the task branch at 2e01843f. 1 executed: sed -n 107,110p shows advisor-*, agent-*, dev-* (3 matching lines, exit 0). 2 executed: grep -c -- --label advisor-1 -> 1 (exit 0). 3 executed: grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 under ### Changed; line is 214 chars (exit 0). 5 executed: git grep agent-advisor excluding .claude and .agro/tasks -> CHANGELOG.md:19 only (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 1 reworded (US-002 replaces the agent-* clause); criterion 4 scoped to ### Changed; rechecked at b26a5458: Changed section adds one line (exit 0). After US-002 round 1 (6b540e02): criterion 5 reworded to exclude CHANGELOG.md; git grep agent-advisor excluding .claude, .agro/tasks, CHANGELOG.md -> no line (exit 1, expected).",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "2e01843f",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Remove the agent-* tab rule",
+      "description": "As a supervisor, I want the \"Tab names\" bullet to name only the tab kinds that the supervisor creates. The rule then has no obsolete category.",
+      "acceptanceCriteria": [
+        "The Duty 1 \"Tab names\" bullet in `.agro/skills/supervisor/SKILL.md` names `advisor-*` for an advisor tab and `dev-*` for a development environment tab, and does not contain `agent-*`.",
+        "`grep -c 'agent-\\*' .agro/skills/supervisor/SKILL.md` prints `0`.",
+        "`.agro/skills/supervisor/SKILL.md` still contains `--label advisor-1` and `herdr agent rename w7:p4 advisor-1`.",
+        "The US-001 line in `CHANGELOG.md` under `## [Unreleased]` → `### Changed` records the `advisor-*` prefix, the removal of the `agent-*` tab rule, and the `dev-*` prefix in one imperative sentence of 250 characters or less with the PR #1696 link.",
+        "`git diff -U0 origin/development...HEAD -- CHANGELOG.md` removes no line and adds one bullet under `### Changed`. The US-003 `### Security` lines are the only other additions.",
+        "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Worker commit 776c7e6e; advisor verified on the task branch. 1 executed: sed -n 107,110p shows advisor-* and dev-* only (exit 0). 2 executed: grep -c agent-\\* SKILL.md -> 0. 3 executed: grep -c --label advisor-1 -> 1; grep -cF herdr agent rename w7:p4 advisor-1 -> 1 (exit 0). 4 executed: CHANGELOG.md:19 one imperative sentence with #1696 link, 210 chars. 5 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0 (exit 0). 6 executed: git diff --name-only | grep -c ^.claude/ -> 0. 7 executed: ste-check.sh exit 0. Review of US-003 head: criterion 5 reworded to cover the US-003 Security lines; rechecked at b26a5458: git diff -U0 adds 1 Changed bullet + 4 Security lines, removes 0 (exit 0). Round 1 (review pass 2, changelog wording): worker commit 6b540e02. Advisor verified: 1 grep -c agent-\\* SKILL.md -> 0; 3 --label advisor-1 -> 1; 4 CHANGELOG.md:19 one imperative sentence, 181 chars, #1696 link, names advisor-*, agent-* removal, dev-*; 5 git diff -U0 removes 0 lines, adds 1 Changed bullet + Security lines; 6 no .claude path; 7 ste-check exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "6b540e02",
+      "rounds": 1
+    },
+    {
+      "id": "US-003",
+      "title": "Clear the terser audit advisory with an override",
+      "description": "As a maintainer, I want the CI security audit to pass so that this PR can reach review. The operator decided to fix GHSA-6jpm-p5cq-9q44 in this PR.",
+      "acceptanceCriteria": [
+        "`jq -r '.pnpm.overrides.terser' package.json` prints `^5.51.3`.",
+        "`grep -c 'terser@5.46.1' pnpm-lock.yaml` prints `0`. `pnpm-lock.yaml` has no `terser` version below `5.51.3`. `terser` is an optional peer of `vite`, and the lockfile can omit `terser`.",
+        "`git diff --name-only origin/development...HEAD` lists `package.json` and `pnpm-lock.yaml`. The `pnpm-lock.yaml` diff changes no version of a package that it keeps. The diff removes only `terser` and the optional packages that only `terser` uses.",
+        "`pnpm install --frozen-lockfile` exits 0.",
+        "`pnpm run security:audit` exits 0.",
+        "`pnpm typecheck`, `pnpm run build:harness`, and `pnpm test` exit 0.",
+        "`CHANGELOG.md` has a `### Security` section under `## [Unreleased]`, after `### Fixed`. The section has one imperative line of 250 characters or less that names the `terser` override, GHSA-6jpm-p5cq-9q44, and the PR #1696 link.",
+        "CI for PR #1696 is green on the head that contains the US-003 commit."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Worker commit eb7b7a82 (round 0 stopped before commit when pnpm install removed terser; advisor reworded criteria 2-3 in a08df862 and the same worker finished). Advisor verified on the task branch. 1 executed: jq overrides.terser -> ^5.51.3. 2 executed: grep -c terser@5.46.1 -> 0; no terser@ package key remains (grep exit 1). 3 executed: lockfile diff removes terser@5.46.1 and 7 terser-only optional packages, drops (terser@5.46.1) from vite/vitest/@vitest/mocker keys, no kept package version change. 4 executed: pnpm install --frozen-lockfile exit 0. 5 executed: pnpm run security:audit exit 0. 6 executed: pnpm typecheck, build:harness, test exit 0 (127 files, 3820 passed, 8 skipped). 7 executed: ### Security after ### Fixed, one line, 164 chars, #1696 link. 8 executed: gh pr checks 1696 --watch exit 0 on b26a5458 (run 46738274341: Typecheck, Build & Test pass; Boot Path Lint pass).",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "CHANGELOG.md"
+      ],
+      "commit": "eb7b7a82"
+    }
+  ],
+  "reviewed": "c6148e1e"
+}
