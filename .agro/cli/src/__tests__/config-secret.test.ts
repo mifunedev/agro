@@ -376,7 +376,7 @@ describe("agro config hands.provider", () => {
     const host = hostScope();
     const { io, err } = makeIo();
     expect(await runConfigSet("hands.provider", "aws", { bin: "agro", env: {}, home: host.home }, io)).toBe(1);
-    expect(err.join("")).toContain("hands.provider must be one of console, exedev");
+    expect(err.join("")).toContain("hands.provider must be one of console, exedev, docker");
     expect(existsSync(host.configFile)).toBe(false);
   });
 

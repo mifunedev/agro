@@ -1,0 +1,332 @@
+import { afterEach, describe, expect, it } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
+import { INSPECT_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
+import { handsHelp, runHands, type HandsDeps } from "../hands.js";
+
+const VERSION = "0.41.1";
+const ID = "a1".repeat(32);
+const ID2 = "c2".repeat(32);
+const BRAIN_HOST = "b".repeat(12);
+const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
+const GIB = 1024 ** 3;
+const PROJECT_SUFFIX = ["projects", "acme", "widget"];
+
+const cleanups: string[] = [];
+afterEach(() => {
+  while (cleanups.length > 0) rmSync(cleanups.pop()!, { recursive: true, force: true });
+});
+
+function tempDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "agro-hands-docker-"));
+  cleanups.push(dir);
+  return dir;
+}
+
+interface RunCall {
+  cmd: string;
+  args: string[];
+  gitSsh?: string;
+}
+
+interface HandFixture {
+  id: string;
+  name: string;
+  state?: string;
+  label?: string;
+  spec?: string;
+}
+
+interface FakeOptions {
+  preflight?: RunResult;
+  hands?: HandFixture[];
+  memCaps?: number[];
+}
+
+const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
+const noSuch = (what: string): RunResult => ({ status: 1, stdout: "", stderr: `Error: No such container: ${what}\n` });
+
+function inspectLine(hand: HandFixture): RunResult {
+  return ok(
+    [
+      hand.id,
+      `/${hand.name}`,
+      hand.state ?? "running",
+      `ghcr.io/mifunedev/mifunetu:${VERSION}`,
+      hand.label ?? "1",
+      hand.name.replace(/^agro-hand-/, ""),
+      hand.spec ?? "n2",
+    ].join("\t") + "\n",
+  );
+}
+
+function fakeDocker(options: FakeOptions = {}) {
+  const calls: RunCall[] = [];
+  const hands = options.hands ?? [];
+  const docker = (args: string[]): RunResult => {
+    const [first, second] = args;
+    if (first === "version") return options.preflight ?? ok("27.3.1\n");
+    if (first === "info") return ok(`${25 * GIB} 32\n`);
+    if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
+    if (first === "ps") {
+      return ok(
+        hands
+          .filter((hand) => (hand.label ?? "1") === "1")
+          .map((hand) => [hand.id, hand.name, hand.state ?? "running", hand.name.replace(/^agro-hand-/, ""), hand.spec ?? "n2"].join("\t"))
+          .join("\n") + "\n",
+      );
+    }
+    if (first === "container" && second === "inspect") {
+      const target = args[args.length - 1];
+      const found = hands.find((hand) => hand.name === target);
+      if (args[3] === INSPECT_FORMAT) return found === undefined ? noSuch(target) : inspectLine(found);
+      return found === undefined ? noSuch(target) : ok(`${found.id}\n`);
+    }
+    if (first === "inspect" && args[2] === NETWORKS_FORMAT) return ok("agro-sbx-local_default \n");
+    if (first === "inspect") return ok((options.memCaps ?? []).join("\n") + "\n");
+    if (first === "run" && second === "-d") return ok(`${ID2}\n`);
+    if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
+    if (first === "port") return ok("127.0.0.1:49153\n");
+    if (first === "volume" && second === "inspect") return ok("1\n");
+    return ok("");
+  };
+  const run: LifecycleRunner = (cmd, args, opts) => {
+    calls.push({ cmd, args, gitSsh: opts.env?.GIT_SSH_COMMAND });
+    if (cmd === "docker") return docker(args);
+    if (cmd === "git" && args.includes("symbolic-ref")) return ok("main\n");
+    return { status: 0 };
+  };
+  return { calls, run };
+}
+
+function dockerCalls(calls: RunCall[]): string[][] {
+  return calls.filter((c) => c.cmd === "docker").map((c) => c.args);
+}
+
+function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}) {
+  const home = tempDir();
+  const root = join(home, ".agro", "workspaces", "harness");
+  mkdirSync(join(root, ...PROJECT_SUFFIX, ".git"), { recursive: true });
+  writeFileSync(join(home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider: "docker" } })}\n`, "utf8");
+  const out: string[] = [];
+  const err: string[] = [];
+  const temps: string[] = [];
+  const keyPath = join(home, ".ssh", "id_ed25519.pub");
+  const deps: Partial<HandsDeps> = {
+    env: {},
+    userHome: () => home,
+    homeDir: () => "/home/sandbox",
+    readFile: (path) => (path === keyPath ? `${KEY}\n` : undefined),
+    exists: (path) => path === keyPath || path.endsWith(join(...PROJECT_SUFFIX, ".git")),
+    readCredentials: () => undefined,
+    fetch: (async () => {
+      throw new Error("docker hands never call the console");
+    }) as typeof fetch,
+    run,
+    hostname: () => BRAIN_HOST,
+    inContainer: () => false,
+    confirm: async () => true,
+    version: VERSION,
+    makeTempDir: () => {
+      temps.push("made");
+      return "/tmp/agro-docker-config-test";
+    },
+    removeTempDir: () => {
+      temps.push("removed");
+    },
+    randomHex: () => "c0ffee",
+    ...overrides,
+  };
+  const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
+  return { home, io, deps, temps, stdout: () => out.join(""), stderr: () => err.join("") };
+}
+
+const ALPHA: HandFixture = { id: ID, name: "agro-hand-alpha" };
+const SSH_HOST_OPTIONS = ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID}`];
+
+describe("agro hands with hands.provider docker", () => {
+  it("exits 2 when docker version fails and runs nothing else", async () => {
+    const r = fakeDocker({ preflight: { status: 1, stderr: "Cannot connect to the Docker daemon\n" } });
+    const h = harness(r.run);
+    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(h.stderr()).toBe(
+      "agro hands: docker is not reachable: Cannot connect to the Docker daemon; start Docker or mount the Docker socket into this brain\n",
+    );
+    expect(dockerCalls(r.calls)).toEqual([["version", "--format", "{{.Server.Version}}"]]);
+  });
+
+  it("selects docker with --provider docker and needs no console token", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    writeFileSync(join(h.home, ".agro", "config.json"), "{}\n", "utf8");
+    expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("lists the hand name, status, spec, and SSH host", async () => {
+    const r = fakeDocker({ hands: [ALPHA, { id: ID2, name: "agro-hand-beta", state: "exited", spec: "n4" }] });
+    const h = harness(r.run);
+    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      "NAME   STATUS   SPEC  SSH HOST\n" + "alpha  running  n2    127.0.0.1:49153\n" + "beta   exited   n4    -\n",
+    );
+  });
+
+  it("lists rows as parseable JSON", async () => {
+    const h = harness(fakeDocker({ hands: [ALPHA] }).run);
+    expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout())).toEqual([
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153 },
+    ]);
+  });
+
+  it("prints no hands when no container carries the label", async () => {
+    const h = harness(fakeDocker({ hands: [{ id: ID, name: "agro-hand-alpha", label: "" }] }).run);
+    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("no hands\n");
+  });
+
+  it("creates a capped hand and prints its name, status, spec, and SSH port", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev", "--spec", "n4"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev", "--memory", "8g", "--cpus", "4"]));
+    expect(run).toContain(`AGRO_HAND_PUBKEY=${KEY}`);
+    expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", expect.stringContaining(`@mifune/agro@${VERSION}`)]);
+    expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+  });
+
+  it("creates a hand with --project and pushes through the published port", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    const ssh = r.calls.find((c) => c.cmd === "ssh")!;
+    expect(ssh.args.slice(0, 7)).toEqual([
+      "-o",
+      "StrictHostKeyChecking=accept-new",
+      "-o",
+      `HostKeyAlias=${ID2}`,
+      "-o",
+      "Port=49153",
+      "--",
+    ]);
+    expect(ssh.args[7]).toBe("sandbox@127.0.0.1");
+    const remote = r.calls.find((c) => c.cmd === "git" && c.args.includes("remote"))!;
+    expect(remote.args.slice(-3)).toEqual(["add", "hand-dev", "sandbox@127.0.0.1:projects/acme/widget"]);
+    const push = r.calls.find((c) => c.cmd === "git" && c.args.includes("push"))!;
+    expect(push.gitSsh).toBe(`ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${ID2} -o Port=49153`);
+    expect(h.stdout()).toContain("remote: hand-dev\n");
+  });
+
+  it.each([
+    ["--count", "2"],
+    ["--json"],
+    ["--profile", "agro"],
+    ["--disposable"],
+    ["--desktop"],
+    ["--docker"],
+    ["--ssh-key", "k"],
+  ])("refuses the console-only create flag %s", async (...flagArgs) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", ...flagArgs], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro hands create: ${flagArgs[0]} applies only to console hands\n`);
+    expect(r.calls).toEqual([]);
+  });
+
+  it("refuses --operator and check", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["list", "--operator"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["check"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      "agro hands list: --operator applies only to console hands\nagro hands check: check applies only to console hands\n",
+    );
+    expect(r.calls).toEqual([]);
+  });
+
+  it("execs over SSH with the published port in host mode", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "alpha", "--project", "acme/widget", "--", "agro", "--version"], h.io, h.deps)).toBe(0);
+    const ssh = r.calls.filter((c) => c.cmd === "ssh");
+    expect(ssh.map((c) => c.args)).toEqual([
+      [...SSH_HOST_OPTIONS, "-o", "Port=49153", "--", "sandbox@127.0.0.1", "bash -lc 'cd projects/acme/widget && agro --version'"],
+    ]);
+  });
+
+  it("execs over SSH by container name without a port inside a container", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run, { inContainer: () => true });
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    const ssh = r.calls.filter((c) => c.cmd === "ssh");
+    expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc 'true'"]]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
+  });
+
+  it("fetches the hand remote with the published port", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    const fetch = r.calls.find((c) => c.cmd === "git")!;
+    expect(fetch.args.slice(-2)).toEqual(["fetch", "hand-alpha"]);
+    expect(fetch.gitSsh).toBe(`ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${ID} -o Port=49153`);
+  });
+
+  it("pauses and resumes with docker stop and docker start", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["pause", "alpha"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["resume", "alpha"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("paused alpha\nresumed alpha\n");
+    const writes = dockerCalls(r.calls).filter((args) => ["stop", "start"].includes(args[0]));
+    expect(writes).toEqual([
+      ["stop", "agro-hand-alpha"],
+      ["start", "agro-hand-alpha"],
+    ]);
+  });
+
+  it("forks with --name and --spec and prints the fork", async () => {
+    const r = fakeDocker({ hands: [ALPHA], memCaps: [4 * GIB] });
+    const h = harness(r.run);
+    expect(await runHands(["fork", "alpha", "--name", "copy", "--spec", "n4"], h.io, h.deps)).toBe(0);
+    expect(dockerCalls(r.calls)).toContainEqual(["commit", ID, "agro-hand-copy:fork"]);
+    expect(h.stdout()).toBe("name: copy\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+  });
+
+  it("destroys the container and its labeled volume", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("destroyed alpha\n");
+    const writes = dockerCalls(r.calls).filter((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"));
+    expect(writes).toEqual([
+      ["rm", "-f", "agro-hand-alpha"],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
+  });
+
+  it("refuses to destroy a container without the hand label", async () => {
+    const r = fakeDocker({ hands: [{ id: ID, name: "agro-hand-alpha", label: "" }] });
+    const h = harness(r.run);
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro hands destroy: refusing to destroy agro-hand-alpha: it is not labeled agro.hand=1\n");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "rm")).toBe(false);
+  });
+});
+
+describe("agro hands help for docker", () => {
+  it("lists docker among the providers and documents the docker section", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain("--provider console|exedev|docker");
+    expect(help).toContain("docker hands:");
+    expect(help).toContain("agro-hand-<name>");
+    expect(help).toContain("agro.hand=1");
+    expect(help).toContain("2N GiB");
+    expect(help).toContain("75%");
+    expect(help).toContain("docker version");
+  });
+});

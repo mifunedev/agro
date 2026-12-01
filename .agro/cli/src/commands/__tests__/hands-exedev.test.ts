@@ -591,14 +591,14 @@ describe("hands provider selection", () => {
   it("names the field when hands.provider is not a known provider", () => {
     const dir = home({ hands: { provider: "aws" } });
     expect(() => resolveHandProviderId({}, dir)).toThrow(
-      `${join(dir, ".agro", "config.json")}: hands.provider must be one of console, exedev`,
+      `${join(dir, ".agro", "config.json")}: hands.provider must be one of console, exedev, docker`,
     );
   });
 
   it("exits 1 and names the field when hands.provider is invalid", async () => {
     const run = runList(home({ hands: { provider: "aws" } }));
     expect(await run.result).toBe(1);
-    expect(run.stderr()).toContain("hands.provider must be one of console, exedev");
+    expect(run.stderr()).toContain("hands.provider must be one of console, exedev, docker");
     expect(run.calls).toEqual([]);
   });
 
