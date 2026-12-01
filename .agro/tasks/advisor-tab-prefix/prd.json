@@ -20,11 +20,15 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Worker commit 30d7f116 predates the plan (operator amendment); advisor verified on the task branch. 1 executed: sed -n 107,110p shows advisor-*, agent-*, dev-* (exit 0). 2 executed: grep -n -- '--label advisor-1' -> line 122 (exit 0). 3 executed: grep -nF 'herdr agent rename w7:p4 advisor-1' -> line 177 (exit 0). 4 executed: git diff --numstat origin/development...HEAD -- CHANGELOG.md -> 1 0, hunk under ### Changed (exit 0). 5 executed: git grep agent-advisor -> CHANGELOG.md:19 only (exit 0). 6 executed: git diff --name-only | grep ^.claude/ -> no match (exit 1, expected). 7 executed: ste-check.sh exit 0.",
       "dependsOn": [],
-      "files": [".agro/skills/supervisor/SKILL.md", "CHANGELOG.md"],
-      "commit": "30d7f116"
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "30d7f116",
+      "rounds": 1
     }
   ]
 }
