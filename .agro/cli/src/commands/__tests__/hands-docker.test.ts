@@ -407,7 +407,17 @@ describe("agro hands with hands.provider docker", () => {
     const r = fakeDocker({ hands: [ALPHA], memCaps: [4 * GIB] });
     const h = harness(r.run);
     expect(await runHands(["fork", "alpha", "--name", "copy", "--spec", "n4"], h.io, h.deps)).toBe(0);
-    expect(dockerCalls(r.calls)).toContainEqual(["commit", ID, "agro-hand-copy:fork"]);
+    const calls = dockerCalls(r.calls);
+    const pauseAt = calls.findIndex((args) => args[0] === "pause");
+    const commitAt = calls.findIndex((args) => args[0] === "commit");
+    const copyAt = calls.findIndex((args) => args[0] === "run" && args[1] === "--rm");
+    const unpauseAt = calls.findIndex((args) => args[0] === "unpause");
+    expect(calls[pauseAt]).toEqual(["pause", ID]);
+    expect(calls[commitAt]).toEqual(["commit", "--pause=false", ID, "agro-hand-copy:fork"]);
+    expect(calls[unpauseAt]).toEqual(["unpause", ID]);
+    expect(pauseAt).toBeLessThan(commitAt);
+    expect(commitAt).toBeLessThan(copyAt);
+    expect(copyAt).toBeLessThan(unpauseAt);
     expect(h.stdout()).toBe("name: copy\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
   });
 
