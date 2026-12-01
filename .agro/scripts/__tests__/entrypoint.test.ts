@@ -367,66 +367,104 @@ describe("client-slack bridge supervisor", () => {
 describe("devcontainer entrypoint tailscaled start", () => {
   const RUN_DIR_LINE = "install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true";
   const CALL = 'gosu sandbox bash -lc "exec bash \\"$CONTROL_DIR\\"/scripts/tailscaled.sh"';
+  const BOOT_LOG = "/tmp/agro-tailscaled-boot.log";
+  const GUARD = 'if [ -f "$CONTROL_DIR/scripts/tailscaled.sh" ]; then';
+  const LAUNCH = `start_tailscaled >${BOOT_LOG} 2>&1 </dev/null &`;
+  const LAUNCHED = `[entrypoint] tailscaled start launched; log: ${BOOT_LOG}`;
   const dirs: string[] = [];
+  const pids: number[] = [];
 
   afterEach(() => {
+    for (const pid of pids.splice(0)) {
+      try {
+        process.kill(pid);
+      } catch {}
+    }
     for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
   });
 
-  function block(): string {
+  function block(log: string): string {
     const text = entrypoint();
     const start = text.indexOf(RUN_DIR_LINE);
-    const call = text.indexOf(CALL, start);
-    const end = text.indexOf("\nfi\n", call);
-    return text.slice(start, end + "\nfi\n".length);
+    const launch = text.indexOf(LAUNCH, start);
+    const end = text.indexOf("\nfi\n", launch);
+    return text.slice(start, end + "\nfi\n".length).replaceAll(BOOT_LOG, log);
   }
 
-  function boot(script: string | null): { status: number | null; output: string } {
+  function readLog(log: string, until: (text: string) => boolean): string {
+    const deadline = Date.now() + 5000;
+    let text = "";
+    while (Date.now() < deadline) {
+      text = existsSync(log) ? readFileSync(log, "utf8") : "";
+      if (until(text)) return text;
+      Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 50);
+    }
+    return text;
+  }
+
+  function boot(script: string | null): { status: number | null; output: string; ms: number; log: string; dir: string } {
     const dir = mkdtempSync(join(tmpdir(), "entrypoint-tailscaled-"));
     dirs.push(dir);
     const bin = join(dir, "bin");
     const control = join(dir, "control");
+    const log = join(dir, "boot.log");
     mkdirSync(bin);
     mkdirSync(join(control, "scripts"), { recursive: true });
     writeFileSync(join(bin, "gosu"), '#!/bin/sh\n[ "$2 $3" = "bash -lc" ] || exit 97\nexec bash -c "$4"\n');
     chmodSync(join(bin, "gosu"), 0o755);
-    for (const tool of ["bash", "install"]) {
+    for (const tool of ["bash", "install", "sleep"]) {
       symlinkSync(execFileSync("bash", ["-c", 'command -v "$1"', "_", tool], { encoding: "utf8" }).trim(), join(bin, tool));
     }
     if (script !== null) writeFileSync(join(control, "scripts/tailscaled.sh"), script);
-    const result = spawnSync(join(bin, "bash"), ["-c", `set -e\n${block()}echo BOOT_CONTINUED\n`], {
+    const started = Date.now();
+    const result = spawnSync(join(bin, "bash"), ["-c", `set -e\n${block(log)}echo BOOT_CONTINUED\n`], {
       encoding: "utf8",
       env: { PATH: bin, HOME: dir, CONTROL_DIR: control },
+      timeout: 20000,
     });
-    return { status: result.status, output: `${result.stdout}${result.stderr}` };
+    return { status: result.status, output: `${result.stdout}${result.stderr}`, ms: Date.now() - started, log, dir };
   }
 
-  it("starts tailscaled.sh as the sandbox user after creating /var/run/tailscale", () => {
+  it("launches tailscaled.sh as the sandbox user in the background after creating /var/run/tailscale", () => {
     const text = entrypoint();
     const runDir = text.indexOf(RUN_DIR_LINE);
     expect(runDir).toBeGreaterThan(-1);
+    expect(text).toContain(`if ! ${CALL}; then`);
     expect(text.indexOf(CALL)).toBeGreaterThan(runDir);
-    expect(text).toContain(`if [ -f "$CONTROL_DIR/scripts/tailscaled.sh" ] \\\n   && ! ${CALL}; then`);
+    expect(text.indexOf(GUARD)).toBeGreaterThan(text.indexOf(CALL));
+    expect(text.indexOf(LAUNCH)).toBeGreaterThan(text.indexOf(GUARD));
+  });
+
+  it("does not wait for a slow tailscaled.sh", () => {
+    const { status, output, ms, log, dir } = boot(`#!/usr/bin/env bash\necho $$ >"${"$HOME"}/script.pid"\nexec sleep 30\n`);
+    const pidFile = join(dir, "script.pid");
+    readLog(pidFile, (text) => text.trim() !== "");
+    if (existsSync(pidFile)) pids.push(Number(readFileSync(pidFile, "utf8").trim()));
+    expect(status).toBe(0);
+    expect(ms).toBeLessThan(2000);
+    expect(output).toBe(`${LAUNCHED.replace(BOOT_LOG, log)}\nBOOT_CONTINUED\n`);
   });
 
   it("skips the start without a failure line when the control dir has no tailscaled.sh", () => {
-    const { status, output } = boot(null);
+    const { status, output, log } = boot(null);
     expect(status).toBe(0);
-    expect(output).not.toContain("[entrypoint] tailscaled failed");
     expect(output).toBe("BOOT_CONTINUED\n");
+    expect(existsSync(log)).toBe(false);
   });
 
-  it("prints one entrypoint line and continues the boot when tailscaled.sh fails", () => {
-    const { status, output } = boot("#!/usr/bin/env bash\nexit 1\n");
+  it("logs one entrypoint failure line and continues the boot when tailscaled.sh fails", () => {
+    const { status, output, log } = boot("#!/usr/bin/env bash\necho broken >&2\nexit 1\n");
     expect(status).toBe(0);
-    expect(output.split("\n").filter((line) => line.startsWith("[entrypoint]"))).toHaveLength(1);
     expect(output).toContain("BOOT_CONTINUED");
+    const text = readLog(log, (t) => t.includes("[entrypoint]"));
+    expect(text).toBe("broken\n[entrypoint] tailscaled failed to start\n");
   });
 
-  it("prints only the script's skip line when tailscaled is not installed", () => {
-    const { status, output } = boot(readFileSync(join(ROOT, ".agro/scripts/tailscaled.sh"), "utf8"));
+  it("logs only the script's skip line when tailscaled is not installed", () => {
+    const { status, output, log } = boot(readFileSync(join(ROOT, ".agro/scripts/tailscaled.sh"), "utf8"));
     expect(status).toBe(0);
-    expect(output).toBe("tailscaled: not installed; skipping daemon start\nBOOT_CONTINUED\n");
+    expect(output).toContain("BOOT_CONTINUED");
+    expect(readLog(log, (t) => t.endsWith("\n"))).toBe("tailscaled: not installed; skipping daemon start\n");
   });
 });
 
