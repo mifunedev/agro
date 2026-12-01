@@ -81,20 +81,19 @@ The harness folder has two views. On the host, the path is the fixed
 does not change this rule. Inside the sandbox, the bind mount in
 `.devcontainer/docker-compose.yml` shows a folder at `/home/sandbox/harness`.
 `/home/sandbox/harness` is the harness folder only when the sandbox started from
-the harness folder. Inside the sandbox, the working-directory check cannot see
-the bind-mount source, so start the sandbox from the harness folder on the host.
+the harness folder. The working-directory check is best-effort, because the
+check cannot see the bind-mount source. Start the sandbox from the harness
+folder on the host.
 
-Use the harness folder path on the side where Herdr runs. Inside the sandbox,
-the path is `/home/sandbox/harness`. On the host, the path is the output of
-`realpath "$HOME/.agro/workspaces/harness"`. Pass that path to
+Advisors start only in the sandbox. Pass `/home/sandbox/harness` to
 `herdr tab create --cwd`. Before the harness launches, run the working-directory
 check of § Duty 1 with `herdr pane get <pane>`. Both reported directories must
-equal that path exactly. Do not compare with the literal `~` path. The check
-applies before launch only, because `foreground_cwd` moves after launch.
+equal `/home/sandbox/harness`. The check applies before launch only, because
+`foreground_cwd` moves after launch.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
-one time. Before the retry, derive the harness folder path again and pass the
-path again to `herdr tab create --cwd`. After a second mismatch, do not launch.
+one time. Before the retry, pass `/home/sandbox/harness` again to
+`herdr tab create --cwd`. After a second mismatch, do not launch.
 Stop and report the blocker through § Duty 5, with both reported directories.
 
 ## Monitor capabilities
@@ -158,8 +157,8 @@ herdr tab create --workspace w7 --cwd /home/sandbox/harness \
 ```
 
 Clear the inherited supervisor destination in the tab environment.
-§ Harness folder and operator rules names the harness folder path for the host
-and for the sandbox.
+§ Harness folder and operator rules names the harness folder path in the
+sandbox.
 
 Confirm the resolved working directory before you launch the harness.
 
