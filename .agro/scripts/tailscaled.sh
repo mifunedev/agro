@@ -6,10 +6,11 @@ UNIT_PATH="${TAILSCALED_UNIT_PATH:-/etc/systemd/system/$UNIT_NAME}"
 SESSION="agent-tailscaled"
 SYSTEMD_RUN_DIR="${SYSTEMD_RUN_DIR:-/run/systemd/system}"
 WAIT_ATTEMPTS="${TAILSCALED_WAIT_ATTEMPTS:-40}"
+LIVENESS_TIMEOUT="${TAILSCALED_LIVENESS_TIMEOUT:-5}"
 STATE_DIR="$HOME/.tailscale"
-export PATH="$PATH:${NPM_USER_PREFIX:-$HOME/.local}/bin"
+export PATH="${NPM_USER_PREFIX:-$HOME/.local}/bin:$PATH"
 
-daemon_answers() { tailscale version --daemon >/dev/null 2>&1; }
+daemon_answers() { timeout "$LIVENESS_TIMEOUT" tailscale version --daemon >/dev/null 2>&1; }
 
 unit_text() {
   cat <<EOF

@@ -19,9 +19,11 @@ interface Options {
   newSession?: "ok" | "raced" | "failed";
   existingUnit?: (tailscaled: string, home: string) => string;
   attempts?: number;
+  decoy?: boolean;
+  hang?: boolean;
 }
 
-const TOOLS = ["bash", "cat", "cp", "id", "install", "mktemp", "rm", "sleep", "touch"];
+const TOOLS = ["bash", "cat", "cp", "id", "install", "mktemp", "rm", "sleep", "timeout", "touch"];
 const toolPaths = Object.fromEntries(
   TOOLS.map((tool) => [tool, execFileSync("sh", ["-c", `command -v ${tool}`], { encoding: "utf8" }).trim()]),
 );
@@ -55,6 +57,7 @@ function run(opts: Options = {}) {
   stub(
     join(bin, "tailscale"),
     `echo "tailscale $*" >> "$CALL_LOG"
+[ -n "$TAILSCALE_HANG" ] && exec sleep 30
 n=$(( $(cat "$COUNTER" 2>/dev/null || echo 0) + 1 )); echo "$n" > "$COUNTER"
 [ "$n" -ge "$ANSWERS_AFTER" ]`,
   );
@@ -74,11 +77,14 @@ exit 0`
   const where = opts.tailscaledIn ?? "path";
   const tailscaled = where === "prefix" ? join(prefix, "bin", "tailscaled") : join(bin, "tailscaled");
   if (where !== "none") stub(tailscaled, `echo "tailscaled $*" >> "$CALL_LOG"`);
+  if (opts.decoy) stub(join(bin, "tailscaled"), `echo "decoy $*" >> "$CALL_LOG"`);
   if (opts.existingUnit) writeFileSync(unitPath, opts.existingUnit(tailscaled, home));
 
   const result = spawnSync(toolPaths.bash, [SCRIPT], {
     encoding: "utf8",
+    timeout: 20_000,
     env: {
+      ...(opts.hang ? { TAILSCALE_HANG: "1", TAILSCALED_LIVENESS_TIMEOUT: "1" } : {}),
       PATH: `${bin}:${tools}`,
       SESSION_MARKER: marker,
       NEW_SESSION: opts.newSession ?? "ok",
@@ -216,6 +222,21 @@ describe("tailscaled.sh", () => {
     const { result, calls } = run({ answersAfter: 2, newSession: "failed" });
     expect(result.status).not.toBe(0);
     expect(calls.filter((c) => c === "tailscale version --daemon")).toHaveLength(1);
+  });
+
+  it("prefers the AGRO-installed tailscaled over an earlier PATH copy", () => {
+    const { result, calls, tailscaled } = run({ answersAfter: 2, tailscaledIn: "prefix", decoy: true });
+    expect(result.status).toBe(0);
+    expect(calls.find((c) => c.startsWith("tmux new-session"))).toContain(` ${tailscaled} `);
+  });
+
+  it("bounds each liveness call so a stuck daemon cannot block the start", () => {
+    const started = Date.now();
+    const { result, calls } = run({ hang: true, attempts: 2 });
+    expect(result.error).toBeUndefined();
+    expect(result.status).toBe(1);
+    expect(Date.now() - started).toBeLessThan(10_000);
+    expect(calls.filter((c) => c === "tailscale version --daemon")).toHaveLength(3);
   });
 
   it("waits for the daemon and exits 0 on the first answer", () => {
