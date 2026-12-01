@@ -1849,3 +1849,62 @@ describe("docker provider review pass E1", () => {
     expect(snapshot(calls)).toEqual([`commit --pause=false ${ID} agro-hand-copy:fork`, "copy"]);
   });
 });
+
+describe("docker provider review pass F1", () => {
+  const PAUSED = inspectLine({ name: "agro-hand-alpha", state: "paused" });
+
+  it("resume unpauses a paused hand", async () => {
+    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: PAUSED, [key("unpause", ID)]: ok() });
+    expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`unpause ${ID}`]);
+  });
+
+  it("pause of a paused hand unpauses and then stops it", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: PAUSED,
+      [key("unpause", ID)]: ok(),
+      [key("stop", ID)]: ok(),
+    });
+    expect(await provider.pause("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`unpause ${ID}`, `stop ${ID}`]);
+  });
+
+  it("reports both the snapshot and the unpause failure of a fork", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2" }),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [INFO]: ok(`${MEM_TOTAL} 32\n`),
+      [exists("copy")]: noSuch("agro-hand-copy"),
+      [volumeExists("copy")]: noVolume("agro-hand-copy"),
+      [IDS]: ok(""),
+      [volumeCreate("copy")]: ok("agro-hand-copy\n"),
+      [owner("copy")]: ok("c0ffee\n"),
+      [key("pause", ID)]: ok(),
+      [key("commit", "--pause=false", ID, "agro-hand-copy:fork")]: { status: 1, stderr: "no space left\n" },
+      [key("unpause", ID)]: { status: 1, stderr: "cannot unpause\n" },
+    });
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error:
+        "docker commit failed with status 1: no space left; docker unpause failed with status 1: cannot unpause; run agro hands resume alpha to unpause it",
+    });
+  });
+
+  it("destroy agro-hand-<name> removes an old leftover volume", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-agro-hand-x")]: noSuch("agro-hand-agro-hand-x"),
+      [inspect("agro-hand-x")]: noSuch("agro-hand-x"),
+      [volumeLabels("x")]: ok("1\tx\n"),
+      [volumeCreated("x")]: OLD_VOLUME,
+      [key("volume", "rm", "agro-hand-x")]: ok(),
+      [key("image", "rm", "agro-hand-x:fork")]: { status: 1, stderr: "Error: No such image: agro-hand-x:fork\n" },
+    });
+    expect(await provider.destroy("agro-hand-x")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toContain("volume rm agro-hand-x");
+  });
+
+  it("quotes remote commands with the shared shellQuote", () => {
+    const { provider } = setup({});
+    expect(provider.remoteCommand("true")).toBe("bash -lc true");
+  });
+});

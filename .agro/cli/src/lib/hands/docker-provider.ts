@@ -1,6 +1,6 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { microvmImageRef } from "../execution/microvm-target.js";
-import type { ForkOutcome, Hand, HandOutcome, HandProvider, HandRequest } from "./provider.js";
+import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
@@ -646,7 +646,12 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     }
     const snapshot = snapshotSource(source.value, name, image, created);
     const resumed: HandOutcome<string> = paused ? call(["unpause", source.value.id]) : { ok: true, value: "" };
-    const settled = snapshot.ok && !resumed.ok ? resumed : snapshot;
+    const settled: HandOutcome<string> =
+      snapshot.ok || resumed.ok
+        ? snapshot.ok && !resumed.ok
+          ? resumed
+          : snapshot
+        : fail(`${snapshot.error}; ${resumed.error}; run agro hands resume ${source.value.handName} to unpause it`);
     if (!settled.ok) {
       cleanup(name, created);
       return settled;
@@ -693,18 +698,26 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     ]);
   }
 
-  async function act(verb: string, args: (container: HandContainer) => string[], ref: string): Promise<HandOutcome<void>> {
+  async function act(
+    verb: string,
+    steps: (container: HandContainer) => string[][],
+    ref: string,
+  ): Promise<HandOutcome<void>> {
     const found = lookup(verb, ref);
     if (!found.ok) return found;
-    const done = call(args(found.value));
-    return done.ok ? { ok: true, value: undefined } : done;
+    for (const args of steps(found.value)) {
+      const done = call(args);
+      if (!done.ok) return done;
+    }
+    return { ok: true, value: undefined };
   }
 
   async function destroy(ref: string): Promise<HandOutcome<void>> {
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
-      if (HAND_NAME.test(ref) && isHandVolume(ref)) return removeLeftover(ref);
+      const leftover = ref.startsWith(HAND_PREFIX) ? ref.slice(HAND_PREFIX.length) : ref;
+      if (HAND_NAME.test(leftover) && isHandVolume(leftover)) return removeLeftover(leftover);
       return fail(found.value.kind === "none" ? `no docker hand named ${ref}` : found.value.error);
     }
     const { container } = found.value;
@@ -747,7 +760,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   return {
-    remoteCommand: (command) => `bash -lc '${command.replaceAll("'", "'\\''")}'`,
+    remoteCommand: (command) => `bash -lc ${shellQuote([command])}`,
     async list() {
       const networks = brainNetworks();
       if (!networks.ok) return networks;
@@ -767,8 +780,24 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     },
     create: (request) => create(request),
     fork: (ref, request) => fork(ref, request),
-    pause: (ref) => act("pause", (container) => ["stop", container.id], ref),
-    resume: (ref) => act("resume", (container) => ["start", container.id], ref),
+    pause: (ref) =>
+      act(
+        "pause",
+        (container) =>
+          container.state === "paused"
+            ? [
+                ["unpause", container.id],
+                ["stop", container.id],
+              ]
+            : [["stop", container.id]],
+        ref,
+      ),
+    resume: (ref) =>
+      act(
+        "resume",
+        (container) => [container.state === "paused" ? ["unpause", container.id] : ["start", container.id]],
+        ref,
+      ),
     destroy,
   };
 }
