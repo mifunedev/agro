@@ -10,6 +10,7 @@ const VERSION = "0.41.1";
 const ID = "a1".repeat(32);
 const ID2 = "c2".repeat(32);
 const BRAIN_HOST = "b".repeat(12);
+const BRAIN_ID = BRAIN_HOST + "e".repeat(52);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const GIB = 1024 ** 3;
 const PROJECT_SUFFIX = ["projects", "acme", "widget"];
@@ -71,6 +72,7 @@ function fakeDocker(options: FakeOptions = {}) {
     const [first, second] = args;
     if (first === "version") return options.preflight ?? ok("27.3.1\n");
     if (first === "info") return ok(`${25 * GIB} 32\n`);
+    if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
       return ok(
@@ -83,7 +85,7 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "container" && second === "inspect") {
       const target = args[args.length - 1];
       if (args[3] === NETWORKS_FORMAT) {
-        return target === BRAIN_HOST ? ok(`${options.brainNetworks ?? "agro-sbx-local_default agro-hands"} \n`) : noSuch(target);
+        return target === BRAIN_HOST ? ok(`${BRAIN_ID} ${options.brainNetworks ?? "agro-sbx-local_default agro-hands"}\n`) : noSuch(target);
       }
       const index = hands.findIndex((hand) => hand.name === target || hand.id === target);
       const found = hands[index];
