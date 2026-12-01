@@ -18,11 +18,25 @@ Status: DRAFT
 - [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
 
+### US-002: Remove the `agent-*` tab rule
+
+**Description:** As a supervisor, I want the "Tab names" bullet to name only the tab kinds that the supervisor creates. The rule then has no obsolete category.
+
+**Acceptance Criteria:**
+
+- [ ] The Duty 1 "Tab names" bullet in `.agro/skills/supervisor/SKILL.md` names `advisor-*` for an advisor tab and `dev-*` for a development environment tab, and does not contain `agent-*`.
+- [ ] `grep -c 'agent-\*' .agro/skills/supervisor/SKILL.md` prints `0`.
+- [ ] `.agro/skills/supervisor/SKILL.md` still contains `--label advisor-1` and `herdr agent rename w7:p4 advisor-1`.
+- [ ] The US-001 line in `CHANGELOG.md` under `## [Unreleased]` → `### Changed` records the `advisor-*` prefix, the removal of the `agent-*` tab rule, and the `dev-*` prefix in one imperative sentence of 250 characters or less with the PR #1696 link.
+- [ ] `git diff --numstat origin/development...HEAD -- CHANGELOG.md` prints `1	0	CHANGELOG.md`.
+- [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0.
+
 ## Summary
 
 The supervisor skill tells the supervisor how to start an advisor in a new Herdr tab. Duty 1 "Tab names" in `.agro/skills/supervisor/SKILL.md` requires an `agent-*` prefix for every agent tab. The Duty 1 example uses `--label agent-advisor-1`. The supervisor brief asks for an `advisor-*` prefix on advisor tabs.
 
-Decision: a non-advisor agent tab keeps `agent-*`. The `dev-*` prefix stays the same. The brief changes only the advisor prefix. The `agent-*` mention in `.agro/skills/t3/references/sandbox-processes.md` names a different rule and stays correct.
+Decision (US-002 supersedes the US-001 decision): the supervisor skill drops the `agent-*` tab rule. The supervisor creates a tab only to start an advisor. A worker runs as a native subagent of its advisor and gets no tab. No skill, doc, or script under `.agro/` or `docs/` creates an `agent-*` Herdr tab. The `agent-*` names in the `t3` skill and in `docs/connecting.md` are headless tmux sessions, which follow a different rule. The `dev-*` prefix stays.
 
 A bounded worker made the first edit in commit `30d7f116` before the operator amendment required this plan. Review pass 1 reopened US-001. A second bounded worker repaired the story in commit `2e01843f`. The advisor accepted US-001 at commit `2e01843f`.
 
@@ -63,7 +77,7 @@ N/A. The change edits prose only and stores no state.
 ## Out of Scope
 
 - Renaming existing Herdr tabs.
-- Changing the `agent-*` rule in `.agro/skills/t3/references/sandbox-processes.md`.
+- Changing the `agent-*` tmux session names in the `t3` skill and in `docs/`.
 - A manual review evidence story. The change edits skill prose and changes no user interface, server, CLI, or API.
 
 ## Open Questions
@@ -72,7 +86,7 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] Each US-001 criterion passes on the task branch.
+- [ ] Each US-001 and US-002 criterion passes on the task branch.
 - [ ] Two `/code-review` passes on the full diff `origin/development...HEAD` leave no confirmed finding open.
 - [ ] CI for the task PR is green.
 

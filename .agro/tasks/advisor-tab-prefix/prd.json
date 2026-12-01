@@ -29,7 +29,30 @@
       ],
       "commit": "2e01843f",
       "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Remove the agent-* tab rule",
+      "description": "As a supervisor, I want the \"Tab names\" bullet to name only the tab kinds that the supervisor creates. The rule then has no obsolete category.",
+      "acceptanceCriteria": [
+        "The Duty 1 \"Tab names\" bullet in `.agro/skills/supervisor/SKILL.md` names `advisor-*` for an advisor tab and `dev-*` for a development environment tab, and does not contain `agent-*`.",
+        "`grep -c 'agent-\\*' .agro/skills/supervisor/SKILL.md` prints `0`.",
+        "`.agro/skills/supervisor/SKILL.md` still contains `--label advisor-1` and `herdr agent rename w7:p4 advisor-1`.",
+        "The US-001 line in `CHANGELOG.md` under `## [Unreleased]` → `### Changed` records the `advisor-*` prefix, the removal of the `agent-*` tab rule, and the `dev-*` prefix in one imperative sentence of 250 characters or less with the PR #1696 link.",
+        "`git diff --numstat origin/development...HEAD -- CHANGELOG.md` prints `1\t0\tCHANGELOG.md`.",
+        "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/supervisor/SKILL.md` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        "CHANGELOG.md"
+      ]
     }
-  ],
-  "reviewed": "389f3d17"
+  ]
 }
