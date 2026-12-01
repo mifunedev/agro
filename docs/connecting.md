@@ -282,7 +282,7 @@ mapping.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | `tailscale status` cannot reach the daemon | `tailscaled` not running | run `agro tool setup t3-mobile enable` again; on systemd, run `systemctl status agro-tailscaled.service` and `journalctl -u agro-tailscaled.service`; on tmux, run `tmux capture-pane -pt agent-tailscaled` |
-| `enable` prints `tailscaled: not installed; skipping daemon start`, then `tailscale up` fails | no `tailscaled` binary on `PATH` | install Tailscale, or put `tailscaled` on `PATH`; then run `enable` again |
+| `enable` prints `agro tool setup t3-mobile: tailscaled not found on PATH or at <prefix>/bin/tailscaled` and exits 1 | no `tailscaled` binary on `PATH` or in `<prefix>/bin` | install Tailscale, or put `tailscaled` on `PATH`; then run `enable` again |
 | Backend state is not `Running` | node never joined, or logged out | run `agro tool setup t3-mobile enable`, then complete the browser login |
 | No `ts.net` URL in the pair output | Serve not configured | run `agro tool setup t3-mobile status`; then run `agro tool setup t3-mobile enable` |
 | Serve answers after T3 Code stops | the Serve mapping persists | `agro tool setup t3-mobile disable` |
