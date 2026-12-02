@@ -10,9 +10,9 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] Each `up` through `.agro/scripts/docker-compose.sh` creates the network `agro-net-<AGRO_NODE_ID>` before compose runs, when the network does not exist. The network has the labels `agro.network=1` and `agro.brain=<AGRO_NODE_ID>`. A second `up` keeps the network and exits 0.
+- [ ] Each `up` through `.agro/scripts/docker-compose.sh` gives the brain the network `agro-net-<AGRO_NODE_ID>`. Compose creates the network when it does not exist. The network has the labels `agro.network=1` and `agro.brain=<AGRO_NODE_ID>`. A second `up` keeps the network and exits 0.
 - [ ] When a network with that name exists without the label `agro.brain=<AGRO_NODE_ID>`, `up` exits 1 with a message that names the network, and compose does not run.
-- [ ] `.devcontainer/docker-compose.yml` attaches the `sandbox` service to the networks `default` and the external network `agro-net-${AGRO_NODE_ID}`. `docker compose config` with `AGRO_NODE_ID=0a1b2c3d4e5f` renders both networks.
+- [ ] `.devcontainer/docker-compose.yml` attaches the `sandbox` service to the networks `default` and `agro-net-${AGRO_NODE_ID}`. The boot smoke, the upgrade smoke, and `devcontainer.json` work without a change. `docker compose config` with `AGRO_NODE_ID=0a1b2c3d4e5f` renders both networks.
 - [ ] The network is not internal: `docker network inspect --format '{{.Internal}}' agro-net-<id>` prints `false`.
 - [ ] `.devcontainer/docker-compose.egress.yml` replaces the service network list with `!override`. `docker compose config` with the egress overlay renders only `egress-internal` for `sandbox`, so an allowlist brain gets no unfiltered exit.
 - [ ] Tests in `.agro/scripts/__tests__/` cover create, reuse, the label refusal, and the egress render.
@@ -121,7 +121,7 @@ Verified current state:
 - Every docker hand installs agro (`docker-provider.ts:663-671,690`). Console reads `--profile` inversely: the `sandbox` profile gets the `agro` tool (`console-provider.ts:22-25,105-112`).
 - `agro destroy` runs `docker compose down -v` and knows nothing of hands (`commands/lifecycle.ts:359-415`).
 
-Selected approach: the CLI creates `agro-net-<id>` as an external network before compose `up`, so recreate and a later rename keep it. Hands join only that network and carry `agro.brain=<id>`. Every verb filters by that label. The egress overlay overrides the network list, so an allowlist brain stays without an unfiltered exit and `create` keeps its refusal.
+Selected approach: compose creates `agro-net-<id>` with a fixed name and labels, so a recreate keeps it. Only `agro destroy` runs `down`. Hands join only that network and carry `agro.brain=<id>`. Every verb filters by that label. The egress overlay overrides the network list, so an allowlist brain stays without an unfiltered exit and `create` keeps its refusal.
 
 ## Key Integration Points
 | File | Function(s) / Symbol(s) | Role |
@@ -151,7 +151,7 @@ Docker labels are the only state: `agro.brain=<id>` and `agro.hand.profile` on h
 
 ## Architectural Decisions
 - Brain id is the PR 1 `nodeId`, so a recreated brain keeps its hands (#1699).
-- The network is external and CLI-owned: compose never removes it, and `destroy` removes it last.
+- Compose owns the network. An external network breaks the boot smoke, the upgrade smoke, and `devcontainer.json`, which run raw compose. PR 3 `rename` can make the network external when it needs to.
 - Host verbs act for one brain. Only the brain holds the SSH key of its hands, and only the brain shares their network, so `resolve`, `exec`, and `fetch` run only inside the brain.
 - Caps admission stays host-wide, because memory is a host resource.
 - Egress for hands is out of scope; the allowlist brain refusal stays.

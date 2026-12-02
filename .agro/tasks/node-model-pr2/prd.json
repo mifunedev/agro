@@ -10,17 +10,17 @@
       "title": "Per-brain network agro-net-<id>",
       "description": "As the operator, I want each brain on its own network so that hands of different brains cannot reach each other.",
       "acceptanceCriteria": [
-        "Each `up` through `.agro/scripts/docker-compose.sh` creates the network `agro-net-<AGRO_NODE_ID>` before compose runs, when the network does not exist. The network has the labels `agro.network=1` and `agro.brain=<AGRO_NODE_ID>`. A second `up` keeps the network and exits 0.",
+        "Each `up` through `.agro/scripts/docker-compose.sh` gives the brain the network `agro-net-<AGRO_NODE_ID>`. Compose creates the network when it does not exist. The network has the labels `agro.network=1` and `agro.brain=<AGRO_NODE_ID>`. A second `up` keeps the network and exits 0.",
         "When a network with that name exists without the label `agro.brain=<AGRO_NODE_ID>`, `up` exits 1 with a message that names the network, and compose does not run.",
-        "`.devcontainer/docker-compose.yml` attaches the `sandbox` service to the networks `default` and the external network `agro-net-${AGRO_NODE_ID}`. `docker compose config` with `AGRO_NODE_ID=0a1b2c3d4e5f` renders both networks.",
+        "`.devcontainer/docker-compose.yml` attaches the `sandbox` service to the networks `default` and `agro-net-${AGRO_NODE_ID}`. The boot smoke, the upgrade smoke, and `devcontainer.json` work without a change. `docker compose config` with `AGRO_NODE_ID=0a1b2c3d4e5f` renders both networks.",
         "The network is not internal: `docker network inspect --format '{{.Internal}}' agro-net-<id>` prints `false`.",
         "`.devcontainer/docker-compose.egress.yml` replaces the service network list with `!override`. `docker compose config` with the egress overlay renders only `egress-internal` for `sandbox`, so an allowlist brain gets no unfiltered exit.",
         "Tests in `.agro/scripts/__tests__/` cover create, reuse, the label refusal, and the egress render.",
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: advisor real compose up (project agrotest-net, AGRO_NODE_ID=agrotest0a1b, local mifunetu:0.41.1, same network stanza) created agro-net-agrotest0a1b with labels agro.network=1 agro.brain=agrotest0a1b; up --force-recreate kept network id 4ef70035ffde; down removed it; agrotest filters empty after. AC2 executed: docker-compose-network.test.ts refusal tests (no label, other brain) exit 1 and compose not run; worker round 1 ran the same check against real Docker. AC3 executed: docker compose config with AGRO_NODE_ID=0a1b2c3d4e5f renders sandbox on default+brain (agro-net-0a1b2c3d4e5f, not external); empty id renders and the script skips the pre-check, so boot smoke, upgrade smoke and devcontainer.json need no change. AC4 executed: advisor run printed internal=false. AC5 executed: advisor config with egress overlay -> sandbox networks [egress-internal], top-level [egress-internal, egress-out]. AC6 executed: 13 tests in docker-compose-network.test.ts pass. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4127 passed, 8 skipped). Note: compose owns the network (round 1 external network broke boot/upgrade smokes and devcontainer); down -v removes it, so US-006 only needs the guard.",
       "dependsOn": [],
       "files": [
         ".devcontainer/docker-compose.yml",
@@ -31,7 +31,9 @@
         ".agro/scripts/__tests__/docs-compose-overlays.test.ts",
         ".agro/scripts/__tests__/compose-config-path-parity.test.ts",
         ".agro/scripts/__tests__/docker-compose-network.test.ts"
-      ]
+      ],
+      "rounds": 1,
+      "commit": "96882b44"
     },
     {
       "id": "US-002",
