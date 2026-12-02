@@ -23,7 +23,7 @@ const ID2 = "c2".repeat(32);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
-  'install -d -m 700 -o 1000 -g 1000 /home/sandbox/.ssh && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /home/sandbox/.ssh/authorized_keys && chown 1000:1000 /home/sandbox/.ssh/authorized_keys && chmod 600 /home/sandbox/.ssh/authorized_keys && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\n" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
+  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\n" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
 const INSTALL_SCRIPT = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${VERSION} && agro --version`;
 
 interface Call {
@@ -51,7 +51,7 @@ function fakeRunner(script: Script) {
 }
 
 function setup(script: Script, over: Partial<DockerDeps> = {}) {
-  const { calls, run } = fakeRunner(script);
+  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), ...script });
   const temps = { made: [] as string[], removed: [] as string[] };
   const deps: DockerDeps = {
     run,
@@ -792,6 +792,7 @@ describe("docker provider lifecycle verbs", () => {
   it("fork cleans up the volume and image when the copy fails", async () => {
     const { provider, calls } = setup(
       forkScript({
+        ...CLEANUP_OK,
         [key(
           "run",
           "--rm",
@@ -816,8 +817,8 @@ describe("docker provider lifecycle verbs", () => {
     const result = await provider.fork("alpha", { name: "copy" }, silent);
     expect(result.ok).toBe(false);
     expect(calls.slice(-2).map((c) => c.args.join(" "))).toEqual([
-      "volume rm agro-hand-copy",
       "image rm agro-hand-copy:fork-c0ffee",
+      "volume rm agro-hand-copy",
     ]);
   });
 });
@@ -1006,8 +1007,8 @@ describe("docker provider review round 1", () => {
     });
     expect(calls.slice(-3).map((c) => c.args.join(" "))).toEqual([
       `rm -f ${ID2}`,
-      "volume rm agro-hand-copy",
       "image rm agro-hand-copy:fork-c0ffee",
+      "volume rm agro-hand-copy",
     ]);
   });
 
@@ -1107,8 +1108,8 @@ describe("docker provider sshd readiness", () => {
     expect(calls.slice(-4).map((c) => c.args.join(" "))).toEqual([
       probe("copy").slice(7),
       `rm -f ${ID2}`,
-      "volume rm agro-hand-copy",
       "image rm agro-hand-copy:fork-c0ffee",
+      "volume rm agro-hand-copy",
     ]);
   });
 });
@@ -1244,6 +1245,7 @@ describe("docker provider review pass 2", () => {
       [inspect("agro-hand-alpha")]: noSuch("agro-hand-alpha"),
       [inspect("alpha")]: noSuch("alpha"),
       [volumeLabels("alpha")]: ok("1\tother\n"),
+      [imageTags("alpha")]: ok(""),
     });
     expect(await provider.destroy("alpha")).toEqual({ ok: false, error: "no docker hand named alpha" });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
@@ -1377,12 +1379,13 @@ describe("docker provider review pass 3", () => {
     const name = "alpha";
     const { provider, calls } = setup(
       createScript(name, {
+        ...brainNets("agro-sbx-local_default"),
         [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
         [CONTEXT]: { status: 1, stderr: "context not found\n" },
         [PULL]: ok(),
-        [HOST_RUN(name)]: ok(`${ID}\n`),
+        [key(...runArgv(name, 2, ["--network", "agro-hands"]))]: ok(`${ID}\n`),
       }),
-      { env: { PATH: "/usr/bin", DOCKER_CONTEXT: "colima" } },
+      { env: { PATH: "/usr/bin", DOCKER_CONTEXT: "colima" }, inContainer: () => true },
     );
     await provider.create({ name }, silent);
     expect(calls.find((c) => c.args[0] === "pull")?.env).toEqual({ PATH: "/usr/bin", DOCKER_CONFIG: TMP });
@@ -1434,6 +1437,8 @@ describe("docker provider review pass A", () => {
   const prefixScript: Script = {
     [inspect("agro-hand-cafe")]: noSuch("agro-hand-cafe"),
     [inspect("cafe")]: inspectLine({ id: CAFE_ID, name: "agro-hand-web" }),
+    [volumeLabels("cafe")]: noVolume("agro-hand-cafe"),
+    [imageTags("cafe")]: ok(""),
     [key("rm", "-f", "agro-hand-web")]: ok(),
     [key("stop", "agro-hand-web")]: ok(),
   };
@@ -1673,20 +1678,21 @@ describe("docker provider agro-hands network and review pass C2", () => {
   it("removes the fork image of a leftover volume", async () => {
     const { provider, calls } = setup(leftover());
     expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
-    expect(mutations(calls)).toEqual(["volume rm agro-hand-alpha", "image rm agro-hand-alpha:fork-c0ffee", "image rm agro-hand-alpha:fork-beef01"]);
+    expect(mutations(calls)).toEqual(["image rm agro-hand-alpha:fork-c0ffee", "image rm agro-hand-alpha:fork-beef01", "volume rm agro-hand-alpha"]);
   });
 
-  it("reports a fork image removal failure on the leftover path", async () => {
-    const { provider } = setup(
+  it("reports a fork image removal failure on the leftover path and keeps the volume", async () => {
+    const { provider, calls } = setup(
       leftover({ [key("image", "rm", "agro-hand-alpha:fork-c0ffee")]: { status: 1, stderr: "Error: conflict: image is in use\n" } }),
     );
     expect(await provider.destroy("alpha")).toEqual({
       ok: false,
       error: "docker image rm failed with status 1: Error: conflict: image is in use",
     });
+    expect(mutations(calls)).not.toContain("volume rm agro-hand-alpha");
   });
 
-  it("reports a fork image removal failure after removing the container and volume", async () => {
+  it("reports a fork image removal failure after removing the container and keeps the volume", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-copy")]: inspectLine({ name: "agro-hand-copy", image: "agro-hand-copy:fork-c0ffee" }),
       [key("rm", "-f", ID)]: ok(),
@@ -1698,7 +1704,7 @@ describe("docker provider agro-hands network and review pass C2", () => {
       ok: false,
       error: "docker image rm failed with status 1: Error: conflict: image has dependent child images",
     });
-    expect(mutations(calls)).toContain("volume rm agro-hand-copy");
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, "image rm agro-hand-copy:fork-c0ffee"]);
   });
 
   it("refuses to remove a leftover volume younger than 10 minutes", async () => {
@@ -1730,6 +1736,7 @@ describe("docker provider agro-hands network and review pass C2", () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-a1b2c3")]: noSuch("agro-hand-a1b2c3"),
       [volumeLabels("a1b2c3")]: noVolume("agro-hand-a1b2c3"),
+      [imageTags("a1b2c3")]: ok(""),
     });
     expect(await provider.destroy("a1b2c3")).toEqual({ ok: false, error: "no docker hand named a1b2c3" });
     expect(calls.some((c) => c.args[0] === "container" && c.args.at(-1) === "a1b2c3")).toBe(false);
@@ -2286,5 +2293,73 @@ describe("docker provider resume readiness", () => {
       error: "sshd did not start in hand alpha within 30 s",
     });
     expect(mutations(calls)).toEqual([`start ${ID}`]);
+  });
+});
+
+describe("docker provider review pass L1", () => {
+  it("never lets root touch the hand volume in the start script", () => {
+    expect(START_SCRIPT_UNDER_TEST).not.toContain("/home/sandbox");
+    expect(START_SCRIPT_UNDER_TEST).toContain(
+      "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf \"%s\\n\" \"$AGRO_HAND_PUBKEY\" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox",
+    );
+    expect(START_SCRIPT_UNDER_TEST).toContain("AuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys");
+  });
+
+  it("destroy removes a leftover fork image when no container or volume remains", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("copy")]: noVolume("agro-hand-copy"),
+      [imageTags("copy")]: ok("fork-c0ffee\n"),
+      [key("image", "rm", "agro-hand-copy:fork-c0ffee")]: ok(),
+    });
+    expect(await provider.destroy("copy")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual(["image rm agro-hand-copy:fork-c0ffee"]);
+  });
+
+  it("reports a volume inspect daemon error during destroy", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("copy")]: { status: 1, stderr: "Error response from daemon: connection refused\n" },
+    });
+    expect(await provider.destroy("copy")).toEqual({
+      ok: false,
+      error: "docker volume inspect failed with status 1: Error response from daemon: connection refused",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("names the probe failure detail when create cannot reach sshd", async () => {
+    const { provider } = setup(
+      createScript("alpha", {
+        ...CLEANUP_OK,
+        [key(...runArgv("alpha", 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`),
+        [probe("alpha")]: { status: 126, stdout: "", stderr: "Error: container is not running\n" },
+      }),
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 30 s: docker exec failed with status 126: Error: container is not running",
+    });
+  });
+
+  it("names the probe failure detail when resume cannot reach sshd", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited" }),
+      [key("start", ID)]: ok(),
+      [probeId]: { status: 126, stdout: "", stderr: "Error: container is restarting\n" },
+    });
+    expect(await provider.resume("alpha")).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 30 s: docker exec failed with status 126: Error: container is restarting",
+    });
+  });
+
+  it("refuses host mode when the docker endpoint cannot be read", async () => {
+    const { provider, calls } = setup({ [CONTEXT]: { status: 1, stderr: "context \"gone\" does not exist\n" } });
+    expect(await provider.list()).toEqual({
+      ok: false,
+      error: 'could not read the Docker endpoint: docker context inspect failed with status 1: context "gone" does not exist',
+    });
+    expect(calls.some((c) => c.args[0] === "ps")).toBe(false);
   });
 });

@@ -29,12 +29,11 @@ export const INSPECT_FORMAT = [
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const START_SCRIPT = [
-  "install -d -m 700 -o 1000 -g 1000 /home/sandbox/.ssh",
-  'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /home/sandbox/.ssh/authorized_keys',
-  "chown 1000:1000 /home/sandbox/.ssh/authorized_keys",
-  "chmod 600 /home/sandbox/.ssh/authorized_keys",
+  "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
+  'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
+  "chmod 644 /etc/ssh/agro_authorized_keys/sandbox",
   "mkdir -p /etc/ssh/sshd_config.d",
-  'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\n" > /etc/ssh/sshd_config.d/agro.conf',
+  'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\n" > /etc/ssh/sshd_config.d/agro.conf',
   "mkdir -p /run/sshd",
   'if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi',
   "ssh-keygen -A",
@@ -141,11 +140,19 @@ function docker(run: LifecycleRunner, args: string[], env?: NodeJS.ProcessEnv): 
 }
 
 function notFound(result: RunResult): boolean {
-  return result.error === undefined && /No such (container|object|network)|network \S+ not found/.test(result.stderr ?? "");
+  return (
+    result.error === undefined &&
+    /No such (container|object|network|volume)|network \S+ not found/.test(result.stderr ?? "")
+  );
 }
 
 function alreadyExists(result: RunResult): boolean {
   return result.error === undefined && /already exists/.test(result.stderr ?? "");
+}
+
+function sshdTimeout(name: string, probed: RunResult): string {
+  const base = `sshd did not start in hand ${name} within 30 s`;
+  return firstLine(probed.stderr) === "" && probed.error === undefined ? base : `${base}: ${failure("exec", probed)}`;
 }
 
 function gib(bytes: number): string {
@@ -258,22 +265,25 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: networks };
   }
 
-  let endpointMemo: string | undefined;
+  let endpointMemo: HandOutcome<string> | undefined;
+
+  function readEndpoint(): HandOutcome<string> {
+    const explicit = deps.env.DOCKER_HOST ?? "";
+    if (explicit !== "") return { ok: true, value: explicit };
+    const endpoint = docker(run, ["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], deps.env);
+    if (succeeded(endpoint)) return { ok: true, value: (endpoint.stdout ?? "").trim() };
+    return fail(`could not read the Docker endpoint: ${failure("context inspect", endpoint)}`);
+  }
 
   function dockerEndpoint(): string {
-    if (endpointMemo !== undefined) return endpointMemo;
-    const explicit = deps.env.DOCKER_HOST ?? "";
-    if (explicit !== "") {
-      endpointMemo = explicit;
-      return endpointMemo;
-    }
-    const endpoint = docker(run, ["context", "inspect", "--format", "{{.Endpoints.docker.Host}}"], deps.env);
-    endpointMemo = succeeded(endpoint) ? (endpoint.stdout ?? "").trim() : "";
-    return endpointMemo;
+    endpointMemo ??= readEndpoint();
+    return endpointMemo.ok ? endpointMemo.value : "";
   }
 
   function requireLocalEndpoint(): HandOutcome<void> {
-    const endpoint = dockerEndpoint();
+    endpointMemo ??= readEndpoint();
+    if (!endpointMemo.ok) return endpointMemo;
+    const endpoint = endpointMemo.value;
     if (endpoint === "" || LOCAL_ENDPOINT.test(endpoint)) return { ok: true, value: undefined };
     return fail(`docker hands need a local Docker endpoint in host mode; ${endpoint} is remote`);
   }
@@ -362,9 +372,11 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: { kind: "none" } };
   }
 
-  function isHandVolume(name: string): boolean {
+  function handVolume(name: string): HandOutcome<boolean> {
     const labels = docker(run, ["volume", "inspect", "--format", VOLUME_LABELS_FORMAT, containerName(name)]);
-    return succeeded(labels) && (labels.stdout ?? "").replace(/\r?\n$/, "") === `1\t${name}`;
+    if (succeeded(labels)) return { ok: true, value: (labels.stdout ?? "").replace(/\r?\n$/, "") === `1\t${name}` };
+    if (notFound(labels)) return { ok: true, value: false };
+    return fail(failure("volume inspect", labels));
   }
 
   function hostFacts(): HandOutcome<{ memTotal: number; cpus: number }> {
@@ -506,8 +518,10 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (succeeded(existing)) return fail(`a container named ${containerName(name)} already exists`);
     if (!notFound(existing)) return fail(failure("container inspect", existing));
     if (succeeded(docker(run, ["volume", "inspect", "--format", "{{.Name}}", containerName(name)]))) {
+      const existing = handVolume(name);
+      if (!existing.ok) return existing;
       return fail(
-        isHandVolume(name)
+        existing.value
           ? `a volume named ${containerName(name)} already exists; run agro hands destroy ${name} to remove a leftover volume`
           : `a volume named ${containerName(name)} already exists and is not a hand volume; remove it with docker volume rm ${containerName(name)}`,
       );
@@ -578,10 +592,11 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   function cleanup(name: string, created: Created): string[] {
     const steps: [string, string[]][] = [];
     if (created.containerId !== undefined) steps.push(["rm", ["rm", "-f", created.containerId]]);
-    if (created.volume) steps.push(["volume rm", ["volume", "rm", containerName(name)]]);
     if (created.image !== undefined) steps.push(["image rm", ["image", "rm", created.image]]);
+    if (created.volume) steps.push(["volume rm", ["volume", "rm", containerName(name)]]);
     const failures: string[] = [];
     for (const [step, args] of steps) {
+      if (step === "volume rm" && failures.length > 0) break;
       const result = docker(run, args);
       if (!succeeded(result) && !/No such/.test(result.stderr ?? "")) failures.push(failure(step, result));
     }
@@ -601,7 +616,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!admitted.ok) return abandon(planned.name, created, admitted.error);
     const probed = docker(run, ["exec", "--user", "root", containerName(planned.name), "sh", "-c", SSHD_PROBE_SCRIPT]);
     if (!succeeded(probed)) {
-      return abandon(planned.name, created, `sshd did not start in hand ${planned.name} within 30 s`);
+      return abandon(planned.name, created, sshdTimeout(planned.name, probed));
     }
     return started;
   }
@@ -701,7 +716,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!STOPPED_STATES.includes(source.value.state)) {
       return fail(`fork needs a stopped source; run agro hands pause ${source.value.handName} first`);
     }
-    if (!isHandVolume(source.value.handName)) {
+    const sourceVolume = handVolume(source.value.handName);
+    if (!sourceVolume.ok) return sourceVolume;
+    if (!sourceVolume.value) {
       return fail(
         `the volume ${containerName(source.value.handName)} of hand ${source.value.handName} is missing or is not a hand volume`,
       );
@@ -775,7 +792,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     }
     if (waitForSshd) {
       const probed = docker(run, ["exec", "--user", "root", found.value.id, "sh", "-c", SSHD_PROBE_SCRIPT]);
-      if (!succeeded(probed)) return fail(`sshd did not start in hand ${found.value.handName} within 30 s`);
+      if (!succeeded(probed)) return fail(sshdTimeout(found.value.handName, probed));
     }
     return { ok: true, value: undefined };
   }
@@ -786,20 +803,36 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
-      if (HAND_NAME.test(ref) && isHandVolume(ref)) return removeLeftover(ref);
-      return fail(found.value.kind === "none" ? `no docker hand named ${ref}` : found.value.error);
+      const missing = fail(found.value.kind === "none" ? `no docker hand named ${ref}` : found.value.error);
+      if (!HAND_NAME.test(ref)) return missing;
+      const leftover = handVolume(ref);
+      if (!leftover.ok) return leftover;
+      if (leftover.value) return removeLeftover(ref);
+      const images = removeForkImages(ref);
+      if (!images.ok) return images;
+      return images.value > 0 ? { ok: true, value: undefined } : missing;
     }
     const { container } = found.value;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
-    const image: HandOutcome<void> = isForkImage(container.handName, container.image)
-      ? removeImage(container.image)
-      : { ok: true, value: undefined };
-    if (isHandVolume(container.handName)) {
-      const dropped = removeVolume(container.handName);
-      if (!dropped.ok) return dropped;
+    if (isForkImage(container.handName, container.image)) {
+      const image = removeImage(container.image);
+      if (!image.ok) return image;
     }
-    return image;
+    const volume = handVolume(container.handName);
+    if (!volume.ok) return volume;
+    return volume.value ? removeVolume(container.handName) : { ok: true, value: undefined };
+  }
+
+  function removeForkImages(name: string): HandOutcome<number> {
+    const tags = call(["image", "ls", "--format", "{{.Tag}}", containerName(name)]);
+    if (!tags.ok) return tags;
+    const forks = tags.value.split(/\s+/).filter((value) => value.startsWith("fork"));
+    for (const tag of forks) {
+      const removed = removeImage(`${containerName(name)}:${tag}`);
+      if (!removed.ok) return removed;
+    }
+    return { ok: true, value: forks.length };
   }
 
   function removeLeftover(name: string): HandOutcome<void> {
@@ -814,15 +847,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const users = call(["ps", "-a", "-q", "--filter", `volume=${volume}`]);
     if (!users.ok) return users;
     if (users.value.trim() !== "") return fail(`volume ${volume} is in use by a container; retry later`);
-    const dropped = removeVolume(name);
-    if (!dropped.ok) return dropped;
-    const tags = call(["image", "ls", "--format", "{{.Tag}}", volume]);
-    if (!tags.ok) return tags;
-    for (const tag of tags.value.split(/\s+/).filter((value) => value.startsWith("fork"))) {
-      const removed = removeImage(`${volume}:${tag}`);
-      if (!removed.ok) return removed;
-    }
-    return { ok: true, value: undefined };
+    const images = removeForkImages(name);
+    if (!images.ok) return images;
+    return removeVolume(name);
   }
 
   function removeImage(image: string): HandOutcome<void> {
