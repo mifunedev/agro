@@ -22,7 +22,7 @@ import {
 import { activeBin } from "./product.js";
 import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
-import { DEFAULT_SANDBOX_NAME, resolveProjectLayout, resolveUserStateHome } from "./layout.js";
+import { resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
 export const ENTRY_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -48,16 +48,16 @@ export function legacyHomeVolume(name: string): string {
   return `${name}_workspace`;
 }
 
-export function withNodeIdentity(config: AgroConfig, fresh = false): AgroConfig {
+export function withNodeIdentity(config: AgroConfig, legacyProject?: string): AgroConfig {
   if (config.nodeId !== undefined && config.storage?.homeVolume !== undefined) return config;
   const nodeId = config.nodeId ?? randomBytes(6).toString("hex");
   const homeVolume =
-    config.storage?.homeVolume ?? (fresh ? `agro-home-${nodeId}` : legacyHomeVolume(config.name ?? DEFAULT_SANDBOX_NAME));
+    config.storage?.homeVolume ?? (legacyProject === undefined ? `agro-home-${nodeId}` : legacyHomeVolume(legacyProject));
   return { ...config, nodeId, storage: { ...config.storage, homeVolume } };
 }
 
-export function ensureNodeIdentity(root: string, config: AgroConfig): AgroConfig {
-  const next = withNodeIdentity(config);
+export function ensureNodeIdentity(root: string, config: AgroConfig, legacyProject: string): AgroConfig {
+  const next = withNodeIdentity(config, legacyProject);
   if (next !== config) writeAgroConfig(root, next);
   return next;
 }

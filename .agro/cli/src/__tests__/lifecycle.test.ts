@@ -1116,6 +1116,18 @@ describe("docker verb routing", () => {
     }
   });
 
+  it.each([
+    ["an empty name", "", "", "agro_workspace"],
+    ["a SANDBOX_NAME override", "configured", "old", "old_workspace"],
+  ])("records the volume Compose created for an old entry with %s", (_case, name, override, volume) => {
+    vi.stubEnv("SANDBOX_NAME", override);
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    writeOhJson(root, { name, runtime: "docker" });
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run: () => ({ status: 0 }) })).toBe(0);
+    expect(readAgroConfig(agroConfigPath(root)).storage?.homeVolume).toBe(volume);
+  });
+
   it("keeps the checkout compose variant for an entry with checkout after a lifecycle verb", () => {
     vi.stubEnv("SANDBOX_NAME", "");
     vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");

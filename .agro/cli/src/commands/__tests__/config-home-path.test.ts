@@ -227,14 +227,14 @@ describe("config set node identity", () => {
   it.each([
     ["nodeId", "0a1b2c3d4e5f"],
     ["storage.homeVolume", "shared-home"],
-  ])("refuses %s as an unknown field and leaves agro.json unchanged", async (key, value) => {
+  ])("refuses %s as a recorded field and leaves agro.json unchanged", async (key, value) => {
     const root = makeRoot("demo");
     const before = readFileSync(agroConfigPath(root), "utf8");
     const { run, calls } = runnerReturning(VOLUME_ABSENT);
     const { io, err } = makeIo();
 
     expect(await runConfigSet(key, value, { bin: "agro", cwd: root, run }, io)).toBe(1);
-    expect(err.join("")).toContain(`agro config set: unknown field "${key}"`);
+    expect(err.join("")).toBe(`agro config set: ${key} is recorded by agro and cannot be set\n`);
     expect(readFileSync(agroConfigPath(root), "utf8")).toBe(before);
     expect(calls).toEqual([]);
   });

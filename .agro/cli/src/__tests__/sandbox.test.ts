@@ -25,6 +25,7 @@ function registry(): string {
   cleanups.push(home);
   vi.stubEnv("AGRO_HOME", home);
   vi.stubEnv("TZ", "UTC");
+  vi.stubEnv("SANDBOX_NAME", "");
   return join(home, "sandboxes");
 }
 
@@ -432,6 +433,34 @@ describe("agro sandbox install — node identity", () => {
     const one = readJson(agroConfigPath(join(registryPath, "one"))).nodeId;
     const two = readJson(agroConfigPath(join(registryPath, "two"))).nodeId;
     expect(one).not.toBe(two);
+  });
+
+  const writeEntry = (registryPath: string, name: string, body: Record<string, unknown>) => {
+    mkdirSync(join(registryPath, name), { recursive: true });
+    writeFileSync(agroConfigPath(join(registryPath, name)), `${JSON.stringify({ version: 1, name, image: { mode: "image" }, ...body })}\n`);
+  };
+  const renameInWizard = (from: string, to: string) =>
+    runSandboxInstall({ bin: "agro", runtime: "docker", name: from, run: makeRunner().run }, makeIo([to]).io);
+
+  it("gives a new nodeId to a new entry the wizard renames from an entry with identity", async () => {
+    const registryPath = registry();
+    const foo = { nodeId: "0a1b2c3d4e5f", storage: { homeVolume: "agro-home-0a1b2c3d4e5f" } };
+    writeEntry(registryPath, "foo", foo);
+    expect(await renameInWizard("foo", "bar")).toBe(0);
+    const bar = readJson(agroConfigPath(join(registryPath, "bar")));
+    expect(bar.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(bar.nodeId).not.toBe("0a1b2c3d4e5f");
+    expect(bar.storage).toEqual({ homeVolume: `agro-home-${bar.nodeId}` });
+    expect(readJson(agroConfigPath(join(registryPath, "foo")))).toMatchObject(foo);
+  });
+
+  it("keeps the identity and legacy volume of an existing entry the wizard renames a new name to", async () => {
+    const registryPath = registry();
+    writeEntry(registryPath, "mybox", { nodeId: "0a1b2c3d4e5f" });
+    expect(await renameInWizard("agro-sbx-1", "mybox")).toBe(0);
+    const mybox = readJson(agroConfigPath(join(registryPath, "mybox")));
+    expect(mybox.nodeId).toBe("0a1b2c3d4e5f");
+    expect(mybox.storage).toEqual({ homeVolume: "mybox_workspace" });
   });
 });
 

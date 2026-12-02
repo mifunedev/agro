@@ -5,6 +5,7 @@ import {
   agroConfigFieldPaths,
   agroConfigPath,
   readAgroConfig,
+  RECORDED_FIELDS,
 } from "../lib/agro-config.js";
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
@@ -142,6 +143,11 @@ export async function runConfigSet(
   }
 
   if (key === HANDS_PROVIDER_FIELD) return setHandProvider(value, opts, io);
+
+  if (RECORDED_FIELDS.some((field) => field === key)) {
+    io.stderr(`${opts.bin} config set: ${key} is recorded by agro and cannot be set\n`);
+    return 1;
+  }
 
   if (!findAgroConfigField(key)) {
     io.stderr(`${opts.bin} config set: unknown field "${key}"\n\nFields:\n${configFieldList()}\n`);

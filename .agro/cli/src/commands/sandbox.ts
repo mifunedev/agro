@@ -25,7 +25,7 @@ import {
   readSandboxEntry,
   withNodeIdentity,
 } from "../lib/registry.js";
-import { runSandbox, type LifecycleIO } from "./lifecycle.js";
+import { composeProjectName, runSandbox, type LifecycleIO } from "./lifecycle.js";
 
 export interface SandboxIO extends LifecycleIO {
   ask?: (q: string) => Promise<string>;
@@ -269,9 +269,10 @@ export async function runSandboxInstall(
     ...(useNoBuild ? { noBuild: true } : {}),
   };
 
+  const target = readEntryConfig(config.name as string, `${opts.bin} sandbox install`);
   const identified = withNodeIdentity(
-    { ...config, nodeId: existing?.nodeId, storage: { ...config.storage, homeVolume: existing?.storage?.homeVolume } },
-    existing === undefined,
+    { ...config, nodeId: target?.nodeId, storage: { ...config.storage, homeVolume: target?.storage?.homeVolume } },
+    target === undefined ? undefined : composeProjectName(target),
   );
 
   if (opts.printArgv === true) {

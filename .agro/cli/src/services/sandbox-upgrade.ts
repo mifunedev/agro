@@ -5,7 +5,13 @@ import { runningInsideSandbox } from "../lib/execution/index.js";
 import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
 import { ensureNodeIdentity, entryRoot, materialize, materializeOptions, readSandboxEntry } from "../lib/registry.js";
 import { officialImageRef, parseReleaseVersion } from "../lib/version.js";
-import { configuredContainerName, DEFAULT_CONTAINER_NAME, runSandbox, type LifecycleIO } from "../commands/lifecycle.js";
+import {
+  composeProjectName,
+  configuredContainerName,
+  DEFAULT_CONTAINER_NAME,
+  runSandbox,
+  type LifecycleIO,
+} from "../commands/lifecycle.js";
 
 export interface SandboxUpgradeOptions {
   bin: string;
@@ -92,7 +98,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
         return 1;
       }
     }
-    config = ensureNodeIdentity(root, config);
+    config = ensureNodeIdentity(root, config, composeProjectName(config));
     materialize(root, materializeOptions(config), config);
     const apply = (ref: string): Promise<number> => runSandbox({ bin: opts.bin, cwd: root, imageRef: ref, run }, io);
     let failure: string | undefined;

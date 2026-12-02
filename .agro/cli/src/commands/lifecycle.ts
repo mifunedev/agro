@@ -104,7 +104,7 @@ export interface SandboxOptions extends LifecycleOptions {
 function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
   if (!existsSync(agroConfigPath(entry.root))) return entry;
-  const config = ensureNodeIdentity(entry.root, entry.config);
+  const config = ensureNodeIdentity(entry.root, entry.config, composeProjectName(entry.config));
   materialize(entry.root, materializeOptions(config), config);
   return { root: entry.root, config };
 }
@@ -242,6 +242,10 @@ export function configuredContainerName(root: string): string | undefined {
   return fromProcessEnv("SANDBOX_NAME") ?? configuredString(root, "name");
 }
 
+export function composeProjectName(config: AgroConfig | undefined): string {
+  return fromProcessEnv("SANDBOX_NAME") ?? (config?.name || DEFAULT_CONTAINER_NAME);
+}
+
 function sandboxName(root: string): string {
   return configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
 }
@@ -352,7 +356,7 @@ export function namedVolumes(root: string): string[] {
 }
 
 export function namedVolumeNames(root: string, config: AgroConfig | undefined): string[] {
-  const project = fromProcessEnv("SANDBOX_NAME") ?? (config?.name || DEFAULT_CONTAINER_NAME);
+  const project = composeProjectName(config);
   const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? config?.storage?.homeVolume;
   return namedVolumes(root).map((volume) =>
     volume === "workspace" ? (homeVolume ?? legacyHomeVolume(project)) : `${project}_${volume}`,
