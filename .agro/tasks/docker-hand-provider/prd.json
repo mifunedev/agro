@@ -165,5 +165,6 @@
       "commit": "df095d9a"
     }
   ],
-  "pr": 1695
+  "pr": 1695,
+  "blocked": "PAUSED: usage limit reached during US-002 round 16 (review pass L1 fixes). The US-002 worker stopped after writing failing tests; its uncommitted edit to docker-provider.test.ts is left in place for it to resume. Remaining: finish round 16 (root-owned authorized keys, cleanup order, volume inspect errors, probe detail, endpoint fail-closed), US-003 help text, docs and replay rounds, live e2e, two clean /code-review passes, Lessons/PR body/ADR, /ci-status, gh pr ready. Clear this field to resume."
 }
