@@ -435,6 +435,10 @@ The supervisor decides when the advisor compacts.
 | 70% to 80% | Direct a compaction at the first clean seam |
 | Above 85% | Direct a compaction at the next safe stop, and tell the operator |
 
+Claude Code advisors auto-compact at 400k tokens by default, because
+`autoCompactWindow` in `.claude/settings.json` sets that window. For overrides,
+see `docs/harnesses/claude-code.md` § Auto-compaction window.
+
 A clean seam holds four conditions at once:
 
 1. The advisor committed the current story.

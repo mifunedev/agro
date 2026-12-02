@@ -65,6 +65,20 @@ claude -p "Explain the structure of the packages/ directory"
 
 Run interactive sessions in Herdr so the session survives a disconnect: `agro tool install herdr`, then `herdr`, then start `claude` in a pane.
 
+## Auto-compaction window
+
+The top-level [`autoCompactWindow`](https://code.claude.com/docs/en/settings-reference#autocompactwindow) key in `.claude/settings.json` has the value `400000`. Sessions compact at 400k tokens of the 1M context window. Sessions start without the startup prompt about the auto-compaction default, so unattended launches do not stop.
+
+To change the window, use one of these overrides:
+
+| Override | Scope |
+|---|---|
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW=<tokens>` | The environment of the process. This value overrides every settings file. |
+| `claude --autocompact <size>` | One launch. |
+| `autoCompactWindow` in `.claude/settings.local.json` | One checkout. |
+
+The `/autocompact` command saves the window to user settings. The project value in `.claude/settings.json` has precedence over the user settings value.
+
 ## Task lifecycle Stop hook
 
 The `Stop` entry in `.claude/settings.json` runs `.claude/hooks/task-next-stop.sh` when the session tries to stop. The hook runs `bash .agro/skills/delegate/scripts/next.sh` in the session directory and reads the state on the first line:
