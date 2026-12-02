@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1710-node-identity",
+  "description": "Node model PR 1 (ADR #1710 Migration step 1): one RFC 1123 name rule, hostname equals container name, label-based brain discovery by AGRO_NODE_ID, and an explicit agro-home-<id> volume with a legacy record.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "One RFC 1123 name rule for brains and hands",
+      "description": "As the operator, I want invalid node names rejected before Docker runs so that a name can always serve as a hostname.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/agro-config.ts` exports `SERVICE_NAME`, and `assertSandboxName` in `.agro/cli/src/lib/registry.ts` and the hand name check in `.agro/cli/src/lib/hands/docker-provider.ts` use `SERVICE_NAME`. No other node-name pattern remains in `.agro/cli/src`.",
+        "The hand check applies `SERVICE_NAME` to the full container name `agro-hand-<name>`, because the container name becomes the hostname in US-002.",
+        "`agro sandbox install docker --name <invalid>` and `agro hands create --provider docker --name <invalid>` exit 1 and create no file and no container.",
+        "Unit tests cover these boundary cases: 1 character, 63 characters, 64 characters, a leading hyphen, a trailing hyphen, an uppercase letter, an underscore, and a hand name whose container name has 64 characters.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/agro-config.ts",
+        ".agro/cli/src/lib/registry.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/__tests__/registry.test.ts",
+        ".agro/cli/src/lib/__tests__/host-config.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Hostname equals container name",
+      "description": "As the operator, I want the hostname inside a node to equal its container name so that `docker ps`, `hostname`, and `agro shell` agree.",
+      "acceptanceCriteria": [
+        "`.devcontainer/docker-compose.yml` and `.devcontainer/docker-compose.image-only.yml` set `hostname: ${SANDBOX_NAME:-agro}` next to `container_name`.",
+        "Docker hands run with `--hostname <container name>`. A unit test asserts the flag in the `docker run` argv.",
+        "`.agro/scripts/sandbox-boot-smoke.sh` asserts that `hostname` inside the container equals the container name, and fails with a message when the two differ. `.agro/scripts/__tests__/sandbox-boot-smoke.test.ts` pins the assertion.",
+        "The boot smoke runs for real against the Docker socket with a container name that starts with `agrotest-`, exits 0, and prints the hostname line. The run removes every container, volume, and network that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/boot-smoke.md`.",
+        "Typecheck passes."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".devcontainer/docker-compose.yml",
+        ".devcontainer/docker-compose.image-only.yml",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/scripts/sandbox-boot-smoke.sh",
+        ".agro/scripts/__tests__/sandbox-boot-smoke.test.ts",
+        ".agro/tasks/node-model-pr1/evidence/boot-smoke.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Brain self-discovery by AGRO_NODE_ID",
+      "description": "As a brain, I want to find my own container by label so that hands work after the hostname stops being a container ID.",
+      "acceptanceCriteria": [
+        "Both compose files put the labels `agro.node=1`, `agro.node.id=${AGRO_NODE_ID}`, `agro.name=${SANDBOX_NAME}`, `agro.role=brain`, and `agro.provider=docker` on the brain, and pass `AGRO_NODE_ID` into the container environment.",
+        "`agro.json` holds a stable `nodeId`. `agro sandbox install docker` writes it for a new entry. Each lifecycle verb that resolves an entry without `nodeId` writes one before compose runs. `renderComposeVars` renders `AGRO_NODE_ID`. `AGRO_CONFIG_FIELDS` and `docs/configuration.md` list the field.",
+        "Docker hands carry the labels `agro.node=1`, `agro.node.id=<owner nonce>`, `agro.name=<container name>`, `agro.role=hand`, and `agro.provider=docker`.",
+        "`readBrainNetworks` and `isBrain` in `docker-provider.ts` find the brain by the label `agro.node.id=$AGRO_NODE_ID`. `SHORT_ID` and the container-ID prefix check are deleted.",
+        "In a container without `AGRO_NODE_ID`, or when no container has the label, the docker provider exits 1 with a message that names the remedy: recreate the brain with the current `agro`.",
+        "Unit tests cover a brain on the host (no container), a brain in a container that Docker finds by label, and a brain in a container without `AGRO_NODE_ID`.",
+        "`docs/lifecycle-commands.md` describes label discovery and no longer states the container-ID host name rule.",
+        "Typecheck passes."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".devcontainer/docker-compose.yml",
+        ".devcontainer/docker-compose.image-only.yml",
+        ".agro/cli/src/lib/agro-config.ts",
+        ".agro/cli/src/lib/config-render.ts",
+        ".agro/cli/src/commands/sandbox.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/__tests__/agro-config.test.ts",
+        ".agro/cli/src/lib/__tests__/config-render.test.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "docs/configuration.md",
+        "docs/lifecycle-commands.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Explicit agro-home-<id> volume with a legacy record",
+      "description": "As the operator, I want my home volume to survive recreate and rename so that I never boot into an empty home.",
+      "acceptanceCriteria": [
+        "Both compose files name the home volume through `volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}`. `storage.homePath` (`AGRO_HOME_MOUNT`) still overrides the volume.",
+        "`agro sandbox install docker` records `storage.homeVolume: \"agro-home-<nodeId>\"` for a new entry.",
+        "For an existing entry without `storage.homeVolume`, the first lifecycle verb that resolves the entry records `<name>_workspace` before compose runs. A unit test proves the record happens before the first compose call.",
+        "`renderComposeVars` renders `AGRO_HOME_VOLUME`. `agro config set storage.homePath` and `agro destroy` use the recorded volume name. `AGRO_CONFIG_FIELDS`, `docs/configuration.md`, and `docs/installation.md` describe the field.",
+        "A migration test against the real Docker socket uses names that start with `agrotest-`. It creates a home volume with the compose file from `origin/development` and writes a canary file. It records the legacy name, recreates the container with the new compose file, and reads the same canary. A second run proves that a new entry gets a volume named `agro-home-<id>`. The test removes every resource that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/migration.md`.",
+        "`.agro/tasks/node-model-pr1/evidence/manual-review.md` holds the command transcript of US-001 to US-004 through the `agro` entry point, from fresh temp state.",
+        "`CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for node identity that references #1710.",
+        "Typecheck passes."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".devcontainer/docker-compose.yml",
+        ".devcontainer/docker-compose.image-only.yml",
+        ".agro/cli/src/lib/agro-config.ts",
+        ".agro/cli/src/lib/config-render.ts",
+        ".agro/cli/src/commands/sandbox.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/config.ts",
+        ".agro/cli/src/lib/__tests__/agro-config.test.ts",
+        ".agro/cli/src/lib/__tests__/config-render.test.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/commands/__tests__/config-home-path.test.ts",
+        "docs/configuration.md",
+        "docs/installation.md",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/tasks/node-model-pr1/evidence/migration.md",
+        ".agro/tasks/node-model-pr1/evidence/manual-review.md"
+      ]
+    }
+  ]
+}

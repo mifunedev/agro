@@ -1,0 +1,143 @@
+# PRD: Node model PR 1 — node identity
+
+Status: DRAFT
+
+Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by the operator. Contract sections: Recommendation, Migration step 1, and Validation "Before PR 1" and "PR 1". Plan route: epic E1, stories S1.1 to S1.4, stages P1a to P1c in `projects/ryaneggz/pages/agro-local-docker-lifecycle/plan.html`. The operator approved the plan through gate G0.
+
+## User Stories
+
+### US-001: One RFC 1123 name rule for brains and hands
+
+**Description:** As the operator, I want invalid node names rejected before Docker runs so that a name can always serve as a hostname.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/cli/src/lib/agro-config.ts` exports `SERVICE_NAME`, and `assertSandboxName` in `.agro/cli/src/lib/registry.ts` and the hand name check in `.agro/cli/src/lib/hands/docker-provider.ts` use `SERVICE_NAME`. No other node-name pattern remains in `.agro/cli/src`.
+- [ ] The hand check applies `SERVICE_NAME` to the full container name `agro-hand-<name>`, because the container name becomes the hostname in US-002.
+- [ ] `agro sandbox install docker --name <invalid>` and `agro hands create --provider docker --name <invalid>` exit 1 and create no file and no container.
+- [ ] Unit tests cover these boundary cases: 1 character, 63 characters, 64 characters, a leading hyphen, a trailing hyphen, an uppercase letter, an underscore, and a hand name whose container name has 64 characters.
+- [ ] Typecheck passes.
+
+### US-002: Hostname equals container name
+
+**Description:** As the operator, I want the hostname inside a node to equal its container name so that `docker ps`, `hostname`, and `agro shell` agree.
+
+**Acceptance Criteria:**
+
+- [ ] `.devcontainer/docker-compose.yml` and `.devcontainer/docker-compose.image-only.yml` set `hostname: ${SANDBOX_NAME:-agro}` next to `container_name`.
+- [ ] Docker hands run with `--hostname <container name>`. A unit test asserts the flag in the `docker run` argv.
+- [ ] `.agro/scripts/sandbox-boot-smoke.sh` asserts that `hostname` inside the container equals the container name, and fails with a message when the two differ. `.agro/scripts/__tests__/sandbox-boot-smoke.test.ts` pins the assertion.
+- [ ] The boot smoke runs for real against the Docker socket with a container name that starts with `agrotest-`, exits 0, and prints the hostname line. The run removes every container, volume, and network that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/boot-smoke.md`.
+- [ ] Typecheck passes.
+
+### US-003: Brain self-discovery by AGRO_NODE_ID
+
+**Description:** As a brain, I want to find my own container by label so that hands work after the hostname stops being a container ID.
+
+**Acceptance Criteria:**
+
+- [ ] Both compose files put the labels `agro.node=1`, `agro.node.id=${AGRO_NODE_ID}`, `agro.name=${SANDBOX_NAME}`, `agro.role=brain`, and `agro.provider=docker` on the brain, and pass `AGRO_NODE_ID` into the container environment.
+- [ ] `agro.json` holds a stable `nodeId`. `agro sandbox install docker` writes it for a new entry. Each lifecycle verb that resolves an entry without `nodeId` writes one before compose runs. `renderComposeVars` renders `AGRO_NODE_ID`. `AGRO_CONFIG_FIELDS` and `docs/configuration.md` list the field.
+- [ ] Docker hands carry the labels `agro.node=1`, `agro.node.id=<owner nonce>`, `agro.name=<container name>`, `agro.role=hand`, and `agro.provider=docker`.
+- [ ] `readBrainNetworks` and `isBrain` in `docker-provider.ts` find the brain by the label `agro.node.id=$AGRO_NODE_ID`. `SHORT_ID` and the container-ID prefix check are deleted.
+- [ ] In a container without `AGRO_NODE_ID`, or when no container has the label, the docker provider exits 1 with a message that names the remedy: recreate the brain with the current `agro`.
+- [ ] Unit tests cover a brain on the host (no container), a brain in a container that Docker finds by label, and a brain in a container without `AGRO_NODE_ID`.
+- [ ] `docs/lifecycle-commands.md` describes label discovery and no longer states the container-ID host name rule.
+- [ ] Typecheck passes.
+
+### US-004: Explicit agro-home-<id> volume with a legacy record
+
+**Description:** As the operator, I want my home volume to survive recreate and rename so that I never boot into an empty home.
+
+**Acceptance Criteria:**
+
+- [ ] Both compose files name the home volume through `volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}`. `storage.homePath` (`AGRO_HOME_MOUNT`) still overrides the volume.
+- [ ] `agro sandbox install docker` records `storage.homeVolume: "agro-home-<nodeId>"` for a new entry.
+- [ ] For an existing entry without `storage.homeVolume`, the first lifecycle verb that resolves the entry records `<name>_workspace` before compose runs. A unit test proves the record happens before the first compose call.
+- [ ] `renderComposeVars` renders `AGRO_HOME_VOLUME`. `agro config set storage.homePath` and `agro destroy` use the recorded volume name. `AGRO_CONFIG_FIELDS`, `docs/configuration.md`, and `docs/installation.md` describe the field.
+- [ ] A migration test against the real Docker socket uses names that start with `agrotest-`. It creates a home volume with the compose file from `origin/development` and writes a canary file. It records the legacy name, recreates the container with the new compose file, and reads the same canary. A second run proves that a new entry gets a volume named `agro-home-<id>`. The test removes every resource that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/migration.md`.
+- [ ] `.agro/tasks/node-model-pr1/evidence/manual-review.md` holds the command transcript of US-001 to US-004 through the `agro` entry point, from fresh temp state.
+- [ ] `CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for node identity that references #1710.
+- [ ] Typecheck passes.
+
+## Summary
+
+Verified current state, at `origin/development` `e92cc0a8`:
+
+- `SERVICE_NAME` is the RFC 1123 label pattern at `.agro/cli/src/lib/agro-config.ts:90`. It is not exported. `SANDBOX_NAME_PATTERN` in `registry.ts:18` allows any length and a trailing hyphen. `HAND_NAME` in `docker-provider.ts:46` caps the name at 40 characters.
+- The compose files set `container_name` and no `hostname`. Hands run as `agro-hand-<name>` with no `--hostname` (`docker-provider.ts:581-626`).
+- `readBrainNetworks` (`docker-provider.ts:237-249`) requires the hostname to be a 12-character container-ID prefix.
+- The home volume is the compose key `workspace`, so Docker names it `<project>_workspace`, and the project name is the sandbox name.
+- The validation "Before PR 1" passed on Docker 29.9.3 with `ghcr.io/mifunedev/mifunetu:0.41.1`. `docker run --hostname` survived restart, kill and start, and recreate. Compose `hostname:` survived `restart` and `up --force-recreate`. Evidence: `.agro/tasks/node-model-pr1/evidence/before-pr1.md`.
+
+Selected approach: one exported name rule and a hostname equal to the container name. The registry entry holds a stable `nodeId` and an explicit home volume name. Every docker node carries labels, and the brain finds itself by label.
+
+## Key Integration Points
+
+| File | Function(s) / Symbol(s) | Role |
+|---|---|---|
+| `.agro/cli/src/lib/agro-config.ts` | `SERVICE_NAME`, `AgroConfig`, `AGRO_CONFIG_FIELDS`, `storage` validation | Name rule, `nodeId` and `storage.homeVolume` fields |
+| `.agro/cli/src/lib/registry.ts` | `SANDBOX_NAME_PATTERN`, `assertSandboxName`, `listEntries` | Brain name rule |
+| `.agro/cli/src/lib/hands/docker-provider.ts` | `HAND_NAME`, `plan`, `start`, `readBrainNetworks`, `isBrain`, `SHORT_ID` | Hand name rule, hostname, labels, brain discovery |
+| `.agro/cli/src/commands/sandbox.ts` | `runSandboxInstall`, `seedConfig` | Writes `nodeId` and `storage.homeVolume` for a new entry |
+| `.agro/cli/src/commands/lifecycle.ts` | `sandboxEntry`, `writeComposeEnv` | Records missing identity fields before compose runs |
+| `.agro/cli/src/lib/config-render.ts` | `renderComposeVars` | Renders `AGRO_NODE_ID` and `AGRO_HOME_VOLUME` |
+| `.agro/cli/src/commands/config.ts` | `existingNamedVolume` | Uses the recorded volume name |
+| `.devcontainer/docker-compose.yml`, `.devcontainer/docker-compose.image-only.yml` | `hostname`, `labels`, `environment`, `volumes.workspace.name` | Brain node definition |
+| `.agro/scripts/sandbox-boot-smoke.sh` | boot loop | Hostname assertion |
+
+## Interface Integration Points
+
+| Surface | Change Type | Description |
+|---|---|---|
+| `agro sandbox install docker --name` | Validation | Exit 1 for a sandbox name outside the RFC 1123 label rule |
+| `agro hands create --name` | Validation | Refuses a hand whose container name is not an RFC 1123 label |
+| `agro.json` | New fields | `nodeId`, `storage.homeVolume` |
+| Docker labels | New labels | `agro.node`, `agro.node.id`, `agro.name`, `agro.role`, `agro.provider` |
+| Compose variables | New variables | `AGRO_NODE_ID`, `AGRO_HOME_VOLUME` |
+
+## Storage
+
+The registry entry `agro.json` under the sandboxes registry root stores `nodeId` (12 lowercase hex characters) and `storage.homeVolume`. Docker stores the labels on the containers. A hand stores its ID as its existing owner nonce label. The change adds no other host-side state, so the change satisfies the ADR falsifier condition.
+
+## Architectural Decisions
+
+- The registry entry is the source of truth for the brain ID and the home volume name. Docker labels mirror the entry.
+- An entry without `storage.homeVolume` is a legacy entry. The CLI records `<name>_workspace` for it without a Docker probe, because that is the name Docker gave the volume.
+- The `agro-hand-` prefix stays in PR 1. The name rule applies to the full container name.
+- The compose default `${SANDBOX_NAME:-agro}_workspace` keeps the current name for a compose run without a registry entry.
+
+## Test Plan (TDD)
+
+| Test File | Case(s) | Validates |
+|---|---|---|
+| `.agro/cli/src/lib/__tests__/registry.test.ts` | name boundary cases | US-001 |
+| `.agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` | hand name cap, `--hostname`, labels, label discovery | US-001, US-002, US-003 |
+| `.agro/scripts/__tests__/sandbox-boot-smoke.test.ts` | hostname assertion present | US-002 |
+| `.agro/cli/src/lib/__tests__/config-render.test.ts` | `AGRO_NODE_ID`, `AGRO_HOME_VOLUME` | US-003, US-004 |
+| `.agro/cli/src/__tests__/sandbox.test.ts`, `.agro/cli/src/__tests__/lifecycle.test.ts` | new entry fields, legacy record before compose | US-003, US-004 |
+| real Docker transcripts under `evidence/` | boot smoke, migration | US-002, US-004 |
+
+Run `pnpm test` and `pnpm typecheck` from the repository root.
+
+## Design Principles
+
+- AGENTS.md non-negotiables 1 to 5. No explanatory comments in tracked code.
+- One source of truth for the name rule.
+- Real Docker runs use names that start with `agrotest-` and remove only the resources that they create.
+
+## Out of Scope
+
+Group C, agro-console, egress, the verb merge, the harness path move (PR 4), the per-brain network and the `agro.brain` filter (PR 2), and `sandbox create` and `sandbox rename` (PR 3). `sandbox rename` adopts the US-001 name rule in PR 3 story S3.3.
+
+## Open Questions
+
+None.
+
+## Acceptance Criteria
+
+- [ ] Each story in `prd.json` has `passes: true` with evidence.
+- [ ] `pnpm test` and `pnpm typecheck` exit 0.
+- [ ] CI on the PR is PASS.
+
+## Lessons
