@@ -699,7 +699,7 @@ function stopFixture() {
   };
   const stop = (state: string, opts: StopOptions = {}) =>
     invoke(opts, state, { hook_event_name: "Stop", session_id: opts.session ?? OWNER, stop_hook_active: false });
-  const claim = (session: string, command = CLAIM_COMMAND, opts: StopOptions = {}) =>
+  const claim = (session: string, command: string | string[] = CLAIM_COMMAND, opts: StopOptions = {}) =>
     invoke(opts, "close", { hook_event_name: "PostToolUse", tool_name: "Bash", session_id: session, tool_input: { command } });
   const decisionOf = (state: string, opts: StopOptions = {}) => JSON.parse(stop(state, opts).stdout).decision;
   const gitFile = (name: string) => (cwd: string = work) => {
@@ -802,9 +802,10 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
 
   it.each([
     ["the plain claim", CLAIM_COMMAND],
-    ["an absolute path with --task before --claim", "bash /abs/path/.agro/skills/delegate/scripts/next.sh --task demo --claim"],
+    ["an absolute path", "bash /abs/path/.agro/skills/delegate/scripts/next.sh --claim"],
     ["no bash prefix", ".agro/skills/delegate/scripts/next.sh --claim"],
-    ["surrounding whitespace and --claim before --task", "  bash ./.agro/skills/delegate/scripts/next.sh --claim --task demo-2 \n"],
+    ["surrounding whitespace", "  bash ./.agro/skills/delegate/scripts/next.sh --claim \n"],
+    ["a Codex argv array", ["bash", "-lc", CLAIM_COMMAND]],
   ])("records the claiming session for %s", (_label, command) =>
     withStopFixture((f) => {
       expect(f.claim(OWNER, command)).toEqual({ status: 0, stdout: "" });
@@ -818,7 +819,7 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     f.stop("close");
     const before = f.counter();
     expect(before).toMatch(/\n2\n$/);
-    expect(f.claim(OWNER, "bash .agro/skills/delegate/scripts/next.sh --task demo --claim")).toEqual({ status: 0, stdout: "" });
+    expect(f.claim(OWNER, "bash /abs/path/.agro/skills/delegate/scripts/next.sh --claim")).toEqual({ status: 0, stdout: "" });
     expect(f.owner()).toBe(`${OWNER}\n`);
     expect(f.counter()).toBe(before);
   }));
@@ -835,25 +836,25 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     expect(f.escalations()).toHaveLength(1);
   }));
 
-  it.each(["done", "none"])("deletes the owner file and the counter when the owner stops at %s", (state) =>
+  it("deletes the owner file and the counter when the owner stops at done", withStopFixture((f) => {
+    f.claim(OWNER);
+    f.stop("close");
+    expect(f.counter()).toBeDefined();
+    expect(f.stop("done")).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBeUndefined();
+    expect(f.counter()).toBeUndefined();
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    expect(f.counter()).toBeUndefined();
+  }));
+
+  it.each(["none", "blocked x"])("keeps the owner file when the owner stops at %s", (state) =>
     withStopFixture((f) => {
       f.claim(OWNER);
-      f.stop("close");
-      expect(f.counter()).toBeDefined();
       expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
-      expect(f.owner()).toBeUndefined();
-      expect(f.counter()).toBeUndefined();
-      expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
-      expect(f.counter()).toBeUndefined();
+      expect(f.owner()).toBe(`${OWNER}\n`);
+      expect(f.decisionOf("close")).toBe("block");
     })(),
   );
-
-  it("keeps the owner file when the owner stops at a blocked state", withStopFixture((f) => {
-    f.claim(OWNER);
-    expect(f.stop("blocked x")).toEqual({ status: 0, stdout: "" });
-    expect(f.owner()).toBe(`${OWNER}\n`);
-    expect(f.decisionOf("close")).toBe("block");
-  }));
 
   it.each([
     ["a plain next.sh run", OTHER, "bash .agro/skills/delegate/scripts/next.sh"],
@@ -869,6 +870,9 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     ["a --task flag that takes --claim as its slug", OTHER, "bash .agro/skills/delegate/scripts/next.sh --task --claim"],
     ["an invalid slug", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --task Bad_Slug"],
     ["a script name with a prefix", OTHER, "bash x.agro/skills/delegate/scripts/next.sh --claim"],
+    ["a claim with --task before --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --task demo --claim"],
+    ["a claim with --task after --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --task demo"],
+    ["a Codex argv array whose last element is not a claim", OTHER, [CLAIM_COMMAND, "ls"]],
   ])("changes neither file after %s", (_label, session, command) =>
     withStopFixture((f) => {
       f.claim(OWNER);

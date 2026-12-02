@@ -3,7 +3,8 @@ set -uo pipefail
 
 max_blocks=3
 
-fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "", .tool_input.command // ""' 2>/dev/null) || exit 0
+fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "",
+  (.tool_input.command | if type == "array" then last else . end // "")' 2>/dev/null) || exit 0
 {
   IFS= read -r event
   IFS= read -r session
@@ -13,9 +14,7 @@ fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "", .tool_inp
 [ -n "$session" ] || exit 0
 
 if [ "$event" = PostToolUse ]; then
-  script='([[:alnum:]_./~-]*/)?\.agro/skills/delegate/scripts/next\.sh'
-  task='--task [a-z0-9][a-z0-9-]*'
-  claim="^[[:space:]]*(bash +)?$script( +--claim( +$task)?| +$task +--claim)[[:space:]]*$"
+  claim='^[[:space:]]*(bash +)?([[:alnum:]_./~-]*/)?\.agro/skills/delegate/scripts/next\.sh +--claim[[:space:]]*$'
   [[ "$command" =~ $claim ]] || exit 0
 fi
 
@@ -48,7 +47,7 @@ state=$(head -n 1 <<<"$output")
 
 case "$state" in
   "story "* | review | close | push | ci | ci-red | ready) ;;
-  none | done)
+  done)
     rm -f "$owner_file" "$counter_file" 2>/dev/null
     exit 0
     ;;
