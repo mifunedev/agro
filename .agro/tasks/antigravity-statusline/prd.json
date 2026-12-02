@@ -50,8 +50,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1-AC8 executed: bash -n .devcontainer/entrypoint.sh exit 0, pnpm vitest run .agro/scripts/__tests__/entrypoint-seed.test.ts .agro/cli/src/__tests__/harness-catalog.test.ts exit 0 (116/116 passed; worker observed 6/116 RED before edits). AC9-AC10 executed: pnpm test:scripts exit 0 (130 files, 4080 passed, 8 skipped) and pnpm typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -60,7 +60,8 @@
         ".devcontainer/entrypoint.sh",
         ".agro/scripts/__tests__/entrypoint-seed.test.ts",
         ".agro/cli/src/__tests__/harness-catalog.test.ts"
-      ]
+      ],
+      "commit": "364532aa5ca0d13f12486f7f1000843136eb4242"
     },
     {
       "id": "US-003",
