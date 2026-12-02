@@ -13,11 +13,9 @@ fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "", .tool_inp
 [ -n "$session" ] || exit 0
 
 if [ "$event" = PostToolUse ]; then
-  command="${command#"${command%%[![:space:]]*}"}"
-  command="${command%"${command##*[![:space:]]}"}"
   script='([[:alnum:]_./~-]*/)?\.agro/skills/delegate/scripts/next\.sh'
   task='--task [a-z0-9][a-z0-9-]*'
-  claim="^(bash +)?$script( +--claim( +$task)?| +$task +--claim)$"
+  claim="^[[:space:]]*(bash +)?$script( +--claim( +$task)?| +$task +--claim)[[:space:]]*$"
   [[ "$command" =~ $claim ]] || exit 0
 fi
 
