@@ -8,6 +8,30 @@ dir=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null) || dir=""
 [ -n "$dir" ] || dir=$PWD
 cd "$dir" 2>/dev/null || exit 0
 
+event=$(jq -r '.hook_event_name // empty' <<<"$input" 2>/dev/null) || exit 0
+session=$(jq -r '.session_id // empty' <<<"$input" 2>/dev/null) || exit 0
+[ -n "$session" ] || exit 0
+
+git_path() {
+  git rev-parse --path-format=absolute --git-path "$1" 2>/dev/null
+}
+
+if [ "$event" = PostToolUse ]; then
+  command=$(jq -r '.tool_input.command // empty' <<<"$input" 2>/dev/null) || exit 0
+  [[ "$command" == *.agro/skills/delegate/scripts/next.sh* && "$command" == *--claim* ]] || exit 0
+  owner_file=$(git_path agro-next-owner) || exit 0
+  counter_file=$(git_path agro-next-stop) || exit 0
+  printf '%s\n' "$session" >"$owner_file" 2>/dev/null || exit 0
+  rm -f "$counter_file" 2>/dev/null
+  exit 0
+fi
+
+owner_file=$(git_path agro-next-owner) || exit 0
+owner=""
+[ -f "$owner_file" ] && IFS= read -r owner <"$owner_file" 2>/dev/null
+[ "$owner" = "$session" ] || exit 0
+counter_file=$(git_path agro-next-stop) || exit 0
+
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 next="$root/.agro/skills/delegate/scripts/next.sh"
 [ -f "$next" ] || exit 0
@@ -20,7 +44,6 @@ case "$state" in
 esac
 
 head_sha=$(git rev-parse --verify --quiet HEAD 2>/dev/null) || head_sha=""
-counter_file=$(git rev-parse --path-format=absolute --git-path agro-next-stop 2>/dev/null) || exit 0
 
 count=1
 if [ -f "$counter_file" ]; then

@@ -48,6 +48,28 @@ describe("output contract", () => {
     fx.ready();
     expect(fx.run(["--task"]).status).not.toBe(0);
   });
+
+  test("--claim prints the same output and exit code as a plain run", () => {
+    fx.ready();
+    const plain = fx.run();
+    const claim = fx.run(["--claim"]);
+    expectState(claim, "ready", "Run gh pr ready 7.");
+    expect(claim.stdout).toBe(plain.stdout);
+    expect(claim.status).toBe(plain.status);
+  });
+
+  test("--claim with --task in either order prints the same output as --task", () => {
+    fx.ready();
+    fx.writePrd(basePrd({ branchName: "feat/2-other", userStories: [story("US-004", { passes: false })] }), "other");
+    const plain = fx.run(["--task", "other"]);
+    expectState(plain, "story US-004");
+    for (const args of [["--claim", "--task", "other"], ["--task", "other", "--claim"]]) {
+      const claim = fx.run(args);
+      expect(claim.stdout).toBe(plain.stdout);
+      expect(claim.status).toBe(plain.status);
+      expect(claim.stderr).toBe("");
+    }
+  });
 });
 
 describe("task binding", () => {
