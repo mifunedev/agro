@@ -165,5 +165,6 @@
       "commit": "df095d9a"
     }
   ],
-  "pr": 1695
+  "pr": 1695,
+  "blocked": "BLOCKED (1 decision for the operator). US-005 replay failed twice under the approved json-schema method: case R16 routed clarify in replay rounds 5 and 11 (hands in rounds 0,1,4,6,7,8,9,10). R16 prompt says \"Run this command ... with a separate guest kernel\" and names no command; the agent asks which command while describing the hands route. decisions.json is stale since docs commit 183e2395, so CI is red on sandbox-routing.test.ts. Options: A) edit R16 prompt in cases.json to name a concrete command (fixture change outside this task path); B) accept clarify as a valid route for R16 in cases.json; C) add one sentence to the sandbox instructions that an unspecified command for a hand still routes to hands; D) run one more full replay and accept a pass. Advisor recommends A: the case tests routing, not prompt completeness. All other work is done: round 16, US-003 help text, docs round 14, simplification pass (5d1c1322), live e2e on the leaned build. Remaining after the decision: replay, two final /code-review passes, Lessons/PR body/ADR, /ci-status, gh pr ready."
 }
