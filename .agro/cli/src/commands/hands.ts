@@ -26,7 +26,15 @@ import {
   type DesktopWait,
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
-import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
+import {
+  BRAIN_LABEL,
+  BRAIN_NETWORK_PREFIX,
+  createDockerProvider,
+  dockerPreflight,
+  HAND_LABEL,
+  HAND_PREFIX,
+  type DockerDeps,
+} from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
 import {
   brainHarnessRoot,
@@ -121,8 +129,7 @@ function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
 }
 
 function sshOptions(hand: Hand): string[] {
-  const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
-  return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
+  return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`];
 }
 
 function gitEnv(deps: HandsDeps, hand: Hand): NodeJS.ProcessEnv {
@@ -187,6 +194,8 @@ Providers:
   Run \`${bin} config set hands.provider exedev\` to select exe.dev hands.
   \`--provider console|exedev|docker\` selects the provider for one call and
   overrides \`hands.provider\`. Put it before or after the verb.
+  \`--brain <name>\` selects the brain of docker hands on the host. Put it
+  before or after the verb. \`--brain\` applies only to docker hands.
 
 Authority:
   Console hands run with brain authority or operator authority.
@@ -319,16 +328,38 @@ name matches no VM; run them from the brain host.
 
 docker hands:
 <hand> is a hand name. A hand is the container ${HAND_PREFIX}<name> with the
-label ${HAND_LABEL} on the Docker host of the brain. \`list\` shows only labeled
-containers. The verbs need no console token. They exit 2 when
-\`docker version\` fails.
+labels ${HAND_LABEL} and ${BRAIN_LABEL}=<brain id> on the Docker host of the
+brain. The verbs need no console token. They exit 2 when \`docker version\`
+fails.
+
+Brain: inside a brain container, the brain id is AGRO_NODE_ID, and the verbs
+find the brain container by its agro.node.id label. On the host, the verbs
+use the running brain container (label agro.role=brain).
+\`--brain <name>\` selects the brain container whose agro.name label is
+<name>. Without \`--brain\`, the host needs exactly one brain container. With
+no brain or more than one, the verb exits 1 and lists the brain names.
+Inside a brain container, \`--brain\` exits 1.
+
+Brain filter: \`list\` shows only the hands with the label
+${BRAIN_LABEL}=<brain id>. \`fork\`, \`pause\`, \`resume\`, \`destroy\`, \`exec\`, and
+\`fetch\` treat a hand of another brain as absent: they print
+\`no docker hand named <hand>\` and exit 1 without a change. \`destroy\`
+removes a leftover volume or fork image only when it has the label of
+this brain.
+
+Network: each hand joins only the network ${BRAIN_NETWORK_PREFIX}<brain id> of its brain,
+and the hand volume has the label ${BRAIN_LABEL}=<brain id>. Only the
+brain reaches the hand, by its container name. \`create\` and \`fork\` exit 1
+and create no container and no volume when every brain network is internal
+or when the brain is not attached to ${BRAIN_NETWORK_PREFIX}<brain id>.
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
-goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
-the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
-and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. On the host,
+\`create\` reads the public key of the selected brain over \`docker exec\`.
+\`--spec nN\` gives the hand N CPUs and 2N GiB memory. The default is n2.
+Swap is off. \`create\` and \`fork\` exit 1 when the memory caps of all hands
+would pass 75% of the host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
 first. It runs \`docker commit\` and copies the hand volume. The fork takes
 the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
@@ -336,22 +367,12 @@ the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
 confirmation unless --yes is given. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
 to \`create\` for console hands. \`list --json\` prints name, status, spec,
-sshHost, and sshPort.
+and sshHost.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
-brain container. A brain in a container reaches the hand by its container
-name on the agro-hands network. The provider connects the brain container
-to that network. Another brain reaches the hand on a port of 127.0.0.1 and
-needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
-the other mode created. A brain container needs a user-defined network that is
-not internal.
-\`create\` refuses the default bridge and internal networks. The verbs
-refuse a brain container with a custom host name.
-
-For a brain on the host, the remote hand-<name> has no port, and the port
-changes after \`pause\` and \`resume\`. Use \`${bin} hands fetch\` or
-\`${bin} hands exec\` for the remote. A plain \`git fetch hand-<name>\` does
-not know the published port.
+brain container. The verbs refuse a brain container with a custom host name.
+On the host, a hand has no SSH host: \`exec\` and \`fetch\` exit 1 and tell
+the operator to run the verb inside the brain.
 
 Projects:
 A project lives at ~/projects/<owner>/<repo> on the hand and at
@@ -365,10 +386,9 @@ credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
 runs \`git fetch hand-<index>\` in the brain project. SSH connects to
 sandbox@<sshHost> for console hands and to <vm>.exe.xyz in a login shell for
-exe.dev hands. For docker hands, it connects to sandbox@<container name> or
-sandbox@127.0.0.1 on the published port in a login shell. SSH uses the
-default brain key and pins each hand's host key by its uuid, VM name, or
-container id.
+exe.dev hands. For docker hands, it connects to sandbox@<container name> in
+a login shell. SSH uses the default brain key and pins each hand's host key
+by its uuid, VM name, or container id.
 `;
 }
 
@@ -389,8 +409,7 @@ function statusReporter(io: HandsIO, prefix: string): (hand: Hand) => void {
 function printRunning(io: HandsIO, hand: Hand, providerId: HandProviderId): void {
   if (providerId === "docker") {
     io.stdout(
-      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nspec: ${hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n` +
-        (hand.sshPort === undefined ? "" : `ssh port: ${hand.sshPort}\n`),
+      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nspec: ${hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n`,
     );
     return;
   }
@@ -480,19 +499,16 @@ function printDockerList(io: HandsIO, hands: Hand[], json: boolean): number {
       status: hand.status,
       spec: hand.spec,
       sshHost: hand.sshHost,
-      sshPort: hand.sshPort ?? null,
     }));
     io.stdout(`${JSON.stringify(rows)}\n`);
     return 0;
   }
-  const address = (hand: Hand): string =>
-    hand.sshHost === null ? "-" : hand.sshPort === undefined ? hand.sshHost : `${hand.sshHost}:${hand.sshPort}`;
   io.stdout(
     hands.length === 0
       ? "no hands\n"
       : formatTable(
           ["NAME", "STATUS", "SPEC", "SSH HOST"],
-          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", address(hand)]),
+          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", hand.sshHost ?? "-"]),
         ),
   );
   return 0;
@@ -1133,7 +1149,7 @@ function consoleOnlyFlag(
 
 const CONTAINERENV_FILE = "/run/.containerenv";
 
-function dockerDeps(deps: HandsDeps): DockerDeps {
+function dockerDeps(deps: HandsDeps, brainName: string | undefined): DockerDeps {
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
   return {
     run: deps.run,
@@ -1141,6 +1157,7 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
     hostname: deps.hostname,
     home: deps.userHome,
     inContainer: () => deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE),
+    ...(brainName === undefined ? {} : { brainName }),
     version: deps.version,
     publicKey: () => (deps.exists(keyPath) ? deps.readFile(keyPath) : undefined),
     makeTempDir: deps.makeTempDir,
@@ -1150,13 +1167,14 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
 }
 
 type GlobalFlags =
-  | { ok: true; provider: string | undefined; operator: boolean; args: string[] }
+  | { ok: true; provider: string | undefined; brain: string | undefined; operator: boolean; args: string[] }
   | { ok: false; error: string };
 
 function takeGlobalFlags(args: string[]): GlobalFlags {
   const end = args.includes("--") ? args.indexOf("--") : args.length;
   const kept: string[] = [];
   let provider: string | undefined;
+  let brain: string | undefined;
   let operator = false;
   for (let i = 0; i < end; i++) {
     const token = args[i];
@@ -1170,11 +1188,14 @@ function takeGlobalFlags(args: string[]): GlobalFlags {
       if (provider === undefined || i >= end) return { ok: false, error: "--provider requires a value" };
     } else if (token.startsWith("--provider=")) {
       provider = token.slice("--provider=".length);
+    } else if (token === "--brain" || token.startsWith("--brain=")) {
+      brain = token === "--brain" ? (++i < end ? args[i] : undefined) : token.slice("--brain=".length);
+      if (brain === undefined || brain === "") return { ok: false, error: "--brain requires a value" };
     } else {
       kept.push(token);
     }
   }
-  return { ok: true, provider, operator, args: [...kept, ...args.slice(end)] };
+  return { ok: true, provider, brain, operator, args: [...kept, ...args.slice(end)] };
 }
 
 export async function runHands(
@@ -1216,6 +1237,10 @@ export async function runHands(
   let safe: HandsIO;
   let provider: HandProvider;
   let awaitDesktop: AwaitDesktop | undefined;
+  if (flag.brain !== undefined && providerId !== "docker") {
+    io.stderr(`${prefix}: --brain applies only to docker hands\n`);
+    return 1;
+  }
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -1237,7 +1262,7 @@ export async function runHands(
       return 2;
     }
     safe = io;
-    provider = docker ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
+    provider = docker ? createDockerProvider(dockerDeps(deps, flag.brain)) : createExedevProvider(deps);
   } else {
     const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, flag.operator);
     if (!resolved.ok) {

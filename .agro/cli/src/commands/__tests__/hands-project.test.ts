@@ -24,7 +24,7 @@ function git(cwd: string, ...args: string[]): string {
 }
 
 function brainHome(withProject = true): { home: string; project: string } {
-  const home = mkdtempSync(join(tmpdir(), "agro-hands-"));
+  const home = mkdtempSync(join(tmpdir(), "agro-hand-project-"));
   cleanups.push(home);
   const project = join(home, ".agro", "workspaces", "harness", "projects", "acme", "widget");
   if (withProject) {

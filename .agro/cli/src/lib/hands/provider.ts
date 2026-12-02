@@ -72,7 +72,6 @@ export interface Hand {
   spec: string | null;
   sshHost: string | null;
   sshDest: string | null;
-  sshPort?: number;
   hostKeyAlias: string;
   remoteName: string | null;
 }

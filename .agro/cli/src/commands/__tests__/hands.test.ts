@@ -20,7 +20,7 @@ import type { Hand, HandOutcome, HandProvider, HandStatusReport } from "../../li
 const TOKEN = "brn_known_secret_token_4f2a";
 const TOKEN_PATH = "/home/sandbox/.agro/brain-token";
 const URL_PATH = "/home/sandbox/.agro/brain-console-url";
-const USER_HOME = mkdtempSync(join(tmpdir(), "agro-hands-home-"));
+const USER_HOME = mkdtempSync(join(tmpdir(), "agro-hand-home-"));
 afterAll(() => rmSync(USER_HOME, { recursive: true, force: true }));
 
 interface Recorded {
@@ -315,7 +315,7 @@ describe("agro hands authority", () => {
 
 describe("agro hands --provider", () => {
   function exedevHome(): string {
-    const dir = mkdtempSync(join(tmpdir(), "agro-hands-provider-"));
+    const dir = mkdtempSync(join(tmpdir(), "agro-hand-provider-"));
     mkdirSync(join(dir, ".agro"), { recursive: true });
     writeFileSync(join(dir, ".agro", "config.json"), JSON.stringify({ version: 1, hands: { provider: "exedev" } }), "utf8");
     return dir;
@@ -808,7 +808,7 @@ describe("agro hands disposable hands", () => {
   });
 
   it("refuses create --disposable on exedev hands before any provider call", async () => {
-    const home = mkdtempSync(join(tmpdir(), "agro-hands-disposable-"));
+    const home = mkdtempSync(join(tmpdir(), "agro-hand-disposable-"));
     try {
       mkdirSync(join(home, ".agro"), { recursive: true });
       writeFileSync(join(home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider: "exedev" } })}\n`);
@@ -1561,7 +1561,7 @@ describe("agro hands create --desktop", () => {
   });
 
   it("refuses --desktop on exedev hands before any provider call", async () => {
-    const home = mkdtempSync(join(tmpdir(), "agro-hands-desktop-"));
+    const home = mkdtempSync(join(tmpdir(), "agro-hand-desktop-"));
     try {
       const runs: string[][] = [];
       const h = harness([{ status: 200 }], {
@@ -1804,7 +1804,7 @@ describe("agro hands create --desktop", () => {
   });
 
   it("clones over SSH with a fresh known_hosts path and pins the host key by the hand uuid", async () => {
-    const home = mkdtempSync(join(tmpdir(), "agro-hands-desktop-known-hosts-"));
+    const home = mkdtempSync(join(tmpdir(), "agro-hand-desktop-known-hosts-"));
     try {
       const runs: string[][] = [];
       const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP], {
@@ -1843,7 +1843,7 @@ describe("agro hands create --desktop", () => {
   });
 
   it("exits 2 through the config error path for a malformed console.json", async () => {
-    const configHome = mkdtempSync(join(tmpdir(), "agro-hands-desktop-config-"));
+    const configHome = mkdtempSync(join(tmpdir(), "agro-hand-desktop-config-"));
     try {
       mkdirSync(join(configHome, "agro"), { recursive: true });
       writeFileSync(join(configHome, "agro", "console.json"), "{ not json", "utf8");
@@ -1969,7 +1969,7 @@ describe("agro hands create --count", () => {
   });
 
   it.each([[["--count", "2"]], [["--count=2"]]])("refuses %j on exedev hands before any provider call", async (args) => {
-    const home = mkdtempSync(join(tmpdir(), "agro-hands-count-"));
+    const home = mkdtempSync(join(tmpdir(), "agro-hand-count-"));
     try {
       const runs: string[][] = [];
       const h = counted(THREE_RUNNING(), undefined, {
