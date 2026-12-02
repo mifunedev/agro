@@ -86,11 +86,15 @@ describe("agro sandbox upgrade", () => {
   const target = officialImageRef("0.13.0");
   const previous = officialImageRef("0.12.0");
 
-  function seed(name = "box", image: Record<string, unknown> = { mode: "image", ref: previous }): string {
+  function seed(
+    name = "box",
+    image: Record<string, unknown> = { mode: "image", ref: previous },
+    identity: Record<string, unknown> = { nodeId: "0a1b2c3d4e5f" },
+  ): string {
     const root = entryRoot(name);
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, "agro.json"), `${JSON.stringify({
-      version: 1, name, runtime: "docker", image,
+      version: 1, name, ...identity, runtime: "docker", image,
       storage: { homePath: "/srv/persistent-home" }, checkout: "/srv/checkout",
       access: { dockerSocket: true }, composeOverrides: ["other.yml"],
     })}\n`);
@@ -108,6 +112,25 @@ describe("agro sandbox upgrade", () => {
     expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
     expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
     expect(calls).toEqual([]);
+  });
+
+  it("records a missing nodeId before the compose call and renders the stored value", async () => {
+    registry();
+    const root = seed("box", { mode: "image", ref: previous }, {});
+    const seen: { stored: unknown; rendered: string | undefined }[] = [];
+    const run: LifecycleRunner = (_cmd, args) => {
+      const envFile = args[args.indexOf("--extra-env-file") + 1];
+      seen.push({
+        stored: readJson(join(root, "agro.json")).nodeId,
+        rendered: readFileSync(envFile, "utf8").match(/^AGRO_NODE_ID=(.*)$/m)?.[1],
+      });
+      return { status: 0 };
+    };
+    expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.13.0", run }, makeIo().io)).toBe(0);
+    const after = readJson(join(root, "agro.json"));
+    expect(after.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(seen).toEqual([{ stored: after.nodeId, rendered: after.nodeId }]);
+    expect(after.image).toEqual({ mode: "image", ref: target });
   });
 
   it("stages the selected image before config write and preserves home, checkout, dotenv and other fields", async () => {

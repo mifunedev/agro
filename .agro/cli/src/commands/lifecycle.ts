@@ -206,7 +206,8 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
     return 1;
   }
   await maybePromptDockerSocket(root, io, opts.bin);
-  requireLifecycleScript(root, "docker-compose.sh");  ensureSandboxPassword(root);
+  requireLifecycleScript(root, "docker-compose.sh");
+  ensureSandboxPassword(root);
 
   if (imageRef !== undefined) {
     io.stdout(`image mode: ${imageRef} (skipping local build)\n`);
