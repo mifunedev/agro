@@ -965,7 +965,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   container, the command removes that container and its own volume. The
   command never removes a resource with another owner value. If the command
   cannot remove its own container, volume, or image, the error names the
-  cleanup failure and the remedy `agro hands destroy <name>`.
+  cleanup failure and the remedy `agro hands destroy <name>`. Cleanup removes
+  fork images before the volume.
+- If a volume inspect fails with an error other than "not found", `create`,
+  `fork`, and `destroy` exit 1 with that error.
 - When two calls use the same name, the losing call never removes the hand or
   the volume of the winning call. `fork` commits the stopped source to the
   unique image tag `agro-hand-<name>:fork-<owner value>`. Then `fork` claims
@@ -984,7 +987,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   (`--network none`).
 - Readiness: before `create` and `fork` return, the command waits up to 30
   seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
-  removes the new hand and exits 1.
+  removes the new hand and exits 1. The error adds the `docker exec` failure
+  detail after the 30-second message.
 - The image is `ghcr.io/mifunedev/mifunetu:<CLI version>`. A dev or prerelease
   CLI build refuses `create` with `docker hands need a released CLI version`.
 - `create` pulls the image only when the image is missing. The pull uses an
@@ -1003,10 +1007,11 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - Only the default brain SSH public key goes to the hand. No token, secret
   file, or private key goes to the hand. If the brain SSH public key does not
   exist, `create` exits 1.
-- Each container start writes the `authorized_keys` file of the user
-  `sandbox` again, with only the brain public key. A key that a user adds on
-  the hand does not stay after `pause` and `resume`, a Docker daemon restart,
-  or a host reboot.
+- Each container start writes the brain public key to the root-owned file
+  `/etc/ssh/agro_authorized_keys/sandbox`. sshd reads that file and the
+  `.ssh/authorized_keys` file of the user. The start script never writes to
+  the hand volume. A key that a user adds to the user `authorized_keys`
+  file on the hand stays after a restart.
 - `--spec nN` gives the hand N CPUs and 2N GiB memory. N is an integer from 1
   to the host CPU count. The default spec is `n2`. `fork` takes the spec of the
   source hand. `fork --spec` sets another spec.
@@ -1080,7 +1085,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   address on another host, with
   `docker hands need a local Docker endpoint in host mode; <endpoint> is remote`.
   `list`, `pause`, `resume`, and `destroy` also need a local Docker endpoint
-  in host mode.
+  in host mode. If `DOCKER_HOST` is not set and the endpoint of the docker
+  context is not readable, the verbs exit 1 with
+  `could not read the Docker endpoint: <detail>`.
 - In host mode, the remote `hand-<name>` stores
   `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
   after `pause` and `resume`. Use `agro hands fetch` or `agro hands exec` for
@@ -1117,6 +1124,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   less than 10 minutes old, because the volume can belong to a create in
   progress. `destroy` also refuses a leftover volume while a container uses
   the volume, with `volume agro-hand-<name> is in use by a container; retry later`.
+  If only a leftover fork image `agro-hand-<name>:fork-...` remains,
+  `destroy <name>` removes the image.
 - Guards: no verb changes a container without the label `agro.hand=1`. A
   refused verb exits 1 without a change.
 - Operator exception: the operator allows two changes to the brain container:
