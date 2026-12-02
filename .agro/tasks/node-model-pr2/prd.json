@@ -50,8 +50,8 @@
         "Typecheck passes, and the docker-provider and hands-docker unit tests pass."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "AC1 executed: docker-provider.test.ts exact docker run argv has --network agro-net-<id> and --label agro.brain=<id>; volume create carries agro.brain=<id>. AC2 executed: tests show list filters label=agro.brain=<id>; resolve/exec/fetch/pause/resume/fork/destroy on a hand with another or no brain label print no docker hand named <name>, exit 1, no write call; leftover volume/fork image removal requires this brain label. AC3 executed: tests for container (AGRO_NODE_ID, 12-hex, label discovery) and host (--brain by agro.name, single brain default, none/many/unknown exit 1 listing names); advisor read readHostBrain. AC4 executed: host create reads the brain public key with docker exec --user sandbox; host resolve/exec/fetch exit 1 (run inside the brain); round 1 also refuses host create with --project/--clone before any write. AC5 executed: requireUsableBrainNetwork refuses all-internal networks and a brain not on agro-net-<id> during plan; tests show no volume/container/commit. AC6 executed: git grep agro-hands|127.0.0.1::22 in .agro/cli/src exit 1 (no match) after round 1. AC7 executed: help test asserts --brain, filter, refusals; no agro-hands/host mode. AC8 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4147 passed, 8 skipped).",
+      "passes": true,
+      "notes": "AC1 executed: docker-provider.test.ts exact docker run argv has --network agro-net-<id> and --label agro.brain=<id>; volume create carries agro.brain=<id>. AC2 executed: tests show list filters label=agro.brain=<id>; resolve/exec/fetch/pause/resume/fork/destroy on a hand with another or no brain label print no docker hand named <name>, exit 1, no write call; leftover volume/fork image removal requires this brain label. AC3 executed: tests for container (AGRO_NODE_ID, 12-hex, label discovery) and host (--brain by agro.name, single brain default, none/many/unknown exit 1 listing names); advisor read readHostBrain. AC4 executed: host create reads the brain public key with docker exec --user sandbox; host resolve/exec/fetch exit 1 (run inside the brain); round 1 also refuses host create with --project/--clone before any write. AC5 executed: requireUsableBrainNetwork refuses all-internal networks and a brain not on agro-net-<id> during plan; tests show no volume/container/commit. AC6 executed: git grep agro-hands|127.0.0.1::22 in .agro/cli/src exit 1 (no match) after round 1. AC7 executed: help test asserts --brain, filter, refusals; no agro-hands/host mode. AC8 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4147 passed, 8 skipped). Round 2 executed: stale help sentence about a custom-hostname brain refusal removed (no code enforces it; ADR D1 does not require it); hands-docker test asserts it is absent; pnpm typecheck exit 0, pnpm test exit 0 (4211 passed).",
       "dependsOn": [
         "US-001"
       ],
@@ -66,7 +66,7 @@
         ".agro/cli/src/commands/__tests__/hands-exedev.test.ts"
       ],
       "rounds": 2,
-      "commit": "572b574f"
+      "commit": "f00fd9c1"
     },
     {
       "id": "US-003",
@@ -190,8 +190,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` passes on each changed doc."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: git diff --name-only feat/1710-node-identity...HEAD lists neither docs/lifecycle-commands.md nor anything under .agro/skills/sandbox. AC2 executed: evidence/deferred-lifecycle-commands.md gives replacement text keyed to blob 13633ce3 (destroy synopsis, --brain, console tools 811-820, docker --profile 892-894, § Docker hands, destroy guard); ste-check exit 0; goes to the PR body. AC3 executed (option A, supervisor): d76e5f5b reverted (cef9a5fc); exact diff saved in evidence/deferred-hands.diff for the PR body. AC4 executed: the grep with both exclusions exits 1 (no match). AC5 executed: CHANGELOG [Unreleased] Added/Changed/Removed entries link #1699, Removed says recreate hands on agro-hands. AC6 executed: ste-check exit 0 on CHANGELOG.md, docs/quickstart.md, evidence file. pnpm test exit 0 (132 files, 4211 passed) after the revert.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -207,7 +207,8 @@
         "docs/integrations/agent-browser.md",
         "README.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "f1d73d00"
     },
     {
       "id": "US-008",
