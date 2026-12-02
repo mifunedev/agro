@@ -10,15 +10,15 @@
       "title": "One RFC 1123 name rule for brains and hands",
       "description": "As the operator, I want invalid node names rejected before Docker runs so that a name can always serve as a hostname.",
       "acceptanceCriteria": [
-        "`.agro/cli/src/lib/agro-config.ts` exports `SERVICE_NAME`, and `assertSandboxName` in `.agro/cli/src/lib/registry.ts` and the hand name check in `.agro/cli/src/lib/hands/docker-provider.ts` use `SERVICE_NAME`. No other node-name pattern remains in `.agro/cli/src`.",
+        "`.agro/cli/src/lib/agro-config.ts` exports `SERVICE_NAME`, and `assertSandboxName` in `.agro/cli/src/lib/registry.ts` and the hand name check in `.agro/cli/src/lib/hands/docker-provider.ts` use `SERVICE_NAME` when a new node name is chosen. No other node-name pattern remains in `.agro/cli/src`. Listing and resolving an existing registry entry use a path-safety check only, so an entry from an earlier release stays reachable.",
         "The hand check applies `SERVICE_NAME` to the full container name `agro-hand-<name>`, because the container name becomes the hostname in US-002.",
         "`agro sandbox install docker --name <invalid>` and `agro hands create --provider docker --name <invalid>` exit 1 and create no file and no container.",
         "Unit tests cover these boundary cases: 1 character, 63 characters, 64 characters, a leading hyphen, a trailing hyphen, an uppercase letter, an underscore, and a hand name whose container name has 64 characters.",
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "AC1 executed: SERVICE_NAME exported (agro-config.ts:90); assertSandboxName and docker-provider validHandName use it; git grep for HAND_NAME and other node-name regexes in .agro/cli/src non-test code finds none (SANDBOX_NAME_PATTERN is an alias of the same RegExp object, kept for host-config.ts/host-workspace.ts importers that PR3 retires). AC2 executed: validHandName tests SERVICE_NAME on the name and on agro-hand-<name>; hand tests reject a 64-char container name and accept 63. AC3 executed: unit tests via runSandboxInstall and runHands create exit 1 with no docker create/run and no registry file; worker also ran built CLI with temp AGRO_HOME and a docker stub (exit 1, home empty). AC4 executed: vitest registry.test.ts + docker-provider.test.ts boundary cases pass (1/63/64 chars, leading/trailing hyphen, uppercase, underscore). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4100 passed, 8 skipped).",
+      "passes": true,
+      "notes": "AC1 executed: SERVICE_NAME exported (agro-config.ts:90); assertSandboxName and docker-provider validHandName use it; git grep for HAND_NAME and other node-name regexes in .agro/cli/src non-test code finds none (SANDBOX_NAME_PATTERN is an alias of the same RegExp object, kept for host-config.ts/host-workspace.ts importers that PR3 retires). AC2 executed: validHandName tests SERVICE_NAME on the name and on agro-hand-<name>; hand tests reject a 64-char container name and accept 63. AC3 executed: unit tests via runSandboxInstall and runHands create exit 1 with no docker create/run and no registry file; worker also ran built CLI with temp AGRO_HOME and a docker stub (exit 1, home empty). AC4 executed: vitest registry.test.ts + docker-provider.test.ts boundary cases pass (1/63/64 chars, leading/trailing hyphen, uppercase, underscore). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4100 passed, 8 skipped). Review repair 8168df2e: F2 new-node-only rule (ENTRY_NAME path-safety for listing/resolving; my-box- listed and resolvable; new my-box- exits 1; workspace names restored); F5 brain refusal compares container names (hand agro allowed from brain agro). AC1 amended accordingly. Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4141 passed) with and without SANDBOX_NAME.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/agro-config.ts",
@@ -30,7 +30,7 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/__tests__/sandbox.test.ts"
       ],
-      "commit": "58d41258",
+      "commit": "58d41258 8168df2e",
       "rounds": 1
     },
     {
@@ -76,8 +76,8 @@
         "Typecheck passes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "AC1 executed: both compose files carry agro.node=1, agro.node.id=${AGRO_NODE_ID:-}, agro.name=${SANDBOX_NAME:-agro}, agro.role=brain, agro.provider=docker and pass AGRO_NODE_ID into the container (grep; worker ran read-only docker compose config with and without AGRO_NODE_ID). AC2 executed: top-level nodeId validated /^[0-9a-f]{12}$/; registry.ts withNodeIdentity/ensureNodeIdentity; runSandboxInstall writes it for a new entry and keeps an existing one, never copies a checkout seed nodeId; sandboxEntry (lifecycle.ts) and sandbox-upgrade.ts call ensureNodeIdentity before compose (fix 117dfcf9 after advisor finding); renderComposeVars renders AGRO_NODE_ID; AGRO_CONFIG_FIELDS and docs/configuration.md:87 list it; tests in agro-config, registry, sandbox, lifecycle, config-render pass. AC3 executed: start() adds the five hand labels with agro.node.id=<owner nonce>; exact argv test passes. AC4 executed: SHORT_ID and brainHost deleted (grep empty); readBrain lists docker ps --no-trunc --filter label=agro.node.id=<id> --filter label=agro.role=brain; network connect and isBrain use the discovered ID. AC5 executed: missing AGRO_NODE_ID and no labeled container fail with remedy \"recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\"; hands-docker.test.ts asserts exit 1 and stderr. AC6 executed: docker-provider.test.ts covers host brain, labeled container brain, no AGRO_NODE_ID, no labeled container, two labeled containers. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4114 passed). /simplify (1a0e9e68): identity fields left AGRO_CONFIG_FIELDS (criterion amended); agro config set refuses nodeId and storage.homeVolume (config-home-path.test.ts); pnpm test exit 0, 4125 passed.",
+      "passes": true,
+      "notes": "AC1 executed: both compose files carry agro.node=1, agro.node.id=${AGRO_NODE_ID:-}, agro.name=${SANDBOX_NAME:-agro}, agro.role=brain, agro.provider=docker and pass AGRO_NODE_ID into the container (grep; worker ran read-only docker compose config with and without AGRO_NODE_ID). AC2 executed: top-level nodeId validated /^[0-9a-f]{12}$/; registry.ts withNodeIdentity/ensureNodeIdentity; runSandboxInstall writes it for a new entry and keeps an existing one, never copies a checkout seed nodeId; sandboxEntry (lifecycle.ts) and sandbox-upgrade.ts call ensureNodeIdentity before compose (fix 117dfcf9 after advisor finding); renderComposeVars renders AGRO_NODE_ID; AGRO_CONFIG_FIELDS and docs/configuration.md:87 list it; tests in agro-config, registry, sandbox, lifecycle, config-render pass. AC3 executed: start() adds the five hand labels with agro.node.id=<owner nonce>; exact argv test passes. AC4 executed: SHORT_ID and brainHost deleted (grep empty); readBrain lists docker ps --no-trunc --filter label=agro.node.id=<id> --filter label=agro.role=brain; network connect and isBrain use the discovered ID. AC5 executed: missing AGRO_NODE_ID and no labeled container fail with remedy \"recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\"; hands-docker.test.ts asserts exit 1 and stderr. AC6 executed: docker-provider.test.ts covers host brain, labeled container brain, no AGRO_NODE_ID, no labeled container, two labeled containers. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4114 passed). /simplify (1a0e9e68): identity fields left AGRO_CONFIG_FIELDS (criterion amended); agro config set refuses nodeId and storage.homeVolume (config-home-path.test.ts); pnpm test exit 0, 4125 passed. Review repair 6ea89749: F4 upgrade re-materializes compose files after ensureNodeIdentity; F6 materializeOptions(config) keeps the checkout variant (install, sandboxEntry, upgrade). Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4141 passed) with and without SANDBOX_NAME.",
       "dependsOn": [
         "US-002"
       ],
@@ -103,7 +103,7 @@
         ".devcontainer/docker-compose.yml",
         "docs/configuration.md"
       ],
-      "commit": "e0a62d2c 117dfcf9",
+      "commit": "e0a62d2c 117dfcf9 6ea89749",
       "rounds": 2
     },
     {
@@ -121,8 +121,8 @@
         "Typecheck passes."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "AC1 executed: both compose files set volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}; agro compose config printed agrotest-mig_workspace; AGRO_HOME_MOUNT bind override kept (advisor compose config check). AC2 executed: withNewNodeIdentity sets agro-home-<nodeId> only when no entry existed; unit tests; real run wrote agro-home-c50e5750d5a9. AC3 executed: withNodeIdentity/ensureNodeIdentity fill <name>_workspace with no Docker probe; lifecycle.test.ts and upgrade test assert agro.json holds it at the first compose call; real agro ps agrotest-mig recorded agrotest-mig_workspace. AC4 executed: renderComposeVars emits AGRO_HOME_VOLUME; namedVolumeNames feeds the destroy prompt and config set storage.homePath (destroy.test.ts, config-home-path.test.ts); AGRO_CONFIG_FIELDS and docs/configuration.md. AC5 executed: real Docker; origin/development image-only compose created agrotest-mig_workspace (hostname was container ID dac4db164f5c), canary-41346b278cad written; agro ps recorded the legacy name; recreate with the new compose and the recorded values gave a new container ID, hostname agrotest-mig, five agro.* labels, canary identical; new entry created exactly agro-home-c50e5750d5a9; down -v removed all; agrotest-/agro-home- listings empty before and after (advisor rechecked). Limitation: the CLI host-only rule makes agro sandbox install and agro destroy exit 1 inside a sandbox, so recreate and cleanup ran through docker compose; no override was used. AC6 executed with the same limitation: evidence/manual-review.md runs every agro verb allowed in a sandbox from fresh temp AGRO_HOME (invalid names exit 1, agro ps records identity, agro hands list in an old brain exits 1 with the remedy). AC7 executed: CHANGELOG [Unreleased] ### Changed entry references #1710. AC8 executed: pnpm typecheck exit 0; pnpm test exit 0 (4121 passed). /simplify (1a0e9e68): identity fields left AGRO_CONFIG_FIELDS (criterion amended); agro config set refuses nodeId and storage.homeVolume (config-home-path.test.ts); pnpm test exit 0, 4125 passed.",
+      "passes": true,
+      "notes": "AC1 executed: both compose files set volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}; agro compose config printed agrotest-mig_workspace; AGRO_HOME_MOUNT bind override kept (advisor compose config check). AC2 executed: withNewNodeIdentity sets agro-home-<nodeId> only when no entry existed; unit tests; real run wrote agro-home-c50e5750d5a9. AC3 executed: withNodeIdentity/ensureNodeIdentity fill <name>_workspace with no Docker probe; lifecycle.test.ts and upgrade test assert agro.json holds it at the first compose call; real agro ps agrotest-mig recorded agrotest-mig_workspace. AC4 executed: renderComposeVars emits AGRO_HOME_VOLUME; namedVolumeNames feeds the destroy prompt and config set storage.homePath (destroy.test.ts, config-home-path.test.ts); AGRO_CONFIG_FIELDS and docs/configuration.md. AC5 executed: real Docker; origin/development image-only compose created agrotest-mig_workspace (hostname was container ID dac4db164f5c), canary-41346b278cad written; agro ps recorded the legacy name; recreate with the new compose and the recorded values gave a new container ID, hostname agrotest-mig, five agro.* labels, canary identical; new entry created exactly agro-home-c50e5750d5a9; down -v removed all; agrotest-/agro-home- listings empty before and after (advisor rechecked). Limitation: the CLI host-only rule makes agro sandbox install and agro destroy exit 1 inside a sandbox, so recreate and cleanup ran through docker compose; no override was used. AC6 executed with the same limitation: evidence/manual-review.md runs every agro verb allowed in a sandbox from fresh temp AGRO_HOME (invalid names exit 1, agro ps records identity, agro hands list in an old brain exits 1 with the remedy). AC7 executed: CHANGELOG [Unreleased] ### Changed entry references #1710. AC8 executed: pnpm typecheck exit 0; pnpm test exit 0 (4121 passed). /simplify (1a0e9e68): identity fields left AGRO_CONFIG_FIELDS (criterion amended); agro config set refuses nodeId and storage.homeVolume (config-home-path.test.ts); pnpm test exit 0, 4125 passed. Review repair 88d6e5fd: F1 identity read for the final wizard name; F3 legacy volume uses composeProjectName (empty name -> agro_workspace, SANDBOX_NAME override -> old_workspace); F7 agro config set refuses RECORDED_FIELDS with a clear message. Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4141 passed) with and without SANDBOX_NAME.",
       "dependsOn": [
         "US-003"
       ],
@@ -148,7 +148,7 @@
         "CHANGELOG.md",
         "docs/configuration.md"
       ],
-      "commit": "ee266a33",
+      "commit": "ee266a33 88d6e5fd",
       "rounds": 1
     },
     {

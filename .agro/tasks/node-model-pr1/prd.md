@@ -12,7 +12,7 @@ Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by 
 
 **Acceptance Criteria:**
 
-- [ ] `.agro/cli/src/lib/agro-config.ts` exports `SERVICE_NAME`, and `assertSandboxName` in `.agro/cli/src/lib/registry.ts` and the hand name check in `.agro/cli/src/lib/hands/docker-provider.ts` use `SERVICE_NAME`. No other node-name pattern remains in `.agro/cli/src`.
+- [ ] `.agro/cli/src/lib/agro-config.ts` exports `SERVICE_NAME`, and `assertSandboxName` in `.agro/cli/src/lib/registry.ts` and the hand name check in `.agro/cli/src/lib/hands/docker-provider.ts` use `SERVICE_NAME` when a new node name is chosen. No other node-name pattern remains in `.agro/cli/src`. Listing and resolving an existing registry entry use a path-safety check only, so an entry from an earlier release stays reachable.
 - [ ] The hand check applies `SERVICE_NAME` to the full container name `agro-hand-<name>`, because the container name becomes the hostname in US-002.
 - [ ] `agro sandbox install docker --name <invalid>` and `agro hands create --provider docker --name <invalid>` exit 1 and create no file and no container.
 - [ ] Unit tests cover these boundary cases: 1 character, 63 characters, 64 characters, a leading hyphen, a trailing hyphen, an uppercase letter, an underscore, and a hand name whose container name has 64 characters.
