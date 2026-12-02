@@ -75,8 +75,8 @@
         "Typecheck passes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: both compose files carry agro.node=1, agro.node.id=${AGRO_NODE_ID:-}, agro.name=${SANDBOX_NAME:-agro}, agro.role=brain, agro.provider=docker and pass AGRO_NODE_ID into the container (grep; worker ran read-only docker compose config with and without AGRO_NODE_ID). AC2 executed: top-level nodeId validated /^[0-9a-f]{12}$/; registry.ts withNodeIdentity/ensureNodeIdentity; runSandboxInstall writes it for a new entry and keeps an existing one, never copies a checkout seed nodeId; sandboxEntry (lifecycle.ts) and sandbox-upgrade.ts call ensureNodeIdentity before compose (fix 117dfcf9 after advisor finding); renderComposeVars renders AGRO_NODE_ID; AGRO_CONFIG_FIELDS and docs/configuration.md:87 list it; tests in agro-config, registry, sandbox, lifecycle, config-render pass. AC3 executed: start() adds the five hand labels with agro.node.id=<owner nonce>; exact argv test passes. AC4 executed: SHORT_ID and brainHost deleted (grep empty); readBrain lists docker ps --no-trunc --filter label=agro.node.id=<id> --filter label=agro.role=brain; network connect and isBrain use the discovered ID. AC5 executed: missing AGRO_NODE_ID and no labeled container fail with remedy \"recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\"; hands-docker.test.ts asserts exit 1 and stderr. AC6 executed: docker-provider.test.ts covers host brain, labeled container brain, no AGRO_NODE_ID, no labeled container, two labeled containers. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4114 passed).",
       "dependsOn": [
         "US-002"
       ],
@@ -101,7 +101,9 @@
         ".devcontainer/docker-compose.image-only.yml",
         ".devcontainer/docker-compose.yml",
         "docs/configuration.md"
-      ]
+      ],
+      "commit": "e0a62d2c 117dfcf9",
+      "rounds": 1
     },
     {
       "id": "US-004",
