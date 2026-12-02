@@ -96,8 +96,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1-AC3 executed: inspected committed .agro/tasks/antigravity-statusline/evidence/manual-review.md covering all 4 statusline payloads (exit 0), fresh non-existent temp-home seed_antigravity_config + 755/600 modes + JSON + non-clobber + failure path + cleanup (test ! -e /tmp/tmp.RSabK3ctv5 verified), pnpm test:scripts (130 files, 4080 passed, exit 0), and pnpm typecheck (exit 0). AC4 executed: pnpm typecheck exit 0.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -105,7 +105,8 @@
       ],
       "files": [
         ".agro/tasks/antigravity-statusline/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "23e720ae1750eb0cf782c71e6090ccd920a37396"
     }
   ]
 }
