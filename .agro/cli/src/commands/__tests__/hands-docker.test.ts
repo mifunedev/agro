@@ -298,6 +298,7 @@ describe("agro hands with hands.provider docker", () => {
     ["x", "sandbox@agro-hand-x:projects/acme/widget"],
     ["dev", "sandbox@127.0.0.1:projects/other/repo"],
     ["foo", "foo.exe.xyz:projects/acme/widget"],
+    ["w", "sandbox@127.0.0.1:projects/acme/widget"],
   ])("refuses to retarget the unmarked remote hand-%s at %s", async (name, url) => {
     const remote = `hand-${name}`;
     const r = fakeDocker({ remotes: { [remote]: url } });
@@ -311,8 +312,8 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stderr()).toBe(`agro hands create: git remote add ${remote} failed: error: remote ${remote} already exists.\n`);
   });
 
-  it("keeps and marks an unmarked docker hand remote with the same URL without set-url or a notice", async () => {
-    const r = fakeDocker({ remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" } });
+  it("keeps a marked docker hand remote with the same URL without set-url or a notice", async () => {
+    const r = fakeDocker({ remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" }, marks: { "hand-w": "docker" } });
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
     const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));

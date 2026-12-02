@@ -137,7 +137,7 @@ function docker(run: LifecycleRunner, args: string[], env?: NodeJS.ProcessEnv): 
 function notFound(result: RunResult): boolean {
   return (
     result.error === undefined &&
-    /No such (container|object|network|volume)|network \S+ not found/.test(result.stderr ?? "")
+    /No such (container|object|network|volume)|network \S+ not found/i.test(result.stderr ?? "")
   );
 }
 
@@ -238,7 +238,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!deps.inContainer()) return { ok: true, value: null };
     const host = brainHost();
     const unknownBrain = fail(
-      `this brain runs in a container that Docker does not know by its host name ${host}; run the brain container with its default host name`,
+      `this brain runs in a container that Docker does not know by its host name ${host}; run the brain container with its default host name on a user-defined network, not the host network`,
     );
     if (!SHORT_ID.test(host)) return unknownBrain;
     const result = docker(run, ["container", "inspect", "--format", NETWORKS_FORMAT, host]);
@@ -488,11 +488,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: { name, spec, cpus, publicKey, memTotal, owner, mode: mode.value } };
   }
 
-  function pullEnv(config: string): NodeJS.ProcessEnv {
+  function pullEnv(config: string, host: string): NodeJS.ProcessEnv {
     const { DOCKER_CONTEXT: _context, ...callerEnv } = deps.env;
     const env: NodeJS.ProcessEnv = { ...callerEnv, DOCKER_CONFIG: config };
-    const resolved = endpoint();
-    const host = resolved.ok ? resolved.value : "";
     if (host === "") return env;
     env.DOCKER_HOST = host;
     if (!host.startsWith("tcp://") || (deps.env.DOCKER_TLS_VERIFY ?? "") === "") return env;
@@ -503,9 +501,11 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function ensureImage(image: string): HandOutcome<void> {
     if (succeeded(docker(run, ["image", "inspect", "--format", "{{.Id}}", image]))) return OK;
+    const host = endpoint();
+    if (!host.ok) return host;
     const config = deps.makeTempDir();
     try {
-      return voided(call(["pull", image], pullEnv(config)));
+      return voided(call(["pull", image], pullEnv(config, host.value)));
     } finally {
       deps.removeTempDir(config);
     }
@@ -547,7 +547,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     for (const [step, args] of steps) {
       if (step === "volume rm" && failures.length > 0) break;
       const result = docker(run, args);
-      if (succeeded(result) || /No such/.test(result.stderr ?? "")) continue;
+      if (succeeded(result) || /No such/i.test(result.stderr ?? "")) continue;
       failures.push(failure(step, result));
       if (step === "rm") containerLeft = true;
     }
@@ -793,7 +793,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function removeImage(image: string): HandOutcome<void> {
     const removed = docker(run, ["image", "rm", image]);
-    if (succeeded(removed) || /No such image/.test(removed.stderr ?? "")) return OK;
+    if (succeeded(removed) || /No such image/i.test(removed.stderr ?? "")) return OK;
     return fail(failure("image rm", removed));
   }
 

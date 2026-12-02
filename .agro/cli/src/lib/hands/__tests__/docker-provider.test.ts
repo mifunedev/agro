@@ -101,7 +101,7 @@ const mems = (...ids: string[]) => key("container", "inspect", "--format", "{{.H
 const volumeExists = (name: string) => key("volume", "inspect", "--format", "{{.Name}}", `agro-hand-${name}`);
 const internal = (net: string) => key("network", "inspect", "--format", "{{.Internal}}", net);
 const CONTEXT = key("context", "inspect", "--format", "{{.Endpoints.docker.Host}}");
-const noVolume = (name: string): RunResult => ({ status: 1, stdout: "", stderr: `Error: No such volume: ${name}\n` });
+const noVolume = (name: string): RunResult => ({ status: 1, stdout: "", stderr: `Error response from daemon: get ${name}: no such volume\n` });
 const noObject = (what: string): RunResult => ({ status: 1, stdout: "", stderr: `Error: No such object: ${what}\n` });
 const NET_LABEL = key("network", "inspect", "--format", '{{index .Labels "agro.hand.network"}}', "agro-hands");
 const NET_CREATE = key("network", "create", "--label", "agro.hand.network=1", "agro-hands");
@@ -468,7 +468,7 @@ describe("docker provider guards", () => {
       ok: false,
       error:
         verb !== "fork"
-          ? "this brain runs in a container that Docker does not know by its host name agro-hand-alpha; run the brain container with its default host name"
+          ? "this brain runs in a container that Docker does not know by its host name agro-hand-alpha; run the brain container with its default host name on a user-defined network, not the host network"
           : `refusing to ${verb} alpha: it is this brain`,
     });
     expect(mutations(calls)).toEqual([]);
@@ -964,13 +964,28 @@ describe("docker provider owner nonce", () => {
         [hostRun("alpha")]: ok(`${ID}\n`),
         [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
         [key("rm", "-f", ID)]: { status: 1, stderr: "permission denied\n" },
-        [key("volume", "rm", "agro-hand-alpha")]: { status: 1, stderr: "Error: No such volume: agro-hand-alpha\n" },
+        [key("volume", "rm", "agro-hand-alpha")]: noVolume("agro-hand-alpha"),
       }),
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
         "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker rm failed with status 1: permission denied; run agro hands destroy alpha",
+    });
+  });
+
+  it("treats a lowercase no such volume on cleanup volume rm as removed", async () => {
+    const { provider } = setup(
+      createScript("alpha", {
+        [hostRun("alpha")]: ok(`${ID}\n`),
+        [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
+        [key("rm", "-f", ID)]: ok(),
+        [key("volume", "rm", "agro-hand-alpha")]: noVolume("agro-hand-alpha"),
+      }),
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404",
     });
   });
 
@@ -1221,7 +1236,7 @@ describe("docker provider exact-name references and brain guard", () => {
     });
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: `this brain runs in a container that Docker does not know by its host name ${BRAIN_HOST}; run the brain container with its default host name`,
+      error: `this brain runs in a container that Docker does not know by its host name ${BRAIN_HOST}; run the brain container with its default host name on a user-defined network, not the host network`,
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
@@ -1246,7 +1261,7 @@ describe("docker provider exact-name references and brain guard", () => {
     expect(await provider.destroy("alpha")).toEqual({
       ok: false,
       error:
-        "this brain runs in a container that Docker does not know by its host name web; run the brain container with its default host name",
+        "this brain runs in a container that Docker does not know by its host name web; run the brain container with its default host name on a user-defined network, not the host network",
     });
     expect(mutations(calls)).toEqual([]);
     expect(calls.some((c) => c.args[0] === "network")).toBe(false);
@@ -1596,6 +1611,28 @@ describe("docker provider destroy leftovers", () => {
     expect(mutations(calls)).toEqual([`image rm ${FORK_IMAGE}`]);
   });
 
+  it("reports no docker hand for a name with no container, volume, or fork image", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-typo")]: noSuch("agro-hand-typo"),
+      [inspect("typo")]: noSuch("typo"),
+      [volumeLabels("typo")]: noVolume("agro-hand-typo"),
+      [imageTags("typo")]: ok(""),
+    });
+    expect(await provider.destroy("typo")).toEqual({ ok: false, error: "no docker hand named typo" });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("removes a leftover fork image and ignores a lowercase missing-image error", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-copy")]: noSuch("agro-hand-copy"),
+      [volumeLabels("copy")]: noVolume("agro-hand-copy"),
+      [imageTags("copy")]: ok("fork-c0ffee\n"),
+      [key("image", "rm", FORK_IMAGE)]: { status: 1, stderr: `Error response from daemon: no such image: ${FORK_IMAGE}\n` },
+    });
+    expect(await provider.destroy("copy")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`image rm ${FORK_IMAGE}`]);
+  });
+
   it("reports a volume inspect daemon error", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-copy")]: noSuch("agro-hand-copy"),
@@ -1667,7 +1704,7 @@ describe("docker provider pull environment", () => {
     });
   });
 
-  it("drops DOCKER_CONTEXT from the pull env when the endpoint does not resolve", async () => {
+  it("fails the pull with the endpoint error when the endpoint does not resolve", async () => {
     const name = "alpha";
     const { provider, calls } = setup(
       createScript(name, {
@@ -1679,8 +1716,11 @@ describe("docker provider pull environment", () => {
       }),
       { env: { PATH: "/usr/bin", DOCKER_CONTEXT: "colima" }, inContainer: () => true },
     );
-    await provider.create({ name }, silent);
-    expect(pullEnvOf(calls)).toEqual({ PATH: "/usr/bin", DOCKER_CONFIG: TMP });
+    expect(await provider.create({ name }, silent)).toEqual({
+      ok: false,
+      error: "could not read the Docker endpoint: docker context inspect failed with status 1: context not found",
+    });
+    expect(calls.some((c) => c.args[0] === "pull")).toBe(false);
   });
 
   it("points DOCKER_CERT_PATH at the original config dir for a TLS tcp pull", async () => {

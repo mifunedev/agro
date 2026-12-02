@@ -646,10 +646,10 @@ function pointRemote(
   if (added.status === 0 || !retarget) return { action: "add", result: added };
   const current = git(["remote", "get-url", remote]);
   if (current.status !== 0) return { action: "add", result: added };
-  const previous = current.stdout?.trim() ?? "";
-  if (previous === url) return { action: "keep", result: current };
   const mark = git(["config", "--get", remoteMarkKey(remote)]);
   if (mark.status !== 0 || mark.stdout?.trim() !== DOCKER_REMOTE_MARK) return { action: "add", result: added };
+  const previous = current.stdout?.trim() ?? "";
+  if (previous === url) return { action: "keep", result: current };
   return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
 }
 
