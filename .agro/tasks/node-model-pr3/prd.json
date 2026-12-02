@@ -4,7 +4,6 @@
   "branchName": "feat/1710-node-verbs",
   "description": "Node model PR 3 (ADR #1710 D4-D6, Migration step 3): sandbox create, --docker-socket, sandbox rename, unified agro shell, retire agro workspace and host installs (hostOnly), lifecycle docs for PRs 1-3.",
   "review": true,
-  "blocked": "Decision outside the contract (US-002, US-008): D4 entry `cd ~/.agro/workspaces/harness 2>/dev/null || cd ~` cannot open a docker brain's harness folder in PR 3, because brains mount it at /home/sandbox/harness until PR 4. The done criterion 'brain opens ~/.agro/workspaces/harness' then fails. Options: A) entry tries ~/.agro/workspaces/harness, then ~/harness, then ~ (PR 4 removes the middle step; brain opens /home/sandbox/harness in PR 3) [recommended]; B) brain bootstrap symlinks ~/.agro/workspaces/harness -> /home/sandbox/harness (.devcontainer change, test brain must build from this branch); C) keep D4 exact, brain opens ~ until PR 4, done criterion changes. Also note: US-005 (rename) needs PR 1 commit ee266a33 (explicit home volume) in PR 2 before dispatch.",
   "userStories": [
     {
       "id": "US-001",
@@ -41,7 +40,7 @@
       "acceptanceCriteria": [
         "`agro shell [name] [--provider <p>]` resolves the name in this order: a docker container with the labels `agro.node=1` and `agro.name=<name>`, then a registry entry, then the hand provider from `--provider` or `hands.provider`. `--provider` skips the docker and registry steps.",
         "A docker node opens with `docker exec -it --user sandbox <container> sh -c '<entry>'`. A remote hand opens with `ssh -t sandbox@<host> '<entry>'`, through the SSH destination that the provider resolves. An exe.dev hand keeps its documented user.",
-        "`<entry>` is one constant in the source. It changes to the harness folder when the folder exists, else to `~`, and then runs `exec <login shell of the user> -l`.",
+        "`<entry>` is one constant in the source. It changes to `~/.agro/workspaces/harness` when that folder exists, else to `~/harness` when that folder exists, else to `~`. Then it runs `exec <login shell of the user> -l`. The PR body states that PR 4 deletes the `~/harness` step.",
         "When no node matches, the command exits 1 and lists the node names that it found. When the docker node is paused, the message names `agro hands resume <name>`. When the docker node is stopped, the message names `agro restart <name>`.",
         "With no name and exactly one registry entry, the command opens that entry, as it does today.",
         "Unit tests pin the argv for a brain, a docker hand, and a remote hand, and the three refusal messages. `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
@@ -216,7 +215,7 @@
         "`agro sandbox rename agrotest-a agrotest-b` succeeds. The node id, the home volume, and the network are the same before and after.",
         "A forced rename failure rolls back. Afterwards `agrotest-b` runs with its old node id and volume.",
         "`agro destroy agrotest-b` refuses while a hand is attached, and `--with-hands` removes the hand, the brain, the volume, and the network.",
-        "`agro shell agrotest-b` opens the harness folder as uid 1000. `agro shell <hand>` opens `~` as uid 1000.",
+        "`agro shell agrotest-b` opens `/home/sandbox/harness` (the brain harness folder until PR 4) as uid 1000. `agro shell <hand>` opens `~` as uid 1000.",
         "The transcript is in `.agro/tasks/node-model-pr3/evidence/manual-review.md`."
       ],
       "priority": 8,

@@ -1,6 +1,6 @@
 # PRD: Node model PR 3 — verbs, unified shell, and host-surface retirement
 
-Status: BLOCKED
+Status: DRAFT
 
 ## User Stories
 
@@ -27,7 +27,7 @@ Status: BLOCKED
 
 - [ ] `agro shell [name] [--provider <p>]` resolves the name in this order: a docker container with the labels `agro.node=1` and `agro.name=<name>`, then a registry entry, then the hand provider from `--provider` or `hands.provider`. `--provider` skips the docker and registry steps.
 - [ ] A docker node opens with `docker exec -it --user sandbox <container> sh -c '<entry>'`. A remote hand opens with `ssh -t sandbox@<host> '<entry>'`, through the SSH destination that the provider resolves. An exe.dev hand keeps its documented user.
-- [ ] `<entry>` is one constant in the source. It changes to the harness folder when the folder exists, else to `~`, and then runs `exec <login shell of the user> -l`.
+- [ ] `<entry>` is one constant in the source. It changes to `~/.agro/workspaces/harness` when that folder exists, else to `~/harness` when that folder exists, else to `~`. Then it runs `exec <login shell of the user> -l`. The PR body states that PR 4 deletes the `~/harness` step.
 - [ ] When no node matches, the command exits 1 and lists the node names that it found. When the docker node is paused, the message names `agro hands resume <name>`. When the docker node is stopped, the message names `agro restart <name>`.
 - [ ] With no name and exactly one registry entry, the command opens that entry, as it does today.
 - [ ] Unit tests pin the argv for a brain, a docker hand, and a remote hand, and the three refusal messages. `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass.
@@ -108,7 +108,7 @@ Status: BLOCKED
 - [ ] `agro sandbox rename agrotest-a agrotest-b` succeeds. The node id, the home volume, and the network are the same before and after.
 - [ ] A forced rename failure rolls back. Afterwards `agrotest-b` runs with its old node id and volume.
 - [ ] `agro destroy agrotest-b` refuses while a hand is attached, and `--with-hands` removes the hand, the brain, the volume, and the network.
-- [ ] `agro shell agrotest-b` opens the harness folder as uid 1000. `agro shell <hand>` opens `~` as uid 1000.
+- [ ] `agro shell agrotest-b` opens `/home/sandbox/harness` (the brain harness folder until PR 4) as uid 1000. `agro shell <hand>` opens `~` as uid 1000.
 - [ ] The transcript is in `.agro/tasks/node-model-pr3/evidence/manual-review.md`.
 
 ## Summary
@@ -188,11 +188,7 @@ Group C, egress for hands, the merge of `sandbox create` into `hands create`, ag
 
 ## Open Questions
 
-1. BLOCKING (US-002, US-008). D4 fixes the entry `cd ~/.agro/workspaces/harness 2>/dev/null || cd ~`. In PRs 1 to 3 a docker brain mounts its harness folder at `/home/sandbox/harness`, and PR 4 moves it. With the D4 entry, `agro shell <brain>` opens `~` in PR 3, and the done criterion "brain opens `~/.agro/workspaces/harness`" fails. Options:
-   - A. The entry tries `~/.agro/workspaces/harness`, then `~/harness` (= `/home/sandbox/harness`), then `~`. PR 4 removes the middle step. The brain opens `/home/sandbox/harness` in PR 3.
-   - B. The brain bootstrap creates the symlink `~/.agro/workspaces/harness -> /home/sandbox/harness`. The D4 entry stays exact. PR 4 removes the symlink. This changes `.devcontainer/`, and the test brain needs a build from this branch.
-   - C. Keep the D4 entry exact. The brain opens `~` until PR 4. The PR 3 done criterion changes.
-   Recommendation: A.
+1. Resolved by supervisor direction (option A). The entry changes to `~/.agro/workspaces/harness` when it exists, else to `~/harness` (= `/home/sandbox/harness`) when it exists, else to `~`. PR 4 deletes the `~/harness` step. The PR 3 done criterion is "a brain opens its harness folder (`/home/sandbox/harness` until PR 4)".
 2. US-005 needs PR 1 commit `ee266a33` (explicit home volume) in the base. When PR 2 does not have that commit at US-005 dispatch, the advisor sets US-005 to blocked.
 
 ## Acceptance Criteria
