@@ -107,8 +107,8 @@
         "Typecheck passes."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: docker-provider/hands-docker tests: default and sandbox create run no install exec and label agro.hand.profile=sandbox; agro create labels agro and runs installAgro(V) after the sshd probe; fork copies the source profile label, no install; list --json prints profile (null when unlabeled). AC2 executed: docker accepts --profile; help Profiles section (sandbox bare, agro adds agro@V for every provider) asserted by help tests. AC3 executed: consoleTools() (agro iff --profile agro; docker for --docker or --desktop; desktop for --desktop); create always sends profile sandbox and explicit tools; table test over brain/operator authority, default/sandbox/agro/agro --docker, with and without --desktop. DESKTOP_ROLE_TOOLS deleted in favor of consoleTools (same mapping, one function). Round 1: --profile agro --disposable exits 1 in parsing with no API call (test). AC4 reasoned: commits touch only agro CLI files in this repo. AC5 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4197 passed, 8 skipped).",
       "dependsOn": [
         "US-003"
       ],
@@ -120,7 +120,9 @@
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "90860bbc",
+      "rounds": 1
     },
     {
       "id": "US-005",
