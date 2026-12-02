@@ -12,7 +12,7 @@
       "acceptanceCriteria": [
         "Write the red tests first in `.agro/scripts/__tests__/hooks.test.ts`. Before the hook change, `pnpm exec vitest run .agro/scripts/__tests__/hooks.test.ts` fails on the new non-owner and claim cases. The worker reports the red run with its failing case names.",
         "The test fixture sends `session_id` in each Stop event. A `claim(session, command)` helper sends a `PostToolUse` event with `tool_name: \"Bash\"`, `session_id`, `cwd`, and `tool_input.command`.",
-        "A `PostToolUse` event whose whole `tool_input.command` is one invocation of `.agro/skills/delegate/scripts/next.sh --claim` (optional `bash ` and an unquoted path prefix) writes the event `session_id` to `$(git rev-parse --git-path agro-next-owner)`. When the owner changes, the hook deletes the counter file `$(git rev-parse --git-path agro-next-stop)`. A claim by the current owner changes nothing. When `tool_input.command` is an array, the hook reads its last element. The hook prints nothing and exits 0.",
+        "A `PostToolUse` event whose whole `tool_input.command` is one invocation of `.agro/skills/delegate/scripts/next.sh --claim` (optional `bash ` and an unquoted path prefix) writes the event `session_id` to `$(git rev-parse --git-path agro-next-owner)`. When the owner changes, the hook deletes the counter file `$(git rev-parse --git-path agro-next-stop)`. A claim by the current owner changes nothing. The hook reads `tool_input.command` as a string only (operator decision: no speculative Codex payload handling). The hook prints nothing and exits 0.",
         "When the owner session stops at `done`, the hook deletes the owner file and the counter. At `none` and `blocked <reason>`, the owner file stays.",
         "A `PostToolUse` event with any other command, or with an empty `session_id`, changes neither file. The hook prints nothing and exits 0.",
         "A Stop event from a session that is not the recorded owner prints nothing, exits 0, leaves the counter file byte-identical, and calls no escalation, at each blocking state and after 5 stops at one state with no `HEAD` change.",
@@ -73,5 +73,6 @@
       "rounds": 3
     }
   ],
-  "pr": 1701
+  "pr": 1701,
+  "reviewed": "965d6f086f25"
 }
