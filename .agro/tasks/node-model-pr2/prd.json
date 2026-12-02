@@ -50,8 +50,8 @@
         "Typecheck passes, and the docker-provider and hands-docker unit tests pass."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: docker-provider.test.ts exact docker run argv has --network agro-net-<id> and --label agro.brain=<id>; volume create carries agro.brain=<id>. AC2 executed: tests show list filters label=agro.brain=<id>; resolve/exec/fetch/pause/resume/fork/destroy on a hand with another or no brain label print no docker hand named <name>, exit 1, no write call; leftover volume/fork image removal requires this brain label. AC3 executed: tests for container (AGRO_NODE_ID, 12-hex, label discovery) and host (--brain by agro.name, single brain default, none/many/unknown exit 1 listing names); advisor read readHostBrain. AC4 executed: host create reads the brain public key with docker exec --user sandbox; host resolve/exec/fetch exit 1 (run inside the brain); round 1 also refuses host create with --project/--clone before any write. AC5 executed: requireUsableBrainNetwork refuses all-internal networks and a brain not on agro-net-<id> during plan; tests show no volume/container/commit. AC6 executed: git grep agro-hands|127.0.0.1::22 in .agro/cli/src exit 1 (no match) after round 1. AC7 executed: help test asserts --brain, filter, refusals; no agro-hands/host mode. AC8 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4147 passed, 8 skipped).",
       "dependsOn": [
         "US-001"
       ],
@@ -65,7 +65,8 @@
         ".agro/cli/src/commands/__tests__/hands-project.test.ts",
         ".agro/cli/src/commands/__tests__/hands-exedev.test.ts"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "0ec4e892"
     },
     {
       "id": "US-003",
