@@ -524,8 +524,13 @@ describe("agro sandbox create — verb, alias, and name", () => {
     ).toBe(0);
     expect(err.join("")).toBe(ALIAS_NOTICE);
     const installed = readJson(agroConfigPath(join(installRegistry, "box")));
-    expect(installed.storage).toEqual({ homeVolume: `agro-home-${installed.nodeId}` });
-    expect({ ...installed, nodeId: undefined, storage: undefined }).toEqual({ ...created, nodeId: undefined, storage: undefined });
+    const withoutNodeIdentity = (config: Record<string, unknown>) => ({
+      ...config,
+      nodeId: undefined,
+      storage: { ...(config.storage as Record<string, unknown>), homeVolume: undefined },
+    });
+    expect((installed.storage as Record<string, unknown>).homeVolume).toBe(`agro-home-${String(installed.nodeId)}`);
+    expect(withoutNodeIdentity(installed)).toEqual(withoutNodeIdentity(created));
   });
 
   it("parses install docker with the create flags", () => {
