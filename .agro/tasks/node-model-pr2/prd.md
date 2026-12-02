@@ -106,7 +106,7 @@ Status: DRAFT
 - [ ] Brain B `hands list` does not show A's hands. Brain B `exec`, `pause`, and `destroy` on an A hand exit 1 and change nothing.
 - [ ] From brain B, a TCP connection to port 22 of an A hand, by name and by IP address, fails.
 - [ ] After brain A is removed and created again with the same node id, `hands list` shows its hands and `exec` on a hand succeeds.
-- [ ] The destroy guard refuses for brain A while hands are attached, and `--with-hands` removes the hands, the brain, and the network.
+- [ ] The hand query of the destroy guard (`docker ps -a --filter label=agro.hand=1 --filter label=agro.brain=<id>`) lists exactly the hands of brain A and none of brain B. `agro destroy` is host-only and refuses inside a sandbox, so the unit tests of US-006 prove its flow.
 - [ ] The transcript is in `.agro/tasks/node-model-pr2/evidence/manual-review.md`. Before and after, `docker ps -a`, `docker volume ls`, and `docker network ls` filtered on `agrotest-` show nothing that the test left.
 
 ## Summary
