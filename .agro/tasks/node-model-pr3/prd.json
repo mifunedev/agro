@@ -52,8 +52,8 @@
         "Unit tests pin the argv for a brain, a docker hand, and a remote hand, and the three refusal messages. `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 1ef542a1 (round 0). Advisor verification in the task worktree: pnpm typecheck exit 0; pnpm test exit 0, 133 files, 4231 passed, 8 skipped. (1) executed: shell.test.ts covers docker agro.name then agro.hand.name, then registry, then provider; --provider test asserts no docker call. (2) executed: argv tests for brain and docker hand `docker exec -it --user sandbox <c> sh -c SHELL_ENTRY`; remote `ssh -t <opts> -- <sshDest> SHELL_ENTRY` (console sandbox@host, exe.dev own ssh_dest). Advisor accepted the added `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=` options so host keys match `agro hands exec`. (3) executed: test pins SHELL_ENTRY; advisor ran `sh -n -c <entry>` exit 0 and the cd part in this brain prints `/home/sandbox/harness /bin/zsh`. (4) executed: tests pin not-found list, paused -> `agro hands resume <n>`, stopped -> `agro restart <n>`. (5) executed: \"opens the only registered sandbox when no name is given\" passes. (6) executed: as above. Behavior notes: in-sandbox local zsh path removed (shell always goes through docker or ssh); hands.ts loaded with dynamic import to avoid a load cycle.",
       "dependsOn": [
         "US-001"
       ],
@@ -62,9 +62,11 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/lib/hands",
         ".agro/cli/src/__tests__/lifecycle.test.ts",
-        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/cli/src/__tests__/shell.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "1ef542a1"
     },
     {
       "id": "US-003",
