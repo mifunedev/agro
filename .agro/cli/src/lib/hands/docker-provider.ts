@@ -688,6 +688,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   async function create(request: HandRequest): Promise<HandOutcome<Hand>> {
+    if (request.placesProject === true && !deps.inContainer()) return fail(INSIDE_BRAIN_ONLY);
     let image: string;
     try {
       image = microvmImageRef(deps.version);

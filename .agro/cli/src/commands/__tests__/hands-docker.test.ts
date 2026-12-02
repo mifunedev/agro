@@ -534,6 +534,19 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls.some((c) => c.cmd === "ssh" || c.cmd === "git")).toBe(false);
   });
 
+  it.each([
+    ["--project", "acme/widget"],
+    ["--clone", "acme/widget"],
+  ])("refuses a host create with %s before it creates anything", async (...flag) => {
+    const r = fakeDocker();
+    const h = harness(r.run, {}, []);
+    expect(await runHands(["create", "--name", "dev", ...flag], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro hands create: ${INSIDE_ONLY}\n`);
+    expect(writes(r.calls)).toEqual([]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "volume" || args[0] === "run")).toBe(false);
+    expect(r.calls.some((c) => c.cmd === "ssh" || (c.cmd === "git" && (c.args.includes("remote") || c.args.includes("push"))))).toBe(false);
+  });
+
   it("creates a hand on the host with the public key of the only brain and prints no SSH host", async () => {
     const r = fakeDocker();
     const h = harness(r.run, {}, []);
@@ -678,7 +691,7 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("every brain network is internal");
     expect(help).toContain("not attached to agro-net-<brain id>");
     expect(help).toContain("On the host,\n`create` reads the public key of the selected brain over `docker exec`.");
-    expect(help).toContain("`exec` and `fetch` exit 1 and tell\nthe operator to run the verb inside the brain.");
+    expect(help).toContain("`exec`, `fetch`, and `create` with\n`--project` or `--clone` exit 1 and tell the operator to run the verb\ninside the brain.");
     expect(help).toContain("`fork` needs a stopped source; run `agro hands pause`\nfirst.");
     expect(help).toContain("/etc/ssh/agro_authorized_keys/sandbox");
     expect(help).toContain("refuse a brain container with a custom host name.");

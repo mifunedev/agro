@@ -91,6 +91,7 @@ export interface HandRequest {
   t3?: boolean;
   codeServer?: boolean;
   sshKeyIds?: string[];
+  placesProject?: boolean;
 }
 
 export interface ForkOutcome {

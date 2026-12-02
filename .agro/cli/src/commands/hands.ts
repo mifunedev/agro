@@ -371,8 +371,9 @@ and sshHost.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. The verbs refuse a brain container with a custom host name.
-On the host, a hand has no SSH host: \`exec\` and \`fetch\` exit 1 and tell
-the operator to run the verb inside the brain.
+On the host, a hand has no SSH host: \`exec\`, \`fetch\`, and \`create\` with
+\`--project\` or \`--clone\` exit 1 and tell the operator to run the verb
+inside the brain. \`create\` then creates no container and no volume.
 
 Projects:
 A project lives at ~/projects/<owner>/<repo> on the hand and at
@@ -766,6 +767,7 @@ async function runCreate(
     codeServer: apps.has("--code-server"),
     desktop,
     sshKeyIds,
+    placesProject: (project ?? clone) !== undefined,
   };
   if (count > 1) {
     const desktopWait = desktop ? awaitDesktop : undefined;
