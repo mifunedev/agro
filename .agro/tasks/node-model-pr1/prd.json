@@ -165,7 +165,7 @@
       ],
       "priority": 5,
       "passes": false,
-      "notes": "",
+      "notes": "BLOCKED (round 1): worker edits to docs/lifecycle-commands.md, docs/installation.md, docs/quickstart.md are uncommitted in the worktree. Criteria 1-7 met on those edits (6 and 7 executed; 1-5 reasoned); criterion 8 fails: pnpm test 4120 passed, 1 failed (sandbox-routing observed replay, stale source: instructionSha256). See top-level blocked.",
       "dependsOn": [
         "US-004"
       ],
@@ -178,5 +178,6 @@
         "README.md"
       ]
     }
-  ]
+  ],
+  "blocked": "US-005 criterion 8: editing docs/lifecycle-commands.md makes .agro/scripts/__tests__/sandbox-routing.test.ts fail with \"stale source: instructionSha256\"; the recorded routing replay (fixtures/sandbox-routing/decisions.json) hashes that page. Decision needed: (A, recommended) re-record the replay with .agro/tasks/docker-hand-provider/evidence/replay/replay.mts = 17 headless claude -p runs on claude-opus-5-5 (live spend), then commit the new decisions.json; or (B) keep docs/lifecycle-commands.md unchanged, commit only installation.md and quickstart.md, and drop US-005 criteria 1-3 (the page then keeps the false 1-40 hand rule and the container-ID hostname rule). Precedent: cli-credit-required Lessons 4 chose a revert."
 }
