@@ -74,15 +74,16 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1-AC2 executed: inspected diff adding ## Status line to docs/harnesses/antigravity-cli.md and ran bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/antigravity-cli.md (exit 0). AC3 executed: inspected CHANGELOG.md entry under ## [Unreleased] -> ### Added (218 chars, links #1708). AC4 executed: pnpm typecheck exit 0.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         "docs/harnesses/antigravity-cli.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "e59911a4ced93d35bbb3e397147eeb99dffe7483"
     },
     {
       "id": "US-004",
