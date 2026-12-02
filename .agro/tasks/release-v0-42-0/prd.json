@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1706-release-v0-42-0",
+  "description": "Release v0.42.0: set the version to 0.42.0 in the three version sites and move the [Unreleased] changelog entries to a dated 0.42.0 section.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Set the version to 0.42.0",
+      "description": "As the operator, I want `development` to name version 0.42.0 so that a release push publishes the merged work.",
+      "acceptanceCriteria": [
+        "`package.json`, `.agro/cli/package.json`, and both `version` fields of `.agro/cli/package-lock.json` are `0.42.0`.",
+        "`CHANGELOG.md` has an empty `## [Unreleased]` heading, then `## [0.42.0] - 2026-12-01` with the entries that were under `## [Unreleased]`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/version-parity-contract.test.ts` exits 0.",
+        "`git diff origin/development --stat` lists only the four version files and the task folder."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        "package.json",
+        ".agro/cli/package.json",
+        ".agro/cli/package-lock.json",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    }
+  ]
+}
