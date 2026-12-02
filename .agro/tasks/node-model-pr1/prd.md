@@ -42,7 +42,6 @@ Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by 
 - [ ] `readBrainNetworks` and `isBrain` in `docker-provider.ts` find the brain by the label `agro.node.id=$AGRO_NODE_ID`. `SHORT_ID` and the container-ID prefix check are deleted.
 - [ ] In a container without `AGRO_NODE_ID`, or when no container has the label, the docker provider exits 1 with a message that names the remedy: recreate the brain with the current `agro`.
 - [ ] Unit tests cover a brain on the host (no container), a brain in a container that Docker finds by label, and a brain in a container without `AGRO_NODE_ID`.
-- [ ] `docs/lifecycle-commands.md` describes label discovery and no longer states the container-ID host name rule.
 - [ ] Typecheck passes.
 
 ### US-004: Explicit agro-home-<id> volume with a legacy record
@@ -54,11 +53,26 @@ Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by 
 - [ ] Both compose files name the home volume through `volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}`. `storage.homePath` (`AGRO_HOME_MOUNT`) still overrides the volume.
 - [ ] `agro sandbox install docker` records `storage.homeVolume: "agro-home-<nodeId>"` for a new entry.
 - [ ] For an existing entry without `storage.homeVolume`, the first lifecycle verb that resolves the entry records `<name>_workspace` before compose runs. A unit test proves the record happens before the first compose call.
-- [ ] `renderComposeVars` renders `AGRO_HOME_VOLUME`. `agro config set storage.homePath` and `agro destroy` use the recorded volume name. `AGRO_CONFIG_FIELDS`, `docs/configuration.md`, and `docs/installation.md` describe the field.
+- [ ] `renderComposeVars` renders `AGRO_HOME_VOLUME`. `agro config set storage.homePath` and `agro destroy` use the recorded volume name. `AGRO_CONFIG_FIELDS` and `docs/configuration.md` describe the field.
 - [ ] A migration test against the real Docker socket uses names that start with `agrotest-`. It creates a home volume with the compose file from `origin/development` and writes a canary file. It records the legacy name, recreates the container with the new compose file, and reads the same canary. A second run proves that a new entry gets a volume named `agro-home-<id>`. The test removes every resource that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/migration.md`.
 - [ ] `.agro/tasks/node-model-pr1/evidence/manual-review.md` holds the command transcript of US-001 to US-004 through the `agro` entry point, from fresh temp state.
 - [ ] `CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for node identity that references #1710.
 - [ ] Typecheck passes.
+
+### US-005: Agro docs pages match the node identity surface
+
+**Description:** As the operator, I want the agro `docs/` pages to describe node identity so that mifune.dev/docs/agro, which syncs from `docs/`, matches PR 1.
+
+**Acceptance Criteria:**
+
+- [ ] `docs/lifecycle-commands.md` states the node name rule for `agro sandbox install docker --name` and `agro hands create --name`: an RFC 1123 label of 1 to 63 lowercase letters, digits, or hyphens, with no hyphen at the start or the end, applied to the full container name `agro-hand-<name>` for a hand.
+- [ ] `docs/lifecycle-commands.md` states that the hostname of a brain and of a docker hand equals its container name.
+- [ ] `docs/lifecycle-commands.md` states that the brain finds its own container by the label `agro.node.id`, lists the node labels, and no longer states the container-ID host name rule.
+- [ ] `docs/lifecycle-commands.md`, `docs/installation.md`, and `docs/quickstart.md` state that a new sandbox gets the home volume `agro-home-<id>`. Each page that names `<name>_workspace` gives the migration note: an existing sandbox records `<name>_workspace` before its first recreate and keeps its home.
+- [ ] `docs/installation.md` and `docs/quickstart.md` state the name rule at the step that asks for the sandbox name.
+- [ ] `git grep -n -e "_workspace" -e "default host name" -e "12-character prefix" -- docs/lifecycle-commands.md docs/installation.md docs/quickstart.md docs/runtimes README.md` prints only lines that describe the legacy record. `docs/runtimes/` and `README.md` are checked, and each is changed only where it states a fact that PR 1 changes.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed page compared with `origin/development`.
+- [ ] `pnpm test` passes, including the docs tests.
 
 ## Summary
 
