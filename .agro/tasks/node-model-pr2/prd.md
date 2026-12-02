@@ -76,8 +76,8 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] `agro destroy <name>` lists the hands with the label `agro.brain=<nodeId>`, prints their names, and exits 1 before any prompt and before compose runs.
-- [ ] `agro destroy <name> --with-hands` removes each attached hand with its volume and fork images, then runs `down -v`, then removes `agro-net-<nodeId>`.
-- [ ] Without attached hands, `destroy` also removes `agro-net-<nodeId>` after `down -v`. A missing network is not an error.
+- [ ] `agro destroy <name> --with-hands` removes each attached hand with its volume and fork images, then runs `down -v`. Compose `down -v` removes the brain, its volumes, and `agro-net-<nodeId>`.
+- [ ] When the registry entry has no `nodeId`, `destroy` skips the hand check and runs as before.
 - [ ] `agro destroy --help` and the confirmation text name the network and `--with-hands`.
 - [ ] Unit tests cover the refusal, `--with-hands`, and the network removal.
 - [ ] Typecheck passes.
