@@ -1,0 +1,113 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1708-antigravity-statusline",
+  "pr": 1709,
+  "description": "Add a canonical Antigravity CLI status line script in .agro/install/antigravity-statusline.sh, seed ~/.gemini/antigravity-cli/statusline.sh and the statusLine block in ~/.gemini/antigravity-cli/settings.json through .devcontainer/Dockerfile and .devcontainer/entrypoint.sh without overwriting existing user files, and document the defaults and overrides.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add canonical Antigravity CLI status line script and tests",
+      "description": "As an operator, I want `.agro/install/antigravity-statusline.sh` so that `agy` shows the same context, quota, and git summary as Claude Code.",
+      "acceptanceCriteria": [
+        "`.agro/install/antigravity-statusline.sh` exists with executable mode `0755` and passes `bash -n .agro/install/antigravity-statusline.sh`.",
+        "The script reads Antigravity CLI JSON from `stdin` and prints `[<model>[ · <effort>]] <pct>% context[ | <usage>][ | <branch>]` to `stdout`.",
+        "When `.model.effort` is non-empty and `.model.display_name` ends with `(<effort>)`, the script strips the duplicate suffix before appending ` · <effort>`.",
+        "When `.model` is `null` or empty, the script prints `Antigravity` as the model name and `0% context`.",
+        "The script rounds `.context_window.used_percentage` to an integer and defaults to `0` when absent or `null`.",
+        "The script filters `.quota` to non-disabled objects with a numeric `remaining_fraction`, prefers buckets matching the active model family (`gemini`, `claude`, `gpt|openai`), and falls back to all non-disabled buckets when no bucket matches.",
+        "The script converts each `remaining_fraction` to a used percentage clamped to `0..100`, labels `5h` and `7d` windows, preserves sub-tier prefixes, and formats weekly reset timestamps in local time (`↻ %a %b %-d %H:%M`) from `reset_time` or `reset_in_seconds`.",
+        "The script resolves the git branch or short detached `HEAD` SHA inside `.workspace.current_dir` or `.cwd`, and omits the branch segment outside a git work tree.",
+        "The script exits `0` and prints a fallback line when `stdin` is empty or contains invalid JSON.",
+        "`.agro/scripts/__tests__/antigravity-statusline.test.ts` fails before the script exists and passes every case above through `pnpm test:scripts`.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "AC1-AC10 executed: ls -la shows 0755, bash -n .agro/install/antigravity-statusline.sh exit 0, pnpm vitest run .agro/scripts/__tests__/antigravity-statusline.test.ts exit 0 (10/10 passed; worker observed 10/10 RED before script creation). AC11 executed: pnpm typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/install/antigravity-statusline.sh",
+        ".agro/scripts/__tests__/antigravity-statusline.test.ts"
+      ],
+      "commit": "16447b614a81d98b7d184e6a200385738dc5cf92"
+    },
+    {
+      "id": "US-002",
+      "title": "Seed Antigravity status line and settings in image and entrypoint",
+      "description": "As an operator, I want sandboxes to seed the Antigravity status line and settings so that `agy` displays it without clobbering user edits.",
+      "acceptanceCriteria": [
+        "`.devcontainer/Dockerfile` installs `/home/sandbox/install/antigravity-statusline.sh` to `/home/sandbox/.gemini/antigravity-cli/statusline.sh` with mode `0755` owned by `sandbox:sandbox`.",
+        "`.devcontainer/Dockerfile` writes `/home/sandbox/.gemini/antigravity-cli/settings.json` with mode `0600` owned by `sandbox:sandbox`, containing `\"defaultPermissionMode\": \"bypassPermissions\"` and `\"statusLine\": {\"type\": \"command\", \"command\": \"~/.gemini/antigravity-cli/statusline.sh\", \"padding\": 0}`.",
+        "`.devcontainer/entrypoint.sh` defines a fenced `seed_antigravity_config` helper (`# >>> seed_antigravity_config >>>` to `# <<< seed_antigravity_config <<<`) and calls it from `repair_home_mount_ownership`.",
+        "When `<dest>/.gemini/antigravity-cli/statusline.sh` does not exist, `seed_antigravity_config` copies the seed script from `${AGRO_HOME_SEED_SRC:-/opt/home-seed}/.gemini/antigravity-cli/statusline.sh` (or `${AGRO_IMAGE_SEED_SRC:-/opt/agro-seed}/.agro/install/antigravity-statusline.sh`) with mode `0755`.",
+        "When `<dest>/.gemini/antigravity-cli/settings.json` does not exist, `seed_antigravity_config` writes the default JSON with `defaultPermissionMode` and `statusLine` at mode `0600`.",
+        "When `<dest>/.gemini/antigravity-cli/statusline.sh` or `<dest>/.gemini/antigravity-cli/settings.json` already exists, `seed_antigravity_config` leaves the existing file unchanged.",
+        "`.agro/scripts/__tests__/entrypoint-seed.test.ts` tests fresh seeding, file modes (`0755` and `0600`), valid JSON keys, and non-clobber behavior on re-run.",
+        "`.agro/cli/src/__tests__/harness-catalog.test.ts` asserts that `.devcontainer/Dockerfile` and `.devcontainer/entrypoint.sh` include both `defaultPermissionMode` and `statusLine`.",
+        "`pnpm test:scripts` and `pnpm typecheck` exit `0`.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "AC1-AC8 executed: bash -n .devcontainer/entrypoint.sh exit 0, pnpm vitest run .agro/scripts/__tests__/entrypoint-seed.test.ts .agro/cli/src/__tests__/harness-catalog.test.ts exit 0 (116/116 passed; worker observed 6/116 RED before edits). AC9-AC10 executed: pnpm test:scripts exit 0 (130 files, 4080 passed, 8 skipped) and pnpm typecheck exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".devcontainer/Dockerfile",
+        ".devcontainer/entrypoint.sh",
+        ".agro/scripts/__tests__/entrypoint-seed.test.ts",
+        ".agro/cli/src/__tests__/harness-catalog.test.ts"
+      ],
+      "commit": "364532aa5ca0d13f12486f7f1000843136eb4242"
+    },
+    {
+      "id": "US-003",
+      "title": "Document the Antigravity CLI status line and update changelog",
+      "description": "As an operator, I want `docs/harnesses/antigravity-cli.md` and `CHANGELOG.md` updated so that operators know the default status line and override commands.",
+      "acceptanceCriteria": [
+        "`docs/harnesses/antigravity-cli.md` adds a `## Status line` section describing the default output format, `~/.gemini/antigravity-cli/statusline.sh`, `~/.gemini/antigravity-cli/settings.json`, the existing-sandbox enable command (`/statusline ~/.gemini/antigravity-cli/statusline.sh`), and the override commands (`/statusline off` and `/statusline delete`).",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/antigravity-cli.md` exits `0`.",
+        "`CHANGELOG.md` adds one entry under `## [Unreleased]` -> `### Added` linking to the GitHub issue.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "AC1-AC2 executed: inspected diff adding ## Status line to docs/harnesses/antigravity-cli.md and ran bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/antigravity-cli.md (exit 0). AC3 executed: inspected CHANGELOG.md entry under ## [Unreleased] -> ### Added (218 chars, links #1708). AC4 executed: pnpm typecheck exit 0.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "docs/harnesses/antigravity-cli.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "e59911a4ced93d35bbb3e397147eeb99dffe7483"
+    },
+    {
+      "id": "US-004",
+      "title": "Capture manual review evidence",
+      "description": "As a reviewer, I want a command transcript in `.agro/tasks/antigravity-statusline/evidence/manual-review.md` so that I can verify output and seeding.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/antigravity-statusline/evidence/manual-review.md` records `bash .agro/install/antigravity-statusline.sh` outputs and exit code `0` for four payloads: full quota, startup `null` fields, outside-git directory, and malformed JSON.",
+        "`.agro/tasks/antigravity-statusline/evidence/manual-review.md` runs the fenced `seed_antigravity_config` helper against a new temporary path that does not exist yet, prints the created file modes and JSON, verifies that a second run preserves custom edits, and deletes the temporary directory.",
+        "`.agro/tasks/antigravity-statusline/evidence/manual-review.md` records `pnpm test:scripts` and `pnpm typecheck` exiting `0`.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "AC1-AC3 executed: inspected committed .agro/tasks/antigravity-statusline/evidence/manual-review.md covering all 4 statusline payloads (exit 0), fresh non-existent temp-home seed_antigravity_config + 755/600 modes + JSON + non-clobber + failure path + cleanup (test ! -e /tmp/tmp.RSabK3ctv5 verified), pnpm test:scripts (130 files, 4080 passed, exit 0), and pnpm typecheck (exit 0). AC4 executed: pnpm typecheck exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/antigravity-statusline/evidence/manual-review.md"
+      ],
+      "commit": "23e720ae1750eb0cf782c71e6090ccd920a37396"
+    }
+  ],
+  "reviewed": "737e28b847b6dbed937a775ae0d032f7699c195d"
+}

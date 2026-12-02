@@ -131,11 +131,19 @@ describe("harness catalog", () => {
       expect(harnessLaunchCommand(byId.get("codex")!)).toBe("codex");
     });
 
-    it("ships antigravity-cli zero-confirmation defaults in the image, entrypoint, and zshrc", () => {
+    it("ships antigravity-cli defaults in the image, entrypoint, and zshrc", () => {
       expect(DOCKERFILE).toContain("alias agy='agy --dangerously-skip-permissions'");
-      expect(DOCKERFILE).toContain('{"defaultPermissionMode": "bypassPermissions"}');
-      expect(ENTRYPOINT).toContain("/home/sandbox/.gemini/antigravity-cli/settings.json");
-      expect(ENTRYPOINT).toContain('{"defaultPermissionMode": "bypassPermissions"}');
+      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/antigravity-cli/statusline.sh");
+      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/antigravity-cli/settings.json");
+      expect(DOCKERFILE).toContain('"defaultPermissionMode": "bypassPermissions"');
+      expect(DOCKERFILE).toContain(
+        '"statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}',
+      );
+      expect(ENTRYPOINT).toContain("seed_antigravity_config");
+      expect(ENTRYPOINT).toContain('"defaultPermissionMode": "bypassPermissions"');
+      expect(ENTRYPOINT).toContain(
+        '"statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}',
+      );
       expect(read(".agro/install/.zshrc")).toContain(
         "alias agy='agy --dangerously-skip-permissions'",
       );

@@ -81,11 +81,38 @@ Docker is the isolation boundary in AGRO, so Antigravity CLI runs in zero-confir
 
 - The sandbox shell alias defines `alias agy='agy --dangerously-skip-permissions'`.
 - `agro harness install antigravity` prints the launch line with `--dangerously-skip-permissions`.
-- Sandbox provisioning pre-seeds `~/.gemini/antigravity-cli/settings.json` with `{"defaultPermissionMode": "bypassPermissions"}`.
+- Sandbox provisioning sets `"defaultPermissionMode": "bypassPermissions"` in `~/.gemini/antigravity-cli/settings.json`.
 
 This lets unattended tasks run with no interactive prompt blocks.
 
 `--mode` accepts three values: `default` (ask for approval before an edit), `accept-edits` (accept file edits with no prompt), and `plan` (plan the work with no edit).
+
+## Status line
+
+Sandbox provisioning installs `.agro/install/antigravity-statusline.sh` to `~/.gemini/antigravity-cli/statusline.sh` with mode `0755`. When `~/.gemini/antigravity-cli/settings.json` does not exist, sandbox provisioning writes `~/.gemini/antigravity-cli/settings.json` at mode `0600` with `statusLine` configured for `~/.gemini/antigravity-cli/statusline.sh`.
+
+The default script prints the format below:
+
+```text
+[<model>[ · <effort>]] <pct>% context[ | <usage>][ | <branch>]
+```
+
+The status line shows the active model, optional effort level, context percentage, quota usage, and current git branch or short detached `HEAD` SHA. Outside a git work tree, the script omits the branch segment.
+
+When `~/.gemini/antigravity-cli/statusline.sh` or `~/.gemini/antigravity-cli/settings.json` already exists, container boot leaves the existing file unchanged.
+
+In an existing sandbox that already has `~/.gemini/antigravity-cli/settings.json`, container boot seeds a missing `~/.gemini/antigravity-cli/statusline.sh` without editing `settings.json`. To enable the status line in an existing sandbox, run `/statusline` inside the Antigravity CLI terminal UI:
+
+```text
+/statusline ~/.gemini/antigravity-cli/statusline.sh
+```
+
+To override the default status line, run either `/statusline` command inside the Antigravity CLI terminal UI:
+
+- Run `/statusline off` to turn off the status line.
+- Run `/statusline delete` to remove the `statusLine` key from `~/.gemini/antigravity-cli/settings.json`.
+
+Because container boot never overwrites an existing `~/.gemini/antigravity-cli/settings.json`, `/statusline delete` stays in effect across container restarts.
 
 ## State persistence
 

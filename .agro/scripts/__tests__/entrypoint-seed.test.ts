@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -154,5 +154,135 @@ describe("entrypoint seed_workspace_volume", () => {
       env,
     });
     expect(out.trim()).toBe("/nonexistent/opt/agro-seed");
+  });
+});
+
+function fencedAntigravitySeedFunction(): string {
+  const text = readFileSync(ENTRYPOINT, "utf8");
+  const start = text.indexOf("# >>> seed_antigravity_config >>>");
+  const end = text.indexOf("# <<< seed_antigravity_config <<<");
+  expect(start).toBeGreaterThan(-1);
+  expect(end).toBeGreaterThan(start);
+  return text.slice(start, end);
+}
+
+function runAntigravitySeed(dest: string, env: Record<string, string>): string {
+  const script = `${fencedAntigravitySeedFunction()}\nseed_antigravity_config "$1"`;
+  const baseEnv: Record<string, string> = {};
+  for (const [key, value] of Object.entries(process.env)) {
+    if (value !== undefined && key !== "AGRO_HOME_SEED_SRC" && key !== "AGRO_IMAGE_SEED_SRC") {
+      baseEnv[key] = value;
+    }
+  }
+  return execFileSync("bash", ["-c", script, "seed-antigravity", dest], {
+    encoding: "utf8",
+    env: { ...baseEnv, ...env },
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+}
+
+describe("entrypoint seed_antigravity_config", () => {
+  it("calls seed_antigravity_config from repair_home_mount_ownership", () => {
+    const text = readFileSync(ENTRYPOINT, "utf8");
+    const repairStart = text.indexOf("repair_home_mount_ownership() {");
+    expect(repairStart).toBeGreaterThan(-1);
+    const repairEnd = text.indexOf("\n}\n", repairStart);
+    expect(repairEnd).toBeGreaterThan(repairStart);
+    const repairBody = text.slice(repairStart, repairEnd);
+    expect(repairBody).toContain('seed_antigravity_config /home/sandbox "$owner"');
+  });
+
+  it("seeds statusline.sh (0755) from AGRO_HOME_SEED_SRC and settings.json (0600) on a fresh home", () => {
+    const dest = join(tmp(), "fresh-home");
+    const homeSeed = tmp();
+    const seedScript = "#!/usr/bin/env bash\necho home-seed\n";
+    mkdirSync(join(homeSeed, ".gemini", "antigravity-cli"), { recursive: true });
+    writeFileSync(join(homeSeed, ".gemini", "antigravity-cli", "statusline.sh"), seedScript, {
+      mode: 0o644,
+    });
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: join(tmp(), "missing"),
+    });
+
+    const scriptPath = join(dest, ".gemini", "antigravity-cli", "statusline.sh");
+    const settingsPath = join(dest, ".gemini", "antigravity-cli", "settings.json");
+    expect(existsSync(scriptPath)).toBe(true);
+    expect(existsSync(settingsPath)).toBe(true);
+    expect(readFileSync(scriptPath, "utf8")).toBe(seedScript);
+    expect(statSync(scriptPath).mode & 0o777).toBe(0o755);
+    expect(statSync(settingsPath).mode & 0o777).toBe(0o600);
+    expect(JSON.parse(readFileSync(settingsPath, "utf8"))).toEqual({
+      defaultPermissionMode: "bypassPermissions",
+      statusLine: {
+        type: "command",
+        command: "~/.gemini/antigravity-cli/statusline.sh",
+        padding: 0,
+      },
+    });
+  });
+
+  it("falls back to AGRO_IMAGE_SEED_SRC when the home seed statusline script is absent", () => {
+    const dest = tmp();
+    const emptyHomeSeed = tmp();
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: emptyHomeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    const scriptPath = join(dest, ".gemini", "antigravity-cli", "statusline.sh");
+    expect(existsSync(scriptPath)).toBe(true);
+    expect(statSync(scriptPath).mode & 0o777).toBe(0o755);
+    expect(readFileSync(scriptPath, "utf8")).toBe(
+      readFileSync(join(ROOT, ".agro/install/antigravity-statusline.sh"), "utf8"),
+    );
+  });
+
+  it("leaves existing statusline.sh and settings.json unchanged on re-run", () => {
+    const dest = tmp();
+    const homeSeed = tmp();
+    mkdirSync(join(homeSeed, ".gemini", "antigravity-cli"), { recursive: true });
+    writeFileSync(join(homeSeed, ".gemini", "antigravity-cli", "statusline.sh"), "#!/usr/bin/env bash\necho seed\n");
+
+    const configDir = join(dest, ".gemini", "antigravity-cli");
+    mkdirSync(configDir, { recursive: true });
+    const customScript = "#!/usr/bin/env bash\necho custom\n";
+    const customSettings = '{"defaultPermissionMode": "default"}\n';
+    writeFileSync(join(configDir, "statusline.sh"), customScript, { mode: 0o700 });
+    writeFileSync(join(configDir, "settings.json"), customSettings, { mode: 0o640 });
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    expect(readFileSync(join(configDir, "statusline.sh"), "utf8")).toBe(customScript);
+    expect(readFileSync(join(configDir, "settings.json"), "utf8")).toBe(customSettings);
+    expect(statSync(join(configDir, "statusline.sh")).mode & 0o777).toBe(0o700);
+    expect(statSync(join(configDir, "settings.json")).mode & 0o777).toBe(0o640);
+  });
+
+  it("seeds a missing statusline.sh without overwriting an existing settings.json", () => {
+    const dest = tmp();
+    const homeSeed = tmp();
+    const seedScript = "#!/usr/bin/env bash\necho seeded\n";
+    mkdirSync(join(homeSeed, ".gemini", "antigravity-cli"), { recursive: true });
+    writeFileSync(join(homeSeed, ".gemini", "antigravity-cli", "statusline.sh"), seedScript);
+
+    const configDir = join(dest, ".gemini", "antigravity-cli");
+    mkdirSync(configDir, { recursive: true });
+    const existingSettings = '{"defaultPermissionMode": "bypassPermissions"}\n';
+    writeFileSync(join(configDir, "settings.json"), existingSettings, { mode: 0o600 });
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    expect(readFileSync(join(configDir, "statusline.sh"), "utf8")).toBe(seedScript);
+    expect(statSync(join(configDir, "statusline.sh")).mode & 0o777).toBe(0o755);
+    expect(readFileSync(join(configDir, "settings.json"), "utf8")).toBe(existingSettings);
   });
 });
