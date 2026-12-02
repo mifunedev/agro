@@ -54,8 +54,8 @@
         "`pnpm test` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed (advisor, integrated branch at e15dbfb4): ste-check exit 0 on delegate/SKILL.md, supervisor/SKILL.md, CHANGELOG.md, docs/harnesses/claude-code.md, docs/harnesses/codex.md; pnpm test exit 0 (129 files, 4037 passed, 8 skipped). reasoned (diff read): c1 § Task lifecycle has the one-time claim step and the owner-only block and escalation rule; c2 § Resume step 1 runs the claim in a new advisor session; c3 /supervisor says run next.sh without --claim; c4 both harness docs describe the PostToolUse claim, the agro-next-owner file, the allowed non-owner stop, and the counter reset, and codex.md names the trust step; c5 one Fixed entry links #1700. Extra: the worker reworded two pre-existing CHANGELOG lines that failed ste-check (c6 needed them) and kept § Waves item 15 true. Disclosure: CC Safety Net blocked a python heredoc in the worker; the worker used the Edit tool and retried no variant.",
       "dependsOn": [
         "US-001"
       ],
@@ -65,7 +65,8 @@
         "docs/harnesses/claude-code.md",
         "docs/harnesses/codex.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "e15dbfb4"
     }
   ],
   "pr": 1701
