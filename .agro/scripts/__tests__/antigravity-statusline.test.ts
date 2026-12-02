@@ -104,7 +104,7 @@ describe("antigravity-statusline.sh", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(
-      "[Claude Opus 4.6 · high] 43% context | 5h 28% | 7d 65% ↻ Mon Dec 7 15:30 | feat/statusline\n",
+      "[Claude Opus 4.6 · high] 43% context > 5h 28% > 7d 65% ↻ Mon Dec 7 15:30 > feat/statusline\n",
     );
   });
 
@@ -217,7 +217,7 @@ describe("antigravity-statusline.sh", () => {
     });
     expect(gemini.status).toBe(0);
     expect(gemini.stdout).toBe(
-      "[Gemini 3.1 Pro] 20% context | flash 5h 20% | pro 5h 10% | pro 7d 50% ↻ Mon Dec 7 15:30\n",
+      "[Gemini 3.1 Pro] 20% context > flash 5h 20% > pro 5h 10% > pro 7d 50% ↻ Mon Dec 7 15:30\n",
     );
 
     const claude = runStatusline({
@@ -228,7 +228,7 @@ describe("antigravity-statusline.sh", () => {
     });
     expect(claude.status).toBe(0);
     expect(claude.stdout).toBe(
-      "[Claude Sonnet 4.6] 20% context | 5h 40% | 7d 60% ↻ Tue Dec 8 09:05\n",
+      "[Claude Sonnet 4.6] 20% context > 5h 40% > 7d 60% ↻ Tue Dec 8 09:05\n",
     );
 
     const gpt = runStatusline({
@@ -239,7 +239,7 @@ describe("antigravity-statusline.sh", () => {
     });
     expect(gpt.status).toBe(0);
     expect(gpt.stdout).toBe(
-      "[GPT-5] 20% context | 5h 25% | 7d 75% ↻ Wed Dec 9 10:15\n",
+      "[GPT-5] 20% context > 5h 25% > 7d 75% ↻ Wed Dec 9 10:15\n",
     );
   });
 
@@ -261,7 +261,7 @@ describe("antigravity-statusline.sh", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(
-      "[Claude Opus 4.6] 5% context | 5h 15% | 7d 80% ↻ Mon Dec 7 08:00\n",
+      "[Claude Opus 4.6] 5% context > 5h 15% > 7d 80% ↻ Mon Dec 7 08:00\n",
     );
   });
 
@@ -284,7 +284,7 @@ describe("antigravity-statusline.sh", () => {
 
     expect(result.status).toBe(0);
     expect(result.stdout).toMatch(
-      /^\[Claude Opus 4\.6\] 0% context \| 5h 0% \| 7d 100% ↻ [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}\n$/,
+      /^\[Claude Opus 4\.6\] 0% context > 5h 0% > 7d 100% ↻ [A-Z][a-z]{2} [A-Z][a-z]{2} \d{1,2} \d{2}:\d{2}\n$/,
     );
 
     const expectedFromEpoch = (epoch: number): string => {
@@ -312,7 +312,7 @@ describe("antigravity-statusline.sh", () => {
       cwd: repo.dir,
     });
     expect(fromCwd.status).toBe(0);
-    expect(fromCwd.stdout).toBe("[Gemini] 15% context | main\n");
+    expect(fromCwd.stdout).toBe("[Gemini] 15% context > main\n");
 
     gitIn(repo.dir, ["checkout", "--detach", "HEAD"]);
     const detached = runStatusline({
@@ -321,7 +321,7 @@ describe("antigravity-statusline.sh", () => {
       workspace: { current_dir: repo.dir },
     });
     expect(detached.status).toBe(0);
-    expect(detached.stdout).toBe(`[Gemini] 15% context | ${repo.shortSha}\n`);
+    expect(detached.stdout).toBe(`[Gemini] 15% context > ${repo.shortSha}\n`);
 
     const nonGit = makeTempDir();
     const outside = runStatusline({

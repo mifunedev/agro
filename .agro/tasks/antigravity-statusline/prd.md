@@ -11,7 +11,7 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] `.agro/install/antigravity-statusline.sh` exists with executable mode `0755` and passes `bash -n .agro/install/antigravity-statusline.sh`.
-- [ ] The script reads Antigravity CLI JSON from `stdin` and prints `[<model>[ · <effort>]] <pct>% context[ | <usage>][ | <branch>]` to `stdout`.
+- [ ] The script reads Antigravity CLI JSON from `stdin` and prints `[<model>[ · <effort>]] <pct>% context[ > <usage>][ > <branch>]` to `stdout`.
 - [ ] When `.model.effort` is non-empty and `.model.display_name` ends with `(<effort>)`, the script strips the duplicate suffix before appending ` · <effort>`.
 - [ ] When `.model` is `null` or empty, the script prints `Antigravity` as the model name and `0% context`.
 - [ ] The script rounds `.context_window.used_percentage` to an integer and defaults to `0` when absent or `null`.

@@ -80,7 +80,7 @@ parsed=$(
               }
           )
         | sort_by(.rank, .key)
-        | map(" | " + .text)
+        | map(" > " + .text)
         | join("")
       ) as $usage
     | [$model, $pct, $usage, $dir] | join("\u001f")
@@ -100,7 +100,7 @@ if "${git_cmd[@]}" rev-parse --is-inside-work-tree >/dev/null 2>&1; then
 fi
 
 if [ -n "$branch" ]; then
-  printf '[%s] %s%% context%s | %s\n' "$model" "$pct" "$usage" "$branch"
+  printf '[%s] %s%% context%s > %s\n' "$model" "$pct" "$usage" "$branch"
 else
   printf '[%s] %s%% context%s\n' "$model" "$pct" "$usage"
 fi
