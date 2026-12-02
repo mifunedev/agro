@@ -16,8 +16,8 @@
         "`git diff origin/development --stat` lists only the four version files and the task folder."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: node reads root, CLI, lock top-level and packages[\"\"] versions = 0.42.0, exit 0. AC2 executed: git show HEAD shows empty ## [Unreleased] then ## [0.42.0] - 2026-12-01 above the moved entries; grep exit 0. AC3 executed: version-parity-contract.test.ts 5/5 passed, exit 0. AC4 executed: git diff origin/development --stat lists only the four version files and the task folder.",
       "dependsOn": [],
       "files": [
         "package.json",
@@ -25,7 +25,9 @@
         ".agro/cli/package-lock.json",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "14adf9cf7b4f387d173c421ee4b2c5d2e5fdc131"
     }
-  ]
+  ],
+  "pr": 1707
 }
