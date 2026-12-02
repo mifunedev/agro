@@ -21,7 +21,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Accepted at 1c7ab639 (worker commits 5a9f8ab3 + repair 1c7ab639). Round 1 repair: criterion 4 failed (second socket prompt in lifecycle.ts maybePromptDockerSocket) and criterion 8 failed (2 invalid-entry tests); owned paths widened to lifecycle.ts, command-table.ts, invalid-entry/lifecycle/execution-target/hands/registry tests and install-docker hint strings. Advisor verification in the task worktree: (1) executed: pnpm test exit 0, sandbox.test.ts create/positional/--name conflict cases; (2) executed: test pins the alias notice line; diff shows runSandboxInstall prints notice then calls runSandboxCreate; (3) executed: unknown-runtime test passes; (4) executed: git grep -n \"Mount host Docker socket\" -- .agro/cli/src exit 1 (no match); (5) executed: --yes/y/n/non-TTY tests pass; diff shows confirmDockerSocket runs first in runSandboxCreate, before any entry write; (6) executed: new/existing/seed tests pass; (7) executed: cli-first-help test passes; (8) executed: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4203 passed, 8 skipped.",
+      "notes": "Accepted at 1c7ab639 (worker commits 5a9f8ab3 + repair 1c7ab639). Round 1 repair: criterion 4 failed (second socket prompt in lifecycle.ts maybePromptDockerSocket) and criterion 8 failed (2 invalid-entry tests); owned paths widened to lifecycle.ts, command-table.ts, invalid-entry/lifecycle/execution-target/hands/registry tests and install-docker hint strings. Advisor verification in the task worktree: (1) executed: pnpm test exit 0, sandbox.test.ts create/positional/--name conflict cases; (2) executed: test pins the alias notice line; diff shows runSandboxInstall prints notice then calls runSandboxCreate; (3) executed: unknown-runtime test passes; (4) executed: git grep -n \"Mount host Docker socket\" -- .agro/cli/src exit 1 (no match); (5) executed: --yes/y/n/non-TTY tests pass; diff shows confirmDockerSocket runs first in runSandboxCreate, before any entry write; (6) executed: new/existing/seed tests pass; (7) executed: cli-first-help test passes; (8) executed: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4203 passed, 8 skipped.\nRound 2 after rebase onto PR 2 tip 9113be5c: alias test failed on node-derived storage.homeVolume; repaired in 7ad5b9b6 (test only). Re-verified: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4220 passed, 8 skipped. Rebased worker commits: e9d86694, bd345fb7, 7ad5b9b6.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/controllers/sandbox.ts",
@@ -36,8 +36,8 @@
         ".agro/cli/src/__tests__/invalid-entry.test.ts"
       ],
       "external": false,
-      "commit": "1c7ab639",
-      "rounds": 1
+      "commit": "7ad5b9b6",
+      "rounds": 2
     },
     {
       "id": "US-002",
@@ -161,7 +161,7 @@
       "title": "Lifecycle documentation for PRs 1 to 3",
       "description": "As the operator, I want the public docs to describe the node model so that no page names a retired verb, flag, or network.",
       "acceptanceCriteria": [
-        "`docs/lifecycle-commands.md` applies every item of the \"Deferred to PR3: lifecycle-commands.md\" sections of PR 1 and PR 2, and documents `sandbox create`, `--docker-socket`, `sandbox rename`, `agro shell`, and the `hostOnly` rule.",
+        "`docs/lifecycle-commands.md` and `.agro/skills/sandbox/references/hands.md` apply every item of the \"Deferred to PR3\" sections of PR 1 and PR 2. `docs/lifecycle-commands.md` also documents `sandbox create`, `--docker-socket`, `sandbox rename`, `agro shell`, and the `hostOnly` rule.",
         "`git grep -n -e \"agro workspace\" -e \"agro-hands\" -e \"hostCapable\" -- docs README.md AGENTS.md .agro/skills .agro/scripts/install.sh` prints nothing.",
         "`git grep -n \"sandbox install docker\" -- docs README.md AGENTS.md .agro/scripts/install.sh` prints only lines that state the alias.",
         "`git grep -n -e \"--host\\b\" -- docs README.md` prints only lines for `hostOnly` tools or for other commands that keep a `--host` flag.",
@@ -193,7 +193,7 @@
       "title": "One re-record of the sandbox-routing replay",
       "description": "As the operator, I want the routing replay recorded against the final page so that the replay test passes.",
       "acceptanceCriteria": [
-        "The replay runs one time, after US-006 is accepted and after PR 2 changes no file under `.agro/skills/sandbox/`, with `.agro/tasks/docker-hand-provider/evidence/replay/replay.mts` (17 headless `claude -p` runs).",
+        "The replay runs one time, after US-006 is accepted and after PR 2 changes no file under `.agro/skills/sandbox/`, with a copy of `.agro/tasks/docker-hand-provider/evidence/replay/replay.mts` rooted at this worktree (17 headless `claude -p` runs). The supervisor accepted that copy.",
         "`.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` has the new `instructionSha256`. The raw outputs are under `.agro/tasks/node-model-pr3/evidence/replay/`.",
         "`pnpm vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` passes.",
         "If any case fails its oracle, the story sets `blocked` and runs no second replay."

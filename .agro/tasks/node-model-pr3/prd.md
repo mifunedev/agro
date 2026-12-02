@@ -77,7 +77,7 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` applies every item of the "Deferred to PR3: lifecycle-commands.md" sections of PR 1 and PR 2, and documents `sandbox create`, `--docker-socket`, `sandbox rename`, `agro shell`, and the `hostOnly` rule.
+- [ ] `docs/lifecycle-commands.md` and `.agro/skills/sandbox/references/hands.md` apply every item of the "Deferred to PR3" sections of PR 1 and PR 2. `docs/lifecycle-commands.md` also documents `sandbox create`, `--docker-socket`, `sandbox rename`, `agro shell`, and the `hostOnly` rule.
 - [ ] `git grep -n -e "agro workspace" -e "agro-hands" -e "hostCapable" -- docs README.md AGENTS.md .agro/skills .agro/scripts/install.sh` prints nothing.
 - [ ] `git grep -n "sandbox install docker" -- docs README.md AGENTS.md .agro/scripts/install.sh` prints only lines that state the alias.
 - [ ] `git grep -n -e "--host\b" -- docs README.md` prints only lines for `hostOnly` tools or for other commands that keep a `--host` flag.
@@ -91,7 +91,7 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] The replay runs one time, after US-006 is accepted and after PR 2 changes no file under `.agro/skills/sandbox/`, with `.agro/tasks/docker-hand-provider/evidence/replay/replay.mts` (17 headless `claude -p` runs).
+- [ ] The replay runs one time, after US-006 is accepted and after PR 2 changes no file under `.agro/skills/sandbox/`, with a copy of `.agro/tasks/docker-hand-provider/evidence/replay/replay.mts` rooted at this worktree (17 headless `claude -p` runs). The supervisor accepted that copy.
 - [ ] `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` has the new `instructionSha256`. The raw outputs are under `.agro/tasks/node-model-pr3/evidence/replay/`.
 - [ ] `pnpm vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` passes.
 - [ ] If any case fails its oracle, the story sets `blocked` and runs no second replay.
@@ -122,7 +122,7 @@ Verified current state on `feat/1699-brain-network` `8ed9c57a`:
 - `agro workspace` lives in `commands/workspace.ts` and `lib/host-workspace.ts`. `tool.ts` and `harness.ts` call `resolveExistingWorkspace`.
 - The catalog marks 10 tools `hostCapable` (`lib/tools/catalog.ts:19-20,604-606`). `runToolInstall` refuses a container-less tool inside any node that `/etc/agro/sandbox` marks (`commands/tool.ts:484-488`).
 - Docker brains carry `agro.node=1`, `agro.node.id`, `agro.name`, `agro.role=brain`, and `agro.provider=docker` (`.devcontainer/docker-compose.yml:9-14`). Docker hands carry `agro.node=1`, `agro.name=<container>`, and `agro.role=hand` (`lib/hands/docker-provider.ts:633-641`). Hand containers keep the `agro-hand-` prefix (`docker-provider.ts:18`).
-- The compose home volume on PR 2 is `<project>_workspace`. PR 1 commit `ee266a33` adds `name: ${AGRO_HOME_VOLUME:-...}`, which PR 2 does not have yet. A rename changes the compose project, so US-005 needs that commit in its base.
+- PR 1 commit `ee266a33` names the compose home volume `${AGRO_HOME_VOLUME:-...}`. A rename changes the compose project, so US-005 needs that commit in its base. PR 2 now contains it.
 - The routing replay hashes `docs/lifecycle-commands.md` and each file under `.agro/skills/sandbox/` (`.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json:4-15`).
 
 Selected approach: keep `sandbox install docker` as a thin alias of `sandbox create`. Resolve `shell` names through docker labels first. Replace `hostCapable` with `hostOnly` and delete the host workspace path. Rename recreates the brain under a lock with the explicit volume and network.
@@ -189,7 +189,7 @@ Group C, egress for hands, the merge of `sandbox create` into `hands create`, ag
 ## Open Questions
 
 1. Resolved by supervisor direction (option A). The entry changes to `~/.agro/workspaces/harness` when it exists, else to `~/harness` (= `/home/sandbox/harness`) when it exists, else to `~`. PR 4 deletes the `~/harness` step. The PR 3 done criterion is "a brain opens its harness folder (`/home/sandbox/harness` until PR 4)".
-2. US-005 needs PR 1 commit `ee266a33` (explicit home volume) in the base. When PR 2 does not have that commit at US-005 dispatch, the advisor sets US-005 to blocked.
+2. Resolved. The PR 2 advisor rebased PR 2 onto PR 1 tip `46b2a92b`, which contains `ee266a33` (explicit home volume). The PR 3 advisor rebased this branch onto that PR 2 tip.
 
 ## Acceptance Criteria
 - [ ] Every story in `prd.json` has `passes: true` with evidence.
