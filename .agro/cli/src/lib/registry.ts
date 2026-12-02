@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { randomBytes } from "node:crypto";
 import composeRepo from "agro-asset:.devcontainer/docker-compose.yml";
 import composeImageOnly from "agro-asset:.devcontainer/docker-compose.image-only.yml";
 import composeSsh from "agro-asset:.devcontainer/docker-compose.ssh.yml";
@@ -9,7 +10,14 @@ import composeWrapper from "agro-asset:.agro/scripts/docker-compose.sh";
 import pathsShell from "agro-asset:.agro/scripts/paths.sh";
 import checkHostPort from "agro-asset:.agro/scripts/check-host-port.sh";
 import { messageOf, spawnRunner, type LifecycleRunner } from "./execution/runner.js";
-import { agroConfigPath, InvalidSandboxEntryError, readAgroConfig, SERVICE_NAME, type AgroConfig } from "./agro-config.js";
+import {
+  agroConfigPath,
+  InvalidSandboxEntryError,
+  readAgroConfig,
+  SERVICE_NAME,
+  writeAgroConfig,
+  type AgroConfig,
+} from "./agro-config.js";
 import { activeBin } from "./product.js";
 import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
@@ -33,6 +41,17 @@ export function assertSandboxName(name: string): void {
       `invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit`,
     );
   }
+}
+
+export function withNodeIdentity(config: AgroConfig): AgroConfig {
+  if (config.nodeId !== undefined) return config;
+  return { ...config, nodeId: randomBytes(6).toString("hex") };
+}
+
+export function ensureNodeIdentity(root: string, config: AgroConfig): AgroConfig {
+  const next = withNodeIdentity(config);
+  if (next !== config) writeAgroConfig(root, next);
+  return next;
 }
 
 export function entryRoot(name: string): string {

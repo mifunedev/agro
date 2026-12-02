@@ -201,6 +201,19 @@ describe("validateAgroConfig", () => {
     expect(() => validateAgroConfig(defaultAgroConfig("demo"))).not.toThrow();
   });
 
+  it("accepts a 12-hex nodeId and rejects any other value", () => {
+    expect(validateAgroConfig({ version: 1, nodeId: "0a1b2c3d4e5f" }).nodeId).toBe("0a1b2c3d4e5f");
+    for (const nodeId of ["0A1B2C3D4E5F", "0a1b2c3d4e5", "0a1b2c3d4e5f0", "0a1b2c3d4e5g", "", 12]) {
+      expect(() => validateAgroConfig({ version: 1, nodeId }), String(nodeId)).toThrow(
+        "agro.json: nodeId must be 12 lowercase hex characters",
+      );
+    }
+  });
+
+  it("registers nodeId in AGRO_CONFIG_FIELDS", () => {
+    expect(AGRO_CONFIG_FIELDS.find((field) => field.path === "nodeId")).toEqual({ path: "nodeId", type: "string" });
+  });
+
   it("loads an agro.json that still carries a retired build.skipPnpmInstall key", () => {
     const root = makeRoot();
     writeFileSync(

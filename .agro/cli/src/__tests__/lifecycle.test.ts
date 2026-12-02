@@ -1115,6 +1115,28 @@ describe("docker verb routing", () => {
     }
   });
 
+  it("records a nodeId for an entry without one before compose runs and keeps it afterwards", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured", runtime: "docker" });
+    const seen: unknown[] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      seen.push(readOhJson(root).nodeId);
+      const envFile = args[args.indexOf("--extra-env-file") + 1];
+      seen.push(fs.readFileSync(envFile, "utf8").match(/^AGRO_NODE_ID=(.*)$/m)?.[1]);
+      return { status: 0 };
+    };
+
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run })).toBe(0);
+    const nodeId = readOhJson(root).nodeId as string;
+    expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(seen).toEqual([nodeId, nodeId]);
+
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run })).toBe(0);
+    expect(readOhJson(root).nodeId).toBe(nodeId);
+  });
+
   it("routes compose config and shell for a docker entry", () => {
     vi.stubEnv("SANDBOX_NAME", "");
     vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");

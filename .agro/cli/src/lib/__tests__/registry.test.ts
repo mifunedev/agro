@@ -5,10 +5,12 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   assertSandboxName,
+  ensureNodeIdentity,
   entryRoot,
   listEntries,
   materialize,
   nextDefaultName,
+  readSandboxEntry,
   registryRoot,
   resolveSandboxRoot,
 } from "../registry.js";
@@ -76,6 +78,21 @@ describe("sandbox names", () => {
         /invalid sandbox name .* use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit/,
       );
     }
+  });
+});
+
+describe("ensureNodeIdentity", () => {
+  it("writes a 12-hex nodeId into an entry without one and leaves an entry with one untouched", () => {
+    registry();
+    const root = addEntry("box");
+    const filled = ensureNodeIdentity(root, readSandboxEntry(root, "agro"));
+    expect(filled.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(JSON.parse(readFileSync(join(root, "agro.json"), "utf8")).nodeId).toBe(filled.nodeId);
+
+    const before = readFileSync(join(root, "agro.json"), "utf8");
+    const config = readSandboxEntry(root, "agro");
+    expect(ensureNodeIdentity(root, config)).toBe(config);
+    expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
   });
 });
 

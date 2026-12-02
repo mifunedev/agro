@@ -51,7 +51,6 @@ const HANDS_NETWORK_LABEL = "agro.hand.network=1";
 const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
 const YOUNG_VOLUME_MS = 10 * 60 * 1000;
 const FULL_ID = /^[0-9a-f]{64}$/;
-const SHORT_ID = /^[0-9a-f]{12}$/;
 const STOPPED_STATES = ["exited", "created"];
 const LOCAL_ENDPOINT = /^(?:(?:unix|npipe):\/\/|tcp:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?\/?$)/;
 const VOLUME_LABELS_FORMAT = '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}';
@@ -60,6 +59,10 @@ const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
 const HAND_NAME_RULE = `--name must make ${HAND_PREFIX}<name> 1-63 lowercase letters, digits and dashes, and the name must start and end with a letter or digit`;
+const NODE_ID_LABEL = "agro.node.id";
+const BRAIN_ROLE_LABEL = "agro.role=brain";
+const RECREATE_BRAIN =
+  "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 
 export interface DockerDeps {
@@ -96,6 +99,11 @@ interface Plan {
   memTotal: number;
   owner: string;
   mode: HandMode;
+}
+
+interface Brain {
+  id: string;
+  networks: string[];
 }
 
 type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled"; error: string };
@@ -214,48 +222,50 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return fail(failure(step, result));
   }
 
-  function brainHost(): string {
-    return deps.hostname().trim();
-  }
-
   function isBrainName(name: string): boolean {
-    const host = brainHost();
+    const host = deps.hostname().trim();
     return deps.inContainer() && host !== "" && name === host;
   }
 
   function isBrain(container: { id: string; name: string }): boolean {
-    const host = brainHost();
-    return isBrainName(container.name) || (deps.inContainer() && CONTAINER_ID.test(host) && container.id.startsWith(host));
+    if (isBrainName(container.name)) return true;
+    const found = brain();
+    return found.ok && found.value !== null && container.id === found.value.id;
   }
 
   function brainRefusal(verb: string, ref: string): Failure {
     return fail(`refusing to ${verb} ${ref}: it is this brain`);
   }
 
-  let brainNetworksMemo: HandOutcome<string[] | null> | undefined;
+  let brainMemo: HandOutcome<Brain | null> | undefined;
 
-  function brainNetworks(): HandOutcome<string[] | null> {
-    brainNetworksMemo ??= readBrainNetworks();
-    return brainNetworksMemo;
+  function brain(): HandOutcome<Brain | null> {
+    brainMemo ??= readBrain();
+    return brainMemo;
   }
 
-  function readBrainNetworks(): HandOutcome<string[] | null> {
+  function readBrain(): HandOutcome<Brain | null> {
     if (!deps.inContainer()) return { ok: true, value: null };
-    const host = brainHost();
-    const unknownBrain = fail(
-      `this brain runs in a container that Docker does not know by its host name ${host}; run the brain container with its default host name on a user-defined network, not the host network`,
-    );
-    if (!SHORT_ID.test(host)) return unknownBrain;
-    const result = docker(run, ["container", "inspect", "--format", NETWORKS_FORMAT, host]);
-    if (!succeeded(result)) return notFound(result) ? unknownBrain : fail(failure("container inspect", result));
-    const [id = "", ...networks] = (result.stdout ?? "").split(/\s+/).filter((field) => field !== "");
-    if (!id.startsWith(host)) return unknownBrain;
-    return { ok: true, value: networks };
+    const nodeId = (deps.env.AGRO_NODE_ID ?? "").trim();
+    if (nodeId === "") return fail(`this brain runs in a container without AGRO_NODE_ID; ${RECREATE_BRAIN}`);
+    const label = `label=${NODE_ID_LABEL}=${nodeId}`;
+    const listed = call(["ps", "--no-trunc", "--filter", label, "--filter", `label=${BRAIN_ROLE_LABEL}`, "--format", "{{.ID}}"]);
+    if (!listed.ok) return listed;
+    const ids = listed.value.split(/\s+/).filter((id) => id !== "");
+    if (ids.length === 0) return fail(`no running container carries the label ${NODE_ID_LABEL}=${nodeId}; ${RECREATE_BRAIN}`);
+    if (ids.length > 1) {
+      return fail(`${ids.length} running containers carry the label ${NODE_ID_LABEL}=${nodeId}; remove every copy but this brain`);
+    }
+    const inspected = call(["container", "inspect", "--format", NETWORKS_FORMAT, ids[0]]);
+    if (!inspected.ok) return inspected;
+    const [id = "", ...networks] = inspected.value.split(/\s+/).filter((field) => field !== "");
+    if (id !== ids[0]) return fail(`docker container inspect returned malformed output for ${ids[0]}`);
+    return { ok: true, value: { id, networks } };
   }
 
   function containerMode(): boolean {
-    const networks = brainNetworks();
-    return networks.ok && networks.value !== null;
+    const found = brain();
+    return found.ok && found.value !== null;
   }
 
   let endpointMemo: HandOutcome<string> | undefined;
@@ -311,14 +321,14 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   let handsNetworkJoined = false;
 
-  function joinHandsNetwork(networks: string[]): HandOutcome<void> {
+  function joinHandsNetwork({ id, networks }: Brain): HandOutcome<void> {
     if (handsNetworkJoined) return OK;
     const usable = requireUsableBrainNetwork(networks);
     if (!usable.ok) return usable;
     const ensured = ensureHandsNetwork();
     if (!ensured.ok) return ensured;
     if (!networks.includes(HANDS_NETWORK)) {
-      const connected = docker(run, ["network", "connect", HANDS_NETWORK, brainHost()]);
+      const connected = docker(run, ["network", "connect", HANDS_NETWORK, id]);
       if (!succeeded(connected) && !alreadyExists(connected)) return fail(failure("network connect", connected));
     }
     handsNetworkJoined = true;
@@ -326,13 +336,13 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function ready(join: boolean): HandOutcome<HandMode> {
-    const networks = brainNetworks();
-    if (!networks.ok) return networks;
-    if (networks.value === null) {
+    const found = brain();
+    if (!found.ok) return found;
+    if (found.value === null) {
       const local = requireLocalEndpoint();
       return local.ok ? { ok: true, value: "host" } : local;
     }
-    const joined = join ? joinHandsNetwork(networks.value) : OK;
+    const joined = join ? joinHandsNetwork(found.value) : OK;
     return joined.ok ? { ok: true, value: "container" } : joined;
   }
 
@@ -604,6 +614,16 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       `agro.hand.owner=${owner}`,
       "--label",
       `agro.hand.mode=${mode}`,
+      "--label",
+      "agro.node=1",
+      "--label",
+      `${NODE_ID_LABEL}=${owner}`,
+      "--label",
+      `agro.name=${container}`,
+      "--label",
+      "agro.role=hand",
+      "--label",
+      "agro.provider=docker",
       "--restart",
       "unless-stopped",
       "--init",

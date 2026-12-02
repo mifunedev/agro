@@ -21,6 +21,7 @@ import {
   materialize,
   nextDefaultName,
   readSandboxEntry,
+  withNodeIdentity,
 } from "../lib/registry.js";
 import { runSandbox, type LifecycleIO } from "./lifecycle.js";
 
@@ -201,7 +202,10 @@ export async function runSandboxInstall(
     return 1;
   }
 
-  const config = seedConfig(name, checkout, mergeSettings(readEntryConfig(name, `${opts.bin} sandbox install`), repoSeed), run);
+  const existing = readEntryConfig(name, `${opts.bin} sandbox install`);
+  const config = seedConfig(name, checkout, mergeSettings(existing, repoSeed), run);
+  delete config.nodeId;
+  if (existing?.nodeId !== undefined) config.nodeId = existing.nodeId;
 
   const buildRequested =
     config.image?.mode === "build" &&
@@ -260,10 +264,12 @@ export async function runSandboxInstall(
     ...(useNoBuild ? { noBuild: true } : {}),
   };
 
+  const identified = withNodeIdentity(config);
+
   if (opts.printArgv === true) {
     const preview = mkdtempSync(join(tmpdir(), "oh-sandbox-preview-"));
     try {
-      writeAgroConfig(preview, config);
+      writeAgroConfig(preview, identified);
       materialize(preview, { ...(configCheckout(config) !== undefined ? { checkout: configCheckout(config) } : {}) });
       return await runSandbox({ ...sandboxOpts, cwd: preview, printArgv: true }, io);
     } finally {
@@ -273,7 +279,7 @@ export async function runSandboxInstall(
 
   const root = entryRoot(config.name as string);
   mkdirSync(root, { recursive: true });
-  writeAgroConfig(root, config);
+  writeAgroConfig(root, identified);
   materialize(root, { ...(configCheckout(config) !== undefined ? { checkout: configCheckout(config) } : {}) });
 
   const code = await runSandbox({ ...sandboxOpts, cwd: root }, io);

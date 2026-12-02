@@ -44,6 +44,7 @@ export function renderComposeVars(config: AgroConfig): RenderedVar[] {
   };
 
   put("SANDBOX_NAME", config.name);
+  put("AGRO_NODE_ID", config.nodeId);
   put("TZ", config.timezone);
   put("AGRO_HOME_MOUNT", config.storage?.homePath);
   put("AGRO_REPO_DIR", configCheckout(config));

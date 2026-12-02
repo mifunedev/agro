@@ -334,6 +334,47 @@ describe("agro sandbox install — runtime selection", () => {
   });
 });
 
+describe("agro sandbox install — node identity", () => {
+  const install = (name: string, run: LifecycleRunner, checkout?: string) =>
+    runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run, ...(checkout ? { checkout } : {}) }, makeIo().io);
+
+  it("writes a 12-hex nodeId for a new entry before compose renders it, and keeps it on reinstall", async () => {
+    const registryPath = registry();
+    const rendered: string[] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      if (cmd === "git") return { status: 0, stdout: "" };
+      const i = args.indexOf("--extra-env-file");
+      if (i !== -1) rendered.push(readFileSync(args[i + 1], "utf8"));
+      return { status: 0 };
+    };
+    expect(await install("ident", run)).toBe(0);
+    const nodeId = readJson(agroConfigPath(join(registryPath, "ident"))).nodeId as string;
+    expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(rendered.at(-1)).toContain(`AGRO_NODE_ID=${nodeId}\n`);
+    expect(await install("ident", run)).toBe(0);
+    expect(readJson(agroConfigPath(join(registryPath, "ident"))).nodeId).toBe(nodeId);
+  });
+
+  it("never copies a nodeId from a checkout seed", async () => {
+    const registryPath = registry();
+    const checkout = tempDir("oh-sandbox-seed-");
+    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, nodeId: "0a1b2c3d4e5f" })}\n`);
+    expect(await install("seeded", makeRunner().run, checkout)).toBe(0);
+    const nodeId = readJson(agroConfigPath(join(registryPath, "seeded"))).nodeId;
+    expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(nodeId).not.toBe("0a1b2c3d4e5f");
+  });
+
+  it("gives two new entries two different nodeIds", async () => {
+    const registryPath = registry();
+    expect(await install("one", makeRunner().run)).toBe(0);
+    expect(await install("two", makeRunner().run)).toBe(0);
+    const one = readJson(agroConfigPath(join(registryPath, "one"))).nodeId;
+    const two = readJson(agroConfigPath(join(registryPath, "two"))).nodeId;
+    expect(one).not.toBe(two);
+  });
+});
+
 describe("agro sandbox install — build mode inference and the home mount", () => {
   it("keeps image mode for a --checkout directory without .devcontainer/Dockerfile", async () => {
     const registryPath = registry();

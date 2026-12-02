@@ -89,11 +89,14 @@ export interface RunSettings {
 
 export const SERVICE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
+export const NODE_ID = /^[0-9a-f]{12}$/;
+
 export const SANDBOX_RUNTIME = "docker" as const;
 
 export interface AgroConfig {
   version: 1;
   name?: string;
+  nodeId?: string;
   runtime?: typeof SANDBOX_RUNTIME;
   repo?: string;
   checkout?: string;
@@ -195,6 +198,9 @@ export function validateAgroConfig(value: unknown): AgroConfig {
   }
 
   expectString(record, "name");
+  if (record.nodeId !== undefined && (typeof record.nodeId !== "string" || !NODE_ID.test(record.nodeId))) {
+    throw fieldError("nodeId", "must be 12 lowercase hex characters");
+  }
   expectEnum(record, "runtime", "", [SANDBOX_RUNTIME]);
   expectString(record, "repo");
   expectString(record, "checkout");
@@ -380,6 +386,7 @@ export interface AgroConfigField {
 
 export const AGRO_CONFIG_FIELDS: readonly AgroConfigField[] = [
   { path: "name", type: "string" },
+  { path: "nodeId", type: "string" },
   { path: "repo", type: "string" },
   { path: "checkout", type: "string" },
   { path: "timezone", type: "string" },

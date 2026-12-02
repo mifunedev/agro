@@ -16,7 +16,9 @@ const IMAGE = `ghcr.io/mifunedev/mifunetu:${VERSION}`;
 const GIB = 1024 ** 3;
 const MEM_TOTAL = 25_200_000_000;
 const BRAIN_ID = "b".repeat(64);
-const BRAIN_HOST = BRAIN_ID.slice(0, 12);
+const BRAIN_HOST = "agro-brain";
+const NODE_ID = "0a1b2c3d4e5f";
+const RECREATE = "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
 const ID = "a1".repeat(32);
 const ID2 = "c2".repeat(32);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
@@ -50,11 +52,11 @@ function fakeRunner(script: Script) {
 }
 
 function setup(script: Script, over: Partial<DockerDeps> = {}) {
-  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), ...script });
+  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), [BRAIN_PS]: ok(`${BRAIN_ID}\n`), ...script });
   const temps = { made: [] as string[], removed: [] as string[] };
   const deps: DockerDeps = {
     run,
-    env: { PATH: "/usr/bin" },
+    env: { PATH: "/usr/bin", AGRO_NODE_ID: NODE_ID },
     hostname: () => BRAIN_HOST,
     inContainer: () => false,
     version: VERSION,
@@ -81,7 +83,8 @@ const INFO = key("info", "--format", "{{.MemTotal}} {{.NCPU}}");
 const IDS = key("ps", "-a", "-q", "--no-trunc", "--filter", "label=agro.hand=1");
 const IMAGE_INSPECT = key("image", "inspect", "--format", "{{.Id}}", IMAGE);
 const PULL = key("pull", IMAGE);
-const NETS = key("container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST);
+const NETS = key("container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_ID);
+const BRAIN_PS = key("ps", "--no-trunc", "--filter", `label=agro.node.id=${NODE_ID}`, "--filter", "label=agro.role=brain", "--format", "{{.ID}}");
 const LIST = key("ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--format", PS_FORMAT);
 
 const exists = (name: string) => key("container", "inspect", "--format", "{{.Id}}", `agro-hand-${name}`);
@@ -105,7 +108,7 @@ const noVolume = (name: string): RunResult => ({ status: 1, stdout: "", stderr: 
 const noObject = (what: string): RunResult => ({ status: 1, stdout: "", stderr: `Error: No such object: ${what}\n` });
 const NET_LABEL = key("network", "inspect", "--format", '{{index .Labels "agro.hand.network"}}', "agro-hands");
 const NET_CREATE = key("network", "create", "--label", "agro.hand.network=1", "agro-hands");
-const brainConnect = (host = BRAIN_HOST) => key("network", "connect", "agro-hands", host);
+const brainConnect = (host = BRAIN_ID) => key("network", "connect", "agro-hands", host);
 const volumeCreated = (name: string) => key("volume", "inspect", "--format", "{{.CreatedAt}}", `agro-hand-${name}`);
 const imageTags = (name: string) => key("image", "ls", "--format", "{{.Tag}}", `agro-hand-${name}`);
 const volumeUsers = (name: string) => key("ps", "-a", "-q", "--filter", `volume=agro-hand-${name}`);
@@ -118,7 +121,7 @@ const CLEANUP_OK: Script = {
   [key("volume", "rm", "agro-hand-copy")]: ok(),
   [key("image", "rm", "agro-hand-copy:fork-c0ffee")]: ok(),
 };
-const handsNetwork = (host = BRAIN_HOST): Script => ({ [NET_LABEL]: ok("1\n"), [brainConnect(host)]: ok() });
+const handsNetwork = (host = BRAIN_ID): Script => ({ [NET_LABEL]: ok("1\n"), [brainConnect(host)]: ok() });
 const brainNets = (...nets: string[]): Script => ({
   [NETS]: ok(`${BRAIN_ID} ${nets.join(" ")}\n`),
   ...Object.fromEntries(nets.map((net) => [internal(net), ok("false\n")])),
@@ -169,6 +172,16 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     "agro.hand.owner=c0ffee",
     "--label",
     network[0] === "--network" ? "agro.hand.mode=container" : "agro.hand.mode=host",
+    "--label",
+    "agro.node=1",
+    "--label",
+    "agro.node.id=c0ffee",
+    "--label",
+    `agro.name=agro-hand-${name}`,
+    "--label",
+    "agro.role=hand",
+    "--label",
+    "agro.provider=docker",
     "--restart",
     "unless-stopped",
     "--init",
@@ -459,20 +472,15 @@ describe("docker provider guards", () => {
     const { provider, calls } = setup(
       {
         [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
-        [key("container", "inspect", "--format", NETWORKS_FORMAT, "agro-hand-alpha")]: ok(`${ID} agro-sbx-local_default\n`),
+        [BRAIN_PS]: ok(`${ID}\n`),
+        [key("container", "inspect", "--format", NETWORKS_FORMAT, ID)]: ok(`${ID} agro-sbx-local_default agro-hands\n`),
         [internal("agro-sbx-local_default")]: ok("false\n"),
-        ...handsNetwork("agro-hand-alpha"),
+        [NET_LABEL]: ok("1\n"),
       },
-      { hostname: () => "agro-hand-alpha", inContainer: () => true },
+      { hostname: () => "web", inContainer: () => true },
     );
     const result = await act(provider, verb, "alpha");
-    expect(result).toEqual({
-      ok: false,
-      error:
-        verb !== "fork"
-          ? "this brain runs in a container that Docker does not know by its host name agro-hand-alpha; run the brain container with its default host name on a user-defined network, not the host network"
-          : `refusing to ${verb} alpha: it is this brain`,
-    });
+    expect(result).toEqual({ ok: false, error: `refusing to ${verb} alpha: it is this brain` });
     expect(mutations(calls)).toEqual([]);
     expect(networkCalls(calls)).toEqual([]);
   });
@@ -528,7 +536,7 @@ describe("docker provider create", () => {
     );
     const result = await provider.create({ name, spec: "n4" }, silent);
     expect(dockerRuns(calls)).toEqual([argv]);
-    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_HOST}`]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_ID}`]);
     expect(result.ok).toBe(true);
     if (!result.ok) return;
     expect(result.value.sshDest).toBe("sandbox@agro-hand-beta");
@@ -598,7 +606,7 @@ describe("docker provider create", () => {
     const result = await provider.create({ name }, silent);
     expect(result.ok).toBe(true);
     const pull = calls.find((c) => c.args[0] === "pull");
-    expect(pull?.env).toEqual({ PATH: "/usr/bin", DOCKER_CONFIG: TMP });
+    expect(pull?.env).toEqual({ PATH: "/usr/bin", AGRO_NODE_ID: NODE_ID, DOCKER_CONFIG: TMP });
     expect(temps).toEqual({ made: [TMP], removed: [TMP] });
     expect(calls.filter((c) => !["pull", "context"].includes(c.args[0])).every((c) => c.env === undefined)).toBe(true);
   });
@@ -1254,41 +1262,58 @@ describe("docker provider exact-name references and brain guard", () => {
     expect(result.ok && result.value.id).toBe(ID);
   });
 
-  it("refuses a brain container that Docker does not know by its host name", async () => {
-    const { provider, calls } = setup(createScript("alpha", { [NETS]: noObject(BRAIN_HOST) }), {
-      inContainer: () => true,
+  it("treats a brain on the host as host mode without a label lookup", async () => {
+    const { provider, calls } = setup({ [LIST]: ok("") }, { env: { PATH: "/usr/bin" } });
+    expect(await provider.list()).toEqual({ ok: true, value: [] });
+    expect(calls.some((c) => c.args.join(" ") === BRAIN_PS.replace(/^docker /, ""))).toBe(false);
+  });
+
+  it("finds a brain in a container by its agro.node.id label and connects it by container id", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        ...brainNets("agro-sbx-local_default"),
+        [key(...runArgv("alpha", 2, ["--network", "agro-hands"]))]: ok(`${ID}\n`),
+      }),
+      { hostname: () => "agro-sbx-local", inContainer: () => true },
+    );
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    const lookups = calls.filter((c) => c.args.includes(`label=agro.node.id=${NODE_ID}`)).map((c) => c.args);
+    expect(lookups).toEqual([
+      ["ps", "--no-trunc", "--filter", `label=agro.node.id=${NODE_ID}`, "--filter", "label=agro.role=brain", "--format", "{{.ID}}"],
+    ]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_ID}`]);
+  });
+
+  it("refuses a brain in a container without AGRO_NODE_ID and names the remedy", async () => {
+    const { provider, calls } = setup(
+      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [key("rm", "-f", ID)]: ok() },
+      { env: { PATH: "/usr/bin" }, inContainer: () => true },
+    );
+    expect(await provider.destroy("alpha")).toEqual({
+      ok: false,
+      error: `this brain runs in a container without AGRO_NODE_ID; ${RECREATE}`,
     });
+    expect(mutations(calls)).toEqual([]);
+    expect(calls.some((c) => c.args[0] === "ps" || c.args[0] === "network")).toBe(false);
+  });
+
+  it("refuses a brain when no running container carries its node label", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [BRAIN_PS]: ok("") }), { inContainer: () => true });
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: `this brain runs in a container that Docker does not know by its host name ${BRAIN_HOST}; run the brain container with its default host name on a user-defined network, not the host network`,
+      error: `no running container carries the label agro.node.id=${NODE_ID}; ${RECREATE}`,
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
   });
 
-  it("refuses a hex brain host name whose container id does not start with it", async () => {
-    const { provider, calls } = setup(
-      { [NETS]: ok(`${ID2} agro-sbx-local_default\n`), [internal("agro-sbx-local_default")]: ok("false\n"), ...handsNetwork() },
-      { inContainer: () => true },
-    );
-    const result = await provider.resolve("alpha");
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toContain("does not know by its host name");
-    expect(networkCalls(calls)).toEqual([]);
-  });
-
-  it("refuses to destroy from a brain container with a custom host name", async () => {
-    const { provider, calls } = setup(
-      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [key("rm", "-f", ID)]: ok() },
-      { hostname: () => "web", inContainer: () => true },
-    );
-    expect(await provider.destroy("alpha")).toEqual({
+  it("refuses a brain when two running containers carry its node label", async () => {
+    const { provider, calls } = setup({ [BRAIN_PS]: ok(`${BRAIN_ID}\n${ID2}\n`) }, { inContainer: () => true });
+    expect(await provider.resolve("alpha")).toEqual({
       ok: false,
-      error:
-        "this brain runs in a container that Docker does not know by its host name web; run the brain container with its default host name on a user-defined network, not the host network",
+      error: `2 running containers carry the label agro.node.id=${NODE_ID}; remove every copy but this brain`,
     });
-    expect(mutations(calls)).toEqual([]);
-    expect(calls.some((c) => c.args[0] === "network")).toBe(false);
+    expect(networkCalls(calls)).toEqual([]);
   });
 });
 
@@ -1318,7 +1343,7 @@ describe("docker provider agro-hands network", () => {
     );
     expect((await provider.create({ name }, silent)).ok).toBe(true);
     expect(dockerRuns(calls)).toEqual([argv]);
-    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_HOST}`]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_ID}`]);
     expect(calls.some((c) => c.args.join(" ") === "network inspect --format {{.Internal}} bridge")).toBe(false);
   });
 
@@ -1364,7 +1389,7 @@ describe("docker provider agro-hands network", () => {
     expect((await provider.create({ name }, silent)).ok).toBe(true);
     expect(networkCalls(calls)).toEqual([
       "network create --label agro.hand.network=1 agro-hands",
-      `network connect agro-hands ${BRAIN_HOST}`,
+      `network connect agro-hands ${BRAIN_ID}`,
     ]);
   });
 
@@ -1394,7 +1419,7 @@ describe("docker provider agro-hands network", () => {
     expect((await provider.resolve("alpha")).ok).toBe(true);
     expect(networkCalls(calls)).toEqual([
       "network create --label agro.hand.network=1 agro-hands",
-      `network connect agro-hands ${BRAIN_HOST}`,
+      `network connect agro-hands ${BRAIN_ID}`,
     ]);
   });
 
@@ -1421,7 +1446,7 @@ describe("docker provider agro-hands network", () => {
         [brainConnect()]: {
           status: 1,
           stdout: "",
-          stderr: `Error response from daemon: endpoint with name ${BRAIN_HOST} already exists in network agro-hands\n`,
+          stderr: `Error response from daemon: endpoint with name ${BRAIN_ID} already exists in network agro-hands\n`,
         },
         [inspect("agro-hand-alpha")]: HAND,
       },
@@ -1435,7 +1460,7 @@ describe("docker provider agro-hands network", () => {
     const { provider, calls } = setup({ ...brainNets("agro-sbx-local_default"), [inspect("agro-hand-alpha")]: HAND }, inContainer);
     const result = await provider.resolve("alpha");
     expect(result.ok && result.value.sshDest).toBe("sandbox@agro-hand-alpha");
-    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_HOST}`]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_ID}`]);
   });
 
   it("makes no connect call for a brain that is already on agro-hands", async () => {
@@ -1738,7 +1763,7 @@ describe("docker provider pull environment", () => {
         [PULL]: ok(),
         [key(...runArgv(name, 2, ["--network", "agro-hands"]))]: ok(`${ID}\n`),
       }),
-      { env: { PATH: "/usr/bin", DOCKER_CONTEXT: "colima" }, inContainer: () => true },
+      { env: { PATH: "/usr/bin", AGRO_NODE_ID: NODE_ID, DOCKER_CONTEXT: "colima" }, inContainer: () => true },
     );
     expect(await provider.create({ name }, silent)).toEqual({
       ok: false,

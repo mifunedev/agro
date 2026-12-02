@@ -20,7 +20,7 @@ The same schema has two homes, and the flag you pass picks one:
 
 | Home | Path | Written by | Holds |
 | --- | --- | --- | --- |
-| **Registry entry** | `${AGRO_HOME:-~/.agro}/sandboxes/<name>/agro.json` | `agro sandbox install docker`, then `agro config set --sandbox <name>` | the sandbox: `name`, `checkout`, `timezone`, `git.*`, `access.*`, `image.*`, `storage.homePath`, `composeOverrides` |
+| **Registry entry** | `${AGRO_HOME:-~/.agro}/sandboxes/<name>/agro.json` | `agro sandbox install docker`, then `agro config set --sandbox <name>` | the sandbox: `name`, `nodeId`, `checkout`, `timezone`, `git.*`, `access.*`, `image.*`, `storage.homePath`, `composeOverrides` |
 | **Project** | `<repo>/agro.json` | you, and `agro config set` with no flag | the settings a checkout wants to carry in git |
 
 `agro sandbox install docker` writes the registry entry and, beside it, the
@@ -84,6 +84,7 @@ or the CLI consumes the field itself.
 | --- | --- | --- | --- | --- |
 | `version` | number | `1` | — | Schema version. Must be `1`. |
 | `name` | string | directory name | `SANDBOX_NAME` | Container and Compose project name. |
+| `nodeId` | string (12 lowercase hex characters) | generated | `AGRO_NODE_ID` | Stable node ID of the sandbox. `agro sandbox install docker` writes it for a new entry. Each lifecycle verb writes it for an entry without one before Compose runs. Compose sets it as the container label `agro.node.id` and as the environment variable `AGRO_NODE_ID`. A brain container finds itself through this label. Do not copy or change the value. |
 | `runtime` | `"docker"` | unset | — | Legacy field. The only accepted value is `docker`. An unset field means `docker`. `agro sandbox install docker` does not write the field, and `agro config set` does not accept the field. An earlier release can have written a different value. Any other value makes the `agro.json` invalid. `agro sandbox list` skips an entry with an invalid `agro.json` and prints one warning line. Each other verb that targets the entry prints the validation error and a remedy, and exits 1. To fix the entry, correct its `agro.json` or remove the entry directory. For the retired value `openshell`, the remedy adds a first step: run `openshell sandbox delete <name>`, then remove the entry directory. |
 | `checkout` | string | unset | `AGRO_REPO_DIR` | Absolute **host** path of a checkout to bind-mount at `/home/sandbox/harness`. `agro sandbox install docker --checkout <dir>` sets the field. The CLI selects the build-capable compose base only when that path holds `.devcontainer/Dockerfile`. This field also lets a lifecycle verb resolve this sandbox from inside that directory. Unset means image-only: the entrypoint seeds the workspace volume from the image's `/opt/agro-seed`. The field `repo` and the flag `--repo` remain as deprecated aliases. A file that holds both fields uses `checkout`. |
 | `timezone` | string | `America/Los_Angeles` | `TZ` | Timezone for log timestamps. |

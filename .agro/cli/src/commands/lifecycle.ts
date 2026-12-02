@@ -19,7 +19,13 @@ import { renderComposeEnv } from "../lib/config-render.js";
 import { getAgroConfigValue, agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
-import { materialize, registryRoot, resolveSandboxEntry, type SandboxEntry } from "../lib/registry.js";
+import {
+  ensureNodeIdentity,
+  materialize,
+  registryRoot,
+  resolveSandboxEntry,
+  type SandboxEntry,
+} from "../lib/registry.js";
 import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
@@ -95,11 +101,11 @@ export interface SandboxOptions extends LifecycleOptions {
 
 function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
-  if (existsSync(agroConfigPath(entry.root))) {
-    const repo = entry.config.repo;
-    materialize(entry.root, repo === undefined || repo === "" ? {} : { repo }, entry.config);
-  }
-  return entry;
+  if (!existsSync(agroConfigPath(entry.root))) return entry;
+  const config = ensureNodeIdentity(entry.root, entry.config);
+  const repo = config.repo;
+  materialize(entry.root, repo === undefined || repo === "" ? {} : { repo }, config);
+  return { root: entry.root, config };
 }
 
 function sandboxRoot(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): string {
@@ -200,8 +206,7 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
     return 1;
   }
   await maybePromptDockerSocket(root, io, opts.bin);
-  requireLifecycleScript(root, "docker-compose.sh");
-  ensureSandboxPassword(root);
+  requireLifecycleScript(root, "docker-compose.sh");  ensureSandboxPassword(root);
 
   if (imageRef !== undefined) {
     io.stdout(`image mode: ${imageRef} (skipping local build)\n`);
