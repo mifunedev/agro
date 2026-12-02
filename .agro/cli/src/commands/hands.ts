@@ -75,6 +75,7 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
 ] as const;
 const DOCKER_CREATE_FLAGS: readonly string[] = ["--spec", "--profile"];
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const DISPOSABLE_AGRO_LINE = "only a sandbox-profile hand can be disposable: drop --disposable, or use --profile sandbox";
 
 export const HAND_MISSING =
   "no <hand> given — an unquoted #<index> starts a shell comment; write the bare index (4) or quote '#4'";
@@ -285,8 +286,9 @@ hands reach \`running\`, else 1. With N equal to 1, the output does not change.
 
 \`create --disposable\` requests a disposable hand with no data volume.
 --disposable applies only to console hands. Only a sandbox-profile hand can
-be disposable: the console refuses \`--profile agro --disposable\` with
-HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED. On a disposable hand, \`pause\`,
+be disposable: \`create --profile agro --disposable\` exits 1 before it sends
+a request. When the console refuses a disposable hand with
+HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED, \`create\` exits 1. On a disposable hand, \`pause\`,
 \`resume\`, and \`fork\` exit 1 when the console returns
 HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} hands destroy <hand>\`.
 The platform deletes a running disposable hand at the end of the
@@ -605,6 +607,7 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
   }
   const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
+  if (args.disposable === true && args.profile === "agro") return { ok: false, error: DISPOSABLE_AGRO_LINE };
   return { ok: true, args };
 }
 

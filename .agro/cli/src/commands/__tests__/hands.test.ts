@@ -861,6 +861,8 @@ describe("agro hands disposable hands", () => {
     const help = handsHelp("agro");
     expect(help).toContain("[--code-server] [--disposable]");
     expect(help).toContain("HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED");
+    expect(help).toContain("`create --profile agro --disposable` exits 1 before it sends\na request.");
+    expect(help).not.toContain("the console refuses `--profile agro --disposable`");
     expect(help).toContain("--disposable applies only to console hands");
     expect(help).toContain("HTTP 409 NODE_DISPOSABLE");
     for (const verb of ["`pause`", "`resume`", "`fork`"]) expect(help).toContain(verb);
@@ -992,11 +994,26 @@ describe("agro hands create profile and app flags", () => {
     expect(h.calls).toHaveLength(1);
   });
 
-  it("posts --profile agro --disposable and prints the sandbox-only line on HTTP 422", async () => {
+  it.each([
+    [["--profile", "agro", "--disposable"]],
+    [["--disposable", "--profile=agro"]],
+    [["--operator", "--profile", "agro", "--disposable"]],
+  ])("refuses %j in argument parsing before any API call", async (flags) => {
+    const h = operator([QUEUED, RUNNING]);
+    expect(await runHands(["create", ...flags], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      "agro hands create: only a sandbox-profile hand can be disposable: drop --disposable, or use --profile sandbox\n",
+    );
+    expect(h.calls).toEqual([]);
+    expect(h.reads).not.toContain(LOCAL_KEY_PATH);
+    expect(h.stdout()).toBe("");
+  });
+
+  it("prints the sandbox-only line when the console refuses a disposable hand with HTTP 422", async () => {
     const h = harness([{ status: 422, body: { error: "Only sandbox nodes can be disposable", code: "DISPOSABLE_PROFILE_UNSUPPORTED" } }]);
-    expect(await runHands([...BASE_CREATE, "--profile", "agro", "--disposable"], h.io, h.deps)).toBe(1);
+    expect(await runHands([...BASE_CREATE, "--disposable"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: ["agro"], disposable: true });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: [], disposable: true });
     expect(h.stderr()).toBe(
       "agro hands create: only a sandbox node can be disposable: drop --disposable, or use --profile sandbox\n",
     );
