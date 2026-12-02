@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add a default Antigravity CLI status line showing model, effort, context, quota usage, and git branch, seeded for new sandboxes without overwriting user files ([#1708](https://github.com/mifunedev/agro/issues/1708)).
+
 ## [0.42.0] - 2026-12-01
 
 ### Added
