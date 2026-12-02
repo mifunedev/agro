@@ -1,0 +1,118 @@
+# PRD: Scope the task Stop hook to the session that owns the task
+
+Status: DRAFT
+
+## User Stories
+
+### US-001: The Stop hook blocks and escalates only for the owning session
+
+**Description:** As a supervisor or another session in a checkout that an advisor owns, I want the task Stop hook to allow my stop. Then I never receive the advisor's next action, never change the advisor's counter, and never trigger the advisor's escalation.
+
+**Acceptance Criteria:**
+
+- [ ] Write the red tests first in `.agro/scripts/__tests__/hooks.test.ts`. Before the hook change, `pnpm exec vitest run .agro/scripts/__tests__/hooks.test.ts` fails on the new non-owner and claim cases. The worker reports the red run with its failing case names.
+- [ ] The test fixture sends `session_id` in each Stop event. A `claim(session, command)` helper sends a `PostToolUse` event with `tool_name: "Bash"`, `session_id`, `cwd`, and `tool_input.command`.
+- [ ] A `PostToolUse` event whose `tool_input.command` contains `.agro/skills/delegate/scripts/next.sh` and `--claim` writes the event `session_id` to `$(git rev-parse --git-path agro-next-owner)` and deletes the counter file `$(git rev-parse --git-path agro-next-stop)`. The hook prints nothing and exits 0.
+- [ ] A `PostToolUse` event with any other command, or with an empty `session_id`, changes neither file. The hook prints nothing and exits 0.
+- [ ] A Stop event from a session that is not the recorded owner prints nothing, exits 0, leaves the counter file byte-identical, and calls no escalation, at each blocking state and after 5 stops at one state with no `HEAD` change.
+- [ ] A Stop event when no owner file exists prints nothing, exits 0, writes no counter file, and calls no escalation.
+- [ ] After a claim, the owning session gets the same results as before the change: a block at `story <id>`, `close`, `push`, `ci`, `ci-red`, `review`, and `ready`; a release and one escalation after 3 blocks with no progress; a counter reset on a state change or a `HEAD` change; a separate counter in each worktree.
+- [ ] A claim by a second session moves the ownership to that session: the first session then gets no block, and the second session starts at count 1.
+- [ ] The Codex wrapper `.codex/hooks/task-next-stop.sh` passes the claim and the Stop event to the canonical hook.
+- [ ] `.claude/settings.json` and `.codex/hooks.json` each have one `PostToolUse` entry with `matcher: "Bash"` that runs the same command as their `Stop` entry. The wiring test asserts both entries.
+- [ ] `bash .agro/skills/delegate/scripts/next.sh --claim` prints the same two lines as `bash .agro/skills/delegate/scripts/next.sh` and exits 0, with and without `--task <slug>`. A case in `.agro/skills/delegate/scripts/__tests__/next.test.mjs` asserts this.
+- [ ] `pnpm test` exits 0.
+- [ ] `shellcheck -S warning .agro/hooks/task-next-stop.sh .agro/skills/delegate/scripts/next.sh` exits 0.
+- [ ] `bash .agro/scripts/link-providers.sh --check` exits 0.
+- [ ] The changed shell and test files hold no explanatory comments.
+
+### US-002: Document the claim step
+
+**Description:** As an advisor on Claude Code or Codex, I want the procedure and the harness docs to name the claim step. Then the Stop hook knows which session owns the task.
+
+**Acceptance Criteria:**
+
+- [ ] `/delegate` § Task lifecycle tells the advisor to run `bash .agro/skills/delegate/scripts/next.sh --claim` one time at the start of the run, and states that the Stop hook blocks and escalates only for the session that ran the claim in that checkout.
+- [ ] `/delegate` § Resume tells a new advisor session to run the claim before it continues.
+- [ ] `/supervisor` tells the supervisor to run `next.sh` without `--claim`.
+- [ ] `docs/harnesses/claude-code.md` and `docs/harnesses/codex.md` § Task lifecycle Stop hook describe the `PostToolUse` claim, the owner file `$(git rev-parse --git-path agro-next-owner)`, the allowed stop for a session that is not the owner, and the counter reset on a new claim. `docs/harnesses/codex.md` states that the new `PostToolUse` hook needs the same trust step as the `Stop` hook.
+- [ ] `CHANGELOG.md` `## [Unreleased]` § Fixed has one entry that links issue #1700.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed Markdown file.
+- [ ] `pnpm test` exits 0.
+
+## Summary
+
+`.agro/hooks/task-next-stop.sh` is the canonical Stop hook. `.claude/hooks` is a symlink to `.agro/hooks`. `.codex/hooks/task-next-stop.sh` is a wrapper that runs the canonical hook. Pi has no Stop hook.
+
+The hook resolves the checkout from the event `cwd` and runs `next.sh` there. The hook does not read `session_id`. On 2026-12-01 a supervisor session sat in the main checkout while an advisor in another Herdr pane owned the task on that checkout. The hook blocked each supervisor stop with the advisor's next action. The supervisor stops also advanced the shared counter at `$(git rev-parse --git-path agro-next-stop)`. After 3 blocks with no `HEAD` change, the hook runs `escalate.sh` with a false "lifecycle hook released a stop" escalation for the task.
+
+The selected approach records the owning session when the advisor runs `next.sh --claim`. The hook already receives every needed value on stdin. Claude Code and Codex send `session_id`, `cwd`, and `hook_event_name` to every hook, and `tool_input.command` to a `PostToolUse` hook. The installed Codex binary (`codex-cli 0.162.1`) contains the `PostToolUse` event name and the `session_id` and `tool_input` keys.
+
+## Key Integration Points
+| File | Function(s) / Symbol(s) | Role |
+|---|---|---|
+| `.agro/hooks/task-next-stop.sh` | `PostToolUse` branch, owner check, `counter_file` | The hook records the owner session and allows the stop for each other session |
+| `.agro/skills/delegate/scripts/next.sh` | argument loop | Accepts `--claim` and prints the state as before |
+| `.claude/settings.json` | `hooks.PostToolUse` | Runs the canonical hook after each Bash call |
+| `.codex/hooks.json` | `hooks.PostToolUse` | Runs the Codex wrapper after each Bash call |
+| `.codex/hooks/task-next-stop.sh` | `exec bash` | The wrapper stays the same and passes stdin to the canonical hook |
+| `.agro/scripts/__tests__/hooks.test.ts` | `stopFixture`, `task lifecycle stop hook` | Proves the owner, non-owner, and claim behavior |
+| `.agro/skills/delegate/scripts/__tests__/next.test.mjs` | argument cases | The test proves the same output with `--claim` |
+
+## Interface Integration Points
+| Surface | Change Type | Description |
+|---|---|---|
+| `next.sh --claim` | New flag | Prints the same output. The hook records the calling session as the owner |
+| `agro-next-owner` git path | New file | Holds the owner `session_id` for the checkout |
+| Claude Code and Codex `PostToolUse` | New wiring | Runs the canonical hook after each Bash call |
+
+## Storage
+
+The owner file is `$(git rev-parse --path-format=absolute --git-path agro-next-owner)`. It holds one line: the owner `session_id`. Each worktree has its own owner file, like the counter file. The counter file `agro-next-stop` keeps its format. Only the owner session writes the counter file, and each claim deletes it, so the counter belongs to one owner.
+
+## Architectural Decisions
+
+- Ownership signal: the harness `session_id` of the session that ran `next.sh --claim` in the checkout. Only hooks receive `session_id`, so a hook records it. The advisor needs no session ID value. No tmux or Herdr pane state takes part.
+- An explicit `--claim` flag starts the ownership, not each `next.sh` run. `/supervisor` tells the supervisor to judge completion from `next.sh` output in the advisor's checkout. A claim on each run would move the ownership to the supervisor.
+- One canonical script handles both events, so the owner and counter paths have one owner. The script branches on `hook_event_name`. No new provider mirror, wrapper, or `link-providers.sh` entry is necessary.
+- No owner file means no block. A block for an unclaimed checkout reproduces the defect for a supervisor that stops before the advisor claims.
+- The owner file scopes the Stop hook only. Task identity and task state stay in `prd.json` and do not depend on a session, per `.agro/tasks/AGENTS.md`.
+- Rejected: a match on the session transcript. The transcript of a supervisor holds the text `next.sh` from skill reads and briefs, so the match is not truthful.
+- Rejected: a session ID in `prd.json`. The advisor cannot read its own `session_id`.
+
+## Test Plan (TDD)
+| Test File | Case(s) | Validates |
+|---|---|---|
+| `.agro/scripts/__tests__/hooks.test.ts` | non-owner gets no block, no counter change, no escalation | The defect |
+| `.agro/scripts/__tests__/hooks.test.ts` | no owner file allows the stop | Unclaimed checkout |
+| `.agro/scripts/__tests__/hooks.test.ts` | claim records the session and resets the counter; other commands change nothing | Claim |
+| `.agro/scripts/__tests__/hooks.test.ts` | second claim moves the ownership | Resume |
+| `.agro/scripts/__tests__/hooks.test.ts` | existing block, release, escalation, reset, worktree, and Codex cases after a claim | Owner behavior stays the same |
+| `.agro/scripts/__tests__/hooks.test.ts` | `PostToolUse` wiring in both providers | Wiring |
+| `.agro/skills/delegate/scripts/__tests__/next.test.mjs` | `--claim` output equals plain output | Flag |
+
+## Design Principles
+
+- Use the signal that the harness already sends. Add one file and one flag, no service.
+- Keep one canonical hook. Do not patch a provider mirror.
+- Fail open: an unreadable event, a missing owner, or a git error allows the stop.
+- No explanatory comments in tracked code.
+
+## Out of Scope
+
+- Pi wiring. Pi has no Stop hook.
+- Changes to `next.sh` states or to `escalate.sh`.
+- Migration of in-flight tasks. An in-flight advisor runs the claim one time.
+- No user interface, server, or API change. The evidence story does not apply.
+
+## Open Questions
+
+None.
+
+## Acceptance Criteria
+- [ ] A session that is not the recorded owner gets no block, writes no counter, and triggers no escalation.
+- [ ] The owning session keeps the block, the counter, and the one escalation after 3 blocks with no progress.
+- [ ] The new tests fail before the hook change and pass after it.
+- [ ] CI is green on the PR head.
+
+## Lessons
