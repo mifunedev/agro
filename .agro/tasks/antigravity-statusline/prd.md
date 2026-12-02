@@ -35,7 +35,7 @@ Status: DRAFT
 - [ ] When `<dest>/.gemini/antigravity-cli/statusline.sh` or `<dest>/.gemini/antigravity-cli/settings.json` already exists, `seed_antigravity_config` leaves the existing file unchanged.
 - [ ] `.agro/scripts/__tests__/entrypoint-seed.test.ts` tests fresh seeding, file modes (`0755` and `0600`), valid JSON keys, and non-clobber behavior on re-run.
 - [ ] `.agro/cli/src/__tests__/harness-catalog.test.ts` asserts that `.devcontainer/Dockerfile` and `.devcontainer/entrypoint.sh` include both `defaultPermissionMode` and `statusLine`.
-- [ ] `pnpm test:scripts` and `pnpm typecheck` exit `0`.
+- [x] `pnpm test:scripts` and `pnpm typecheck` exit `0`.
 
 ### US-003: Document the Antigravity CLI status line and update changelog
 
@@ -131,8 +131,12 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] Each story passes.
-- [ ] `pnpm test:scripts` and `pnpm typecheck` exit `0`.
-- [ ] CI on the PR is green.
+- [x] Each story passes.
+- [x] `pnpm test:scripts` and `pnpm typecheck` exit `0`.
+- [x] CI on the PR is green.
 
 ## Lessons
+
+- Claim: The independent code review of `development...737e28b8` found no defect that needs a fix. Evidence: the seed paths resolve: `.agro/install/` is copied to `/home/sandbox/install/` before the `install` step, and `/opt/home-seed` comes from the `home` stage. `seed_antigravity_config` runs after `seed_home`. The targeted vitest suites pass 23/23. Outcome: dropped, with no finding to repair.
+- Claim: `bundle-identity.test.ts` fails under umask `002` with `agro clipboard: unsafe directory`. Evidence: the test passes 6/6 under umask `022`, CI is green, and the PR changes no clipboard file. Outcome: dropped, because the failure is an environment flake outside this PR.
+- Claim: The original advisor session stopped after the push because the Antigravity quota ran out. Evidence: the pane showed `Individual quota reached` during the CI and review step. Outcome: dropped, because this is a process observation. A Claude Code session completed the review and Close steps.
