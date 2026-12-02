@@ -17,7 +17,7 @@ Status: DRAFT
 
 ## Summary
 
-`development` at `458d6d46` names 0.41.1. Tag `v0.41.1` exists. A release push now is the unchanged-version case of `/release`: the run is green and publishes nothing. Five merged PRs (#1695, #1696, #1697, #1701, #1703) sit under `## [Unreleased]`. The operator selected 0.42.0, a minor bump, because #1695 adds the `docker` provider to `agro hands`.
+`development` at `458d6d46` names 0.41.1. Tag `v0.41.1` exists. A release push now is the unchanged-version case of `/release`: the run is green and publishes nothing. Ten PRs merged since `v0.41.1` (#1685, #1687, #1689, #1691, #1693, #1695, #1696, #1697, #1701, #1703) sit under `## [Unreleased]`. The operator selected 0.42.0, a minor bump, because #1695 adds the `docker` provider to `agro hands`.
 
 The bump follows `/release` § Version sites and `/git` § Releases. The format of `CHANGELOG.md` follows the v0.41.1 release commit `533ebe78`: the empty `## [Unreleased]` heading stays, and a dated heading goes below it.
 
