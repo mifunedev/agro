@@ -19,13 +19,13 @@ An explicit operator approval of the plan authorizes the full run: the issue,
 merge stays with the operator. This section is the only copy of the approval
 scope.
 
-At the start of the run, run
-`bash .agro/skills/delegate/scripts/next.sh --claim` one time, as its own
-command. The claim prints the current state and records this session as the
-owner of the checkout. The Stop hook blocks and escalates only for the session
-that ran the claim in that checkout. The hook allows the stop for each other
-session. A claim by another session moves the ownership and resets the block
-counter.
+After the draft PR steps check out the task branch in the task checkout, and
+before the first wave, run `bash .agro/skills/delegate/scripts/next.sh --claim`
+in that checkout as its own command. The claim prints the current state and
+records this session as the owner of the checkout. The Stop hook blocks and
+escalates only for the session that ran the claim in that checkout. The hook
+allows the stop for each other session. A claim by another session moves the
+ownership and resets the block counter.
 
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
 Do the next action of that state, then run the script again. The run stops
@@ -276,8 +276,9 @@ After acceptance, do these steps on the task branch:
 
 There is no separate ledger. `prd.json` holds the state.
 
-1. In a new advisor session, run
-   `bash .agro/skills/delegate/scripts/next.sh --claim` before you continue.
+1. Run `bash .agro/skills/delegate/scripts/next.sh --claim` again before you
+   continue in a new session, after `/clear` or another change of session ID,
+   and when a task reopens after `done`.
 2. Read `prd.json`.
 3. Take the next story with `passes: false` whose dependencies passed.
 4. Re-verify the stories it builds on.

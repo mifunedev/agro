@@ -85,11 +85,11 @@ Run interactive sessions in Herdr so the session survives a disconnect: `agro to
 The `Stop` entry in `.codex/hooks.json` runs `.codex/hooks/task-next-stop.sh`. The wrapper calls the canonical hook `.agro/hooks/task-next-stop.sh`. For the owner session, the hook runs `bash .agro/skills/delegate/scripts/next.sh` and reads the state on the first line:
 
 - At `story <id>`, `close`, `push`, `ci`, `ci-red`, `review`, or `ready`, the hook blocks the stop. The block reason holds the `next.sh` output.
-- At `none` or `done`, the hook allows the stop and deletes the owner file and the counter.
-- At `blocked <reason>`, the hook allows the stop.
+- At `done`, the hook allows the stop and deletes the owner file and the counter.
+- At `none` or `blocked <reason>`, the hook allows the stop. The owner file stays.
 - If `next.sh` fails or the directory is not a git repository, the hook allows the stop.
 
-A `PostToolUse` entry with matcher `Bash` runs the same wrapper after each Bash call. The hook records a claim only when the full command is one call of `.agro/skills/delegate/scripts/next.sh` with `--claim` and an optional `--task <slug>`. The command can start with `bash ` and a path prefix. Run the claim as its own command, not in a chain. For a claim, the hook writes the session ID to the owner file `$(git rev-parse --git-path agro-next-owner)`. Each worktree has its own owner file. A claim by the current owner changes nothing. A claim that changes the owner resets the counter. When no owner file exists or the session is not the owner, the hook allows the stop. The hook then writes no counter and runs no escalation.
+A `PostToolUse` entry with matcher `Bash` runs the same wrapper after each Bash call. The hook records a claim only when the full command is `[bash ]<path>.agro/skills/delegate/scripts/next.sh --claim`. The `bash ` word and an unquoted path prefix are optional. A `--task` argument, a quoted or variable path, or a chained command records no owner. Run the claim as its own command. For a claim, the hook writes the session ID to the owner file `$(git rev-parse --git-path agro-next-owner)`. Each worktree has its own owner file. A claim by the current owner changes nothing. A claim that changes the owner resets the counter. When no owner file exists or the session is not the owner, the hook allows the stop. The hook then writes no counter and runs no escalation.
 
 The hook keeps a counter at `$(git rev-parse --git-path agro-next-stop)`. Each worktree has its own counter. After 3 blocks with the same state and the same `HEAD`, the hook allows the stop and runs `/escalate` one time.
 
