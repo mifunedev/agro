@@ -38,7 +38,7 @@ describe("cli-first help — the single agro identity", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     expect(text).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
     expect(text).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
-    expect(text).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(install\|list\|upgrade\)$/m);
+    expect(text).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(create\|list\|upgrade\)$/m);
     expect(text).toMatch(/^agro — AGRO CLI/);
   });
 
@@ -87,6 +87,17 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toMatch(/^agro sandbox — Create and list sandboxes\n/);
     expect(text).toMatch(/^  agro sandbox list \[--json\]$/m);
     expect(text).toMatch(/^  agro sandbox upgrade <name> --version <X\.Y\.Z>$/m);
+  });
+
+  it("sandbox help and top-level help show sandbox create as the primary form", () => {
+    const sandbox = captureStdout(() => printSandboxHelp("agro"));
+    expect(sandbox).toMatch(/^  agro sandbox create \[name\] \[--name <name>\]/m);
+    expect(sandbox).toMatch(/--docker-socket/);
+    expect(sandbox).not.toMatch(/^ {2}agro sandbox install docker/m);
+    const top = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    expect(top).toMatch(/^ {2}agro sandbox <args\.\.\.> .*\(create\|list\|upgrade\)$/m);
+    expect(top).not.toContain("sandbox install");
+    expect(top).not.toContain("install|list|upgrade");
   });
 });
 
@@ -158,7 +169,7 @@ describe.concurrent(
       expect(top.code).toBe(0);
       expect(top.stdout).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
       expect(top.stdout).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
-      expect(top.stdout).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(install\|list\|upgrade\)$/m);
+      expect(top.stdout).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(create\|list\|upgrade\)$/m);
     });
 
     it("clipboard help documents lifecycle and default port without running a service", async () => {

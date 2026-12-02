@@ -131,7 +131,7 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
   process.stdout.write(`${bin} — ${title} (v${VERSION})
 
 Usage:
-  ${bin} sandbox <args...>      Create, list, and upgrade sandboxes (install|list|upgrade)
+  ${bin} sandbox <args...>      Create, list, and upgrade sandboxes (create|list|upgrade)
   ${bin} shell [name]           Open a zsh shell in the running sandbox container
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
@@ -173,7 +173,7 @@ Usage:
 
 ${stateNames(bin).configFile} holds every non-secret setting and is tracked by git. Credentials live
 in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
-change with \`${bin} stop <name> && ${bin} sandbox install docker --name <name>\`. Field
+change with \`${bin} stop <name> && ${bin} sandbox create <name>\`. Field
 reference:
 ${sourceDocsUrl("docs/configuration.md")}
 

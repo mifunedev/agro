@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runSandboxInstall, runSandboxList, type SandboxIO } from "../commands/sandbox.js";
+import { runSandboxCreate, runSandboxInstall, runSandboxList, type SandboxIO } from "../commands/sandbox.js";
+import { parseSandboxArgs, runSandboxCommand } from "../controllers/sandbox.js";
 import { entryRoot, materialize } from "../lib/registry.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
 import { agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
@@ -359,14 +360,14 @@ describe("agro sandbox upgrade", () => {
   });
 });
 
-describe("agro sandbox install — name rule", () => {
+describe("agro sandbox create — name rule", () => {
   it.each(["Bad_Name", "-box", "box-", "my-box-", "a".repeat(64)])("refuses %s for a new entry and writes no entry", async (name) => {
     const registryPath = registry();
     const { calls, run } = makeRunner();
     const { err, io } = makeIo();
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
+    expect(await runSandboxCreate({ bin: "agro", name, yes: true, run }, io)).toBe(1);
     expect(err.join("")).toBe(
-      `agro sandbox install: invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit\n`,
+      `agro sandbox create: invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit\n`,
     );
     expect(existsSync(registryPath)).toBe(false);
     expect(calls).toEqual([]);
@@ -378,9 +379,9 @@ describe("agro sandbox install — name rule", () => {
       const registryPath = registry();
       const { calls, run } = makeRunner();
       const { err, io } = makeIo();
-      expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "myhost", yes: true, run, hostname: host }, io)).toBe(1);
+      expect(await runSandboxCreate({ bin: "agro", name: "myhost", yes: true, run, hostname: host }, io)).toBe(1);
       expect(err.join("")).toBe(
-        'agro sandbox install: invalid sandbox name "myhost" — it equals the host hostname, and `agro run` keys its sweeps on the hostname; choose another name\n',
+        'agro sandbox create: invalid sandbox name "myhost" — it equals the host hostname, and `agro run` keys its sweeps on the hostname; choose another name\n',
       );
       expect(existsSync(registryPath)).toBe(false);
       expect(calls).toEqual([]);
@@ -391,7 +392,7 @@ describe("agro sandbox install — name rule", () => {
     const registryPath = registry();
     const { calls, run } = makeRunner();
     const { io } = makeIo(["myhost"]);
-    await expect(runSandboxInstall({ bin: "agro", runtime: "docker", name: "box", run, hostname: "myhost" }, io)).rejects.toThrow(
+    await expect(runSandboxCreate({ bin: "agro", name: "box", run, hostname: "myhost" }, io)).rejects.toThrow(
       'invalid sandbox name "myhost" — it equals the host hostname',
     );
     expect(existsSync(registryPath)).toBe(false);
@@ -401,7 +402,7 @@ describe("agro sandbox install — name rule", () => {
   it("accepts a new entry whose name only shares a prefix with the host hostname", async () => {
     registry();
     const { run } = makeRunner();
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "myhost-2", yes: true, run, hostname: "myhost" }, makeIo().io)).toBe(0);
+    expect(await runSandboxCreate({ bin: "agro", name: "myhost-2", yes: true, run, hostname: "myhost" }, makeIo().io)).toBe(0);
   });
 
   it.each([["64-character", "a".repeat(64)], ["trailing-dash", "foo-"]])(
@@ -413,9 +414,9 @@ describe("agro sandbox install — name rule", () => {
       writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name, image: { mode: "image" } })}\n`);
       const { calls, run } = makeRunner();
       const { err, io } = makeIo();
-      expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
+      expect(await runSandboxCreate({ bin: "agro", name, yes: true, run }, io)).toBe(1);
       expect(err.join("")).toBe(
-        `agro sandbox install: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
+        `agro sandbox create: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
           "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
       );
       const stored = readAgroConfig(agroConfigPath(root));
@@ -432,7 +433,7 @@ describe("agro sandbox install — name rule", () => {
     writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "my_box", image: { mode: "image" } })}\n`);
     const { calls, run } = makeRunner();
     const { err, out, io } = makeIo();
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "ok-box", yes: true, run }, io)).toBe(0);
+    expect(await runSandboxCreate({ bin: "agro", name: "ok-box", yes: true, run }, io)).toBe(0);
     expect(err.join("")).toBe("");
     const stored = readAgroConfig(agroConfigPath(root));
     expect(stored.name).toBe("ok-box");
@@ -459,8 +460,8 @@ describe("agro sandbox install — runtime selection", () => {
   it("writes no runtime field into the entry agro.json", async () => {
     const registryPath = registry();
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "plain", yes: true, run: makeRunner().run },
+      await runSandboxCreate(
+        { bin: "agro", name: "plain", yes: true, run: makeRunner().run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -470,9 +471,164 @@ describe("agro sandbox install — runtime selection", () => {
   });
 });
 
-describe("agro sandbox install — node identity", () => {
+describe("agro sandbox create — verb, alias, and name", () => {
+  const ALIAS_NOTICE =
+    "`agro sandbox install docker` is an alias of `agro sandbox create`. The alias goes away in the next release.\n";
+
+  it("creates the entry and starts the sandbox", async () => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { out, err, io } = makeIo();
+    expect(await runSandboxCreate({ bin: "agro", name: "box", yes: true, run }, io)).toBe(0);
+    expect(existsSync(agroConfigPath(join(registryPath, "box")))).toBe(true);
+    expect(calls.some((c) => c.args.includes("up"))).toBe(true);
+    expect(out.join("")).toContain("next: agro shell box\n");
+    expect(err.join("")).toBe("");
+  });
+
+  it("sets the same name from the positional and from --name", () => {
+    const fromPositional = parseSandboxArgs(["create", "box"]);
+    const fromFlag = parseSandboxArgs(["create", "--name", "box"]);
+    const fromBoth = parseSandboxArgs(["create", "box", "--name", "box"]);
+    expect(fromPositional).toEqual(fromFlag);
+    expect(fromBoth).toEqual(fromFlag);
+    expect(fromFlag.ok && fromFlag.args.name).toBe("box");
+    expect(fromFlag.ok && fromFlag.args.subcommand).toBe("create");
+  });
+
+  it("exits 1 and creates nothing when the positional and --name differ", async () => {
+    const registryPath = registry();
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    try {
+      expect(await runSandboxCommand(["create", "one", "--name", "two", "--yes"], "agro")).toBe(1);
+      expect(stderr.mock.calls.map((c) => String(c[0])).join("")).toBe(
+        'agro sandbox create: the name "one" conflicts with --name "two" — pass one name\n',
+      );
+    } finally {
+      stderr.mockRestore();
+    }
+    expect(existsSync(registryPath)).toBe(false);
+  });
+
+  it("runs install docker through create and prints the alias notice", async () => {
+    const createRegistry = registry();
+    expect(
+      await runSandboxCreate({ bin: "agro", name: "box", yes: true, run: makeRunner().run }, makeIo().io),
+    ).toBe(0);
+    const created = readJson(agroConfigPath(join(createRegistry, "box")));
+
+    const installRegistry = registry();
+    const { err, io } = makeIo();
+    expect(
+      await runSandboxInstall({ bin: "agro", runtime: "docker", name: "box", yes: true, run: makeRunner().run }, io),
+    ).toBe(0);
+    expect(err.join("")).toBe(ALIAS_NOTICE);
+    const installed = readJson(agroConfigPath(join(installRegistry, "box")));
+    expect(installed.storage).toEqual({ homeVolume: `agro-home-${installed.nodeId}` });
+    expect({ ...installed, nodeId: undefined, storage: undefined }).toEqual({ ...created, nodeId: undefined, storage: undefined });
+  });
+
+  it("parses install docker with the create flags", () => {
+    const parsed = parseSandboxArgs(["install", "docker", "--name", "box", "--docker-socket", "--yes"]);
+    expect(parsed.ok && parsed.args).toMatchObject({ subcommand: "install", runtime: "docker", name: "box", dockerSocket: true, yes: true });
+  });
+});
+
+describe("agro sandbox create — the Docker socket", () => {
+  const WARNING =
+    "agro sandbox create: warning: --docker-socket mounts the host Docker socket. The socket gives the sandbox root access on the host.\n";
+  const WIZARD_DEFAULTS = ["box", "", "", "", "n", ""];
+
+  function withStdinTTY(value: boolean): () => void {
+    const before = Object.getOwnPropertyDescriptor(process.stdin, "isTTY");
+    Object.defineProperty(process.stdin, "isTTY", { value, configurable: true });
+    return () => {
+      if (before) Object.defineProperty(process.stdin, "isTTY", before);
+      else delete (process.stdin as { isTTY?: boolean }).isTTY;
+    };
+  }
+
+  it("asks no Docker socket question in the wizard", async () => {
+    registry();
+    const { asked, io } = makeIo(WIZARD_DEFAULTS);
+    expect(await runSandboxCreate({ bin: "agro", run: makeRunner().run }, io)).toBe(0);
+    expect(asked.some((q) => /docker socket/i.test(q))).toBe(false);
+  });
+
+  it("sets access.dockerSocket with --docker-socket --yes and prints the warning", async () => {
+    const registryPath = registry();
+    const { err, asked, io } = makeIo();
+    expect(
+      await runSandboxCreate({ bin: "agro", name: "box", yes: true, dockerSocket: true, run: makeRunner().run }, io),
+    ).toBe(0);
+    expect(err.join("")).toBe(WARNING);
+    expect(asked).toEqual([]);
+    expect(readJson(agroConfigPath(join(registryPath, "box")))).toMatchObject({ access: { dockerSocket: true } });
+  });
+
+  it("asks on a terminal and sets access.dockerSocket on yes", async () => {
+    const registryPath = registry();
+    const { err, asked, io } = makeIo(["y", ...WIZARD_DEFAULTS]);
+    expect(await runSandboxCreate({ bin: "agro", dockerSocket: true, run: makeRunner().run }, io)).toBe(0);
+    expect(err.join("")).toBe(WARNING);
+    expect(asked[0]).toBe("Mount the host Docker socket? [y/N]");
+    expect(readJson(agroConfigPath(join(registryPath, "box")))).toMatchObject({ access: { dockerSocket: true } });
+  });
+
+  it.each(["n", ""])("exits 1 and writes no entry when the answer is %j", async (answer) => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { err, asked, io } = makeIo([answer, ...WIZARD_DEFAULTS]);
+    expect(await runSandboxCreate({ bin: "agro", name: "box", dockerSocket: true, run }, io)).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(err.join("")).toBe(`${WARNING}agro sandbox create: --docker-socket not confirmed. No entry is written.\n`);
+    expect(existsSync(registryPath)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("exits 1 and writes no entry without --yes and without a terminal", async () => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { err, io } = makeIo();
+    const restore = withStdinTTY(false);
+    try {
+      expect(await runSandboxCreate({ bin: "agro", name: "box", dockerSocket: true, run }, io)).toBe(1);
+    } finally {
+      restore();
+    }
+    expect(err.join("")).toBe(`${WARNING}agro sandbox create: --docker-socket needs --yes when no terminal is attached\n`);
+    expect(existsSync(registryPath)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("writes access.dockerSocket false for a new entry without --docker-socket", async () => {
+    const registryPath = registry();
+    expect(await runSandboxCreate({ bin: "agro", name: "box", yes: true, run: makeRunner().run }, makeIo().io)).toBe(0);
+    expect(readJson(agroConfigPath(join(registryPath, "box")))).toMatchObject({ access: { dockerSocket: false } });
+  });
+
+  it("keeps the existing entry value without --docker-socket", async () => {
+    const registryPath = registry();
+    const { run } = makeRunner();
+    expect(await runSandboxCreate({ bin: "agro", name: "box", yes: true, dockerSocket: true, run }, makeIo().io)).toBe(0);
+    expect(await runSandboxCreate({ bin: "agro", name: "box", yes: true, run }, makeIo().io)).toBe(0);
+    expect(readJson(agroConfigPath(join(registryPath, "box")))).toMatchObject({ access: { dockerSocket: true } });
+  });
+
+  it("keeps the repository seed value without --docker-socket", async () => {
+    const registryPath = registry();
+    const checkout = tempDir();
+    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, access: { dockerSocket: true } })}\n`);
+    expect(
+      await runSandboxCreate({ bin: "agro", name: "box", checkout, yes: true, run: makeRunner().run }, makeIo().io),
+    ).toBe(0);
+    expect(readJson(agroConfigPath(join(registryPath, "box")))).toMatchObject({ access: { dockerSocket: true } });
+  });
+});
+
+describe("agro sandbox create — node identity", () => {
   const install = (name: string, run: LifecycleRunner, checkout?: string) =>
-    runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run, ...(checkout ? { checkout } : {}) }, makeIo().io);
+    runSandboxCreate({ bin: "agro", name, yes: true, run, ...(checkout ? { checkout } : {}) }, makeIo().io);
 
   it("writes a 12-hex nodeId for a new entry before compose renders it, and keeps it on reinstall", async () => {
     const registryPath = registry();
@@ -533,7 +689,7 @@ describe("agro sandbox install — node identity", () => {
     writeFileSync(agroConfigPath(join(registryPath, name)), `${JSON.stringify({ version: 1, name, image: { mode: "image" }, ...body })}\n`);
   };
   const renameInWizard = (from: string, to: string) =>
-    runSandboxInstall({ bin: "agro", runtime: "docker", name: from, run: makeRunner().run }, makeIo([to]).io);
+    runSandboxCreate({ bin: "agro", name: from, run: makeRunner().run }, makeIo([to]).io);
 
   it("gives a new nodeId to a new entry the wizard renames from an entry with identity", async () => {
     const registryPath = registry();
@@ -561,7 +717,7 @@ describe("agro sandbox install — node identity", () => {
     writeEntry(registryPath, "preview", {});
     const before = readFileSync(agroConfigPath(join(registryPath, "preview")), "utf8");
     const { run } = makeRunner();
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "preview", yes: true, printArgv: true, run }, makeIo().io)).toBe(0);
+    expect(await runSandboxCreate({ bin: "agro", name: "preview", yes: true, printArgv: true, run }, makeIo().io)).toBe(0);
     expect(readFileSync(agroConfigPath(join(registryPath, "preview")), "utf8")).toBe(before);
   });
 
@@ -575,7 +731,7 @@ describe("agro sandbox install — node identity", () => {
   });
 });
 
-describe("agro sandbox install — build mode inference and the home mount", () => {
+describe("agro sandbox create — build mode inference and the home mount", () => {
   it("keeps image mode for a --checkout directory without .devcontainer/Dockerfile", async () => {
     const registryPath = registry();
     const plain = tempDir("oh-sandbox-plain-");
@@ -588,8 +744,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     };
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: plain, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: plain, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -612,8 +768,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     };
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: plain, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: plain, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -635,8 +791,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: plain, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: plain, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -651,8 +807,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: checkout, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: checkout, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -666,7 +822,7 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall({ bin: "agro", runtime: "docker", name: "box", yes: true, run }, makeIo().io),
+      await runSandboxCreate({ bin: "agro", name: "box", yes: true, run }, makeIo().io),
     ).toBe(0);
     const config = readJson(join(registryPath, "box", "agro.json"));
     expect(config).toMatchObject({ image: { mode: "image" } });
@@ -679,8 +835,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { calls, run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: plain, yes: true, printArgv: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: plain, yes: true, printArgv: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -694,8 +850,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", yes: true, printArgv: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", yes: true, printArgv: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -713,8 +869,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: checkout, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: checkout, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -736,11 +892,11 @@ describe("agro sandbox install — build mode inference and the home mount", () 
       const { asked, err, io } = makeIo(["never-read"]);
 
       expect(
-        await runSandboxInstall({ bin, runtime: "docker", name: "box", checkout: plain, run }, io),
+        await runSandboxCreate({ bin, name: "box", checkout: plain, run }, io),
       ).not.toBe(0);
       expect(asked).toEqual([]);
       const message = err.join("");
-      expect(message).toContain(`${bin} sandbox install:`);
+      expect(message).toContain(`${bin} sandbox create:`);
       expect(message).toContain("--checkout");
       expect(message).toContain(join(plain, ".devcontainer", "Dockerfile"));
     },
@@ -756,7 +912,7 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { calls, run } = makeRunner();
 
     expect(
-      await runSandboxInstall({ bin: "agro", runtime: "docker", checkout: plain, yes: true, run }, makeIo().io),
+      await runSandboxCreate({ bin: "agro", checkout: plain, yes: true, run }, makeIo().io),
     ).not.toBe(0);
     expect(existsSync(registryPath)).toBe(false);
     expect(calls.some((c) => c.cmd === "bash")).toBe(false);
@@ -773,8 +929,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: plain, homeMount: home, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: plain, homeMount: home, yes: true, run },
         makeIo().io,
       ),
     ).not.toBe(0);
@@ -794,8 +950,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     };
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", homeMount: home, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", homeMount: home, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -822,8 +978,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     };
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", checkout: checkout, homeMount: home, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", checkout: checkout, homeMount: home, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -848,8 +1004,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     try {
       const { run } = makeRunner();
       expect(
-        await runSandboxInstall(
-          { bin: "agro", runtime: "docker", name: "box", homeMount: join("state", "home"), yes: true, run },
+        await runSandboxCreate(
+          { bin: "agro", name: "box", homeMount: join("state", "home"), yes: true, run },
           makeIo().io,
         ),
       ).toBe(0);
@@ -870,8 +1026,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const { run } = makeRunner();
 
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "box", homeMount: home, yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "box", homeMount: home, yes: true, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -881,8 +1037,8 @@ describe("agro sandbox install — build mode inference and the home mount", () 
 
     const { err, io } = makeIo();
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "other", homeMount: join(home, "already-here"), yes: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "other", homeMount: join(home, "already-here"), yes: true, run },
         io,
       ),
     ).not.toBe(0);
@@ -892,9 +1048,9 @@ describe("agro sandbox install — build mode inference and the home mount", () 
   it("writes no storage.homePath when the wizard default is accepted", async () => {
     const registryPath = registry();
     const { run } = makeRunner();
-    const { io } = makeIo(["box", "", "", "", "n", "n", ""]);
+    const { io } = makeIo(["box", "", "", "", "n", ""]);
 
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", run }, io)).toBe(0);
+    expect(await runSandboxCreate({ bin: "agro", run }, io)).toBe(0);
     const saved = readJson(join(registryPath, "box", "agro.json"));
     expect((saved.storage as Record<string, unknown> | undefined)?.homePath).toBeUndefined();
   });
@@ -903,10 +1059,10 @@ describe("agro sandbox install — build mode inference and the home mount", () 
     const registryPath = registry();
     const home = tempDir("oh-sandbox-home-");
     const { run } = makeRunner();
-    const { asked, io } = makeIo(["box", "", "", "", "n", "n", ""]);
+    const { asked, io } = makeIo(["box", "", "", "", "n", ""]);
 
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", homeMount: home, run }, io)).toBe(0);
-    expect(asked[6]).toContain(`[${home}]`);
+    expect(await runSandboxCreate({ bin: "agro", homeMount: home, run }, io)).toBe(0);
+    expect(asked[5]).toContain(`[${home}]`);
     expect(readJson(join(registryPath, "box", "agro.json"))).toMatchObject({
       storage: { homePath: home },
     });
@@ -1128,7 +1284,7 @@ describe("agro sandbox list", () => {
   });
 });
 
-describe("agro sandbox install — the --version pin", () => {
+describe("agro sandbox create — the --version pin", () => {
   const PINNED = "ghcr.io/mifunedev/agro:0.13.0";
 
   function envRunner(): { envs: Array<string | undefined>; argvs: string[][]; run: LifecycleRunner } {
@@ -1154,8 +1310,8 @@ describe("agro sandbox install — the --version pin", () => {
       JSON.stringify({ version: 1, name: "pin", image: { ref: "ghcr.io/x/y:checkout", mode: "image" } }),
     );
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "pin", checkout, yes: true, imageRef: "ghcr.io/x/y:entry", run: envRunner().run },
+      await runSandboxCreate(
+        { bin: "agro", name: "pin", checkout, yes: true, imageRef: "ghcr.io/x/y:entry", run: envRunner().run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -1163,8 +1319,8 @@ describe("agro sandbox install — the --version pin", () => {
 
     const { envs, argvs, run } = envRunner();
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "pin", checkout, yes: true, image: true, imageRef: PINNED, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "pin", checkout, yes: true, image: true, imageRef: PINNED, run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -1178,8 +1334,8 @@ describe("agro sandbox install — the --version pin", () => {
   it("stores the --version=0.13.0 pin as image.ref with image mode", async () => {
     const registryPath = registry();
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "pin", yes: true, image: true, imageRef: PINNED, run: envRunner().run },
+      await runSandboxCreate(
+        { bin: "agro", name: "pin", yes: true, image: true, imageRef: PINNED, run: envRunner().run },
         makeIo().io,
       ),
     ).toBe(0);
@@ -1202,8 +1358,8 @@ describe("agro sandbox install — the --version pin", () => {
     const registryPath = registry();
     const checkout = makeCheckout();
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "free", yes: true, run: envRunner().run, ...(checkout !== undefined ? { checkout } : {}) },
+      await runSandboxCreate(
+        { bin: "agro", name: "free", yes: true, run: envRunner().run, ...(checkout !== undefined ? { checkout } : {}) },
         makeIo().io,
       ),
     ).toBe(0);
@@ -1219,8 +1375,8 @@ describe("agro sandbox install — the --version pin", () => {
   it("replaces the stored pin when an entry is re-installed with a new --version", async () => {
     const registryPath = registry();
     const install = (imageRef: string): Promise<number> =>
-      runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "pin", yes: true, image: true, imageRef, run: envRunner().run },
+      runSandboxCreate(
+        { bin: "agro", name: "pin", yes: true, image: true, imageRef, run: envRunner().run },
         makeIo().io,
       );
     expect(await install("ghcr.io/mifunedev/agro:0.12.0")).toBe(0);
@@ -1237,8 +1393,8 @@ describe("agro sandbox install — the --version pin", () => {
     registry();
     const { envs, argvs, run } = envRunner();
     expect(
-      await runSandboxInstall(
-        { bin: "agro", runtime: "docker", name: "pin", yes: true, image: true, imageRef: PINNED, printArgv: true, run },
+      await runSandboxCreate(
+        { bin: "agro", name: "pin", yes: true, image: true, imageRef: PINNED, printArgv: true, run },
         makeIo().io,
       ),
     ).toBe(0);
