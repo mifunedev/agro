@@ -324,13 +324,15 @@ containers. The verbs need no console token. They exit 2 when
 \`docker version\` fails.
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
-hand, and prints its name, status, spec, and SSH host. \`--spec nN\` gives
+hand, and prints its name, status, spec, and SSH host. The brain public key
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
 the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
 and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` runs \`docker commit\` and copies the hand volume. The
-fork takes the spec of the source unless --spec is given. \`pause\`,
-\`resume\`, and \`destroy\` run \`docker stop\`, \`docker start\`, and
-\`docker rm -f\`. \`destroy\` also removes the hand volume and asks for
+host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
+first. It runs \`docker commit\` and copies the hand volume. The fork takes
+the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
+\`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
+\`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
 confirmation unless --yes is given. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
 to \`create\` for console hands. \`list --json\` prints name, status, spec,
@@ -338,8 +340,11 @@ sshHost, and sshPort.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
-name on the brain network. Another brain reaches it on a port of 127.0.0.1.
-A brain container needs a user-defined network that is not internal.
+name on the agro-hands network. The provider connects the brain container
+to that network. Another brain reaches the hand on a port of 127.0.0.1 and
+needs a local Docker endpoint. A verb refuses a hand that a brain in the
+other mode created. A brain container needs a user-defined network that is
+not internal.
 \`create\` refuses the default bridge and internal networks. The verbs
 refuse a brain container with a custom host name.
 

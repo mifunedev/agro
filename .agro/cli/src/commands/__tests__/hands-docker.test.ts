@@ -546,7 +546,13 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("docker version");
     expect(help).toContain("Use `agro hands fetch` or\n`agro hands exec` for the remote.");
     expect(help).toContain("A plain `git fetch hand-<name>` does\nnot know the published port.");
-    expect(help).toContain("A brain container needs a user-defined network that is not internal.");
+    expect(help).toContain("A brain container needs a user-defined network that is\nnot internal.");
+    expect(help).toContain("A brain in a container reaches the hand by its container\nname on the agro-hands network.");
+    expect(help).toContain("The provider connects the brain container\nto that network.");
+    expect(help).not.toContain("on the brain network");
+    expect(help).toContain("`fork` needs a stopped source; run `agro hands pause`\nfirst.");
+    expect(help).toContain("/etc/ssh/agro_authorized_keys/sandbox");
+    expect(help).toContain("needs a local Docker endpoint.");
     expect(help).toContain("`create` refuses the default bridge and internal networks.");
     expect(help).toContain("refuse a brain container with a custom host name.");
   });
