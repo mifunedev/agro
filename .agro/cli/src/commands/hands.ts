@@ -33,6 +33,7 @@ import {
   dockerPreflight,
   HAND_LABEL,
   HAND_PREFIX,
+  PROFILE_LABEL,
   type DockerDeps,
 } from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
@@ -72,6 +73,7 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--json",
   "--count",
 ] as const;
+const DOCKER_CREATE_FLAGS: readonly string[] = ["--spec", "--profile"];
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
 
 export const HAND_MISSING =
@@ -216,6 +218,13 @@ Authority:
   credentials URL, else ${DEFAULT_CONSOLE_URL}. Without a token, the verbs
   exit 2.
 
+Profiles:
+  \`--profile sandbox|agro\` means the same for every provider that accepts
+  it. The profile defaults to sandbox. A sandbox hand is bare: it has the
+  mifunetu image and no agro. An agro hand also has agro@<version of this
+  CLI>. Console and docker hands accept \`--profile\`. exe.dev hands refuse
+  it.
+
 Console hands:
 <hand> is an index (4), an alias, or a uuid.
 Quote '#4' if you write the # sign: an unquoted #4 starts a shell comment.
@@ -226,8 +235,9 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-\`--profile\` sets the hand profile. The profile defaults to sandbox.
-\`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
+\`create\` sends the console profile sandbox and a tools list for every
+authority: agro for \`--profile agro\`, docker for \`--docker\` or
+\`--desktop\`, and desktop for \`--desktop\`. \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
 \`--ssh-key\` and with operator authority, \`create\` finds
@@ -236,12 +246,8 @@ agro-cli@<host name>, and sends its id. When the file does not exist,
 \`create\` exits 1 and creates no hand. With brain authority, \`create\`
 sends only the \`--ssh-key\` ids.
 
-\`--desktop\` adds the desktop tool to the hand. It applies to both profiles.
-\`create\` sends the console role tools: agro, docker, and desktop for the
-profile sandbox, and docker and desktop for the profile agro. With brain
-authority, \`create\` always sends the sandbox tools, because the console
-forces the profile sandbox for a brain. \`--docker\` adds nothing to
-\`--desktop\`. The desktop needs at least \`n4\`. With \`--spec n2\`, \`create\`
+\`--desktop\` adds the desktop and docker tools to the hand. It applies to
+both profiles. \`--docker\` adds nothing to \`--desktop\`. The desktop needs at least \`n4\`. With \`--spec n2\`, \`create\`
 exits 1 before it sends a request. Without \`--spec\`, the console default
 \`n4\` fits. The console refuses a smaller spec with HTTP 422
 SPEC_TOO_SMALL_FOR_TOOL, and HTTP 503 DESKTOP_IMAGE_UNAVAILABLE when the
@@ -316,7 +322,7 @@ waits up to 15 minutes for the VM to reach \`running\`, then prints its name
 and SSH host. \`fork\` runs \`ssh exe.dev cp <hand> [<name>] --copy-tags\`.
 \`pause\`, \`resume\`, and \`destroy\` run \`ssh exe.dev pause\`, \`resume\`,
 and \`rm\`. \`destroy\` asks for confirmation unless --yes is given.
---spec, --disposable, --profile, --docker, --t3, --code-server, --desktop,
+--spec, --disposable, --docker, --t3, --code-server, --desktop,
 --ssh-key, --count, and --json apply only to console hands.
 
 Guards: \`fork\`, \`pause\`, \`resume\`, and \`destroy\` exit 1 without a
@@ -353,8 +359,12 @@ brain reaches the hand, by its container name. \`create\` and \`fork\` exit 1
 and create no container and no volume when every brain network is internal
 or when the brain is not attached to ${BRAIN_NETWORK_PREFIX}<brain id>.
 
-\`create\` runs the mifunetu image of this CLI version, installs agro in the
-hand, and prints its name, status, spec, and SSH host. The brain public key
+\`create\` runs the mifunetu image of this CLI version and prints the name,
+status, spec, and SSH host of the hand. The container has the label
+${PROFILE_LABEL}=<profile>. With \`--profile agro\`, \`create\` installs
+agro@<version of this CLI> in the hand. When the install fails, \`create\`
+removes the container and the volume and exits 1. \`fork\` copies the source
+volume, keeps the profile label of the source, and installs nothing. The brain public key
 goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. On the host,
 \`create\` reads the public key of the selected brain over \`docker exec\`.
 \`--spec nN\` gives the hand N CPUs and 2N GiB memory. The default is n2.
@@ -364,10 +374,10 @@ first. It runs \`docker commit\` and copies the hand volume. The fork takes
 the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given. --disposable, --profile, --docker,
---t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
-to \`create\` for console hands. \`list --json\` prints name, status, spec,
-and sshHost.
+confirmation unless --yes is given. --disposable, --docker, --t3,
+--code-server, --desktop, --ssh-key, --count, and --json apply only to
+\`create\` for console hands. \`list --json\` prints name, profile, status,
+spec, and sshHost.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. The verbs refuse a brain container with a custom host name.
@@ -497,6 +507,7 @@ function printDockerList(io: HandsIO, hands: Hand[], json: boolean): number {
   if (json) {
     const rows = hands.map((hand) => ({
       name: hand.name ?? hand.label,
+      profile: hand.profile,
       status: hand.status,
       spec: hand.spec,
       sshHost: hand.sshHost,
@@ -1140,7 +1151,7 @@ function consoleOnlyFlag(
 ): string | undefined {
   const refused: readonly string[] =
     verb === "create"
-      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || flag !== "--spec")
+      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || !DOCKER_CREATE_FLAGS.includes(flag))
       : verb === "fork" && providerId === "exedev"
         ? ["--spec"]
         : [];
@@ -1280,7 +1291,7 @@ export async function runHands(
       authority === "operator"
         ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
         : undefined;
-    const consoleProvider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
+    const consoleProvider = createConsoleProvider(deps, config, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
     provider = consoleProvider;
     awaitDesktop = consoleProvider.awaitDesktop;
   }

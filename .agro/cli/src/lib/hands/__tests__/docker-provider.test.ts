@@ -175,6 +175,7 @@ function inspectLine(fields: {
   handName?: string;
   spec?: string;
   brain?: string;
+  profile?: string;
 }): RunResult {
   return ok(
     [
@@ -186,11 +187,12 @@ function inspectLine(fields: {
       fields.handName ?? fields.name.replace(/^agro-hand-/, ""),
       fields.spec ?? "n2",
       fields.brain ?? NODE_ID,
+      fields.profile ?? "",
     ].join("\t") + "\n",
   );
 }
 
-function runArgv(name: string, n: number, image = IMAGE, publicKey = KEY): string[] {
+function runArgv(name: string, n: number, image = IMAGE, publicKey = KEY, profile: string | null = "sandbox"): string[] {
   return [
     "run",
     "-d",
@@ -204,6 +206,7 @@ function runArgv(name: string, n: number, image = IMAGE, publicKey = KEY): strin
     `agro.hand.name=${name}`,
     "--label",
     `agro.hand.spec=n${n}`,
+    ...(profile === null ? [] : ["--label", `agro.hand.profile=${profile}`]),
     "--label",
     "agro.hand.owner=c0ffee",
     "--label",
@@ -262,7 +265,7 @@ function createScript(name: string, extra: Script = {}): Script {
   };
 }
 
-const handRun = (name: string, n = 2) => key(...runArgv(name, n));
+const handRun = (name: string, n = 2, profile = "sandbox") => key(...runArgv(name, n, IMAGE, KEY, profile));
 const containerOwner = (name: string) =>
   key("container", "inspect", "--format", '{{index .Config.Labels "agro.hand.owner"}}', `agro-hand-${name}`);
 const FORK_IMAGE = "agro-hand-copy:fork-c0ffee";
@@ -300,10 +303,11 @@ const COPY_ARGV = [
   "cp -a /from/. /to/",
 ];
 
-function forkScript(extra: Script = {}, source: { state?: string; spec?: string } = {}): Script {
+function forkScript(extra: Script = {}, source: { state?: string; spec?: string; profile?: string } = {}): Script {
   const spec = source.spec ?? "n2";
+  const profile = source.profile ?? "sandbox";
   return {
-    [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec, state: source.state ?? "exited" }),
+    [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec, state: source.state ?? "exited", profile }),
     [volumeLabels("alpha")]: mine("alpha"),
     [INFO]: ok(`${MEM_TOTAL} 32\n`),
     [exists("copy")]: noSuch("agro-hand-copy"),
@@ -313,7 +317,7 @@ function forkScript(extra: Script = {}, source: { state?: string; spec?: string 
     [volumeCreate("copy")]: ok("agro-hand-copy\n"),
     [owner("copy")]: ok("c0ffee\n"),
     [key(...COPY_ARGV)]: ok(),
-    [key(...runArgv("copy", Number(spec.slice(1)), FORK_IMAGE))]: ok(`${ID2}\n`),
+    [key(...runArgv("copy", Number(spec.slice(1)), FORK_IMAGE, KEY, profile === "" ? null : profile))]: ok(`${ID2}\n`),
     [probe("copy")]: ok(),
     ...extra,
   };
@@ -373,10 +377,10 @@ describe("docker provider list", () => {
     const { provider, calls } = setup({
       [LIST]: ok(
         [
-          `${ID}\tagro-hand-alpha\trunning\talpha\tn2`,
+          `${ID}\tagro-hand-alpha\trunning\talpha\tn2\tagro`,
           "garbage line without tabs",
-          `${ID2}\tagro-hand-beta\texited\tbeta\tn4`,
-          `${"d".repeat(64)}\tother\trunning\t\t`,
+          `${ID2}\tagro-hand-beta\texited\tbeta\tn4\t`,
+          `${"d".repeat(64)}\tother\trunning\t\t\t`,
           "",
         ].join("\n"),
       ),
@@ -397,7 +401,7 @@ describe("docker provider list", () => {
         index: null,
         alias: "alpha",
         name: "alpha",
-        profile: null,
+        profile: "agro",
         status: "running",
         spec: "n2",
         sshHost: "agro-hand-alpha",
@@ -423,7 +427,7 @@ describe("docker provider list", () => {
   });
 
   it("lists a running hand with no SSH host on the host", async () => {
-    const { provider } = onHost({ [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\n`) });
+    const { provider } = onHost({ [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\tsandbox\n`) });
     const listed = await provider.list();
     expect(listed.ok && listed.value.map((hand) => [hand.name, hand.sshHost, hand.sshDest])).toEqual([["alpha", null, null]]);
   });
@@ -617,7 +621,7 @@ describe("docker provider create", () => {
         index: null,
         alias: name,
         name,
-        profile: null,
+        profile: "sandbox",
         status: "running",
         spec: "n2",
         sshHost: "agro-hand-alpha",
@@ -639,9 +643,26 @@ describe("docker provider create", () => {
       "run",
       "ps",
       "exec",
-      "exec",
     ]);
     expect(networkChanges(calls)).toEqual([]);
+  });
+
+  it.each([[undefined], ["sandbox" as const]])("labels a bare hand and runs no agro install with profile %s", async (profile) => {
+    const name = "alpha";
+    const { provider, calls } = setup(createScript(name, { [handRun(name)]: ok(`${ID}\n`) }));
+    const result = await provider.create({ name, profile }, silent);
+    expect(result.ok && result.value.profile).toBe("sandbox");
+    expect(dockerRuns(calls)[0]).toContain("agro.hand.profile=sandbox");
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe(name)]);
+  });
+
+  it("labels an agro hand and runs installAgro after sshd with profile agro", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(createScript(name, { [handRun(name, 2, "agro")]: ok(`${ID}\n`) }));
+    const result = await provider.create({ name, profile: "agro" }, silent);
+    expect(result.ok && result.value.profile).toBe("agro");
+    expect(dockerRuns(calls)).toEqual([runArgv(name, 2, IMAGE, KEY, "agro")]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe(name), install(name)]);
   });
 
   it("runs the exact capped container for n4", async () => {
@@ -743,13 +764,13 @@ describe("docker provider create", () => {
     const name = "alpha";
     const { provider, calls } = setup(
       createScript(name, {
-        [handRun(name)]: ok(`${ID}\n`),
+        [handRun(name, 2, "agro")]: ok(`${ID}\n`),
         [install(name)]: reply,
         [key("rm", "-f", ID)]: ok(),
         [key("volume", "rm", "agro-hand-alpha")]: ok(),
       }),
     );
-    const result = await provider.create({ name }, silent);
+    const result = await provider.create({ name, profile: "agro" }, silent);
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.error).toBe(`agro install on hand alpha failed: docker exec failed with status 1: ${reply.stderr!.trim()}`);
     const tail = calls.slice(-2).map((c) => c.args.join(" "));
@@ -1115,6 +1136,17 @@ describe("docker provider lifecycle verbs", () => {
     expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy")]);
   });
 
+  it.each<[string, string | null]>([
+    ["agro", "agro"],
+    ["", null],
+  ])("fork carries the source profile label %j and runs no agro install", async (source, carried) => {
+    const { provider, calls } = setup(forkScript({}, { profile: source }));
+    const result = await provider.fork("alpha", { name: "copy" }, silent);
+    expect(result.ok && result.value.hand?.profile).toBe(carried);
+    expect(dockerRuns(calls).at(-1)).toEqual(runArgv("copy", 2, FORK_IMAGE, KEY, carried));
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy")]);
+  });
+
   it("fork refuses when admission fails and commits nothing", async () => {
     const { provider, calls } = setup(sourceN4({ [mems(ID)]: ok(`${12 * GIB}\n`) }));
     const result = await provider.fork("alpha", { name: "copy" }, silent);
@@ -1318,13 +1350,13 @@ describe("docker provider owner nonce", () => {
   it("names cleanup failures and the destroy remedy", async () => {
     const { provider } = setup(
       createScript("alpha", {
-        [handRun("alpha")]: ok(`${ID}\n`),
+        [handRun("alpha", 2, "agro")]: ok(`${ID}\n`),
         [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
         [key("rm", "-f", ID)]: { status: 1, stderr: "permission denied\n" },
         [key("volume", "rm", "agro-hand-alpha")]: noVolume("agro-hand-alpha"),
       }),
     );
-    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+    expect(await provider.create({ name: "alpha", profile: "agro" }, silent)).toEqual({
       ok: false,
       error:
         "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker rm failed with status 1: permission denied; run agro hands destroy alpha",
@@ -1334,13 +1366,13 @@ describe("docker provider owner nonce", () => {
   it("treats a lowercase no such volume on cleanup volume rm as removed", async () => {
     const { provider } = setup(
       createScript("alpha", {
-        [handRun("alpha")]: ok(`${ID}\n`),
+        [handRun("alpha", 2, "agro")]: ok(`${ID}\n`),
         [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
         [key("rm", "-f", ID)]: ok(),
         [key("volume", "rm", "agro-hand-alpha")]: noVolume("agro-hand-alpha"),
       }),
     );
-    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+    expect(await provider.create({ name: "alpha", profile: "agro" }, silent)).toEqual({
       ok: false,
       error: "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404",
     });
@@ -1349,13 +1381,13 @@ describe("docker provider owner nonce", () => {
   it("names the volume age in the destroy remedy when cleanup removes the container but not the volume", async () => {
     const { provider } = setup(
       createScript("alpha", {
-        [handRun("alpha")]: ok(`${ID}\n`),
+        [handRun("alpha", 2, "agro")]: ok(`${ID}\n`),
         [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
         [key("rm", "-f", ID)]: ok(),
         [key("volume", "rm", "agro-hand-alpha")]: { status: 1, stderr: "volume is in use\n" },
       }),
     );
-    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+    expect(await provider.create({ name: "alpha", profile: "agro" }, silent)).toEqual({
       ok: false,
       error:
         "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro hands destroy alpha after the volume is 10 minutes old",
@@ -1375,8 +1407,8 @@ describe("docker provider owner nonce", () => {
 describe("docker provider sshd readiness", () => {
   it("waits for sshd before the agro install in create", async () => {
     const name = "alpha";
-    const { provider, calls } = setup(createScript(name, { [handRun(name)]: ok(`${ID}\n`) }));
-    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    const { provider, calls } = setup(createScript(name, { [handRun(name, 2, "agro")]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name, profile: "agro" }, silent)).ok).toBe(true);
     const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
     expect(execs).toEqual([probe(name), install(name)]);
   });

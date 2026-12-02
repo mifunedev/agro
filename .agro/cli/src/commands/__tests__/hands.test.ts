@@ -245,7 +245,7 @@ describe("agro hands authority", () => {
     expect(await runHands(["create"], h.io, h.deps)).toBe(0);
     expect(files.reads).not.toContain(KEY_PATH);
     expect(route(h.calls)).toEqual(["POST https://env.example/api/nodes", "GET https://env.example/api/nodes/u9"]);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox" });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", tools: [] });
     expect(h.calls[0].headers.Authorization).toBe("Bearer env_token");
   });
 
@@ -266,7 +266,7 @@ describe("agro hands authority", () => {
         "GET https://login.example/api/nodes/u9",
       ]);
       expect(h.calls.every((c) => c.headers.Authorization === "Bearer agro_operator_secret")).toBe(true);
-      expect(h.calls[2].body).toEqual({ profile: "sandbox", sshKeyIds: ["new-key"] });
+      expect(h.calls[2].body).toEqual({ profile: "sandbox", sshKeyIds: ["new-key"], tools: [] });
     },
   );
 
@@ -496,7 +496,7 @@ describe("agro hands create", () => {
       "POST https://brain-console.example/api/nodes",
       "GET https://brain-console.example/api/nodes/u9",
     ]);
-    expect(h.calls[2].body).toEqual({ profile: "sandbox", name: "worker", spec: "n4", freeTier: true });
+    expect(h.calls[2].body).toEqual({ profile: "sandbox", name: "worker", spec: "n4", freeTier: true, tools: [] });
     expect(h.stderr()).toContain("agro hands create: spec n8 is not in the free tier; creating n4\n");
     expect(h.stderr()).not.toContain("top up credit");
     expect(h.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: hand-7.example\n");
@@ -521,7 +521,7 @@ describe("agro hands create", () => {
       { status: 200, body: { id: "u9", status: "running", orgIndex: 7, alias: "calm-lynx", sshHost: "h" } },
     ]);
     expect(await runHands(["create"], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox" });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", tools: [] });
   });
 
   it("exits 1 when the hand fails", async () => {
@@ -899,9 +899,9 @@ const RUNNING_HAND = {
 const RUNNING: Reply = { status: 200, body: RUNNING_HAND };
 const BASE_CREATE = ["create", "--ssh-key", "key-1"];
 const APP_FLAGS = [
-  ["--docker", { docker: true }],
-  ["--t3", { t3: true }],
-  ["--code-server", { runtimeSettings: { codeServerEnabled: true } }],
+  ["--docker", { tools: ["agro", "docker"] }],
+  ["--t3", { tools: ["agro"], t3: true }],
+  ["--code-server", { tools: ["agro"], runtimeSettings: { codeServerEnabled: true } }],
 ] as const;
 const APP_FLAG_NAMES = APP_FLAGS.map(([flag]) => flag);
 
@@ -922,19 +922,19 @@ describe("agro hands create profile and app flags", () => {
   it("posts the sandbox profile and the keys without a new flag", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(BASE_CREATE, h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"] });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: [] });
   });
 
   it.each([[["--profile", "agro"]], [["--profile=agro"]]])("posts the agro profile with %j and no app field", async (flag) => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, ...flag], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"] });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: ["agro"] });
   });
 
   it("posts the sandbox profile with --profile sandbox", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, "--profile", "sandbox"], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"] });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: [] });
   });
 
   it("posts docker, t3, and codeServerEnabled with all app flags", async () => {
@@ -942,9 +942,9 @@ describe("agro hands create profile and app flags", () => {
     const args = [...BASE_CREATE, "--profile", "agro", "--docker", "--t3", "--code-server"];
     expect(await runHands(args, h.io, h.deps)).toBe(0);
     expect(h.calls[0].body).toEqual({
-      profile: "agro",
+      profile: "sandbox",
       sshKeyIds: ["key-1"],
-      docker: true,
+      tools: ["agro", "docker"],
       t3: true,
       runtimeSettings: { codeServerEnabled: true },
     });
@@ -953,7 +953,7 @@ describe("agro hands create profile and app flags", () => {
   it.each(APP_FLAGS)("posts only the field of %s with --profile agro", async (flag, field) => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, "--profile", "agro", flag], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"], ...field });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], ...field });
   });
 
   it("rejects a profile other than agro or sandbox before any request", async () => {
@@ -996,7 +996,7 @@ describe("agro hands create profile and app flags", () => {
     const h = harness([{ status: 422, body: { error: "Only sandbox nodes can be disposable", code: "DISPOSABLE_PROFILE_UNSUPPORTED" } }]);
     expect(await runHands([...BASE_CREATE, "--profile", "agro", "--disposable"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
-    expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"], disposable: true });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: ["agro"], disposable: true });
     expect(h.stderr()).toBe(
       "agro hands create: only a sandbox node can be disposable: drop --disposable, or use --profile sandbox\n",
     );
@@ -1012,7 +1012,12 @@ describe("agro hands create profile and app flags", () => {
     expect(help).toContain("--count must be an integer from 1 to 10");
     expect(help).toContain("hand <k> of <N>: <error>");
     expect(help).toContain("--ssh-key, --count, and --json apply only to console hands.");
-    expect(help).toContain("agro, docker, and desktop for the");
+    expect(help).toContain(
+      "`create` sends the console profile sandbox and a tools list for every\nauthority: agro for `--profile agro`, docker for `--docker` or\n`--desktop`, and desktop for `--desktop`.",
+    );
+    expect(help).toContain("`--profile sandbox|agro` means the same for every provider that accepts\n  it.");
+    expect(help).not.toContain("forces the profile sandbox for a brain");
+    expect(help).not.toContain("agro, docker, and desktop for the");
     expect(help).toContain("With \`--spec n2\`, \`create\`");
     expect(help).not.toContain("sends the tools docker and desktop");
   });
@@ -1041,7 +1046,7 @@ describe("agro hands create ssh key resolution", () => {
       "GET https://console.example/api/nodes/u9",
     ]);
     expect(h.calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
-    expect(h.calls[1].body).toEqual({ profile: "sandbox", sshKeyIds: ["match"] });
+    expect(h.calls[1].body).toEqual({ profile: "sandbox", sshKeyIds: ["match"], tools: [] });
   });
 
   it("registers the local key when no console key matches", async () => {
@@ -1081,7 +1086,7 @@ describe("agro hands create ssh key resolution", () => {
     expect(await runHands(["create", "--ssh-key", "a", "--ssh-key=b"], h.io, h.deps)).toBe(0);
     expect(h.reads).not.toContain(LOCAL_KEY_PATH);
     expect(h.calls[0]).toMatchObject({ method: "POST", url: "https://console.example/api/nodes" });
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["a", "b"] });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["a", "b"], tools: [] });
   });
 
   it("exits 1 with the API error when the key list fails", async () => {
@@ -1111,13 +1116,13 @@ describe("agro hands create ssh key resolution", () => {
       "POST https://brain-console.example/api/nodes",
       "GET https://brain-console.example/api/nodes/u9",
     ]);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox" });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", tools: [] });
   });
 
   it("sends --ssh-key ids on a brain", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(["create", "--ssh-key", "k1"], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["k1"] });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["k1"], tools: [] });
   });
 
   it("rejects --ssh-key without a value before any request", async () => {
@@ -1496,38 +1501,24 @@ describe("agro hands create --desktop", () => {
     "warning: hand u9 is running but xrdp is not listening after 120 s; check with agro hands exec u9 -- systemctl status xrdp";
 
   const OPERATOR = { readCredentials: credentials("cred") };
-  const SANDBOX_TOOLS = ["agro", "docker", "desktop"];
-  const AGRO_TOOLS = ["docker", "desktop"];
+  const SANDBOX_TOOLS = ["docker", "desktop"];
 
-  it.each([[[]], [["--profile", "sandbox"]]])("posts the sandbox role tools and no docker field with %j", async (flag) => {
-    const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP]);
-    expect(await runHands([...BASE_CREATE, ...flag, "--desktop"], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: SANDBOX_TOOLS });
+  it.each<[string, string[], string[]]>([
+    ["brain", [], ["docker", "desktop"]],
+    ["brain", ["--profile", "sandbox"], ["docker", "desktop"]],
+    ["brain", ["--profile", "agro"], ["agro", "docker", "desktop"]],
+    ["brain", ["--profile", "agro", "--docker"], ["agro", "docker", "desktop"]],
+    ["operator", [], ["docker", "desktop"]],
+    ["operator", ["--profile", "sandbox"], ["docker", "desktop"]],
+    ["operator", ["--profile", "agro"], ["agro", "docker", "desktop"]],
+    ["operator", ["--profile", "agro", "--docker"], ["agro", "docker", "desktop"]],
+  ])("posts the console profile sandbox and the tools with --desktop under %s authority and %j", async (authority, flag, tools) => {
+    const operatorAuthority = authority === "operator";
+    const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP], operatorAuthority ? OPERATOR : {});
+    const args = [...(operatorAuthority ? ["--operator"] : []), ...BASE_CREATE, ...flag, "--desktop"];
+    expect(await runHands(args, h.io, h.deps)).toBe(0);
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools });
   });
-
-  it.each([[[]], [["--docker"]]])(
-    "posts the agro role tools and no docker field with --profile agro and %j under operator authority",
-    async (flag) => {
-      const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP], OPERATOR);
-      expect(await runHands(["--operator", ...BASE_CREATE, "--profile", "agro", ...flag, "--desktop"], h.io, h.deps)).toBe(0);
-      expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"], tools: AGRO_TOOLS });
-    },
-  );
-
-  it("posts the sandbox role tools under operator authority without --profile", async () => {
-    const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP], OPERATOR);
-    expect(await runHands(["--operator", ...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools: SANDBOX_TOOLS });
-  });
-
-  it.each([[[]], [["--docker"]]])(
-    "posts the sandbox role tools with --profile agro and %j under brain authority",
-    async (flag) => {
-      const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP]);
-      expect(await runHands([...BASE_CREATE, "--profile", "agro", ...flag, "--desktop"], h.io, h.deps)).toBe(0);
-      expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"], tools: SANDBOX_TOOLS });
-    },
-  );
 
   it("sends no spec field with --desktop and no --spec", async () => {
     const h = harness([QUEUED, DESKTOP_RUNNING, RDP_UP]);
@@ -1535,10 +1526,21 @@ describe("agro hands create --desktop", () => {
     expect(h.calls[0].body).not.toHaveProperty("spec");
   });
 
-  it("posts no tools field without --desktop", async () => {
-    const h = harness([QUEUED, RUNNING]);
-    expect(await runHands([...BASE_CREATE, "--profile", "agro", "--docker"], h.io, h.deps)).toBe(0);
-    expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"], docker: true });
+  it.each<[string, string[], string[]]>([
+    ["brain", [], []],
+    ["brain", ["--profile", "sandbox"], []],
+    ["brain", ["--profile", "agro"], ["agro"]],
+    ["brain", ["--profile", "agro", "--docker"], ["agro", "docker"]],
+    ["operator", [], []],
+    ["operator", ["--profile", "sandbox"], []],
+    ["operator", ["--profile", "agro"], ["agro"]],
+    ["operator", ["--profile", "agro", "--docker"], ["agro", "docker"]],
+  ])("posts the console profile sandbox and the tools without --desktop under %s authority and %j", async (authority, flag, tools) => {
+    const operatorAuthority = authority === "operator";
+    const h = harness([QUEUED, RUNNING], operatorAuthority ? OPERATOR : {});
+    const args = [...(operatorAuthority ? ["--operator"] : []), ...BASE_CREATE, ...flag];
+    expect(await runHands(args, h.io, h.deps)).toBe(0);
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", sshKeyIds: ["key-1"], tools });
     expect(h.calls).toHaveLength(2);
   });
 
@@ -1873,7 +1875,7 @@ describe("agro hands create --desktop", () => {
 
 describe("agro hands create --count", () => {
   type NodeBody = Record<string, unknown>;
-  const COUNT_TOOLS = ["agro", "docker", "desktop"];
+  const COUNT_TOOLS = ["docker", "desktop"];
   const COUNT_NEXT_LINES =
     "next: tailscale up\n" +
     "next: sudo passwd sandbox\n" +

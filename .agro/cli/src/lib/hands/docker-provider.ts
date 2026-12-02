@@ -3,11 +3,21 @@ import { microvmImageRef } from "../execution/microvm-target.js";
 import { join } from "node:path";
 import { NODE_ID, SERVICE_NAME } from "../agro-config.js";
 import { installAgroScript } from "../install-agro.js";
-import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
+import {
+  HAND_PROFILES,
+  shellQuote,
+  type ForkOutcome,
+  type Hand,
+  type HandOutcome,
+  type HandProfile,
+  type HandProvider,
+  type HandRequest,
+} from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
 export const BRAIN_LABEL = "agro.brain";
+export const PROFILE_LABEL = "agro.hand.profile";
 export const BRAIN_NETWORK_PREFIX = "agro-net-";
 const DEFAULT_SPEC = "n2";
 const ADMISSION_RATIO = 0.75;
@@ -19,6 +29,7 @@ export const PS_FORMAT = [
   "{{.State}}",
   '{{.Label "agro.hand.name"}}',
   '{{.Label "agro.hand.spec"}}',
+  `{{.Label "${PROFILE_LABEL}"}}`,
 ].join("\t");
 export const INSPECT_FORMAT = [
   "{{.Id}}",
@@ -29,6 +40,7 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.name"}}',
   '{{index .Config.Labels "agro.hand.spec"}}',
   `{{index .Config.Labels "${BRAIN_LABEL}"}}`,
+  `{{index .Config.Labels "${PROFILE_LABEL}"}}`,
 ].join("\t");
 export const BRAINS_FORMAT = ["{{.ID}}", '{{.Label "agro.name"}}', '{{.Label "agro.node.id"}}', "{{.Networks}}"].join("\t");
 export const START_SCRIPT = [
@@ -91,11 +103,13 @@ interface HandContainer {
   image: string | null;
   handName: string;
   spec: string | null;
+  profile: HandProfile | null;
 }
 
 interface Plan {
   name: string;
   spec: string;
+  profile: HandProfile | null;
   cpus: number;
   publicKey: string;
   memTotal: number;
@@ -171,20 +185,24 @@ function specOf(value: string): string | null {
   return SPEC.test(value) ? value : null;
 }
 
+function profileOf(value: string): HandProfile | null {
+  return HAND_PROFILES.find((profile) => profile === value) ?? null;
+}
+
 function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
-  if (fields.length !== 5) return undefined;
-  const [id, name, state, handName, spec] = fields.map((field) => field.trim());
+  if (fields.length !== 6) return undefined;
+  const [id, name, state, handName, spec, profile] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || !validHandName(handName) || name !== containerName(handName) || state === "") {
     return undefined;
   }
-  return { id, name, state, image: null, handName, spec: specOf(spec) };
+  return { id, name, state, image: null, handName, spec: specOf(spec), profile: profileOf(profile) };
 }
 
 function parseInspect(stdout: string | undefined): (HandContainer & { labeled: boolean; brain: string }) | undefined {
   const fields = (stdout ?? "").replace(/\r?\n$/, "").split("\t");
-  if (fields.length !== 8) return undefined;
-  const [id, rawName, state, image, label, handName, spec, brain] = fields.map((field) => field.trim());
+  if (fields.length !== 9) return undefined;
+  const [id, rawName, state, image, label, handName, spec, brain, profile] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || rawName === "") return undefined;
   return {
     id,
@@ -193,6 +211,7 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
     image: image === "" ? null : image,
     handName,
     spec: specOf(spec),
+    profile: profileOf(profile),
     labeled: label === "1",
     brain,
   };
@@ -391,7 +410,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       index: null,
       alias: container.handName,
       name: container.handName,
-      profile: null,
+      profile: container.profile,
       status: container.state,
       spec: container.spec,
       sshHost: host,
@@ -488,7 +507,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     );
   }
 
-  function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
+  function plan(verb: string, request: HandRequest, fallbackSpec: string, profile: HandProfile | null): HandOutcome<Plan> {
     const name = request.name ?? deps.randomHex();
     if (!validHandName(name)) return fail(HAND_NAME_RULE);
     if (isBrainName(containerName(name))) return brainRefusal(verb, name);
@@ -523,7 +542,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!admitted.ok) return admitted;
     const usable = requireUsableBrainNetwork(found.value);
     if (!usable.ok) return usable;
-    return { ok: true, value: { name, spec, cpus, publicKey: publicKey.value, memTotal, owner, nodeId } };
+    return { ok: true, value: { name, spec, profile, cpus, publicKey: publicKey.value, memTotal, owner, nodeId } };
   }
 
   function pullEnv(config: string, host: string): NodeJS.ProcessEnv {
@@ -619,7 +638,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function start(planned: Plan, image: string, created: Created): HandOutcome<HandContainer> {
-    const { name, spec, cpus, publicKey, owner, nodeId } = planned;
+    const { name, spec, profile, cpus, publicKey, owner, nodeId } = planned;
     const container = containerName(name);
     const memory = `${2 * cpus}g`;
     const started = call([
@@ -633,6 +652,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
         HAND_LABEL,
         `agro.hand.name=${name}`,
         `agro.hand.spec=${spec}`,
+        ...(profile === null ? [] : [`${PROFILE_LABEL}=${profile}`]),
         `agro.hand.owner=${owner}`,
         `${BRAIN_LABEL}=${nodeId}`,
         NODE_LABEL,
@@ -675,7 +695,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       return started.ok ? fail(`docker run returned no container id for ${container}`) : started;
     }
     created.containerId = id;
-    return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec } };
+    return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec, profile } };
   }
 
   function installAgro(name: string, script: string): HandOutcome<void> {
@@ -694,7 +714,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     } catch {
       return fail(`docker hands need a released CLI version; this CLI is ${deps.version}`);
     }
-    const planned = plan("create", request, DEFAULT_SPEC);
+    const planned = plan("create", request, DEFAULT_SPEC, request.profile ?? "sandbox");
     if (!planned.ok) return planned;
     const { name } = planned.value;
     const pulled = ensureImage(image);
@@ -704,8 +724,10 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!volume.ok) return volume;
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
-    const installed = installAgro(name, installScript);
-    if (!installed.ok) return abandon(name, created, installed.error);
+    if (planned.value.profile === "agro") {
+      const installed = installAgro(name, installScript);
+      if (!installed.ok) return abandon(name, created, installed.error);
+    }
     return { ok: true, value: describe(started.value) };
   }
 
@@ -715,14 +737,14 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const { nodeId } = found.value;
     const source = lookup("fork", ref, nodeId);
     if (!source.ok) return source;
-    const { id, handName, state, spec } = source.value;
+    const { id, handName, state, spec, profile } = source.value;
     if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro hands pause ${handName} first`);
     const sourceVolume = handVolume(handName, nodeId);
     if (!sourceVolume.ok) return sourceVolume;
     if (!sourceVolume.value) {
       return fail(`the volume ${containerName(handName)} of hand ${handName} is missing or is not a hand volume`);
     }
-    const planned = plan("fork", request, spec ?? DEFAULT_SPEC);
+    const planned = plan("fork", request, spec ?? DEFAULT_SPEC, profile);
     if (!planned.ok) return planned;
     const { name, owner } = planned.value;
     const image = `${containerName(name)}:fork-${owner}`;

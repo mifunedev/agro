@@ -47,6 +47,7 @@ interface HandFixture {
   label?: string;
   spec?: string;
   brain?: string;
+  profile?: string;
 }
 
 interface FakeOptions {
@@ -77,6 +78,7 @@ function inspectLine(hand: HandFixture): RunResult {
       hand.name.replace(/^agro-hand-/, ""),
       hand.spec ?? "n2",
       hand.brain ?? NODE_ID,
+      hand.profile ?? "",
     ].join("\t") + "\n",
   );
 }
@@ -108,7 +110,7 @@ function fakeDocker(options: FakeOptions = {}) {
       return ok(
         hands
           .filter((hand) => (hand.label ?? "1") === "1" && (hand.brain ?? NODE_ID) === brain)
-          .map((hand) => [hand.id, hand.name, hand.state ?? "running", hand.name.replace(/^agro-hand-/, ""), hand.spec ?? "n2"].join("\t"))
+          .map((hand) => [hand.id, hand.name, hand.state ?? "running", hand.name.replace(/^agro-hand-/, ""), hand.spec ?? "n2", hand.profile ?? ""].join("\t"))
           .join("\n") + "\n",
       );
     }
@@ -249,9 +251,12 @@ describe("agro hands with hands.provider docker", () => {
   });
 
   it("lists rows as parseable JSON", async () => {
-    const h = harness(fakeDocker({ hands: [ALPHA] }).run);
+    const h = harness(fakeDocker({ hands: [{ ...ALPHA, profile: "agro" }, { id: ID2, name: "agro-hand-beta" }] }).run);
     expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
-    expect(JSON.parse(h.stdout())).toEqual([{ name: "alpha", status: "running", spec: "n2", sshHost: "agro-hand-alpha" }]);
+    expect(JSON.parse(h.stdout())).toEqual([
+      { name: "alpha", profile: "agro", status: "running", spec: "n2", sshHost: "agro-hand-alpha" },
+      { name: "beta", profile: null, status: "running", spec: "n2", sshHost: "agro-hand-beta" },
+    ]);
   });
 
   it("prints no hands when no container carries the label", async () => {
@@ -282,14 +287,32 @@ describe("agro hands with hands.provider docker", () => {
     const volume = dockerCalls(r.calls).find((args) => args[0] === "volume" && args[1] === "create")!;
     expect(volume).toContain(`agro.brain=${NODE_ID}`);
     expect(dockerCalls(r.calls).some((args) => args[0] === "network" && args[1] !== "inspect")).toBe(false);
-    expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", installAgroScript(VERSION)]);
+    expect(run).toContain("agro.hand.profile=sandbox");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args.includes("bash"))).toBe(false);
     expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: agro-hand-dev\n");
+  });
+
+  it.each([[["--profile", "agro"]], [["--profile=agro"]]])("creates an agro hand and runs installAgro with %j", async (flag) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev", ...flag], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run).toContain("agro.hand.profile=agro");
+    expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", installAgroScript(VERSION)]);
+  });
+
+  it("refuses an app flag on a docker hand", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--profile", "agro", "--t3"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro hands create: --t3 applies only to console hands\n");
+    expect(r.calls).toEqual([]);
   });
 
   it("exits 1 with the install error and removes the hand container and volume when the agro install fails", async () => {
     const r = fakeDocker({ install: { status: 1, stdout: "", stderr: `agro --version did not report ${VERSION}\n` } });
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "dev"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["create", "--name", "dev", "--profile", "agro"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(`agro hands create: agro install on hand dev failed: docker exec failed with status 1: agro --version did not report ${VERSION}\n`);
     expect(writes(r.calls).slice(-2)).toEqual([
       ["rm", "-f", ID2],
@@ -423,7 +446,6 @@ describe("agro hands with hands.provider docker", () => {
   it.each([
     ["--count", "2"],
     ["--json"],
-    ["--profile", "agro"],
     ["--disposable"],
     ["--desktop"],
     ["--docker"],
@@ -694,6 +716,11 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("--provider console|exedev|docker");
     expect(help).toContain("`--brain <name>` selects the brain of docker hands on the host.");
     expect(help).toContain("`--brain` applies only to docker hands.");
+    expect(help).toContain("A sandbox hand is bare");
+    expect(help).toContain("An agro hand also has agro@<version of this\n  CLI>. Console and docker hands accept `--profile`.");
+    expect(help).toContain("agro.hand.profile=<profile>. With `--profile agro`, `create` installs");
+    expect(help).toContain("`list --json` prints name, profile, status,");
+    expect(help).not.toMatch(/--profile,[\s\S]{0,80}apply only[\s\S]{0,10}to `create` for console hands/);
     expect(help).toContain("docker hands:");
     expect(help).toContain("agro-hand-<name>");
     expect(help).toContain("agro.hand=1 and agro.brain=<brain id>");
