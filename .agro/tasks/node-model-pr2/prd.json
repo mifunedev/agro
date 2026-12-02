@@ -238,7 +238,8 @@
         ".agro/tasks/node-model-pr2/evidence/manual-review.md",
         ".agro/tasks/node-model-pr2/evidence/two-brain.sh"
       ],
-      "commit": "evidence (gitignored)"
+      "commit": "12900a9b"
     }
-  ]
+  ],
+  "blocked": "Decision needed (supervisor): d76e5f5b edits .agro/skills/sandbox/references/hands.md, which sandbox-routing.test.ts hashes into the recorded replay (helpers/sandbox-routing.ts:5-15). pnpm test now fails 1 test (stale source: instructionSha256); CI cannot pass, and Done requires CI PASS. Options: (A, recommended) revert d76e5f5b in PR2, put the exact hands.md text in the PR body under Deferred to PR3 like lifecycle-commands.md, PR3 applies it and re-records once; (B) keep hands.md in PR2 and accept a red sandbox-routing check until PR3 re-records; (C) re-record decisions.json in PR2 (live spend). All other stories pass; US-007 waits on this."
 }
