@@ -132,7 +132,7 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
 
 Usage:
   ${bin} sandbox <args...>      Create, list, and upgrade sandboxes (create|list|upgrade)
-  ${bin} shell [name]           Open a zsh shell in the running sandbox container
+  ${bin} shell [name]           Open a shell on any node, brain or hand, as sandbox
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
   ${bin} langfuse <args...>     Render, check, or disable Langfuse tracing files (apply|status|disable)
@@ -296,16 +296,27 @@ Flags:
 }
 
 export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} shell — Open a shell in the running sandbox container
+  process.stdout.write(`${bin} shell — Open a shell on any node, brain or hand, as the user sandbox
 
 Usage:
-  ${bin} shell [name]
+  ${bin} shell [name] [--provider console|exedev|docker]
 
-Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a sandbox entry
-from \`${bin} sandbox list\`; with exactly one registered sandbox, or from inside a
-checkout a sandbox was created for, it can be omitted. The container is the
-entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits with docker's
-exit code.
+The command finds [name] in this order:
+  1. A docker container with the labels agro.node=1 and agro.name=[name].
+     A docker hand also matches on its hand name.
+  2. A sandbox entry from \`${bin} sandbox list\`.
+  3. A hand from the provider in \`--provider\` or \`hands.provider\`.
+\`--provider\` skips steps 1 and 2.
+
+A docker node opens with \`docker exec -it --user sandbox <container>\`. A remote
+hand opens with \`ssh -t <destination>\`. The shell starts in
+~/.agro/workspaces/harness, else in ~/harness, else in ~, and runs the login
+shell of the user.
+
+Omit [name] when exactly one sandbox is registered, or inside a checkout that a
+sandbox was created for. The container of an entry is the entry's own name, or
+"${DEFAULT_CONTAINER_NAME}" when the entry sets none. When no node matches, the command
+exits 1 and lists the nodes that it found.
 `);
 }
 
@@ -927,12 +938,20 @@ export function parseVendorArgs(
 export interface ShellArgs {
   help: boolean;
   name?: string;
+  provider?: string;
 }
 
 export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<ShellArgs> {
   const args: ShellArgs = { help: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { help: true } };
-  for (const token of rest) {
+  for (let i = 0; i < rest.length; i += 1) {
+    const token = rest[i];
+    if (token === "--provider" || token.startsWith("--provider=")) {
+      const value = token === "--provider" ? rest[++i] : token.slice("--provider=".length);
+      if (value === undefined || value === "") return { ok: false, error: `${bin} shell: --provider requires a value` };
+      args.provider = value;
+      continue;
+    }
     if (token.startsWith("-")) {
       return { ok: false, error: `${bin} shell: unknown flag "${token}"` };
     }
@@ -1418,7 +1437,14 @@ async function main(argv: string[]): Promise<number> {
   if (first === "shell") {
     const a = parsedArgs(parseShellArgs(argv.slice(1), bin), () => printShellHelp(bin));
     if (typeof a === "number") return a;
-    return runShell(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
+    return await runShell(
+      {
+        bin,
+        ...(a.name === undefined ? {} : { name: a.name }),
+        ...(a.provider === undefined ? {} : { provider: a.provider }),
+      },
+      stdio(),
+    );
   }
 
   if (first === "destroy") {

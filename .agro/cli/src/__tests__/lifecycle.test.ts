@@ -29,6 +29,7 @@ import {
   runGateway,
   runSandbox,
   runShell,
+  SHELL_ENTRY,
   configuredContainerName,
   DEFAULT_CONTAINER_NAME,
   type LifecycleIO,
@@ -424,35 +425,177 @@ describe("configuredContainerName", () => {
 });
 
 describe("runShell", () => {
-  it("resolves the entry by name and execs into its container", () => {
-    vi.stubEnv("SANDBOX_NAME", "");
-    const root = makeRepo();
-    writeOhJson(root, { name: "configured" });
-    const { calls, run } = makeRunner([{ status: 0 }]);
+  const brainNode = "agro-brain\trunning\tagro-brain\t";
+  const handNode = "agro-hand-worker\trunning\tagro-hand-worker\tworker";
 
-    expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls).toEqual([
-      {
-        cmd: "docker",
-        args: ["exec", "-it", "-u", "sandbox", "configured", "zsh"],
-        opts: { stdio: "inherit" },
-      },
+  function nodeRunner(nodes: string[], attach: RunResult = { status: 0 }): {
+    calls: RecordedCall[];
+    run: LifecycleRunner;
+  } {
+    const calls: RecordedCall[] = [];
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      calls.push({ cmd, args: [...args], opts });
+      if (cmd === "docker" && args[0] === "ps") return { status: 0, stdout: `${nodes.join("\n")}\n` };
+      return attach;
+    };
+    return { calls, run };
+  }
+
+  const dockerShell = (container: string): string[] => [
+    "docker",
+    "exec",
+    "-it",
+    "--user",
+    "sandbox",
+    container,
+    "sh",
+    "-c",
+    SHELL_ENTRY,
+  ];
+
+  const unresolved = vi.fn(async () => ({ ok: false as const, error: "console: no hand named absent" }));
+
+  it("keeps one entry constant that prefers the harness folder and execs the login shell", () => {
+    expect(SHELL_ENTRY).toBe(
+      'cd ~/.agro/workspaces/harness 2>/dev/null || cd ~/harness 2>/dev/null || cd ~; s=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7); exec "${s:-/bin/sh}" -l',
+    );
+  });
+
+  it("opens a brain by its agro.name label", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner([brainNode, handNode]);
+
+    expect(await runShell({ bin: "agro", name: "agro-brain", run }, makeIo().io)).toBe(0);
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([
+      [
+        "docker",
+        "ps",
+        "-a",
+        "--filter",
+        "label=agro.node=1",
+        "--format",
+        '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}',
+      ],
+      dockerShell("agro-brain"),
+    ]);
+    expect(calls[1].opts).toEqual({ stdio: "inherit" });
+  });
+
+  it("opens a docker hand by its hand name or its agro.name label", async () => {
+    makeRepo();
+    const byHand = nodeRunner([brainNode, handNode]);
+    expect(await runShell({ bin: "agro", name: "worker", run: byHand.run }, makeIo().io)).toBe(0);
+    expect([byHand.calls[1].cmd, ...byHand.calls[1].args]).toEqual(dockerShell("agro-hand-worker"));
+
+    const byLabel = nodeRunner([brainNode, handNode]);
+    expect(await runShell({ bin: "agro", name: "agro-hand-worker", run: byLabel.run }, makeIo().io)).toBe(0);
+    expect([byLabel.calls[1].cmd, ...byLabel.calls[1].args]).toEqual(dockerShell("agro-hand-worker"));
+  });
+
+  it("opens a remote hand over ssh through the provider destination", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner([brainNode]);
+    const resolveHand = vi.fn(async () => ({
+      ok: true as const,
+      value: { options: ["-o", "HostKeyAlias=node-1"], dest: "sandbox@10.0.0.7" },
+    }));
+
+    expect(await runShell({ bin: "agro", name: "remote", run, resolveHand }, makeIo().io)).toBe(0);
+    expect(resolveHand).toHaveBeenCalledWith("remote", undefined);
+    expect(calls.map((c) => [c.cmd, ...c.args])[1]).toEqual([
+      "ssh",
+      "-t",
+      "-o",
+      "HostKeyAlias=node-1",
+      "--",
+      "sandbox@10.0.0.7",
+      SHELL_ENTRY,
     ]);
   });
 
-  it("resolves the only registered sandbox when no name is given", () => {
+  it("skips the docker and registry steps with --provider", async () => {
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured" });
+    const { calls, run } = nodeRunner([brainNode]);
+    const resolveHand = vi.fn(async () => ({
+      ok: true as const,
+      value: { options: [], dest: "vm.exe.xyz" },
+    }));
+
+    expect(
+      await runShell({ bin: "agro", name: ENTRY_NAME, provider: "exedev", run, resolveHand }, makeIo().io),
+    ).toBe(0);
+    expect(resolveHand).toHaveBeenCalledWith(ENTRY_NAME, "exedev");
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([["ssh", "-t", "--", "vm.exe.xyz", SHELL_ENTRY]]);
+  });
+
+  it("refuses a paused docker node and names agro hands resume", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner(["agro-hand-worker\tpaused\tagro-hand-worker\tworker"]);
+    const { err, io } = makeIo();
+
+    expect(await runShell({ bin: "agro", name: "worker", run }, io)).toBe(1);
+    expect(err).toEqual(["agro shell: worker is paused. Run `agro hands resume worker`.\n"]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("refuses a stopped docker node and names agro restart", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner(["agro-brain\texited\tagro-brain\t"]);
+    const { err, io } = makeIo();
+
+    expect(await runShell({ bin: "agro", name: "agro-brain", run }, io)).toBe(1);
+    expect(err).toEqual(["agro shell: agro-brain is stopped. Run `agro restart agro-brain`.\n"]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("exits 1 and lists the nodes it found when no node matches", async () => {
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured" });
+    const { calls, run } = nodeRunner([brainNode, handNode]);
+    const { err, io } = makeIo();
+
+    expect(await runShell({ bin: "agro", name: "absent", run, resolveHand: unresolved }, io)).toBe(1);
+    expect(err).toEqual([
+      `agro shell: no node named absent. Found: agro-brain, agro-hand-worker, ${ENTRY_NAME}.\n`,
+      "agro shell: console: no hand named absent\n",
+    ]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("opens a registry entry by name when no docker node carries the label", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured" });
+    const { calls, run } = nodeRunner([]);
+
+    expect(await runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
+    expect([calls[1].cmd, ...calls[1].args]).toEqual(dockerShell("configured"));
+  });
+
+  it("opens the only registered sandbox when no name is given", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo();
     writeOhJson(root, { name: "my-sandbox" });
-    const { calls, run } = makeRunner([{ status: 0 }]);
+    const { calls, run } = nodeRunner([]);
 
-    expect(runShell({ bin: "agro", run }, makeIo().io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("docker");
-    expect(calls[0].args).toEqual(["exec", "-it", "-u", "sandbox", "my-sandbox", "zsh"]);
+    expect(await runShell({ bin: "agro", run }, makeIo().io)).toBe(0);
+    expect(calls).toHaveLength(2);
+    expect([calls[1].cmd, ...calls[1].args]).toEqual(dockerShell("my-sandbox"));
   });
 
-  it("resolves the entry whose repo contains the cwd", () => {
+  it("refuses the registry entry when its container is stopped", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo();
+    writeOhJson(root, { name: "my-sandbox" });
+    const { run } = nodeRunner(["my-sandbox\texited\tmy-sandbox\t"]);
+    const { err, io } = makeIo();
+
+    expect(await runShell({ bin: "agro", run }, io)).toBe(1);
+    expect(err).toEqual([`agro shell: ${ENTRY_NAME} is stopped. Run \`agro restart ${ENTRY_NAME}\`.\n`]);
+  });
+
+  it("resolves the entry whose repo contains the cwd", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo();
     const checkout = mkdtempSync(join(tmpdir(), "oh-lifecycle-repo-"));
@@ -463,81 +606,60 @@ describe("runShell", () => {
       join(root, "..", "oh-lifecycle-other", "agro.json"),
       `${JSON.stringify({ version: 1, name: "other" })}\n`,
     );
-    const { calls, run } = makeRunner([{ status: 0 }]);
+    const { calls, run } = nodeRunner([]);
 
-    expect(runShell({ bin: "agro", cwd: join(checkout, "src"), run }, makeIo().io)).toBe(0);
-    expect(calls[0].args[4]).toBe("repo-box");
+    expect(await runShell({ bin: "agro", cwd: join(checkout, "src"), run }, makeIo().io)).toBe(0);
+    expect(calls[1].args[4]).toBe("repo-box");
   });
 
-  it(`falls back to "${DEFAULT_CONTAINER_NAME}" when agro.json carries no name`, () => {
+  it(`falls back to "${DEFAULT_CONTAINER_NAME}" when agro.json carries no name`, async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo();
     writeOhJson(root, { git: { userName: "someone" } });
-    const { calls, run } = makeRunner([{ status: 0 }]);
+    const { calls, run } = nodeRunner([]);
 
-    expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls[0].args[4]).toBe(DEFAULT_CONTAINER_NAME);
+    expect(await runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
+    expect(calls[1].args[4]).toBe(DEFAULT_CONTAINER_NAME);
   });
 
-  it("an ambient SANDBOX_NAME beats agro.json, matching what compose interpolates", () => {
+  it("an ambient SANDBOX_NAME beats agro.json, matching what compose interpolates", async () => {
     vi.stubEnv("SANDBOX_NAME", "from-env");
     const root = makeRepo();
     writeOhJson(root, { name: "from-json" });
-    const { calls, run } = makeRunner([{ status: 0 }]);
+    const { calls, run } = nodeRunner([]);
 
-    expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls[0].args[4]).toBe("from-env");
+    expect(await runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
+    expect(calls[1].args[4]).toBe("from-env");
   });
 
-  it(`uses "${DEFAULT_CONTAINER_NAME}" when agro.json is absent`, () => {
+  it("propagates the exit code of the shell", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
-    const root = makeRepo();
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("docker");
-    expect(calls[0].args[4]).toBe(DEFAULT_CONTAINER_NAME);
-  });
-
-  it("prints the install hint (after docker's own error) and propagates a non-zero exit", () => {
-    vi.stubEnv("SANDBOX_NAME", "");
-    makeRepo();
-    const { run } = makeRunner([{ status: 126 }]);
+    writeOhJson(makeRepo(), {});
+    const { run } = nodeRunner([], { status: 126 });
     const { err, io } = makeIo();
 
-    expect(runShell({ bin: "agro", ...entry, run }, io)).toBe(126);
-    expect(err).toEqual([
-      `container \`${DEFAULT_CONTAINER_NAME}\` not running? start it with \`agro restart ${DEFAULT_CONTAINER_NAME}\`\n`,
-    ]);
-  });
-
-  it("no hint on a clean exit", () => {
-    makeRepo();
-    const { err, io } = makeIo();
-    expect(runShell({ bin: "agro", ...entry, run: makeRunner([{ status: 0 }]).run }, io)).toBe(0);
+    expect(await runShell({ bin: "agro", ...entry, run }, io)).toBe(126);
     expect(err).toEqual([]);
   });
 
-  it("throws a clean error when docker is not on PATH (ENOENT)", () => {
-    makeRepo();
+  it("throws a clean error when docker is not on PATH (ENOENT)", async () => {
+    writeOhJson(makeRepo(), {});
     const { run } = makeRunner([{ status: null, error: { code: "ENOENT" } }]);
-    expect(() => runShell({ bin: "agro", ...entry, run }, makeIo().io)).toThrow(
+    await expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).rejects.toThrow(
       "docker is required for `agro shell` but was not found on PATH",
     );
   });
 
-  it("names the binary of the local target when it is not on PATH (ENOENT)", () => {
-    vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
+  it("throws a clean error when ssh is not on PATH (ENOENT)", async () => {
     makeRepo();
-    const { calls, run } = makeRunner([{ status: null, error: { code: "ENOENT" } }]);
-    expect(() => runShell({ bin: "agro", ...entry, run }, makeIo().io)).toThrow(
-      "zsh is required for `agro shell` but was not found on PATH",
+    const { run } = nodeRunner([], { status: null, error: { code: "ENOENT" } });
+    const resolveHand = vi.fn(async () => ({ ok: true as const, value: { options: [], dest: "sandbox@h" } }));
+    await expect(runShell({ bin: "agro", name: "remote", run, resolveHand }, makeIo().io)).rejects.toThrow(
+      "ssh is required for `agro shell` but was not found on PATH",
     );
-    expect(calls[0].cmd).toBe("zsh");
   });
 
-  it("errors listing the registered names when no sandbox matches", () => {
+  it("errors listing the registered names when no name is given and no sandbox matches", async () => {
     const root = makeRepo();
     writeOhJson(root, { name: "one" });
     mkdirSync(join(root, "..", "oh-lifecycle-two"), { recursive: true });
@@ -548,19 +670,18 @@ describe("runShell", () => {
     const bare = mkdtempSync(join(tmpdir(), "oh-lifecycle-bare-"));
     cleanups.push(bare);
 
-    expect(() => runShell({ bin: "agro", cwd: bare, run: makeRunner().run }, makeIo().io)).toThrow(
+    await expect(runShell({ bin: "agro", cwd: bare, run: nodeRunner([]).run }, makeIo().io)).rejects.toThrow(
       /several sandboxes are registered .*oh-lifecycle-box, oh-lifecycle-two/,
     );
   });
 
-  it("errors naming the missing sandbox when a name does not resolve", () => {
+  it("asks for a hand name with --provider and no name", async () => {
     makeRepo();
-    expect(() => runShell({ bin: "agro", name: "absent", run: makeRunner().run }, makeIo().io)).toThrow(
-      "no sandbox named `absent`",
-    );
+    const { err, io } = makeIo();
+    expect(await runShell({ bin: "agro", provider: "console", run: nodeRunner([]).run }, io)).toBe(1);
+    expect(err).toEqual(["agro shell: --provider needs a hand name\n"]);
   });
 });
-
 
 describe("runGateway", () => {
   it("passes args through VERBATIM with AGRO_PROJECT_ROOT set and inherited stdio", () => {
@@ -899,6 +1020,20 @@ describe("parseShellArgs", () => {
     expect(extra.ok).toBe(false);
     if (!extra.ok) expect(extra.error).toBe('agro shell: unexpected argument "b"');
   });
+
+  it("takes --provider in both spellings", () => {
+    expect(parseShellArgs(["w", "--provider", "exedev"])).toEqual({
+      ok: true,
+      args: { help: false, name: "w", provider: "exedev" },
+    });
+    expect(parseShellArgs(["--provider=docker", "w"])).toEqual({
+      ok: true,
+      args: { help: false, name: "w", provider: "docker" },
+    });
+    const missing = parseShellArgs(["w", "--provider"]);
+    expect(missing.ok).toBe(false);
+    if (!missing.ok) expect(missing.error).toBe("agro shell: --provider requires a value");
+  });
 });
 
 describe("lifecycle inside the sandbox", () => {
@@ -911,14 +1046,6 @@ describe("lifecycle inside the sandbox", () => {
     expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(1);
     expect(err.join("")).toContain("already inside the sandbox");
     expect(calls.length).toBe(0);
-  });
-
-  it("opens a shell locally instead of exec-ing into a container", () => {
-    vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
-    const root = makeRepo();
-    const { calls, run } = makeRunner();
-    expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls[0].cmd).toBe("zsh");
   });
 
   const hostOnlyRefusal = (verb: string): string =>
@@ -1060,7 +1187,7 @@ describe("docker verb routing", () => {
         expect(calls).toHaveLength(1);
       }
       expect(runComposeConfig({ bin: "agro", ...entry, run: makeRunner().run })).toBe(0);
-      expect(runShell({ bin: "agro", ...entry, run: makeRunner().run }, makeIo().io)).toBe(0);
+      expect(await runShell({ bin: "agro", ...entry, run: makeRunner().run }, makeIo().io)).toBe(0);
       const down = makeRunner([{ status: 0, stdout: "" }, { status: 1 }]);
       expect(await runDestroy({ bin: "agro", yes: true, ...entry, run: down.run }, makeIo().io)).toBe(1);
       expect(down.calls.map((c) => c.args.slice(-2))).toEqual([["--format", '{{.ID}}\t{{.Label "agro.hand.name"}}'], ["down", "-v"]]);
@@ -1070,7 +1197,7 @@ describe("docker verb routing", () => {
     },
   );
 
-  it("routes compose config and shell for a docker entry", () => {
+  it("routes compose config and shell for a docker entry", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
     const root = makeRepo();
@@ -1081,9 +1208,17 @@ describe("docker verb routing", () => {
     expect(config.calls.map((c) => [c.cmd, c.args.at(-1)])).toEqual([["bash", "config"]]);
 
     const shell = makeRunner([{ status: 0 }]);
-    expect(runShell({ bin: "agro", ...entry, run: shell.run }, makeIo().io)).toBe(0);
-    expect(shell.calls.map((c) => [c.cmd, ...c.args])).toEqual([
-      ["docker", "exec", "-it", "-u", "sandbox", "configured", "zsh"],
+    expect(await runShell({ bin: "agro", ...entry, run: shell.run }, makeIo().io)).toBe(0);
+    expect(shell.calls.map((c) => [c.cmd, ...c.args]).at(-1)).toEqual([
+      "docker",
+      "exec",
+      "-it",
+      "--user",
+      "sandbox",
+      "configured",
+      "sh",
+      "-c",
+      SHELL_ENTRY,
     ]);
   });
 

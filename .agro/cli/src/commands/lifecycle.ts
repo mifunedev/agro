@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { basename, join, sep } from "node:path";
 import {
   ExecutionExitError,
-  ExecutionSpawnError,
   HostOnlyError,
   resolveExecutionTarget,
   runningInsideSandbox,
@@ -21,19 +20,22 @@ import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
 import {
   ensureNodeIdentity,
+  entryRoot,
   legacyHomeVolume,
+  listEntries,
   materialize,
   materializeOptions,
+  readSandboxEntry,
   registryRoot,
   resolveSandboxEntry,
   type SandboxEntry,
 } from "../lib/registry.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
+import type { HandOutcome } from "../lib/hands/provider.js";
+import type { HandShell } from "./hands.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { BRAIN_LABEL, brainHandFilters, brainNetwork, dockerCall, HAND_PREFIX } from "../lib/hands/docker-provider.js";
-import type { HandOutcome } from "../lib/hands/provider.js";
-
 
 export interface LifecycleIO {
   stdout: (s: string) => void;
@@ -236,23 +238,102 @@ export function resolveSandboxTarget(
   return { root, container: sandboxName(root) };
 }
 
-export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
+export const SHELL_ENTRY =
+  'cd ~/.agro/workspaces/harness 2>/dev/null || cd ~/harness 2>/dev/null || cd ~; s=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7); exec "${s:-/bin/sh}" -l';
+
+export type HandShellResolver = (ref: string, provider: string | undefined) => Promise<HandOutcome<HandShell>>;
+
+export interface ShellOptions extends SandboxTargetOptions {
+  provider?: string;
+  resolveHand?: HandShellResolver;
+}
+
+interface DockerNode {
+  container: string;
+  state: string;
+  name: string;
+  handName: string;
+}
+
+const DOCKER_NODE_FORMAT = '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}';
+
+function dockerNodes(run: LifecycleRunner): DockerNode[] {
+  const r = run("docker", ["ps", "-a", "--filter", "label=agro.node=1", "--format", DOCKER_NODE_FORMAT], {
+    stdio: "capture",
+  });
+  if (r.error || r.status !== 0) return [];
+  return (r.stdout ?? "")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [container = "", state = "", name = "", handName = ""] = line.trim().split("\t");
+      return { container, state, name: name === "" ? container : name, handName };
+    });
+}
+
+function attachShell(bin: string, run: LifecycleRunner, cmd: string, args: string[]): number {
+  const r = run(cmd, args, { stdio: "inherit" });
+  if (r.error?.code === "ENOENT") {
+    throw new Error(`${cmd} is required for \`${bin} shell\` but was not found on PATH`);
+  }
+  assertSpawned(r, cmd);
+  return r.status ?? 1;
+}
+
+function openContainer(
+  bin: string,
+  run: LifecycleRunner,
+  io: LifecycleIO,
+  container: string,
+  state: string | undefined,
+  name: string,
+): number {
+  if (state === "paused") {
+    io.stderr(`${bin} shell: ${name} is paused. Run \`${bin} hands resume ${name}\`.\n`);
+    return 1;
+  }
+  if (state !== undefined && state !== "running") {
+    io.stderr(`${bin} shell: ${name} is stopped. Run \`${bin} restart ${name}\`.\n`);
+    return 1;
+  }
+  return attachShell(bin, run, "docker", ["exec", "-it", "--user", "sandbox", container, "sh", "-c", SHELL_ENTRY]);
+}
+
+export async function runShell(opts: ShellOptions, io: LifecycleIO): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const { root, container: name } = resolveSandboxTarget(opts, `${opts.bin} shell`);
-  const target = resolveExecutionTarget({ projectRoot: root, container: name, run });
-  let code: number;
-  try {
-    code = target.attach({ argv: ["zsh"], user: "sandbox" });
-  } catch (err) {
-    if (err instanceof ExecutionSpawnError && err.code === "ENOENT") {
-      throw new Error(`${err.binary} is required for \`${opts.bin} shell\` but was not found on PATH`);
-    }
-    throw err;
+  const { bin, name } = opts;
+  const command = `${bin} shell`;
+  const local = opts.provider === undefined;
+  const entries = local ? listEntries() : [];
+  const isEntry = name !== undefined && entries.includes(name);
+  if (isEntry) readSandboxEntry(entryRoot(name), command);
+  const unnamed = local && name === undefined ? resolveSandboxTarget(opts, command) : undefined;
+  const nodes = local ? dockerNodes(run) : [];
+  const openEntry = ({ root, container }: SandboxTarget): number => {
+    const state = nodes.find((n) => n.container === container)?.state;
+    return openContainer(bin, run, io, container, state, name ?? basename(root));
+  };
+  if (unnamed !== undefined) return openEntry(unnamed);
+  if (local && name !== undefined) {
+    const node = nodes.find((n) => n.name === name) ?? nodes.find((n) => n.handName === name);
+    if (node !== undefined) return openContainer(bin, run, io, node.container, node.state, name);
+    if (isEntry) return openEntry(resolveSandboxTarget(opts, command));
   }
-  if (code !== 0) {
-    io.stderr(`container \`${name}\` not running? start it with \`${opts.bin} restart ${name}\`\n`);
+  if (name === undefined) {
+    io.stderr(`${bin} shell: --provider needs a hand name\n`);
+    return 1;
   }
-  return code;
+  const resolveHand = opts.resolveHand ?? (await import("./hands.js")).resolveHandShell;
+  const hand = await resolveHand(name, opts.provider);
+  if (hand.ok) {
+    return attachShell(bin, run, "ssh", ["-t", ...hand.value.options, "--", hand.value.dest, SHELL_ENTRY]);
+  }
+  const found = [...new Set([...nodes.map((n) => n.name), ...entries])].sort();
+  io.stderr(
+    `${bin} shell: no node named ${name}. ${found.length === 0 ? "Found no nodes." : `Found: ${found.join(", ")}.`}\n`,
+  );
+  io.stderr(`${bin} shell: ${hand.error}\n`);
+  return 1;
 }
 
 const COMPOSE_VERBS = Object.freeze({

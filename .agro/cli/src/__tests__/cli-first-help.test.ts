@@ -60,6 +60,18 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toContain("Stop preserves all uploaded batches");
   });
 
+  it("shell help says one verb opens any node as sandbox", async () => {
+    const { printShellHelp } = await import("../cli.js");
+    expect(captureStdout(() => printAgroHelp(AGRO_PRODUCT))).toMatch(
+      /^ {2}agro shell \[name\] +Open a shell on any node, brain or hand, as sandbox$/m,
+    );
+    const text = captureStdout(() => printShellHelp("agro"));
+    expect(text).toContain("agro shell [name] [--provider console|exedev|docker]");
+    expect(text).toContain("docker exec -it --user sandbox <container>");
+    expect(text).toContain("ssh -t <destination>");
+    expect(text).not.toContain("zsh");
+  });
+
   it("top-level help lists agro auth", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     expect(text).toMatch(/^ {2}agro auth <args\.\.\.> +Sign in to agro-console \(login\|status\|logout\|token\)$/m);

@@ -1175,6 +1175,56 @@ function dockerInContainer(deps: HandsDeps): boolean {
   return deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE);
 }
 
+function openSshProvider(
+  deps: HandsDeps,
+  providerId: Exclude<HandProviderId, "console">,
+  brainName: string | undefined,
+): HandOutcome<HandProvider> {
+  const docker = providerId === "docker";
+  const preflight = docker ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
+  if (!preflight.ok) return preflight;
+  return { ok: true, value: docker ? createDockerProvider(dockerDeps(deps, brainName)) : createExedevProvider(deps) };
+}
+
+export interface HandShell {
+  options: string[];
+  dest: string;
+}
+
+export async function resolveHandShell(
+  ref: string,
+  providerFlag: string | undefined,
+  overrides: Partial<HandsDeps> = {},
+): Promise<HandOutcome<HandShell>> {
+  const deps = { ...defaultDeps(), ...overrides };
+  let providerId: HandProviderId;
+  try {
+    providerId = resolveHandProviderId(deps.env, deps.userHome(), providerFlag);
+  } catch (error) {
+    return { ok: false, error: messageOf(error) };
+  }
+  let provider: HandProvider;
+  let hide = (s: string): string => s;
+  if (providerId === "console") {
+    const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, false);
+    if (!resolved.ok) return resolved;
+    const token = resolved.config.token;
+    hide = (s) => s.split(token).join("[redacted]");
+    provider = createConsoleProvider(deps, resolved.config, () => {});
+  } else {
+    const opened = openSshProvider(deps, providerId, undefined);
+    if (!opened.ok) return opened;
+    provider = opened.value;
+  }
+  const found = await provider.resolve(ref);
+  if (!found.ok) return { ok: false, error: `${providerId}: ${hide(found.error)}` };
+  const hand = found.value;
+  if (hand.sshDest === null) {
+    return { ok: false, error: `${providerId}: hand ${ref} has no SSH destination; it is ${hand.status}` };
+  }
+  return { ok: true, value: { options: sshOptions(hand), dest: hand.sshDest } };
+}
+
 function dockerDeps(deps: HandsDeps, brainName: string | undefined): DockerDeps {
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
   return {
@@ -1281,14 +1331,13 @@ export async function runHands(
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
-    const docker = providerId === "docker";
-    const preflight = docker ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
-    if (!preflight.ok) {
-      io.stderr(`${bin} hands: ${preflight.error}\n`);
+    const opened = openSshProvider(deps, providerId, flag.brain);
+    if (!opened.ok) {
+      io.stderr(`${bin} hands: ${opened.error}\n`);
       return 2;
     }
     safe = io;
-    provider = docker ? createDockerProvider(dockerDeps(deps, flag.brain)) : createExedevProvider(deps);
+    provider = opened.value;
   } else {
     const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, flag.operator);
     if (!resolved.ok) {
