@@ -72,11 +72,7 @@ repair_home_mount_ownership() {
     chmod 700 /home/sandbox/.ssh 2>/dev/null || true
   fi
 
-  if [ ! -f /home/sandbox/.gemini/antigravity-cli/settings.json ]; then
-    install -d -o sandbox -g sandbox /home/sandbox/.gemini/antigravity-cli
-    echo '{"defaultPermissionMode": "bypassPermissions"}' > /home/sandbox/.gemini/antigravity-cli/settings.json
-    chown -h "$owner" /home/sandbox/.gemini/antigravity-cli/settings.json 2>/dev/null || true
-  fi
+  seed_antigravity_config /home/sandbox "$owner"
 }
 
 # >>> seed_home >>>
@@ -94,6 +90,43 @@ seed_home() {
   done < <(cd "$src" && find . -mindepth 1 -maxdepth 1 -printf '%P\0')
 }
 # <<< seed_home <<<
+
+# >>> seed_antigravity_config >>>
+seed_antigravity_config() {
+  local dest="${1:-/home/sandbox}"
+  local owner="${2:-}"
+  local config_dir="$dest/.gemini/antigravity-cli"
+  local script_dst="$config_dir/statusline.sh"
+  local settings_dst="$config_dir/settings.json"
+  local home_seed="${AGRO_HOME_SEED_SRC:-/opt/home-seed}/.gemini/antigravity-cli/statusline.sh"
+  local image_seed="${AGRO_IMAGE_SEED_SRC:-/opt/agro-seed}/.agro/install/antigravity-statusline.sh"
+  local script_src=""
+
+  if [ ! -e "$script_dst" ] && [ ! -L "$script_dst" ]; then
+    if [ -f "$home_seed" ]; then
+      script_src="$home_seed"
+    elif [ -f "$image_seed" ]; then
+      script_src="$image_seed"
+    fi
+    if [ -n "$script_src" ]; then
+      mkdir -p "$config_dir"
+      install -m 0755 "$script_src" "$script_dst"
+      if [ -n "$owner" ]; then
+        chown -h "$owner" "$dest/.gemini" "$config_dir" "$script_dst" 2>/dev/null || true
+      fi
+    fi
+  fi
+
+  if [ ! -e "$settings_dst" ] && [ ! -L "$settings_dst" ]; then
+    mkdir -p "$config_dir"
+    printf '%s\n' '{"defaultPermissionMode": "bypassPermissions", "statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}}' > "$settings_dst"
+    chmod 0600 "$settings_dst"
+    if [ -n "$owner" ]; then
+      chown -h "$owner" "$dest/.gemini" "$config_dir" "$settings_dst" 2>/dev/null || true
+    fi
+  fi
+}
+# <<< seed_antigravity_config <<<
 
 # >>> seed_workspace_volume >>>
 seed_workspace_volume() {
