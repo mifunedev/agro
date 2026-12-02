@@ -9,6 +9,7 @@ import {
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   type DockerDeps,
 } from "../docker-provider.js";
+import { installAgroScript } from "../../install-agro.js";
 import type { Hand, HandProvider } from "../provider.js";
 
 const VERSION = "0.41.1";
@@ -30,7 +31,7 @@ const HOST_KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIHost sandbox@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
   'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\n" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
-const INSTALL_SCRIPT = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${VERSION} && agro --version`;
+const INSTALL_SCRIPT = installAgroScript(VERSION);
 
 interface Call {
   cmd: string;
@@ -256,7 +257,7 @@ function createScript(name: string, extra: Script = {}): Script {
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
     [owner(name)]: ok("c0ffee\n"),
     [probe(name)]: ok(),
-    [install(name)]: ok(`added 1 package in 516ms\n${VERSION}\n`),
+    [install(name)]: ok(`agro ${VERSION} installed\n`),
     ...extra,
   };
 }
@@ -737,7 +738,7 @@ describe("docker provider create", () => {
 
   it.each<[string, RunResult]>([
     ["a failed install", { status: 1, stdout: "", stderr: "npm ERR! 404 Not Found\n" }],
-    ["a wrong version", ok("added 1 package\n0.40.0\n")],
+    ["a wrong version", { status: 1, stdout: "", stderr: `agro --version did not report ${VERSION}\n` }],
   ])("removes the container and volume after %s", async (_case, reply) => {
     const name = "alpha";
     const { provider, calls } = setup(
@@ -750,7 +751,7 @@ describe("docker provider create", () => {
     );
     const result = await provider.create({ name }, silent);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/^agro install on hand alpha failed/);
+    if (!result.ok) expect(result.error).toBe(`agro install on hand alpha failed: docker exec failed with status 1: ${reply.stderr!.trim()}`);
     const tail = calls.slice(-2).map((c) => c.args.join(" "));
     expect(tail).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
   });

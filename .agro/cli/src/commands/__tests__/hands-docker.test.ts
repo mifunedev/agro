@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { INSPECT_FORMAT } from "../../lib/hands/docker-provider.js";
+import { installAgroScript } from "../../lib/install-agro.js";
 import { handsHelp, runHands, type HandsDeps } from "../hands.js";
 
 const VERSION = "0.41.1";
@@ -59,6 +60,7 @@ interface FakeOptions {
   hostBrains?: string;
   marks?: Record<string, string>;
   imageMissing?: boolean;
+  install?: RunResult;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -121,7 +123,8 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "run" && second === "-d") return ok(`${ID2}\n`);
     if (first === "exec" && args.includes("cat")) return ok(`${HOST_KEY}\n`);
-    if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
+    if (first === "exec" && args.includes("bash")) return options.install ?? ok(`agro ${VERSION} installed\n`);
+    if (first === "exec") return ok("");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
       const target = args[args.length - 1];
       return { status: 1, stdout: "", stderr: `Error response from daemon: get ${target}: no such volume\n` };
@@ -279,8 +282,20 @@ describe("agro hands with hands.provider docker", () => {
     const volume = dockerCalls(r.calls).find((args) => args[0] === "volume" && args[1] === "create")!;
     expect(volume).toContain(`agro.brain=${NODE_ID}`);
     expect(dockerCalls(r.calls).some((args) => args[0] === "network" && args[1] !== "inspect")).toBe(false);
-    expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", expect.stringContaining(`@mifune/agro@${VERSION}`)]);
+    expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", installAgroScript(VERSION)]);
     expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: agro-hand-dev\n");
+  });
+
+  it("exits 1 with the install error and removes the hand container and volume when the agro install fails", async () => {
+    const r = fakeDocker({ install: { status: 1, stdout: "", stderr: `agro --version did not report ${VERSION}\n` } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro hands create: agro install on hand dev failed: docker exec failed with status 1: agro --version did not report ${VERSION}\n`);
+    expect(writes(r.calls).slice(-2)).toEqual([
+      ["rm", "-f", ID2],
+      ["volume", "rm", "agro-hand-dev"],
+    ]);
+    expect(h.stdout()).toBe("");
   });
 
   it("refuses to create from a brain that is not attached to its network and creates nothing", async () => {

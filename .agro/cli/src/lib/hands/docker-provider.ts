@@ -2,6 +2,7 @@ import { messageOf, type LifecycleRunner, type RunResult } from "../execution/ru
 import { microvmImageRef } from "../execution/microvm-target.js";
 import { join } from "node:path";
 import { NODE_ID, SERVICE_NAME } from "../agro-config.js";
+import { installAgroScript } from "../install-agro.js";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -677,21 +678,19 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec } };
   }
 
-  function installAgro(name: string): HandOutcome<void> {
-    const script = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${deps.version} && agro --version`;
+  function installAgro(name: string, script: string): HandOutcome<void> {
     const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
     if (!succeeded(result)) return fail(`agro install on hand ${name} failed: ${failure("exec", result)}`);
-    if (!(result.stdout ?? "").split(/\s+/).includes(deps.version)) {
-      return fail(`agro install on hand ${name} failed: agro --version did not report ${deps.version}`);
-    }
     return OK;
   }
 
   async function create(request: HandRequest): Promise<HandOutcome<Hand>> {
     if (request.placesProject === true && !deps.inContainer()) return fail(INSIDE_BRAIN_ONLY);
     let image: string;
+    let installScript: string;
     try {
       image = microvmImageRef(deps.version);
+      installScript = installAgroScript(deps.version);
     } catch {
       return fail(`docker hands need a released CLI version; this CLI is ${deps.version}`);
     }
@@ -705,7 +704,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!volume.ok) return volume;
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
-    const installed = installAgro(name);
+    const installed = installAgro(name, installScript);
     if (!installed.ok) return abandon(name, created, installed.error);
     return { ok: true, value: describe(started.value) };
   }
