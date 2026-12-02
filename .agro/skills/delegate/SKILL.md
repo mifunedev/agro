@@ -19,6 +19,13 @@ An explicit operator approval of the plan authorizes the full run: the issue,
 merge stays with the operator. This section is the only copy of the approval
 scope.
 
+At the start of the run, run
+`bash .agro/skills/delegate/scripts/next.sh --claim` one time. The claim prints
+the current state and records this session as the owner of the checkout. The
+Stop hook blocks and escalates only for the session that ran the claim in that
+checkout. The hook allows the stop for each other session. A new claim moves the
+ownership and resets the block counter.
+
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
 Do the next action of that state, then run the script again. The run stops
 only at `done`, `blocked`, or `none`. If an action needs live spend, set
@@ -161,7 +168,8 @@ directly.
 14. The advisor never sends parallel shell calls that change the working directory.
     Each parallel call uses absolute paths, for example `git -C <path>`.
 15. Wait for worker commits in a foreground call. The Stop hook blocks a stop
-    while the story is open, and the hook escalates after 3 blocks.
+    by the claiming session while the story is open, and the hook escalates
+    after 3 blocks.
 16. Follow [`/supervisor` § Harness folder and operator
     rules](../supervisor/SKILL.md#harness-folder-and-operator-rules). The
     operator rule applies on every machine. The harness folder rule applies to
@@ -267,10 +275,12 @@ After acceptance, do these steps on the task branch:
 
 There is no separate ledger. `prd.json` holds the state.
 
-1. Read `prd.json`.
-2. Take the next story with `passes: false` whose dependencies passed.
-3. Re-verify the stories it builds on.
-4. Continue from **Waves**.
+1. In a new advisor session, run
+   `bash .agro/skills/delegate/scripts/next.sh --claim` before you continue.
+2. Read `prd.json`.
+3. Take the next story with `passes: false` whose dependencies passed.
+4. Re-verify the stories it builds on.
+5. Continue from **Waves**.
 
 ## Model policy
 

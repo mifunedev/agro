@@ -67,11 +67,13 @@ Run interactive sessions in Herdr so the session survives a disconnect: `agro to
 
 ## Task lifecycle Stop hook
 
-The `Stop` entry in `.claude/settings.json` runs `.claude/hooks/task-next-stop.sh` when the session tries to stop. The hook runs `bash .agro/skills/delegate/scripts/next.sh` in the session directory and reads the state on the first line:
+The `Stop` entry in `.claude/settings.json` runs `.claude/hooks/task-next-stop.sh` when the session tries to stop. For the owner session, the hook runs `bash .agro/skills/delegate/scripts/next.sh` in the session directory and reads the state on the first line:
 
 - At `story <id>`, `close`, `push`, `ci`, `ci-red`, `review`, or `ready`, the hook blocks the stop. The block reason holds the `next.sh` output.
 - At `none`, `done`, or `blocked <reason>`, the hook allows the stop.
 - If `next.sh` fails or the directory is not a git repository, the hook allows the stop.
+
+A `PostToolUse` entry with matcher `Bash` runs the same hook after each Bash call. When the command contains `.agro/skills/delegate/scripts/next.sh` and `--claim`, the hook writes the session ID to the owner file `$(git rev-parse --git-path agro-next-owner)` and deletes the counter. Each worktree has its own owner file. When no owner file exists or the session is not the owner, the hook allows the stop. The hook then writes no counter and runs no escalation. A new claim moves the ownership and resets the counter.
 
 The hook keeps a counter at `$(git rev-parse --git-path agro-next-stop)`. Each worktree has its own counter. After 3 blocks with the same state and the same `HEAD`, the hook allows the stop and runs `/escalate` one time. A subagent sends `SubagentStop`, not `Stop`, so the hook does not block a subagent.
 

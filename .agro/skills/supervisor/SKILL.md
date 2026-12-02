@@ -403,7 +403,8 @@ sections for criterion results. `/delegate` defines both records. Judge role
 fidelity from these artifacts, not from pane claims. Review no code. For a
 `/delegate` task, judge completion from the output of
 `bash .agro/skills/delegate/scripts/next.sh` in the advisor's worktree.
-`/delegate` § Task lifecycle owns the states.
+Run `next.sh` without `--claim`. A claim moves the Stop hook ownership away
+from the advisor. `/delegate` § Task lifecycle owns the states.
 
 ### Reconcile handles and resume
 
