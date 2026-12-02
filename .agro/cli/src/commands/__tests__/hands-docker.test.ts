@@ -764,7 +764,7 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("`exec`, `fetch`, and `create` with\n`--project` or `--clone` exit 1 and tell the operator to run the verb\ninside the brain.");
     expect(help).toContain("`fork` needs a stopped source; run `agro hands pause`\nfirst.");
     expect(help).toContain("/etc/ssh/agro_authorized_keys/sandbox");
-    expect(help).toContain("refuse a brain container with a custom host name.");
+    expect(help).not.toContain("custom host name");
     expect(help).not.toContain("127.0.0.1");
     expect(help).not.toContain("host mode");
     expect(help).not.toContain("published port");
