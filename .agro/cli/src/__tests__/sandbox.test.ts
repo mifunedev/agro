@@ -89,13 +89,13 @@ describe("agro sandbox upgrade", () => {
   function seed(
     name = "box",
     image: Record<string, unknown> = { mode: "image", ref: previous },
-    identity: Record<string, unknown> = { nodeId: "0a1b2c3d4e5f" },
+    identity: Record<string, unknown> = { nodeId: "0a1b2c3d4e5f", storage: { homePath: "/srv/persistent-home", homeVolume: "box_workspace" } },
   ): string {
     const root = entryRoot(name);
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, "agro.json"), `${JSON.stringify({
-      version: 1, name, ...identity, runtime: "docker", image,
-      storage: { homePath: "/srv/persistent-home" }, checkout: "/srv/checkout",
+      version: 1, name, runtime: "docker", image,
+      storage: { homePath: "/srv/persistent-home" }, ...identity, checkout: "/srv/checkout",
       access: { dockerSocket: true }, composeOverrides: ["other.yml"],
     })}\n`);
     materialize(root, { checkout: "/srv/checkout" });
@@ -114,22 +114,28 @@ describe("agro sandbox upgrade", () => {
     expect(calls).toEqual([]);
   });
 
-  it("records a missing nodeId before the compose call and renders the stored value", async () => {
+  it("records a missing nodeId and the legacy home volume before the compose call and renders the stored values", async () => {
     registry();
     const root = seed("box", { mode: "image", ref: previous }, {});
-    const seen: { stored: unknown; rendered: string | undefined }[] = [];
+    const seen: Record<string, unknown>[] = [];
     const run: LifecycleRunner = (_cmd, args) => {
-      const envFile = args[args.indexOf("--extra-env-file") + 1];
+      const env = readFileSync(args[args.indexOf("--extra-env-file") + 1], "utf8");
+      const stored = readJson(join(root, "agro.json"));
       seen.push({
-        stored: readJson(join(root, "agro.json")).nodeId,
-        rendered: readFileSync(envFile, "utf8").match(/^AGRO_NODE_ID=(.*)$/m)?.[1],
+        nodeId: stored.nodeId,
+        homeVolume: (stored.storage as Record<string, unknown>).homeVolume,
+        renderedNodeId: env.match(/^AGRO_NODE_ID=(.*)$/m)?.[1],
+        renderedVolume: env.match(/^AGRO_HOME_VOLUME=(.*)$/m)?.[1],
       });
       return { status: 0 };
     };
     expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.13.0", run }, makeIo().io)).toBe(0);
     const after = readJson(join(root, "agro.json"));
     expect(after.nodeId).toMatch(/^[0-9a-f]{12}$/);
-    expect(seen).toEqual([{ stored: after.nodeId, rendered: after.nodeId }]);
+    expect(seen).toEqual([
+      { nodeId: after.nodeId, homeVolume: "box_workspace", renderedNodeId: after.nodeId, renderedVolume: "box_workspace" },
+    ]);
+    expect(after.storage).toEqual({ homePath: "/srv/persistent-home", homeVolume: "box_workspace" });
     expect(after.image).toEqual({ mode: "image", ref: target });
   });
 
@@ -371,11 +377,36 @@ describe("agro sandbox install — node identity", () => {
       return { status: 0 };
     };
     expect(await install("ident", run)).toBe(0);
-    const nodeId = readJson(agroConfigPath(join(registryPath, "ident"))).nodeId as string;
+    const stored = readJson(agroConfigPath(join(registryPath, "ident")));
+    const nodeId = stored.nodeId as string;
     expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage).toEqual({ homeVolume: `agro-home-${nodeId}` });
     expect(rendered.at(-1)).toContain(`AGRO_NODE_ID=${nodeId}\n`);
+    expect(rendered.at(-1)).toContain(`AGRO_HOME_VOLUME=agro-home-${nodeId}\n`);
     expect(await install("ident", run)).toBe(0);
-    expect(readJson(agroConfigPath(join(registryPath, "ident"))).nodeId).toBe(nodeId);
+    const again = readJson(agroConfigPath(join(registryPath, "ident")));
+    expect(again.nodeId).toBe(nodeId);
+    expect(again.storage).toEqual({ homeVolume: `agro-home-${nodeId}` });
+  });
+
+  it("records the legacy <name>_workspace volume when it reinstalls an entry created before node identity", async () => {
+    const registryPath = registry();
+    const root = join(registryPath, "legacy");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "legacy", image: { mode: "image" } })}\n`);
+    expect(await install("legacy", makeRunner().run)).toBe(0);
+    const stored = readJson(agroConfigPath(root));
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage).toEqual({ homeVolume: "legacy_workspace" });
+  });
+
+  it("never copies a home volume from a checkout seed", async () => {
+    const registryPath = registry();
+    const checkout = tempDir("oh-sandbox-seed-");
+    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, storage: { homeVolume: "shared-home" } })}\n`);
+    expect(await install("seeded", makeRunner().run, checkout)).toBe(0);
+    const stored = readJson(agroConfigPath(join(registryPath, "seeded")));
+    expect(stored.storage).toEqual({ homeVolume: `agro-home-${stored.nodeId}` });
   });
 
   it("never copies a nodeId from a checkout seed", async () => {

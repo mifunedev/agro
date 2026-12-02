@@ -13,6 +13,7 @@ import {
   readSandboxEntry,
   registryRoot,
   resolveSandboxRoot,
+  withNewNodeIdentity,
 } from "../registry.js";
 import type { LifecycleRunner, RunResult } from "../execution/runner.js";
 import { withInvokedBin } from "../../__tests__/invoked-bin.js";
@@ -82,17 +83,34 @@ describe("sandbox names", () => {
 });
 
 describe("ensureNodeIdentity", () => {
-  it("writes a 12-hex nodeId into an entry without one and leaves an entry with one untouched", () => {
+  it("writes a 12-hex nodeId and the legacy home volume into an entry without them and leaves a complete entry untouched", () => {
     registry();
     const root = addEntry("box");
     const filled = ensureNodeIdentity(root, readSandboxEntry(root, "agro"));
     expect(filled.nodeId).toMatch(/^[0-9a-f]{12}$/);
-    expect(JSON.parse(readFileSync(join(root, "agro.json"), "utf8")).nodeId).toBe(filled.nodeId);
+    expect(filled.storage?.homeVolume).toBe("box_workspace");
+    const stored = JSON.parse(readFileSync(join(root, "agro.json"), "utf8"));
+    expect(stored.nodeId).toBe(filled.nodeId);
+    expect(stored.storage.homeVolume).toBe("box_workspace");
 
     const before = readFileSync(join(root, "agro.json"), "utf8");
     const config = readSandboxEntry(root, "agro");
     expect(ensureNodeIdentity(root, config)).toBe(config);
     expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
+  });
+
+  it("keeps a recorded home volume and fills only a missing nodeId", () => {
+    registry();
+    const root = addEntry("box", { storage: { homeVolume: "agro-home-0a1b2c3d4e5f", homePath: "/srv/home" } });
+    const filled = ensureNodeIdentity(root, readSandboxEntry(root, "agro"));
+    expect(filled.storage).toEqual({ homeVolume: "agro-home-0a1b2c3d4e5f", homePath: "/srv/home" });
+    expect(filled.nodeId).toMatch(/^[0-9a-f]{12}$/);
+  });
+
+  it("names a new node's home volume agro-home-<nodeId>", () => {
+    const fresh = withNewNodeIdentity({ version: 1, name: "box", storage: { homePath: "/srv/home" } });
+    expect(fresh.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(fresh.storage).toEqual({ homePath: "/srv/home", homeVolume: `agro-home-${fresh.nodeId}` });
   });
 });
 

@@ -21,7 +21,7 @@ import {
 import { activeBin } from "./product.js";
 import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
-import { resolveProjectLayout, resolveUserStateHome } from "./layout.js";
+import { DEFAULT_SANDBOX_NAME, resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
 export const SANDBOX_NAME_PATTERN = SERVICE_NAME;
 
@@ -43,9 +43,22 @@ export function assertSandboxName(name: string): void {
   }
 }
 
+function newNodeId(): string {
+  return randomBytes(6).toString("hex");
+}
+
+export function withNewNodeIdentity(config: AgroConfig): AgroConfig {
+  const nodeId = newNodeId();
+  return { ...config, nodeId, storage: { ...config.storage, homeVolume: `agro-home-${nodeId}` } };
+}
+
 export function withNodeIdentity(config: AgroConfig): AgroConfig {
-  if (config.nodeId !== undefined) return config;
-  return { ...config, nodeId: randomBytes(6).toString("hex") };
+  if (config.nodeId !== undefined && config.storage?.homeVolume !== undefined) return config;
+  return {
+    ...config,
+    nodeId: config.nodeId ?? newNodeId(),
+    storage: { ...config.storage, homeVolume: config.storage?.homeVolume ?? `${config.name ?? DEFAULT_SANDBOX_NAME}_workspace` },
+  };
 }
 
 export function ensureNodeIdentity(root: string, config: AgroConfig): AgroConfig {

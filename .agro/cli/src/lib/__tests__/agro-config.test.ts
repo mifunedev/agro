@@ -214,6 +214,21 @@ describe("validateAgroConfig", () => {
     expect(AGRO_CONFIG_FIELDS.find((field) => field.path === "nodeId")).toEqual({ path: "nodeId", type: "string" });
   });
 
+  it("accepts a Docker volume name for storage.homeVolume and rejects any other value", () => {
+    for (const homeVolume of ["agro-home-0a1b2c3d4e5f", "box_workspace", "A.b-c_1"]) {
+      expect(validateAgroConfig({ version: 1, storage: { homeVolume } }).storage?.homeVolume).toBe(homeVolume);
+    }
+    for (const homeVolume of ["", "-box", "_box", "box/home", "box home", 7]) {
+      expect(() => validateAgroConfig({ version: 1, storage: { homeVolume } }), String(homeVolume)).toThrow(
+        "agro.json: storage.homeVolume must be a Docker volume name",
+      );
+    }
+    expect(AGRO_CONFIG_FIELDS.find((field) => field.path === "storage.homeVolume")).toEqual({
+      path: "storage.homeVolume",
+      type: "string",
+    });
+  });
+
   it("loads an agro.json that still carries a retired build.skipPnpmInstall key", () => {
     const root = makeRoot();
     writeFileSync(

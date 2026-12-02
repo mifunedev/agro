@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add a default Antigravity CLI status line showing model, effort, context, quota usage, and git branch, seeded for new sandboxes without overwriting user files ([#1708](https://github.com/mifunedev/agro/issues/1708)).
 
+### Changed
+
+- Give every brain and Docker hand one node identity: sandbox and hand names follow the RFC 1123 label rule (1 to 63 characters), the hostname equals the container name, `agro.json` records a stable `nodeId` and the home volume `storage.homeVolume` (`agro-home-<nodeId>` for a new entry, `<name>_workspace` for an existing one), every node carries `agro.node*` labels, and a brain container finds itself by the label `agro.node.id`. Recreate an existing brain with `agro sandbox install docker --name <name>` to use Docker hands from it ([#1710](https://github.com/mifunedev/agro/issues/1710)).
+
 ## [0.42.0] - 2026-12-01
 
 ### Added

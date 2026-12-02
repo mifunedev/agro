@@ -348,6 +348,14 @@ export function namedVolumes(root: string): string[] {
   return names;
 }
 
+export function namedVolumeNames(root: string): string[] {
+  const project = sandboxName(root);
+  const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? configuredString(root, "storage.homeVolume");
+  return namedVolumes(root).map((volume) =>
+    volume === "workspace" && homeVolume !== undefined ? homeVolume : `${project}_${volume}`,
+  );
+}
+
 export interface DestroyOptions extends SandboxTargetOptions {
   yes?: boolean;
 }
@@ -385,7 +393,7 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
           "stay there. Delete that directory yourself if you also want them gone.\n\n",
       );
     } else {
-      const volumes = namedVolumes(root).map((volume) => `${name}_${volume}`);
+      const volumes = namedVolumeNames(root);
       io.stdout("`docker compose down -v` removes the containers and deletes\n");
       io.stdout(
         volumes.length > 0

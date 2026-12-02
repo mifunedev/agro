@@ -20,7 +20,7 @@ import { resolveProjectRoot } from "../lib/project.js";
 import * as prompt from "../lib/prompt.js";
 import { resolveSandboxRoot } from "../lib/registry.js";
 import { isSecretKey, type SecretKey } from "../lib/secrets.js";
-import { destroyConfirmationPhrase, namedVolumes } from "./lifecycle.js";
+import { namedVolumeNames } from "./lifecycle.js";
 
 export interface ConfigIO {
   stdout: (s: string) => void;
@@ -56,8 +56,7 @@ function currentHomePath(root: string): string | undefined {
 }
 
 function existingNamedVolume(root: string, run: LifecycleRunner): string | undefined {
-  const project = destroyConfirmationPhrase(root);
-  for (const volume of namedVolumes(root).map((name) => `${project}_${name}`)) {
+  for (const volume of namedVolumeNames(root)) {
     const result = run("docker", ["volume", "inspect", volume], { stdio: "capture" });
     if (result.error === undefined && result.status === 0) return volume;
   }

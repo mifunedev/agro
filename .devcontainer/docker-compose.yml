@@ -48,3 +48,4 @@ services:
 
 volumes:
   workspace:
+    name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}

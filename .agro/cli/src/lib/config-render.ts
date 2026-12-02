@@ -47,6 +47,7 @@ export function renderComposeVars(config: AgroConfig): RenderedVar[] {
   put("AGRO_NODE_ID", config.nodeId);
   put("TZ", config.timezone);
   put("AGRO_HOME_MOUNT", config.storage?.homePath);
+  put("AGRO_HOME_VOLUME", config.storage?.homeVolume);
   put("AGRO_REPO_DIR", configCheckout(config));
 
   put("GIT_USER_NAME", config.git?.userName);

@@ -168,6 +168,23 @@ describe("agro destroy — the confirmation policy", () => {
     expect(asked.join("")).toContain("acme");
   });
 
+  it("names the recorded home volume instead of the project-derived name", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_HOME_VOLUME", "");
+    const root = makeRepo("acme");
+    writeFileSync(
+      join(root, "agro.json"),
+      `${JSON.stringify({ version: 1, name: "acme", nodeId: "0a1b2c3d4e5f", storage: { homeVolume: "agro-home-0a1b2c3d4e5f" } })}\n`,
+    );
+    const { run } = makeRunner();
+    const { out, io } = makeIo(["acme"]);
+
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
+    const text = out.join("");
+    expect(text).toContain("agro-home-0a1b2c3d4e5f");
+    expect(text).not.toContain("acme_workspace");
+  });
+
   it("aborts and touches nothing on a bare Enter", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo("acme");

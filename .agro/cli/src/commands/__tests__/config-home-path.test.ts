@@ -35,6 +35,7 @@ function makeRoot(name: string): string {
   writeFileSync(join(dir, ".devcontainer", "docker-compose.yml"), COMPOSE, "utf8");
   writeFileSync(agroConfigPath(dir), `${JSON.stringify({ name }, null, 2)}\n`, "utf8");
   vi.stubEnv("SANDBOX_NAME", "");
+  vi.stubEnv("AGRO_HOME_VOLUME", "");
   return dir;
 }
 
@@ -99,6 +100,23 @@ describe("config set storage.homePath guard", () => {
     expect(code).toBe(0);
     expect(calls).toEqual([["docker", "volume", "inspect", "demo_workspace"]]);
     expect(readConfig(root).storage?.homePath).toBe("/srv/demo-home");
+  });
+
+  it("checks the recorded home volume name", async () => {
+    const root = makeRoot("demo");
+    writeFileSync(
+      agroConfigPath(root),
+      `${JSON.stringify({ name: "demo", storage: { homeVolume: "agro-home-0a1b2c3d4e5f" } }, null, 2)}\n`,
+      "utf8",
+    );
+    const { run, calls } = runnerReturning(VOLUME_PRESENT);
+    const { io, err } = makeIo();
+
+    const code = await runConfigSet("storage.homePath", "/srv/demo-home", { bin: "agro", cwd: root, run }, io);
+
+    expect(code).toBe(1);
+    expect(calls).toEqual([["docker", "volume", "inspect", "agro-home-0a1b2c3d4e5f"]]);
+    expect(err.join("")).toContain("agro-home-0a1b2c3d4e5f");
   });
 
   it("fails open when the docker daemon is unreachable or docker is missing", async () => {
