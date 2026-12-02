@@ -90,8 +90,8 @@ Status: DRAFT
 
 - [ ] `docs/lifecycle-commands.md` does not change in this PR (supervisor direction: a replay fixture hashes the page, and PR 3 makes all of its changes for PRs 1 to 3). `git diff --name-only <base>...HEAD` does not list it.
 - [ ] The PR body section "Deferred to PR3: lifecycle-commands.md" lists the exact changes for § Docker hands (`agro-net-<id>`, the brain filter, `--brain`, the profiles, the AGENTS.md scaffold, the egress refusal, no `agro-hands`, no host mode), the console tools mapping, and `agro destroy --with-hands` with the network removal.
-- [ ] `.agro/skills/sandbox/references/hands.md` matches the same model.
-- [ ] `git grep -n 'agro-hands' -- docs README.md .agro/skills ':!docs/lifecycle-commands.md'` prints nothing.
+- [ ] `.agro/skills/sandbox/references/hands.md` does not change in this PR, because the same replay hashes every file under `.agro/skills/sandbox/` (supervisor direction, option A). The PR body section "Deferred to PR3" gives the exact `hands.md` diff for the same model.
+- [ ] `git grep -n 'agro-hands' -- docs README.md .agro/skills ':!docs/lifecycle-commands.md' ':!.agro/skills/sandbox'` prints nothing.
 - [ ] `CHANGELOG.md` `## [Unreleased]` has entries for the network per brain (#1699), the profiles, and the destroy guard.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh` passes on each changed doc.
 
