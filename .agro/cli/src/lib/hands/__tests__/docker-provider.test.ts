@@ -1611,13 +1611,15 @@ describe("docker provider agro-hands network and review pass C2", () => {
     expect(networkCalls(calls)).toEqual([]);
   });
 
-  it("makes no connect call when it lists hands", async () => {
+  it("connects a recreated brain to agro-hands when it lists hands", async () => {
     const { provider, calls } = setup(
       { ...brainNets("agro-sbx-local_default"), [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\tcontainer\n`) },
       inContainer,
     );
     expect((await provider.list()).ok).toBe(true);
-    expect(networkCalls(calls)).toEqual([]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_HOST}`]);
+    const listed = await provider.list();
+    expect(listed.ok && listed.value[0].sshHost).toBe("agro-hand-alpha");
   });
 
   const destroyScript = (left: string): Script => ({
@@ -2176,5 +2178,74 @@ describe("docker provider review pass I1", () => {
       ok: false,
       error: `docker hands need a local Docker endpoint in host mode; ${endpoint} is remote`,
     });
+  });
+});
+
+describe("docker provider review pass J1", () => {
+  const pullScript = (extra: Script = {}): Script =>
+    createScript("alpha", {
+      [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
+      [PULL]: ok(),
+      [key(...runArgv("alpha", 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`),
+      ...extra,
+    });
+  const pullEnvOf = (calls: Call[]) => calls.find((c) => c.args[0] === "pull")?.env;
+
+  it("points DOCKER_CERT_PATH at the original config dir for a TLS tcp pull", async () => {
+    const { provider, calls } = setup(pullScript(), {
+      env: { PATH: "/usr/bin", DOCKER_HOST: "tcp://127.0.0.1:2376", DOCKER_TLS_VERIFY: "1" },
+      home: () => "/home/brain",
+    });
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    expect(pullEnvOf(calls)).toEqual({
+      PATH: "/usr/bin",
+      DOCKER_HOST: "tcp://127.0.0.1:2376",
+      DOCKER_TLS_VERIFY: "1",
+      DOCKER_CERT_PATH: "/home/brain/.docker",
+      DOCKER_CONFIG: TMP,
+    });
+  });
+
+  it("uses the caller DOCKER_CONFIG as the cert path for a TLS tcp pull", async () => {
+    const { provider, calls } = setup(pullScript(), {
+      env: { PATH: "/usr/bin", DOCKER_HOST: "tcp://localhost:2376", DOCKER_TLS_VERIFY: "1", DOCKER_CONFIG: "/srv/docker-conf" },
+      home: () => "/home/brain",
+    });
+    await provider.create({ name: "alpha" }, silent);
+    expect(pullEnvOf(calls)).toMatchObject({ DOCKER_CERT_PATH: "/srv/docker-conf", DOCKER_CONFIG: TMP });
+  });
+
+  it("keeps an explicit DOCKER_CERT_PATH for a TLS tcp pull", async () => {
+    const { provider, calls } = setup(pullScript(), {
+      env: {
+        PATH: "/usr/bin",
+        DOCKER_HOST: "tcp://127.0.0.1:2376",
+        DOCKER_TLS_VERIFY: "1",
+        DOCKER_CERT_PATH: "/etc/docker-certs",
+      },
+      home: () => "/home/brain",
+    });
+    await provider.create({ name: "alpha" }, silent);
+    expect(pullEnvOf(calls)).toMatchObject({ DOCKER_CERT_PATH: "/etc/docker-certs", DOCKER_TLS_VERIFY: "1" });
+  });
+
+  it("adds no TLS variables for a unix endpoint", async () => {
+    const { provider, calls } = setup(pullScript({ [CONTEXT]: ok("unix:///var/run/docker.sock\n") }), {
+      home: () => "/home/brain",
+    });
+    await provider.create({ name: "alpha" }, silent);
+    expect(pullEnvOf(calls)).toEqual({ PATH: "/usr/bin", DOCKER_HOST: "unix:///var/run/docker.sock", DOCKER_CONFIG: TMP });
+  });
+
+  it.each(["destroy", "pause", "resume"] as const)("refuses to %s through a remote endpoint in host mode", async (verb) => {
+    const { provider, calls } = setup(
+      { [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }), [key("rm", "-f", ID)]: ok() },
+      { env: { PATH: "/usr/bin", DOCKER_HOST: "ssh://ops@build-box" } },
+    );
+    expect(await provider[verb]("alpha")).toEqual({
+      ok: false,
+      error: "docker hands need a local Docker endpoint in host mode; ssh://ops@build-box is remote",
+    });
+    expect(calls).toEqual([]);
   });
 });

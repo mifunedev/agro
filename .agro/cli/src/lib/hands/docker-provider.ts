@@ -1,5 +1,7 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { microvmImageRef } from "../execution/microvm-target.js";
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -71,6 +73,7 @@ export interface DockerDeps {
   removeTempDir: (path: string) => void;
   randomHex: () => string;
   now?: () => number;
+  home?: () => string;
 }
 
 interface HandContainer {
@@ -519,9 +522,20 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function pullEnv(config: string): NodeJS.ProcessEnv {
     const { DOCKER_CONTEXT: _context, ...callerEnv } = deps.env;
-    const env = { ...callerEnv, DOCKER_CONFIG: config };
+    const env: NodeJS.ProcessEnv = { ...callerEnv, DOCKER_CONFIG: config };
     const host = dockerEndpoint();
-    return host === "" ? env : { ...env, DOCKER_HOST: host };
+    if (host === "") return env;
+    env.DOCKER_HOST = host;
+    if (!host.startsWith("tcp://") || (deps.env.DOCKER_TLS_VERIFY ?? "") === "") return env;
+    if ((deps.env.DOCKER_CERT_PATH ?? "") !== "") return env;
+    env.DOCKER_CERT_PATH = deps.env.DOCKER_CONFIG || join((deps.home ?? homedir)(), ".docker");
+    return env;
+  }
+
+  function hostModeReady(): HandOutcome<void> {
+    const brain = brainNetworks();
+    if (!brain.ok) return brain;
+    return brain.value === null ? requireLocalEndpoint() : { ok: true, value: undefined };
   }
 
   function ensureImage(image: string): HandOutcome<void> {
@@ -750,8 +764,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     steps: (container: HandContainer) => string[][],
     ref: string,
   ): Promise<HandOutcome<void>> {
-    const brain = brainNetworks();
-    if (!brain.ok) return brain;
+    const ready = hostModeReady();
+    if (!ready.ok) return ready;
     const found = lookup(verb, ref);
     if (!found.ok) return found;
     for (const args of steps(found.value)) {
@@ -762,8 +776,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   async function destroy(ref: string): Promise<HandOutcome<void>> {
-    const brain = brainNetworks();
-    if (!brain.ok) return brain;
+    const ready = hostModeReady();
+    if (!ready.ok) return ready;
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
@@ -820,12 +834,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   return {
     remoteCommand: (command) => `bash -lc ${shellQuote([command])}`,
     async list() {
-      const networks = brainNetworks();
-      if (!networks.ok) return networks;
-      if (networks.value === null) {
-        const local = requireLocalEndpoint();
-        if (!local.ok) return local;
-      }
+      const ready = readyForHands();
+      if (!ready.ok) return ready;
       const listed = call(["ps", "-a", "--no-trunc", "--filter", `label=${HAND_LABEL}`, "--format", PS_FORMAT]);
       if (!listed.ok) return listed;
       const containers = listed.value
