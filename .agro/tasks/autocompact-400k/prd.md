@@ -107,3 +107,15 @@ None.
 - [ ] CI on the PR is green.
 
 ## Lessons
+
+- Claim: the setting must leave the operator an override. Evidence: `CLAUDE_CODE_AUTO_COMPACT_WINDOW` beats `--autocompact` and every settings file, so an environment default in `.claude/settings.json` would block each other override. The settings key `autoCompactWindow` keeps the environment, flag, and local-settings overrides open. Outcome: fixed in this PR.
+- Claim: the supervisor context-budget table could not fire at a 400k window (review pass 1, important). Evidence: the status line reports `context_window.used_percentage` against the 1M model window, so it stops near 40%. Outcome: fixed in this PR with a status-line column.
+- Claim: the multi-advisor priority list kept raw 70% and 85% values (review pass 2, important). Evidence: `.agro/skills/supervisor/SKILL.md` § Supervise more than one advisor. Outcome: fixed in this PR.
+- Claim: review nits on scope, the `<size>` format, env and flag precedence, the evidence paths, the 80% to 85% table gap, and the PRD scope line. Evidence: review passes 1 and 2. Outcome: fixed in this PR.
+- Claim: no transcript shows an interactive launch without the startup offer. Evidence: a fresh config home has no sign-in, and the brief forbids credential reads. The CLI offer gate skips the offer when a non-user settings file sets the window, and `/autocompact` reports `from settings`. Outcome: dropped, because the proof needs a signed-in fresh config home.
+- Claim: the `.claude/settings.local.json` override is untested. Evidence: a guard forbids agent access to that path. Outcome: dropped; the docs cite the documented settings precedence.
+- Claim: `/autocompact` inside a session does not override the project value. Evidence: evidence step 5. Outcome: dropped, because settings precedence causes it; the docs state it.
+- Claim: Codex and Pi need no change. Evidence: `gpt-6.1-sol` has a 500k context window in the Codex model cache. Outcome: dropped as not applicable.
+- Claim: guards blocked four commands during the run. Evidence: two Python heredocs, one `rm -rf` with a variable target, and one command that named the local settings file. Each rerun used the remedy that the guard named: a simpler `grep`, the Edit tool, or literal paths. The local settings test was dropped. Outcome: dropped, as a process note.
+- Claim: `gh pr create` failed two times with a GitHub GraphQL error. Evidence: request IDs `C746:326D94:3EEA7B1:C487A70:6B0F8F74` and `C74C:38A7CE:43AFECF:D2F7D4C:6B0F8F7D`. The REST endpoint created PR #1703. Outcome: dropped, as a transient service error.
+- Claim: PR #1701 also edits `.claude/settings.json`. Evidence: this PR adds one top-level line after `idleCompaction` and does not touch the `hooks` block. Outcome: dropped; the rebase is clean.
