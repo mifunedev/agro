@@ -44,8 +44,8 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: grep shows hostname: ${SANDBOX_NAME:-agro} at line 8 of both compose files, next to container_name. AC2 executed: docker-provider.ts start() passes --hostname <container> after --name; docker-provider.test.ts exact argv and hands-docker.test.ts assert it; pnpm test exit 0. AC3 executed: verify_hostname in sandbox-boot-smoke.sh compares `docker exec <cid> hostname` with `docker inspect -f {{.Name}} <cid>` and fails with a message on mismatch; sandbox-boot-smoke.test.ts covers match and mismatch. AC4 executed: real boot smoke with image-only compose, ghcr.io/mifunedev/agro:0.42.0, project agrotest-boot, exit=0, printed \"sandbox boot smoke: hostname agrotest-boot equals the container name\"; agrotest- containers/volumes/networks empty before and after (advisor rechecked: none). Transcript evidence/boot-smoke.md (local; .gitignore keeps evidence out of git, content goes to the PR body). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4102 passed).",
       "dependsOn": [
         "US-001"
       ],
@@ -58,7 +58,8 @@
         ".agro/scripts/sandbox-boot-smoke.sh",
         ".agro/scripts/__tests__/sandbox-boot-smoke.test.ts",
         ".agro/tasks/node-model-pr1/evidence/boot-smoke.md"
-      ]
+      ],
+      "commit": "03fe596f"
     },
     {
       "id": "US-003",
