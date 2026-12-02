@@ -95,6 +95,7 @@ const install = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${
 const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
+const probeId = key("exec", "--user", "root", ID, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
 const mems = (...ids: string[]) => key("container", "inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
 const volumeExists = (name: string) => key("volume", "inspect", "--format", "{{.Name}}", `agro-hand-${name}`);
@@ -669,7 +670,7 @@ describe("docker provider lifecycle verbs", () => {
   });
 
   it("resume starts the hand container", async () => {
-    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("start", ID)]: ok() });
+    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: SOURCE, [key("start", ID)]: ok(), [probeId]: ok() });
     expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
     expect(mutations(calls)).toEqual([`start ${ID}`]);
   });
@@ -1853,7 +1854,7 @@ describe("docker provider review pass F1", () => {
   const PAUSED = inspectLine({ name: "agro-hand-alpha", state: "paused" });
 
   it("resume unpauses a paused hand", async () => {
-    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: PAUSED, [key("unpause", ID)]: ok() });
+    const { provider, calls } = setup({ [inspect("agro-hand-alpha")]: PAUSED, [key("unpause", ID)]: ok(), [probeId]: ok() });
     expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
     expect(mutations(calls)).toEqual([`unpause ${ID}`]);
   });
@@ -2247,5 +2248,43 @@ describe("docker provider review pass J1", () => {
       error: "docker hands need a local Docker endpoint in host mode; ssh://ops@build-box is remote",
     });
     expect(calls).toEqual([]);
+  });
+});
+
+describe("docker provider resume readiness", () => {
+  const order = (calls: Call[]) =>
+    calls.filter((c) => ["start", "unpause", "exec"].includes(c.args[0])).map((c) => ["docker", ...c.args].join(" "));
+
+  it("starts an exited hand and then waits for sshd", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited" }),
+      [key("start", ID)]: ok(),
+      [probeId]: ok(),
+    });
+    expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    expect(order(calls)).toEqual([key("start", ID), probeId]);
+  });
+
+  it("unpauses a paused hand and then waits for sshd", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "paused" }),
+      [key("unpause", ID)]: ok(),
+      [probeId]: ok(),
+    });
+    expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    expect(order(calls)).toEqual([key("unpause", ID), probeId]);
+  });
+
+  it("reports sshd that never listens after resume and leaves the hand running", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited" }),
+      [key("start", ID)]: ok(),
+      [probeId]: { status: 1, stdout: "", stderr: "" },
+    });
+    expect(await provider.resume("alpha")).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 30 s",
+    });
+    expect(mutations(calls)).toEqual([`start ${ID}`]);
   });
 });

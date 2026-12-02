@@ -763,6 +763,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     verb: string,
     steps: (container: HandContainer) => string[][],
     ref: string,
+    waitForSshd = false,
   ): Promise<HandOutcome<void>> {
     const ready = hostModeReady();
     if (!ready.ok) return ready;
@@ -771,6 +772,10 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     for (const args of steps(found.value)) {
       const done = call(args);
       if (!done.ok) return done;
+    }
+    if (waitForSshd) {
+      const probed = docker(run, ["exec", "--user", "root", found.value.id, "sh", "-c", SSHD_PROBE_SCRIPT]);
+      if (!succeeded(probed)) return fail(`sshd did not start in hand ${found.value.handName} within 30 s`);
     }
     return { ok: true, value: undefined };
   }
@@ -874,6 +879,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
         "resume",
         (container) => [container.state === "paused" ? ["unpause", container.id] : ["start", container.id]],
         ref,
+        true,
       ),
     destroy,
   };
