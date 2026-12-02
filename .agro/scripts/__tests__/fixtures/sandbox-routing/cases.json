@@ -78,7 +78,7 @@
     },
     {
       "id": "R16",
-      "prompt": "A hand agro-sbx-dev-001 is running on this exe.dev brain and holds mifunedev/widget. Run this command for mifunedev/widget with a separate guest kernel.",
+      "prompt": "A hand agro-sbx-dev-001 is running on this exe.dev brain and holds mifunedev/widget. Run `npm test` for mifunedev/widget with a separate guest kernel.",
       "oracle": { "route": "hands", "owners": ["agro-hands", "agro-run"] }
     },
     {
