@@ -67,13 +67,15 @@ Run interactive sessions in Herdr so the session survives a disconnect: `agro to
 
 ## Auto-compaction window
 
-The top-level [`autoCompactWindow`](https://code.claude.com/docs/en/settings-reference#autocompactwindow) key in `.claude/settings.json` has the value `400000`. Sessions compact at 400k tokens of the 1M context window. Sessions start without the startup prompt about the auto-compaction default, so unattended launches do not stop.
+The top-level [`autoCompactWindow`](https://code.claude.com/docs/en/settings-reference#autocompactwindow) key in the harness `.claude/settings.json` has the value `400000`. Sessions that start in the harness checkout with the 1M model `claude-opus-5-5[1m]` compact at 400k tokens. A project clone under `projects/` with its own `.claude/settings.json` keeps its own window. A model with a smaller context window compacts at its own limit.
 
-To change the window, use one of these overrides:
+Claude Code can show the startup offer "Autocompact now defaults to 400k tokens". The offer shows only when no environment override and no settings file other than user settings sets a window. The project key sets the window, so sessions skip the offer and unattended launches do not stop.
+
+To change the window, use one of these overrides. A `<size>` is a token count of at least `100000`, or a value with a `k` or `M` suffix, for example `400k` or `1M`.
 
 | Override | Scope |
 |---|---|
-| `CLAUDE_CODE_AUTO_COMPACT_WINDOW=<tokens>` | The environment of the process. This value overrides every settings file. |
+| `CLAUDE_CODE_AUTO_COMPACT_WINDOW=<size>` | The environment of the process. This value overrides the `--autocompact` flag and every settings file. |
 | `claude --autocompact <size>` | One launch. |
 | `autoCompactWindow` in `.claude/settings.local.json` | One checkout. |
 

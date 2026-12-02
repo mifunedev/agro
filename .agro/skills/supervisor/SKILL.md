@@ -428,16 +428,20 @@ disk needs no message. Point at the file at the next seam.
 
 The supervisor decides when the advisor compacts.
 
-| Context | Supervisor action |
-|---|---|
-| Below 50% | Take no action |
-| 50% to 70% | Watch for the next story boundary |
-| 70% to 80% | Direct a compaction at the first clean seam |
-| Above 85% | Direct a compaction at the next safe stop, and tell the operator |
+| Context | Status line at 400k of 1M | Supervisor action |
+|---|---|---|
+| Below 50% | Below 20% | Take no action |
+| 50% to 70% | 20% to 28% | Watch for the next story boundary |
+| 70% to 80% | 28% to 32% | Direct a compaction at the first clean seam |
+| Above 85% | Above 34% | Direct a compaction at the next safe stop, and tell the operator |
 
-Claude Code advisors auto-compact at 400k tokens by default, because
-`autoCompactWindow` in `.claude/settings.json` sets that window. For overrides,
-see `docs/harnesses/claude-code.md` § Auto-compaction window.
+The percentages measure the context against the auto-compact window, not the
+model window. Claude Code advisors that start in the harness checkout with the
+1M model auto-compact at 400k tokens, because `autoCompactWindow` in
+`.claude/settings.json` sets that window. The status line reports
+`context_window.used_percentage` against the 1M model window, so read the
+second column. For other windows, see `docs/harnesses/claude-code.md`
+§ Auto-compaction window.
 
 A clean seam holds four conditions at once:
 
