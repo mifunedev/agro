@@ -159,8 +159,8 @@
         "Typecheck passes."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: destroy.test.ts refusal tests (with and without --yes) show docker ps -a filtered by agro.hand=1 and agro.brain=<nodeId>, hand names printed, exit 1, no prompt, no compose; docker failure exits 1. AC2 executed: call-order test rm -f each hand, its fork images, brain hand volumes, then compose down -v; removal failure exits 1 before compose. AC3 executed: no agro.json/nodeId test makes only the compose call. AC4 executed: help shows [--with-hands] and the network; prompt names agro-net-<id> and the hands. AC5 executed: 9 new tests; network removal by compose down -v proven for real in US-001 acceptance. AC6 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4156 passed, 8 skipped).",
       "dependsOn": [
         "US-002"
       ],
@@ -170,7 +170,8 @@
         ".agro/cli/src/__tests__/destroy.test.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         ".agro/cli/src/commands/__tests__/cli-first-help.test.ts"
-      ]
+      ],
+      "commit": "f53dc437"
     },
     {
       "id": "US-007",
