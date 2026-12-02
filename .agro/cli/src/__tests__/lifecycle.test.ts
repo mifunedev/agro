@@ -1179,9 +1179,9 @@ describe("docker verb routing", () => {
       }
       expect(runComposeConfig({ bin: "agro", ...entry, run: makeRunner().run })).toBe(0);
       expect(runShell({ bin: "agro", ...entry, run: makeRunner().run }, makeIo().io)).toBe(0);
-      const down = makeRunner([{ status: 1 }]);
+      const down = makeRunner([{ status: 0, stdout: "" }, { status: 1 }]);
       expect(await runDestroy({ bin: "agro", yes: true, ...entry, run: down.run }, makeIo().io)).toBe(1);
-      expect(down.calls.map((c) => c.args.slice(-2))).toEqual([["down", "-v"]]);
+      expect(down.calls.map((c) => c.args.slice(-2))).toEqual([["--format", '{{.ID}}\t{{.Label "agro.hand.name"}}'], ["down", "-v"]]);
       const stored = readAgroConfig(agroConfigPath(root));
       expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
       expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);

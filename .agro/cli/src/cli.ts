@@ -512,12 +512,17 @@ export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin): void {
   process.stdout.write(`${bin} destroy — Remove the sandbox and wipe its named volumes
 
 Usage:
-  ${bin} destroy [name] [--yes]
+  ${bin} destroy [name] [--yes] [--with-hands]
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
 volumes, and those volumes hold every agent CLI login, the gh CLI token, and
-the SSH keys. Use \`${bin} stop\` when you only want the containers gone.
+the SSH keys. \`down -v\` also removes the brain network agro-net-<nodeId>.
+Use \`${bin} stop\` when you only want the containers gone.
+
+While hands carry the label agro.brain=<nodeId>, destroy names them and exits 1
+before it asks or removes anything: an attached hand blocks the removal of
+agro-net-<nodeId>. Pass --with-hands to remove them first.
 
 Before removing anything it names the volumes it will delete and asks you to
 type the sandbox name. A blank line, or any other answer, aborts and changes
@@ -526,6 +531,9 @@ nothing. Once \`down -v\` succeeds the registry entry is removed too.
 Flags:
   --yes   Skip the prompt. Required when stdin is not a terminal — without a
           terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
+  --with-hands
+          Remove each attached hand with its volume and fork images, then run
+          \`down -v\`. The prompt names the hands it will remove.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for the full mapping.
 `);
@@ -760,19 +768,22 @@ export function parseSecretArgs(input: string[], bin: string = AGRO_PRODUCT.bin)
 export interface DestroyArgs {
   help: boolean;
   yes: boolean;
+  withHands: boolean;
   name?: string;
 }
 
 export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<DestroyArgs> {
-  const args: DestroyArgs = { help: false, yes: false };
+  const args: DestroyArgs = { help: false, yes: false, withHands: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { ...args, help: true } };
   for (const token of rest) {
     if (token === "--yes") {
       args.yes = true;
+    } else if (token === "--with-hands") {
+      args.withHands = true;
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: `${bin} destroy: unknown flag "${token}" — accepts a sandbox name and --yes`,
+        error: `${bin} destroy: unknown flag "${token}" — accepts a sandbox name, --yes, and --with-hands`,
       };
     } else if (args.name === undefined) {
       args.name = token;
@@ -1413,7 +1424,7 @@ async function main(argv: string[]): Promise<number> {
     const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
     if (typeof a === "number") return a;
     return await runDestroy(
-      { bin, yes: a.yes, ...(a.name !== undefined ? { name: a.name } : {}) },
+      { bin, yes: a.yes, withHands: a.withHands, ...(a.name !== undefined ? { name: a.name } : {}) },
       stdio(),
     );
   }
