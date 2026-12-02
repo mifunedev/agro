@@ -12,7 +12,8 @@ Status: DRAFT
 
 - [ ] Write the red tests first in `.agro/scripts/__tests__/hooks.test.ts`. Before the hook change, `pnpm exec vitest run .agro/scripts/__tests__/hooks.test.ts` fails on the new non-owner and claim cases. The worker reports the red run with its failing case names.
 - [ ] The test fixture sends `session_id` in each Stop event. A `claim(session, command)` helper sends a `PostToolUse` event with `tool_name: "Bash"`, `session_id`, `cwd`, and `tool_input.command`.
-- [ ] A `PostToolUse` event whose `tool_input.command` contains `.agro/skills/delegate/scripts/next.sh` and `--claim` writes the event `session_id` to `$(git rev-parse --git-path agro-next-owner)` and deletes the counter file `$(git rev-parse --git-path agro-next-stop)`. The hook prints nothing and exits 0.
+- [ ] A `PostToolUse` event whose whole `tool_input.command` is one invocation of `.agro/skills/delegate/scripts/next.sh --claim` (optional `bash ` and an unquoted path prefix) writes the event `session_id` to `$(git rev-parse --git-path agro-next-owner)`. When the owner changes, the hook deletes the counter file `$(git rev-parse --git-path agro-next-stop)`. A claim by the current owner changes nothing. When `tool_input.command` is an array, the hook reads its last element. The hook prints nothing and exits 0.
+- [ ] When the owner session stops at `done`, the hook deletes the owner file and the counter. At `none` and `blocked <reason>`, the owner file stays.
 - [ ] A `PostToolUse` event with any other command, or with an empty `session_id`, changes neither file. The hook prints nothing and exits 0.
 - [ ] A Stop event from a session that is not the recorded owner prints nothing, exits 0, leaves the counter file byte-identical, and calls no escalation, at each blocking state and after 5 stops at one state with no `HEAD` change.
 - [ ] A Stop event when no owner file exists prints nothing, exits 0, writes no counter file, and calls no escalation.
@@ -20,7 +21,7 @@ Status: DRAFT
 - [ ] A claim by a second session moves the ownership to that session: the first session then gets no block, and the second session starts at count 1.
 - [ ] The Codex wrapper `.codex/hooks/task-next-stop.sh` passes the claim and the Stop event to the canonical hook.
 - [ ] `.claude/settings.json` and `.codex/hooks.json` each have one `PostToolUse` entry with `matcher: "Bash"` that runs the same command as their `Stop` entry. The wiring test asserts both entries.
-- [ ] `bash .agro/skills/delegate/scripts/next.sh --claim` prints the same two lines as `bash .agro/skills/delegate/scripts/next.sh` and exits 0, with and without `--task <slug>`. A case in `.agro/skills/delegate/scripts/__tests__/next.test.mjs` asserts this.
+- [ ] `bash .agro/skills/delegate/scripts/next.sh --claim` prints the same two lines as `bash .agro/skills/delegate/scripts/next.sh` and exits 0, with and without `--task <slug>`. A claim with `--task` records no owner, because the Stop hook reads the task of the branch. A case in `.agro/skills/delegate/scripts/__tests__/next.test.mjs` asserts this.
 - [ ] `pnpm test` exits 0.
 - [ ] `shellcheck -S warning .agro/hooks/task-next-stop.sh .agro/skills/delegate/scripts/next.sh` exits 0.
 - [ ] `bash .agro/scripts/link-providers.sh --check` exits 0.
@@ -32,8 +33,9 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `/delegate` § Task lifecycle tells the advisor to run `bash .agro/skills/delegate/scripts/next.sh --claim` one time at the start of the run, and states that the Stop hook blocks and escalates only for the session that ran the claim in that checkout.
-- [ ] `/delegate` § Resume tells a new advisor session to run the claim before it continues.
+- [ ] `/delegate` § Task lifecycle tells the advisor to run `bash .agro/skills/delegate/scripts/next.sh --claim` as its own command in the task checkout after the task branch is checked out there, and states that the Stop hook blocks and escalates only for the session that ran the claim in that checkout.
+- [ ] `/delegate` § Resume tells the advisor to run the claim again before it continues in a new session, after `/clear` or another change of session, and when a task reopens after `done`.
+- [ ] The harness docs name the accepted claim forms: `bash` and an unquoted path prefix are optional; a quoted or variable path records no owner.
 - [ ] `/supervisor` tells the supervisor to run `next.sh` without `--claim`.
 - [ ] `docs/harnesses/claude-code.md` and `docs/harnesses/codex.md` § Task lifecycle Stop hook describe the `PostToolUse` claim, the owner file `$(git rev-parse --git-path agro-next-owner)`, the allowed stop for a session that is not the owner, and the counter reset on a new claim. `docs/harnesses/codex.md` states that the new `PostToolUse` hook needs the same trust step as the `Stop` hook.
 - [ ] `CHANGELOG.md` `## [Unreleased]` § Fixed has one entry that links issue #1700.
