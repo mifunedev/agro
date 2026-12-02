@@ -55,14 +55,15 @@
         "The transcript does not read or print a credential file."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: advisor read evidence/manual-review.md; it holds default (400k from settings), env 1M, --autocompact 1m, /autocompact 1m (saved to user settings, project 400k stays active), and baseline (1m default) cases, each with a new CLAUDE_CONFIG_DIR, exit 0 each; the advisor reproduced the default, env, flag, /autocompact and baseline cases independently before planning. executed: grep finds no credential file read or print.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/autocompact-400k/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "7f282ce7"
     }
   ],
   "pr": 1703
