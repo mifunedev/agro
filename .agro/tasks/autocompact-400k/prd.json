@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1702-autocompact-400k",
+  "description": "Default Claude Code auto-compaction to 400k tokens: set autoCompactWindow 400000 in .claude/settings.json, document the overrides, and record evidence.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Set the 400k auto-compact window in the project settings",
+      "description": "As the operator, I want each AGRO Claude Code session to compact at 400k tokens of the 1M context window. Then unattended advisor launches start without the startup offer.",
+      "acceptanceCriteria": [
+        "`jq -e '.autoCompactWindow == 400000' .claude/settings.json` exits 0.",
+        "The diff of `.claude/settings.json` adds only the `autoCompactWindow` line. The `env`, `hooks`, and `permissions` blocks do not change.",
+        "In a new temp `CLAUDE_CONFIG_DIR`, `claude -p /autocompact` run from the checkout prints `Auto-compact window for Opus 5.5: 400k tokens (from settings)`.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` / `### Changed` that links issue #1702."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".claude/settings.json",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Document the default and the operator overrides",
+      "description": "As the operator, I want docs that state the 400k default and the override paths. Then I can raise or lower the window without a search.",
+      "acceptanceCriteria": [
+        "`docs/harnesses/claude-code.md` has a section that names `autoCompactWindow`, the value `400000`, and links `https://code.claude.com/docs/en/settings-reference#autocompactwindow`.",
+        "The section names three overrides: `CLAUDE_CODE_AUTO_COMPACT_WINDOW`, `claude --autocompact <size>`, and `autoCompactWindow` in `.claude/settings.local.json`.",
+        "The section states that `/autocompact` saves to user settings, and that the project value takes precedence over that saved value.",
+        "`.agro/skills/supervisor/SKILL.md` § Duty 4 states that Claude Code advisors auto-compact at 400k tokens by default and points at `docs/harnesses/claude-code.md`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/claude-code.md` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        "docs/harnesses/claude-code.md",
+        ".agro/skills/supervisor/SKILL.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Record the manual review evidence",
+      "description": "As the advisor, I want a command transcript that proves the default and each override, so that the PR carries verifiable evidence.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/autocompact-400k/evidence/manual-review.md` holds the commands and outputs for these cases, each in a new temp `CLAUDE_CONFIG_DIR`: the default, `CLAUDE_CODE_AUTO_COMPACT_WINDOW=1M`, `--autocompact 1m`, `/autocompact 1m`, and a baseline settings file without the key.",
+        "The transcript does not read or print a credential file."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/autocompact-400k/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
