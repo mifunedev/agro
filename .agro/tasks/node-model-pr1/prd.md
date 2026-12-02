@@ -37,7 +37,7 @@ Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by 
 **Acceptance Criteria:**
 
 - [ ] Both compose files put the labels `agro.node=1`, `agro.node.id=${AGRO_NODE_ID}`, `agro.name=${SANDBOX_NAME}`, `agro.role=brain`, and `agro.provider=docker` on the brain, and pass `AGRO_NODE_ID` into the container environment.
-- [ ] `agro.json` holds a stable `nodeId`. `agro sandbox install docker` writes it for a new entry. Each lifecycle verb that resolves an entry without `nodeId` writes one before compose runs. `renderComposeVars` renders `AGRO_NODE_ID`. `AGRO_CONFIG_FIELDS` and `docs/configuration.md` list the field.
+- [ ] `agro.json` holds a stable `nodeId`. `agro sandbox install docker` writes it for a new entry. Each lifecycle verb that resolves an entry without `nodeId` writes one before compose runs. `renderComposeVars` renders `AGRO_NODE_ID`. `docs/configuration.md` lists the field. `AGRO_CONFIG_FIELDS` excludes the field, so `agro config set nodeId` refuses the change.
 - [ ] Docker hands carry the labels `agro.node=1`, `agro.node.id=<owner nonce>`, `agro.name=<container name>`, `agro.role=hand`, and `agro.provider=docker`.
 - [ ] `readBrainNetworks` and `isBrain` in `docker-provider.ts` find the brain by the label `agro.node.id=$AGRO_NODE_ID`. `SHORT_ID` and the container-ID prefix check are deleted.
 - [ ] In a container without `AGRO_NODE_ID`, or when no container has the label, the docker provider exits 1 with a message that names the remedy: recreate the brain with the current `agro`.
@@ -53,7 +53,7 @@ Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by 
 - [ ] Both compose files name the home volume through `volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}`. `storage.homePath` (`AGRO_HOME_MOUNT`) still overrides the volume.
 - [ ] `agro sandbox install docker` records `storage.homeVolume: "agro-home-<nodeId>"` for a new entry.
 - [ ] For an existing entry without `storage.homeVolume`, the first lifecycle verb that resolves the entry records `<name>_workspace` before compose runs. A unit test proves the record happens before the first compose call.
-- [ ] `renderComposeVars` renders `AGRO_HOME_VOLUME`. `agro config set storage.homePath` and `agro destroy` use the recorded volume name. `AGRO_CONFIG_FIELDS` and `docs/configuration.md` describe the field.
+- [ ] `renderComposeVars` renders `AGRO_HOME_VOLUME`. `agro config set storage.homePath` and `agro destroy` use the recorded volume name. `docs/configuration.md` describes the field. `AGRO_CONFIG_FIELDS` excludes the field, so `agro config set storage.homeVolume` refuses the change.
 - [ ] A migration test against the real Docker socket uses names that start with `agrotest-`. It creates a home volume with the compose file from `origin/development` and writes a canary file. It records the legacy name, recreates the container with the new compose file, and reads the same canary. A second run proves that a new entry gets a volume named `agro-home-<id>`. The test removes every resource that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/migration.md`.
 - [ ] `.agro/tasks/node-model-pr1/evidence/manual-review.md` holds the command transcript of US-001 to US-004 through the `agro` entry point, from fresh temp state.
 - [ ] `CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for node identity that references #1710.
