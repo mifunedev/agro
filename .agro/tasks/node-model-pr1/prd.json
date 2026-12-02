@@ -120,8 +120,8 @@
         "Typecheck passes."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: both compose files set volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}; agro compose config printed agrotest-mig_workspace; AGRO_HOME_MOUNT bind override kept (advisor compose config check). AC2 executed: withNewNodeIdentity sets agro-home-<nodeId> only when no entry existed; unit tests; real run wrote agro-home-c50e5750d5a9. AC3 executed: withNodeIdentity/ensureNodeIdentity fill <name>_workspace with no Docker probe; lifecycle.test.ts and upgrade test assert agro.json holds it at the first compose call; real agro ps agrotest-mig recorded agrotest-mig_workspace. AC4 executed: renderComposeVars emits AGRO_HOME_VOLUME; namedVolumeNames feeds the destroy prompt and config set storage.homePath (destroy.test.ts, config-home-path.test.ts); AGRO_CONFIG_FIELDS and docs/configuration.md. AC5 executed: real Docker; origin/development image-only compose created agrotest-mig_workspace (hostname was container ID dac4db164f5c), canary-41346b278cad written; agro ps recorded the legacy name; recreate with the new compose and the recorded values gave a new container ID, hostname agrotest-mig, five agro.* labels, canary identical; new entry created exactly agro-home-c50e5750d5a9; down -v removed all; agrotest-/agro-home- listings empty before and after (advisor rechecked). Limitation: the CLI host-only rule makes agro sandbox install and agro destroy exit 1 inside a sandbox, so recreate and cleanup ran through docker compose; no override was used. AC6 executed with the same limitation: evidence/manual-review.md runs every agro verb allowed in a sandbox from fresh temp AGRO_HOME (invalid names exit 1, agro ps records identity, agro hands list in an old brain exits 1 with the remedy). AC7 executed: CHANGELOG [Unreleased] ### Changed entry references #1710. AC8 executed: pnpm typecheck exit 0; pnpm test exit 0 (4121 passed).",
       "dependsOn": [
         "US-003"
       ],
@@ -146,7 +146,8 @@
         ".devcontainer/docker-compose.yml",
         "CHANGELOG.md",
         "docs/configuration.md"
-      ]
+      ],
+      "commit": "ee266a33"
     },
     {
       "id": "US-005",
