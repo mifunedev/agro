@@ -81,8 +81,8 @@
         "Typecheck passes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: install-agro.ts exports installAgroScript(V): strict SemVer validation, single-quoted V, NPM_CONFIG_PREFIX=$HOME/.local npm install -g --ignore-scripts @mifune/agro@V, whole-token agro --version check; tests run the script under real bash with stub npm/agro. AC2 executed: stubbed-shell tests cover marker skip (no npm call), reinstall on marker/version mismatch, mismatch exit 1 with no marker, npm failure no marker; marker written via tmp+mv only after the check. AC3 executed: grep for npm i/install -g and mifune/agro@ in .agro/cli/src finds only self-upgrade.ts (CLI updating itself, not a node install). AC4 executed: docker-provider and hands-docker tests show npm failure and version mismatch end with rm -f <id> and volume rm, exit 1, error on stderr. AC5 executed: all pass. AC6 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4179 passed, 8 skipped).",
       "dependsOn": [
         "US-002"
       ],
@@ -92,7 +92,8 @@
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "90d84e78"
     },
     {
       "id": "US-004",
