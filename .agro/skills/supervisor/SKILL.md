@@ -428,12 +428,20 @@ disk needs no message. Point at the file at the next seam.
 
 The supervisor decides when the advisor compacts.
 
-| Context | Supervisor action |
-|---|---|
-| Below 50% | Take no action |
-| 50% to 70% | Watch for the next story boundary |
-| 70% to 80% | Direct a compaction at the first clean seam |
-| Above 85% | Direct a compaction at the next safe stop, and tell the operator |
+| Context | Status line at 400k of 1M | Supervisor action |
+|---|---|---|
+| Below 50% | Below 20% | Take no action |
+| 50% to 70% | 20% to 28% | Watch for the next story boundary |
+| 70% to 85% | 28% to 34% | Direct a compaction at the first clean seam |
+| Above 85% | Above 34% | Direct a compaction at the next safe stop, and tell the operator |
+
+The first column measures the context against the auto-compact window. A Claude
+Code advisor that starts in the harness checkout with the 1M model auto-compacts
+at 400k tokens, because `autoCompactWindow` in `.claude/settings.json` sets that
+window. Its status line reports `context_window.used_percentage` against the 1M
+model window, so read the second column. For other advisors, compare the status
+line with the first column. For Claude Code overrides, see
+`docs/harnesses/claude-code.md` § Auto-compaction window.
 
 A clean seam holds four conditions at once:
 
@@ -508,9 +516,11 @@ Cap one supervisor at **three advisors**. Keep one active monitor per advisor.
 If multiple monitors complete, review their results in this priority order:
 
 1. Any advisor with `agent_status` of `blocked`.
-2. Any advisor above 85% context.
+2. Any advisor in the top band of the Duty 4 table (above 85%, or above 34% on
+   the status line at 400k of 1M).
 3. Any advisor idle at a story boundary.
-4. Any advisor above 70% context.
+4. Any advisor in the compaction band of the Duty 4 table (70% to 85%, or 28% to
+   34% on the status line at 400k of 1M).
 5. The advisor whose evidence has waited longest for review.
 
 A supervisor supervises no supervisor. The chain ends at the operator.
