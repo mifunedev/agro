@@ -9,13 +9,13 @@ import composeWrapper from "agro-asset:.agro/scripts/docker-compose.sh";
 import pathsShell from "agro-asset:.agro/scripts/paths.sh";
 import checkHostPort from "agro-asset:.agro/scripts/check-host-port.sh";
 import { messageOf, spawnRunner, type LifecycleRunner } from "./execution/runner.js";
-import { agroConfigPath, InvalidSandboxEntryError, readAgroConfig, type AgroConfig } from "./agro-config.js";
+import { agroConfigPath, InvalidSandboxEntryError, readAgroConfig, SERVICE_NAME, type AgroConfig } from "./agro-config.js";
 import { activeBin } from "./product.js";
 import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
 import { resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
-export const SANDBOX_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+export const SANDBOX_NAME_PATTERN = SERVICE_NAME;
 
 export const DEFAULT_NAME_PREFIX = "agro-sbx-";
 
@@ -30,7 +30,7 @@ export function registryRoot(): string {
 export function assertSandboxName(name: string): void {
   if (!SANDBOX_NAME_PATTERN.test(name)) {
     throw new Error(
-      `invalid sandbox name "${name}" — use lowercase letters, digits and dashes, starting with a letter or digit`,
+      `invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit`,
     );
   }
 }

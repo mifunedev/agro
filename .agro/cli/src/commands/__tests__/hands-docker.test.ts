@@ -243,6 +243,14 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
   });
 
+  it.each(["Bad_Name", "-dev", "dev-", "a".repeat(54)])("refuses the hand name %s and creates nothing", async (name) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", name], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("--name must make agro-hand-<name> 1-63 lowercase letters, digits and dashes");
+    expect(dockerCalls(r.calls).filter((args) => ["run", "create", "volume", "network"].includes(args[0]))).toEqual([]);
+  });
+
   it("creates a hand with --project and pushes through the published port", async () => {
     const r = fakeDocker();
     const h = harness(r.run);

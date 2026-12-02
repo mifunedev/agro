@@ -13,7 +13,7 @@ import {
   workspacesRoot,
   writeHostConfig,
 } from "../host-config.js";
-import { SANDBOX_NAME_PATTERN } from "../registry.js";
+import { SERVICE_NAME } from "../agro-config.js";
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -91,12 +91,12 @@ describe("workspace roots", () => {
 
   it("validates a workspace name exactly as a sandbox name", () => {
     const home = userHome("clean");
-    for (const bad of ["../../.ssh", "/etc", "Acme", "-lead", "a b", ""]) {
+    for (const bad of ["../../.ssh", "/etc", "Acme", "-lead", "trail-", "a_b", "a".repeat(64), "a b", ""]) {
       expect(() => workspaceRoot(bad, {}, home), bad).toThrow(/invalid workspace name/);
       expect(() => assertWorkspaceName(bad), bad).toThrow(
         /use lowercase letters, digits and dashes, starting with a letter or digit/,
       );
-      expect(SANDBOX_NAME_PATTERN.test(bad), bad).toBe(false);
+      expect(SERVICE_NAME.test(bad), bad).toBe(false);
     }
     for (const good of ["default", "acme", "a1-b2"]) {
       expect(() => assertWorkspaceName(good), good).not.toThrow();

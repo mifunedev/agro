@@ -87,7 +87,7 @@ export interface RunSettings {
   microvm?: RunMicrovmSettings;
 }
 
-const SERVICE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+export const SERVICE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export const SANDBOX_RUNTIME = "docker" as const;
 

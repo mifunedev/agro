@@ -292,6 +292,20 @@ describe("agro sandbox upgrade", () => {
   });
 });
 
+describe("agro sandbox install — name rule", () => {
+  it.each(["Bad_Name", "-box", "box-", "a".repeat(64)])("refuses %s and writes no entry", async (name) => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { err, io } = makeIo();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
+    expect(err.join("")).toBe(
+      `agro sandbox install: invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit\n`,
+    );
+    expect(existsSync(registryPath)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+});
+
 describe("agro sandbox install — runtime selection", () => {
   it.each(["microsandbox", "openshell", "podman"])(
     "refuses the %s runtime and writes no entry",

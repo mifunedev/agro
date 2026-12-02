@@ -549,7 +549,7 @@ describe("docker provider create", () => {
     expect(dockerRuns(calls)).toEqual([]);
   });
 
-  it.each(["Alpha", "-alpha", "a_b", "x".repeat(41)])("refuses name %j", async (name) => {
+  it.each(["Alpha", "-alpha", "alpha-", "a_b", "x".repeat(54)])("refuses name %j", async (name) => {
     const { provider, calls } = setup({});
     const result = await provider.create({ name }, silent);
     expect(result.ok).toBe(false);
@@ -1195,21 +1195,41 @@ describe("docker provider exact-name references and brain guard", () => {
     expect(calls.some((c) => c.args.at(-1) === "agro-hand-foo" || c.args.at(-1) === ID2)).toBe(false);
   });
 
-  it.each(["create", "fork"])("%s refuses a name with a trailing dash", async (verb) => {
+  it.each(
+    ["create", "fork"].flatMap((verb) =>
+      ["foo-", "-foo", "Foo", "foo_bar", "", "a".repeat(54)].map((name) => [verb, name]),
+    ),
+  )("%s refuses the name %j", async (verb, name) => {
     const { provider, calls } = setup({
       [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited" }),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
     });
     const result =
       verb === "create"
-        ? await provider.create({ name: "foo-" }, silent)
-        : await provider.fork("alpha", { name: "foo-" }, silent);
+        ? await provider.create({ name }, silent)
+        : await provider.fork("alpha", { name }, silent);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/^--name must match /);
+    if (!result.ok) {
+      expect(result.error).toBe(
+        "--name must make agro-hand-<name> 1-63 lowercase letters, digits and dashes, and the name must start and end with a letter or digit",
+      );
+    }
     expect(mutations(calls)).toEqual([]);
   });
 
-  it.each(["a", `a${"b".repeat(38)}c`])("accepts the name %s", async (name) => {
+  it("refuses a hand whose container name has 64 characters and accepts 63", async () => {
+    const tooLong = "a".repeat(54);
+    expect(`agro-hand-${tooLong}`).toHaveLength(64);
+    const refused = setup({});
+    expect((await refused.provider.create({ name: tooLong }, silent)).ok).toBe(false);
+    expect(refused.calls).toEqual([]);
+    const longest = "a".repeat(53);
+    expect(`agro-hand-${longest}`).toHaveLength(63);
+    const accepted = setup(createScript(longest, { [hostRun(longest)]: ok(`${ID}\n`) }));
+    expect((await accepted.provider.create({ name: longest }, silent)).ok).toBe(true);
+  });
+
+  it.each(["a", `a${"b".repeat(51)}c`])("accepts the name %s", async (name) => {
     const { provider, calls } = setup(createScript(name, { [hostRun(name)]: ok(`${ID}\n`) }));
     expect((await provider.create({ name }, silent)).ok).toBe(true);
     expect(dockerRuns(calls)).toHaveLength(1);

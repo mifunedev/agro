@@ -1,6 +1,7 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { microvmImageRef } from "../execution/microvm-target.js";
 import { join } from "node:path";
+import { SERVICE_NAME } from "../agro-config.js";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -42,7 +43,6 @@ export const START_SCRIPT = [
 const SSHD_PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 
-const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const UNROUTABLE_NETWORKS = ["bridge", "host", "none"];
@@ -59,7 +59,8 @@ const VOLUME_OWNER_FORMAT = '{{index .Labels "agro.hand.owner"}}';
 const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
-const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
+const HAND_NAME_RULE = `--name must make ${HAND_PREFIX}<name> 1-63 lowercase letters, digits and dashes, and the name must start and end with a letter or digit`;
+const SPEC_RULE ="--spec must be nN with N from 1 to the host CPU count";
 
 export interface DockerDeps {
   run: LifecycleRunner;
@@ -153,6 +154,10 @@ function containerName(name: string): string {
   return `${HAND_PREFIX}${name}`;
 }
 
+function validHandName(name: string): boolean {
+  return SERVICE_NAME.test(name) && SERVICE_NAME.test(containerName(name));
+}
+
 function modeOf(value: string): HandMode | null {
   return value === "host" || value === "container" ? value : null;
 }
@@ -165,7 +170,7 @@ function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
   if (fields.length !== 6) return undefined;
   const [id, name, state, handName, spec, mode] = fields.map((field) => field.trim());
-  if (!CONTAINER_ID.test(id) || !HAND_NAME.test(handName) || name !== containerName(handName) || state === "") {
+  if (!CONTAINER_ID.test(id) || !validHandName(handName) || name !== containerName(handName) || state === "") {
     return undefined;
   }
   return { id, name, state, image: null, handName, spec: specOf(spec), mode: modeOf(mode) };
@@ -395,7 +400,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
         const error = `refusing to ${verb} ${container.name}: it is not labeled ${HAND_LABEL}`;
         return target === byName ? fail(error) : { ok: true, value: { kind: "unlabeled", error } };
       }
-      if (!HAND_NAME.test(hand.handName) || hand.name !== containerName(hand.handName)) {
+      if (!validHandName(hand.handName) || hand.name !== containerName(hand.handName)) {
         return fail(`refusing to ${verb} ${hand.name}: its agro.hand.name label does not match the container name`);
       }
       return { ok: true, value: { kind: "hand", container: hand } };
@@ -453,7 +458,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
     const name = request.name ?? deps.randomHex();
-    if (!HAND_NAME.test(name)) return fail(`--name must match ${HAND_NAME.source}`);
+    if (!validHandName(name)) return fail(HAND_NAME_RULE);
     if (isBrainName(name) || isBrainName(containerName(name))) return brainRefusal(verb, name);
     const owner = deps.randomHex();
     const spec = request.spec ?? fallbackSpec;
@@ -743,7 +748,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
       const missing = absent(found.value, ref);
-      if (!HAND_NAME.test(ref)) return missing;
+      if (!validHandName(ref)) return missing;
       const leftover = handVolume(ref);
       if (!leftover.ok) return leftover;
       if (leftover.value) return removeLeftover(ref);
