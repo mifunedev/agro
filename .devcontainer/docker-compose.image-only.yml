@@ -14,6 +14,9 @@ services:
       agro.provider: docker
     volumes:
       - ${AGRO_HOME_MOUNT:-workspace}:/home/sandbox
+    networks:
+      - default
+      - brain
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -44,3 +47,10 @@ services:
 volumes:
   workspace:
     name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}
+
+networks:
+  brain:
+    name: agro-net-${AGRO_NODE_ID:-}
+    labels:
+      agro.network: "1"
+      agro.brain: ${AGRO_NODE_ID:-}

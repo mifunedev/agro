@@ -190,4 +190,21 @@ if [ "$PRINT_ARGV" -eq 1 ]; then
   exit 0
 fi
 
+refuse_foreign_brain_network() {
+  local node_id="$1"
+  local network="agro-net-$node_id"
+  local owner
+  owner=$(docker network inspect --format '{{index .Labels "agro.brain"}}' "$network" 2>/dev/null) || return 0
+  if [ "$owner" != "$node_id" ]; then
+    printf 'error: network %s exists without the label agro.brain=%s; remove or rename it, then run up again\n' \
+      "$network" "$node_id" >&2
+    exit 1
+  fi
+}
+
+if [ "${1:-}" = "up" ]; then
+  node_id=${AGRO_NODE_ID:-$(read_env_value AGRO_NODE_ID)}
+  [ -z "$node_id" ] || refuse_foreign_brain_network "$node_id"
+fi
+
 exec docker compose "${args[@]}" "$@"

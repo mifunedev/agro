@@ -59,12 +59,22 @@ function runWithFakeDocker(args: string[]): string[] {
   const capture = path.join(tmp, "docker-argv.txt");
   mkdirSync(binDir, { recursive: true });
   const docker = path.join(binDir, "docker");
-  writeFileSync(docker, '#!/usr/bin/env bash\nprintf "%s\\n" "$@" > "$CAPTURE"\n');
+  writeFileSync(
+    docker,
+    '#!/usr/bin/env bash\n[ "$1" = network ] && { echo "$FAKE_BRAIN"; exit 0; }\nprintf "%s\\n" "$@" > "$CAPTURE"\n',
+  );
   chmodSync(docker, 0o755);
 
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: `${binDir}:${process.env.PATH}`,
+    CAPTURE: capture,
+    FAKE_BRAIN: "0a1b2c3d4e5f",
+  };
+  delete env.AGRO_NODE_ID;
   const result = spawnSync("bash", [SCRIPT, "--repo-dir", tmp, ...args], {
     encoding: "utf8",
-    env: { ...process.env, PATH: `${binDir}:${process.env.PATH}`, CAPTURE: capture },
+    env,
   });
 
   expect(result.stderr).toBe("");
@@ -156,7 +166,10 @@ describe("scripts/docker-compose.sh", () => {
   });
 
   it("executes the same argv it prints — --print-argv is a faithful oracle", () => {
-    writeFileSync(path.join(tmp, ".devcontainer", ".env"), "SANDBOX_NAME=from-env\n");
+    writeFileSync(
+      path.join(tmp, ".devcontainer", ".env"),
+      "SANDBOX_NAME=from-env\nAGRO_NODE_ID=0a1b2c3d4e5f\n",
+    );
 
     const argv = runWithFakeDocker(["up", "-d"]);
 
