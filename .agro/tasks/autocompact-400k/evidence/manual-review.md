@@ -8,8 +8,7 @@ Each step shows the command, the observed output, and the exit status.
 - The commands run in the sandbox, local.
 - The branch is `feat/1702-autocompact-400k`.
 - The Claude Code binary is `/home/sandbox/.local/bin/claude`, version 2.1.334.
-- `$S` is the session scratchpad
-  `/tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad`.
+- `$S` is a new temp directory, for example the session scratchpad.
 - Each case uses a new, empty `CLAUDE_CONFIG_DIR` under `$S`.
 - Steps 1 to 5 run from the worktree root. The shared project file
   `.claude/settings.json` sets `"autoCompactWindow": 400000`.
@@ -65,6 +64,20 @@ Auto-compact window for Opus 5.5: 1m tokens (from settings)
 ```
 
 Exit status: 0. The window is 1m. The CLI labels the flag source as `from settings`.
+
+**4b. Environment and flag together**
+
+```bash
+CLAUDE_CONFIG_DIR=$S/mr-c4b CLAUDE_CODE_AUTO_COMPACT_WINDOW=1M /home/sandbox/.local/bin/claude --autocompact 300k -p /autocompact
+```
+
+```text
+Auto-compact window for Opus 5.5: 1m tokens (from CLAUDE_CODE_AUTO_COMPACT_WINDOW)
+Auto-compact summarizes the conversation as the context nears this size, or your model's maximum context window if that is smaller.
+The auto setting picks a window tuned for your model and is strongly recommended for the best cost and performance.
+```
+
+Exit status: 0. The environment value overrides the `--autocompact` flag.
 
 **5. The `/autocompact 1m` command**
 
@@ -149,10 +162,5 @@ The CLI exposes this evidence:
 Delete each temp directory that the steps created:
 
 ```bash
-rm -rf /tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad/mr-c2 \
-  /tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad/mr-c3 \
-  /tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad/mr-c4 \
-  /tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad/mr-c5 \
-  /tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad/mr-c6 \
-  /tmp/claude-1000/-home-sandbox-harness/a07a138e-2eb8-4706-8052-d6fb0208c466/scratchpad/mr-p6
+rm -rf "$S/mr-c2" "$S/mr-c3" "$S/mr-c4" "$S/mr-c4b" "$S/mr-c5" "$S/mr-c6" "$S/mr-p6"
 ```
