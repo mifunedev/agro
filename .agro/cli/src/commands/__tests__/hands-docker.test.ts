@@ -62,6 +62,7 @@ interface FakeOptions {
   marks?: Record<string, string>;
   imageMissing?: boolean;
   install?: RunResult;
+  guide?: RunResult;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -125,6 +126,7 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "run" && second === "-d") return ok(`${ID2}\n`);
     if (first === "exec" && args.includes("cat")) return ok(`${HOST_KEY}\n`);
+    if (first === "exec" && args[2] === "sandbox" && args[4] === "sh") return options.guide ?? ok("");
     if (first === "exec" && args.includes("bash")) return options.install ?? ok(`agro ${VERSION} installed\n`);
     if (first === "exec") return ok("");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
@@ -314,6 +316,31 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "dev", "--profile", "agro"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(`agro hands create: agro install on hand dev failed: docker exec failed with status 1: agro --version did not report ${VERSION}\n`);
+    expect(writes(r.calls).slice(-2)).toEqual([
+      ["rm", "-f", ID2],
+      ["volume", "rm", "agro-hand-dev"],
+    ]);
+    expect(h.stdout()).toBe("");
+  });
+
+  it("writes ~/projects/AGENTS.md on the hand as the sandbox user with the file text as an argument", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev"], h.io, h.deps)).toBe(0);
+    const write = dockerCalls(r.calls).find((args) => args[0] === "exec" && args[2] === "sandbox" && args[4] === "sh")!;
+    expect(write.slice(0, 6)).toEqual(["exec", "--user", "sandbox", "agro-hand-dev", "sh", "-c"]);
+    expect(write[6]).not.toContain("projects/<owner>");
+    expect(write[7]).toBe("sh");
+    expect(write[8]).toContain("# `projects/`");
+  });
+
+  it("exits 1 with the write error and removes the hand container and volume when ~/projects/AGENTS.md cannot be written", async () => {
+    const r = fakeDocker({ guide: { status: 1, stdout: "", stderr: "sh: permission denied\n" } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "dev"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      "agro hands create: writing ~/projects/AGENTS.md on hand dev failed: docker exec failed with status 1: sh: permission denied\n",
+    );
     expect(writes(r.calls).slice(-2)).toEqual([
       ["rm", "-f", ID2],
       ["volume", "rm", "agro-hand-dev"],
@@ -718,7 +745,8 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("`--brain` applies only to docker hands.");
     expect(help).toContain("A sandbox hand is bare");
     expect(help).toContain("An agro hand also has agro@<version of this\n  CLI>. Console and docker hands accept `--profile`.");
-    expect(help).toContain("agro.hand.profile=<profile>. With `--profile agro`, `create` installs");
+    expect(help).toContain("agro.hand.profile=<profile>. `create` and `fork` write the clone rules of\nthis CLI to ~/projects/AGENTS.md in the hand when the file is missing.");
+    expect(help).toContain("`--profile agro`, `create` then installs agro@<version of this CLI>");
     expect(help).toContain("`list --json` prints name, profile, status,");
     expect(help).not.toMatch(/--profile,[\s\S]{0,80}apply only[\s\S]{0,10}to `create` for console hands/);
     expect(help).toContain("docker hands:");

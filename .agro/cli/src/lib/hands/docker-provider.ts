@@ -3,6 +3,7 @@ import { microvmImageRef } from "../execution/microvm-target.js";
 import { join } from "node:path";
 import { NODE_ID, SERVICE_NAME } from "../agro-config.js";
 import { installAgroScript } from "../install-agro.js";
+import projectsGuide from "agro-asset:projects/AGENTS.md";
 import {
   HAND_PROFILES,
   shellQuote,
@@ -57,6 +58,8 @@ export const START_SCRIPT = [
 
 const SSHD_PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+export const PROJECTS_GUIDE_SCRIPT =
+  'f="$HOME/projects/AGENTS.md"; mkdir -p "$HOME/projects" && { [ -e "$f" ] || [ -L "$f" ] || printf "%s" "$1" > "$f"; }';
 
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
@@ -698,6 +701,12 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec, profile } };
   }
 
+  function writeProjectsGuide(name: string): HandOutcome<void> {
+    const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "sh", "-c", PROJECTS_GUIDE_SCRIPT, "sh", projectsGuide]);
+    if (!succeeded(result)) return fail(`writing ~/projects/AGENTS.md on hand ${name} failed: ${failure("exec", result)}`);
+    return OK;
+  }
+
   function installAgro(name: string, script: string): HandOutcome<void> {
     const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
     if (!succeeded(result)) return fail(`agro install on hand ${name} failed: ${failure("exec", result)}`);
@@ -724,6 +733,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!volume.ok) return volume;
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
+    const guided = writeProjectsGuide(name);
+    if (!guided.ok) return abandon(name, created, guided.error);
     if (planned.value.profile === "agro") {
       const installed = installAgro(name, installScript);
       if (!installed.ok) return abandon(name, created, installed.error);
@@ -790,6 +801,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!copied.ok) return abandon(name, created, copied.error);
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
+    const guided = writeProjectsGuide(name);
+    if (!guided.ok) return abandon(name, created, guided.error);
     return { ok: true, value: { hand: describe(started.value), job: null } };
   }
 

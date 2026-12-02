@@ -363,9 +363,11 @@ or when the brain is not attached to ${BRAIN_NETWORK_PREFIX}<brain id>.
 
 \`create\` runs the mifunetu image of this CLI version and prints the name,
 status, spec, and SSH host of the hand. The container has the label
-${PROFILE_LABEL}=<profile>. With \`--profile agro\`, \`create\` installs
-agro@<version of this CLI> in the hand. When the install fails, \`create\`
-removes the container and the volume and exits 1. \`fork\` copies the source
+${PROFILE_LABEL}=<profile>. \`create\` and \`fork\` write the clone rules of
+this CLI to ~/projects/AGENTS.md in the hand when the file is missing. With
+\`--profile agro\`, \`create\` then installs agro@<version of this CLI> in the
+hand. When the write or the install fails, the verb removes the container,
+the volume, and a fork image, and exits 1. \`fork\` copies the source
 volume, keeps the profile label of the source, and installs nothing. The brain public key
 goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. On the host,
 \`create\` reads the public key of the selected brain over \`docker exec\`.

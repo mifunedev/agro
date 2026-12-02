@@ -1,10 +1,16 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it } from "vitest";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import projectsGuide from "agro-asset:projects/AGENTS.md";
 import type { LifecycleRunner, RunResult } from "../../execution/runner.js";
 import {
   BRAINS_FORMAT,
   createDockerProvider,
   dockerPreflight,
   INSPECT_FORMAT,
+  PROJECTS_GUIDE_SCRIPT as PROJECTS_GUIDE_SCRIPT_UNDER_TEST,
   PS_FORMAT,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   type DockerDeps,
@@ -102,6 +108,9 @@ const volumeLabels = (name: string) =>
   );
 const mine = (name: string): RunResult => ok(`1\t${name}\t${NODE_ID}\n`);
 const install = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "bash", "-lc", INSTALL_SCRIPT);
+const GUIDE_SCRIPT =
+  'f="$HOME/projects/AGENTS.md"; mkdir -p "$HOME/projects" && { [ -e "$f" ] || [ -L "$f" ] || printf "%s" "$1" > "$f"; }';
+const guide = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "sh", "-c", GUIDE_SCRIPT, "sh", projectsGuide);
 const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
@@ -260,6 +269,7 @@ function createScript(name: string, extra: Script = {}): Script {
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
     [owner(name)]: ok("c0ffee\n"),
     [probe(name)]: ok(),
+    [guide(name)]: ok(),
     [install(name)]: ok(`agro ${VERSION} installed\n`),
     ...extra,
   };
@@ -319,6 +329,7 @@ function forkScript(extra: Script = {}, source: { state?: string; spec?: string;
     [key(...COPY_ARGV)]: ok(),
     [key(...runArgv("copy", Number(spec.slice(1)), FORK_IMAGE, KEY, profile === "" ? null : profile))]: ok(`${ID2}\n`),
     [probe("copy")]: ok(),
+    [guide("copy")]: ok(),
     ...extra,
   };
 }
@@ -643,6 +654,7 @@ describe("docker provider create", () => {
       "run",
       "ps",
       "exec",
+      "exec",
     ]);
     expect(networkChanges(calls)).toEqual([]);
   });
@@ -653,7 +665,7 @@ describe("docker provider create", () => {
     const result = await provider.create({ name, profile }, silent);
     expect(result.ok && result.value.profile).toBe("sandbox");
     expect(dockerRuns(calls)[0]).toContain("agro.hand.profile=sandbox");
-    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe(name)]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe(name), guide(name)]);
   });
 
   it("labels an agro hand and runs installAgro after sshd with profile agro", async () => {
@@ -662,7 +674,7 @@ describe("docker provider create", () => {
     const result = await provider.create({ name, profile: "agro" }, silent);
     expect(result.ok && result.value.profile).toBe("agro");
     expect(dockerRuns(calls)).toEqual([runArgv(name, 2, IMAGE, KEY, "agro")]);
-    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe(name), install(name)]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe(name), guide(name), install(name)]);
   });
 
   it("runs the exact capped container for n4", async () => {
@@ -1133,7 +1145,7 @@ describe("docker provider lifecycle verbs", () => {
     if (!result.ok) return;
     expect(result.value.job).toBeNull();
     expect(result.value.hand).toMatchObject({ id: ID2, name: "copy", spec: "n4", sshHost: "agro-hand-copy", hostKeyAlias: ID2 });
-    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy")]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy"), guide("copy")]);
   });
 
   it.each<[string, string | null]>([
@@ -1144,7 +1156,7 @@ describe("docker provider lifecycle verbs", () => {
     const result = await provider.fork("alpha", { name: "copy" }, silent);
     expect(result.ok && result.value.hand?.profile).toBe(carried);
     expect(dockerRuns(calls).at(-1)).toEqual(runArgv("copy", 2, FORK_IMAGE, KEY, carried));
-    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy")]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy"), guide("copy")]);
   });
 
   it("fork refuses when admission fails and commits nothing", async () => {
@@ -1176,6 +1188,72 @@ describe("docker provider lifecycle verbs", () => {
       "image rm agro-hand-copy:fork-c0ffee",
       "volume rm agro-hand-copy",
     ]);
+  });
+});
+
+describe("docker provider projects guide", () => {
+  const homes: string[] = [];
+  afterEach(() => {
+    while (homes.length > 0) rmSync(homes.pop()!, { recursive: true, force: true });
+  });
+
+  function runGuide(content: string, prepare: (home: string) => void = () => {}) {
+    const home = mkdtempSync(join(tmpdir(), "agro-guide-"));
+    homes.push(home);
+    prepare(home);
+    const r = spawnSync("sh", ["-c", PROJECTS_GUIDE_SCRIPT_UNDER_TEST, "sh", content], { cwd: home, encoding: "utf8", env: { HOME: home, PATH: "/usr/bin:/bin" } });
+    return { status: r.status, home, read: () => readFileSync(join(home, "projects", "AGENTS.md"), "utf8") };
+  }
+
+  it("passes the bundled projects/AGENTS.md as an argument, never inside the script", () => {
+    expect(PROJECTS_GUIDE_SCRIPT_UNDER_TEST).toBe(GUIDE_SCRIPT);
+    expect(projectsGuide).toContain("# `projects/`");
+    expect(projectsGuide).not.toMatch(/\.agro\/|agro-path|\/worktrees skill|harness root/);
+  });
+
+  it("writes the file verbatim when it is missing", () => {
+    const content = "# guide\n$(touch pwned) `id` '\"; $HOME\n";
+    const r = runGuide(content);
+    expect(r.status).toBe(0);
+    expect(r.read()).toBe(content);
+    expect(existsSync(join(r.home, "pwned"))).toBe(false);
+  });
+
+  it("leaves an existing file unchanged", () => {
+    const r = runGuide("new\n", (home) => {
+      mkdirSync(join(home, "projects"));
+      writeFileSync(join(home, "projects", "AGENTS.md"), "operator edits\n");
+    });
+    expect(r.status).toBe(0);
+    expect(r.read()).toBe("operator edits\n");
+  });
+
+  it("removes the container and volume and names the error when the write fails in create", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [handRun(name)]: ok(`${ID}\n`),
+        [guide(name)]: { status: 1, stdout: "", stderr: "sh: can't create /home/sandbox/projects/AGENTS.md: Read-only file system\n" },
+        ...CLEANUP_OK,
+      }),
+    );
+    expect(await provider.create({ name }, silent)).toEqual({
+      ok: false,
+      error:
+        "writing ~/projects/AGENTS.md on hand alpha failed: docker exec failed with status 1: sh: can't create /home/sandbox/projects/AGENTS.md: Read-only file system",
+    });
+    expect(calls.slice(-2).map((c) => c.args.join(" "))).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+    expect(calls.some((c) => c.args.includes("bash"))).toBe(false);
+  });
+
+  it("removes the fork container, volume, and image when the write fails in fork", async () => {
+    const { provider, calls } = setup(forkScript({ ...CLEANUP_OK, [guide("copy")]: { status: 1, stdout: "", stderr: "denied\n" } }));
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "writing ~/projects/AGENTS.md on hand copy failed: docker exec failed with status 1: denied",
+    });
+    const removals = calls.map((c) => c.args.join(" ")).filter((args) => args.startsWith("rm ") || args.includes(" rm "));
+    expect(removals).toEqual(expect.arrayContaining([`rm -f ${ID2}`, "volume rm agro-hand-copy", "image rm agro-hand-copy:fork-c0ffee"]));
   });
 });
 
@@ -1410,7 +1488,7 @@ describe("docker provider sshd readiness", () => {
     const { provider, calls } = setup(createScript(name, { [handRun(name, 2, "agro")]: ok(`${ID}\n`) }));
     expect((await provider.create({ name, profile: "agro" }, silent)).ok).toBe(true);
     const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
-    expect(execs).toEqual([probe(name), install(name)]);
+    expect(execs).toEqual([probe(name), guide(name), install(name)]);
   });
 
   it("removes the container and volume when sshd never listens in create", async () => {
