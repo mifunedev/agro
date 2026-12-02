@@ -77,7 +77,7 @@ To change the window, use one of these overrides. A `<size>` is a token count of
 |---|---|
 | `CLAUDE_CODE_AUTO_COMPACT_WINDOW=<size>` | The environment of the process. This value overrides the `--autocompact` flag and every settings file. |
 | `claude --autocompact <size>` | One launch. |
-| `autoCompactWindow` in `.claude/settings.local.json` | One checkout. |
+| `autoCompactWindow` in `.claude/settings.local.json` | One checkout. The documented settings precedence puts this file above `.claude/settings.json`. |
 
 The `/autocompact` command saves the window to user settings. The project value in `.claude/settings.json` has precedence over the user settings value.
 
