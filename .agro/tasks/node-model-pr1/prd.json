@@ -97,6 +97,7 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/registry.ts",
+        ".agro/cli/src/services/sandbox-upgrade.ts",
         ".devcontainer/docker-compose.image-only.yml",
         ".devcontainer/docker-compose.yml",
         "docs/configuration.md"
@@ -136,6 +137,7 @@
         ".agro/cli/src/lib/agro-config.ts",
         ".agro/cli/src/lib/config-render.ts",
         ".agro/cli/src/lib/registry.ts",
+        ".agro/cli/src/services/sandbox-upgrade.ts",
         ".agro/tasks/node-model-pr1/evidence/manual-review.md",
         ".agro/tasks/node-model-pr1/evidence/migration.md",
         ".devcontainer/docker-compose.image-only.yml",
