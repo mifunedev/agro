@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1706-release-v0-42-0",
+  "description": "Release v0.42.0: set the version to 0.42.0 in the three version sites and move the [Unreleased] changelog entries to a dated 0.42.0 section.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Set the version to 0.42.0",
+      "description": "As the operator, I want `development` to name version 0.42.0 so that a release push publishes the merged work.",
+      "acceptanceCriteria": [
+        "`package.json`, `.agro/cli/package.json`, and both `version` fields of `.agro/cli/package-lock.json` are `0.42.0`.",
+        "`CHANGELOG.md` has an empty `## [Unreleased]` heading, then `## [0.42.0] - 2026-12-01` with the entries that were under `## [Unreleased]`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/version-parity-contract.test.ts` exits 0.",
+        "`git diff origin/development --stat` lists only the four version files and the task folder."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "AC1 executed: node reads root, CLI, lock top-level and packages[\"\"] versions = 0.42.0, exit 0. AC2 executed: git show HEAD shows empty ## [Unreleased] then ## [0.42.0] - 2026-12-01 above the moved entries; grep exit 0. AC3 executed: version-parity-contract.test.ts 5/5 passed, exit 0. AC4 executed: git diff origin/development --stat lists only the four version files and the task folder.",
+      "dependsOn": [],
+      "files": [
+        "package.json",
+        ".agro/cli/package.json",
+        ".agro/cli/package-lock.json",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "14adf9cf7b4f387d173c421ee4b2c5d2e5fdc131"
+    }
+  ],
+  "pr": 1707,
+  "reviewed": "39bdcca2886ab76ae66cea887cee30d07b2e8f83"
+}
