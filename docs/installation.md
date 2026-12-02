@@ -116,9 +116,12 @@ agro sandbox install docker
 ```
 
 The wizard asks for the sandbox name, the timezone, the git identity, SSH and
-its host port, the host Docker socket, and the host path for `/home/sandbox`. It
-writes `~/.agro/sandboxes/<name>/agro.json`. `--yes` keeps every default. Change
-a field later with `agro config set --sandbox <name> <field> <value>`. See
+its host port, the host Docker socket, and the host path for `/home/sandbox`.
+The sandbox name must be 1 to 63 lowercase letters, digits, or hyphens, with no
+hyphen at the start or the end. The name is also the container name and the
+hostname. The wizard writes `~/.agro/sandboxes/<name>/agro.json`. `--yes`
+keeps every default. Change a field later with
+`agro config set --sandbox <name> <field> <value>`. See
 [Configuration](configuration.md).
 
 Without `--checkout`, the sandbox runs `ghcr.io/mifunedev/agro:<CLI version>`
@@ -350,8 +353,13 @@ To remove `desktop`:
 ## Persistent storage
 
 One mount at `/home/sandbox` holds every agent login, the GitHub CLI token, the
-SSH keys, shell history, and every install. By default, the mount is the Docker
-named volume `<name>_workspace`.
+SSH keys, shell history, and every install. By default, the mount is a Docker
+named volume. A new sandbox gets the volume `agro-home-<id>`, where `<id>` is
+the `nodeId` in `agro.json`. `storage.homeVolume` records the volume name.
+
+A sandbox created before this release keeps its home. The first lifecycle verb
+that resolves the entry records the legacy volume `<name>_workspace` in
+`storage.homeVolume` before Compose runs.
 
 To keep the home at a host path, pass `--home-mount <dir>` at create time, or set
 `storage.homePath`:
@@ -361,9 +369,9 @@ agro config set --sandbox <name> storage.homePath /srv/agro-home
 ```
 
 Use a dedicated, empty directory. The sandbox takes ownership of every file in
-it. Never use your host `$HOME`. After `<name>_workspace` exists,
-`agro config set storage.homePath` refuses, because the next start would orphan
-every file in that volume. `--force` overrides the refusal.
+it. Never use your host `$HOME`. After the volume in `storage.homeVolume`
+exists, `agro config set storage.homePath` refuses, because the next start would
+orphan every file in that volume. `--force` overrides the refusal.
 
 The workspace at `/home/sandbox/harness` is inside that mount. A `--checkout`
 bind replaces it with your checkout.
