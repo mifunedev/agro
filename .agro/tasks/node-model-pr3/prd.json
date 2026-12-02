@@ -20,8 +20,8 @@
         "Unit tests in `.agro/cli/src/__tests__/sandbox.test.ts` cover the items above. `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 1c7ab639 (worker commits 5a9f8ab3 + repair 1c7ab639). Round 1 repair: criterion 4 failed (second socket prompt in lifecycle.ts maybePromptDockerSocket) and criterion 8 failed (2 invalid-entry tests); owned paths widened to lifecycle.ts, command-table.ts, invalid-entry/lifecycle/execution-target/hands/registry tests and install-docker hint strings. Advisor verification in the task worktree: (1) executed: pnpm test exit 0, sandbox.test.ts create/positional/--name conflict cases; (2) executed: test pins the alias notice line; diff shows runSandboxInstall prints notice then calls runSandboxCreate; (3) executed: unknown-runtime test passes; (4) executed: git grep -n \"Mount host Docker socket\" -- .agro/cli/src exit 1 (no match); (5) executed: --yes/y/n/non-TTY tests pass; diff shows confirmDockerSocket runs first in runSandboxCreate, before any entry write; (6) executed: new/existing/seed tests pass; (7) executed: cli-first-help test passes; (8) executed: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4203 passed, 8 skipped.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/controllers/sandbox.ts",
@@ -29,9 +29,15 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/__tests__/sandbox.test.ts",
         ".agro/cli/src/__tests__/cli-first-help.test.ts",
-        ".agro/cli/src/controllers/__tests__"
+        ".agro/cli/src/controllers/__tests__",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/__tests__/invalid-entry.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "1c7ab639",
+      "rounds": 1
     },
     {
       "id": "US-002",
