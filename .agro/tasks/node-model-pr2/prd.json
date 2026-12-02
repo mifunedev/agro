@@ -135,8 +135,8 @@
         "Typecheck passes."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: projects/AGENTS.md rewritten location-neutral (no agro-path, skill, or gitignore reference); ste-check passes; docker-provider imports agro-asset:projects/AGENTS.md; test asserts bundled text names no .agro/, agro-path, skill, or harness path; node .agro/cli/build.mjs exit 0 and dist contains the text. AC2 executed: real sh tests in temp HOME: existing file and symlink unchanged; missing file written verbatim with $(...) and quotes not executed (text passed as $1, printf %s); hands-docker test pins docker exec --user sandbox sh -c <fixed script> sh <text>; write after sshd, before install; fork write is a no-op. AC3 executed: create write failure removes container and volume, exit 1 with the error, no install; fork failure also removes the fork image. AC4 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4204 passed, 8 skipped).",
       "dependsOn": [
         "US-004"
       ],
@@ -147,7 +147,8 @@
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/build.mjs"
-      ]
+      ],
+      "commit": "11af82fb"
     },
     {
       "id": "US-006",
