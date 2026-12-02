@@ -21,10 +21,12 @@ scope.
 
 After the draft PR steps check out the task branch in the task checkout, and
 before the first wave, run `bash .agro/skills/delegate/scripts/next.sh --claim`
-in that checkout as its own command. The claim prints the current state and
-records this session as the owner of the checkout. The Stop hook blocks and
-escalates only for the session that ran the claim in that checkout. The hook
-allows the stop for each other session. A claim by another session moves the
+from that checkout as its own command. The claim applies to the checkout of
+the current directory, not to the path of the script. The claim prints the
+current state and records this session and the current branch as the owner of
+the checkout. The Stop hook blocks and escalates only for the session that ran
+the claim in that checkout, on that branch. The hook allows the stop for each
+other session. After a branch switch, run the claim again. A claim by another session moves the
 ownership and resets the block counter.
 
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
