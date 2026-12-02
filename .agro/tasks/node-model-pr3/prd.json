@@ -1,0 +1,234 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1710-node-verbs",
+  "description": "Node model PR 3 (ADR #1710 D4-D6, Migration step 3): sandbox create, --docker-socket, sandbox rename, unified agro shell, retire agro workspace and host installs (hostOnly), lifecycle docs for PRs 1-3.",
+  "review": true,
+  "blocked": "Decision outside the contract (US-002, US-008): D4 entry `cd ~/.agro/workspaces/harness 2>/dev/null || cd ~` cannot open a docker brain's harness folder in PR 3, because brains mount it at /home/sandbox/harness until PR 4. The done criterion 'brain opens ~/.agro/workspaces/harness' then fails. Options: A) entry tries ~/.agro/workspaces/harness, then ~/harness, then ~ (PR 4 removes the middle step; brain opens /home/sandbox/harness in PR 3) [recommended]; B) brain bootstrap symlinks ~/.agro/workspaces/harness -> /home/sandbox/harness (.devcontainer change, test brain must build from this branch); C) keep D4 exact, brain opens ~ until PR 4, done criterion changes. Also note: US-005 (rename) needs PR 1 commit ee266a33 (explicit home volume) in PR 2 before dispatch.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "`agro sandbox create` and `--docker-socket`",
+      "description": "As the operator, I want one creation verb with an explicit socket flag so that the first run asks no socket question.",
+      "acceptanceCriteria": [
+        "`agro sandbox create [name]` creates a sandbox entry and starts the sandbox. The positional name and `--name <name>` set the same value. When both are given and differ, the command exits 1 and creates nothing.",
+        "`agro sandbox install docker <flags>` runs the same code path as `agro sandbox create <flags>`. It prints one stderr line that names `agro sandbox create` and states that the alias goes away in the next release. A test pins that line.",
+        "`agro sandbox install <other-runtime>` exits 1 with the existing unknown-runtime message.",
+        "The wizard asks no Docker socket question. `git grep -n \"Mount host Docker socket\" -- .agro/cli/src` prints nothing.",
+        "`--docker-socket` sets `access.dockerSocket` to `true`. It prints a warning that the socket gives the sandbox root access on the host. Without `--yes` on a TTY, it asks yes/no and a \"no\" exits 1 with no entry written. Without `--yes` and without a TTY, it exits 1 with no entry written.",
+        "Without `--docker-socket`, `access.dockerSocket` keeps the value of the existing entry or the repository seed, and is `false` for a new entry.",
+        "`agro sandbox --help` and `agro --help` show `sandbox create` and do not show `sandbox install docker` as the primary form.",
+        "Unit tests in `.agro/cli/src/__tests__/sandbox.test.ts` cover the items above. `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/controllers/sandbox.ts",
+        ".agro/cli/src/commands/sandbox.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/cli/src/controllers/__tests__"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Unified `agro shell` for brains and hands",
+      "description": "As the operator, I want `agro shell <name>` to open any node as the user `sandbox` so that I use one verb for every node.",
+      "acceptanceCriteria": [
+        "`agro shell [name] [--provider <p>]` resolves the name in this order: a docker container with the labels `agro.node=1` and `agro.name=<name>`, then a registry entry, then the hand provider from `--provider` or `hands.provider`. `--provider` skips the docker and registry steps.",
+        "A docker node opens with `docker exec -it --user sandbox <container> sh -c '<entry>'`. A remote hand opens with `ssh -t sandbox@<host> '<entry>'`, through the SSH destination that the provider resolves. An exe.dev hand keeps its documented user.",
+        "`<entry>` is one constant in the source. It changes to the harness folder when the folder exists, else to `~`, and then runs `exec <login shell of the user> -l`.",
+        "When no node matches, the command exits 1 and lists the node names that it found. When the docker node is paused, the message names `agro hands resume <name>`. When the docker node is stopped, the message names `agro restart <name>`.",
+        "With no name and exactly one registry entry, the command opens that entry, as it does today.",
+        "Unit tests pin the argv for a brain, a docker hand, and a remote hand, and the three refusal messages. `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/lib/hands",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Retire `agro workspace`",
+      "description": "As the operator, I want no host workspace verb so that the harness folder lives only in a node.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/commands/workspace.ts`, `.agro/cli/src/lib/host-workspace.ts`, `.agro/cli/src/__tests__/workspace.test.ts`, and `.agro/cli/src/lib/__tests__/host-workspace.test.ts` do not exist.",
+        "`agro workspace` exits 1 with the unknown-command message. `agro --help` does not list `workspace`.",
+        "`git grep -n -e \"host-workspace\" -e \"commands/workspace\" -- .agro/cli/src` prints nothing.",
+        "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/workspace.ts",
+        ".agro/cli/src/lib/host-workspace.ts",
+        ".agro/cli/src/__tests__/workspace.test.ts",
+        ".agro/cli/src/lib/__tests__/host-workspace.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/commands/harness.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Retire host harness installs; `hostCapable` becomes `hostOnly`",
+      "description": "As the operator, I want only host-only tools on the host so that agent work stays in the sandbox.",
+      "acceptanceCriteria": [
+        "`agro harness install` and `agro harness uninstall` accept no `--host`, `--workspace`, or `--path`. Each of these flags exits 1 with the unknown-flag message. When no sandbox is reachable, the command exits 1 and names `agro shell`.",
+        "`agro tool install` and `agro tool uninstall` accept no `--host` and no `--path`.",
+        "The catalog field `hostCapable` and `notHostCapableReason` do not exist. The catalog field `hostOnly` is `true` for `docker-engine`, `desktop`, and `microsandbox`, and for no other tool. A test pins that set.",
+        "On a host (no `/etc/agro/sandbox`), when no sandbox is reachable, a `hostOnly` tool installs after a yes/no confirmation or with `--yes`. Every other tool exits 1, and the message names `agro shell`.",
+        "On a VM node (`/etc/agro/sandbox` exists and `/.dockerenv` does not exist), `agro tool install desktop --yes` runs the host install argv of `desktop`, and `agro tool install tailscale --yes` runs the install argv of `tailscale` on the node. Tests pin both argv.",
+        "In a docker node (`/etc/agro/sandbox` and `/.dockerenv` exist), `agro tool install desktop` exits 1.",
+        "The host config keeps no `harnessRoot` field and no `workspaceRoot` in a tool receipt. A host config file that still has these fields loads without an error.",
+        "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/commands/harness.ts",
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/lib/host-config.ts",
+        ".agro/cli/src/lib/execution",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/tool.test.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts",
+        ".agro/cli/src/__tests__/harness.test.ts",
+        ".agro/cli/src/lib/__tests__/host-config.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "`agro sandbox rename`",
+      "description": "As the operator, I want to rename a brain so that its container name, hostname, and registry entry change together.",
+      "acceptanceCriteria": [
+        "`agro sandbox rename <old> <new>` takes a lock file in the registry. A second rename on the same entry exits 1 while the lock exists.",
+        "The command refuses with exit 1 when `<new>` fails the name rule, when a registry entry or a docker container already uses `<new>`, or when it runs inside the node `<old>`.",
+        "On success, the container and its hostname are `<new>`, the registry entry is `<new>`, and `agro.node.id`, the home volume, and `agro-net-<id>` are the same as before.",
+        "When the recreate fails, the command removes the partial `<new>` container, restores the `<old>` entry, starts `<old>` again, and exits 1. A test forces this failure.",
+        "The rename never runs `docker compose down -v` and removes no volume and no network.",
+        "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/cli/src/controllers/sandbox.ts",
+        ".agro/cli/src/commands/sandbox.ts",
+        ".agro/cli/src/lib/registry.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts",
+        ".agro/cli/src/lib/__tests__/registry.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "Lifecycle documentation for PRs 1 to 3",
+      "description": "As the operator, I want the public docs to describe the node model so that no page names a retired verb, flag, or network.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` applies every item of the \"Deferred to PR3: lifecycle-commands.md\" sections of PR 1 and PR 2, and documents `sandbox create`, `--docker-socket`, `sandbox rename`, `agro shell`, and the `hostOnly` rule.",
+        "`git grep -n -e \"agro workspace\" -e \"agro-hands\" -e \"hostCapable\" -- docs README.md AGENTS.md .agro/skills .agro/scripts/install.sh` prints nothing.",
+        "`git grep -n \"sandbox install docker\" -- docs README.md AGENTS.md .agro/scripts/install.sh` prints only lines that state the alias.",
+        "`git grep -n -e \"--host\\b\" -- docs README.md` prints only lines for `hostOnly` tools or for other commands that keep a `--host` flag.",
+        "`CHANGELOG.md` `## [Unreleased]` has entries for `sandbox create`, `--docker-socket`, `sandbox rename`, `agro shell`, and the retirements.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed page compared with the base branch.",
+        "`pnpm test` passes, except the sandbox-routing replay test, which US-007 repairs."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        "docs",
+        "README.md",
+        "AGENTS.md",
+        "CHANGELOG.md",
+        ".agro/skills/sandbox",
+        ".agro/skills/release/SKILL.md",
+        ".agro/scripts/install.sh",
+        ".agro/scripts/cli-first-install-smoke.sh",
+        ".agro/scripts/__tests__"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-007",
+      "title": "One re-record of the sandbox-routing replay",
+      "description": "As the operator, I want the routing replay recorded against the final page so that the replay test passes.",
+      "acceptanceCriteria": [
+        "The replay runs one time, after US-006 is accepted and after PR 2 changes no file under `.agro/skills/sandbox/`, with `.agro/tasks/docker-hand-provider/evidence/replay/replay.mts` (17 headless `claude -p` runs).",
+        "`.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` has the new `instructionSha256`. The raw outputs are under `.agro/tasks/node-model-pr3/evidence/replay/`.",
+        "`pnpm vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` passes.",
+        "If any case fails its oracle, the story sets `blocked` and runs no second replay."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-006"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/node-model-pr3/evidence/replay"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-008",
+      "title": "Manual review against real Docker",
+      "description": "As the operator, I want each new verb run against real Docker so that I see create, rename, destroy, and shell work.",
+      "acceptanceCriteria": [
+        "Each container, volume, and network that the review creates has a name that starts with `agrotest-` or `agro-net-` and the node id of an `agrotest-` brain. Before and after, `docker ps -a`, `docker volume ls`, and `docker network ls` filtered on those names show nothing that the review left.",
+        "Each command runs as `AGRO_EXECUTION_TARGET=docker-compose agro <verb>` through the CLI of this branch. No command runs `docker compose` in place of an `agro` verb.",
+        "`agro sandbox create agrotest-a --yes` succeeds, and `hostname` in the container prints `agrotest-a`.",
+        "`agro sandbox rename agrotest-a agrotest-b` succeeds. The node id, the home volume, and the network are the same before and after.",
+        "A forced rename failure rolls back. Afterwards `agrotest-b` runs with its old node id and volume.",
+        "`agro destroy agrotest-b` refuses while a hand is attached, and `--with-hands` removes the hand, the brain, the volume, and the network.",
+        "`agro shell agrotest-b` opens the harness folder as uid 1000. `agro shell <hand>` opens `~` as uid 1000.",
+        "The transcript is in `.agro/tasks/node-model-pr3/evidence/manual-review.md`."
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-007"
+      ],
+      "files": [
+        ".agro/tasks/node-model-pr3/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
