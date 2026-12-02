@@ -301,7 +301,7 @@ describe.concurrent(
         });
         expect(await run(AGRO_JS, ["sandbox", "list"], { AGRO_HOME: home })).toEqual({
           code: 0,
-          stdout: `no sandbox is registered in ${join(home, "sandboxes")} — create one with \`agro sandbox install docker\`\n`,
+          stdout: `no sandbox is registered in ${join(home, "sandboxes")} — create one with \`agro sandbox create\`\n`,
           stderr: "",
         });
       } finally {

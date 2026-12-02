@@ -28,7 +28,6 @@ import {
   resolveSandboxEntry,
   type SandboxEntry,
 } from "../lib/registry.js";
-import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
@@ -137,33 +136,6 @@ function fromProcessEnv(key: string): string | undefined {
   return value !== undefined && value !== "" ? value : undefined;
 }
 
-function dockerSocketConfigured(root: string): boolean {
-  return configuredField(root, "access.dockerSocket") !== undefined;
-}
-
-async function maybePromptDockerSocket(root: string, io: LifecycleIO, bin: string): Promise<void> {
-  if (dockerSocketConfigured(root)) return;
-  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-  if (!interactive) return;
-  const envDir = join(root, ".devcontainer");
-  if (!existsSync(envDir)) return;
-  const askFn = io.ask ?? prompt.ask;
-  const answer = (
-    await askFn(
-      "Mount host Docker socket into the sandbox? (effectively host root — enable only if the agent must drive Docker) [y/N]",
-    )
-  )
-    .trim()
-    .toLowerCase();
-  const enabled = answer === "y" || answer === "yes";
-  setEnvValue(root, "DOCKER_SOCKET", enabled ? "true" : "false", bin);
-  io.stdout(
-    enabled
-      ? "DOCKER_SOCKET=true — host Docker socket will be mounted\n"
-      : "DOCKER_SOCKET=false — host Docker socket stays unmounted\n",
-  );
-}
-
 export function configuredImage(root: string): string | undefined {
   return agroEnvValue(process.env, "SANDBOX_IMAGE") ?? configuredString(root, "image.ref");
 }
@@ -208,7 +180,6 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
     io.stderr(`${new HostOnlyError(`\`${opts.bin} sandbox\``).message}\n`);
     return 1;
   }
-  await maybePromptDockerSocket(root, io, opts.bin);
   requireLifecycleScript(root, "docker-compose.sh");
   ensureSandboxPassword(root);
 

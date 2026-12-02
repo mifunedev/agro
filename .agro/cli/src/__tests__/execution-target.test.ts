@@ -361,7 +361,7 @@ describe("requireLifecycleScript diagnostics", () => {
     const message = diagnose("/opt/agro/dist/agro.js", makeRepo());
 
     expect(message).toContain("missing lifecycle script");
-    expect(message).toContain("sandbox install docker");
+    expect(message).toContain("sandbox create");
     expect(message).not.toContain("agro update");
     expect(message).not.toContain("agro vendor");
   });
@@ -370,7 +370,7 @@ describe("requireLifecycleScript diagnostics", () => {
     const message = diagnose("/usr/lib/node_modules/@mifune/agro/dist/agro.js", makeRepo());
 
     expect(message).toContain("`agro vendor`");
-    expect(message).not.toContain("sandbox install docker");
+    expect(message).not.toContain("sandbox create");
   });
 
   it("keeps the incomplete-payload diagnosis when neither control dir is present", () => {

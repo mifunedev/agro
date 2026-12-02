@@ -74,7 +74,7 @@ Next: ${bin} shell <name>
 
 export interface SandboxArgs {
   help: boolean;
-  subcommand?: SandboxSubcommand | "create";
+  subcommand?: SandboxSubcommand;
   runtime?: string;
   version?: string;
   name?: string;

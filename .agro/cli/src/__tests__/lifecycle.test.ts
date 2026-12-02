@@ -199,44 +199,11 @@ describe("runSandbox", () => {
     expect(calls).toEqual([]);
   });
 
-  it("prompts and records access.dockerSocket=true in agro.json on yes", async () => {
+  it("asks no Docker socket question and writes no answer when access.dockerSocket is unset", async () => {
     const root = makeRepo();
     addScript(root, "docker-compose.sh");
     mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { run } = makeRunner();
-    const asked: string[] = [];
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async (q) => {
-        asked.push(q);
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toHaveLength(1);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: true } });
-    expect(existsSync(join(root, ".devcontainer", ".env"))).toBe(false);
-  });
-
-  it("records access.dockerSocket=false in agro.json on no", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { run } = makeRunner();
-    const io: LifecycleIO = { stdout: () => {}, stderr: () => {}, ask: async () => "n" };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-    expect(existsSync(join(root, ".devcontainer", ".env"))).toBe(false);
-  });
-
-  it("does NOT re-prompt once access.dockerSocket is answered TRUE in agro.json", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: true } });
+    writeOhJson(root, { name: "no-answer", access: { ssh: false } });
     const { run } = makeRunner();
     let asked = 0;
     const io: LifecycleIO = {
@@ -250,93 +217,8 @@ describe("runSandbox", () => {
 
     expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
     expect(asked).toBe(0);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: true } });
-  });
-
-  it("does NOT re-prompt once access.dockerSocket is answered FALSE in agro.json", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false } });
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(0);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-  });
-
-  it("asks exactly once across two runs — the answer latches in agro.json (issue #880)", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "n";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run: makeRunner().run }, io)).toBe(0);
-    expect(asked).toBe(1);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run: makeRunner().run }, io)).toBe(0);
-    expect(asked).toBe(1);
-  });
-
-  it("treats an agro.json WITHOUT access.dockerSocket as unanswered and prompts", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { name: "no-answer-yet", access: { ssh: false } });
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(1);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: true } });
-  });
-
-  it("does not read the docker-socket answer out of the secrets dotenv", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeFileSync(join(root, ".devcontainer", ".env"), "DOCKER_SOCKET=false\n");
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "n";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(1);
-    expect(readFileSync(join(root, ".devcontainer", ".env"), "utf8")).toBe("DOCKER_SOCKET=false\n");
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
+    expect((readOhJson(root).access as Record<string, unknown>).dockerSocket).toBeUndefined();
+    expect(existsSync(join(root, ".devcontainer", ".env"))).toBe(false);
   });
 
   it("reads config with ZERO subprocesses — only compose is spawned", async () => {

@@ -53,7 +53,7 @@ export async function runSandboxList(opts: SandboxListOptions, io: SandboxIO): P
   }
   if (rows.length === 0) {
     io.stdout(
-      `no sandbox is registered in ${registryRoot()} — create one with \`${opts.bin} sandbox install docker\`\n`,
+      `no sandbox is registered in ${registryRoot()} — create one with \`${opts.bin} sandbox create\`\n`,
     );
     return 0;
   }

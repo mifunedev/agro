@@ -358,7 +358,7 @@ describe("resolveSandboxRoot", () => {
     for (const bin of ["agro", "agro"]) {
       withInvokedBin(bin, () => {
         expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(
-          new RegExp(`no sandbox is registered .* \`${bin} sandbox install docker\``),
+          new RegExp(`no sandbox is registered .* \`${bin} sandbox create\``),
         );
       });
     }

@@ -1093,7 +1093,7 @@ describe("agro sandbox list", () => {
 
     expect(await runSandboxList({ bin: "agro", run }, io)).toBe(0);
     expect(out).toEqual([
-      `no sandbox is registered in ${root} — create one with \`agro sandbox install docker\`\n`,
+      `no sandbox is registered in ${root} — create one with \`agro sandbox create\`\n`,
     ]);
     expect(err).toEqual([]);
     expect(calls).toEqual([]);
@@ -1276,11 +1276,11 @@ describe("agro sandbox list", () => {
     expect(json.err).toEqual(text.err);
   });
 
-  it("points at the install verb when the registry is empty", async () => {
+  it("points at the create verb when the registry is empty", async () => {
     registry();
     const { out, io } = makeIo();
     expect(await runSandboxList({ bin: "agro", run: makeRunner().run }, io)).toBe(0);
-    expect(out.join("")).toContain("`agro sandbox install docker`");
+    expect(out.join("")).toContain("`agro sandbox create`");
   });
 });
 

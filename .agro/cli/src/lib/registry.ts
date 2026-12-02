@@ -237,7 +237,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
     if (!isDirectory(root)) {
       throw new Error(
         `no sandbox named \`${opts.name}\` in ${registryRoot()} — ` +
-          `create one with \`${activeBin()} sandbox install docker --name ${opts.name}\``,
+          `create one with \`${activeBin()} sandbox create --name ${opts.name}\``,
       );
     }
     return root;
@@ -258,7 +258,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
 
   if (names.length === 0) {
     throw new Error(
-      `no sandbox is registered in ${registryRoot()} — create one with \`${activeBin()} sandbox install docker\``,
+      `no sandbox is registered in ${registryRoot()} — create one with \`${activeBin()} sandbox create\``,
     );
   }
   throw new Error(
