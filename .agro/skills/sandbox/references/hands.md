@@ -35,8 +35,8 @@ One brain uses one provider. `hands.provider` in the host config `${AGRO_HOME:-~
 | Credential | brain token | brain SSH key on the exe.dev account | Docker socket of the brain |
 | Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM | `create` only |
 | Brain remote | `hand-<index>` | `hand-<vm>` | `hand-<name>` |
-| SSH destination | `sandbox@<recorded-ssh-host>` | `<vm>.exe.xyz`, login shell | `sandbox@agro-hand-<name>` from inside the brain, login shell |
-| Authority fence | console token scope | tag guard and brain guard in the CLI | label guards `agro.hand=1` and `agro.brain=<brain id>`, and brain guard in the CLI |
+| SSH destination | `sandbox@<recorded-ssh-host>` | `<vm>.exe.xyz`, login shell | `sandbox@agro-hand-<name>` or `sandbox@127.0.0.1` on the recorded port, login shell |
+| Authority fence | console token scope | tag guard and brain guard in the CLI | label guard `agro.hand=1` and brain guard in the CLI |
 
 `<harness-root>` is the brain harness root. `agro hands --help` states how the CLI resolves it.
 Do not guess the provider from the host. Read `hands.provider` in the host config.
@@ -78,13 +78,10 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
   Send no token, `.env` file, or private key to a hand.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, `agro hands` exits 2.
   A docker hand gets only the brain SSH public key.
-  The brain id is the `nodeId` of the brain. Inside the brain, `AGRO_NODE_ID` holds the brain id.
-  Compose attaches each brain to its own network `agro-net-<brain id>`. A docker hand joins only that network and carries the label `agro.brain=<brain id>`.
-  The brain and its hands share `agro-net-<brain id>`. A hand can reach ports that the brain container or another hand of the same brain listens on.
-  Every docker verb shows and changes only the hands of the current brain. A hand of another brain counts as absent: the verb prints `no docker hand named <hand>` and exits 1.
-  The brain container needs a user-defined Docker network without `internal: true`. In `access.egress` `allowlist` mode, the brain is only on an internal network, so the docker provider refuses `create` and `fork`.
-  Run docker hand verbs inside the brain. On the host, `exec`, `fetch`, and `create --project` or `create --clone` exit 1 and tell the operator to run the verb inside the brain.
-  On the host, `--brain <name>` selects the brain. Without `--brain`, the host must run exactly one brain.
+  The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
+  The docker provider runs each docker hand on the network `agro-hands`. The provider connects the brain container to `agro-hands` before a verb uses a hand.
+  Every hand and the brain container share `agro-hands`, so a hand can reach ports that the brain container or another hand listens on.
+  The brain container needs its default host name. The docker provider refuses a brain container with a custom `--hostname`.
 - A fork copies the hand disk, including credentials.
   Fork only when every credential on the source hand can go to the new hand.
 - Use `/worktrees` for checkout isolation.
@@ -108,9 +105,6 @@ Write a console hand index without `#`; an unquoted `#7` starts a shell comment.
    `--spec` applies only to console hands and docker hands. The `exedev` provider refuses `--spec`.
    On a docker hand, `--spec nN` gives N CPUs and 2N GiB memory. The default is `n2`.
    The docker provider refuses a create or fork above 75% of the host memory.
-   `--profile sandbox|agro` applies to console hands and docker hands. The default is `sandbox`, a bare hand without agro.
-   `--profile agro` adds agro to the hand. A docker hand gets the agro version of the CLI that creates the hand. The CLI refuses `--profile agro --disposable`.
-   A docker hand gets `~/projects/AGENTS.md` when the file is missing.
    If the console free tier does not offer the requested spec, the CLI creates `n4`.
    The CLI then prints `spec <spec> is not in the free tier; creating n4`.
    If `n4` is too small for the task, report the fallback to the operator.
@@ -132,8 +126,7 @@ Write a console hand index without `#`; an unquoted `#7` starts a shell comment.
    `agro hands exec` is SSH transport, not a container or runtime boundary.
    The command follows `--`. The exec exit status is the command exit status.
    With `--project`, the command runs in `projects/<owner>/<repo>` on the hand.
-   On exe.dev and docker hands, the command runs in a login shell.
-   On a docker hand with the profile `agro`, `agro` resolves on `PATH`. A docker hand with the profile `sandbox` has no `agro`.
+   On exe.dev and docker hands, the command runs in a login shell, so `agro` resolves on `PATH`.
    After remote `agro run --help` and runtime checks confirm support, use this form for one-shot application work:
 
    ```bash
@@ -176,7 +169,9 @@ For an existing hand, such as an enrolled exe.dev VM or an existing console or d
 3. Push the current branch. `agro hands fetch` pins the host key alias, but no `agro hands` verb pushes to an existing hand.
    Pin the alias in `GIT_SSH_COMMAND` yourself.
    The alias is the VM name for an exe.dev hand and the hand uuid for a console hand.
-   For a docker hand, the alias is the full container id. Push to a docker hand only from inside the brain:
+   For a docker hand, the alias is the full container id.
+   The port of a docker hand changes after `pause` and `resume`. Read the port again before each push.
+   For a docker hand with an SSH port, add `-o Port=<ssh-port>` from `agro hands list --json`:
 
    ```bash
    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<vm>" git -C <harness-root>/projects/<owner>/<repo> push hand-<vm> HEAD
@@ -236,10 +231,8 @@ Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator
 Do not inspect the token or switch credentials to bypass the refusal.
 The `exedev` provider refuses a write to a VM without the tag `agro-hand` and to the brain itself.
 The `docker` provider refuses a write to a container without the label `agro.hand=1` and to the brain container.
-The `docker` provider changes no network of the brain container. If the brain is not on `agro-net-<brain id>`, the provider refuses and tells the operator to recreate the brain with `agro sandbox install docker --name <name>` on the host.
-A docker hand from an AGRO release before `agro.brain` has no `agro.brain` label, so no brain lists it and no `agro hands` verb changes it.
-Ask the operator to remove the container `agro-hand-<name>` and its volume `agro-hand-<name>` on the host. Then create the hand again.
-`agro destroy` refuses while the brain has hands and lists them. `agro destroy --with-hands` removes the hands, their volumes, and their fork images, then removes the brain and `agro-net-<brain id>`.
+The operator allows two brain container changes: `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`.
+The provider runs only `docker network connect agro-hands <brain>`. `agro-hands` stays after the last hand is gone.
 If a guard refuses, stop and report the refusal. Do not tag a VM or rename a target to pass the guard.
 If `ssh exe.dev whoami` fails, `agro hands` exits 2.
 Ask the operator to register the brain SSH key with the exe.dev account.
