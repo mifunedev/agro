@@ -146,6 +146,19 @@ describe("listEntries", () => {
     expect(listEntries()).toEqual(["alpha", "beta"]);
   });
 
+  it("lists and resolves an existing entry whose name only the old rule allows", () => {
+    const registryPath = registry();
+    const root = addEntry("my-box-");
+    expect(root).toBe(join(registryPath, "my-box-"));
+    expect(listEntries()).toEqual(["my-box-"]);
+    expect(resolveSandboxRoot({ name: "my-box-" })).toBe(root);
+  });
+
+  it.each(["../etc", "Box", "-box", "a b", ""])("refuses the unsafe entry path %j", (name) => {
+    registry();
+    expect(() => entryRoot(name)).toThrow(/invalid sandbox name/);
+  });
+
   it("is empty when the registry does not exist yet", () => {
     registry();
     expect(listEntries()).toEqual([]);

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileS
 import { basename, dirname, isAbsolute, join, resolve } from "node:path";
 import { HARNESS_ALIASES } from "./harnesses/catalog.js";
 import { resolveUserStateHome } from "./layout.js";
-import { SERVICE_NAME } from "./agro-config.js";
+import { ENTRY_NAME } from "./registry.js";
 
 const HOST_CONFIG_MODE = 0o644;
 
@@ -62,7 +62,7 @@ export function hostConfigPath(env: NodeJS.ProcessEnv, home: string): string {
 }
 
 export function assertWorkspaceName(name: string): void {
-  if (!SERVICE_NAME.test(name)) {
+  if (!ENTRY_NAME.test(name)) {
     throw new Error(
       `invalid workspace name "${name}" — use lowercase letters, digits and dashes, starting with a letter or digit`,
     );

@@ -17,6 +17,7 @@ import { nonEmpty } from "../lib/execution/index.js";
 import * as prompt from "../lib/prompt.js";
 import {
   assertSandboxName,
+  ENTRY_NAME,
   entryRoot,
   materialize,
   nextDefaultName,
@@ -82,6 +83,11 @@ function readSeedConfig(repo: string | undefined): AgroConfig | undefined {
   return existsSync(file) ? readAgroConfig(file) : undefined;
 }
 
+function assertInstallName(name: string): void {
+  if (ENTRY_NAME.test(name) && existsSync(agroConfigPath(entryRoot(name)))) return;
+  assertSandboxName(name);
+}
+
 function readEntryConfig(name: string, command: string): AgroConfig | undefined {
   const root = entryRoot(name);
   return existsSync(agroConfigPath(root)) ? readSandboxEntry(root, command) : undefined;
@@ -141,7 +147,7 @@ async function runWizard(config: AgroConfig, io: SandboxIO): Promise<void> {
   const { askDefaulted, askYesNo } = prompt;
 
   config.name = await askDefaulted(ask, "Sandbox name", config.name ?? "");
-  assertSandboxName(config.name);
+  assertInstallName(config.name);
   config.timezone = await askDefaulted(ask, "Timezone", config.timezone ?? "UTC");
   config.git = {
     userName: await askDefaulted(ask, "Git user name", config.git?.userName ?? ""),
@@ -196,7 +202,7 @@ export async function runSandboxInstall(
   const repoSeed = readSeedConfig(checkout);
   const name = opts.name ?? repoSeed?.name ?? nextDefaultName(run);
   try {
-    assertSandboxName(name);
+    assertInstallName(name);
   } catch (error) {
     io.stderr(`${opts.bin} sandbox install: ${messageOf(error)}\n`);
     return 1;

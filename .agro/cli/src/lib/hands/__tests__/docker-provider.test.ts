@@ -484,11 +484,38 @@ describe("docker provider guards", () => {
     expect(networkCalls(calls)).toEqual([]);
   });
 
-  it.each(VERBS)("%s refuses the brain hostname before any container inspect", async (verb) => {
-    const { provider, calls } = setup(brainNets("agro-sbx-local_default"), { inContainer: () => true });
-    const result = await act(provider, verb, BRAIN_HOST);
-    expect(result).toEqual({ ok: false, error: `refusing to ${verb} ${BRAIN_HOST}: it is this brain` });
+  it.each(VERBS)("%s refuses a ref whose container name is the brain container before any inspect", async (verb) => {
+    const { provider, calls } = setup(brainNets("agro-sbx-local_default"), {
+      hostname: () => "agro-hand-alpha",
+      inContainer: () => true,
+    });
+    const result = await act(provider, verb, "alpha");
+    expect(result).toEqual({ ok: false, error: `refusing to ${verb} alpha: it is this brain` });
     expect(calls.some((c) => c.args[3] === INSPECT_FORMAT)).toBe(false);
+  });
+
+  it("creates and removes a hand named after the brain container", async () => {
+    const name = BRAIN_HOST;
+    const { provider } = setup(
+      createScript(name, {
+        ...brainNets("agro-sbx-local_default", "agro-hands"),
+        [key(...runArgv(name, 2, ["--network", "agro-hands"]))]: ok(`${ID}\n`),
+        [inspect(`agro-hand-${name}`)]: inspectLine({ name: `agro-hand-${name}` }),
+        [key("rm", "-f", ID)]: ok(),
+        [volumeLabels(name)]: ok(`1\t${name}\n`),
+        [key("volume", "rm", `agro-hand-${name}`)]: ok(),
+      }),
+      { inContainer: () => true },
+    );
+    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    expect(await provider.destroy(name)).toEqual({ ok: true, value: undefined });
+  });
+
+  it.each(["create", "destroy"] as const)("%s refuses the brain container by its hand name", async (verb) => {
+    const { provider, calls } = setup(createScript("alpha"), { hostname: () => "agro-hand-alpha", inContainer: () => true });
+    const result = verb === "create" ? await provider.create({ name: "alpha" }, silent) : await provider.destroy("alpha");
+    expect(result).toEqual({ ok: false, error: `refusing to ${verb} alpha: it is this brain` });
+    expect(mutations(calls)).toEqual([]);
   });
 });
 

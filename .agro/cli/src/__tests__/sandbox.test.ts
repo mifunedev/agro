@@ -320,7 +320,7 @@ describe("agro sandbox upgrade", () => {
 });
 
 describe("agro sandbox install — name rule", () => {
-  it.each(["Bad_Name", "-box", "box-", "a".repeat(64)])("refuses %s and writes no entry", async (name) => {
+  it.each(["Bad_Name", "-box", "box-", "my-box-", "a".repeat(64)])("refuses %s for a new entry and writes no entry", async (name) => {
     const registryPath = registry();
     const { calls, run } = makeRunner();
     const { err, io } = makeIo();

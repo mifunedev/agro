@@ -23,6 +23,8 @@ import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
 import { DEFAULT_SANDBOX_NAME, resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
+export const ENTRY_NAME = /^[a-z0-9][a-z0-9-]*$/;
+
 export const DEFAULT_NAME_PREFIX = "agro-sbx-";
 
 export function agroHome(): string {
@@ -60,7 +62,9 @@ export function ensureNodeIdentity(root: string, config: AgroConfig): AgroConfig
 }
 
 export function entryRoot(name: string): string {
-  assertSandboxName(name);
+  if (!ENTRY_NAME.test(name)) {
+    throw new Error(`invalid sandbox name "${name}" — use lowercase letters, digits and dashes, starting with a letter or digit`);
+  }
   return join(registryRoot(), name);
 }
 
@@ -70,7 +74,7 @@ export function listEntries(): string[] {
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => SERVICE_NAME.test(name))
+    .filter((name) => ENTRY_NAME.test(name))
     .filter((name) => existsSync(agroConfigPath(join(root, name))))
     .sort();
 }

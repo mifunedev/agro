@@ -400,7 +400,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function findContainer(verb: string, ref: string): HandOutcome<Found> {
-    if (isBrainName(ref)) return brainRefusal(verb, ref);
+    if (isBrainName(containerName(ref))) return brainRefusal(verb, ref);
     const byName = containerName(ref);
     for (const target of FULL_ID.test(ref) ? [byName, ref] : [byName]) {
       const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
@@ -476,7 +476,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
     const name = request.name ?? deps.randomHex();
     if (!validHandName(name)) return fail(HAND_NAME_RULE);
-    if (isBrainName(name) || isBrainName(containerName(name))) return brainRefusal(verb, name);
+    if (isBrainName(containerName(name))) return brainRefusal(verb, name);
     const owner = deps.randomHex();
     const spec = request.spec ?? fallbackSpec;
     const parsed = SPEC.exec(spec);

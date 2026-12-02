@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { NAMES, REGISTRY_SUBDIR } from "./layout.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "./execution/runner.js";
 import { workspacesRoot } from "./host-config.js";
-import { SERVICE_NAME } from "./agro-config.js";
+import { ENTRY_NAME } from "./registry.js";
 import { isDirectory } from "./project.js";
 
 export const AGRO_REPO_URL = "https://github.com/mifunedev/agro.git";
@@ -113,7 +113,7 @@ export function listHostWorkspaces(env: NodeJS.ProcessEnv, home: string): string
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => SERVICE_NAME.test(name))
+    .filter((name) => ENTRY_NAME.test(name))
     .filter((name) => existsSync(join(root, name, ".git")))
     .sort();
 }
