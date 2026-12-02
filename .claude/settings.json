@@ -148,6 +148,7 @@
     ]
   },
   "idleCompaction": false,
+  "autoCompactWindow": 400000,
   "effortLevel": "medium",
   "outputStyle": "Concise",
   "autoMemoryEnabled": false,

@@ -19,6 +19,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - `agro tool install tailscale` and each container boot start `tailscaled` through `.agro/scripts/tailscaled.sh`, and `agro tool setup t3-mobile enable` uses the same script. `tailscale up` stays a manual step ([#1692](https://github.com/mifunedev/agro/issues/1692)).
 - Name supervisor advisor tabs `advisor-*`, remove the `agent-*` tab rule, and keep `dev-*` for development environment tabs ([#1696](https://github.com/mifunedev/agro/pull/1696)).
 - Start supervisor sessions and advisor spawns from the harness folder (`/home/sandbox/harness` in the sandbox), and require every supervisor and advisor session to call the human "operator" ([#1697](https://github.com/mifunedev/agro/pull/1697)).
+- Set `autoCompactWindow` to `400000` in `.claude/settings.json`, so Claude Code sessions compact at 400k tokens and start without the auto-compact startup prompt ([#1702](https://github.com/mifunedev/agro/issues/1702)).
 
 ### Fixed
 
