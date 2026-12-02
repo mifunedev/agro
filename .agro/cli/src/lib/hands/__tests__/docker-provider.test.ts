@@ -157,6 +157,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     "-d",
     "--name",
     `agro-hand-${name}`,
+    "--hostname",
+    `agro-hand-${name}`,
     "--label",
     "agro.hand=1",
     "--label",
@@ -491,6 +493,8 @@ describe("docker provider create", () => {
     );
     const result = await provider.create({ name }, silent);
     expect(dockerRuns(calls)).toEqual([runArgv(name, 2, ["-p", "127.0.0.1::22"])]);
+    const argv = dockerRuns(calls)[0];
+    expect(argv[argv.indexOf("--hostname") + 1]).toBe("agro-hand-alpha");
     expect(result).toEqual({
       ok: true,
       value: {

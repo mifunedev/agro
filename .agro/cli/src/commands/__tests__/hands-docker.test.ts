@@ -238,6 +238,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["create", "--name", "dev", "--spec", "n4"], h.io, h.deps)).toBe(0);
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
     expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev", "--memory", "8g", "--cpus", "4"]));
+    expect(run.slice(2, 6)).toEqual(["--name", "agro-hand-dev", "--hostname", "agro-hand-dev"]);
     expect(run).toContain(`AGRO_HAND_PUBKEY=${KEY}`);
     expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", expect.stringContaining(`@mifune/agro@${VERSION}`)]);
     expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");

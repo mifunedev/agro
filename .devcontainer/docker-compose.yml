@@ -5,6 +5,7 @@ services:
     image: ${AGRO_SANDBOX_IMAGE:-sandbox-${SANDBOX_NAME:-agro}}
     pull_policy: ${AGRO_PULL_POLICY:-missing}
     container_name: ${SANDBOX_NAME:-agro}
+    hostname: ${SANDBOX_NAME:-agro}
     build:
       context: ${AGRO_REPO_DIR:-..}
       dockerfile: .devcontainer/Dockerfile

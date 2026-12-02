@@ -5,6 +5,7 @@ services:
     image: ${AGRO_SANDBOX_IMAGE:-ghcr.io/mifunedev/agro:latest}
     pull_policy: ${AGRO_PULL_POLICY:-always}
     container_name: ${SANDBOX_NAME:-agro}
+    hostname: ${SANDBOX_NAME:-agro}
     volumes:
       - ${AGRO_HOME_MOUNT:-workspace}:/home/sandbox
     extra_hosts:

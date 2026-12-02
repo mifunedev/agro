@@ -60,7 +60,7 @@ const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
 const HAND_NAME_RULE = `--name must make ${HAND_PREFIX}<name> 1-63 lowercase letters, digits and dashes, and the name must start and end with a letter or digit`;
-const SPEC_RULE ="--spec must be nN with N from 1 to the host CPU count";
+const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 
 export interface DockerDeps {
   run: LifecycleRunner;
@@ -591,6 +591,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       "run",
       "-d",
       "--name",
+      container,
+      "--hostname",
       container,
       "--label",
       HAND_LABEL,

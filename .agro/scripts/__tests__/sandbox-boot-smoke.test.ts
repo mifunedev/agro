@@ -25,6 +25,7 @@ function fixture(
     pid1?: string;
     readyFileMissing?: boolean;
     clockExpiresAfterOnePoll?: boolean;
+    hostname?: string;
   } = {},
 ) {
   const runtimeUid = opts.runtimeUid ?? HOST_UID;
@@ -70,12 +71,16 @@ case "$1" in
       echo 'health not ready' >&2
       exit 1
     fi
-    if [ "${opts.runtimeExecFails ? "1" : "0"}" = "1" ] && [ "$count" -eq 3 ]; then
+    if [ "${opts.runtimeExecFails ? "1" : "0"}" = "1" ] && [ "$count" -eq 4 ]; then
       echo 'required utility unavailable' >&2
       exit 1
     fi
     all="$*"
     case "$all" in
+      "exec cid-123 hostname")
+        printf '%s\n' ${JSON.stringify(opts.hostname ?? "agro-test")}
+        exit 0
+        ;;
       *"ps -p 1 -o comm="*)
         printf '%s\n' ${JSON.stringify(opts.pid1 ?? "docker-init")}
         exit 0
@@ -135,6 +140,10 @@ JSON
     exit 0
     ;;
   inspect)
+    if [ "$2" = "-f" ] && [ "$3" = "{{.Name}}" ]; then
+      printf '/agro-test\n'
+      exit 0
+    fi
     printf 'starting\n'
     exit 0
     ;;
@@ -211,6 +220,32 @@ describe("sandbox boot smoke Compose init", { timeout: SMOKE_TEST_TIMEOUT_MS }, 
       "Compose init (docker-init) is PID 1 and the bootstrap readiness file exists",
     );
     expect(result.stdout).toContain("Compose init PID 1 with bootstrap readiness");
+  });
+});
+
+describe("sandbox boot smoke hostname", { timeout: SMOKE_TEST_TIMEOUT_MS }, () => {
+  it("fails with a message when the hostname differs from the container name", () => {
+    const fx = fixture({ hostname: "3f1c2d4e5a6b" });
+
+    const result = runSmoke(fx);
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(
+      "sandbox boot smoke failed: hostname is '3f1c2d4e5a6b' but the container name is 'agro-test'",
+    );
+    expect(readFileSync(fx.composeLog, "utf8")).toContain("down -v --remove-orphans");
+  });
+
+  it("prints the hostname line when the hostname equals the container name", () => {
+    const fx = fixture();
+
+    const result = runSmoke(fx);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("sandbox boot smoke: hostname agro-test equals the container name");
+    const dockerCalls = readFileSync(fx.dockerLog, "utf8");
+    expect(dockerCalls).toContain("inspect -f {{.Name}} cid-123");
+    expect(dockerCalls).toContain("exec cid-123 hostname");
   });
 });
 
