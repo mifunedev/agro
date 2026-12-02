@@ -993,6 +993,10 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   context. A context that `DOCKER_CONTEXT` selects counts as the current
   context. The pull runs without `DOCKER_CONTEXT`, so the empty
   `DOCKER_CONFIG` works.
+- For a `tcp://` endpoint with `DOCKER_TLS_VERIFY` set, the pull keeps
+  `DOCKER_TLS_VERIFY`. The cert path is `DOCKER_CERT_PATH`, else the original
+  Docker config folder: `DOCKER_CONFIG`, else `~/.docker`. The pull does not
+  change these settings for a `unix://` or `npipe://` endpoint.
 - `create` installs `@mifune/agro@<CLI version>` in the hand and runs
   `agro --version`. If the install or the version check fails, `create` removes
   the container and the volume and exits 1.
@@ -1026,7 +1030,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   does the check again after `docker run`. Each concurrent create does this
   second check. If concurrent creates go above the 75% limit, one hand or
   both hands roll back, and each call that rolls back exits 1.
-- Network: the brain uses container mode when `/.dockerenv` exists. In
+- Network: the brain uses container mode when `/.dockerenv` or
+  `/run/.containerenv` (Podman) exists. In
   container mode, the brain container must keep its default host name: the
   12-character prefix of its container id. Before a network connect, the
   provider checks that the brain container id starts with the host name.
@@ -1042,7 +1047,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   connects the brain container to `agro-hands` when the brain is not on the
   network. The verbs that resolve a hand include `exec`, `fetch`, and
   `create --project`. Thus a recreated brain container reaches its hands again
-  on its next verb.
+  on its next verb. `list` also connects the brain to `agro-hands` after the
+  brain checks, so the SSH host that `list` reports resolves.
 - Exposure: all hands and the brain container share the `agro-hands` bridge.
   A hand can reach a service that the brain or another hand listens on, on
   any interface. Bind a service for the brain only to `127.0.0.1`.
@@ -1063,8 +1069,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   network. The hands are not on the sandbox network, so the hands do not stop
   the removal. The hands continue to run on `agro-hands` after the brain is
   gone. Run `agro hands destroy <hand>` to remove each hand.
-- Without `/.dockerenv`, the brain uses host mode. A VM booted from the AGRO
-  image uses host mode. In host mode, the hand publishes sshd on `127.0.0.1`
+- Without `/.dockerenv` and `/run/.containerenv`, the brain uses host mode. A
+  VM booted from the AGRO image has neither file and uses host mode. In host mode, the hand publishes sshd on `127.0.0.1`
   with an ephemeral port. Each call reads the port with `docker port`.
 - In host mode, the Docker endpoint must be local. The endpoint is
   `DOCKER_HOST`, else the endpoint of the current docker context. The
@@ -1073,7 +1079,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   provider refuses a remote endpoint, for example `ssh://` or a `tcp://`
   address on another host, with
   `docker hands need a local Docker endpoint in host mode; <endpoint> is remote`.
-  `list` also needs a local Docker endpoint in host mode.
+  `list`, `pause`, `resume`, and `destroy` also need a local Docker endpoint
+  in host mode.
 - In host mode, the remote `hand-<name>` stores
   `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
   after `pause` and `resume`. Use `agro hands fetch` or `agro hands exec` for
