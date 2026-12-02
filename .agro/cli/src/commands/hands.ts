@@ -653,10 +653,6 @@ function pointRemote(
   return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
 }
 
-function markRemote(deps: HandsDeps, path: string, remote: string): RunResult {
-  return deps.run("git", ["-C", path, "config", remoteMarkKey(remote), DOCKER_REMOTE_MARK], { stdio: "capture" });
-}
-
 function pushProject(
   io: HandsIO,
   deps: HandsDeps,
@@ -691,7 +687,9 @@ function pushProject(
   }
   if (added.previous !== undefined) io.stderr(`${prefix}: remote ${remote} pointed ${added.previous} -> ${url}\n`);
   if (retarget) {
-    const marked = markRemote(deps, local.path, remote);
+    const marked = deps.run("git", ["-C", local.path, "config", remoteMarkKey(remote), DOCKER_REMOTE_MARK], {
+      stdio: "capture",
+    });
     if (marked.status !== 0) {
       io.stderr(
         `${prefix}: git config ${remoteMarkKey(remote)} failed: ${marked.stderr?.trim() || messageOf(marked.error)}\n`,

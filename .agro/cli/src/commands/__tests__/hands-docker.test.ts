@@ -263,12 +263,6 @@ describe("agro hands with hands.provider docker", () => {
     const push = r.calls.find((c) => c.cmd === "git" && c.args.includes("push"))!;
     expect(push.gitSsh).toBe(`ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${ID2} -o Port=49153`);
     expect(h.stdout()).toContain("remote: hand-dev\n");
-  });
-
-  it("marks the remote it creates as a docker hand remote before the push", async () => {
-    const r = fakeDocker();
-    const h = harness(r.run);
-    expect(await runHands(["create", "--name", "dev", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
     const addAt = r.calls.findIndex((c) => c.cmd === "git" && c.args.includes("add"));
     const markAt = r.calls.findIndex((c) => c.cmd === "git" && c.args[2] === "config");
     const pushAt = r.calls.findIndex((c) => c.cmd === "git" && c.args.includes("push"));
@@ -300,38 +294,21 @@ describe("agro hands with hands.provider docker", () => {
     );
   });
 
-  it("refuses to retarget an unmarked remote that names a docker hand container", async () => {
-    const r = fakeDocker({ remotes: { "hand-x": "sandbox@agro-hand-x:projects/acme/widget" } });
+  it.each([
+    ["x", "sandbox@agro-hand-x:projects/acme/widget"],
+    ["dev", "sandbox@127.0.0.1:projects/other/repo"],
+    ["foo", "foo.exe.xyz:projects/acme/widget"],
+  ])("refuses to retarget the unmarked remote hand-%s at %s", async (name, url) => {
+    const remote = `hand-${name}`;
+    const r = fakeDocker({ remotes: { [remote]: url } });
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "x", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
+    expect(await runHands(["create", "--name", name, "--project", "acme/widget"], h.io, h.deps)).toBe(3);
     const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
     expect(remoteCalls.some(([action]) => action === "set-url")).toBe(false);
-    expect(r.remotes["hand-x"]).toBe("sandbox@agro-hand-x:projects/acme/widget");
-    expect(r.marks["hand-x"]).toBeUndefined();
+    expect(r.remotes[remote]).toBe(url);
+    expect(r.marks[remote]).toBeUndefined();
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
-    expect(h.stderr()).toBe("agro hands create: git remote add hand-x failed: error: remote hand-x already exists.\n");
-  });
-
-  it("refuses to retarget a localhost remote that is not a docker hand container", async () => {
-    const r = fakeDocker({ remotes: { "hand-dev": "sandbox@127.0.0.1:projects/other/repo" } });
-    const h = harness(r.run);
-    expect(await runHands(["create", "--name", "dev", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
-    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
-    expect(remoteCalls.some(([action]) => action === "set-url")).toBe(false);
-    expect(r.remotes["hand-dev"]).toBe("sandbox@127.0.0.1:projects/other/repo");
-    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
-    expect(h.stderr()).toBe("agro hands create: git remote add hand-dev failed: error: remote hand-dev already exists.\n");
-  });
-
-  it("refuses to retarget a hand remote that points at an exe.dev VM", async () => {
-    const r = fakeDocker({ remotes: { "hand-foo": "foo.exe.xyz:projects/acme/widget" } });
-    const h = harness(r.run);
-    expect(await runHands(["create", "--name", "foo", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
-    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
-    expect(remoteCalls.some(([action]) => action === "set-url")).toBe(false);
-    expect(r.remotes["hand-foo"]).toBe("foo.exe.xyz:projects/acme/widget");
-    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
-    expect(h.stderr()).toBe("agro hands create: git remote add hand-foo failed: error: remote hand-foo already exists.\n");
+    expect(h.stderr()).toBe(`agro hands create: git remote add ${remote} failed: error: remote ${remote} already exists.\n`);
   });
 
   it("keeps and marks an unmarked docker hand remote with the same URL without set-url or a notice", async () => {
@@ -415,12 +392,13 @@ describe("agro hands with hands.provider docker", () => {
     ]);
   });
 
-  it("execs over SSH by container name without a port inside a container", async () => {
+  it.each(["/.dockerenv", "/run/.containerenv"])("execs over SSH by container name without a port in a brain with %s", async (marker) => {
     const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
-    const h = harness(r.run, {}, ["/.dockerenv"]);
+    const h = harness(r.run, {}, [marker]);
     expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
     expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]]);
+    expect(dockerCalls(r.calls)).toContainEqual(["container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST]);
     expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
   });
 
@@ -433,16 +411,6 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls[connectAt].args).toEqual(["network", "connect", "agro-hands", BRAIN_HOST]);
     expect(connectAt).toBeLessThan(sshAt);
     expect(r.calls[sshAt].args).toEqual([...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]);
-  });
-
-  it("uses container mode in a Podman brain with only /run/.containerenv", async () => {
-    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
-    const h = harness(r.run, {}, ["/run/.containerenv"]);
-    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
-    const ssh = r.calls.filter((c) => c.cmd === "ssh");
-    expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]]);
-    expect(dockerCalls(r.calls)).toContainEqual(["container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST]);
-    expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
   });
 
   it("points the TLS pull at the docker folder under the brain home", async () => {
@@ -482,15 +450,6 @@ describe("agro hands with hands.provider docker", () => {
       ["stop", ID],
       ["start", ID],
     ]);
-  });
-
-  it("resumes a paused hand with docker unpause", async () => {
-    const r = fakeDocker({ hands: [{ ...ALPHA, state: "paused" }] });
-    const h = harness(r.run);
-    expect(await runHands(["resume", "alpha"], h.io, h.deps)).toBe(0);
-    expect(h.stdout()).toBe("resumed alpha\n");
-    const writes = dockerCalls(r.calls).filter((args) => ["start", "unpause"].includes(args[0]));
-    expect(writes).toEqual([["unpause", ID]]);
   });
 
   it("forks with --name and --spec and prints the fork", async () => {
