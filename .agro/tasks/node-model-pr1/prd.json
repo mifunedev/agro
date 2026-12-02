@@ -164,8 +164,8 @@
         "`pnpm test` passes, including the docs tests."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "BLOCKED (round 1): worker edits to docs/lifecycle-commands.md, docs/installation.md, docs/quickstart.md are uncommitted in the worktree. Criteria 1-7 met on those edits (6 and 7 executed; 1-5 reasoned); criterion 8 fails: pnpm test 4120 passed, 1 failed (sandbox-routing observed replay, stale source: instructionSha256). See top-level blocked. Supervisor direction: revert docs/lifecycle-commands.md, defer its PR1 changes to advisor-pr3 via the PR body; criteria 1-3 amended.",
+      "passes": true,
+      "notes": "Round 1 blocked on the routing replay hash; supervisor direction reverted docs/lifecycle-commands.md and amended criteria 1-3. AC1 executed: worker restored the page; the advisor confirmed the only lifecycle-commands.md change is in the saved deferred diff. AC2 pending until the PR exists: the deferred diff is saved for the PR-body section \"Deferred to PR3: lifecycle-commands.md\"; the advisor checks the PR body after gh pr create. AC3 executed: git diff origin/development -- docs/lifecycle-commands.md prints nothing. AC4 executed: installation.md:357 and quickstart.md:45 state agro-home-<id>; installation.md:361 gives the migration note; quickstart.md does not name <name>_workspace. AC5 executed: name rule at installation.md:120 and quickstart.md:42. AC6 executed: the git grep prints only installation.md:361 (legacy record); runtimes/ and README.md state no changed fact and are unchanged. AC7 executed: ste-check exit 0 on both pages (0 findings, the same as origin/development). AC8 executed: pnpm test exit 0 (4121 passed); pnpm typecheck exit 0.",
       "dependsOn": [
         "US-004"
       ],
@@ -176,7 +176,8 @@
         "docs/runtimes/microsandbox.md",
         "README.md"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "8a40ac9c"
     }
   ]
 }
