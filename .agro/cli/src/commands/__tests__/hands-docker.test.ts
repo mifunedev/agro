@@ -30,6 +30,7 @@ interface RunCall {
   cmd: string;
   args: string[];
   gitSsh?: string;
+  certPath?: string;
 }
 
 interface HandFixture {
@@ -48,6 +49,7 @@ interface FakeOptions {
   remotes?: Record<string, string>;
   brainNetworks?: string;
   marks?: Record<string, string>;
+  imageMissing?: boolean;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -75,6 +77,7 @@ function fakeDocker(options: FakeOptions = {}) {
     const [first, second] = args;
     if (first === "version") return options.preflight ?? ok("27.3.1\n");
     if (first === "info") return ok(`${25 * GIB} 32\n`);
+    if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
@@ -132,7 +135,7 @@ function fakeDocker(options: FakeOptions = {}) {
     return ok("");
   };
   const run: LifecycleRunner = (cmd, args, opts) => {
-    calls.push({ cmd, args, gitSsh: opts.env?.GIT_SSH_COMMAND });
+    calls.push({ cmd, args, gitSsh: opts.env?.GIT_SSH_COMMAND, certPath: opts.env?.DOCKER_CERT_PATH });
     if (cmd === "git" && args[2] === "config") return config(args.slice(3));
     if (cmd === "docker") return docker(args);
     if (cmd === "git" && args.includes("symbolic-ref")) return ok("main\n");
@@ -426,6 +429,24 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls[connectAt].args).toEqual(["network", "connect", "agro-hands", BRAIN_HOST]);
     expect(connectAt).toBeLessThan(sshAt);
     expect(r.calls[sshAt].args).toEqual([...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]);
+  });
+
+  it("uses container mode in a Podman brain with only /run/.containerenv", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
+    const h = harness(r.run, {}, ["/run/.containerenv"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    const ssh = r.calls.filter((c) => c.cmd === "ssh");
+    expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]]);
+    expect(dockerCalls(r.calls)).toContainEqual(["container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
+  });
+
+  it("points the TLS pull at the docker folder under the brain home", async () => {
+    const r = fakeDocker({ imageMissing: true });
+    const h = harness(r.run, { env: { DOCKER_HOST: "tcp://docker.internal:2376", DOCKER_TLS_VERIFY: "1" } }, ["/.dockerenv"]);
+    expect(await runHands(["create", "--name", "dev"], h.io, h.deps)).toBe(0);
+    const pull = r.calls.find((c) => c.cmd === "docker" && c.args[0] === "pull")!;
+    expect(pull.certPath).toBe(join(h.home, ".docker"));
   });
 
   it("uses host mode on a VM with only the sandbox marker and no /.dockerenv", async () => {

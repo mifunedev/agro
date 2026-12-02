@@ -1128,13 +1128,16 @@ function consoleOnlyFlag(
     .find((token) => refused.includes(token));
 }
 
+const CONTAINERENV_FILE = "/run/.containerenv";
+
 function dockerDeps(deps: HandsDeps): DockerDeps {
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
   return {
     run: deps.run,
     env: deps.env,
     hostname: deps.hostname,
-    inContainer: () => deps.exists(DOCKERENV_FILE),
+    home: deps.userHome,
+    inContainer: () => deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE),
     version: deps.version,
     publicKey: () => (deps.exists(keyPath) ? deps.readFile(keyPath) : undefined),
     makeTempDir: deps.makeTempDir,
