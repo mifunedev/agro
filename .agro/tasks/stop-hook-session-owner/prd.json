@@ -55,7 +55,9 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         ".agro/skills/delegate/SKILL.md",
         ".agro/skills/supervisor/SKILL.md",
@@ -64,5 +66,6 @@
         "CHANGELOG.md"
       ]
     }
-  ]
+  ],
+  "pr": 1701
 }
