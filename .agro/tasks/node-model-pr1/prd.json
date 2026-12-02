@@ -154,30 +154,29 @@
       "title": "Agro docs pages match the node identity surface",
       "description": "As the operator, I want the agro `docs/` pages to describe node identity so that mifune.dev/docs/agro, which syncs from `docs/`, matches PR 1.",
       "acceptanceCriteria": [
-        "`docs/lifecycle-commands.md` states the node name rule for `agro sandbox install docker --name` and `agro hands create --name`: an RFC 1123 label of 1 to 63 lowercase letters, digits, or hyphens, with no hyphen at the start or the end, applied to the full container name `agro-hand-<name>` for a hand.",
-        "`docs/lifecycle-commands.md` states that the hostname of a brain and of a docker hand equals its container name.",
-        "`docs/lifecycle-commands.md` states that the brain finds its own container by the label `agro.node.id`, lists the node labels, and no longer states the container-ID host name rule.",
-        "`docs/lifecycle-commands.md`, `docs/installation.md`, and `docs/quickstart.md` state that a new sandbox gets the home volume `agro-home-<id>`. Each page that names `<name>_workspace` gives the migration note: an existing sandbox records `<name>_workspace` before its first recreate and keeps its home.",
+        "`docs/lifecycle-commands.md` is unchanged from `origin/development`, because `sandbox-routing.test.ts` hashes the page into a recorded replay. advisor-pr3 makes every `docs/lifecycle-commands.md` change for PRs 1 to 3 and records the replay again one time.",
+        "The PR body has the section `Deferred to PR3: lifecycle-commands.md`. The section gives the exact page changes that PR 1 needs: the hand name rule, hostname equal to the node name, the `agro.node.id` label, the `agro-home-<id>` volume, and the recreate step for an old brain.",
+        "`git diff origin/development -- docs/lifecycle-commands.md` prints nothing.",
+        "`docs/installation.md` and `docs/quickstart.md` state that a new sandbox gets the home volume `agro-home-<id>`. Each page that names `<name>_workspace` gives the migration note: an existing sandbox records `<name>_workspace` before its first recreate and keeps its home.",
         "`docs/installation.md` and `docs/quickstart.md` state the name rule at the step that asks for the sandbox name.",
-        "`git grep -n -e \"_workspace\" -e \"default host name\" -e \"12-character prefix\" -- docs/lifecycle-commands.md docs/installation.md docs/quickstart.md docs/runtimes README.md` prints only lines that describe the legacy record. `docs/runtimes/` and `README.md` are checked, and each is changed only where it states a fact that PR 1 changes.",
+        "`git grep -n -e \"_workspace\" -e \"default host name\" -e \"12-character prefix\" -- docs/installation.md docs/quickstart.md docs/runtimes README.md` prints only lines that describe the legacy record. `docs/runtimes/` and `README.md` are checked, and each is changed only where it states a fact that PR 1 changes.",
         "`bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed page compared with `origin/development`.",
         "`pnpm test` passes, including the docs tests."
       ],
       "priority": 5,
       "passes": false,
-      "notes": "BLOCKED (round 1): worker edits to docs/lifecycle-commands.md, docs/installation.md, docs/quickstart.md are uncommitted in the worktree. Criteria 1-7 met on those edits (6 and 7 executed; 1-5 reasoned); criterion 8 fails: pnpm test 4120 passed, 1 failed (sandbox-routing observed replay, stale source: instructionSha256). See top-level blocked.",
+      "notes": "BLOCKED (round 1): worker edits to docs/lifecycle-commands.md, docs/installation.md, docs/quickstart.md are uncommitted in the worktree. Criteria 1-7 met on those edits (6 and 7 executed; 1-5 reasoned); criterion 8 fails: pnpm test 4120 passed, 1 failed (sandbox-routing observed replay, stale source: instructionSha256). See top-level blocked. Supervisor direction: revert docs/lifecycle-commands.md, defer its PR1 changes to advisor-pr3 via the PR body; criteria 1-3 amended.",
       "dependsOn": [
         "US-004"
       ],
       "files": [
-        "docs/lifecycle-commands.md",
         "docs/installation.md",
         "docs/quickstart.md",
         "docs/runtimes/overview.md",
         "docs/runtimes/microsandbox.md",
         "README.md"
-      ]
+      ],
+      "rounds": 1
     }
-  ],
-  "blocked": "US-005 criterion 8: editing docs/lifecycle-commands.md makes .agro/scripts/__tests__/sandbox-routing.test.ts fail with \"stale source: instructionSha256\"; the recorded routing replay (fixtures/sandbox-routing/decisions.json) hashes that page. Decision needed: (A, recommended) re-record the replay with .agro/tasks/docker-hand-provider/evidence/replay/replay.mts = 17 headless claude -p runs on claude-opus-5-5 (live spend), then commit the new decisions.json; or (B) keep docs/lifecycle-commands.md unchanged, commit only installation.md and quickstart.md, and drop US-005 criteria 1-3 (the page then keeps the false 1-40 hand rule and the container-ID hostname rule). Precedent: cli-credit-required Lessons 4 chose a revert."
+  ]
 }

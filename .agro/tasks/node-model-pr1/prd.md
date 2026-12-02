@@ -65,12 +65,12 @@ Source: ADR [#1710](https://github.com/mifunedev/agro/issues/1710), accepted by 
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` states the node name rule for `agro sandbox install docker --name` and `agro hands create --name`: an RFC 1123 label of 1 to 63 lowercase letters, digits, or hyphens, with no hyphen at the start or the end, applied to the full container name `agro-hand-<name>` for a hand.
-- [ ] `docs/lifecycle-commands.md` states that the hostname of a brain and of a docker hand equals its container name.
-- [ ] `docs/lifecycle-commands.md` states that the brain finds its own container by the label `agro.node.id`, lists the node labels, and no longer states the container-ID host name rule.
-- [ ] `docs/lifecycle-commands.md`, `docs/installation.md`, and `docs/quickstart.md` state that a new sandbox gets the home volume `agro-home-<id>`. Each page that names `<name>_workspace` gives the migration note: an existing sandbox records `<name>_workspace` before its first recreate and keeps its home.
+- [ ] `docs/lifecycle-commands.md` is unchanged from `origin/development`, because `sandbox-routing.test.ts` hashes the page into a recorded replay. advisor-pr3 makes every `docs/lifecycle-commands.md` change for PRs 1 to 3 and records the replay again one time.
+- [ ] The PR body has the section `Deferred to PR3: lifecycle-commands.md`. The section gives the exact page changes that PR 1 needs: the hand name rule, hostname equal to the node name, the `agro.node.id` label, the `agro-home-<id>` volume, and the recreate step for an old brain.
+- [ ] `git diff origin/development -- docs/lifecycle-commands.md` prints nothing.
+- [ ] `docs/installation.md` and `docs/quickstart.md` state that a new sandbox gets the home volume `agro-home-<id>`. Each page that names `<name>_workspace` gives the migration note: an existing sandbox records `<name>_workspace` before its first recreate and keeps its home.
 - [ ] `docs/installation.md` and `docs/quickstart.md` state the name rule at the step that asks for the sandbox name.
-- [ ] `git grep -n -e "_workspace" -e "default host name" -e "12-character prefix" -- docs/lifecycle-commands.md docs/installation.md docs/quickstart.md docs/runtimes README.md` prints only lines that describe the legacy record. `docs/runtimes/` and `README.md` are checked, and each is changed only where it states a fact that PR 1 changes.
+- [ ] `git grep -n -e "_workspace" -e "default host name" -e "12-character prefix" -- docs/installation.md docs/quickstart.md docs/runtimes README.md` prints only lines that describe the legacy record. `docs/runtimes/` and `README.md` are checked, and each is changed only where it states a fact that PR 1 changes.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed page compared with `origin/development`.
 - [ ] `pnpm test` passes, including the docs tests.
 
