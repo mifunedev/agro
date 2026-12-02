@@ -96,7 +96,7 @@ No unit test pins the settings value. A test that repeats a JSON literal adds no
 
 - Codex and Pi compaction settings. Their model window is 500k tokens.
 - Project clones under `projects/` that have their own `.claude/settings.json`.
-- Changes to the thresholds in the supervisor context-budget table.
+- Changes to the actions in the supervisor context-budget table. US-002 adds a status-line column and closes the gap between 80% and 85%.
 
 ## Open Questions
 

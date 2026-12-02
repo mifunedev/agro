@@ -37,7 +37,7 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/claude-code.md` exits 0."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "executed: docs section names autoCompactWindow, 400000, settings-reference link (grep counts >=1); executed: grep finds CLAUDE_CODE_AUTO_COMPACT_WINDOW, --autocompact, settings.local, /autocompact; reasoned: section states /autocompact saves to user settings and project value wins; executed: supervisor SKILL.md:438 states 400k default and points at docs; executed: ste-check docs/harnesses/claude-code.md exit 0. Round 1 (review pass 1): executed: supervisor table adds status-line column (20/28/32/34%) and states the basis; docs scoped to harness checkout + 1M model, offer gate fact, <size> format, env beats --autocompact; ste-check exit 0 on both files.",
       "dependsOn": [],
       "files": [
@@ -45,7 +45,7 @@
         ".agro/skills/supervisor/SKILL.md"
       ],
       "commit": "37b1a933",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-003",
