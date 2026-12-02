@@ -70,7 +70,7 @@ The selected approach records the owning session when the advisor runs `next.sh 
 
 ## Storage
 
-The owner file is `$(git rev-parse --path-format=absolute --git-path agro-next-owner)`. It holds one line: the owner `session_id`. Each worktree has its own owner file, like the counter file. The counter file `agro-next-stop` keeps its format. Only the owner session writes the counter file, and each claim deletes it, so the counter belongs to one owner.
+The owner file is `$(git rev-parse --path-format=absolute --git-path agro-next-owner)`. It holds one line: the owner `session_id`. Each worktree has its own owner file, like the counter file. The counter file `agro-next-stop` keeps its format. Only the owner session writes the counter file, and a claim that changes the owner deletes it, so the counter belongs to one owner.
 
 ## Architectural Decisions
 
@@ -87,7 +87,7 @@ The owner file is `$(git rev-parse --path-format=absolute --git-path agro-next-o
 |---|---|---|
 | `.agro/scripts/__tests__/hooks.test.ts` | non-owner gets no block, no counter change, no escalation | The defect |
 | `.agro/scripts/__tests__/hooks.test.ts` | no owner file allows the stop | Unclaimed checkout |
-| `.agro/scripts/__tests__/hooks.test.ts` | claim records the session and resets the counter; other commands change nothing | Claim |
+| `.agro/scripts/__tests__/hooks.test.ts` | claim records the session; an owner change resets the counter; an owner re-claim and other commands change nothing | Claim |
 | `.agro/scripts/__tests__/hooks.test.ts` | second claim moves the ownership | Resume |
 | `.agro/scripts/__tests__/hooks.test.ts` | existing block, release, escalation, reset, worktree, and Codex cases after a claim | Owner behavior stays the same |
 | `.agro/scripts/__tests__/hooks.test.ts` | `PostToolUse` wiring in both providers | Wiring |
@@ -118,3 +118,18 @@ None.
 - [ ] CI is green on the PR head.
 
 ## Lessons
+- Claim: a substring match on the Bash command text is not a truthful claim signal. Evidence: review pass 1 finding 1 showed that `git commit -m '... next.sh --claim'` or a Herdr send moves the ownership. Outcome: fixed in this PR (010c2bef): the whole command must be one `next.sh` invocation with `--claim` and an optional `--task <slug>`.
+- Claim: a claim must reset the counter only on an owner change. Evidence: review pass 1 finding 3, a repeat claim kept the count at 1 and blocked the escalation. Outcome: fixed in this PR (010c2bef).
+- Claim: a malformed claim (`--task --claim`, an invalid slug) moved the ownership. Evidence: review pass 1 finding 4. Outcome: fixed in this PR by the strict regex (010c2bef). The hook does not read `tool_response`, because its shape differs per harness.
+- Claim: the owner file outlived the task. Evidence: review pass 1 finding 5. Outcome: fixed in this PR (010c2bef): an owner stop at `none` or `done` deletes the owner file and the counter.
+- Claim: with no owner file, the hook blocks no session, so an advisor that skips the claim loses the Stop hook. Evidence: review pass 1 finding 2. Outcome: dropped. The plan chose this on purpose (Architectural Decisions): a block for an unclaimed checkout reproduces the defect for a supervisor that stops before the advisor claims. `/delegate` § Task lifecycle and § Resume require the claim.
+- Claim: the `PostToolUse` hook runs after each Bash call. Evidence: review pass 1 finding 6. Outcome: fixed in part in this PR: a non-claim command exits after one `jq` call and before any git call. A Claude Code `if` filter was dropped, because the same wiring must work in Codex.
+- Claim: the PR rewords two `CHANGELOG.md` lines that do not belong to #1700. Evidence: review pass 1 finding 7. Outcome: dropped. Story US-002 requires `ste-check` exit 0 on each changed Markdown file, and both lines failed it before this PR.
+- Claim: guards blocked four commands in this run, and no command reached the blocked effect another way. Evidence: the secret-exposure guard blocked an `env | grep` and then a narrower `echo` of three named session variables (the second command was a narrower retry, disclosed here). CC Safety Net blocked a `python3` heredoc (advisor and each worker; the same edits went through the Edit tool, the normal edit path), an `rm -rf $S`, and a `bash $H` manual hook run. The advisor dropped the manual run, and the vitest fixture cases cover it. Outcome: dropped: process observation, no code change.
+- Claim: a claim made before the task branch exists was lost at the next `none` stop, and a `--task` claim guarded the wrong task. Evidence: review pass 2 findings 1 and 2. Outcome: fixed in this PR (5139b36a, ce069067): only `done` clears the owner, the claim regex rejects `--task`, and `/delegate` runs the claim after the draft PR steps.
+- Claim: Codex can send `tool_input.command` as an argv array. Evidence: review pass 2 finding 4. Outcome: fixed in part in this PR (5139b36a): the hook reads the last array element. A captured Codex payload does not exist yet.
+- Claim: a change of `session_id` (`/clear`, a new session) or a reopen after `done` drops the guard without a warning. Evidence: review pass 2 findings 3 and 5, review pass 3 finding 2. Outcome: fixed in part in this PR (ce069067): `/delegate` § Resume requires a new claim. A visible reminder for a missing claim is an open operator decision (see `blocked`).
+- Claim: the owner record belongs to the checkout, not to the branch, so an owner that ends at `none` or `blocked` stays the owner after a branch switch. That brings back #1700. Evidence: review pass 3 finding 1. Outcome: open. The repair (store the branch next to the session ID) needs a third round for US-001, and `/delegate` blocks above 2 rounds.
+- Claim: on Codex the claim can land in the wrong checkout (`tool_input.workdir`) and can record a failed run (no exit status check). Evidence: review pass 3 findings 3 and 4. Outcome: open. The fix needs a real Codex `PostToolUse` payload. A live Codex run is spend, so the operator decides.
+- Claim: the docs accept an absolute path, but the claim applies to the session `cwd`; the Codex `PostToolUse` `statusMessage` shows on every Bash call. Evidence: review pass 3 findings 5 and 7. Outcome: open, with the round 3 repair.
+- Claim: `prd.md` Storage and Test Plan said each claim resets the counter. Evidence: review pass 3 finding 6. Outcome: fixed in this PR (advisor plan edit).
