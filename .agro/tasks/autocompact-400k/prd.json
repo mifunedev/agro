@@ -16,13 +16,14 @@
         "`CHANGELOG.md` has one entry under `## [Unreleased]` / `### Changed` that links issue #1702."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: jq -e .autoCompactWindow==400000 exit 0; executed: git diff f454ee4a -- .claude/settings.json shows 1 added line, 0 removed; executed: fresh CLAUDE_CONFIG_DIR claude -p /autocompact -> 400k tokens (from settings) exit 0; executed: CHANGELOG Unreleased/Changed entry links #1702.",
       "dependsOn": [],
       "files": [
         ".claude/settings.json",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "e19a15ec"
     },
     {
       "id": "US-002",
@@ -36,13 +37,14 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/claude-code.md` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: docs section names autoCompactWindow, 400000, settings-reference link (grep counts >=1); executed: grep finds CLAUDE_CODE_AUTO_COMPACT_WINDOW, --autocompact, settings.local, /autocompact; reasoned: section states /autocompact saves to user settings and project value wins; executed: supervisor SKILL.md:438 states 400k default and points at docs; executed: ste-check docs/harnesses/claude-code.md exit 0.",
       "dependsOn": [],
       "files": [
         "docs/harnesses/claude-code.md",
         ".agro/skills/supervisor/SKILL.md"
-      ]
+      ],
+      "commit": "2177ef53"
     },
     {
       "id": "US-003",
