@@ -224,8 +224,8 @@
         "The transcript is in `.agro/tasks/node-model-pr2/evidence/manual-review.md`. Before and after, `docker ps -a`, `docker volume ls`, and `docker network ls` filtered on `agrotest-` show nothing that the test left."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Real Docker run 2 (run 1 invalid: wrong flag order, discarded; checks tightened). Evidence: evidence/manual-review.md + evidence/two-brain.sh (34 PASS, 0 FAIL). AC1 executed: brains agrotest-brain-a/b-d62729 (ids cbd2f91c38b4, 29f9e7c5b6bd) on agro.network=1/agro.brain-labeled agro-net-<id> internal=false, brain labels, AGRO_NODE_ID, hostname=name, socket, home volume, branch CLI (docker cp dist, 0.42.0). AC2 executed: sandbox and agro profile hands created exit 0; agro hand agro --version 0.42.0; sandbox hand command -v agro exit 1; both have projects/AGENTS.md. AC3 executed: B list/list --json exit 0 without A hands; B exec/pause/destroy --yes exit 1 with no docker hand named <name>; A hand Id/status/StartedAt/volumes unchanged. AC4 executed: from B by name Name or service not known exit 1; by IP 172.24.0.3/.4 timeout exit 124; A reaches the hand by name and IP (control). AC5 executed: docker rm -f brain A, recreate same id/network/home volume: list shows both hands; exec hostname and agro --version exit 0. AC6 executed: guard query by A id lists exactly the two A hands; by B id lists none. AC7 executed: before listings empty; after cleanup trap, advisor rechecked docker ps -a/volume ls/network ls filtered on agrotest|cbd2f91c38b4|29f9e7c5b6bd: empty. Left in place: pulled image ghcr.io/mifunedev/mifunetu:0.42.0.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -237,7 +237,8 @@
       "files": [
         ".agro/tasks/node-model-pr2/evidence/manual-review.md",
         ".agro/tasks/node-model-pr2/evidence/two-brain.sh"
-      ]
+      ],
+      "commit": "evidence (gitignored)"
     }
   ]
 }
