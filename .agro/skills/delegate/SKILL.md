@@ -20,11 +20,12 @@ merge stays with the operator. This section is the only copy of the approval
 scope.
 
 At the start of the run, run
-`bash .agro/skills/delegate/scripts/next.sh --claim` one time. The claim prints
-the current state and records this session as the owner of the checkout. The
-Stop hook blocks and escalates only for the session that ran the claim in that
-checkout. The hook allows the stop for each other session. A new claim moves the
-ownership and resets the block counter.
+`bash .agro/skills/delegate/scripts/next.sh --claim` one time, as its own
+command. The claim prints the current state and records this session as the
+owner of the checkout. The Stop hook blocks and escalates only for the session
+that ran the claim in that checkout. The hook allows the stop for each other
+session. A claim by another session moves the ownership and resets the block
+counter.
 
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
 Do the next action of that state, then run the script again. The run stops
