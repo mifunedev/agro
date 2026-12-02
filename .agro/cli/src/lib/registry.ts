@@ -12,6 +12,7 @@ import checkHostPort from "agro-asset:.agro/scripts/check-host-port.sh";
 import { messageOf, spawnRunner, type LifecycleRunner } from "./execution/runner.js";
 import {
   agroConfigPath,
+  configCheckout,
   InvalidSandboxEntryError,
   readAgroConfig,
   SERVICE_NAME,
@@ -136,6 +137,11 @@ export function nextDefaultName(run: LifecycleRunner = spawnRunner): string {
     const candidate = `${DEFAULT_NAME_PREFIX}${n}`;
     if (!taken.has(candidate)) return candidate;
   }
+}
+
+export function materializeOptions(config: AgroConfig): MaterializeOptions {
+  const checkout = configCheckout(config);
+  return checkout === undefined ? {} : { checkout };
 }
 
 export interface MaterializeOptions {

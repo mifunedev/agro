@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { agroConfigPath, readAgroConfig, writeAgroConfig } from "../lib/agro-config.js";
 import { runningInsideSandbox } from "../lib/execution/index.js";
 import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
-import { ensureNodeIdentity, entryRoot, readSandboxEntry } from "../lib/registry.js";
+import { ensureNodeIdentity, entryRoot, materialize, materializeOptions, readSandboxEntry } from "../lib/registry.js";
 import { officialImageRef, parseReleaseVersion } from "../lib/version.js";
 import { configuredContainerName, DEFAULT_CONTAINER_NAME, runSandbox, type LifecycleIO } from "../commands/lifecycle.js";
 
@@ -93,6 +93,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
       }
     }
     config = ensureNodeIdentity(root, config);
+    materialize(root, materializeOptions(config), config);
     const apply = (ref: string): Promise<number> => runSandbox({ bin: opts.bin, cwd: root, imageRef: ref, run }, io);
     let failure: string | undefined;
     try {

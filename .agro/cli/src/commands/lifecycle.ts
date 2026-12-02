@@ -23,6 +23,7 @@ import {
   ensureNodeIdentity,
   legacyHomeVolume,
   materialize,
+  materializeOptions,
   registryRoot,
   resolveSandboxEntry,
   type SandboxEntry,
@@ -104,8 +105,7 @@ function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command:
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
   if (!existsSync(agroConfigPath(entry.root))) return entry;
   const config = ensureNodeIdentity(entry.root, entry.config);
-  const repo = config.repo;
-  materialize(entry.root, repo === undefined || repo === "" ? {} : { repo }, config);
+  materialize(entry.root, materializeOptions(config), config);
   return { root: entry.root, config };
 }
 

@@ -40,6 +40,7 @@ import { agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { readSecret, secretsFilePath, setSecret } from "../lib/secrets.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { withInvokedBinAsync } from "./invoked-bin.js";
+import composeRepo from "agro-asset:.devcontainer/docker-compose.yml";
 
 const readOhJson = (root: string): Record<string, never> =>
   JSON.parse(readFileSync(agroConfigPath(root), "utf8"));
@@ -1113,6 +1114,15 @@ describe("docker verb routing", () => {
       expect(calls[0].args[0]).toBe(script);
       expect(calls[0].args.slice(-COMPOSE_ARGS[verb].length - 1)).toEqual([...COMPOSE_ARGS[verb], "--extra"]);
     }
+  });
+
+  it("keeps the checkout compose variant for an entry with checkout after a lifecycle verb", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured", runtime: "docker", checkout: "/srv/checkout" });
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run: () => ({ status: 0 }) })).toBe(0);
+    expect(readFileSync(join(root, ".devcontainer", "docker-compose.yml"), "utf8")).toBe(composeRepo);
   });
 
   it("records a nodeId and the legacy home volume for an old entry before the first compose call and keeps them", () => {

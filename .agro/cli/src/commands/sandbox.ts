@@ -20,6 +20,7 @@ import {
   ENTRY_NAME,
   entryRoot,
   materialize,
+  materializeOptions,
   nextDefaultName,
   readSandboxEntry,
   withNodeIdentity,
@@ -277,7 +278,7 @@ export async function runSandboxInstall(
     const preview = mkdtempSync(join(tmpdir(), "oh-sandbox-preview-"));
     try {
       writeAgroConfig(preview, identified);
-      materialize(preview, { ...(configCheckout(config) !== undefined ? { checkout: configCheckout(config) } : {}) });
+      materialize(preview, materializeOptions(config));
       return await runSandbox({ ...sandboxOpts, cwd: preview, printArgv: true }, io);
     } finally {
       rmSync(preview, { recursive: true, force: true });
@@ -287,7 +288,7 @@ export async function runSandboxInstall(
   const root = entryRoot(config.name as string);
   mkdirSync(root, { recursive: true });
   writeAgroConfig(root, identified);
-  materialize(root, { ...(configCheckout(config) !== undefined ? { checkout: configCheckout(config) } : {}) });
+  materialize(root, materializeOptions(config));
 
   const code = await runSandbox({ ...sandboxOpts, cwd: root }, io);
   if (code === 0) {

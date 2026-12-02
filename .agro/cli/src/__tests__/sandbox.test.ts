@@ -11,6 +11,7 @@ import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { runSandboxUpgrade } from "../services/sandbox-upgrade.js";
 import { parse } from "yaml";
 import egressPolicy from "agro-asset:.devcontainer/egress-policy.yaml";
+import composeRepo from "agro-asset:.devcontainer/docker-compose.yml";
 
 const cleanups: string[] = [];
 
@@ -117,6 +118,20 @@ describe("agro sandbox upgrade", () => {
     expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
     expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
     expect(calls).toEqual([]);
+  });
+
+  it("rewrites a stale compose file to the current checkout asset before the compose call", async () => {
+    registry();
+    const root = seed("box");
+    const compose = join(root, ".devcontainer", "docker-compose.yml");
+    writeFileSync(compose, "services: {}\n");
+    const seen: string[] = [];
+    const run: LifecycleRunner = () => {
+      seen.push(readFileSync(compose, "utf8"));
+      return { status: 0 };
+    };
+    expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.13.0", run }, makeIo().io)).toBe(0);
+    expect(seen).toEqual([composeRepo]);
   });
 
   it("records a missing nodeId and the legacy home volume before the compose call and renders the stored values", async () => {
