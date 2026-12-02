@@ -3,8 +3,7 @@ set -uo pipefail
 
 max_blocks=3
 
-fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "",
-  (.tool_input.command | if type == "array" then last else . end // "")' 2>/dev/null) || exit 0
+fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "", .tool_input.command // ""' 2>/dev/null) || exit 0
 {
   IFS= read -r event
   IFS= read -r session
@@ -27,17 +26,22 @@ git_path() {
 
 owner_file=$(git_path agro-next-owner) || exit 0
 counter_file=$(git_path agro-next-stop) || exit 0
+branch=$(git branch --show-current 2>/dev/null) || exit 0
 owner=""
-[ -f "$owner_file" ] && IFS= read -r owner <"$owner_file" 2>/dev/null
+owner_branch=""
+[ -f "$owner_file" ] && { IFS= read -r owner; IFS= read -r owner_branch; } <"$owner_file" 2>/dev/null
+is_owner() {
+  [ "$owner" = "$session" ] && [ "$owner_branch" = "$branch" ]
+}
 
 if [ "$event" = PostToolUse ]; then
-  [ "$owner" = "$session" ] && exit 0
-  printf '%s\n' "$session" >"$owner_file" 2>/dev/null || exit 0
+  is_owner && exit 0
+  printf '%s\n%s\n' "$session" "$branch" >"$owner_file" 2>/dev/null || exit 0
   rm -f "$counter_file" 2>/dev/null
   exit 0
 fi
 
-[ "$owner" = "$session" ] || exit 0
+is_owner || exit 0
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 next="$root/.agro/skills/delegate/scripts/next.sh"

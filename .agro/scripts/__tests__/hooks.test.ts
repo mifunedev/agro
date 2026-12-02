@@ -631,6 +631,7 @@ const OWNER = "owner-session";
 const OTHER = "other-session";
 const CLAIM_COMMAND = "bash .agro/skills/delegate/scripts/next.sh --claim";
 const BLOCKING_STATES = ["story US-003", "close", "push", "ci", "ci-red", "review", "ready"];
+const ownerRecord = (session: string, branch = STOP_BRANCH) => `${session}\n${branch}\n`;
 const FAKE_NEXT = [
   "#!/usr/bin/env bash",
   '[ -n "${NEXT_EXIT:-}" ] && exit "$NEXT_EXIT"',
@@ -699,7 +700,7 @@ function stopFixture() {
   };
   const stop = (state: string, opts: StopOptions = {}) =>
     invoke(opts, state, { hook_event_name: "Stop", session_id: opts.session ?? OWNER, stop_hook_active: false });
-  const claim = (session: string, command: string | string[] = CLAIM_COMMAND, opts: StopOptions = {}) =>
+  const claim = (session: string, command = CLAIM_COMMAND, opts: StopOptions = {}) =>
     invoke(opts, "close", { hook_event_name: "PostToolUse", tool_name: "Bash", session_id: session, tool_input: { command } });
   const decisionOf = (state: string, opts: StopOptions = {}) => JSON.parse(stop(state, opts).stdout).decision;
   const gitFile = (name: string) => (cwd: string = work) => {
@@ -805,11 +806,10 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     ["an absolute path", "bash /abs/path/.agro/skills/delegate/scripts/next.sh --claim"],
     ["no bash prefix", ".agro/skills/delegate/scripts/next.sh --claim"],
     ["surrounding whitespace", "  bash ./.agro/skills/delegate/scripts/next.sh --claim \n"],
-    ["a Codex argv array", ["bash", "-lc", CLAIM_COMMAND]],
   ])("records the claiming session for %s", (_label, command) =>
     withStopFixture((f) => {
       expect(f.claim(OWNER, command)).toEqual({ status: 0, stdout: "" });
-      expect(f.owner()).toBe(`${OWNER}\n`);
+      expect(f.owner()).toBe(ownerRecord(OWNER));
     })(),
   );
 
@@ -820,7 +820,7 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     const before = f.counter();
     expect(before).toMatch(/\n2\n$/);
     expect(f.claim(OWNER, "bash /abs/path/.agro/skills/delegate/scripts/next.sh --claim")).toEqual({ status: 0, stdout: "" });
-    expect(f.owner()).toBe(`${OWNER}\n`);
+    expect(f.owner()).toBe(ownerRecord(OWNER));
     expect(f.counter()).toBe(before);
   }));
 
@@ -851,10 +851,45 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     withStopFixture((f) => {
       f.claim(OWNER);
       expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
-      expect(f.owner()).toBe(`${OWNER}\n`);
+      expect(f.owner()).toBe(ownerRecord(OWNER));
       expect(f.decisionOf("close")).toBe("block");
     })(),
   );
+
+  const switchAfterIdleStops = (f: ReturnType<typeof stopFixture>) => {
+    f.claim(OWNER);
+    expect(f.decisionOf("close")).toBe("block");
+    for (const state of ["none", "blocked x"]) expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(ownerRecord(OWNER));
+    f.git(f.work, "checkout", "-q", "-b", "feat/3-next");
+  };
+
+  it.each(BLOCKING_STATES)("allows the stop of the owner after a branch switch at %s", (state) =>
+    withStopFixture((f) => {
+      switchAfterIdleStops(f);
+      const before = f.counter();
+      for (let i = 0; i < 5; i++) expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
+      expect(f.counter()).toBe(before);
+      expect(f.escalations()).toHaveLength(0);
+    })(),
+  );
+
+  it("blocks the owner again from count 1 after a claim on the new branch", withStopFixture((f) => {
+    switchAfterIdleStops(f);
+    expect(f.claim(OWNER)).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(ownerRecord(OWNER, "feat/3-next"));
+    expect(f.counter()).toBeUndefined();
+    expect(f.decisionOf("close")).toBe("block");
+    expect(f.counter()).toMatch(/^close\n[0-9a-f]{40}\n1\n$/);
+    expect(f.escalations()).toHaveLength(0);
+  }));
+
+  it("records an empty branch line for a claim on a detached HEAD", withStopFixture((f) => {
+    f.git(f.work, "checkout", "-q", "--detach");
+    f.claim(OWNER);
+    expect(f.owner()).toBe(ownerRecord(OWNER, ""));
+    expect(f.decisionOf("close")).toBe("block");
+  }));
 
   it.each([
     ["a plain next.sh run", OTHER, "bash .agro/skills/delegate/scripts/next.sh"],
@@ -872,14 +907,13 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     ["a script name with a prefix", OTHER, "bash x.agro/skills/delegate/scripts/next.sh --claim"],
     ["a claim with --task before --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --task demo --claim"],
     ["a claim with --task after --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --task demo"],
-    ["a Codex argv array whose last element is not a claim", OTHER, [CLAIM_COMMAND, "ls"]],
   ])("changes neither file after %s", (_label, session, command) =>
     withStopFixture((f) => {
       f.claim(OWNER);
       f.stop("close");
       const counterBefore = f.counter();
       expect(f.claim(session, command)).toEqual({ status: 0, stdout: "" });
-      expect(f.owner()).toBe(`${OWNER}\n`);
+      expect(f.owner()).toBe(ownerRecord(OWNER));
       expect(f.counter()).toBe(counterBefore);
     })(),
   );
@@ -894,7 +928,7 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     f.stop("close");
     f.stop("close");
     f.claim(OTHER);
-    expect(f.owner()).toBe(`${OTHER}\n`);
+    expect(f.owner()).toBe(ownerRecord(OTHER));
     expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
     expect(f.counter()).toBeUndefined();
     expect(f.decisionOf("close", { session: OTHER })).toBe("block");
@@ -950,7 +984,7 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
 
   it("runs the canonical hook through the Codex wrapper", withStopFixture((f) => {
     expect(f.claim(OWNER, CLAIM_COMMAND, { hook: CODEX_STOP_HOOK })).toEqual({ status: 0, stdout: "" });
-    expect(f.owner()).toBe(`${OWNER}\n`);
+    expect(f.owner()).toBe(ownerRecord(OWNER));
     expect(f.decisionOf("ci", { hook: CODEX_STOP_HOOK })).toBe("block");
     expect(f.stop("ci", { hook: CODEX_STOP_HOOK, session: OTHER })).toEqual({ status: 0, stdout: "" });
     expect(f.stop("done", { hook: CODEX_STOP_HOOK })).toEqual({ status: 0, stdout: "" });

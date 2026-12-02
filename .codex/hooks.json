@@ -33,8 +33,7 @@
           {
             "type": "command",
             "command": "bash \"$(git rev-parse --show-toplevel)/.codex/hooks/task-next-stop.sh\"",
-            "timeout": 30,
-            "statusMessage": "Checking for a task lifecycle claim"
+            "timeout": 30
           }
         ]
       }
