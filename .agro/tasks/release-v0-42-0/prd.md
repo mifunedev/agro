@@ -66,3 +66,8 @@ None
 - [ ] CI is green on the PR.
 
 ## Lessons
+
+- Claim: the plan undercounted the shipped PRs. Evidence: `/code-review` pass 1 found that `git log v0.41.1..origin/development` lists ten PRs, not five. Outcome: fixed in this PR (commit `39bdcca2`; issue #1706 body updated).
+- Claim: the `0.42.0` heading date can differ from the release day. Evidence: `/code-review` pass 2 nit; the release push happens after the merge. Outcome: dropped, because the brief sets today's date and the v0.41.1 cut used the same rule. The operator can correct the date before the `/release` push.
+- Claim: `/simplify` does not apply. Evidence: the diff changes four version strings and adds one changelog heading. Outcome: dropped, skipped with that reason.
+- Claim: test fixtures still pin `0.41.1`. Evidence: `hands-docker.test.ts` and `docker-provider.test.ts` define their own `VERSION` constant and do not read `package.json`; both review passes agree. Outcome: dropped, out of scope.
