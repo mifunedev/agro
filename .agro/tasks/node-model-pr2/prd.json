@@ -33,7 +33,7 @@
         ".agro/scripts/__tests__/docker-compose-network.test.ts"
       ],
       "rounds": 1,
-      "commit": "a3b07018"
+      "commit": "b4aa52df"
     },
     {
       "id": "US-002",
@@ -66,7 +66,7 @@
         ".agro/cli/src/commands/__tests__/hands-exedev.test.ts"
       ],
       "rounds": 2,
-      "commit": "f00fd9c1"
+      "commit": "095565bc"
     },
     {
       "id": "US-003",
@@ -93,7 +93,7 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "commit": "31ab7043"
+      "commit": "5031b6f2"
     },
     {
       "id": "US-004",
@@ -121,7 +121,7 @@
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "commit": "27ac163e",
+      "commit": "312f04a6",
       "rounds": 1
     },
     {
@@ -148,7 +148,7 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/build.mjs"
       ],
-      "commit": "5e362aee"
+      "commit": "f4106250"
     },
     {
       "id": "US-006",
@@ -175,7 +175,7 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         ".agro/cli/src/commands/__tests__/cli-first-help.test.ts"
       ],
-      "commit": "deed8ec3"
+      "commit": "a9bf1b47"
     },
     {
       "id": "US-007",
@@ -208,7 +208,7 @@
         "README.md",
         "CHANGELOG.md"
       ],
-      "commit": "f1d73d00"
+      "commit": "7142a157"
     },
     {
       "id": "US-008",
@@ -238,7 +238,7 @@
         ".agro/tasks/node-model-pr2/evidence/manual-review.md",
         ".agro/tasks/node-model-pr2/evidence/two-brain.sh"
       ],
-      "commit": "12900a9b"
+      "commit": "6551e753"
     }
   ]
 }
