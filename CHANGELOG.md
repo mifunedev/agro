@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to this project are documented here.
+This file records all notable changes to this project.
 
 Format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/); versions use [SemVer](https://semver.org/) (`MAJOR.MINOR.PATCH`), read from root `package.json`, and ship as `v`-prefixed git tags.
 
@@ -25,6 +25,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - `agro run` cleans up its disposable Docker and microVM resources on SIGINT, SIGTERM, and SIGHUP, and reports signal exits as `128 + signal number` instead of 1 ([#1686](https://github.com/mifunedev/agro/issues/1686)).
 - `agro run` removes the containers, networks, and microVMs that a killed run left behind on the same host before each command, and `agro run --prune` runs only that sweep ([#1690](https://github.com/mifunedev/agro/issues/1690)).
+- The task lifecycle Stop hook blocks and escalates only for the session that ran `next.sh --claim` in the checkout, so a supervisor or another session in that checkout can stop without a false escalation ([#1700](https://github.com/mifunedev/agro/issues/1700)).
 
 ### Security
 
@@ -1841,4 +1842,4 @@ do not need that recovery.
 
 ---
 
-Release history prior to this file: see [git tags](https://github.com/mifunedev/openharness/tags) and [GitHub Releases](https://github.com/mifunedev/openharness/releases). Most recent pre-changelog tag: `2026.4.22`.
+For release history before this file, see [git tags](https://github.com/mifunedev/openharness/tags) and [GitHub Releases](https://github.com/mifunedev/openharness/releases). Most recent pre-changelog tag: `2026.4.22`.

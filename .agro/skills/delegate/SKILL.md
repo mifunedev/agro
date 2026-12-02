@@ -19,6 +19,16 @@ An explicit operator approval of the plan authorizes the full run: the issue,
 merge stays with the operator. This section is the only copy of the approval
 scope.
 
+After the draft PR steps check out the task branch in the task checkout, and
+before the first wave, run `bash .agro/skills/delegate/scripts/next.sh --claim`
+from that checkout as its own command. The claim applies to the checkout of
+the current directory, not to the path of the script. The claim prints the
+current state and records this session and the current branch as the owner of
+the checkout. The Stop hook blocks and escalates only for the session that ran
+the claim in that checkout, on that branch. The hook allows the stop for each
+other session. After a branch switch, run the claim again. A claim by another session moves the
+ownership and resets the block counter.
+
 Run `bash .agro/skills/delegate/scripts/next.sh` to print the current state.
 Do the next action of that state, then run the script again. The run stops
 only at `done`, `blocked`, or `none`. If an action needs live spend, set
@@ -161,7 +171,8 @@ directly.
 14. The advisor never sends parallel shell calls that change the working directory.
     Each parallel call uses absolute paths, for example `git -C <path>`.
 15. Wait for worker commits in a foreground call. The Stop hook blocks a stop
-    while the story is open, and the hook escalates after 3 blocks.
+    by the claiming session while the story is open, and the hook escalates
+    after 3 blocks.
 16. Follow [`/supervisor` § Harness folder and operator
     rules](../supervisor/SKILL.md#harness-folder-and-operator-rules). The
     operator rule applies on every machine. The harness folder rule applies to
@@ -267,10 +278,13 @@ After acceptance, do these steps on the task branch:
 
 There is no separate ledger. `prd.json` holds the state.
 
-1. Read `prd.json`.
-2. Take the next story with `passes: false` whose dependencies passed.
-3. Re-verify the stories it builds on.
-4. Continue from **Waves**.
+1. Run `bash .agro/skills/delegate/scripts/next.sh --claim` again before you
+   continue in a new session, after `/clear` or another change of session ID,
+   and when a task reopens after `done`.
+2. Read `prd.json`.
+3. Take the next story with `passes: false` whose dependencies passed.
+4. Re-verify the stories it builds on.
+5. Continue from **Waves**.
 
 ## Model policy
 

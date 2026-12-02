@@ -2,7 +2,7 @@
 set -euo pipefail
 
 usage() {
-  echo "usage: next.sh [--task <slug>]" >&2
+  echo "usage: next.sh [--claim] [--task <slug>]" >&2
   exit 2
 }
 
@@ -14,6 +14,7 @@ while [ $# -gt 0 ]; do
       task_slug="$2"
       shift 2
       ;;
+    --claim) shift ;;
     *) usage ;;
   esac
 done

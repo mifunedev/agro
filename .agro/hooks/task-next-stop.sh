@@ -3,10 +3,45 @@ set -uo pipefail
 
 max_blocks=3
 
-input=$(cat)
-dir=$(jq -r '.cwd // empty' <<<"$input" 2>/dev/null) || dir=""
+fields=$(jq -r '.hook_event_name // "", .session_id // "", .cwd // "", .tool_input.command // ""' 2>/dev/null) || exit 0
+{
+  IFS= read -r event
+  IFS= read -r session
+  IFS= read -r dir
+  command=$(cat)
+} <<<"$fields"
+[ -n "$session" ] || exit 0
+
+if [ "$event" = PostToolUse ]; then
+  claim='^[[:space:]]*(bash +)?([[:alnum:]_./~-]*/)?\.agro/skills/delegate/scripts/next\.sh +--claim[[:space:]]*$'
+  [[ "$command" =~ $claim ]] || exit 0
+fi
+
 [ -n "$dir" ] || dir=$PWD
 cd "$dir" 2>/dev/null || exit 0
+
+git_path() {
+  git rev-parse --path-format=absolute --git-path "$1" 2>/dev/null
+}
+
+owner_file=$(git_path agro-next-owner) || exit 0
+counter_file=$(git_path agro-next-stop) || exit 0
+branch=$(git branch --show-current 2>/dev/null) || exit 0
+owner=""
+owner_branch=""
+[ -f "$owner_file" ] && { IFS= read -r owner; IFS= read -r owner_branch; } <"$owner_file" 2>/dev/null
+is_owner() {
+  [ "$owner" = "$session" ] && [ "$owner_branch" = "$branch" ]
+}
+
+if [ "$event" = PostToolUse ]; then
+  is_owner && exit 0
+  printf '%s\n%s\n' "$session" "$branch" >"$owner_file" 2>/dev/null || exit 0
+  rm -f "$counter_file" 2>/dev/null
+  exit 0
+fi
+
+is_owner || exit 0
 
 root=$(git rev-parse --show-toplevel 2>/dev/null) || exit 0
 next="$root/.agro/skills/delegate/scripts/next.sh"
@@ -16,11 +51,14 @@ state=$(head -n 1 <<<"$output")
 
 case "$state" in
   "story "* | review | close | push | ci | ci-red | ready) ;;
+  done)
+    rm -f "$owner_file" "$counter_file" 2>/dev/null
+    exit 0
+    ;;
   *) exit 0 ;;
 esac
 
 head_sha=$(git rev-parse --verify --quiet HEAD 2>/dev/null) || head_sha=""
-counter_file=$(git rev-parse --path-format=absolute --git-path agro-next-stop 2>/dev/null) || exit 0
 
 count=1
 if [ -f "$counter_file" ]; then

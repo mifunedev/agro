@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1700-stop-hook-session-owner",
+  "description": "Scope the task Stop hook to the session that owns the task: the hook records the owner session_id when the advisor runs next.sh --claim, and blocks and escalates only for that session.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The Stop hook blocks and escalates only for the owning session",
+      "description": "As a supervisor or another session in a checkout that an advisor owns, I want the task Stop hook to allow my stop. Then I never receive the advisor's next action, never change the advisor's counter, and never trigger the advisor's escalation.",
+      "acceptanceCriteria": [
+        "Write the red tests first in `.agro/scripts/__tests__/hooks.test.ts`. Before the hook change, `pnpm exec vitest run .agro/scripts/__tests__/hooks.test.ts` fails on the new non-owner and claim cases. The worker reports the red run with its failing case names.",
+        "The test fixture sends `session_id` in each Stop event. A `claim(session, command)` helper sends a `PostToolUse` event with `tool_name: \"Bash\"`, `session_id`, `cwd`, and `tool_input.command`.",
+        "A `PostToolUse` event whose whole `tool_input.command` is one invocation of `.agro/skills/delegate/scripts/next.sh --claim` (optional `bash ` and an unquoted path prefix) writes the event `session_id` to `$(git rev-parse --git-path agro-next-owner)`. When the owner changes, the hook deletes the counter file `$(git rev-parse --git-path agro-next-stop)`. A claim by the current owner changes nothing. The hook reads `tool_input.command` as a string only (operator decision: no speculative Codex payload handling). The hook prints nothing and exits 0.",
+        "When the owner session stops at `done`, the hook deletes the owner file and the counter. At `none` and `blocked <reason>`, the owner file stays.",
+        "A `PostToolUse` event with any other command, or with an empty `session_id`, changes neither file. The hook prints nothing and exits 0.",
+        "A Stop event from a session that is not the recorded owner prints nothing, exits 0, leaves the counter file byte-identical, and calls no escalation, at each blocking state and after 5 stops at one state with no `HEAD` change.",
+        "A Stop event when no owner file exists prints nothing, exits 0, writes no counter file, and calls no escalation.",
+        "After a claim, the owning session gets the same results as before the change: a block at `story <id>`, `close`, `push`, `ci`, `ci-red`, `review`, and `ready`; a release and one escalation after 3 blocks with no progress; a counter reset on a state change or a `HEAD` change; a separate counter in each worktree.",
+        "A claim by a second session moves the ownership to that session: the first session then gets no block, and the second session starts at count 1.",
+        "The Codex wrapper `.codex/hooks/task-next-stop.sh` passes the claim and the Stop event to the canonical hook.",
+        "`.claude/settings.json` and `.codex/hooks.json` each have one `PostToolUse` entry with `matcher: \"Bash\"` that runs the same command as their `Stop` entry. The wiring test asserts both entries.",
+        "`bash .agro/skills/delegate/scripts/next.sh --claim` prints the same two lines as `bash .agro/skills/delegate/scripts/next.sh` and exits 0, with and without `--task <slug>`. A claim with `--task` records no owner, because the Stop hook reads the task of the branch. A case in `.agro/skills/delegate/scripts/__tests__/next.test.mjs` asserts this.",
+        "`pnpm test` exits 0.",
+        "`shellcheck -S warning .agro/hooks/task-next-stop.sh .agro/skills/delegate/scripts/next.sh` exits 0.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0.",
+        "The changed shell and test files hold no explanatory comments."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "executed (advisor, integrated branch at a8a8b398): vitest hooks.test.ts + next.test.mjs 500/500 exit 0; worker red run before the hook change 25 failed/475 passed, failing cases: 2 next.test.mjs --claim cases, 2 PostToolUse wiring cases, 10 non-owner/no-owner/empty-session cases (each blocking state, 5 stops with no counter change or escalation), 7 claim cases (record+delete counter, plain next.sh/unrelated/--claim on other script/empty session change nothing, ownership moves), 4 owner cases that claim first; pnpm test exit 0 (129 files, 4037 passed, 8 skipped); shellcheck -S warning task-next-stop.sh next.sh exit 0; link-providers --check exit 0; jq -e settings.json hooks.json exit 0; grep of added comment lines empty. reasoned: Codex wrapper unchanged and the wrapper case passes claim and Stop through exec; owner path keeps the prior block, counter, and escalation code byte-for-byte after the owner check. Disclosure: CC Safety Net blocked a python heredoc in the worker; the worker made the same file edits with the Edit tool and retried no variant.\nReopened round 1 for review pass 1 findings: (1) the claim substring match fires on commands that do not run next.sh; (3) each claim resets the counter even with no owner change; (4) a failed or malformed claim run still moves ownership; (5) the owner file outlives the task.\nRound 1 repair (010c2bef): executed (advisor, integrated branch): worker red run 13 failed/504 passed (9 non-invocation or malformed claims still claimed, 2 re-claim counter cases, 2 done/none owner cleanup cases); vitest hooks.test.ts + next.test.mjs 517/517 exit 0; pnpm test exit 0 (4054 passed, 8 skipped); shellcheck exit 0; link-providers --check exit 0. reasoned: the claim needs the whole command to match one next.sh invocation with only --claim and an optional --task slug; a re-claim by the owner changes nothing; owner stop at none or done deletes the owner and counter; a non-claim PostToolUse exits after one jq call and before git.\nSimplify pass (26ce50f3, no behavior change): executed (advisor): vitest hooks + next 517/517 exit 0; pnpm test exit 0 (4054 passed); shellcheck exit 0. reasoned: the regex absorbs whitespace trimming; the test fixture shares one invoke helper and one hookCommands helper.\nReopened round 2 for review pass 2: (1) an owner stop at none deletes the owner, so a claim before the task branch exists is lost; (2) a --task claim records an owner, but the Stop path reads the branch task; (4) a Codex array command never matches.\nRound 2 repair (5139b36a): executed (advisor): worker red run 4 failed/517 passed (owner kept at none, Codex argv array claim, two --task claims); vitest hooks + next 521/521 exit 0; pnpm test exit 0 (4058 passed); shellcheck exit 0; link-providers --check exit 0. reasoned: only done clears the owner; the claim regex accepts only [bash ]<unquoted path>next.sh --claim; jq reads the last argv element of an array command.\nReview pass 3 (not repaired; task blocked): confirmed finding 1 stale owner across a branch switch; Codex findings 3 workdir and 4 exit status are unverified against a real payload; nits 5 absolute-path doc, 7 Codex statusMessage on each Bash call. Finding 6 (prd.md wording) fixed by the advisor.\nReopened round 3 (operator-authorized via supervisor direction): (1) store the branch next to the session ID so a stale owner is not blocked after a branch switch; operator decision 2: remove the speculative Codex argv-array handling and the Codex PostToolUse statusMessage noise is in scope as a nit.\nRound 3 repair (7840ef8f, operator-authorized): executed (advisor): worker red run 33 failed/495 passed (7 branch-switch non-block cases, re-claim on the new branch, detached claim, 24 cases updated to the two-line owner record); vitest hooks + next 528/528 exit 0; pnpm test exit 0 (4065 passed); pnpm typecheck exit 0; shellcheck exit 0; link-providers --check exit 0; jq -e both configs exit 0. reasoned: the owner record holds session and branch, and the Stop path blocks only when both match; the argv-array handling is removed per operator decision 2; the Codex PostToolUse statusMessage is removed.",
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/task-next-stop.sh",
+        ".agro/scripts/__tests__/hooks.test.ts",
+        ".agro/skills/delegate/scripts/next.sh",
+        ".agro/skills/delegate/scripts/__tests__/next.test.mjs",
+        ".claude/settings.json",
+        ".codex/hooks.json"
+      ],
+      "commit": "7840ef8f",
+      "rounds": 3
+    },
+    {
+      "id": "US-002",
+      "title": "Document the claim step",
+      "description": "As an advisor on Claude Code or Codex, I want the procedure and the harness docs to name the claim step. Then the Stop hook knows which session owns the task.",
+      "acceptanceCriteria": [
+        "`/delegate` § Task lifecycle tells the advisor to run `bash .agro/skills/delegate/scripts/next.sh --claim` as its own command in the task checkout after the task branch is checked out there, and states that the Stop hook blocks and escalates only for the session that ran the claim in that checkout.",
+        "`/delegate` § Resume tells the advisor to run the claim again before it continues in a new session, after `/clear` or another change of session, and when a task reopens after `done`.",
+        "The harness docs name the accepted claim forms: `bash` and an unquoted path prefix are optional; a quoted or variable path records no owner.",
+        "`/supervisor` tells the supervisor to run `next.sh` without `--claim`.",
+        "`docs/harnesses/claude-code.md` and `docs/harnesses/codex.md` § Task lifecycle Stop hook describe the `PostToolUse` claim, the owner file `$(git rev-parse --git-path agro-next-owner)`, the allowed stop for a session that is not the owner, and the counter reset on a new claim. `docs/harnesses/codex.md` states that the new `PostToolUse` hook needs the same trust step as the `Stop` hook.",
+        "`CHANGELOG.md` `## [Unreleased]` § Fixed has one entry that links issue #1700.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed Markdown file.",
+        "`pnpm test` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "executed (advisor, integrated branch at e15dbfb4): ste-check exit 0 on delegate/SKILL.md, supervisor/SKILL.md, CHANGELOG.md, docs/harnesses/claude-code.md, docs/harnesses/codex.md; pnpm test exit 0 (129 files, 4037 passed, 8 skipped). reasoned (diff read): c1 § Task lifecycle has the one-time claim step and the owner-only block and escalation rule; c2 § Resume step 1 runs the claim in a new advisor session; c3 /supervisor says run next.sh without --claim; c4 both harness docs describe the PostToolUse claim, the agro-next-owner file, the allowed non-owner stop, and the counter reset, and codex.md names the trust step; c5 one Fixed entry links #1700. Extra: the worker reworded two pre-existing CHANGELOG lines that failed ste-check (c6 needed them) and kept § Waves item 15 true. Disclosure: CC Safety Net blocked a python heredoc in the worker; the worker used the Edit tool and retried no variant.\nReopened round 1: the harness docs say a claim happens when the command contains the two strings; the hook now needs an exact next.sh invocation and clears the owner at none or done.\nRound 1 repair (d5b0299d): executed (advisor): ste-check exit 0 on delegate/SKILL.md, claude-code.md, codex.md; pnpm test exit 0 (4054 passed). reasoned: both harness docs describe the exact-invocation claim, the no-op owner re-claim, the counter reset on an owner change, and the owner cleanup at none or done; /delegate says a claim by another session moves ownership.\nReopened round 2 for review pass 2: (1) claim after the task branch is checked out in the task checkout; (3) re-claim after /clear or a session change; (5) re-claim when a task reopens after done; (6) name the accepted claim forms.\nRound 2 repair (ce069067): executed (advisor): ste-check exit 0 on delegate/SKILL.md, claude-code.md, codex.md; pnpm test exit 0 (4058 passed). reasoned: the claim runs in the task checkout after the draft PR steps and before the first wave; § Resume re-claims after a new session, /clear, or a reopen after done; both docs name the accepted claim form and the rejected forms, and the none/done bullets match 5139b36a.\nReopened round 3 under operator decision 2 (docs must mark the Codex claim unverified): document the branch-bound owner record, the session cwd as the claimed checkout, and the unverified Codex claim with the two open findings.\nRound 3 repair (069fdd90, operator decision 2): executed (advisor): ste-check exit 0 on delegate/SKILL.md, claude-code.md, codex.md; pnpm test exit 0 (4065 passed). reasoned: the docs state the branch-bound owner record, the re-claim after a branch switch, and the session cwd as the claimed checkout; codex.md says the Codex claim is unverified and names the workdir and exit-status findings, with no payload handling.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/delegate/SKILL.md",
+        ".agro/skills/supervisor/SKILL.md",
+        "docs/harnesses/claude-code.md",
+        "docs/harnesses/codex.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "069fdd90",
+      "rounds": 3
+    }
+  ],
+  "pr": 1701,
+  "reviewed": "965d6f086f25"
+}

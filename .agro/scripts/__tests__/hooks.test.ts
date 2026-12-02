@@ -19,7 +19,7 @@ interface HookEntry {
 
 interface HookSettings {
   permissions?: { deny?: string[] };
-  hooks?: { PreToolUse?: HookEntry[]; Stop?: HookEntry[]; SubagentStop?: HookEntry[] };
+  hooks?: { PreToolUse?: HookEntry[]; PostToolUse?: HookEntry[]; Stop?: HookEntry[]; SubagentStop?: HookEntry[] };
 }
 
 interface Run {
@@ -66,8 +66,10 @@ function matcherFor(rel: string, commandFragment: string): string {
   return entry?.matcher ?? "";
 }
 
-function hookCommands(rel: string): string[] {
-  return (settings(rel).hooks?.PreToolUse ?? []).flatMap((e) => e.hooks?.map((h) => h.command ?? "") ?? []);
+function hookCommands(rel: string, event: keyof NonNullable<HookSettings["hooks"]> = "PreToolUse", matcher?: string): string[] {
+  return (settings(rel).hooks?.[event] ?? [])
+    .filter((e) => matcher === undefined || e.matcher === matcher)
+    .flatMap((e) => e.hooks?.map((h) => h.command ?? "") ?? []);
 }
 
 const H = "hist" + "ory";
@@ -625,6 +627,11 @@ describe.concurrent("warn-devtcp hook", () => {
 const STOP_HOOK = ".agro/hooks/task-next-stop.sh";
 const CODEX_STOP_HOOK = ".codex/hooks/task-next-stop.sh";
 const STOP_BRANCH = "feat/1-demo";
+const OWNER = "owner-session";
+const OTHER = "other-session";
+const CLAIM_COMMAND = "bash .agro/skills/delegate/scripts/next.sh --claim";
+const BLOCKING_STATES = ["story US-003", "close", "push", "ci", "ci-red", "review", "ready"];
+const ownerRecord = (session: string, branch = STOP_BRANCH) => `${session}\n${branch}\n`;
 const FAKE_NEXT = [
   "#!/usr/bin/env bash",
   '[ -n "${NEXT_EXIT:-}" ] && exit "$NEXT_EXIT"',
@@ -644,6 +651,7 @@ interface StopOptions {
   runCwd?: string;
   exit?: string;
   hook?: string;
+  session?: string;
 }
 
 function stopFixture() {
@@ -680,24 +688,30 @@ function stopFixture() {
   const commit = () => git(work, "commit", "-q", "--allow-empty", "-m", "c");
   commit();
 
-  const stop = (state: string, opts: StopOptions = {}) => {
+  const invoke = (opts: StopOptions, state: string, event: object) => {
     const cwd = opts.cwd ?? work;
     const result = spawnSync("bash", [join(work, opts.hook ?? STOP_HOOK)], {
       cwd: opts.runCwd ?? cwd,
       env: { ...env, NEXT_STATE: state, ...(opts.exit ? { NEXT_EXIT: opts.exit } : {}) },
-      input: JSON.stringify({ hook_event_name: "Stop", cwd, stop_hook_active: false }),
+      input: JSON.stringify({ cwd, ...event }),
       encoding: "utf8",
     });
     return { status: result.status, stdout: result.stdout };
   };
+  const stop = (state: string, opts: StopOptions = {}) =>
+    invoke(opts, state, { hook_event_name: "Stop", session_id: opts.session ?? OWNER, stop_hook_active: false });
+  const claim = (session: string, command = CLAIM_COMMAND, opts: StopOptions = {}) =>
+    invoke(opts, "close", { hook_event_name: "PostToolUse", tool_name: "Bash", session_id: session, tool_input: { command } });
   const decisionOf = (state: string, opts: StopOptions = {}) => JSON.parse(stop(state, opts).stdout).decision;
-  const counter = (cwd: string) => {
-    const file = git(cwd, "rev-parse", "--path-format=absolute", "--git-path", "agro-next-stop");
-    return existsSync(file) ? readFileSync(file, "utf8") : "";
+  const gitFile = (name: string) => (cwd: string = work) => {
+    const file = git(cwd, "rev-parse", "--path-format=absolute", "--git-path", name);
+    return existsSync(file) ? readFileSync(file, "utf8") : undefined;
   };
+  const counter = gitFile("agro-next-stop");
+  const owner = gitFile("agro-next-owner");
   const escalations = () => readFileSync(calls, "utf8").split("\n").filter(Boolean);
   const cleanup = () => rmSync(root, { recursive: true, force: true });
-  return { root, work, git, commit, stop, decisionOf, counter, escalations, cleanup };
+  return { root, work, git, commit, stop, claim, decisionOf, counter, owner, escalations, cleanup };
 }
 
 function withStopFixture(test: (f: ReturnType<typeof stopFixture>) => void): () => void {
@@ -712,8 +726,9 @@ function withStopFixture(test: (f: ReturnType<typeof stopFixture>) => void): () 
 }
 
 describe("task lifecycle stop hook (task-next-stop.sh)", () => {
-  it.each(["story US-003", "close", "push", "ci", "ci-red", "review", "ready"])("blocks the stop at %s", (state) =>
+  it.each(BLOCKING_STATES)("blocks the stop at %s", (state) =>
     withStopFixture((f) => {
+      f.claim(OWNER);
       const result = f.stop(state);
       expect(result.status).toBe(0);
       const out = JSON.parse(result.stdout);
@@ -725,27 +740,204 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
 
   it.each(["none", "done", "blocked no ready story"])("allows the stop at %s", (state) =>
     withStopFixture((f) => {
+      f.claim(OWNER);
       expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
     })(),
   );
 
   it("fails open when next.sh exits non-zero", withStopFixture((f) => {
+    f.claim(OWNER);
     expect(f.stop("close", { exit: "1" })).toEqual({ status: 0, stdout: "" });
   }));
 
   it("fails open outside a git repository", withStopFixture((f) => {
     const outside = join(f.root, "outside");
     mkdirSync(outside);
+    expect(f.claim(OWNER, CLAIM_COMMAND, { cwd: outside })).toEqual({ status: 0, stdout: "" });
     expect(f.stop("close", { cwd: outside })).toEqual({ status: 0, stdout: "" });
   }));
 
   it("reads the repository from the event cwd", withStopFixture((f) => {
     const outside = join(f.root, "outside");
     mkdirSync(outside);
+    f.claim(OWNER);
     expect(f.decisionOf("close", { runCwd: outside })).toBe("block");
   }));
 
+  it.each(BLOCKING_STATES)("allows the stop of a session that is not the owner at %s", (state) =>
+    withStopFixture((f) => {
+      f.claim(OWNER);
+      expect(f.stop(state, { session: OTHER })).toEqual({ status: 0, stdout: "" });
+      expect(f.counter()).toBeUndefined();
+      expect(f.decisionOf(state)).toBe("block");
+      const before = f.counter();
+      expect(before).toMatch(/\n1\n$/);
+      expect(f.stop(state, { session: OTHER })).toEqual({ status: 0, stdout: "" });
+      expect(f.counter()).toBe(before);
+      expect(f.escalations()).toHaveLength(0);
+    })(),
+  );
+
+  it("allows 5 stops of a session that is not the owner without a counter change or an escalation", withStopFixture((f) => {
+    f.claim(OWNER);
+    f.stop("close");
+    const before = f.counter();
+    for (let i = 0; i < 5; i++) expect(f.stop("close", { session: OTHER })).toEqual({ status: 0, stdout: "" });
+    expect(f.counter()).toBe(before);
+    expect(f.escalations()).toHaveLength(0);
+    expect(f.decisionOf("close")).toBe("block");
+  }));
+
+  it("allows the stop of a session with an empty session_id", withStopFixture((f) => {
+    f.claim(OWNER);
+    expect(f.stop("close", { session: "" })).toEqual({ status: 0, stdout: "" });
+    expect(f.counter()).toBeUndefined();
+  }));
+
+  it("allows the stop when no session claimed the checkout", withStopFixture((f) => {
+    for (let i = 0; i < 5; i++) expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBeUndefined();
+    expect(f.counter()).toBeUndefined();
+    expect(f.escalations()).toHaveLength(0);
+  }));
+
+  it.each([
+    ["the plain claim", CLAIM_COMMAND],
+    ["an absolute path", "bash /abs/path/.agro/skills/delegate/scripts/next.sh --claim"],
+    ["no bash prefix", ".agro/skills/delegate/scripts/next.sh --claim"],
+    ["surrounding whitespace", "  bash ./.agro/skills/delegate/scripts/next.sh --claim \n"],
+  ])("records the claiming session for %s", (_label, command) =>
+    withStopFixture((f) => {
+      expect(f.claim(OWNER, command)).toEqual({ status: 0, stdout: "" });
+      expect(f.owner()).toBe(ownerRecord(OWNER));
+    })(),
+  );
+
+  it("keeps the counter byte-identical when the owner claims again", withStopFixture((f) => {
+    f.claim(OWNER);
+    f.stop("close");
+    f.stop("close");
+    const before = f.counter();
+    expect(before).toMatch(/\n2\n$/);
+    expect(f.claim(OWNER, "bash /abs/path/.agro/skills/delegate/scripts/next.sh --claim")).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(ownerRecord(OWNER));
+    expect(f.counter()).toBe(before);
+  }));
+
+  it("releases the stop and escalates one time across claims by the owner", withStopFixture((f) => {
+    for (let i = 0; i < 3; i++) {
+      f.claim(OWNER);
+      expect(f.decisionOf("close")).toBe("block");
+    }
+    f.claim(OWNER);
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    f.claim(OWNER);
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    expect(f.escalations()).toHaveLength(1);
+  }));
+
+  it("deletes the owner file and the counter when the owner stops at done", withStopFixture((f) => {
+    f.claim(OWNER);
+    f.stop("close");
+    expect(f.counter()).toBeDefined();
+    expect(f.stop("done")).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBeUndefined();
+    expect(f.counter()).toBeUndefined();
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    expect(f.counter()).toBeUndefined();
+  }));
+
+  it.each(["none", "blocked x"])("keeps the owner file when the owner stops at %s", (state) =>
+    withStopFixture((f) => {
+      f.claim(OWNER);
+      expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
+      expect(f.owner()).toBe(ownerRecord(OWNER));
+      expect(f.decisionOf("close")).toBe("block");
+    })(),
+  );
+
+  const switchAfterIdleStops = (f: ReturnType<typeof stopFixture>) => {
+    f.claim(OWNER);
+    expect(f.decisionOf("close")).toBe("block");
+    for (const state of ["none", "blocked x"]) expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(ownerRecord(OWNER));
+    f.git(f.work, "checkout", "-q", "-b", "feat/3-next");
+  };
+
+  it.each(BLOCKING_STATES)("allows the stop of the owner after a branch switch at %s", (state) =>
+    withStopFixture((f) => {
+      switchAfterIdleStops(f);
+      const before = f.counter();
+      for (let i = 0; i < 5; i++) expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
+      expect(f.counter()).toBe(before);
+      expect(f.escalations()).toHaveLength(0);
+    })(),
+  );
+
+  it("blocks the owner again from count 1 after a claim on the new branch", withStopFixture((f) => {
+    switchAfterIdleStops(f);
+    expect(f.claim(OWNER)).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(ownerRecord(OWNER, "feat/3-next"));
+    expect(f.counter()).toBeUndefined();
+    expect(f.decisionOf("close")).toBe("block");
+    expect(f.counter()).toMatch(/^close\n[0-9a-f]{40}\n1\n$/);
+    expect(f.escalations()).toHaveLength(0);
+  }));
+
+  it("records an empty branch line for a claim on a detached HEAD", withStopFixture((f) => {
+    f.git(f.work, "checkout", "-q", "--detach");
+    f.claim(OWNER);
+    expect(f.owner()).toBe(ownerRecord(OWNER, ""));
+    expect(f.decisionOf("close")).toBe("block");
+  }));
+
+  it.each([
+    ["a plain next.sh run", OTHER, "bash .agro/skills/delegate/scripts/next.sh"],
+    ["an unrelated command", OTHER, "ls"],
+    ["a --claim flag on another script", OTHER, "bash other.sh --claim"],
+    ["an empty session_id", "", CLAIM_COMMAND],
+    ["a commit message that names the claim", OTHER, "git commit -m 'run bash .agro/skills/delegate/scripts/next.sh --claim'"],
+    ["a grep of next.sh for --claim", OTHER, "grep -n -- --claim .agro/skills/delegate/scripts/next.sh"],
+    ["a Herdr message that names the claim", OTHER, 'herdr pane send x "run bash .agro/skills/delegate/scripts/next.sh --claim"'],
+    ["a chained claim", OTHER, "cd /tmp && bash .agro/skills/delegate/scripts/next.sh --claim"],
+    ["a claim with a redirect", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim >/dev/null"],
+    ["a doubled --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --claim"],
+    ["a --task flag that takes --claim as its slug", OTHER, "bash .agro/skills/delegate/scripts/next.sh --task --claim"],
+    ["an invalid slug", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --task Bad_Slug"],
+    ["a script name with a prefix", OTHER, "bash x.agro/skills/delegate/scripts/next.sh --claim"],
+    ["a claim with --task before --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --task demo --claim"],
+    ["a claim with --task after --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --task demo"],
+  ])("changes neither file after %s", (_label, session, command) =>
+    withStopFixture((f) => {
+      f.claim(OWNER);
+      f.stop("close");
+      const counterBefore = f.counter();
+      expect(f.claim(session, command)).toEqual({ status: 0, stdout: "" });
+      expect(f.owner()).toBe(ownerRecord(OWNER));
+      expect(f.counter()).toBe(counterBefore);
+    })(),
+  );
+
+  it("writes no owner file after a command that is not a claim", withStopFixture((f) => {
+    expect(f.claim(OWNER, "ls")).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBeUndefined();
+  }));
+
+  it("moves the ownership to the session that claims last", withStopFixture((f) => {
+    f.claim(OWNER);
+    f.stop("close");
+    f.stop("close");
+    f.claim(OTHER);
+    expect(f.owner()).toBe(ownerRecord(OTHER));
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    expect(f.counter()).toBeUndefined();
+    expect(f.decisionOf("close", { session: OTHER })).toBe("block");
+    expect(f.counter()).toMatch(/^close\n[0-9a-f]{40}\n1\n$/);
+    expect(f.escalations()).toHaveLength(0);
+  }));
+
   it("releases the stop after 3 blocks without progress and escalates one time", withStopFixture((f) => {
+    f.claim(OWNER);
     for (let i = 0; i < 3; i++) expect(f.decisionOf("close")).toBe("block");
     expect(f.escalations()).toHaveLength(0);
     expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
@@ -760,12 +952,14 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
   }));
 
   it("resets the counter when the state changes", withStopFixture((f) => {
+    f.claim(OWNER);
     for (let i = 0; i < 3; i++) f.stop("close");
     expect(f.decisionOf("push")).toBe("block");
     expect(f.escalations()).toHaveLength(0);
   }));
 
   it("resets the counter when HEAD changes", withStopFixture((f) => {
+    f.claim(OWNER);
     for (let i = 0; i < 3; i++) f.stop("story US-001");
     f.commit();
     expect(f.decisionOf("story US-001")).toBe("block");
@@ -775,29 +969,39 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
   it("keeps a separate counter in each worktree", withStopFixture((f) => {
     const other = join(f.root, "other");
     f.git(f.work, "worktree", "add", "-q", "-b", "feat/2-other", other);
+    f.claim(OWNER);
+    expect(f.owner(other)).toBeUndefined();
+    f.claim(OWNER, CLAIM_COMMAND, { cwd: other });
     f.stop("close");
     f.stop("close");
     const before = f.counter(f.work);
     expect(before).toMatch(/^close\n[0-9a-f]{40}\n2\n$/);
-    expect(f.counter(other)).toBe("");
+    expect(f.counter(other)).toBeUndefined();
     for (let i = 0; i < 3; i++) expect(f.decisionOf("close", { cwd: other })).toBe("block");
     expect(f.counter(other)).toMatch(/\n3\n$/);
     expect(f.counter(f.work)).toBe(before);
   }));
 
   it("runs the canonical hook through the Codex wrapper", withStopFixture((f) => {
+    expect(f.claim(OWNER, CLAIM_COMMAND, { hook: CODEX_STOP_HOOK })).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(ownerRecord(OWNER));
     expect(f.decisionOf("ci", { hook: CODEX_STOP_HOOK })).toBe("block");
+    expect(f.stop("ci", { hook: CODEX_STOP_HOOK, session: OTHER })).toEqual({ status: 0, stdout: "" });
     expect(f.stop("done", { hook: CODEX_STOP_HOOK })).toEqual({ status: 0, stdout: "" });
   }));
 
   it("wires Stop in Claude Code and Codex without a SubagentStop entry", () => {
-    const stopCommands = (rel: string) =>
-      (settings(rel).hooks?.Stop ?? []).flatMap((e) => e.hooks?.map((h) => h.command ?? "") ?? []);
-    expect(stopCommands(SETTINGS_JSON)).toEqual(['bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/task-next-stop.sh']);
+    expect(hookCommands(SETTINGS_JSON, "Stop")).toEqual(['bash "$CLAUDE_PROJECT_DIR"/.claude/hooks/task-next-stop.sh']);
     expect(settings(SETTINGS_JSON).hooks?.SubagentStop).toBeUndefined();
-    expect(stopCommands(".codex/hooks.json")).toEqual([
+    expect(hookCommands(".codex/hooks.json", "Stop")).toEqual([
       'bash "$(git rev-parse --show-toplevel)/.codex/hooks/task-next-stop.sh"',
     ]);
     expect(readFileSync(join(ROOT, CODEX_STOP_HOOK), "utf8")).toContain(".agro/hooks/task-next-stop.sh");
+  });
+
+  it.each([SETTINGS_JSON, ".codex/hooks.json"])("%s runs the Stop command on PostToolUse for Bash", (rel) => {
+    const claimCommands = hookCommands(rel, "PostToolUse", "Bash").filter((c) => c.includes("task-next-stop.sh"));
+    expect(hookCommands(rel, "Stop")).toHaveLength(1);
+    expect(claimCommands).toEqual(hookCommands(rel, "Stop"));
   });
 });
