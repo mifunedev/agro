@@ -37,14 +37,14 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/claude-code.md` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "executed: docs section names autoCompactWindow, 400000, settings-reference link (grep counts >=1); executed: grep finds CLAUDE_CODE_AUTO_COMPACT_WINDOW, --autocompact, settings.local, /autocompact; reasoned: section states /autocompact saves to user settings and project value wins; executed: supervisor SKILL.md:438 states 400k default and points at docs; executed: ste-check docs/harnesses/claude-code.md exit 0.",
+      "passes": true,
+      "notes": "executed: docs section names autoCompactWindow, 400000, settings-reference link (grep counts >=1); executed: grep finds CLAUDE_CODE_AUTO_COMPACT_WINDOW, --autocompact, settings.local, /autocompact; reasoned: section states /autocompact saves to user settings and project value wins; executed: supervisor SKILL.md:438 states 400k default and points at docs; executed: ste-check docs/harnesses/claude-code.md exit 0. Round 1 (review pass 1): executed: supervisor table adds status-line column (20/28/32/34%) and states the basis; docs scoped to harness checkout + 1M model, offer gate fact, <size> format, env beats --autocompact; ste-check exit 0 on both files.",
       "dependsOn": [],
       "files": [
         "docs/harnesses/claude-code.md",
         ".agro/skills/supervisor/SKILL.md"
       ],
-      "commit": "2177ef53",
+      "commit": "37b1a933",
       "rounds": 1
     },
     {
@@ -56,15 +56,15 @@
         "The transcript does not read or print a credential file."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "executed: advisor read evidence/manual-review.md; it holds default (400k from settings), env 1M, --autocompact 1m, /autocompact 1m (saved to user settings, project 400k stays active), and baseline (1m default) cases, each with a new CLAUDE_CONFIG_DIR, exit 0 each; the advisor reproduced the default, env, flag, /autocompact and baseline cases independently before planning. executed: grep finds no credential file read or print.",
+      "passes": true,
+      "notes": "executed: advisor read evidence/manual-review.md; it holds default (400k from settings), env 1M, --autocompact 1m, /autocompact 1m (saved to user settings, project 400k stays active), and baseline (1m default) cases, each with a new CLAUDE_CONFIG_DIR, exit 0 each; the advisor reproduced the default, env, flag, /autocompact and baseline cases independently before planning. executed: grep finds no credential file read or print. Round 1: executed: grep finds 0 session-UUID paths; $S used in cleanup; env+flag case recorded (1m from env); ste-check exit 0.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/autocompact-400k/evidence/manual-review.md"
       ],
-      "commit": "7f282ce7",
+      "commit": "c2658dc6",
       "rounds": 1
     }
   ],
