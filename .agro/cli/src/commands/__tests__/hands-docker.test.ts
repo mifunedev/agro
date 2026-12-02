@@ -503,6 +503,8 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("2N GiB");
     expect(help).toContain("75%");
     expect(help).toContain("docker version");
+    expect(help).toContain("`exec` and `fetch` refuse a hand that a brain in\nthe other mode created.");
+    expect(help).not.toContain("A verb refuses a hand");
     expect(help).toContain("Use `agro hands fetch` or\n`agro hands exec` for the remote.");
     expect(help).toContain("A plain `git fetch hand-<name>` does\nnot know the published port.");
     expect(help).toContain("A brain container needs a user-defined network that is\nnot internal.");

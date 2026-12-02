@@ -868,7 +868,7 @@ describe("docker provider owner nonce", () => {
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "a volume named agro-hand-alpha already exists; run agro hands destroy alpha to remove a leftover volume",
+      error: "a volume named agro-hand-alpha already exists; run agro hands destroy alpha to remove a leftover volume after the volume is 10 minutes old",
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
@@ -952,7 +952,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; run agro hands destroy alpha to remove a leftover volume",
+        "could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; run agro hands destroy alpha to remove a leftover volume after the volume is 10 minutes old",
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
@@ -971,6 +971,22 @@ describe("docker provider owner nonce", () => {
       ok: false,
       error:
         "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker rm failed with status 1: permission denied; run agro hands destroy alpha",
+    });
+  });
+
+  it("names the volume age in the destroy remedy when cleanup removes the container but not the volume", async () => {
+    const { provider } = setup(
+      createScript("alpha", {
+        [hostRun("alpha")]: ok(`${ID}\n`),
+        [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
+        [key("rm", "-f", ID)]: ok(),
+        [key("volume", "rm", "agro-hand-alpha")]: { status: 1, stderr: "volume is in use\n" },
+      }),
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error:
+        "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro hands destroy alpha after the volume is 10 minutes old",
     });
   });
 
@@ -1392,15 +1408,18 @@ describe("docker provider agro-hands network", () => {
     expect(networkCalls(calls)).toEqual([]);
   });
 
-  it("connects a recreated brain to agro-hands once when it lists hands", async () => {
+  it("lists hands in container mode with no network create and no network connect", async () => {
     const { provider, calls } = setup(
-      { ...brainNets("agro-sbx-local_default"), [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\tcontainer\n`) },
+      {
+        ...brainNets("agro-sbx-local_default"),
+        [NET_LABEL]: MISSING,
+        [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn2\tcontainer\n`),
+      },
       inContainer,
     );
-    expect((await provider.list()).ok).toBe(true);
-    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${BRAIN_HOST}`]);
     const listed = await provider.list();
     expect(listed.ok && listed.value[0].sshHost).toBe("agro-hand-alpha");
+    expect(networkCalls(calls)).toEqual([]);
   });
 
   it("keeps agro-hands and the brain connection after a hand is destroyed", async () => {

@@ -954,19 +954,21 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
   named `agro-hand-<name>` exists. For a labeled hand volume, the refusal
-  names the remedy `agro hands destroy <name>`. For a volume without hand
-  labels, the refusal says that the volume is not a hand volume and names the
-  remedy `docker volume rm agro-hand-<name>`. If the command cannot verify the
-  owner of the new volume, the command exits 1 and names the remedy
-  `agro hands destroy <name>`.
+  names the remedy `agro hands destroy <name>` after the volume is 10 minutes
+  old. For a volume without hand labels, the refusal says that the volume is
+  not a hand volume and names the remedy `docker volume rm agro-hand-<name>`.
+  If the command cannot verify the owner of the new volume, the command exits
+  1 and names the remedy `agro hands destroy <name>` after the volume is 10
+  minutes old.
 - Each call labels its new volume and its new container with the same owner
   value. When `create` or `fork` fails, the command removes only the resources
   with its own owner value. If `docker run` fails after Docker creates the
   container, the command removes that container and its own volume. The
   command never removes a resource with another owner value. If the command
   cannot remove its own container, volume, or image, the error names the
-  cleanup failure and the remedy `agro hands destroy <name>`. Cleanup removes
-  fork images before the volume.
+  cleanup failure and the remedy `agro hands destroy <name>`. When cleanup
+  removes the container but not the volume, the remedy applies after the
+  volume is 10 minutes old. Cleanup removes fork images before the volume.
 - If a volume inspect fails with an error other than "not found", `create`,
   `fork`, and `destroy` exit 1 with that error.
 - When two calls use the same name, the losing call never removes the hand or
@@ -1052,8 +1054,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   connects the brain container to `agro-hands` when the brain is not on the
   network. The verbs that resolve a hand include `exec`, `fetch`, and
   `create --project`. Thus a recreated brain container reaches its hands again
-  on its next verb. `list` also connects the brain to `agro-hands` after the
-  brain checks, so the SSH host that `list` reports resolves.
+  on its next verb that resolves a hand. `list` does not connect the brain to
+  `agro-hands` and does not create the network.
 - Exposure: all hands and the brain container share the `agro-hands` bridge.
   A hand can reach a service that the brain or another hand listens on, on
   any interface. Bind a service for the brain only to `127.0.0.1`.

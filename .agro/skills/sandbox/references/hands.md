@@ -80,6 +80,7 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
   A docker hand gets only the brain SSH public key.
   The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
   The docker provider runs each docker hand on the network `agro-hands`. The provider connects the brain container to `agro-hands` before a verb uses a hand.
+  Every hand and the brain container share `agro-hands`, so a hand can reach ports that the brain container or another hand listens on.
   The brain container needs its default host name. The docker provider refuses a brain container with a custom `--hostname`.
 - A fork copies the hand disk, including credentials.
   Fork only when every credential on the source hand can go to the new hand.

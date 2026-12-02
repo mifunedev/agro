@@ -342,8 +342,8 @@ Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
 name on the agro-hands network. The provider connects the brain container
 to that network. Another brain reaches the hand on a port of 127.0.0.1 and
-needs a local Docker endpoint. A verb refuses a hand that a brain in the
-other mode created. A brain container needs a user-defined network that is
+needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
+the other mode created. A brain container needs a user-defined network that is
 not internal.
 \`create\` refuses the default bridge and internal networks. The verbs
 refuse a brain container with a custom host name.

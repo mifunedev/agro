@@ -476,7 +476,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       if (!labeled.ok) return labeled;
       return fail(
         labeled.value
-          ? `a volume named ${named} already exists; run agro hands destroy ${name} to remove a leftover volume`
+          ? `a volume named ${named} already exists; run agro hands destroy ${name} to remove a leftover volume after the volume is 10 minutes old`
           : `a volume named ${named} already exists and is not a hand volume; remove it with docker volume rm ${named}`,
       );
     }
@@ -529,7 +529,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     const owner = docker(run, ["volume", "inspect", "--format", VOLUME_OWNER_FORMAT, volume]);
     if (!succeeded(owner)) {
       return fail(
-        `could not verify the owner of volume ${volume}: ${failure("volume inspect", owner)}; run agro hands destroy ${name} to remove a leftover volume`,
+        `could not verify the owner of volume ${volume}: ${failure("volume inspect", owner)}; run agro hands destroy ${name} to remove a leftover volume after the volume is 10 minutes old`,
       );
     }
     if ((owner.stdout ?? "").trim() !== nonce) return fail(`a volume named ${volume} already exists`);
@@ -537,24 +537,28 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return OK;
   }
 
-  function cleanup(name: string, created: Created): string[] {
+  function cleanup(name: string, created: Created): { failures: string[]; containerLeft: boolean } {
     const steps: [string, string[]][] = [];
     if (created.containerId !== undefined) steps.push(["rm", ["rm", "-f", created.containerId]]);
     if (created.image !== undefined) steps.push(["image rm", ["image", "rm", created.image]]);
     if (created.volume) steps.push(["volume rm", ["volume", "rm", containerName(name)]]);
     const failures: string[] = [];
+    let containerLeft = false;
     for (const [step, args] of steps) {
       if (step === "volume rm" && failures.length > 0) break;
       const result = docker(run, args);
-      if (!succeeded(result) && !/No such/.test(result.stderr ?? "")) failures.push(failure(step, result));
+      if (succeeded(result) || /No such/.test(result.stderr ?? "")) continue;
+      failures.push(failure(step, result));
+      if (step === "rm") containerLeft = true;
     }
-    return failures;
+    return { failures, containerLeft };
   }
 
   function abandon(name: string, created: Created, error: string): Failure {
-    const failures = cleanup(name, created);
+    const { failures, containerLeft } = cleanup(name, created);
     if (failures.length === 0) return fail(error);
-    return fail(`${error}; cleanup failed: ${failures.join("; ")}; run agro hands destroy ${name}`);
+    const wait = created.volume && !containerLeft ? " after the volume is 10 minutes old" : "";
+    return fail(`${error}; cleanup failed: ${failures.join("; ")}; run agro hands destroy ${name}${wait}`);
   }
 
   function waitForSshd(target: string, name: string): HandOutcome<void> {
@@ -800,7 +804,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   return {
     remoteCommand: (command) => `bash -lc ${shellQuote([command])}`,
     async list() {
-      const mode = ready(true);
+      const mode = ready(false);
       if (!mode.ok) return mode;
       const listed = call(["ps", "-a", "--no-trunc", "--filter", `label=${HAND_LABEL}`, "--format", PS_FORMAT]);
       if (!listed.ok) return listed;
