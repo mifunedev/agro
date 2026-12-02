@@ -2,6 +2,7 @@
   "schemaVersion": 1,
   "project": "agro",
   "branchName": "feat/1708-antigravity-statusline",
+  "pr": 1709,
   "description": "Add a canonical Antigravity CLI status line script in .agro/install/antigravity-statusline.sh, seed ~/.gemini/antigravity-cli/statusline.sh and the statusLine block in ~/.gemini/antigravity-cli/settings.json through .devcontainer/Dockerfile and .devcontainer/entrypoint.sh without overwriting existing user files, and document the defaults and overrides.",
   "review": true,
   "userStories": [
@@ -23,13 +24,14 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1-AC10 executed: ls -la shows 0755, bash -n .agro/install/antigravity-statusline.sh exit 0, pnpm vitest run .agro/scripts/__tests__/antigravity-statusline.test.ts exit 0 (10/10 passed; worker observed 10/10 RED before script creation). AC11 executed: pnpm typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/install/antigravity-statusline.sh",
         ".agro/scripts/__tests__/antigravity-statusline.test.ts"
-      ]
+      ],
+      "commit": "16447b614a81d98b7d184e6a200385738dc5cf92"
     },
     {
       "id": "US-002",
@@ -50,7 +52,9 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         ".devcontainer/Dockerfile",
         ".devcontainer/entrypoint.sh",
@@ -71,7 +75,9 @@
       "priority": 3,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-002"],
+      "dependsOn": [
+        "US-002"
+      ],
       "files": [
         "docs/harnesses/antigravity-cli.md",
         "CHANGELOG.md"
@@ -90,7 +96,11 @@
       "priority": 4,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001", "US-002", "US-003"],
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
       "files": [
         ".agro/tasks/antigravity-statusline/evidence/manual-review.md"
       ]
