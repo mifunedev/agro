@@ -36,7 +36,7 @@ JSON
 Observed output:
 
 ```text
-[Claude Opus 4.6 · high] 43% context > 5h 35% > 7d 75% ↻ Mon Dec 7 15:30 > feat/1708-antigravity-statusline
+[Claude Opus 4.6 · high] 43% context | 5h 35% | 7d 75% ↻ Mon Dec 7 15:30 | feat/1708-antigravity-statusline
 ```
 
 Exit status: `0`.
@@ -59,7 +59,7 @@ JSON
 Observed output:
 
 ```text
-[Antigravity] 0% context > feat/1708-antigravity-statusline
+[Antigravity] 0% context | feat/1708-antigravity-statusline
 ```
 
 Exit status: `0`.
@@ -107,7 +107,7 @@ printf '%s\n' '{not valid json' | TZ=UTC bash .agro/install/antigravity-statusli
 Observed output:
 
 ```text
-[Antigravity] 0% context > feat/1708-antigravity-statusline
+[Antigravity] 0% context | feat/1708-antigravity-statusline
 ```
 
 Exit status: `0`.

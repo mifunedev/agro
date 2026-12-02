@@ -94,7 +94,7 @@ Sandbox provisioning installs `.agro/install/antigravity-statusline.sh` to `~/.g
 The default script prints the format below:
 
 ```text
-[<model>[ · <effort>]] <pct>% context[ > <usage>][ > <branch>]
+[<model>[ · <effort>]] <pct>% context[ | <usage>][ | <branch>]
 ```
 
 The status line shows the active model, optional effort level, context percentage, quota usage, and current git branch or short detached `HEAD` SHA. Outside a git work tree, the script omits the branch segment.
