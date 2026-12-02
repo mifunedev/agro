@@ -1,0 +1,132 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1704-clipboard-proxy-host",
+  "description": "Clipboard on any node behind a private proxy host: remove the sandbox-only guard and add --allow-host while keeping token auth.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Probe the exe.dev private proxy",
+      "description": "As the advisor, I want measured facts about the exe.dev private proxy so that the design stories use real headers and bind rules.",
+      "acceptanceCriteria": [
+        "The worker runs a throwaway Node HTTP listener on this VM at port `<probe port>` in the range 3000 to 9999. The listener logs the `Host`, `Origin`, `X-Forwarded-Host`, `X-Forwarded-Proto`, and remote address of each request.",
+        "The worker runs `ss -ltn` before the listener starts and confirms that no listener holds the probe port. The worker sets `blocked` and stops no process when a listener holds the probe port.",
+        "The probe runs the listener two times: one time bound to `127.0.0.1`, one time bound to `0.0.0.0`. For each bind, the operator opens `https://<vm>.exe.xyz:<probe port>/` in a signed-in browser. (external)",
+        "`.agro/tasks/clipboard-proxy-host/evidence/proxy-probe.md` records, for each bind, whether the request arrived and the exact header values.",
+        "The probe record states whether a browser `fetch` POST from the proxied page sends an `Origin` header, and its exact value.",
+        "The worker stops each probe listener. No probe process remains in `ss -ltn` output."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/clipboard-proxy-host/evidence/proxy-probe.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Remove the sandbox-only guard",
+      "description": "As an operator on an exe.dev VM without Docker, I want `agro clipboard start` and `agro clipboard stop` to run on the current node. Then clipboard needs no sandbox container.",
+      "acceptanceCriteria": [
+        "`runClipboard` in `.agro/cli/src/commands/clipboard.ts` calls no sandbox detection. The worker deletes the `insideSandbox` dependency.",
+        "With no `/etc/agro/sandbox`, no `/.dockerenv`, and no `AGRO_EXECUTION_TARGET`, `agro clipboard start` starts the service and prints the credential URL.",
+        "The worker replaces the test `refuses the host before accessing project state` in `.agro/cli/src/__tests__/clipboard.test.ts`. The new test starts and stops the service on a node with no sandbox marker.",
+        "`printClipboardHelp` and the `clipboard` line in `.agro/cli/src/cli.ts` contain no text that limits clipboard to the sandbox.",
+        "`pnpm test` exits 0 and `pnpm typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/clipboard.ts",
+        ".agro/cli/src/__tests__/clipboard.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/bundle-identity.test.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Accept an allowed proxy host",
+      "description": "As an operator, I want `agro clipboard start --allow-host <hostname>` so that the service accepts requests through a private proxy host and still requires the token.",
+      "acceptanceCriteria": [
+        "`parseClipboardArgs` accepts `--allow-host <hostname>` one or more times, in any order with `--port`.",
+        "`parseClipboardArgs` rejects a value that holds a scheme, a port, a path, a wildcard, or whitespace. The error names the bad value and says \"exact hostname\".",
+        "`State` in `clipboard.ts` stores `allowedHosts` as a string array. `readState` rejects a state file whose `allowedHosts` is not an array of exact hostnames.",
+        "A repeated `start` with a different `--allow-host` set exits 1 and tells the operator to stop the service first.",
+        "`trustedRequest` in `.agro/cli/src/lib/clipboard/server.ts` accepts a `Host` equal to an allowed host, with or without a port. The function accepts an `Origin` equal to `https://<Host>` or `http://<Host>` for that request.",
+        "`trustedRequest` keeps the loopback rule unchanged. A request with a `Host` outside loopback and outside `allowedHosts` returns HTTP 403.",
+        "Each `/api/*` request through an allowed host without a valid bearer token returns HTTP 401.",
+        "The bind address follows the US-001 evidence. If the proxy reaches a `127.0.0.1` bind, the service keeps the `127.0.0.1` bind. If the proxy reaches only a `0.0.0.0` bind, `listenClipboardServer` binds `0.0.0.0` only when `allowedHosts` is not empty.",
+        "With one allowed host, `start` prints `https://<host>:<port>/#token=<token>` in addition to the loopback URL.",
+        "`.agro/cli/src/lib/clipboard/__tests__/server.test.ts` covers four cases. An allowed Host with a matching `https` Origin returns 201. An allowed Host with a foreign Origin returns 403. An unlisted Host returns 403. An allowed Host without a token returns 401.",
+        "`.agro/cli/src/__tests__/clipboard.test.ts` covers the parse rules and the state validation for `allowedHosts`.",
+        "`pnpm test` exits 0 and `pnpm typecheck` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/clipboard.ts",
+        ".agro/cli/src/lib/clipboard/server.ts",
+        ".agro/cli/src/lib/clipboard/__tests__/server.test.ts",
+        ".agro/cli/src/__tests__/clipboard.test.ts"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Update docs and changelog",
+      "description": "As an operator, I want the docs to describe clipboard on any node and the allowed-host option so that the docs match the CLI.",
+      "acceptanceCriteria": [
+        "Four doc sections contain no \"sandbox-only\" or \"inside the sandbox\" limit on clipboard. The sections are `docs/connecting.md` \u00a7 Clipboard access, `docs/lifecycle-commands.md` \u00a7 Clipboard files, `docs/security-considerations.md` \u00a7 Clipboard upload boundary, and `.agro/cli/README.md` \u00a7 Clipboard file handoff.",
+        "The same four sections document `--allow-host <hostname>`. Each section tells the operator to list only a host behind access control, such as an exe.dev private proxy host.",
+        "`docs/connecting.md` gives an exe.dev example: `agro clipboard start --allow-host <vm>.exe.xyz`, then open `https://<vm>.exe.xyz:3500/#token=<token>`.",
+        "The row for `agro clipboard` in `docs/lifecycle-commands.md` line 53 and in `.agro/cli/README.md` line 108 shows `--allow-host`.",
+        "`CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for the removed guard and the new `--allow-host` option, with the issue link [#1704](https://github.com/mifunedev/agro/issues/1704).",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 for each changed doc section."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        "docs/connecting.md",
+        "docs/lifecycle-commands.md",
+        "docs/security-considerations.md",
+        ".agro/cli/README.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Record manual review evidence",
+      "description": "As the advisor, I want a command transcript and a proxy upload record so that Close can fill the PR manual review section.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/clipboard-proxy-host/evidence/manual-review.md` records `agro clipboard start --port <free port> --allow-host <vm>.exe.xyz` on this VM with no sandbox marker, and the exit status. The transcript redacts the token.",
+        "Before start, the transcript shows `ss -ltn` output that proves `<free port>` is free. If the port is busy, the story sets `blocked` and stops no process.",
+        "The run sets `AGRO_HOME` inline to a new temp path. The temp path does not exist before the run. The story deletes no existing data.",
+        "The operator opens the printed `https://<vm>.exe.xyz:<free port>/` URL and uploads one PNG with a caption. The transcript records the batch path and the manifest. (external)",
+        "The transcript records `curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.example' http://127.0.0.1:<free port>/` and its output `403`.",
+        "The transcript records `agro clipboard stop`, its exit status, and the removal of the temp `AGRO_HOME` path."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/clipboard-proxy-host/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
