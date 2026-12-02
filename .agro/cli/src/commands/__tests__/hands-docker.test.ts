@@ -334,7 +334,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stderr()).toBe("agro hands create: git remote add hand-foo failed: error: remote hand-foo already exists.\n");
   });
 
-  it("keeps an existing docker hand remote with the same URL without set-url or a notice", async () => {
+  it("keeps and marks an unmarked docker hand remote with the same URL without set-url or a notice", async () => {
     const r = fakeDocker({ remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" } });
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
@@ -343,7 +343,11 @@ describe("agro hands with hands.provider docker", () => {
       ["add", "hand-w", "sandbox@127.0.0.1:projects/acme/widget"],
       ["get-url", "hand-w"],
     ]);
-    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
+    const markAt = r.calls.findIndex((c) => c.cmd === "git" && c.args[2] === "config" && c.args[3] !== "--get");
+    const pushAt = r.calls.findIndex((c) => c.cmd === "git" && c.args.includes("push"));
+    expect(r.calls[markAt].args.slice(2)).toEqual(["config", "remote.hand-w.agroHand", "docker"]);
+    expect(markAt).toBeLessThan(pushAt);
+    expect(r.marks["hand-w"]).toBe("docker");
     expect(h.stderr()).toBe("");
   });
 

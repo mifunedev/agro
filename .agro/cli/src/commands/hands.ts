@@ -685,7 +685,7 @@ function pushProject(
     return added.result.status ?? 1;
   }
   if (added.previous !== undefined) io.stderr(`${prefix}: remote ${remote} pointed ${added.previous} -> ${url}\n`);
-  if (retarget && added.action !== "keep") {
+  if (retarget) {
     const marked = markRemote(deps, local.path, remote);
     if (marked.status !== 0) {
       io.stderr(
