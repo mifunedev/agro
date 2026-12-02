@@ -36,7 +36,7 @@ import {
   type RunResult,
 } from "../commands/lifecycle.js";
 import { runSandboxCommand } from "../controllers/sandbox.js";
-import { agroConfigPath } from "../lib/agro-config.js";
+import { agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { readSecret, secretsFilePath, setSecret } from "../lib/secrets.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { withInvokedBinAsync } from "./invoked-bin.js";
@@ -1121,12 +1121,12 @@ describe("docker verb routing", () => {
     const root = makeRepo();
     writeOhJson(root, { name: "configured", runtime: "docker" });
     const seen: unknown[][] = [];
-    const run: LifecycleRunner = (cmd, args) => {
-      const stored = readOhJson(root) as Record<string, { homeVolume?: string } | string | undefined>;
+    const run: LifecycleRunner = (_cmd, args) => {
+      const stored = readAgroConfig(agroConfigPath(root));
       const env = fs.readFileSync(args[args.indexOf("--extra-env-file") + 1], "utf8");
       seen.push([
         stored.nodeId,
-        (stored.storage as { homeVolume?: string } | undefined)?.homeVolume,
+        stored.storage?.homeVolume,
         env.match(/^AGRO_NODE_ID=(.*)$/m)?.[1],
         env.match(/^AGRO_HOME_VOLUME=(.*)$/m)?.[1],
       ]);

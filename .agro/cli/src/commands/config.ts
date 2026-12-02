@@ -6,6 +6,7 @@ import {
   agroConfigPath,
   readAgroConfig,
 } from "../lib/agro-config.js";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { brainHarnessRoot, resolveHandProviderId, retiredHandsNotice } from "../lib/hands/provider.js";
 import {
@@ -56,7 +57,9 @@ function currentHomePath(root: string): string | undefined {
 }
 
 function existingNamedVolume(root: string, run: LifecycleRunner): string | undefined {
-  for (const volume of namedVolumeNames(root)) {
+  const file = agroConfigPath(root);
+  const config = existsSync(file) ? readAgroConfig(file) : undefined;
+  for (const volume of namedVolumeNames(root, config)) {
     const result = run("docker", ["volume", "inspect", volume], { stdio: "capture" });
     if (result.error === undefined && result.status === 0) return volume;
   }

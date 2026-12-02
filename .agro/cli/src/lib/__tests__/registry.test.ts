@@ -13,7 +13,7 @@ import {
   readSandboxEntry,
   registryRoot,
   resolveSandboxRoot,
-  withNewNodeIdentity,
+  withNodeIdentity,
 } from "../registry.js";
 import type { LifecycleRunner, RunResult } from "../execution/runner.js";
 import { withInvokedBin } from "../../__tests__/invoked-bin.js";
@@ -108,7 +108,7 @@ describe("ensureNodeIdentity", () => {
   });
 
   it("names a new node's home volume agro-home-<nodeId>", () => {
-    const fresh = withNewNodeIdentity({ version: 1, name: "box", storage: { homePath: "/srv/home" } });
+    const fresh = withNodeIdentity({ version: 1, name: "box", storage: { homePath: "/srv/home" } }, true);
     expect(fresh.nodeId).toMatch(/^[0-9a-f]{12}$/);
     expect(fresh.storage).toEqual({ homePath: "/srv/home", homeVolume: `agro-home-${fresh.nodeId}` });
   });

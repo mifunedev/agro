@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
-import { INSPECT_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
+import { INSPECT_FORMAT } from "../../lib/hands/docker-provider.js";
 import { handsHelp, runHands, type HandsDeps } from "../hands.js";
 
 const VERSION = "0.41.1";
@@ -81,7 +81,8 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.includes("label=agro.role=brain")) {
-      return args.includes(`label=agro.node.id=${NODE_ID}`) ? ok(`${BRAIN_ID}\n`) : ok("");
+      const networks = options.brainNetworks ?? "agro-sbx-local_default,agro-hands";
+      return args.includes(`label=agro.node.id=${NODE_ID}`) ? ok(`${BRAIN_ID}\t${networks}\n`) : ok("");
     }
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
@@ -94,9 +95,6 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "container" && second === "inspect") {
       const target = args[args.length - 1];
-      if (args[3] === NETWORKS_FORMAT) {
-        return target === BRAIN_ID ? ok(`${BRAIN_ID} ${options.brainNetworks ?? "agro-sbx-local_default agro-hands"}\n`) : noSuch(target);
-      }
       const index = hands.findIndex((hand) => hand.name === target || hand.id === target);
       const found = hands[index];
       if (found === undefined) return noSuch(target);
@@ -412,12 +410,13 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
     expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]]);
-    expect(dockerCalls(r.calls)).toContainEqual(["container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_ID]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "ps" && args.includes("label=agro.role=brain"))).toBe(true);
     expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
   });
 
   it.each([
     ["without AGRO_NODE_ID", {}, "this brain runs in a container without AGRO_NODE_ID"],
+    ["with a malformed AGRO_NODE_ID", { AGRO_NODE_ID: "not-a-node-id" }, "this brain runs in a container without AGRO_NODE_ID"],
     ["whose node label no container carries", { AGRO_NODE_ID: "ffffffffffff" }, "no running container carries the label agro.node.id=ffffffffffff"],
   ])("exits 1 and names the remedy in a brain container %s", async (_case, env, reason) => {
     const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
@@ -454,7 +453,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
     expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "-o", "Port=49153", "--", "sandbox@127.0.0.1", "bash -lc true"]]);
-    expect(dockerCalls(r.calls).some((args) => args[2] === NETWORKS_FORMAT)).toBe(false);
+    expect(dockerCalls(r.calls).some((args) => args.includes("label=agro.role=brain"))).toBe(false);
   });
 
   it("fetches the hand remote with the published port", async () => {

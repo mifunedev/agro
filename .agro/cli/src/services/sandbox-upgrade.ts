@@ -66,7 +66,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
   }
   try {
     writeSync(fd, `${process.pid}\n`);
-    const config = readAgroConfig(configFile);
+    let config = readAgroConfig(configFile);
     if (config.image?.mode !== "image") {
       io.stderr(`${prefix} ${opts.name} requires image.mode "image"\n`);
       return 1;
@@ -92,7 +92,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
         return 1;
       }
     }
-    const identified = ensureNodeIdentity(root, config);
+    config = ensureNodeIdentity(root, config);
     const apply = (ref: string): Promise<number> => runSandbox({ bin: opts.bin, cwd: root, imageRef: ref, run }, io);
     let failure: string | undefined;
     try {
@@ -103,7 +103,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
     }
     if (failure === undefined) {
       try {
-        (opts.writeConfig ?? writeAgroConfig)(root, { ...identified, image: { ...config.image, ref: imageRef } });
+        (opts.writeConfig ?? writeAgroConfig)(root, { ...config, image: { ...config.image, ref: imageRef } });
         return 0;
       } catch (error) {
         failure = `config persistence failed (${messageOf(error)})`;

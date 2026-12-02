@@ -23,8 +23,6 @@ import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
 import { DEFAULT_SANDBOX_NAME, resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
-export const SANDBOX_NAME_PATTERN = SERVICE_NAME;
-
 export const DEFAULT_NAME_PREFIX = "agro-sbx-";
 
 export function agroHome(): string {
@@ -36,29 +34,23 @@ export function registryRoot(): string {
 }
 
 export function assertSandboxName(name: string): void {
-  if (!SANDBOX_NAME_PATTERN.test(name)) {
+  if (!SERVICE_NAME.test(name)) {
     throw new Error(
       `invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit`,
     );
   }
 }
 
-function newNodeId(): string {
-  return randomBytes(6).toString("hex");
+export function legacyHomeVolume(name: string): string {
+  return `${name}_workspace`;
 }
 
-export function withNewNodeIdentity(config: AgroConfig): AgroConfig {
-  const nodeId = newNodeId();
-  return { ...config, nodeId, storage: { ...config.storage, homeVolume: `agro-home-${nodeId}` } };
-}
-
-export function withNodeIdentity(config: AgroConfig): AgroConfig {
+export function withNodeIdentity(config: AgroConfig, fresh = false): AgroConfig {
   if (config.nodeId !== undefined && config.storage?.homeVolume !== undefined) return config;
-  return {
-    ...config,
-    nodeId: config.nodeId ?? newNodeId(),
-    storage: { ...config.storage, homeVolume: config.storage?.homeVolume ?? `${config.name ?? DEFAULT_SANDBOX_NAME}_workspace` },
-  };
+  const nodeId = config.nodeId ?? randomBytes(6).toString("hex");
+  const homeVolume =
+    config.storage?.homeVolume ?? (fresh ? `agro-home-${nodeId}` : legacyHomeVolume(config.name ?? DEFAULT_SANDBOX_NAME));
+  return { ...config, nodeId, storage: { ...config.storage, homeVolume } };
 }
 
 export function ensureNodeIdentity(root: string, config: AgroConfig): AgroConfig {
@@ -78,7 +70,7 @@ export function listEntries(): string[] {
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => SANDBOX_NAME_PATTERN.test(name))
+    .filter((name) => SERVICE_NAME.test(name))
     .filter((name) => existsSync(agroConfigPath(join(root, name))))
     .sort();
 }

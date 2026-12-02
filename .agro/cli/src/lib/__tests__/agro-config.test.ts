@@ -210,8 +210,10 @@ describe("validateAgroConfig", () => {
     }
   });
 
-  it("registers nodeId in AGRO_CONFIG_FIELDS", () => {
-    expect(AGRO_CONFIG_FIELDS.find((field) => field.path === "nodeId")).toEqual({ path: "nodeId", type: "string" });
+  it("keeps nodeId and storage.homeVolume out of AGRO_CONFIG_FIELDS", () => {
+    const paths = AGRO_CONFIG_FIELDS.map((field) => field.path);
+    expect(paths).not.toContain("nodeId");
+    expect(paths).not.toContain("storage.homeVolume");
   });
 
   it("accepts a Docker volume name for storage.homeVolume and rejects any other value", () => {
@@ -223,10 +225,6 @@ describe("validateAgroConfig", () => {
         "agro.json: storage.homeVolume must be a Docker volume name",
       );
     }
-    expect(AGRO_CONFIG_FIELDS.find((field) => field.path === "storage.homeVolume")).toEqual({
-      path: "storage.homeVolume",
-      type: "string",
-    });
   });
 
   it("loads an agro.json that still carries a retired build.skipPnpmInstall key", () => {

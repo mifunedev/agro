@@ -1,7 +1,7 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { microvmImageRef } from "../execution/microvm-target.js";
 import { join } from "node:path";
-import { SERVICE_NAME } from "../agro-config.js";
+import { NODE_ID, SERVICE_NAME } from "../agro-config.js";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -27,7 +27,6 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.spec"}}',
   '{{index .Config.Labels "agro.hand.mode"}}',
 ].join("\t");
-export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const START_SCRIPT = [
   "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
   'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
@@ -59,8 +58,11 @@ const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
 const HAND_NAME_RULE = `--name must make ${HAND_PREFIX}<name> 1-63 lowercase letters, digits and dashes, and the name must start and end with a letter or digit`;
+const NODE_LABEL = "agro.node=1";
 const NODE_ID_LABEL = "agro.node.id";
-const BRAIN_ROLE_LABEL = "agro.role=brain";
+const NAME_LABEL = "agro.name";
+const ROLE_LABEL = "agro.role";
+const PROVIDER_LABEL = "agro.provider=docker";
 const RECREATE_BRAIN =
   "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
@@ -247,20 +249,25 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   function readBrain(): HandOutcome<Brain | null> {
     if (!deps.inContainer()) return { ok: true, value: null };
     const nodeId = (deps.env.AGRO_NODE_ID ?? "").trim();
-    if (nodeId === "") return fail(`this brain runs in a container without AGRO_NODE_ID; ${RECREATE_BRAIN}`);
-    const label = `label=${NODE_ID_LABEL}=${nodeId}`;
-    const listed = call(["ps", "--no-trunc", "--filter", label, "--filter", `label=${BRAIN_ROLE_LABEL}`, "--format", "{{.ID}}"]);
+    if (!NODE_ID.test(nodeId)) return fail(`this brain runs in a container without AGRO_NODE_ID; ${RECREATE_BRAIN}`);
+    const listed = call([
+      "ps",
+      "--no-trunc",
+      "--filter",
+      `label=${NODE_ID_LABEL}=${nodeId}`,
+      "--filter",
+      `label=${ROLE_LABEL}=brain`,
+      "--format",
+      "{{.ID}}\t{{.Networks}}",
+    ]);
     if (!listed.ok) return listed;
-    const ids = listed.value.split(/\s+/).filter((id) => id !== "");
-    if (ids.length === 0) return fail(`no running container carries the label ${NODE_ID_LABEL}=${nodeId}; ${RECREATE_BRAIN}`);
-    if (ids.length > 1) {
-      return fail(`${ids.length} running containers carry the label ${NODE_ID_LABEL}=${nodeId}; remove every copy but this brain`);
+    const rows = listed.value.split("\n").filter((row) => row.trim() !== "");
+    if (rows.length === 0) return fail(`no running container carries the label ${NODE_ID_LABEL}=${nodeId}; ${RECREATE_BRAIN}`);
+    if (rows.length > 1) {
+      return fail(`${rows.length} running containers carry the label ${NODE_ID_LABEL}=${nodeId}; remove every copy but this brain`);
     }
-    const inspected = call(["container", "inspect", "--format", NETWORKS_FORMAT, ids[0]]);
-    if (!inspected.ok) return inspected;
-    const [id = "", ...networks] = inspected.value.split(/\s+/).filter((field) => field !== "");
-    if (id !== ids[0]) return fail(`docker container inspect returned malformed output for ${ids[0]}`);
-    return { ok: true, value: { id, networks } };
+    const [id = "", networks = ""] = rows[0].trim().split("\t");
+    return { ok: true, value: { id, networks: networks.split(",").filter((network) => network !== "") } };
   }
 
   function containerMode(): boolean {
@@ -604,26 +611,18 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       container,
       "--hostname",
       container,
-      "--label",
-      HAND_LABEL,
-      "--label",
-      `agro.hand.name=${name}`,
-      "--label",
-      `agro.hand.spec=${spec}`,
-      "--label",
-      `agro.hand.owner=${owner}`,
-      "--label",
-      `agro.hand.mode=${mode}`,
-      "--label",
-      "agro.node=1",
-      "--label",
-      `${NODE_ID_LABEL}=${owner}`,
-      "--label",
-      `agro.name=${container}`,
-      "--label",
-      "agro.role=hand",
-      "--label",
-      "agro.provider=docker",
+      ...[
+        HAND_LABEL,
+        `agro.hand.name=${name}`,
+        `agro.hand.spec=${spec}`,
+        `agro.hand.owner=${owner}`,
+        `agro.hand.mode=${mode}`,
+        NODE_LABEL,
+        `${NODE_ID_LABEL}=${owner}`,
+        `${NAME_LABEL}=${container}`,
+        `${ROLE_LABEL}=hand`,
+        PROVIDER_LABEL,
+      ].flatMap((label) => ["--label", label]),
       "--restart",
       "unless-stopped",
       "--init",

@@ -16,11 +16,12 @@ import {
   type RunResult,
 } from "../lib/execution/runner.js";
 import { renderComposeEnv } from "../lib/config-render.js";
-import { getAgroConfigValue, agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
+import { getAgroConfigValue, agroConfigPath, readAgroConfig, VOLUME_NAME, type AgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
 import {
   ensureNodeIdentity,
+  legacyHomeVolume,
   materialize,
   registryRoot,
   resolveSandboxEntry,
@@ -329,6 +330,8 @@ export function runComposeConfig(opts: SandboxTargetOptions, extra: string[] = [
   });
 }
 
+const VOLUME_KEY_LINE = new RegExp(`^ {2}(${VOLUME_NAME.source.slice(1, -1)}):\\s*$`);
+
 export function namedVolumes(root: string): string[] {
   let text: string;
   try {
@@ -342,17 +345,17 @@ export function namedVolumes(root: string): string[] {
   const names: string[] = [];
   for (const line of lines.slice(start + 1)) {
     if (/^\S/.test(line)) break;
-    const match = /^ {2}([A-Za-z0-9][A-Za-z0-9_.-]*):\s*$/.exec(line);
+    const match = VOLUME_KEY_LINE.exec(line);
     if (match) names.push(match[1]);
   }
   return names;
 }
 
-export function namedVolumeNames(root: string): string[] {
-  const project = sandboxName(root);
-  const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? configuredString(root, "storage.homeVolume");
+export function namedVolumeNames(root: string, config: AgroConfig | undefined): string[] {
+  const project = fromProcessEnv("SANDBOX_NAME") ?? (config?.name || DEFAULT_CONTAINER_NAME);
+  const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? config?.storage?.homeVolume;
   return namedVolumes(root).map((volume) =>
-    volume === "workspace" && homeVolume !== undefined ? homeVolume : `${project}_${volume}`,
+    volume === "workspace" ? (homeVolume ?? legacyHomeVolume(project)) : `${project}_${volume}`,
   );
 }
 
@@ -393,7 +396,7 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
           "stay there. Delete that directory yourself if you also want them gone.\n\n",
       );
     } else {
-      const volumes = namedVolumeNames(root);
+      const volumes = namedVolumeNames(root, config);
       io.stdout("`docker compose down -v` removes the containers and deletes\n");
       io.stdout(
         volumes.length > 0

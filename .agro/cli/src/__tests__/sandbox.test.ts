@@ -69,6 +69,11 @@ function makeIo(answers?: string[]): {
 const readJson = (path: string): Record<string, unknown> =>
   JSON.parse(readFileSync(path, "utf8"));
 
+const renderedIdentity = (args: string[]) => {
+  const env = readFileSync(args[args.indexOf("--extra-env-file") + 1], "utf8");
+  return { nodeId: env.match(/^AGRO_NODE_ID=(.*)$/m)?.[1], homeVolume: env.match(/^AGRO_HOME_VOLUME=(.*)$/m)?.[1] };
+};
+
 function tempDir(prefix = "oh-sandbox-repo-"): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   cleanups.push(dir);
@@ -119,22 +124,15 @@ describe("agro sandbox upgrade", () => {
     const root = seed("box", { mode: "image", ref: previous }, {});
     const seen: Record<string, unknown>[] = [];
     const run: LifecycleRunner = (_cmd, args) => {
-      const env = readFileSync(args[args.indexOf("--extra-env-file") + 1], "utf8");
-      const stored = readJson(join(root, "agro.json"));
-      seen.push({
-        nodeId: stored.nodeId,
-        homeVolume: (stored.storage as Record<string, unknown>).homeVolume,
-        renderedNodeId: env.match(/^AGRO_NODE_ID=(.*)$/m)?.[1],
-        renderedVolume: env.match(/^AGRO_HOME_VOLUME=(.*)$/m)?.[1],
-      });
+      const stored = readAgroConfig(join(root, "agro.json"));
+      seen.push({ stored: { nodeId: stored.nodeId, homeVolume: stored.storage?.homeVolume }, rendered: renderedIdentity(args) });
       return { status: 0 };
     };
     expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.13.0", run }, makeIo().io)).toBe(0);
     const after = readJson(join(root, "agro.json"));
     expect(after.nodeId).toMatch(/^[0-9a-f]{12}$/);
-    expect(seen).toEqual([
-      { nodeId: after.nodeId, homeVolume: "box_workspace", renderedNodeId: after.nodeId, renderedVolume: "box_workspace" },
-    ]);
+    const identity = { nodeId: after.nodeId, homeVolume: "box_workspace" };
+    expect(seen).toEqual([{ stored: identity, rendered: identity }]);
     expect(after.storage).toEqual({ homePath: "/srv/persistent-home", homeVolume: "box_workspace" });
     expect(after.image).toEqual({ mode: "image", ref: target });
   });
@@ -369,11 +367,10 @@ describe("agro sandbox install — node identity", () => {
 
   it("writes a 12-hex nodeId for a new entry before compose renders it, and keeps it on reinstall", async () => {
     const registryPath = registry();
-    const rendered: string[] = [];
+    const rendered: ReturnType<typeof renderedIdentity>[] = [];
     const run: LifecycleRunner = (cmd, args) => {
       if (cmd === "git") return { status: 0, stdout: "" };
-      const i = args.indexOf("--extra-env-file");
-      if (i !== -1) rendered.push(readFileSync(args[i + 1], "utf8"));
+      if (args.includes("--extra-env-file")) rendered.push(renderedIdentity(args));
       return { status: 0 };
     };
     expect(await install("ident", run)).toBe(0);
@@ -381,8 +378,7 @@ describe("agro sandbox install — node identity", () => {
     const nodeId = stored.nodeId as string;
     expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
     expect(stored.storage).toEqual({ homeVolume: `agro-home-${nodeId}` });
-    expect(rendered.at(-1)).toContain(`AGRO_NODE_ID=${nodeId}\n`);
-    expect(rendered.at(-1)).toContain(`AGRO_HOME_VOLUME=agro-home-${nodeId}\n`);
+    expect(rendered.at(-1)).toEqual({ nodeId, homeVolume: `agro-home-${nodeId}` });
     expect(await install("ident", run)).toBe(0);
     const again = readJson(agroConfigPath(join(registryPath, "ident")));
     expect(again.nodeId).toBe(nodeId);
@@ -400,23 +396,18 @@ describe("agro sandbox install — node identity", () => {
     expect(stored.storage).toEqual({ homeVolume: "legacy_workspace" });
   });
 
-  it("never copies a home volume from a checkout seed", async () => {
+  it.each([
+    ["a nodeId", { nodeId: "0a1b2c3d4e5f" }],
+    ["a home volume", { storage: { homeVolume: "shared-home" } }],
+  ])("never copies %s from a checkout seed", async (_field, seeded) => {
     const registryPath = registry();
     const checkout = tempDir("oh-sandbox-seed-");
-    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, storage: { homeVolume: "shared-home" } })}\n`);
+    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, ...seeded })}\n`);
     expect(await install("seeded", makeRunner().run, checkout)).toBe(0);
     const stored = readJson(agroConfigPath(join(registryPath, "seeded")));
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.nodeId).not.toBe("0a1b2c3d4e5f");
     expect(stored.storage).toEqual({ homeVolume: `agro-home-${stored.nodeId}` });
-  });
-
-  it("never copies a nodeId from a checkout seed", async () => {
-    const registryPath = registry();
-    const checkout = tempDir("oh-sandbox-seed-");
-    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, nodeId: "0a1b2c3d4e5f" })}\n`);
-    expect(await install("seeded", makeRunner().run, checkout)).toBe(0);
-    const nodeId = readJson(agroConfigPath(join(registryPath, "seeded"))).nodeId;
-    expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
-    expect(nodeId).not.toBe("0a1b2c3d4e5f");
   });
 
   it("gives two new entries two different nodeIds", async () => {

@@ -21,7 +21,6 @@ import {
   materialize,
   nextDefaultName,
   readSandboxEntry,
-  withNewNodeIdentity,
   withNodeIdentity,
 } from "../lib/registry.js";
 import { runSandbox, type LifecycleIO } from "./lifecycle.js";
@@ -205,10 +204,6 @@ export async function runSandboxInstall(
 
   const existing = readEntryConfig(name, `${opts.bin} sandbox install`);
   const config = seedConfig(name, checkout, mergeSettings(existing, repoSeed), run);
-  delete config.nodeId;
-  if (existing?.nodeId !== undefined) config.nodeId = existing.nodeId;
-  const { homeVolume: _seededVolume, ...storage } = config.storage ?? {};
-  config.storage = existing?.storage?.homeVolume === undefined ? storage : { ...storage, homeVolume: existing.storage.homeVolume };
 
   const buildRequested =
     config.image?.mode === "build" &&
@@ -267,7 +262,10 @@ export async function runSandboxInstall(
     ...(useNoBuild ? { noBuild: true } : {}),
   };
 
-  const identified = existing === undefined ? withNewNodeIdentity(config) : withNodeIdentity(config);
+  const identified = withNodeIdentity(
+    { ...config, nodeId: existing?.nodeId, storage: { ...config.storage, homeVolume: existing?.storage?.homeVolume } },
+    existing === undefined,
+  );
 
   if (opts.printArgv === true) {
     const preview = mkdtempSync(join(tmpdir(), "oh-sandbox-preview-"));

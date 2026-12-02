@@ -92,7 +92,7 @@ export const SERVICE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
 export const NODE_ID = /^[0-9a-f]{12}$/;
 
-const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
+export const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 
 export const SANDBOX_RUNTIME = "docker" as const;
 
@@ -391,9 +391,10 @@ export interface AgroConfigField {
   values?: readonly string[];
 }
 
+export const RECORDED_FIELDS = ["nodeId", "storage.homeVolume"] as const;
+
 export const AGRO_CONFIG_FIELDS: readonly AgroConfigField[] = [
   { path: "name", type: "string" },
-  { path: "nodeId", type: "string" },
   { path: "repo", type: "string" },
   { path: "checkout", type: "string" },
   { path: "timezone", type: "string" },
@@ -412,7 +413,6 @@ export const AGRO_CONFIG_FIELDS: readonly AgroConfigField[] = [
   { path: "image.mode", type: "enum", values: ["build", "image"] },
   { path: "image.pullPolicy", type: "enum", values: ["missing", "always", "never"] },
   { path: "storage.homePath", type: "string" },
-  { path: "storage.homeVolume", type: "string" },
   { path: "langfuse.enabled", type: "boolean" },
   { path: "langfuse.baseUrl", type: "string" },
   { path: "langfuse.environment", type: "string" },
