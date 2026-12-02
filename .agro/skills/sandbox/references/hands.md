@@ -23,23 +23,25 @@ For application runs, follow the default order in [Select a route](../SKILL.md#s
 - A run on a hand keeps the isolation runtime from step 1, for example `agro run --isolation microvm -- <command>`.
 - Parallel agents on the same project use separate hands, because `agro hands` has no worktree support on a hand.
 
-A hand uses paid provider resources from creation until destruction.
+A console or exe.dev hand uses paid provider resources from creation until destruction.
+A docker hand uses local host resources and no paid provider.
 Get explicit operator authority before a billable create.
 
 One brain uses one provider. `hands.provider` in the host config `${AGRO_HOME:-~/.agro}/config.json` selects the provider:
 
-| | `console` (default) | `exedev` |
-|---|---|---|
-| `<hand>` | index, alias, or uuid | exe.dev VM name |
-| Credential | brain token | brain SSH key on the exe.dev account |
-| Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM |
-| Brain remote | `hand-<index>` | `hand-<vm>` |
-| SSH destination | `sandbox@<recorded-ssh-host>` | `<vm>.exe.xyz`, login shell |
-| Authority fence | console token scope | tag guard and brain guard in the CLI |
+| | `console` (default) | `exedev` | `docker` |
+|---|---|---|---|
+| `<hand>` | index, alias, or uuid | exe.dev VM name | hand name |
+| Credential | brain token | brain SSH key on the exe.dev account | Docker socket of the brain |
+| Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM | `create` only |
+| Brain remote | `hand-<index>` | `hand-<vm>` | `hand-<name>` |
+| SSH destination | `sandbox@<recorded-ssh-host>` | `<vm>.exe.xyz`, login shell | `sandbox@agro-hand-<name>` or `sandbox@127.0.0.1` on the recorded port, login shell |
+| Authority fence | console token scope | tag guard and brain guard in the CLI | label guard `agro.hand=1` and brain guard in the CLI |
 
 `<harness-root>` is the brain harness root. `agro hands --help` states how the CLI resolves it.
 Do not guess the provider from the host. Read `hands.provider` in the host config.
 To select exe.dev on an exe.dev brain, run `agro config set hands.provider exedev`.
+To select docker hands on a brain with Docker access, run `agro config set hands.provider docker`.
 
 These operator requests select this route:
 
@@ -74,6 +76,12 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
 - Never read, print, or copy the brain token. `agro hands` reads the token.
 - For `exedev`, the brain SSH key must be on the exe.dev account. `agro hands` checks it with `ssh exe.dev whoami`.
   Send no token, `.env` file, or private key to a hand.
+- For `docker`, the brain needs the Docker daemon. If `docker version` fails, `agro hands` exits 2.
+  A docker hand gets only the brain SSH public key.
+  The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
+  The docker provider runs each docker hand on the network `agro-hands`. The provider connects the brain container to `agro-hands` before a verb uses a hand.
+  Every hand and the brain container share `agro-hands`, so a hand can reach ports that the brain container or another hand listens on.
+  The brain container needs its default host name. The docker provider refuses a brain container with a custom `--hostname`.
 - A fork copies the hand disk, including credentials.
   Fork only when every credential on the source hand can go to the new hand.
 - Use `/worktrees` for checkout isolation.
@@ -94,7 +102,9 @@ Write a console hand index without `#`; an unquoted `#7` starts a shell comment.
 
    `--project` pushes the current branch of the existing brain project and adds the brain remote there.
    Record the returned hand, SSH host, and ownership.
-   `--spec` applies only to console hands. The `exedev` provider refuses `--spec`.
+   `--spec` applies only to console hands and docker hands. The `exedev` provider refuses `--spec`.
+   On a docker hand, `--spec nN` gives N CPUs and 2N GiB memory. The default is `n2`.
+   The docker provider refuses a create or fork above 75% of the host memory.
    If the console free tier does not offer the requested spec, the CLI creates `n4`.
    The CLI then prints `spec <spec> is not in the free tier; creating n4`.
    If `n4` is too small for the task, report the fallback to the operator.
@@ -116,7 +126,7 @@ Write a console hand index without `#`; an unquoted `#7` starts a shell comment.
    `agro hands exec` is SSH transport, not a container or runtime boundary.
    The command follows `--`. The exec exit status is the command exit status.
    With `--project`, the command runs in `projects/<owner>/<repo>` on the hand.
-   On exe.dev hands, the command runs in a login shell, so `agro` resolves on `PATH`.
+   On exe.dev and docker hands, the command runs in a login shell, so `agro` resolves on `PATH`.
    After remote `agro run --help` and runtime checks confirm support, use this form for one-shot application work:
 
    ```bash
@@ -136,7 +146,7 @@ Write a console hand index without `#`; an unquoted `#7` starts a shell comment.
 ### Put a project on an existing hand
 
 `agro hands create --project` is the only CLI path that pushes a branch.
-For an existing hand, such as an enrolled exe.dev VM or an existing console hand, do these steps on the brain:
+For an existing hand, such as an enrolled exe.dev VM or an existing console or docker hand, do these steps on the brain:
 
 1. Prepare the project folder on the hand:
 
@@ -154,10 +164,14 @@ For an existing hand, such as an enrolled exe.dev VM or an existing console hand
    ```
 
    For a console hand, use `hand-<index>` and `sandbox@<recorded-ssh-host>:projects/<owner>/<repo>`.
+   For a docker hand, use `hand-<name>` and `sandbox@<recorded-ssh-host>:projects/<owner>/<repo>`.
 
 3. Push the current branch. `agro hands fetch` pins the host key alias, but no `agro hands` verb pushes to an existing hand.
    Pin the alias in `GIT_SSH_COMMAND` yourself.
-   The alias is the VM name for an exe.dev hand and the hand uuid for a console hand:
+   The alias is the VM name for an exe.dev hand and the hand uuid for a console hand.
+   For a docker hand, the alias is the full container id.
+   The port of a docker hand changes after `pause` and `resume`. Read the port again before each push.
+   For a docker hand with an SSH port, add `-o Port=<ssh-port>` from `agro hands list --json`:
 
    ```bash
    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<vm>" git -C <harness-root>/projects/<owner>/<repo> push hand-<vm> HEAD
@@ -206,7 +220,7 @@ agro hands destroy <hand> --yes
 
 If the same task needs the hand again, use `agro hands pause <hand>`.
 Use `agro hands resume <hand>` before continuing that task.
-Both providers support `pause` and `resume`.
+All three providers support `pause` and `resume`.
 Confirm the resulting state with `agro hands list`.
 Never destroy an unrelated hand or a borrowed VM.
 
@@ -216,6 +230,9 @@ If the console returns HTTP 403, stop. Do not retry.
 Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator.
 Do not inspect the token or switch credentials to bypass the refusal.
 The `exedev` provider refuses a write to a VM without the tag `agro-hand` and to the brain itself.
+The `docker` provider refuses a write to a container without the label `agro.hand=1` and to the brain container.
+The operator allows two brain container changes: `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`.
+The provider runs only `docker network connect agro-hands <brain>`. `agro-hands` stays after the last hand is gone.
 If a guard refuses, stop and report the refusal. Do not tag a VM or rename a target to pass the guard.
 If `ssh exe.dev whoami` fails, `agro hands` exits 2.
 Ask the operator to register the brain SSH key with the exe.dev account.

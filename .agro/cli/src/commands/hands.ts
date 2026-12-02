@@ -1,5 +1,6 @@
-import { existsSync, readFileSync } from "node:fs";
-import { homedir, hostname } from "node:os";
+import { randomBytes } from "node:crypto";
+import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HANDS_VERBS, isOneOf } from "../command-table.js";
 import {
@@ -25,6 +26,7 @@ import {
   type DesktopWait,
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
+import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
 import {
   brainHarnessRoot,
@@ -38,8 +40,9 @@ import {
   type HandProvider,
 } from "../lib/hands/provider.js";
 import { DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
-import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
+import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
+import { AGRO_VERSION } from "../lib/version.js";
 import type { HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
@@ -90,6 +93,10 @@ export interface HandsDeps extends ConsolePollDeps {
   inContainer: () => boolean;
   desktopPollMs: number;
   desktopTimeoutMs: number;
+  version: string;
+  makeTempDir: () => string;
+  removeTempDir: (path: string) => void;
+  randomHex: () => string;
 }
 
 export interface ProjectSlug {
@@ -114,7 +121,8 @@ function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
 }
 
 function sshOptions(hand: Hand): string[] {
-  return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`];
+  const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
+  return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
 }
 
 function gitEnv(deps: HandsDeps, hand: Hand): NodeJS.ProcessEnv {
@@ -152,6 +160,10 @@ function defaultDeps(): HandsDeps {
     inContainer: () => existsSync(DOCKERENV_FILE) || existsSync(SANDBOX_MARKER_FILE),
     desktopPollMs: DESKTOP_POLL_INTERVAL_MS,
     desktopTimeoutMs: DESKTOP_READY_TIMEOUT_MS,
+    version: AGRO_VERSION,
+    makeTempDir: () => mkdtempSync(join(tmpdir(), "agro-docker-config-")),
+    removeTempDir: (path) => rmSync(path, { recursive: true, force: true }),
+    randomHex: () => randomBytes(3).toString("hex"),
   };
 }
 
@@ -171,9 +183,9 @@ Usage:
 
 Providers:
   \`hands.provider\` in the host config \${AGRO_HOME:-~/.agro}/config.json
-  selects the provider: \`console\` (the default) or \`exedev\`.
+  selects the provider: \`console\` (the default), \`exedev\`, or \`docker\`.
   Run \`${bin} config set hands.provider exedev\` to select exe.dev hands.
-  \`--provider console|exedev\` selects the provider for one call and
+  \`--provider console|exedev|docker\` selects the provider for one call and
   overrides \`hands.provider\`. Put it before or after the verb.
 
 Authority:
@@ -305,19 +317,58 @@ brain is the VM whose name or SSH host label equals the host name. Inside a
 container, \`fork\`, \`pause\`, \`resume\`, and \`destroy\` exit 1 when the host
 name matches no VM; run them from the brain host.
 
+docker hands:
+<hand> is a hand name. A hand is the container ${HAND_PREFIX}<name> with the
+label ${HAND_LABEL} on the Docker host of the brain. \`list\` shows only labeled
+containers. The verbs need no console token. They exit 2 when
+\`docker version\` fails.
+
+\`create\` runs the mifunetu image of this CLI version, installs agro in the
+hand, and prints its name, status, spec, and SSH host. The brain public key
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
+the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
+and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
+host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
+first. It runs \`docker commit\` and copies the hand volume. The fork takes
+the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
+\`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
+\`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
+confirmation unless --yes is given. --disposable, --profile, --docker,
+--t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
+to \`create\` for console hands. \`list --json\` prints name, status, spec,
+sshHost, and sshPort.
+
+Guards: no verb touches a container without the ${HAND_LABEL} label or the
+brain container. A brain in a container reaches the hand by its container
+name on the agro-hands network. The provider connects the brain container
+to that network. Another brain reaches the hand on a port of 127.0.0.1 and
+needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
+the other mode created. A brain container needs a user-defined network that is
+not internal.
+\`create\` refuses the default bridge and internal networks. The verbs
+refuse a brain container with a custom host name.
+
+For a brain on the host, the remote hand-<name> has no port, and the port
+changes after \`pause\` and \`resume\`. Use \`${bin} hands fetch\` or
+\`${bin} hands exec\` for the remote. A plain \`git fetch hand-<name>\` does
+not know the published port.
+
 Projects:
 A project lives at ~/projects/<owner>/<repo> on the hand and at
 <harness-root>/projects/<owner>/<repo> on the brain. The harness root is
 \`harnessRoot\` in ~/.agro/config.json, else ~/.agro/workspaces/harness.
 \`create --project\` prepares the hand folder, adds the remote hand-<index>
-(hand-<name> for exe.dev hands) to the brain project, and pushes the current
-branch. \`create --clone\` clones https://github.com/<owner>/<repo>.git on the
-hand with the hand's own git credential. \`exec\` runs the command over SSH,
+(hand-<name> for exe.dev and docker hands) to the brain project, and pushes
+the current branch. \`create --clone\` clones
+https://github.com/<owner>/<repo>.git on the hand with the hand's own git
+credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
 runs \`git fetch hand-<index>\` in the brain project. SSH connects to
 sandbox@<sshHost> for console hands and to <vm>.exe.xyz in a login shell for
-exe.dev hands, with the default brain key, and pins each hand's host key by
-its uuid or VM name.
+exe.dev hands. For docker hands, it connects to sandbox@<container name> or
+sandbox@127.0.0.1 on the published port in a login shell. SSH uses the
+default brain key and pins each hand's host key by its uuid, VM name, or
+container id.
 `;
 }
 
@@ -336,6 +387,13 @@ function statusReporter(io: HandsIO, prefix: string): (hand: Hand) => void {
 }
 
 function printRunning(io: HandsIO, hand: Hand, providerId: HandProviderId): void {
+  if (providerId === "docker") {
+    io.stdout(
+      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nspec: ${hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n` +
+        (hand.sshPort === undefined ? "" : `ssh port: ${hand.sshPort}\n`),
+    );
+    return;
+  }
   if (providerId === "exedev") {
     io.stdout(`name: ${hand.id}\nssh host: ${hand.sshHost ?? "-"}\n`);
     return;
@@ -368,6 +426,7 @@ async function runList(
   if (!listed.ok) return failed(io, prefix, listed.error);
   const hands = listed.value;
   if (providerId === "exedev") return printExedevList(io, hands, tokens.includes("--json"));
+  if (providerId === "docker") return printDockerList(io, hands, tokens.includes("--json"));
   if (tokens.includes("--json")) {
     const rows = hands.map(({ id, index, alias, name, profile, status, spec, sshHost }) => ({
       id,
@@ -410,6 +469,31 @@ function printExedevList(io: HandsIO, hands: Hand[], json: boolean): number {
     hands.length === 0
       ? "no hands\n"
       : formatTable(["NAME", "STATUS", "SSH HOST"], hands.map((hand) => [hand.id, hand.status, hand.sshHost ?? "-"])),
+  );
+  return 0;
+}
+
+function printDockerList(io: HandsIO, hands: Hand[], json: boolean): number {
+  if (json) {
+    const rows = hands.map((hand) => ({
+      name: hand.name ?? hand.label,
+      status: hand.status,
+      spec: hand.spec,
+      sshHost: hand.sshHost,
+      sshPort: hand.sshPort ?? null,
+    }));
+    io.stdout(`${JSON.stringify(rows)}\n`);
+    return 0;
+  }
+  const address = (hand: Hand): string =>
+    hand.sshHost === null ? "-" : hand.sshPort === undefined ? hand.sshHost : `${hand.sshHost}:${hand.sshPort}`;
+  io.stdout(
+    hands.length === 0
+      ? "no hands\n"
+      : formatTable(
+          ["NAME", "STATUS", "SPEC", "SSH HOST"],
+          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", address(hand)]),
+        ),
   );
   return 0;
 }
@@ -544,6 +628,31 @@ function currentBranch(deps: HandsDeps, path: string): string | undefined {
   return result.status === 0 && branch !== undefined && branch !== "" ? branch : undefined;
 }
 
+const DOCKER_REMOTE_MARK = "docker";
+
+function remoteMarkKey(remote: string): string {
+  return `remote.${remote}.agroHand`;
+}
+
+function pointRemote(
+  deps: HandsDeps,
+  path: string,
+  remote: string,
+  url: string,
+  retarget: boolean,
+): { action: "add" | "set-url" | "keep"; result: RunResult; previous?: string } {
+  const git = (args: string[]) => deps.run("git", ["-C", path, ...args], { stdio: "capture" });
+  const added = git(["remote", "add", remote, url]);
+  if (added.status === 0 || !retarget) return { action: "add", result: added };
+  const current = git(["remote", "get-url", remote]);
+  if (current.status !== 0) return { action: "add", result: added };
+  const mark = git(["config", "--get", remoteMarkKey(remote)]);
+  if (mark.status !== 0 || mark.stdout?.trim() !== DOCKER_REMOTE_MARK) return { action: "add", result: added };
+  const previous = current.stdout?.trim() ?? "";
+  if (previous === url) return { action: "keep", result: current };
+  return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
+}
+
 function pushProject(
   io: HandsIO,
   deps: HandsDeps,
@@ -554,6 +663,7 @@ function pushProject(
   remote: string,
   slug: ProjectSlug,
   local: { path: string; branch: string },
+  retarget: boolean,
 ): number {
   const folder = handProjectPath(slug);
   const prepared = runSsh(
@@ -567,12 +677,25 @@ function pushProject(
     io.stderr(`${prefix}: preparing ~/${folder} on hand ${hand.label} failed with status ${prepared}\n`);
     return prepared;
   }
-  const added = deps.run("git", ["-C", local.path, "remote", "add", remote, `${sshDest}:${folder}`], {
-    stdio: "capture",
-  });
-  if (added.status !== 0) {
-    io.stderr(`${prefix}: git remote add ${remote} failed: ${added.stderr?.trim() || messageOf(added.error)}\n`);
-    return added.status ?? 1;
+  const url = `${sshDest}:${folder}`;
+  const added = pointRemote(deps, local.path, remote, url, retarget);
+  if (added.result.status !== 0) {
+    io.stderr(
+      `${prefix}: git remote ${added.action} ${remote} failed: ${added.result.stderr?.trim() || messageOf(added.result.error)}\n`,
+    );
+    return added.result.status ?? 1;
+  }
+  if (added.previous !== undefined) io.stderr(`${prefix}: remote ${remote} pointed ${added.previous} -> ${url}\n`);
+  if (retarget) {
+    const marked = deps.run("git", ["-C", local.path, "config", remoteMarkKey(remote), DOCKER_REMOTE_MARK], {
+      stdio: "capture",
+    });
+    if (marked.status !== 0) {
+      io.stderr(
+        `${prefix}: git config ${remoteMarkKey(remote)} failed: ${marked.stderr?.trim() || messageOf(marked.error)}\n`,
+      );
+      return marked.status ?? 1;
+    }
   }
   const pushed = deps.run("git", ["-C", local.path, "push", remote, local.branch], {
     stdio: "inherit",
@@ -648,7 +771,7 @@ async function runCreate(
     return 0;
   }
   printRunning(io, running, providerId);
-  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local);
+  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
   const desktopState = await waitForDesktop();
   if (desktopState !== undefined) printDesktop(io, running, desktopState);
   return placed;
@@ -770,6 +893,7 @@ function placeProject(
   hand: Hand,
   slug: ProjectSlug | undefined,
   local: { path: string; branch: string } | undefined,
+  retarget: boolean,
 ): number {
   if (slug === undefined) return 0;
   const { sshDest, remoteName } = hand;
@@ -778,7 +902,7 @@ function placeProject(
     return 1;
   }
   io.stdout(`project: ~/${handProjectPath(slug)}\n`);
-  if (local !== undefined) return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local);
+  if (local !== undefined) return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local, retarget);
   const cloned = runSsh(
     deps,
     provider,
@@ -991,6 +1115,40 @@ async function runCheck(
   return lines.some((line) => line.startsWith("fail ")) ? 1 : 0;
 }
 
+function consoleOnlyFlag(
+  providerId: Exclude<HandProviderId, "console">,
+  verb: string,
+  options: string[],
+): string | undefined {
+  const refused: readonly string[] =
+    verb === "create"
+      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || flag !== "--spec")
+      : verb === "fork" && providerId === "exedev"
+        ? ["--spec"]
+        : [];
+  return options
+    .map((token) => (token.includes("=") ? token.slice(0, token.indexOf("=")) : token))
+    .find((token) => refused.includes(token));
+}
+
+const CONTAINERENV_FILE = "/run/.containerenv";
+
+function dockerDeps(deps: HandsDeps): DockerDeps {
+  const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
+  return {
+    run: deps.run,
+    env: deps.env,
+    hostname: deps.hostname,
+    home: deps.userHome,
+    inContainer: () => deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE),
+    version: deps.version,
+    publicKey: () => (deps.exists(keyPath) ? deps.readFile(keyPath) : undefined),
+    makeTempDir: deps.makeTempDir,
+    removeTempDir: deps.removeTempDir,
+    randomHex: deps.randomHex,
+  };
+}
+
 type GlobalFlags =
   | { ok: true; provider: string | undefined; operator: boolean; args: string[] }
   | { ok: false; error: string };
@@ -1058,7 +1216,7 @@ export async function runHands(
   let safe: HandsIO;
   let provider: HandProvider;
   let awaitDesktop: AwaitDesktop | undefined;
-  if (providerId === "exedev") {
+  if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
       return 1;
@@ -1067,21 +1225,19 @@ export async function runHands(
       io.stderr(`${prefix}: check applies only to console hands\n`);
       return 1;
     }
-    const consoleOnly: readonly string[] = verb === "create" ? CONSOLE_ONLY_CREATE_FLAGS : verb === "fork" ? ["--spec"] : [];
-    const refused = options
-      .map((token) => (token.includes("=") ? token.slice(0, token.indexOf("=")) : token))
-      .find((flag) => consoleOnly.includes(flag));
+    const refused = consoleOnlyFlag(providerId, verb, options);
     if (refused !== undefined) {
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
-    const preflight = exedevPreflight(deps.run);
+    const docker = providerId === "docker";
+    const preflight = docker ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
     if (!preflight.ok) {
       io.stderr(`${bin} hands: ${preflight.error}\n`);
       return 2;
     }
     safe = io;
-    provider = createExedevProvider(deps);
+    provider = docker ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
   } else {
     const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, flag.operator);
     if (!resolved.ok) {
