@@ -816,15 +816,63 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     expect(f.escalations()).toHaveLength(0);
   }));
 
-  it("records the claiming session and deletes the counter", withStopFixture((f) => {
+  it("records the claiming session", withStopFixture((f) => {
     expect(f.claim(OWNER)).toEqual({ status: 0, stdout: "" });
     expect(f.owner()).toBe(`${OWNER}\n`);
+  }));
+
+  it.each([
+    ["an absolute path with --task before --claim", "bash /abs/path/.agro/skills/delegate/scripts/next.sh --task demo --claim"],
+    ["no bash prefix", ".agro/skills/delegate/scripts/next.sh --claim"],
+    ["surrounding whitespace and --claim before --task", "  bash ./.agro/skills/delegate/scripts/next.sh --claim --task demo-2 \n"],
+  ])("records the claiming session for %s", (_label, command) =>
+    withStopFixture((f) => {
+      expect(f.claim(OWNER, command)).toEqual({ status: 0, stdout: "" });
+      expect(f.owner()).toBe(`${OWNER}\n`);
+    })(),
+  );
+
+  it("keeps the counter byte-identical when the owner claims again", withStopFixture((f) => {
+    f.claim(OWNER);
     f.stop("close");
     f.stop("close");
-    expect(f.counterFile()).toMatch(/\n2\n$/);
-    expect(f.claim(OWNER, `cd ${f.work} && ${CLAIM_COMMAND} --task demo`)).toEqual({ status: 0, stdout: "" });
+    const before = f.counterFile();
+    expect(before).toMatch(/\n2\n$/);
+    expect(f.claim(OWNER, "bash .agro/skills/delegate/scripts/next.sh --task demo --claim")).toEqual({ status: 0, stdout: "" });
     expect(f.owner()).toBe(`${OWNER}\n`);
-    expect(f.counterFile()).toBeUndefined();
+    expect(f.counterFile()).toBe(before);
+  }));
+
+  it("releases the stop and escalates one time across claims by the owner", withStopFixture((f) => {
+    for (let i = 0; i < 3; i++) {
+      f.claim(OWNER);
+      expect(f.decisionOf("close")).toBe("block");
+    }
+    f.claim(OWNER);
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    f.claim(OWNER);
+    expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+    expect(f.escalations()).toHaveLength(1);
+  }));
+
+  it.each(["done", "none"])("deletes the owner file and the counter when the owner stops at %s", (state) =>
+    withStopFixture((f) => {
+      f.claim(OWNER);
+      f.stop("close");
+      expect(f.counterFile()).toBeDefined();
+      expect(f.stop(state)).toEqual({ status: 0, stdout: "" });
+      expect(f.owner()).toBeUndefined();
+      expect(f.counterFile()).toBeUndefined();
+      expect(f.stop("close")).toEqual({ status: 0, stdout: "" });
+      expect(f.counterFile()).toBeUndefined();
+    })(),
+  );
+
+  it("keeps the owner file when the owner stops at a blocked state", withStopFixture((f) => {
+    f.claim(OWNER);
+    expect(f.stop("blocked x")).toEqual({ status: 0, stdout: "" });
+    expect(f.owner()).toBe(`${OWNER}\n`);
+    expect(f.decisionOf("close")).toBe("block");
   }));
 
   it.each([
@@ -832,6 +880,15 @@ describe("task lifecycle stop hook (task-next-stop.sh)", () => {
     ["an unrelated command", OTHER, "ls"],
     ["a --claim flag on another script", OTHER, "bash other.sh --claim"],
     ["an empty session_id", "", CLAIM_COMMAND],
+    ["a commit message that names the claim", OTHER, "git commit -m 'run bash .agro/skills/delegate/scripts/next.sh --claim'"],
+    ["a grep of next.sh for --claim", OTHER, "grep -n -- --claim .agro/skills/delegate/scripts/next.sh"],
+    ["a Herdr message that names the claim", OTHER, 'herdr pane send x "run bash .agro/skills/delegate/scripts/next.sh --claim"'],
+    ["a chained claim", OTHER, "cd /tmp && bash .agro/skills/delegate/scripts/next.sh --claim"],
+    ["a claim with a redirect", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim >/dev/null"],
+    ["a doubled --claim", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --claim"],
+    ["a --task flag that takes --claim as its slug", OTHER, "bash .agro/skills/delegate/scripts/next.sh --task --claim"],
+    ["an invalid slug", OTHER, "bash .agro/skills/delegate/scripts/next.sh --claim --task Bad_Slug"],
+    ["a script name with a prefix", OTHER, "bash x.agro/skills/delegate/scripts/next.sh --claim"],
   ])("changes neither file after %s", (_label, session, command) =>
     withStopFixture((f) => {
       f.claim(OWNER);
