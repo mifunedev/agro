@@ -85,7 +85,7 @@
       "title": "Update docs and changelog",
       "description": "As an operator, I want the docs to describe clipboard on any node and the allowed-host option so that the docs match the CLI.",
       "acceptanceCriteria": [
-        "Four doc sections contain no \"sandbox-only\" or \"inside the sandbox\" limit on clipboard. The sections are `docs/connecting.md` \u00a7 Clipboard access, `docs/lifecycle-commands.md` \u00a7 Clipboard files, `docs/security-considerations.md` \u00a7 Clipboard upload boundary, and `.agro/cli/README.md` \u00a7 Clipboard file handoff.",
+        "Four doc sections contain no \"sandbox-only\" or \"inside the sandbox\" limit on clipboard. The sections are `docs/connecting.md` § Clipboard access, `docs/lifecycle-commands.md` § Clipboard files, `docs/security-considerations.md` § Clipboard upload boundary, and `.agro/cli/README.md` § Clipboard file handoff.",
         "The same four sections document `--allow-host <hostname>`. Each section tells the operator to list only a host behind access control, such as an exe.dev private proxy host.",
         "`docs/connecting.md` gives an exe.dev example: `agro clipboard start --allow-host <vm>.exe.xyz`, then open `https://<vm>.exe.xyz:3500/#token=<token>`.",
         "The row for `agro clipboard` in `docs/lifecycle-commands.md` line 53 and in `.agro/cli/README.md` line 108 shows `--allow-host`.",
@@ -128,5 +128,6 @@
         ".agro/tasks/clipboard-proxy-host/evidence/manual-review.md"
       ]
     }
-  ]
+  ],
+  "pr": 1705
 }
