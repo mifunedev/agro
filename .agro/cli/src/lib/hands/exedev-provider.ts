@@ -1,5 +1,6 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { NODE_ID } from "../agro-config.js";
+import { dockerBrainNamed } from "./docker-provider.js";
 import {
   shellQuote,
   type Hand,
@@ -103,8 +104,12 @@ export function createExedevProvider(deps: ExedevDeps): HandProvider {
     return hostLabel(name) === brain || (sshDest !== null && hostLabel(sshDest) === brain);
   }
 
+  let namedBrainMemo: HandOutcome<boolean> | undefined;
+
   function dockerBrain(): boolean {
-    return NODE_ID.test((deps.env.AGRO_NODE_ID ?? "").trim());
+    if (NODE_ID.test((deps.env.AGRO_NODE_ID ?? "").trim())) return true;
+    namedBrainMemo ??= dockerBrainNamed(run, deps.hostname().trim());
+    return namedBrainMemo.ok && namedBrainMemo.value;
   }
 
   function refusal(verb: string, name: string): { ok: false; error: string } {

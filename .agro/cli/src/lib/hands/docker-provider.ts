@@ -204,6 +204,17 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
   };
 }
 
+function brainPsArgs(filter: string): string[] {
+  return ["ps", "--no-trunc", "--filter", filter, "--filter", `label=${ROLE_LABEL}=brain`, "--format", BRAIN_FORMAT];
+}
+
+export function dockerBrainNamed(run: LifecycleRunner, host: string): HandOutcome<boolean> {
+  if (!SERVICE_NAME.test(host)) return { ok: true, value: false };
+  const result = docker(run, brainPsArgs(`name=^/${host}$`));
+  if (!succeeded(result)) return fail(failure("ps", result));
+  return { ok: true, value: (result.stdout ?? "").split("\n").some((row) => row.trim() !== "") };
+}
+
 export function dockerPreflight(run: LifecycleRunner): HandOutcome<void> {
   const result = docker(run, ["version", "--format", "{{.Server.Version}}"]);
   if (succeeded(result)) return OK;
@@ -254,7 +265,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function listBrains(filter: string): HandOutcome<string[][]> {
-    const listed = call(["ps", "--no-trunc", "--filter", filter, "--filter", `label=${ROLE_LABEL}=brain`, "--format", BRAIN_FORMAT]);
+    const listed = call(brainPsArgs(filter));
     if (!listed.ok) return listed;
     const rows = listed.value.split("\n").filter((row) => row.trim() !== "");
     return { ok: true, value: rows.map((row) => row.trim().split("\t")) };
