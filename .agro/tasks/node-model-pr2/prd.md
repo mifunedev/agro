@@ -263,10 +263,15 @@ None
     - Outcome: dropped. The text names the primary source, and the refusal itself is correct. Each story that owns `docker-provider.ts` is at its round limit.
 16. **Review pass 5 (c01b38d3), the final pass.**
     - The supervisor made pass 5 the final pass. Only correctness bugs that this PR adds get a repair.
-    - Blocked: the egress overlay uses `networks: !override`, and `docker-compose.sh` gates every verb on Compose 2.24.4 or newer for an allowlist brain. On an older Compose, an allowlist brain cannot stop, restart, log, or destroy through agro. The repair is in US-001 files, and US-001 is at its round limit. `prd.json` US-001 `blocked` lists the options.
+    - Blocked: the egress overlay uses `networks: !override`, and `docker-compose.sh` gates every verb on Compose 2.24.4 or newer for an allowlist brain. On an older Compose, an allowlist brain cannot stop, restart, log, or destroy through agro. The repair is in US-001 files, and US-001 is at its round limit. The advisor set `blocked` with three options.
+    - Decision (operator, through the supervisor): option A. An egress-allowlist brain needs Docker Compose 2.24.4 or newer. The code does not change. US-007 round 1 documents the minimum in `docs/configuration.md`, `docs/security-considerations.md`, and `CHANGELOG.md`. The PR release notes also state it. Outcome: fixed in this PR as a documented requirement.
     - Dropped: console profile `sandbox` with `--t3` or `--code-server` (plan S2.4 contract).
     - Dropped (nit): the destroy refusal suggests `agro hands destroy`, which needs a running brain. The same message offers `--with-hands`.
     - Dropped (nit): the docker help says that only the brain reaches the hand. Other hands of the same brain also reach it on `agro-net-<id>`. The deferred `hands.md` text states the shared network correctly.
     - Dropped (nit): the Profiles help promises the exact CLI version of agro for each provider. The console path sends only `tools: ["agro"]`.
     - Dropped (nit): the destroy prompt reads egress from `agro.json`, not from the `AGRO_EGRESS` environment value.
     - Dropped (simplify): `placesProject` in `HandRequest` carries a second copy of the host refusal that `hands.ts` already enforces.
+17. **The `reviewed` SHA covers one docs commit after pass 5.**
+    - Claim: review pass 5 read c01b38d3. Commit e4a6de1a then changed only `docs/configuration.md`, `docs/security-considerations.md`, and `CHANGELOG.md`, as the operator decision directed.
+    - Evidence: `git log c01b38d3..HEAD` outside `.agro/tasks` lists only e4a6de1a. The supervisor said to open no new review round.
+    - Outcome: dropped as a process note. The advisor wrote `reviewed` = e4a6de1a.

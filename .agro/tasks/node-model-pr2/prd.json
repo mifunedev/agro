@@ -20,7 +20,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "AC1 executed: advisor real compose up (project agrotest-net, AGRO_NODE_ID=agrotest0a1b, local mifunetu:0.41.1, same network stanza) created agro-net-agrotest0a1b with labels agro.network=1 agro.brain=agrotest0a1b; up --force-recreate kept network id 4ef70035ffde; down removed it; agrotest filters empty after. AC2 executed: docker-compose-network.test.ts refusal tests (no label, other brain) exit 1 and compose not run; worker round 1 ran the same check against real Docker. AC3 executed: docker compose config with AGRO_NODE_ID=0a1b2c3d4e5f renders sandbox on default+brain (agro-net-0a1b2c3d4e5f, not external); empty id renders and the script skips the pre-check, so boot smoke, upgrade smoke and devcontainer.json need no change. AC4 executed: advisor run printed internal=false. AC5 executed: advisor config with egress overlay -> sandbox networks [egress-internal], top-level [egress-internal, egress-out]. AC6 executed: 13 tests in docker-compose-network.test.ts pass. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4127 passed, 8 skipped). Note: compose owns the network (round 1 external network broke boot/upgrade smokes and devcontainer); down -v removes it, so US-006 only needs the guard. Round 2 (review) executed: network name agro-net-${AGRO_NODE_ID:-${SANDBOX_NAME:-agro}} so id-less sandboxes do not share agro-net- (real compose render tests); docker-compose.sh exits 1 before compose when the egress overlay needs Compose >= 2.24.4 and the version is older or unreadable (tests); sandbox-privilege-boundary.test.ts parses !override with a custom tag (0 TAG_RESOLVE warnings). Advisor: pnpm typecheck exit 0, pnpm test exit 0 (4250 passed).",
+      "notes": "AC1 executed: advisor real compose up (project agrotest-net, AGRO_NODE_ID=agrotest0a1b, local mifunetu:0.41.1, same network stanza) created agro-net-agrotest0a1b with labels agro.network=1 agro.brain=agrotest0a1b; up --force-recreate kept network id 4ef70035ffde; down removed it; agrotest filters empty after. AC2 executed: docker-compose-network.test.ts refusal tests (no label, other brain) exit 1 and compose not run; worker round 1 ran the same check against real Docker. AC3 executed: docker compose config with AGRO_NODE_ID=0a1b2c3d4e5f renders sandbox on default+brain (agro-net-0a1b2c3d4e5f, not external); empty id renders and the script skips the pre-check, so boot smoke, upgrade smoke and devcontainer.json need no change. AC4 executed: advisor run printed internal=false. AC5 executed: advisor config with egress overlay -> sandbox networks [egress-internal], top-level [egress-internal, egress-out]. AC6 executed: 13 tests in docker-compose-network.test.ts pass. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4127 passed, 8 skipped). Note: compose owns the network (round 1 external network broke boot/upgrade smokes and devcontainer); down -v removes it, so US-006 only needs the guard. Round 2 (review) executed: network name agro-net-${AGRO_NODE_ID:-${SANDBOX_NAME:-agro}} so id-less sandboxes do not share agro-net- (real compose render tests); docker-compose.sh exits 1 before compose when the egress overlay needs Compose >= 2.24.4 and the version is older or unreadable (tests); sandbox-privilege-boundary.test.ts parses !override with a custom tag (0 TAG_RESOLVE warnings). Advisor: pnpm typecheck exit 0, pnpm test exit 0 (4250 passed). Review pass 5 decision (operator, via supervisor): option A. Egress-allowlist brains need Docker Compose 2.24.4 or newer; no code change; documented in docs/configuration.md, docs/security-considerations.md, CHANGELOG, PR release notes, and Lessons (US-007 round 1).",
       "dependsOn": [],
       "files": [
         ".devcontainer/docker-compose.yml",
@@ -35,7 +35,7 @@
       ],
       "rounds": 2,
       "commit": "9302ec68",
-      "blocked": "BLOCKED (review pass 5, final pass, c01b38d3): docker-compose.egress.yml now uses networks: !override, and docker-compose.sh gates every verb on Compose >= 2.24.4 when AGRO_EGRESS=allowlist. On an older Compose, an existing allowlist brain can no longer stop, restart, log, or destroy through agro (it could before this PR); the error names the minimum version. The repair touches US-001 files (docker-compose.sh, compose overlays); US-001 is at rounds=2, so a repair is round 3, over the cap. Options: (A, advisor recommendation) accept the new minimum: an allowlist brain needs Docker Compose 2.24.4 or newer (released January 2024); add it to the PR release notes and Lessons, no code change. (B) allow US-001 a third round: drop !override and move the [default, brain] sandbox networks into an overlay that docker-compose.sh adds only when egress is not allowlist, then remove the version gate; rerun compose render tests, boot/upgrade smokes in CI, and the two-brain test. (C) allow a third round that narrows the gate to up only: insufficient alone, because an older Compose cannot parse !override for down/stop either."
+      "blocked": null
     },
     {
       "id": "US-002",
@@ -198,7 +198,7 @@
       ],
       "priority": 7,
       "passes": true,
-      "notes": "AC1 executed: git diff --name-only feat/1710-node-identity...HEAD lists neither docs/lifecycle-commands.md nor anything under .agro/skills/sandbox. AC2 executed: evidence/deferred-lifecycle-commands.md gives replacement text keyed to blob 13633ce3 (destroy synopsis, --brain, console tools 811-820, docker --profile 892-894, § Docker hands, destroy guard); ste-check exit 0; goes to the PR body. AC3 executed (option A, supervisor): d76e5f5b reverted (cef9a5fc); exact diff saved in evidence/deferred-hands.diff for the PR body. AC4 executed: the grep with both exclusions exits 1 (no match). AC5 executed: CHANGELOG [Unreleased] Added/Changed/Removed entries link #1699, Removed says recreate hands on agro-hands. AC6 executed: ste-check exit 0 on CHANGELOG.md, docs/quickstart.md, evidence file. pnpm test exit 0 (132 files, 4211 passed) after the revert.",
+      "notes": "AC1 executed: git diff --name-only feat/1710-node-identity...HEAD lists neither docs/lifecycle-commands.md nor anything under .agro/skills/sandbox. AC2 executed: evidence/deferred-lifecycle-commands.md gives replacement text keyed to blob 13633ce3 (destroy synopsis, --brain, console tools 811-820, docker --profile 892-894, § Docker hands, destroy guard); ste-check exit 0; goes to the PR body. AC3 executed (option A, supervisor): d76e5f5b reverted (cef9a5fc); exact diff saved in evidence/deferred-hands.diff for the PR body. AC4 executed: the grep with both exclusions exits 1 (no match). AC5 executed: CHANGELOG [Unreleased] Added/Changed/Removed entries link #1699, Removed says recreate hands on agro-hands. AC6 executed: ste-check exit 0 on CHANGELOG.md, docs/quickstart.md, evidence file. pnpm test exit 0 (132 files, 4211 passed) after the revert. Round 1 (operator decision A after review pass 5) executed, e4a6de1a: docs/configuration.md and docs/security-considerations.md state Docker Compose 2.24.4 or newer for allowlist mode (configs.content and !override), and that every lifecycle verb exits 1 naming the minimum on an older Compose; CHANGELOG [Unreleased] Changed entry links #1699; git grep 2.23 in docs/CHANGELOG no match; ste-check exit 0; advisor pnpm typecheck exit 0, pnpm test exit 0 (4322 passed).",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -213,9 +213,12 @@
         "docs/runtimes",
         "docs/integrations/agent-browser.md",
         "README.md",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        "docs/configuration.md",
+        "docs/security-considerations.md"
       ],
-      "commit": "7142a157"
+      "commit": "7142a157",
+      "rounds": 1
     },
     {
       "id": "US-008",
@@ -249,6 +252,6 @@
     }
   ],
   "pr": 1711,
-  "reviewed": "c5972bdf90613ae886e9d1a6f7cf04d18f8a6729",
-  "blocked": "review pass 5 (final): US-001 repair needs a third round (allowlist brains on Compose < 2.24.4 lose stop/restart/log/destroy through agro). Supervisor decides A (accept minimum Compose 2.24.4, document), B (third round: drop !override), or C (narrow gate; insufficient). Details in US-001 blocked."
+  "reviewed": "e4a6de1a1e1714685997d7ab31b2d4375a755faf",
+  "blocked": null
 }
