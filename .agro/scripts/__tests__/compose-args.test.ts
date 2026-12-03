@@ -585,3 +585,71 @@ describe("scripts/docker-compose.sh — config discovery", () => {
     expect(result.stderr).toContain("paths.sh is missing");
   });
 });
+
+describe("docker-compose.sh egress Compose version gate", () => {
+  function runWithComposeVersion(version: string | null, egress: string | undefined, args: string[] = ["config"]) {
+    const binDir = path.join(tmp, "bin");
+    const log = path.join(tmp, "docker-calls.txt");
+    mkdirSync(binDir, { recursive: true });
+    writeFileSync(
+      path.join(binDir, "docker"),
+      [
+        "#!/usr/bin/env bash",
+        'printf "%s\\n" "$*" >> "$CALLS"',
+        'if [ "$1 $2 $3" = "compose version --short" ]; then',
+        '  [ "$FAKE_VERSION" = none ] && exit 1',
+        '  printf "%s\\n" "$FAKE_VERSION"',
+        "fi",
+        "exit 0",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(path.join(binDir, "docker"), 0o755);
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${binDir}:${process.env.PATH}`,
+      CALLS: log,
+      FAKE_VERSION: version ?? "none",
+    };
+    delete env.AGRO_NODE_ID;
+    delete env.AGRO_EGRESS;
+    if (egress !== undefined) env.AGRO_EGRESS = egress;
+    const result = spawnSync("bash", [SCRIPT, "--repo-dir", tmp, ...args], { encoding: "utf8", env });
+    const calls = existsSync(log) ? readFileSync(log, "utf8").trimEnd().split("\n") : [];
+    return { ...result, calls, compose: calls.filter((call) => call.startsWith("compose ") && !call.startsWith("compose version")) };
+  }
+
+  it.each(["2.24.4", "2.24.10", "2.30.0", "v2.29.7", "2.40.3-desktop.1", "3.0.0", "5.8.1"])(
+    "runs compose with the egress overlay on Compose %s",
+    (version) => {
+      const result = runWithComposeVersion(version, "allowlist");
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.compose).toHaveLength(1);
+      expect(result.compose[0]).toContain("docker-compose.egress.yml");
+    },
+  );
+
+  it.each([["2.24.3"], ["2.23.9"], ["1.29.2"], ["garbage"], [""], [null]])(
+    "exits 1 before compose runs on Compose %j",
+    (version) => {
+      const result = runWithComposeVersion(version, "allowlist", ["up", "-d"]);
+      expect(result.status).toBe(1);
+      expect(result.stderr).toContain("AGRO_EGRESS=allowlist needs Docker Compose 2.24.4 or newer");
+      expect(result.compose).toEqual([]);
+    },
+  );
+
+  it("does not read the Compose version without the egress overlay", () => {
+    const result = runWithComposeVersion("2.20.0", undefined);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.some((call) => call.startsWith("compose version"))).toBe(false);
+    expect(result.compose).toHaveLength(1);
+  });
+
+  it("skips the version check for --print-argv", () => {
+    const result = runWithComposeVersion("2.20.0", "allowlist", ["--print-argv", "config"]);
+    expect(result.status).toBe(0);
+    expect(result.calls).toEqual([]);
+    expect(result.stdout).toContain("docker-compose.egress.yml");
+  });
+});

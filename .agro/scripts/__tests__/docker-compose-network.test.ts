@@ -144,8 +144,8 @@ type Rendered = {
   >;
 };
 
-function render(files: string[]): Rendered {
-  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: process.env.HOME, AGRO_NODE_ID: NODE_ID };
+function render(files: string[], identity: NodeJS.ProcessEnv = { AGRO_NODE_ID: NODE_ID }): Rendered {
+  const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, HOME: process.env.HOME, ...identity };
   const result = spawnSync(
     "docker",
     ["compose", ...files.flatMap((file) => ["-f", path.join(DEVCONTAINER, file)]), "config", "--format", "json"],
@@ -168,6 +168,19 @@ describe.skipIf(!dockerComposeAvailable)("compose render of the brain network", 
       });
       expect(rendered.networks?.brain?.external).toBeUndefined();
       expect(rendered.networks?.brain?.internal).toBeUndefined();
+    },
+  );
+
+  it.each([["docker-compose.yml"], ["docker-compose.image-only.yml"]])(
+    "%s gives a sandbox without AGRO_NODE_ID a network named for its SANDBOX_NAME",
+    (base) => {
+      const one = render([base], { SANDBOX_NAME: "one" }).networks?.brain;
+      const two = render([base], { SANDBOX_NAME: "two" }).networks?.brain;
+      const unnamed = render([base], {}).networks?.brain;
+
+      expect(one).toMatchObject({ name: "agro-net-one", labels: { "agro.brain": "" } });
+      expect(two).toMatchObject({ name: "agro-net-two", labels: { "agro.brain": "" } });
+      expect(unnamed?.name).toBe("agro-net-agro");
     },
   );
 

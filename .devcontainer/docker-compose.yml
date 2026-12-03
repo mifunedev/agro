@@ -55,7 +55,7 @@ volumes:
 
 networks:
   brain:
-    name: agro-net-${AGRO_NODE_ID:-}
+    name: agro-net-${AGRO_NODE_ID:-${SANDBOX_NAME:-agro}}
     labels:
       agro.network: "1"
       agro.brain: ${AGRO_NODE_ID:-}

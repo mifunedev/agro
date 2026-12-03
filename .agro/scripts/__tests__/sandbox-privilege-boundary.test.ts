@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { parse } from "yaml";
+import { parse, type YAMLSeq } from "yaml";
+
+const COMPOSE_OVERRIDE_TAG = { tag: "!override", collection: "seq" as const, resolve: (sequence: YAMLSeq) => sequence };
 
 const root = resolve(import.meta.dirname, "../../..");
 const devcontainer = join(root, ".devcontainer");
@@ -135,7 +137,7 @@ describe("egress overlay", () => {
   const overlay = (): {
     services: Record<string, Service>;
     networks: Record<string, Record<string, unknown> | null>;
-  } => parse(read(EGRESS_OVERLAY));
+  } => parse(read(EGRESS_OVERLAY), { customTags: [COMPOSE_OVERRIDE_TAG] });
   const PRIVILEGE_KEYS = ["privileged", "cap_add", "security_opt", "cgroup", "devices", "pid", "userns_mode", "network_mode"];
 
   it("is one of the guarded compose files", () => {
