@@ -5,7 +5,6 @@
   "description": "Node model PR 3 (ADR #1710 D4-D6, Migration step 3): sandbox create, --docker-socket, sandbox rename, unified agro shell, retire agro workspace and host installs (hostOnly), lifecycle docs for PRs 1-3.",
   "review": true,
   "pr": 1712,
-  "blocked": "Code-review finding 5 (hermes-home.sh faked AGRO_EXECUTION_TARGET=local) is repaired in the script by f24a13ad (the check now runs on an AGRO node, no override), but the replay-hashed .agro/skills/sandbox/references/validation.md:115 and :124 (written by US-006) still describe the override on a plain VM in host mode. Making the doc match needs a second sandbox-routing re-record, and the operator approved exactly one. Decision: (A, recommended) approve one more re-record after the validation.md edit; or (B) revert the hermes-home.sh part of f24a13ad, keep the documented override, and record finding 5 as unrepaired in Lessons. Every other review finding is repaired (bf1fd767, 203da1a9, 26c03b6d, f24a13ad); finding 10 is PR 2 console-provider code, outside this diff. Gate at f24a13ad: typecheck 0; pnpm test 4262 passed, 8 skipped. Pending after the decision: real-Docker review rerun, reviewed=<sha>, PR body, Lessons, CI, gh pr ready.",
   "userStories": [
     {
       "id": "US-001",
