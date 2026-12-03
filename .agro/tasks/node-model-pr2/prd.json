@@ -34,7 +34,8 @@
         ".agro/scripts/__tests__/sandbox-privilege-boundary.test.ts"
       ],
       "rounds": 2,
-      "commit": "9302ec68"
+      "commit": "9302ec68",
+      "blocked": "BLOCKED (review pass 5, final pass, c01b38d3): docker-compose.egress.yml now uses networks: !override, and docker-compose.sh gates every verb on Compose >= 2.24.4 when AGRO_EGRESS=allowlist. On an older Compose, an existing allowlist brain can no longer stop, restart, log, or destroy through agro (it could before this PR); the error names the minimum version. The repair touches US-001 files (docker-compose.sh, compose overlays); US-001 is at rounds=2, so a repair is round 3, over the cap. Options: (A, advisor recommendation) accept the new minimum: an allowlist brain needs Docker Compose 2.24.4 or newer (released January 2024); add it to the PR release notes and Lessons, no code change. (B) allow US-001 a third round: drop !override and move the [default, brain] sandbox networks into an overlay that docker-compose.sh adds only when egress is not allowlist, then remove the version gate; rerun compose render tests, boot/upgrade smokes in CI, and the two-brain test. (C) allow a third round that narrows the gate to up only: insufficient alone, because an older Compose cannot parse !override for down/stop either."
     },
     {
       "id": "US-002",
