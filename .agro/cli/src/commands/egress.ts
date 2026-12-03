@@ -3,7 +3,7 @@ import type { AgroConfig } from "../lib/agro-config.js";
 import { assertSpawned, requireLifecycleScript, spawnRunner, type RunResult } from "../lib/execution/runner.js";
 import { materialize, resolveSandboxEntry } from "../lib/registry.js";
 import type { EgressVerb } from "../command-table.js";
-import { withComposeEnvFile, type LifecycleIO, type SandboxTargetOptions } from "./lifecycle.js";
+import { composeChildEnv, withComposeEnvFile, type LifecycleIO, type SandboxTargetOptions } from "./lifecycle.js";
 
 export const EGRESS_LOG_PATH = "/var/log/squid/access.log";
 export const EGRESS_LOG_LINES = 1000;
@@ -45,9 +45,11 @@ export function runEgress(verb: EgressVerb, opts: SandboxTargetOptions, io: Life
   rematerialize(root, config);
   const script = requireLifecycleScript(root, "docker-compose.sh");
   const capture = verb === "log";
+  const env = composeChildEnv(root);
   return withComposeEnvFile(root, (extraArgs) => {
     const r: RunResult = run("bash", [script, ...extraArgs, ...EGRESS_COMMANDS[verb]], {
       stdio: capture ? "capture" : "inherit",
+      ...(env ? { env } : {}),
     });
     assertSpawned(r, `bash ${script} egress ${verb}`);
     if (capture) {
