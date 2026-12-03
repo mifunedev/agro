@@ -458,6 +458,19 @@ describe("agro hands lifecycle on exedev hands", () => {
     expect(exedevWrites(r.calls)).toEqual([["pause", HAND]]);
   });
 
+  it.each(["fork", "pause", "resume", "destroy"])(
+    "%s refuses inside an agro docker brain even when a VM has the brain name",
+    async (verb) => {
+      const r = fakeRunner({ ls: lsOf(vm(HAND), vm("agro-supervisor", "running", [])) });
+      const h = harness(r.run, { env: { AGRO_NODE_ID: "0a1b2c3d4e5f" }, inContainer: () => true });
+      expect(await runHands([verb, HAND, ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
+      expect(h.stderr()).toBe(
+        `agro hands ${verb}: cannot identify this brain inside a container; run agro hands from the brain host\n`,
+      );
+      expect(exedevWrites(r.calls)).toEqual([]);
+    },
+  );
+
   it("pauses outside a container when the host name matches no VM", async () => {
     const r = fakeRunner({ ls: lsOf(vm(HAND)) });
     const h = harness(r.run, { hostname: () => "laptop" });

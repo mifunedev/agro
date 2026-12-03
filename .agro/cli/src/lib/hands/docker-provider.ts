@@ -65,6 +65,7 @@ const ROLE_LABEL = "agro.role";
 const PROVIDER_LABEL = "agro.provider=docker";
 const RECREATE_BRAIN =
   "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
+const BRAIN_FORMAT = `{{.ID}}\t{{.Networks}}\t{{.Label "${NODE_ID_LABEL}"}}`;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 
 export interface DockerDeps {
@@ -249,25 +250,42 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   function readBrain(): HandOutcome<Brain | null> {
     if (!deps.inContainer()) return { ok: true, value: null };
     const nodeId = (deps.env.AGRO_NODE_ID ?? "").trim();
-    if (!NODE_ID.test(nodeId)) return fail(`this brain runs in a container without AGRO_NODE_ID; ${RECREATE_BRAIN}`);
-    const listed = call([
-      "ps",
-      "--no-trunc",
-      "--filter",
-      `label=${NODE_ID_LABEL}=${nodeId}`,
-      "--filter",
-      `label=${ROLE_LABEL}=brain`,
-      "--format",
-      "{{.ID}}\t{{.Networks}}",
-    ]);
+    return NODE_ID.test(nodeId) ? brainByNodeId(nodeId) : brainByHostname();
+  }
+
+  function listBrains(filter: string): HandOutcome<string[][]> {
+    const listed = call(["ps", "--no-trunc", "--filter", filter, "--filter", `label=${ROLE_LABEL}=brain`, "--format", BRAIN_FORMAT]);
     if (!listed.ok) return listed;
     const rows = listed.value.split("\n").filter((row) => row.trim() !== "");
+    return { ok: true, value: rows.map((row) => row.trim().split("\t")) };
+  }
+
+  function toBrain([id = "", networks = ""]: string[]): HandOutcome<Brain> {
+    return { ok: true, value: { id, networks: networks.split(",").filter((network) => network !== "") } };
+  }
+
+  function brainByNodeId(nodeId: string): HandOutcome<Brain> {
+    const listed = listBrains(`label=${NODE_ID_LABEL}=${nodeId}`);
+    if (!listed.ok) return listed;
+    const rows = listed.value;
     if (rows.length === 0) return fail(`no running container carries the label ${NODE_ID_LABEL}=${nodeId}; ${RECREATE_BRAIN}`);
     if (rows.length > 1) {
       return fail(`${rows.length} running containers carry the label ${NODE_ID_LABEL}=${nodeId}; remove every copy but this brain`);
     }
-    const [id = "", networks = ""] = rows[0].trim().split("\t");
-    return { ok: true, value: { id, networks: networks.split(",").filter((network) => network !== "") } };
+    return toBrain(rows[0]);
+  }
+
+  function brainByHostname(): HandOutcome<Brain> {
+    const host = deps.hostname().trim();
+    const missing = "this brain runs in a container without AGRO_NODE_ID";
+    if (!SERVICE_NAME.test(host)) return fail(`${missing} and its hostname is not a valid name; ${RECREATE_BRAIN}`);
+    const listed = listBrains(`name=^/${host}$`);
+    if (!listed.ok) return listed;
+    const rows = listed.value;
+    if (rows.length !== 1) return fail(`${missing} and no single running brain container is named ${host}; ${RECREATE_BRAIN}`);
+    const label = (rows[0][2] ?? "").trim();
+    if (!NODE_ID.test(label)) return fail(`the brain container ${host} carries no valid ${NODE_ID_LABEL} label; ${RECREATE_BRAIN}`);
+    return toBrain(rows[0]);
   }
 
   function containerMode(): boolean {

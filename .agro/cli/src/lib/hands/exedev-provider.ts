@@ -1,4 +1,5 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
+import { NODE_ID } from "../agro-config.js";
 import {
   shellQuote,
   type Hand,
@@ -22,6 +23,7 @@ interface ExedevVm {
 
 export interface ExedevDeps {
   run: LifecycleRunner;
+  env: NodeJS.ProcessEnv;
   hostname: () => string;
   inContainer: () => boolean;
   sleep: (ms: number) => Promise<void>;
@@ -101,6 +103,10 @@ export function createExedevProvider(deps: ExedevDeps): HandProvider {
     return hostLabel(name) === brain || (sshDest !== null && hostLabel(sshDest) === brain);
   }
 
+  function dockerBrain(): boolean {
+    return NODE_ID.test((deps.env.AGRO_NODE_ID ?? "").trim());
+  }
+
   function refusal(verb: string, name: string): { ok: false; error: string } {
     return { ok: false, error: `refusing to ${verb} ${name}: it is this brain` };
   }
@@ -137,7 +143,7 @@ export function createExedevProvider(deps: ExedevDeps): HandProvider {
     const listed = listVms();
     if (!listed.ok) return listed;
     const vms = listed.value;
-    if (deps.inContainer() && !vms.some((vm) => isBrain(vm.vm_name, vm.ssh_dest))) {
+    if (deps.inContainer() && (dockerBrain() || !vms.some((vm) => isBrain(vm.vm_name, vm.ssh_dest)))) {
       return { ok: false, error: CONTAINER_REFUSAL };
     }
     const vm = vms.find((candidate) => candidate.vm_name === ref);

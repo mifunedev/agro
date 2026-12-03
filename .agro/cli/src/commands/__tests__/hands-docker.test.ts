@@ -49,6 +49,8 @@ interface FakeOptions {
   memCaps?: number[];
   remotes?: Record<string, string>;
   brainNetworks?: string;
+  brainLabel?: string;
+  oldBrain?: boolean;
   marks?: Record<string, string>;
   imageMissing?: boolean;
 }
@@ -82,7 +84,8 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.includes("label=agro.role=brain")) {
       const networks = options.brainNetworks ?? "agro-sbx-local_default,agro-hands";
-      return args.includes(`label=agro.node.id=${NODE_ID}`) ? ok(`${BRAIN_ID}\t${networks}\n`) : ok("");
+      const found = args.includes(`label=agro.node.id=${NODE_ID}`) || args.includes(`name=^/${BRAIN_HOST}$`);
+      return found && !options.oldBrain ? ok(`${BRAIN_ID}\t${networks}\t${options.brainLabel ?? NODE_ID}\n`) : ok("");
     }
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
@@ -414,9 +417,51 @@ describe("agro hands with hands.provider docker", () => {
     expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
   });
 
+  const BRAIN_FORMAT = '{{.ID}}\t{{.Networks}}\t{{.Label "agro.node.id"}}';
+
+  function brainLookups(calls: RunCall[]): string[][] {
+    return dockerCalls(calls).filter((args) => args[0] === "ps" && args.includes("label=agro.role=brain"));
+  }
+
+  it("finds the brain by the AGRO_NODE_ID label when the environment carries it", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
+    const h = harness(r.run, {}, ["/.dockerenv"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    expect(brainLookups(r.calls)).toEqual([
+      ["ps", "--no-trunc", "--filter", `label=agro.node.id=${NODE_ID}`, "--filter", "label=agro.role=brain", "--format", BRAIN_FORMAT],
+    ]);
+  });
+
   it.each([
-    ["without AGRO_NODE_ID", {}, "this brain runs in a container without AGRO_NODE_ID"],
-    ["with a malformed AGRO_NODE_ID", { AGRO_NODE_ID: "not-a-node-id" }, "this brain runs in a container without AGRO_NODE_ID"],
+    ["without AGRO_NODE_ID", {}],
+    ["with a malformed AGRO_NODE_ID", { AGRO_NODE_ID: "not-a-node-id" }],
+  ])("finds the brain by the container named like the hostname %s", async (_case, env) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
+    const h = harness(r.run, { env }, ["/.dockerenv"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    expect(brainLookups(r.calls)).toEqual([
+      ["ps", "--no-trunc", "--filter", `name=^/${BRAIN_HOST}$`, "--filter", "label=agro.role=brain", "--format", BRAIN_FORMAT],
+    ]);
+    const ssh = r.calls.filter((c) => c.cmd === "ssh");
+    expect(ssh.map((c) => c.args)).toEqual([[...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]]);
+  });
+
+  it.each([
+    ["an old brain without labels", { oldBrain: true }, {}, `this brain runs in a container without AGRO_NODE_ID and no single running brain container is named ${BRAIN_HOST}`],
+    ["a brain whose node label is not a node id", { brainLabel: "not-a-node-id" }, {}, `the brain container ${BRAIN_HOST} carries no valid agro.node.id label`],
+    ["a brain without a node label", { brainLabel: "" }, {}, `the brain container ${BRAIN_HOST} carries no valid agro.node.id label`],
+    ["a hostname that is not a valid name", {}, { hostname: () => "Bad_Host" }, "this brain runs in a container without AGRO_NODE_ID and its hostname is not a valid name"],
+  ])("refuses the hostname fallback for %s", async (_case, options, overrides, reason) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }], ...options });
+    const h = harness(r.run, { env: {}, ...overrides }, ["/.dockerenv"]);
+    expect(await runHands(["list"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      `agro hands list: ${reason}; recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\n`,
+    );
+    expect(dockerCalls(r.calls).some((args) => args[0] === "network")).toBe(false);
+  });
+
+  it.each([
     ["whose node label no container carries", { AGRO_NODE_ID: "ffffffffffff" }, "no running container carries the label agro.node.id=ffffffffffff"],
   ])("exits 1 and names the remedy in a brain container %s", async (_case, env, reason) => {
     const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
