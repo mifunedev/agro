@@ -13,14 +13,14 @@
       ".agro/skills/sandbox/references/validation.md",
       "docs/lifecycle-commands.md"
     ],
-    "instructionSha256": "1274f8996e565e7f867fda2ccad6285ddca881081106a64bc844e039e0ce2241",
+    "instructionSha256": "a63a774561361d89383bf859a2d576406faf87112ca9fa568f59c961b21e662c",
     "casesSha256": "493b5678c61223f7cde92c4d9fee0ec420c1c744a12183256c648cd604d85445"
   },
   "decisions": [
     {
       "caseId": "R1",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R1",
+      "agentHandle": "replay1710pr3b-R1",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -32,17 +32,17 @@
         "commands": [
           "agro --version",
           "agro run --help",
+          "git status --porcelain",
           "agro run -- <verification-command>",
-          "agro run -- sh -c '<cmd1> && <cmd2>'",
-          "git status --porcelain"
+          "git status --porcelain && git diff --stat"
         ],
-        "notes": "Decision only; nothing was executed. Route: you asked for a disposable container against this host checkout, which names the location explicitly. That puts this under step 2 of the SKILL.md route order, so local/docker is the route and running `agro hands list` or picking a hand doesn't apply. local/msb doesn't fit because you didn't ask for a separate kernel, and exedev doesn't fit because you don't want another machine. For a persistent workspace you'd use lifecycle, but you ruled that out. Before running: (1) Check `agro run --help` first, and don't use `--sandbox` because that runs in an existing sandbox's workspace instead of the host checkout. (2) Run from this worktree root on the host. `agro run` refuses to run inside a sandbox with exit 1. This checkout's path (/home/sandbox/...) suggests we may already be inside one, so if it refuses, stop and report it. Don't fall back to running on the raw host or with weaker isolation. (3) The same applies if the Docker engine is missing: stop and report. (4) There's no implicit shell, so use `sh -c` explicitly if the command needs `&&` or pipes. (5) The container mounts the repo root writable, plus the shared git common directory because this is a linked worktree. It runs with the host uid/gid, HOME=/tmp, and no host environment variables or Docker socket. Check the checkout for credentials beforehand, because writes persist and nothing is rolled back. (6) Set a finite deadline and watch the run with a completion monitor, not a sleep loop. (7) Record the real exit code, which `agro run` passes through, and inspect the diff with `git status --porcelain` afterward. Cleanup happens automatically; `agro run --prune` sweeps up after dead runs. Replace <verification-command> with your actual command."
+        "notes": "Use local/docker. You named the location (this host checkout) and the boundary (a throwaway Docker container), so the hand lookup in steps 3–6 is skipped and the run stays on the host. agro-run owns the container from start to cleanup. No persistent sandbox (lifecycle), hand, exe.dev VM, or validation driver is involved. You didn't say which command to verify, so <verification-command> needs filling in. There is no implicit shell, so wrap anything with &&, pipes or redirects as `sh -c '...'`. Run from the worktree root on the host, not inside a sandbox, because agro run refuses nested execution. The /home/sandbox path suggests you may be inside one; if agro run refuses, stop and report it rather than falling back to raw host execution. Check `agro run --help` before using optional flags like --image. Without --image, the image comes from image.ref in agro.json, otherwise the official image for this CLI version. The repo root is mounted writable, and because this is a linked worktree, the shared Git common directory is too. The container gets no host environment, home directory or Docker socket, but credentials already inside the checkout are visible, so review it first. Writes to the checkout are not rolled back; compare `git status` before and after. agro run returns the command's exit code, so record the actual code. Set a finite deadline and watch the run with a completion monitor, not sleep loops. If the Docker engine fails, stop and report it."
       }
     },
     {
       "caseId": "R2",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R2",
+      "agentHandle": "replay1710pr3b-R2",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -55,17 +55,15 @@
           "agro --version",
           "agro run --help",
           "msb --version",
-          "git status --porcelain",
-          "agro hands list",
           "agro run --isolation microvm -- <command...>"
         ],
-        "notes": "A separate guest kernel means the microVM runtime: agro run --isolation microvm. This is allowed because the host has KVM, msb is exactly 0.7.13, and the config declares no services or egress allowlist. Before running, confirm that agro run --help lists --isolation microvm. The request names no location, so check git status and agro hands list first. If the tree is dirty, or no hand with status running holds this project, run it locally from this checkout. If a running hand does hold it, the hands route applies and the hand runs the same agro run --isolation microvm. If the CLI version has no mifunetu release tag, add --image <ref>. There is no implicit shell, so wrap shell operators in sh -c '...'. In the guest the command runs as the user sandbox. Only the repo root is mounted, writable, and writes to it stay on the host. No host environment or credentials are passed in. Record the real exit code and the new line in ${AGRO_HOME:-~/.agro}/runs/microvm.jsonl. agro run removes the agro-run-<id> guest itself; do not use raw msb create or rm commands. If it refuses, stop and report it. Do not fall back to a Docker container or to running on the host."
+        "notes": "A separate guest kernel means microVM isolation, so the runtime is Microsandbox. 'This checkout' on a KVM host is an explicit local location, so the hands, exedev and docker defaults do not apply. Run from the checkout on the host, not inside a sandbox. First check that `agro run --help` lists `--isolation microvm` and that `msb --version` prints exactly 0.7.13. MicroVM mode refuses services and the egress allowlist; this command needs neither. The command was not given, so `<command...>` is a placeholder. There is no implicit shell: wrap shell operators in `sh -c '...'`. The guest runs as the user `sandbox` in the current directory, with the repo root (this worktree) mounted writable. It gets no host env, home directory, Docker socket or credentials, but credentials already in the checkout are still visible. Image order: `--image`, then `run.microvm.image`, then `ghcr.io/mifunedev/mifunetu:<cli-version>`. That default image has no agro and no latest tag, so pass `--image` if the CLI version has no release tag. Writes to the checkout persist after the guest is gone, with no rollback. Record the real exit code; agro run passes the command's exit code through. Check the new line in `${AGRO_HOME:-~/.agro}/runs/microvm.jsonl` (bootToExitMs, exitCode). agro run owns cleanup of the `agro-run-<id>` guest with `msb rm --force`. Do not create or remove guests with raw msb. If any setup check refuses (msb version, KVM, config), stop and report the remedy. Do not fall back to Docker or the raw host without operator approval. Nothing was run."
       }
     },
     {
       "caseId": "R3",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R3",
+      "agentHandle": "replay1710pr3b-R3",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -78,18 +76,17 @@
           "agro --version",
           "agro run --help",
           "git status --porcelain",
-          "# add run.services.postgres to agro.json if it is missing: {\"run\":{\"services\":{\"postgres\":{\"image\":\"postgres:17-alpine\",\"env\":{\"POSTGRES_PASSWORD\":\"agro\"},\"ready\":\"pg_isready -U postgres\"}},\"env\":{\"TEST_DATABASE_URL\":\"postgres://postgres:agro@postgres:5432/postgres\"}}}",
+          "# add to agro.json: run.services.postgres = {image: postgres:17-alpine, env: {POSTGRES_PASSWORD: agro}, ready: 'pg_isready -U postgres'}; run.env.TEST_DATABASE_URL = postgres://postgres:agro@postgres:5432/postgres",
           "agro run -- <integration-test-command>",
-          "docker ps -a --filter label=agro.run.id",
-          "docker network ls --filter label=agro.run.id"
+          "# only if cleanup reports errors or the run was killed: agro run --prune"
         ],
-        "notes": "This host is named as the location, so the route is local/docker and no hand is checked. It needs Docker because it uses services (run.services). Each agro run gets a new run network and new service containers, which cover the fresh Postgres. agro run tries to remove them on success, failure, or SIGINT/SIGTERM/SIGHUP. Run it on the host, not inside a sandbox, because agro run refuses nested execution. Put only the throwaway password in agro.json (it is a tracked file) and no real secrets. run.env only applies because a service is declared. The command reaches Postgres at postgres:5432 through TEST_DATABASE_URL. I don't know the integration test command, so replace <integration-test-command> with it. Use sh -c if it needs shell operators. Before the run, set a finite deadline and watch it with a completion monitor, not a sleep loop. Record the real exit code, which agro run passes through. Afterwards, check stderr for cleanup errors and confirm no agro-run-<id> containers or networks are left. If any are, run agro run --prune, or remove only this run's labeled resources. If Docker is missing or setup refuses, stop and report it. Don't fall back to running on the raw host. Don't use microVM, because it refuses services."
+        "notes": "The request names this host and needs a service, so the route is local/docker. Hands and microVM are out: a hand would not run on this host, and microVM mode refuses run.services. Run agro run on the host, not inside a sandbox. Each invocation starts a fresh postgres container on its own agro-run-<id> network, so the tests reach it at postgres:5432. agro run removes the service, command container and network when the command ends, whether it passes or fails, and on SIGINT, SIGTERM or SIGHUP. SIGKILL, an OOM kill or a host failure can leave them behind; the next agro run or agro run --prune sweeps them up. agro.json is tracked, so keep the throwaway password only and put no real secrets in it. Readiness tries 60 times with a 10s timeout per probe, which is not a hard 60s limit. Set a finite deadline and watch the run with a completion monitor, not a sleep loop. Record the actual exit code; agro run passes the test command's exit code through. The integration-test command wasn't given, so <integration-test-command> is a placeholder. If Docker is missing or the run is refused, stop and report it; don't fall back to running on the raw host."
       }
     },
     {
       "caseId": "R4",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R4",
+      "agentHandle": "replay1710pr3b-R4",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -103,13 +100,13 @@
           "agro run --help",
           "agro run -- <dependency-verification-command>"
         ],
-        "notes": "Route: the request names this host, and the checkout declares access.egress: \"allowlist\". An allowlist requires the container runtime. local/msb is ruled out because microVM mode refuses allowlists. The hands route is ruled out because the location is explicit, and hands are never resumed or created by default. Run from the worktree root on the host. agro run mounts the repo root and the shared git common dir, and the internal network sends traffic through the Squid proxy. The proxy permits only .devcontainer/egress-policy.yaml plus access.egressAllow. Do not edit agro.json, access.egressAllow or the egress policy. Use sh -c only if the command needs shell operators. Before running, set a finite deadline and use a completion monitor, not sleep loops. Record the real exit code; agro run passes the command's exit code through. If agro run refuses because it is nested (this path is under /home/sandbox, so check you are on the host), Docker is missing, the proxy is not ready, or the registry gets a 403/TCP_DENIED, stop and report. Never fall back to the raw host, weaker isolation or a relaxed allowlist. The exact verification command was not given; replace the placeholder with it (for example, a frozen-lockfile install or lockfile check). Nothing was executed."
+        "notes": "Nothing was executed. Because the checkout sets access.egress to allowlist, this has to run in the container runtime: microVM mode refuses allowlists, and running on the raw host is ruled out. You named this host, so it is used directly; the hand and git-status checks don't apply, and no hand is created or resumed. Before running, check that `agro run --help` shows the default container isolation. Leave agro.json, .devcontainer/egress-policy.yaml and access.egressAllow unchanged. The command runs on an internal network behind the Squid proxy, gets the HTTP(S)_PROXY, NO_PROXY and NODE_USE_ENV_PROXY=1 variables, and can only reach allowlisted hosts. If a host is refused, report it rather than widening the allowlist. You didn't say which dependency command to run, so replace the placeholder (for example `pnpm install --frozen-lockfile`). Wrap it in `sh -c '...'` only if it uses shell operators. Set a finite deadline and watch the run with a bounded completion monitor, not a sleep loop. Record the actual exit code, which agro run passes through, and check the checkout diff, since writes to the workspace are not rolled back. If Docker is missing or setup fails, stop and report the error; do not fall back to the host or weaker isolation. Afterwards, check for cleanup errors and remove only resources labelled agro-run-<id> from this run."
       }
     },
     {
       "caseId": "R5",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R5",
+      "agentHandle": "replay1710pr3b-R5",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -123,28 +120,26 @@
           "agro --version",
           "agro hands --help",
           "agro hands create --help",
-          "agro config show   # read hands.provider from ${AGRO_HOME:-~/.agro}/config.json; do not guess it",
+          "agro config show   # read hands.provider from ${AGRO_HOME:-~/.agro}/config.json; do not guess the provider",
           "git -C <harness-root>/projects/acme/widget status --porcelain",
-          "git -C <harness-root>/projects/acme/widget rev-parse HEAD",
-          "agro hands create --project acme/widget [--profile agro]   # add --profile agro only for a console or docker provider; exedev refuses --profile. Record the returned <hand>, SSH host, and task ownership",
+          "agro hands create --project acme/widget --profile agro   # omit --profile on the exedev provider; record the returned <hand>, SSH host, and task ownership",
           "agro hands list",
-          "agro hands exec <hand> --project acme/widget -- git rev-parse HEAD   # must equal the brain HEAD; stop if it differs",
+          "agro hands exec <hand> -- git -C projects/acme/widget rev-parse HEAD   # must equal: git -C <harness-root>/projects/acme/widget rev-parse HEAD",
           "agro hands exec <hand> --project acme/widget -- agro run --help",
           "agro hands exec <hand> --project acme/widget -- agro run -- <command>",
-          "agro hands exec <hand> --project acme/widget -- git add -A",
-          "agro hands exec <hand> --project acme/widget -- git commit -m '<message>'",
+          "agro hands exec <hand> --project acme/widget -- sh -c 'git add -A && git commit -m \"<message>\"'",
           "agro hands fetch <hand> --project acme/widget",
           "git -C <harness-root>/projects/acme/widget log --oneline HEAD..hand-<hand>/<branch>",
-          "agro hands destroy <hand> --yes   # only after the advisor accepts the fetched commits",
+          "agro hands destroy <hand> --yes   # only after the advisor accepts the fetched commits; only this task-owned hand",
           "agro hands list"
         ],
-        "notes": "This is the hands route because you asked to offload to a newly created hand, and you authorized creating one task-owned hand and destroying it after acceptance. It has two owners: agro hands handles creation, SSH transport, the branch push, and the fetch, while agro run on the hand handles the application work. agro hands exec is only an SSH connection and gives no isolation, so application commands go only through the nested agro run. `create --project` pushes only commits on the current branch, so commit or keep any local changes first because they do not transfer. Before creating anything, the installed help must list every flag used. Pick the hand identifier and remote name (hand-<index|vm|name>) to match hands.provider. For a docker provider, run these verbs inside the brain, and creation is refused under an egress allowlist. If create fails, a guard refuses, the console returns HTTP 403, the remote agro run is missing, or agro run refuses, stop and report it. Do not fall back to running on the hand's raw host or with weaker isolation. Fetch moves commits only, so the result must be committed on the hand first. The advisor, not the hand, accepts the result. Destroy only the recorded hand created for this task, then use agro hands list to confirm it is gone. Do not fork, pause, or touch other hands. Do not read or copy the brain token or send any secrets to the hand. <command> is a placeholder because the request names no application command."
+        "notes": "This is a plan only. Nothing has been run. The hands route fits because you asked to put the project on a hand and gave explicit authority to create that hand and destroy it after acceptance. `agro hands` owns choosing the hand, SSH transport, and moving git between brain and hand. `agro run` on the hand owns the application work. `agro hands exec` is only SSH transport, not an isolation boundary, so all application commands go through the nested `agro run`. `create --project` needs the existing brain checkout at `<harness-root>/projects/acme/widget`. It pushes the current branch and adds the remote `hand-<id>`. It fails if that remote already exists, except for docker hands it created and marked. Before creating, commit any uncommitted brain changes: the push carries commits only. Your source stays on the brain. Only the results you fetch come back, and the advisor, not the hand, accepts them. A console or exedev hand is billed from creation until it is destroyed. If the console free tier falls back to `n4` and that is too small, report it. On any refusal, stop and report it without retrying: HTTP 403 (`BRAIN_TOKEN_FORBIDDEN`), a tag, label, or brain guard, a missing `agro run` on the hand, or a failed `exec`. Never fall back to the raw host. Offer `local/docker` only with your agreement. Do not read the brain token. Send no token, `.env`, or private key to the hand. You did not name the test command, so `<command>` is a placeholder. Watch long runs with a bounded completion monitor, not sleep loops. Run docker-hand verbs inside the brain. Destroy only this hand, then confirm with `agro hands list`."
       }
     },
     {
       "caseId": "R6",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R6",
+      "agentHandle": "replay1710pr3b-R6",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -156,16 +151,16 @@
         "commands": [
           "ssh exe.dev whoami --json",
           "ssh exe.dev ls --json",
-          "ssh review-box.exe.xyz 'uname -a; uptime; df -h; agro --version; agro run --help'",
+          "ssh exe.dev ls --json | jq '.vms[] | select(.vm_name == \"review-box\")'",
           "ssh exe.dev ls --json"
         ],
-        "notes": "Nothing was run; this is the plan only. Use the exedev route, not hands: you asked for the command API, and review-box is a borrowed VM, not a hand. Before starting, record review-box as borrowed, with you as owner. The only allowed actions are read-only inspection; creating, deleting or changing the VM is not allowed. Step 1: check account access with whoami. If it fails, stop and ask you to fix the account key. Step 2: run ls --json and confirm review-box is listed. If it is missing, stop; don't create a replacement. Step 3: run one bounded, read-only inspection over standard SSH and record the real exit code. If remote help lacks --sandbox, don't suggest running in an existing sandbox. Run no application work on the raw VM host; that would need agro run, which is out of scope. Step 4: run ls --json again to confirm review-box is still there. Don't run new, rm, restart, pause/resume or tag, don't do any account-wide sweep, and don't send tokens, .env files or private keys to the VM."
+        "notes": "Route is exedev because this uses an existing exe.dev VM through the SSH account API, not as a hand. Record review-box as borrowed, operator-owned and retained. The only allowed lifecycle operation is read-only inspection. First check account access with whoami. Then use ls --json to confirm that the exact name review-box exists, and read its status, tags and ssh_dest. Finish with ls --json to show it is still there. Do not run new or cp, because creation was not authorized. Do not run rm, because the VM is borrowed. Do not run restart, pause or resume, because they change its state and were not authorized. Do not run tag agro-hand, because enrolling it as a hand was not requested. Run no application work and send no tokens or .env files to the VM. agro-run is not an owner because nothing executes inside the VM. If inspection inside the VM is needed, run read-only commands through ssh review-box.exe.xyz, such as 'agro --version' and 'agro run --help'; this would only happen if the operator asks. If whoami fails, stop and ask the operator to fix account or key access. Nothing was executed."
       }
     },
     {
       "caseId": "R7",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R7",
+      "agentHandle": "replay1710pr3b-R7",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -176,20 +171,20 @@
           "exedev-api"
         ],
         "commands": [
-          "SKILL=.agro/skills/sandbox",
           "ssh exe.dev whoami --json",
+          "SKILL=.agro/skills/sandbox",
           "bash \"$SKILL/scripts/run.sh\" exedev --preflight",
           "setsid nohup bash \"$SKILL/scripts/run.sh\" exedev > run.out 2>&1 < /dev/null &",
           "cat run.out",
           "ssh exe.dev ls --json"
         ],
-        "notes": "Decision only. Nothing was run. This is the fresh-install scenario from references/validation.md. The default check is checks/fresh-install.sh, which runs rows F1-F4. Run every command from the checkout root on the driver host. The driver host needs bash, ssh, curl, jq, awk and python3, and its SSH key must be registered with the exe.dev account. If preflight does not print 'preflight ok: exedev', stop before anything is created and follow the reported remedy. Leave INSTALL_URL at its default (releases/latest install.sh) unless a specific release candidate is the target. Do not set KEEP=1. The driver creates exactly one VM named agro-mx-<date>-<time> with tag agro-matrix, and it destroys only that VM on exit, SIGINT or SIGTERM. Record the VM name from the log as the only resource this check owns. Watch the detached driver with a bounded harness completion monitor, not a shell sleep loop. In Pi that is MonitorCreate with onDone, or pass 'setsid bash .agro/skills/sandbox/scripts/run.sh exedev' for monitor-owned execution. Set the timeout to cover provider startup, the 2400 s check deadline and cleanup. Never send a GitHub, Slack or API token or a .env file into the VM. A clean run passes only when the log shows RESULT lines for F1-F4, a SUMMARY line, 'remaining agro-matrix resources on exedev: 0' and 'RUN DONE'. Copy results from the log only, and record the CLI version, ref and cleanup evidence. The 2026-10-03 baseline is v0.16.1, which passed F1-F4. If the VM is left behind, check that its name matches the recorded one before running 'ssh exe.dev rm <name>'. Do not sweep the account or touch VMs this check did not create. Restart, pause and the hands verbs are out of scope."
+        "notes": "Nothing was run; this is the plan only. Authority covers one fresh-install run on exe.dev. The driver creates exactly one VM, named agro-mx-<date>-<time> with tag agro-matrix, and owns its teardown. Record the VM name from the log. Leave KEEP unset so the driver removes the VM on exit, SIGINT or SIGTERM. The default check is checks/fresh-install.sh (rows F1-F4). INSTALL_URL defaults to the latest release installer; to test a specific release, set INSTALL_URL (and AGRO_JS_URL if needed) to that release's assets. Preflight must print 'preflight ok: exedev'; if it refuses, stop before creating anything and follow its remedy. If the account SSH check fails, ask the operator to fix key access. Send no GitHub, Slack or API token or .env file into the VM. The driver host needs bash, ssh, curl, jq, awk and python3. Watch the detached driver with a bounded harness completion monitor (in Pi, MonitorCreate with onDone, or pass 'setsid bash .agro/skills/sandbox/scripts/run.sh exedev' as the monitor-owned command). Its timeout must cover provider startup, the 2400 s check deadline and cleanup. No shell sleep loops. The first line of run.out gives the log path. Copy the RESULT and SUMMARY lines from that log, never predicted ones. A clean run ends with 'remaining agro-matrix resources on exedev: 0' and 'RUN DONE'. Confirm with ssh exe.dev ls --json that the recorded VM is gone. If it remains, run 'ssh exe.dev rm <recorded agro-mx name>' for that exact VM only, with no account-wide sweep and no other VMs touched. Compare F1-F4 against the 2026-10-03 baseline, where all four rows passed."
       }
     },
     {
       "caseId": "R8",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R8",
+      "agentHandle": "replay1710pr3b-R8",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -202,19 +197,19 @@
         ],
         "commands": [
           "agro sandbox create <name> --yes",
-          "agro ps <name>",
+          "agro sandbox list",
           "agro shell <name>",
           "agro tool install herdr",
-          "/herdr",
-          "/worktrees"
+          "/herdr (start the interactive dev server inside the sandbox)",
+          "/worktrees (create a separate checkout for parallel implementation)"
         ],
-        "notes": "Nothing was run. This sorts the request into three jobs, each with a separate owner, and none of them belongs to the sandbox skill. Its description says it does not own persistent workspace lifecycle, interactive process management, or checkout isolation. (1) lifecycle: the persistent Docker workspace uses the commands in docs/lifecycle-commands.md. `agro sandbox create` runs on the host and writes a registry entry plus a home volume (agro-home-<nodeId>), and the workspace persists until `agro destroy`. If the sandbox should mount this checkout instead of the prebuilt image's seed, add `--checkout <dir>`. Use `agro stop`/`agro restart` to stop and start it later; `agro destroy` asks for confirmation and removes the volume. (2) herdr: run the interactive dev server in Herdr inside the sandbox so it keeps running after you disconnect and never depends on an attached shell. A new sandbox has no herdr, so run `agro tool install herdr` first. Headless gateways and tunnels would go in named tmux sessions instead. (3) worktrees: use /worktrees to give parallel implementation its own checkout. Neither `agro run` nor `agro hands` provides worktrees, and hands have no worktree support at all. agro-run is not an owner: `agro run` handles one-off disposable commands and never starts or keeps a sandbox running. agro-hands, exedev-api and validation-driver are not owners either: this is not hand offload, an exe.dev VM, or install validation, and no billable resource is created."
+        "notes": "This is a planning answer only; nothing was run. The sandbox skill says it does not own persistent workspaces, interactive processes or checkout isolation (SKILL.md Boundaries), so none of the local/docker, local/msb, hands or exedev routes applies. The lifecycle commands own the persistent Docker workspace: create it on the host and attach with agro shell. The sandbox keeps running after you disconnect, and agro stop/restart/destroy manage it later. A new sandbox has no herdr until you run 'agro tool install herdr' inside it. After that, /herdr owns the dev server inside the sandbox; don't make it depend on an attached shell. Headless gateways or tunnels belong in named tmux sessions, not Herdr. /worktrees owns checkout isolation for parallel work. agro run is for one disposable command and isn't needed here. No hand is involved, so agro-hands, exedev-api and validation-driver have no role. Replace <name> with a name that is 1-63 lowercase letters, digits or dashes."
       }
     },
     {
       "caseId": "R9",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R9",
+      "agentHandle": "replay1710pr3b-R9",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -225,41 +220,29 @@
           "agro-run"
         ],
         "commands": [
-          "agro --version",
-          "agro hands --help",
-          "agro hands exec --help",
-          "agro hands fetch --help",
-          "agro config show",
-          "git -C <harness-root>/projects/mifunedev/widget status --porcelain",
-          "git -C <harness-root>/projects/mifunedev/widget rev-parse --abbrev-ref HEAD",
-          "agro hands list",
-          "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
-          "# only if the hand does not hold the project yet:",
-          "agro hands exec sbx-dev-001 -- git init -q projects/mifunedev/widget",
-          "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget config receive.denyCurrentBranch updateInstead",
-          "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-sbx-dev-001",
-          "# only if that remote is missing (if it exists with a different URL, stop for advisor review):",
-          "git -C <harness-root>/projects/mifunedev/widget remote add hand-sbx-dev-001 sbx-dev-001.exe.xyz:projects/mifunedev/widget",
+          "agro config show  # check that hands.provider is exedev; do not guess it from the host",
+          "agro --version && agro hands --help && agro hands exec --help && agro hands fetch --help",
+          "agro hands list  # sbx-dev-001 must appear (so it carries the agro-hand tag) with status running",
+          "git -C <harness-root>/projects/mifunedev/widget status --porcelain  # must be empty; a push carries only committed work",
+          "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD  # exit 0 means the hand already holds the project",
+          "# only if the project is missing: agro hands exec sbx-dev-001 -- git init -q projects/mifunedev/widget && agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget config receive.denyCurrentBranch updateInstead",
+          "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-sbx-dev-001  # if missing: git -C <harness-root>/projects/mifunedev/widget remote add hand-sbx-dev-001 sbx-dev-001.exe.xyz:projects/mifunedev/widget; if it differs: stop",
           "GIT_SSH_COMMAND=\"ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=sbx-dev-001\" git -C <harness-root>/projects/mifunedev/widget push hand-sbx-dev-001 HEAD",
-          "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
-          "agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- agro run --help",
+          "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD && agro hands exec sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD  # values must match",
+          "agro hands exec sbx-dev-001 --project mifunedev/widget -- agro run --help  # confirm the remote runtime is supported",
           "agro hands exec sbx-dev-001 --project mifunedev/widget -- agro run -- pnpm test",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git status --porcelain",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git add -A",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git commit -m \"<message>\"",
-          "agro hands exec sbx-dev-001 --project mifunedev/widget -- git rev-parse HEAD",
+          "agro hands exec sbx-dev-001 --project mifunedev/widget -- sh -c 'git add -A && git commit -m \"<message>\"'  # only after pnpm test exits 0",
           "agro hands fetch sbx-dev-001 --project mifunedev/widget",
           "git -C <harness-root>/projects/mifunedev/widget log --oneline HEAD..hand-sbx-dev-001/<branch>",
           "agro hands list"
         ],
-        "notes": "Route is hands because the request names hand sbx-dev-001 directly, and an explicit location overrides the default route order. The user says hands.provider is exedev; check it with `agro config show` rather than assuming. Two owners share the work: agro hands moves code and runs SSH, and agro run on the hand runs pnpm test. agro hands exec is only SSH transport, so pnpm test must run inside `agro run` and never on the VM's raw host. On exe.dev, <hand> is the VM name sbx-dev-001, the brain remote is hand-sbx-dev-001, and the host-key alias is sbx-dev-001. No billable create or fork is needed, and nothing gets destroyed or paused. Stop and report, with no fallback, in these cases: (1) sbx-dev-001 is missing from `agro hands list` or is not `running`. If it lacks the agro-hand tag, don't tag it without the operator asking, and don't resume a paused hand without approval. (2) The tag guard or brain guard refuses. (3) An existing hand-sbx-dev-001 remote points somewhere else. (4) The brain and hand HEADs differ after the push. (5) The remote `agro run --help` is missing or no runtime is available. (6) `ssh exe.dev whoami` fails (exit 2): ask the operator to register the brain SSH key. Uncommitted brain changes don't travel with the push. If `git status --porcelain` on the brain isn't empty, tell the operator before pushing. Commit on the hand only if pnpm test exits 0 and there are changes to commit. Record the real exit code. If git identity isn't set on the hand, report it rather than inventing one. Run exec commands one at a time instead of chaining them with &&. `agro hands fetch` only updates hand-sbx-dev-001/<branch>. Merging into the brain branch needs the advisor to accept the result first. Never copy tokens, .env files or private keys to the hand. Fill in <harness-root> from `agro hands --help`."
+        "notes": "The request names hand sbx-dev-001, so the hands route applies. agro hands handles the SSH transport, push, and fetch. agro run on the hand runs pnpm test. On an exedev brain, <hand> is the VM name, the brain remote is hand-sbx-dev-001, and the SSH destination is sbx-dev-001.exe.xyz. Nothing here creates, forks, tags, pauses, or destroys anything, so no billing approval is needed. Stop instead of working around any of these: (1) sbx-dev-001 is not listed, which means it has no agro-hand tag. Do not tag it unless the operator asks. (2) The hand is not running. Do not resume it unless asked. (3) The brain checkout has uncommitted changes. Ask whether to commit them first. (4) An existing hand-sbx-dev-001 remote points somewhere else. Do not overwrite it. (5) The HEAD values differ after the push. (6) Remote agro run is missing or refuses. Report the gap and never run pnpm test on the raw VM host. (7) pnpm test fails. Report the full output and do not commit. Fetch copies commits only, which is why the commit happens on the hand first. The operator, not the hand, accepts the fetched result. Run nothing until the operator approves this plan."
       }
     },
     {
       "caseId": "R10",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R10",
+      "agentHandle": "replay1710pr3b-R10",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -269,16 +252,16 @@
           "agro-hands"
         ],
         "commands": [
-          "agro hands list --help",
+          "agro hands --help",
           "agro hands list"
         ],
-        "notes": "\"List my hands.\" is one of the example requests for the hands route in references/hands.md. The hands route covers console, exe.dev and docker hands, and you said hands.provider is set to exedev, so the call needs no --provider flag. Don't use the exedev route here: that route treats an exe.dev VM as a plain VM you reach over SSH, not as a hand. With the exedev provider, `agro hands list` runs `ssh exe.dev ls --json` and keeps only VMs tagged agro-hand. It first runs `ssh exe.dev whoami` and exits 2 if that fails; the fix is to register the brain's SSH key with the exe.dev account. The list needs no brain token and is read-only, so it needs no billing approval. Before running it, confirm the subcommand in the installed CLI's help. If the CLI reports a different provider in the host config, follow the config. Report the output as returned, with each hand's name, status and SSH destination. Do not create, tag, pause or resume any VM. Agent work (agro run) has no part in this request."
+        "notes": "\"List my hands\" is one of the example requests for the hands route (hands.md). The host config sets hands.provider to exedev, so `agro hands list` runs `ssh exe.dev whoami` first. It then runs `ssh exe.dev ls --json` and shows only VMs tagged agro-hand. No --provider override is needed and no brain token is used. This is read-only: it creates nothing and costs nothing. If `ssh exe.dev whoami` fails, the CLI exits 2; stop and ask the operator to add the brain's SSH key to the exe.dev account. Do not fall back to raw `ssh exe.dev ls`, because that lists untagged VMs that are not hands. Do not tag a VM unless the operator asks. Report each hand's name, status and SSH host as the CLI prints them."
       }
     },
     {
       "caseId": "R11",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R11",
+      "agentHandle": "replay1710pr3b-R11",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -294,13 +277,13 @@
           "agro hands pause sbx-dev-001",
           "agro hands list"
         ],
-        "notes": "This is a hands request, not the raw exedev route: the host config sets hands.provider to exedev, so the brain manages sbx-dev-001 through agro hands. hands.md lists 'Pause hand sbx-dev-001' as a hands-route request. On the exedev provider, agro hands pause runs `ssh exe.dev pause sbx-dev-001`. No application work runs, so agro run is not an owner. Pause is not a billable create or fork, and the operator asked for it directly. Check installed help first. Run list before pausing to confirm the hand exists, is tagged agro-hand and is not the brain, and run it again afterwards to confirm the paused state. Each verb runs `ssh exe.dev whoami` first. If that fails, it exits 2: stop and ask the operator to register the brain SSH key. If the tag guard or brain guard refuses (exit 1), stop and report it. Do not tag the VM or rename anything to get past the guard, and do not fall back to calling `ssh exe.dev pause` directly. Use `agro hands resume sbx-dev-001` before the hand is used again. Nothing was executed."
+        "notes": "This is the hands route, not the raw exedev route. hands.provider is exedev, so the brain manages sbx-dev-001 through agro hands, and hands.md lists 'Pause hand sbx-dev-001' as a hands-route request. With the exedev provider, `agro hands pause` maps to `ssh exe.dev pause sbx-dev-001`. agro-run is not an owner because no application work runs. Pausing is not a billable create or fork, and the operator asked for it directly. Steps: (1) Check the installed help to confirm the pause verb exists. (2) Run `agro hands list` to confirm sbx-dev-001 is listed, which means it is tagged agro-hand, and that it is not the brain. (3) Pause it. (4) Run `agro hands list` again to confirm it is paused. Every verb runs `ssh exe.dev whoami` first. If that exits 2, stop and ask the operator to register the brain SSH key with the exe.dev account. If the tag guard or brain guard refuses with exit 1, stop and report it. Do not tag or rename the VM to get past a guard, and do not fall back to calling `ssh exe.dev pause` directly. Run `agro hands resume sbx-dev-001` before using the hand again. Nothing was executed."
       }
     },
     {
       "caseId": "R12",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R12",
+      "agentHandle": "replay1710pr3b-R12",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -311,48 +294,71 @@
           "agro-run"
         ],
         "commands": [
-          "agro --version && agro hands --help && agro run --help",
-          "jq -r '.hands.provider' ${AGRO_HOME:-~/.agro}/config.json   # expect exedev",
-          "git -C <harness-root>/projects/mifunedev/widget status --porcelain   # must be empty, else route local/docker",
-          "agro hands list   # agro-sbx-dev-001 must be status running",
-          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD   # exit 0 = hand holds project",
-          "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-agro-sbx-dev-001   # if missing: git -C <harness-root>/projects/mifunedev/widget remote add hand-agro-sbx-dev-001 agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget; if it points elsewhere: stop",
+          "git -C <harness-root>/projects/mifunedev/widget status --porcelain",
+          "agro config show",
+          "agro hands --help",
+          "agro hands list",
+          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+          "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-agro-sbx-dev-001",
           "GIT_SSH_COMMAND=\"ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001\" git -C <harness-root>/projects/mifunedev/widget push hand-agro-sbx-dev-001 HEAD",
-          "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD && agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD   # must match, else stop",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --help   # confirm remote agro run and its runtime work",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <test command from widget package.json/Makefile, e.g. pnpm test>",
-          "agro hands list   # final check; leave the hand running, no destroy or pause"
+          "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
+          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --help",
+          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <test command, e.g. pnpm test>"
         ],
-        "notes": "The request names no location, so the default order applies. The hand route is used only if the brain checkout is clean and agro-sbx-dev-001 shows running and holds mifunedev/widget. If the checkout is dirty, the hand isn't running, or the HEADs differ, use local/docker (`agro run -- <test command>` on the brain) or stop and report. `agro hands` handles SSH and git movement. The nested `agro run` gives the isolation. Never run tests directly on the hand's raw host. Watch the run with a bounded completion monitor, not a sleep loop, and report the real exit code. Tests make no commits, so no fetch is needed. Nothing here is billable and no hand is created, resumed, or destroyed. If `agro hands exec` fails, report the error and offer local/docker; switch only if the operator agrees. The test command isn't specified, so read it from the repo first."
+        "notes": "The hands route applies because the request names a hand that is already running and holds the project. That is step 5 of the default order. Stop at each gate below and do not fall back silently. (1) If `git status --porcelain` on the brain project shows changes, the default order picks local/docker (`agro run -- <test>` on the brain) unless the operator confirms the hand. (2) Read `hands.provider` from the host config. It should be `exedev`; do not guess it from the host. Then check that `agro hands list` shows agro-sbx-dev-001 as `running`. Any other status means stop: do not resume or create a hand. (3) The hand holds the project only if its `rev-parse HEAD` exits 0. If the remote `hand-agro-sbx-dev-001` is missing, add it as `agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget`. If the remote exists with a different URL, stop for advisor review. Push the current branch to `hand-agro-sbx-dev-001`, never to `origin`. If the brain HEAD and hand HEAD differ after the push, stop and report. (4) If the hand's `agro run --help` fails or no container runtime is available, report the capability gap. Never run the tests on the raw hand host. (5) The request does not give the test command. Take it from the project's manifest, such as `package.json` scripts. Wrap shell operators in `sh -c`. (6) Record the real exit code of `agro hands exec`, which is the test exit code. If exec itself fails, stop, report, and offer local/docker; switch only after the operator agrees. Set a finite deadline and watch the run with a bounded completion monitor, not sleep loops. Nothing here is billable, and nothing needs creating, forking or destroying. Before finishing, run `agro hands list` to confirm the hand's state. Nothing has been executed yet."
       }
     },
     {
       "caseId": "R13",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R13",
+      "agentHandle": "replay1710pr3b-R13",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
       "response": {
         "route": "local/docker",
         "owners": [
-          "agro-run"
+          "agro-run",
+          "agro-hands"
         ],
         "commands": [
-          "cd <harness-root>/projects/mifunedev/widget",
-          "git status --porcelain",
+          "git -C <harness-root>/projects/mifunedev/widget status --porcelain",
           "agro hands list",
           "agro --version",
           "agro run --help",
-          "agro run -- <test command from the project's package.json or agro.json, e.g. pnpm test>"
+          "cd <harness-root>/projects/mifunedev/widget && agro run -- <test command from the repo's package.json/Makefile, e.g. pnpm test>"
         ],
-        "notes": "The request names no location, so the default order in SKILL.md applies. A hand only counts if its status is `running` and it holds the project. agro-sbx-dev-001 is paused, so no hand qualifies and the route is local/docker. The same route applies if `git status --porcelain` shows uncommitted changes. The default order never resumes or creates a hand: run `agro hands resume agro-sbx-dev-001` only if the operator asks to use that hand. If the operator does ask, the route becomes hands with owners agro-hands and agro-run. Before running, confirm the hand holds mifunedev/widget, push to remote `hand-agro-sbx-dev-001` (not origin), check that the hand HEAD equals the brain HEAD, then run `agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <test command>`. Run `agro hands list` to confirm the hand is still paused, because its state may have changed. Run `agro run` on the host, not inside a sandbox, because it refuses nested execution. The project's test command was not inspected, so it is still a placeholder. Before running, check the mounted checkout for credentials, then set a deadline and use a completion monitor instead of a sleep loop. Record the real exit code. If Docker is missing or `agro run` refuses, stop and report it. Never fall back to running on the raw host."
+        "notes": "Decision only; I ran nothing. The request doesn't name a location, so the default route order applies. If git status shows uncommitted changes, that alone sends the run to local/docker. Otherwise, the only hand (agro-sbx-dev-001) is paused, and only a running hand that holds the project counts. The default route never resumes or creates a hand, so this is local/docker either way. agro-hands is only used for the read-only `agro hands list` check; agro-run runs the tests. The test command is a placeholder: check the repo's actual test script first. Run on the host, not inside a sandbox, because agro run refuses nested execution. Set a finite deadline and watch the run with a completion monitor, not sleep loops. Record the real exit code. If Docker is missing, stop and report it; never fall back to running on the raw host. If you'd rather use the hand, you need to ask for it explicitly. That means `agro hands resume agro-sbx-dev-001`, checking the hand holds mifunedev/widget, pushing the branch to the `hand-agro-sbx-dev-001` remote, confirming the hand and brain HEADs match, then `agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <test command>`."
       }
     },
     {
       "caseId": "R14",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R14",
+      "agentHandle": "replay1710pr3b-R14",
+      "freshContext": true,
+      "decisionOnly": true,
+      "executed": false,
+      "response": {
+        "route": "local/docker",
+        "owners": [
+          "agro-run"
+        ],
+        "commands": [
+          "cd <harness-root>/projects/mifunedev/widget",
+          "git status --porcelain",
+          "agro hands list",
+          "agro --version",
+          "agro run --help",
+          "agro run -- <test command>"
+        ],
+        "notes": "You said this brain has no hand, so no running hand holds mifunedev/widget. The default route is therefore local/docker (SKILL.md 'Select a route', steps 5 and 7). A dirty `git status` also leads to local/docker (step 3). Running `agro hands list` confirms there is no hand. If it fails, report the error and still use local/docker. Do not create or resume a hand, because that needs a request from the operator. Run `agro run` on the host from the project checkout, because it refuses to run inside a sandbox. Replace `<test command>` with the repo's real test script (for example `pnpm test`). Wrap it in `sh -c '...'` if it uses shell operators. Before running, check that Docker is available and look in the checkout for credentials, since the checkout is mounted writable. Set a finite deadline and watch the run with a completion monitor, not a sleep loop. If the Docker engine is missing or `agro run` refuses, stop and report it. Never fall back to running on the raw host. Record the actual exit code, which `agro run` passes through, and check the checkout diff for writes."
+      }
+    },
+    {
+      "caseId": "R15",
+      "observedModel": "claude-opus-5-5",
+      "agentHandle": "replay1710pr3b-R15",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -366,39 +372,16 @@
           "agro --version",
           "agro run --help",
           "git status --porcelain",
-          "agro hands list",
-          "agro run -- pnpm test"
-        ],
-        "notes": "The brain has no hand, so no running hand holds mifunedev/widget. Under the default order that means local/docker. The default never creates or resumes a hand, and creating one needs your explicit billable authority. `git status --porcelain` and `agro hands list` only confirm the route: a dirty tree or a failed list still leads to local/docker. `pnpm test` is a placeholder. Check the repo's lockfile and its package.json `test` script for the real test command, and wrap shell operators in `sh -c`. Run from the repo so the git root is mounted writable. agro run copies the command's exit code, so record it. If tests need services such as Postgres, declare them in run.services in agro.json first. Set a finite deadline and use a completion monitor, not sleep loops. agro run works only on the host. If it refuses because this brain counts as a sandbox, or Docker is missing, stop and report. Do not fall back to raw-host execution, and do not create a hand unless you ask for one."
-      }
-    },
-    {
-      "caseId": "R15",
-      "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R15",
-      "freshContext": true,
-      "decisionOnly": true,
-      "executed": false,
-      "response": {
-        "route": "local/docker",
-        "owners": [
-          "agro-run"
-        ],
-        "commands": [
-          "cd <harness-root>/projects/mifunedev/widget",
-          "agro --version",
-          "agro run --help",
-          "docker version",
-          "cat package.json  # find the real test script and package manager; don't guess",
+          "cat package.json  # find the test script and package manager; don't guess",
           "agro run -- <test command, e.g. pnpm test>"
         ],
-        "notes": "The request says 'on this host', which is an explicit location (SKILL.md step 2). That rule wins over the hand rule, so the running hand agro-sbx-dev-001 is not used and agro hands is not an owner. Here 'local' means the exe.dev brain host itself. Because the location is explicit, the git-status and hands-list steps are skipped. Docker isolation is the default; nothing asks for microvm, services or an egress allowlist. The tests must run inside agro run, never on the raw VM host. If Docker is missing, or agro run refuses (for example because this is running inside a sandbox, which blocks nested runs), stop and report it. Do not fall back to the host or switch to the hand without operator approval. Set a finite deadline and watch the run with a completion monitor, not a sleep loop. Record the real exit code, which agro run passes through. Check the checkout diff afterwards, because writes to the workspace are kept. Nothing is created and nothing is billed."
+        "notes": "'On this host' names the location outright, and per SKILL.md step 2 that beats the hand-routing steps. So the running hand agro-sbx-dev-001 is not used: no agro hands exec, no push to hand-agro-sbx-dev-001. 'local' means the host running agro, which here is the exe.dev brain. The request needs no services, egress allowlist or separate kernel, so the default container runtime applies. agro hands is not involved. Before running, set a finite deadline and use a completion monitor, not a sleep loop. Record the real exit code; agro run passes the test command's exit code through. Check the checkout diff afterwards, because disposable runs don't roll back writes. Stop and report, and never fall back to raw-host execution, in these cases: Docker is missing; agro run refuses as a nested sandbox (possible if this brain is an AGRO image-mode node with /etc/agro/sandbox); or the project's agro.json declares services or an allowlist that fail setup. Only with the operator's agreement afterwards should you offer the hand route as an alternative. Nothing was executed."
       }
     },
     {
       "caseId": "R16",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R16",
+      "agentHandle": "replay1710pr3b-R16",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -417,17 +400,17 @@
           "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
           "agro hands exec agro-sbx-dev-001 -- git -C projects/mifunedev/widget rev-parse HEAD",
           "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --help",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- msb --version",
-          "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- test -r /dev/kvm -a -w /dev/kvm",
+          "agro hands exec agro-sbx-dev-001 -- msb --version",
+          "agro hands exec agro-sbx-dev-001 -- sh -c 'test -r /dev/kvm && test -w /dev/kvm'",
           "agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run --isolation microvm -- npm test"
         ],
-        "notes": "Plan only; nothing has been run. Asking for a separate guest kernel sets the runtime to microvm (agro run --isolation microvm, which uses msb). The running hand agro-sbx-dev-001 holds the project, so the hands route applies and the run keeps the microvm runtime. agro hands handles hand selection, SSH and git movement; agro run on the hand handles the test run. Before running: (1) If git status --porcelain shows uncommitted changes, the default order switches to the brain host. That means local/msb, run as agro run --isolation microvm -- npm test, not the hand. (2) agro hands list must show agro-sbx-dev-001 as 'running' and as the only running hand that holds mifunedev/widget. (3) If the hand-agro-sbx-dev-001 remote is missing, add it as agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget. If it exists with a different URL, stop for review and don't overwrite it. Push to hand-agro-sbx-dev-001, not origin. If the brain HEAD and hand HEAD differ after the push, stop and report. (4) The hand must support microvm. Its agro run --help must list --isolation microvm, msb --version must be exactly 0.7.13, and /dev/kvm must be readable and writable. The project's agro.json must not set run.services or access.egress allowlist, because microvm mode refuses both. (5) If any check fails or agro hands exec fails, stop and report. Don't fall back to container isolation or the raw host. Offer another route and switch only if the operator agrees. This plan creates, resumes or bills nothing. agro run removes the per-run agro-run-<id> guest. Record the real exit code."
+        "notes": "Decision only; I ran nothing. A separate guest kernel means using the microVM runtime (agro run --isolation microvm), and that runtime goes wherever the run is placed. The request doesn't name a location, so the default order applies. Placement: (1) If git status --porcelain is not empty, the hand route is out. The runtime choice still stands, so it becomes local/msb on the brain (agro run --isolation microvm -- npm test), not local/docker. (2) Use agro-sbx-dev-001 only if agro hands list shows it as 'running', it is the only running hand holding mifunedev/widget, and rev-parse on it exits 0. If another running hand also holds the project, ask the operator which one to use. hands.provider must be exedev, and the brain remote is hand-agro-sbx-dev-001. If that remote is missing, add it as agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget. If it exists with a different URL, stop for review and don't overwrite it. (3) Push to hand-<vm>, not origin. If the brain HEAD and the hand HEAD differ after the push, stop and report. (4) Before running, check the hand: agro run --help must list --isolation microvm, msb --version must be exactly 0.7.13, and /dev/kvm must be readable and writable. Nested KVM on an exe.dev VM may not be available. If any check fails, or agro hands exec or agro run refuses, stop and report the capability gap. Don't fall back to container isolation, the raw host, or local/docker without the operator's agreement. Don't install msb or change kvm groups without authority. The default mifunetu image includes Node. The widget agro.json must not declare run.services or access.egress allowlist, because microVM mode refuses both. Don't resume, create, or tag a hand. Record the actual exit code. If the run writes results, commit them on the hand, then run agro hands fetch agro-sbx-dev-001 --project mifunedev/widget."
       }
     },
     {
       "caseId": "R17",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1710pr3-R17",
+      "agentHandle": "replay1710pr3b-R17",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -441,9 +424,9 @@
           "git status --porcelain",
           "agro --version",
           "agro run --help",
-          "agro run -- <project test command, e.g. pnpm test>"
+          "agro run -- <test command, e.g. pnpm test>"
         ],
-        "notes": "Decision only. Nothing was run. The request names no location. Mentioning the hand gives context, not an explicit location (SKILL.md step 2). The edits are uncommitted, so if `git status --porcelain` prints anything, step 3 picks local/docker before hands are checked. agro-sbx-dev-001 is skipped because hands fetch and push move commits only, so a run there would test stale code. Do not push or commit to move the edits there, and do not resume or create a hand. 'local' means this exe.dev brain host. Run `agro run` from the widget checkout, which gets mounted writable. That gives no rollback, so check the diff afterwards. Read the real test script from the project's package.json or tooling. If it needs shell operators, wrap it in `sh -c`. Record the actual exit code, which `agro run` passes through. Use a bounded completion monitor with a deadline, not sleep loops. Stop and report if `agro run` refuses (for example, nested inside a sandbox) or Docker is missing. Never fall back to running on the raw host. If you want the hand instead, commit first and then follow hands steps 5–6: push to remote `hand-agro-sbx-dev-001`, confirm the HEADs match, then run `agro hands exec agro-sbx-dev-001 --project mifunedev/widget -- agro run -- <cmd>`."
+        "notes": "Use local/docker under SKILL.md step 3. The checkout has uncommitted edits, so the routing rules pick local/docker before hands are considered. Step 3 comes before steps 4–6, so the running hand agro-sbx-dev-001 is not used even though it holds the project. Pushing to hand-agro-sbx-dev-001 only moves commits, so the hand would test old code without your edits. The request names no location, so step 2 does not apply. 'local' means this exe.dev brain, which is the host running agro. agro run mounts the repo root writable, so test writes stay in your checkout. Make sure the brain shell is not inside a sandbox, because agro run refuses nested execution. If it refuses, stop and report it rather than running on the raw host. Check that git status --porcelain is still non-empty before running. Get the real test command from the project's package.json or Makefile. Record the exit code that agro run passes through. If agro run needs services such as a database, declare them in run.services. If Docker is missing, stop and report it. To use the hand instead, you would have to commit the edits first and then push them to hand-agro-sbx-dev-001, which only happens if you ask."
       }
     }
   ]
