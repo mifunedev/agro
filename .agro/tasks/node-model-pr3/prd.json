@@ -80,8 +80,8 @@
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at a5c7b0e6 (commits 0e1c02d5 + repair a5c7b0e6; round 1 repaired sandbox-skill.test.ts brainHarnessRoot pin, hands.ts help, docs/installation.md). Commit boundary moved: 0e1c02d5 also retires the host harness install path, tool --path and harnessRoot/workspaceRoot, because tool.ts and harness.ts imported host-workspace.ts. Advisor verification: (1) executed: ls of the 4 files -> all \"No such file\"; (2) executed: built CLI `node dist/agro.js workspace` -> `agro: unknown command \"workspace\"` exit 1; `agro --help | grep -c workspace` -> 0; (3) executed: git grep -n -e host-workspace -e commands/workspace -- .agro/cli/src exit 1; (4) executed: pnpm typecheck exit 0; pnpm test 4104 passed, 8 skipped, 1 failed: docs-reference.test.ts, all hits are `agro workspace` in docs/lifecycle-commands.md (57, 614-655). US-006 owns that page because the routing replay hashes it; the failure is carried to US-006 by advisor decision.",
       "dependsOn": [
         "US-002"
       ],
@@ -93,9 +93,15 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/commands/tool.ts",
         ".agro/cli/src/commands/harness.ts",
-        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/scripts/__tests__/sandbox-skill.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        "docs/installation.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "a5c7b0e6",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -112,8 +118,8 @@
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at abcd3958 (round 0). Advisor verification: (1) executed: built CLI `harness install claude --workspace x` -> unknown flag exit 1; harness.test.ts covers --host/--path and the no-sandbox refusal naming agro shell; (2) executed: `tool install herdr --host` -> `agro tool: unknown flag \"--host\"` exit 1; tool.test.ts covers --path and uninstall; (3) executed: git grep hostCapable/notHostCapableReason in source -> only negative test assertions; hostOnly: true on microsandbox, docker-engine, desktop only; tool-catalog.test.ts pins the set; (4)-(6) executed: tool.test.ts host / VM node (runningOnVmNode: marker and no /.dockerenv) / docker node cases pass, desktop --yes runs sudo -n -- hostInstallArgv, tailscale --yes runs installArgv; (7) executed: host-config.test.ts loads old harnessRoot/workspaceRoot without error; (8) executed: pnpm typecheck exit 0; pnpm test as US-003 (docs-reference failure carried to US-006). Divergence: microsandbox keeps its in-sandbox installer, so in a reachable sandbox it still installs there; hostOnly governs only the host fallback (ADR D5 marks microsandbox provisional until KVM is measured).",
       "dependsOn": [
         "US-003"
       ],
@@ -129,7 +135,8 @@
         ".agro/cli/src/__tests__/harness.test.ts",
         ".agro/cli/src/lib/__tests__/host-config.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "abcd3958"
     },
     {
       "id": "US-005",
