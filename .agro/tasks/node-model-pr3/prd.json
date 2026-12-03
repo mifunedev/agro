@@ -249,8 +249,8 @@
         "If any case fails its oracle, the story sets `blocked` and runs no second replay."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 8b7b43c2 (round 0). The single operator-approved re-record ran once, after US-006 acceptance and after rebase onto origin/feat/1699-brain-network c5972bdf; git diff --stat origin/feat/1710-node-identity origin/feat/1699-brain-network over .agro/skills/sandbox, docs/lifecycle-commands.md and the sandbox-routing fixtures printed nothing. (1) executed: worker ran the supervisor-accepted replay copy rooted at this worktree: freeze, run 1 17 (17 headless claude -p decision-only runs, claude-opus-5-5, every case matched its route/owner oracle on the first and only run), build. (2) executed: decisions.json instructionSha256 41a702c5... -> 1274f899..., equal to evidence/replay/frozen.json; 17 raw outputs plus frozen.json under .agro/tasks/node-model-pr3/evidence/replay/ (18 files). (3) executed: pnpm vitest run .agro/scripts/__tests__/sandbox-routing.test.ts 33 passed. (4) no case failed; no second replay. Gate: pnpm typecheck exit 0; pnpm test 4180 passed, 8 skipped, 0 failed.",
       "dependsOn": [
         "US-006"
       ],
@@ -258,7 +258,9 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/node-model-pr3/evidence/replay"
       ],
-      "external": false
+      "external": false,
+      "commit": "8b7b43c2",
+      "rounds": 0
     },
     {
       "id": "US-008",
@@ -275,15 +277,17 @@
         "The transcript is in `.agro/tasks/node-model-pr3/evidence/manual-review.md`."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 8b7b43c2 (evidence only, no tracked change; round 0). Advisor reran the guarded driver after the rebase onto c5972bdf (PR 2 docker-provider changes) with `env -u SANDBOX_NAME bash review.sh` on a fresh `pnpm build`: 19 PASS, 0 FAIL, transcript .agro/tasks/node-model-pr3/evidence/manual-review.md (generated 2026-12-03T03:15:45Z at 8b7b43c2), driver evidence/review.sh, guard evidence/docker, rollback wrapper evidence/failbin-docker, guard.log (only agrotest-a/b/c/h projects). (1) executed: Before and After inventories filtered on agrotest-/agro-home-/agro-net- empty; final check PASS. (2) executed: every verb runs as AGRO_EXECUTION_TARGET=docker-compose node dist/agro.js with a throwaway AGRO_HOME; guard wrapper renders compose config and refuses non-agrotest- projects; no docker compose in place of a verb; the hand is created by agro hands create inside the test brain (agro hands ignores the override from this sandbox). (3) executed: create agrotest-a --docker-socket --yes, hostname agrotest-a. (4) executed: rename agrotest-a agrotest-b keeps node id 4104556298a1, agro-home-4104556298a1, agro-net-4104556298a1; registry moved. (5) executed: forced failure (failbin wrapper fails compose up for agrotest-c) exits non-zero; agrotest-b runs with the same id and volume; no agrotest-c container or entry. (6) executed: destroy agrotest-b refuses with the hand attached; --with-hands removes hand, brain, volume, network. (7) executed: agro shell agrotest-b opens /home/sandbox/harness as uid 1000; agro shell agrotest-h opens /home/sandbox as uid 1000. (8) executed: transcript present. Protected objects agro-sbx-local, agro-hand-mifunetu-1, agro-hands untouched (creation times unchanged; guard.log names no protected project).",
       "dependsOn": [
         "US-007"
       ],
       "files": [
         ".agro/tasks/node-model-pr3/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "8b7b43c2",
+      "rounds": 0
     }
   ]
 }
