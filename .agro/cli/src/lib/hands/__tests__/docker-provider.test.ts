@@ -938,6 +938,22 @@ describe("docker provider brain network", () => {
     expect(mutations(calls)).toEqual([]);
   });
 
+  const internalOwn = { ...brainNets("agro-sbx-local_default", NET), [internal(NET)]: ok("true\n") };
+  const internalOwnError = `the brain networks (agro-sbx-local_default, ${NET}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`;
+
+  it("refuses a brain whose own network is internal and creates no container and no volume", async () => {
+    const { provider, calls } = setup(createScript("alpha", internalOwn));
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({ ok: false, error: internalOwnError });
+    expect(mutations(calls)).toEqual([]);
+    expect(networkChanges(calls)).toEqual([]);
+  });
+
+  it("refuses a fork from a brain whose own network is internal and commits nothing", async () => {
+    const { provider, calls } = setup(forkScript(internalOwn));
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({ ok: false, error: internalOwnError });
+    expect(mutations(calls)).toEqual([]);
+  });
+
   it("refuses a brain attached to the network of another brain", async () => {
     const { provider, calls } = setup(createScript("alpha", brainNets("agro-sbx-local_default", `agro-net-${OTHER_NODE_ID}`)));
     const result = await provider.create({ name: "alpha" }, silent);

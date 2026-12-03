@@ -396,25 +396,30 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return fail(`could not read the Docker endpoint: ${failure("context inspect", resolved)}`);
   }
 
+  function isOpen(network: string): HandOutcome<boolean> {
+    if (UNROUTABLE_NETWORKS.includes(network)) return { ok: true, value: false };
+    const internal = call(["network", "inspect", "--format", "{{.Internal}}", network]);
+    if (!internal.ok) return internal;
+    return { ok: true, value: internal.value.trim() !== "true" };
+  }
+
   function hasOpenNetwork(networks: string[]): HandOutcome<boolean> {
     for (const network of networks) {
-      if (UNROUTABLE_NETWORKS.includes(network)) continue;
-      const internal = call(["network", "inspect", "--format", "{{.Internal}}", network]);
-      if (!internal.ok) return internal;
-      if (internal.value.trim() !== "true") return { ok: true, value: true };
+      const open = isOpen(network);
+      if (!open.ok || open.value) return open;
     }
     return { ok: true, value: false };
   }
 
   function requireUsableBrainNetwork({ nodeId, networks }: Brain): HandOutcome<void> {
-    const open = hasOpenNetwork(networks);
+    const own = brainNetwork(nodeId);
+    const open = networks.includes(own) ? isOpen(own) : hasOpenNetwork(networks);
     if (!open.ok) return open;
     if (!open.value) {
       return fail(
         `the brain networks (${networks.join(", ")}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`,
       );
     }
-    const own = brainNetwork(nodeId);
     if (networks.includes(own)) return OK;
     return fail(`the brain is not attached to its network ${own}; ${RECREATE_BRAIN}`);
   }
