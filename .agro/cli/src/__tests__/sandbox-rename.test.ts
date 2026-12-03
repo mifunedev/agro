@@ -58,10 +58,19 @@ function envValue(args: string[], key: string): string | undefined {
 }
 
 function fakeDocker(
-  opts: { taken?: string[]; failUpFor?: string; label?: string; networks?: string[]; failNetworkRm?: string } = {},
+  opts: {
+    taken?: string[];
+    failUpFor?: string;
+    label?: string;
+    networks?: string[];
+    failNetworkRm?: string;
+    oldRunning?: boolean;
+  } = {},
 ): FakeDocker {
   const calls: Call[] = [];
-  const running = new Map<string, string>();
+  const containers = new Map<string, { running: boolean; id: string }>([
+    ["old", { running: opts.oldRunning ?? true, id: NODE_ID }],
+  ]);
   const run: LifecycleRunner = (cmd, args): RunResult => {
     const call: Call = { cmd, args: [...args] };
     calls.push(call);
@@ -71,22 +80,25 @@ function fakeDocker(
       call.homeVolume = envValue(args, "AGRO_HOME_VOLUME");
       const project = call.project ?? "";
       if (args.includes("up")) {
+        const running = !args.includes("--no-start");
         if (project === opts.failUpFor) {
-          running.set(project, call.nodeId ?? "");
+          containers.set(project, { running, id: call.nodeId ?? "" });
           return { status: 1 };
         }
-        running.set(project, opts.label ?? call.nodeId ?? "");
+        containers.set(project, { running, id: opts.label ?? call.nodeId ?? "" });
       }
-      if (args.includes("rm")) running.delete(project);
+      if (args.includes("rm")) containers.delete(project);
       return { status: 0 };
     }
     if (cmd === "docker" && args[0] === "container" && args[1] === "inspect") {
       const name = args[args.length - 1];
+      const container = containers.get(name);
       if (args.includes("-f")) {
-        const id = running.get(name);
-        return id === undefined ? { status: 1, stderr: "No such container" } : { status: 0, stdout: `true ${id}\n` };
+        return container === undefined
+          ? { status: 1, stderr: "No such container" }
+          : { status: 0, stdout: `${container.running} ${container.id}\n` };
       }
-      return (opts.taken ?? []).includes(name) || running.has(name) ? { status: 0, stdout: "[]" } : { status: 1, stderr: "No such container" };
+      return (opts.taken ?? []).includes(name) || container !== undefined ? { status: 0, stdout: "[]" } : { status: 1, stderr: "No such container" };
     }
     if (cmd === "docker" && args[0] === "network" && args[1] === "ls") {
       return { status: 0, stdout: (opts.networks ?? []).map((name) => `${name}\n`).join("") };
@@ -152,6 +164,7 @@ describe("agro sandbox rename", () => {
     }
     expect(docker.calls.map((c) => (c.cmd === "bash" ? `compose ${c.project}` : c.args.join(" ")))).toEqual([
       "container inspect new",
+      'container inspect -f {{.State.Running}} {{index .Config.Labels "agro.node.id"}} old',
       "compose old",
       "network ls --filter label=com.docker.compose.project=old --format {{.Name}}",
       "network rm old_default",
@@ -166,6 +179,55 @@ describe("agro sandbox rename", () => {
     expect(existsSync(renameLockPath("old"))).toBe(false);
     expect(existsSync(renameLockPath("new"))).toBe(false);
     expect(out.join("")).toContain("next: agro shell new");
+  });
+
+  it("keeps a stopped brain stopped: creates the new container without starting it", async () => {
+    registry();
+    seed("old");
+    const docker = fakeDocker({ oldRunning: false });
+    const { io, out } = makeIo();
+    expect(await runSandboxRename({ bin: "agro", from: "old", to: "new", run: docker.run }, io)).toBe(0);
+
+    expect(docker.compose()).toEqual(["old rm --stop --force", "new up --no-start --no-build"]);
+    for (const call of docker.calls.filter((c) => c.cmd === "bash")) expect(call.nodeId).toBe(NODE_ID);
+    const labelCheck = 'container inspect -f {{.State.Running}} {{index .Config.Labels "agro.node.id"}} new';
+    expect(docker.calls.map((c) => c.args.join(" "))).toContain(labelCheck);
+    expect(readEntry("new")).toMatchObject({ name: "new", nodeId: NODE_ID });
+    expect(out.join("")).toContain("renamed old to new");
+  });
+
+  it("restores a stopped brain stopped when the recreate fails", async () => {
+    registry();
+    seed("old");
+    const docker = fakeDocker({ oldRunning: false, failUpFor: "new" });
+    const { io, err } = makeIo();
+    expect(await runSandboxRename({ bin: "agro", from: "old", to: "new", run: docker.run }, io)).toBe(1);
+
+    expect(docker.compose()).toEqual([
+      "old rm --stop --force",
+      "new up --no-start --no-build",
+      "new rm --stop --force",
+      "old up --no-start --no-build",
+    ]);
+    expect(docker.compose().some((line) => line.includes("up -d"))).toBe(false);
+    expect(err.join("")).toContain("could not create new (exit 1). Restoring old.");
+    expect(err.join("")).toContain("restored old. The rename did not happen.");
+    expect(readEntry("old").name).toBe("old");
+  });
+
+  it("rolls back a stopped brain when the created container carries another node id", async () => {
+    registry();
+    seed("old");
+    const docker = fakeDocker({ oldRunning: false, label: "ffffffffffff" });
+    const { io, err } = makeIo();
+    expect(await runSandboxRename({ bin: "agro", from: "old", to: "new", run: docker.run }, io)).toBe(1);
+    expect(docker.compose()).toEqual([
+      "old rm --stop --force",
+      "new up --no-start --no-build",
+      "new rm --stop --force",
+      "old up --no-start --no-build",
+    ]);
+    expect(err.join("")).toContain(`new does not exist stopped with agro.node.id=${NODE_ID}`);
   });
 
   it("warns and goes on when an old project network cannot be removed", async () => {
@@ -296,9 +358,9 @@ describe("compose identity under an inherited SANDBOX_NAME", () => {
     env?: NodeJS.ProcessEnv;
   }
 
-  function recorder(): { calls: EnvCall[]; run: LifecycleRunner } {
+  function recorder(initiallyRunning: string[] = []): { calls: EnvCall[]; run: LifecycleRunner } {
     const calls: EnvCall[] = [];
-    const running = new Set<string>();
+    const running = new Set<string>(initiallyRunning);
     const run: LifecycleRunner = (cmd, args, options) => {
       calls.push({ cmd, args: [...args], ...(options.env ? { env: { ...options.env } } : {}) });
       if (cmd === "bash") {
@@ -353,7 +415,7 @@ describe("compose identity under an inherited SANDBOX_NAME", () => {
   it("rename gives compose the identity of each entry", async () => {
     inherit();
     seed("agrotest-x");
-    const { calls, run } = recorder();
+    const { calls, run } = recorder(["agrotest-x"]);
     expect(await runSandboxRename({ bin: "agro", from: "agrotest-x", to: "agrotest-y", run }, makeIo().io)).toBe(0);
     expectEntryIdentity(calls, ["agrotest-x", "agrotest-y"]);
   });

@@ -44,7 +44,12 @@ function containerExists(run: LifecycleRunner, name: string): boolean {
   return r.error === undefined && r.status === 0;
 }
 
-function runningNodeId(run: LifecycleRunner, name: string): string | undefined {
+interface NodeState {
+  running: boolean;
+  nodeId: string | undefined;
+}
+
+function nodeState(run: LifecycleRunner, name: string): NodeState | undefined {
   const r = run(
     "docker",
     ["container", "inspect", "-f", '{{.State.Running}} {{index .Config.Labels "agro.node.id"}}', name],
@@ -52,7 +57,7 @@ function runningNodeId(run: LifecycleRunner, name: string): string | undefined {
   );
   if (r.error !== undefined || r.status !== 0) return undefined;
   const [running, nodeId] = (r.stdout ?? "").trim().split(" ");
-  return running === "true" ? nodeId : undefined;
+  return { running: running === "true", nodeId };
 }
 
 function removeProjectNetworks(run: LifecycleRunner, project: string, keep: string): string[] {
@@ -149,6 +154,12 @@ async function renameLocked(
   const entry = readSandboxEntry(fromRoot, `${bin} sandbox rename`);
   const config = ensureNodeIdentity(fromRoot, entry, composeProjectName(entry));
   const nodeId = config.nodeId as string;
+  const wasRunning = nodeState(run, from)?.running === true;
+  const verb = wasRunning ? "start" : "create";
+  const recreate = async (root: string, build: boolean): Promise<number> =>
+    wasRunning
+      ? await runSandbox({ bin, cwd: root, run, ...(build ? {} : { noBuild: true }) }, io)
+      : runComposeAt(root, ["up", "--no-start", build ? "--build" : "--no-build"], run);
   let moved = false;
   let failure: string | undefined;
   try {
@@ -160,12 +171,12 @@ async function renameLocked(
     renameSync(fromRoot, toRoot);
     moved = true;
     retarget(toRoot, config, to);
-    const code = await runSandbox(
-      { bin, cwd: toRoot, run, ...(buildsLocally(config) ? {} : { noBuild: true }) },
-      io,
-    );
-    if (code !== 0) throw new Error(`could not start ${to} (exit ${code})`);
-    if (runningNodeId(run, to) !== nodeId) throw new Error(`${to} does not run with agro.node.id=${nodeId}`);
+    const code = await recreate(toRoot, buildsLocally(config));
+    if (code !== 0) throw new Error(`could not ${verb} ${to} (exit ${code})`);
+    const created = nodeState(run, to);
+    if (created?.nodeId !== nodeId || created.running !== wasRunning) {
+      throw new Error(`${to} does not ${wasRunning ? "run" : "exist stopped"} with agro.node.id=${nodeId}`);
+    }
   } catch (error) {
     failure = messageOf(error);
   }
@@ -193,10 +204,10 @@ async function renameLocked(
   }
   if (!moved) {
     try {
-      const code = await runSandbox({ bin, cwd: fromRoot, run, noBuild: true }, io);
-      if (code !== 0) problems.push(`could not start ${from} (exit ${code})`);
+      const code = await recreate(fromRoot, false);
+      if (code !== 0) problems.push(`could not ${verb} ${from} (exit ${code})`);
     } catch (error) {
-      problems.push(`could not start ${from} (${messageOf(error)})`);
+      problems.push(`could not ${verb} ${from} (${messageOf(error)})`);
     }
   }
   if (problems.length === 0) {
