@@ -41,15 +41,15 @@ A public key is not a secret, so the key lives in `agro.json`. Field reference:
 [Configuration → Access](../configuration.md#access).
 
 Apply the change. Docker applies the overlay and the port only when
-`agro sandbox install docker` creates the container again:
+`agro sandbox create` creates the container again:
 
 ```bash
-agro stop <name> && agro sandbox install docker --name <name>
+agro stop <name> && agro sandbox create <name>
 ```
 
 ### Port-collision preflight
 
-Before `agro sandbox install docker` creates the container, it checks the SSH
+Before `agro sandbox create` creates the container, it checks the SSH
 port. If another container or a host process holds the port, the command stops.
 It prints the owner and the next free port. It never takes a port from another
 sandbox.
@@ -108,7 +108,7 @@ host.
 ## 5. Optional: password auth
 
 Use key auth when you can. Password auth uses the `SANDBOX_PASSWORD` secret of
-the `sandbox` user. `agro sandbox install docker` generates a random
+the `sandbox` user. `agro sandbox create` generates a random
 32-character `SANDBOX_PASSWORD` for each sandbox. Run
 `agro secret get SANDBOX_PASSWORD --sandbox <name>` to read the generated value.
 

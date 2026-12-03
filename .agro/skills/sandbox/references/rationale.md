@@ -34,11 +34,11 @@ The fresh install is the first thing that a new operator does. Each row runs `ag
 |---|---|---|
 | `R13-time-to-shell` | An operator gets a shell fast. | The provider is slow on the first session. The driver measures seconds from the `create` request to the first successful `exec`. |
 | `R04-cgroup-delegation` | Image mode: the VM delegates the `memory` and `io` cgroup controllers. Host mode: the row reports the controllers. The row is `SKIPPED` if the controllers are not delegated, because the Compose init sandbox does not need delegation. | Image mode: systemd cannot run as PID 1. runc puts the cgroup in `threaded` mode, and systemd exits with `Structure needs cleaning`. Every sandbox row then fails. Host mode: the row does not fail. |
-| `R02-workspace` | The installer at `INSTALL_URL` installs the CLI, and `agro workspace create` clones a workspace. | The documented host install path is broken. |
+| `R02-workspace` | The installer at `INSTALL_URL` installs the CLI, and `git clone` puts the harness folder at `~/.agro/workspaces/harness`. | The documented host install path is broken. |
 | `R02b-noninteractive-cli` | `agro --version` succeeds in a non-interactive shell after the install. | Cron, systemd units, cloud-init, and `ssh host cmd` cannot run `agro`. mifunedev/agro#1262 fixed this case, which covers a version-manager install. |
-| `R03-docker-engine-host` | `agro tool install docker-engine --host` installs Docker. | The documented Docker path is broken on that base image. |
+| `R03-docker-engine-host` | `agro tool install docker-engine --yes` installs Docker on the host. | The documented Docker path is broken on that base image. |
 | `R01-docker` | `dockerd` runs and `docker compose` is present. | The VM cannot run the sandbox container. |
-| `R05-sandbox-boot` | `agro sandbox install docker --yes` reaches `healthy`. In image mode, `agro-bootstrap` is active and the healthcheck passes. | The AGRO sandbox does not start. |
+| `R05-sandbox-boot` | `agro sandbox create --yes` reaches `healthy`. In image mode, `agro-bootstrap` is active and the healthcheck passes. | The AGRO sandbox does not start. |
 | `R06-systemd` | Host mode: PID 1 in the sandbox container is `docker-init`, and the healthcheck passes. Image mode: PID 1 is `systemd`, and the `agro-bootstrap` unit is active and reports `success`. | Host mode: the sandbox does not boot under Compose init, or the bootstrap did not write the readiness file. Image mode: the VM does not boot under systemd supervision. |
 | `R07-container-restart` | Host mode: the healthcheck passes again after `docker restart`. Image mode: the row is `SKIPPED`, because no container exists. | A container restart does not boot the sandbox again. |
 | `R08-vm-restart` | The sandbox is healthy again after a VM restart, and files keep their content. | A VM restart loses work or corrupts state. |
@@ -47,6 +47,7 @@ The fresh install is the first thing that a new operator does. Each row runs `ag
 | `R11-https-port` | An HTTPS client outside the provider reaches a port on the VM. | Previews and code-server need a tunnel. |
 | `R12-egress-tls` | `git ls-remote https://github.com/mifunedev/agro.git HEAD` succeeds inside the sandbox. | An egress proxy breaks TLS for containers. Vercel documents that containers do not inherit the proxy CA. |
 | `R14-hermes-install` | `agro harness install hermes` and `hermes-install-smoke.sh` succeed. | A harness install path fails on that VM. The smoke needs a sandbox name that starts with `oh-hermes-` and no Docker socket in the sandbox. |
+| `R15-harness-host-refusal` | Host mode: with the sandbox stopped, `agro harness install hermes` on the host exits 1 and says that the command runs only in a node. | A harness installs on the host, outside the sandbox. |
 
 `checks/agro-rows.sh` detects one of two modes:
 

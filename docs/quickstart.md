@@ -28,17 +28,17 @@ Review-first install, PATH rules, and upgrades are in
 
 ## 2. Create the sandbox
 
-Run `agro sandbox install docker` on the host, from any directory:
+Run `agro sandbox create` on the host, from any directory:
 
 ```bash
-agro sandbox install docker
+agro sandbox create
 ```
 
-![The editor terminal runs agro sandbox install docker, accepts each default, and starts the sandbox.](img/quickstart-sandbox-install.png)
+![The editor terminal creates a sandbox, accepts each default, and starts the sandbox.](img/quickstart-sandbox-install.png)
 Callouts: 1 is the command. 2 is the started container. 3 is the next command.
 
-The wizard asks for the sandbox name, the timezone, your git identity, SSH, the
-host Docker socket, and the host path for `/home/sandbox`. `--yes` keeps every
+The wizard asks for the sandbox name, the timezone, your git identity, SSH, and
+the host path for `/home/sandbox`. `--yes` keeps every
 default. The default name is `agro-sbx-<n>`. A name must be 1 to 63 lowercase
 letters, digits, or hyphens, with no hyphen at the start or the end. The entry
 lands in `~/.agro/sandboxes/<name>/`. A new sandbox keeps `/home/sandbox` in the
@@ -155,7 +155,7 @@ them on the host:
 ```bash
 agro config set --sandbox <name> <field> <value>
 agro secret set --sandbox <name> <KEY>
-agro stop <name> && agro sandbox install docker --name <name>
+agro stop <name> && agro sandbox create <name>
 ```
 
 The field reference and the secret allow-list are in

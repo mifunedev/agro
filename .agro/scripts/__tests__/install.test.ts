@@ -116,7 +116,7 @@ describe("install.sh end to end", () => {
     expect(profile).toContain(`export PATH="${binDir}:$PATH"`);
 
     expect(result.stdout).toContain("agro 9.9.9");
-    expect(result.stdout).toContain("agro sandbox install docker");
+    expect(result.stdout).toContain("agro sandbox create");
     expect(result.stdout).toContain("agro update");
     expect(result.stderr).toBe("");
   });

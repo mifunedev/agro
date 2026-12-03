@@ -24,7 +24,7 @@ working after you disconnect.
 
 ## How it works
 
-1. On the host, run `agro sandbox install docker`. The sandbox runs the
+1. On the host, run `agro sandbox create`. The sandbox runs the
    published image, so you need no project checkout.
 2. Run `agro shell <name>`, or attach VS Code.
 3. In the sandbox, run `agro tool install herdr` and `herdr` first — nothing installs at boot.

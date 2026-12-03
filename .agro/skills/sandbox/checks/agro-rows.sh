@@ -30,15 +30,15 @@ if [ $MODE = host ]; then
   if agro --version >/dev/null 2>&1; then result R02b-noninteractive-cli PASS "agro runs in a non-interactive shell"
   else result R02b-noninteractive-cli FAIL "$(agro --version 2>&1 | head -1); node from a version manager loads only in interactive shells"; fi
   export FNM_DIR="${FNM_DIR:-$HOME/.local/share/fnm}"; [ -x "$FNM_DIR/fnm" ] && { export PATH="$FNM_DIR:$PATH"; eval "$(fnm env --shell bash)"; } >/dev/null 2>&1
-  agro workspace create ${AGRO_REF:+--ref "$AGRO_REF"} >/tmp/ws.log 2>&1
   WS="$HOME/.agro/workspaces/harness"
+  [ -d "$WS/.git" ] || git clone ${AGRO_REF:+--branch "$AGRO_REF"} https://github.com/mifunedev/agro.git "$WS" >/tmp/ws.log 2>&1
   [ -d "$WS/.git" ] && result R02-workspace PASS "agro $(agro --version 2>/dev/null) ref=$(git -C "$WS" rev-parse --abbrev-ref HEAD)@$(git -C "$WS" rev-parse --short HEAD)" || result R02-workspace FAIL "$(tail -3 /tmp/install.log /tmp/ws.log | tr '\n' ' ')"
 
   echo "== R03"
   if command -v docker >/dev/null && $SUDO docker info >/dev/null 2>&1; then
     result R03-docker-engine-host SKIPPED "docker already running in base image"
   else
-    agro tool install docker-engine --host >/tmp/r03.log 2>&1 || agro tool install docker-engine --host --workspace harness >>/tmp/r03.log 2>&1
+    agro tool install docker-engine --yes >/tmp/r03.log 2>&1
     rc=$?; [ $rc = 0 ] && result R03-docker-engine-host PASS || result R03-docker-engine-host FAIL "exit=$rc $(tail -3 /tmp/r03.log | tr '\n' ' ')"
   fi
 
@@ -51,7 +51,7 @@ if [ $MODE = host ]; then
   docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && result R01-docker PASS "$(docker info --format 'server={{.ServerVersion}} cgroup={{.CgroupVersion}} driver={{.CgroupDriver}}')" || result R01-docker FAIL "docker or compose unavailable"
 
   echo "== R05"
-  t0=$(date +%s); agro sandbox install docker --yes --name "$SBX" ${SANDBOX_IMAGE:+--image=$SANDBOX_IMAGE} >/tmp/r05.log 2>&1
+  t0=$(date +%s); agro sandbox create "$SBX" --yes ${SANDBOX_IMAGE:+--image=$SANDBOX_IMAGE} >/tmp/r05.log 2>&1
   st=missing
   for i in $(seq 1 60); do st=$(docker inspect --format '{{.State.Health.Status}}' "$SBX" 2>/dev/null || echo missing); [ "$st" = healthy ] && break; [ "$st" = missing ] && [ $i -gt 6 ] && break; sleep 10; done
   [ "$st" = healthy ] && result R05-sandbox-boot PASS "$(( $(date +%s)-t0 ))s" || { docker logs --tail 15 "$SBX" 2>&1 | tail -15; result R05-sandbox-boot FAIL "health=$st after $(( $(date +%s)-t0 ))s"; }
@@ -89,8 +89,8 @@ in_sbx 'git ls-remote https://github.com/mifunedev/agro.git HEAD' >/tmp/r12.log 
 if [ $MODE = host ]; then
   echo "== R15"
   agro stop "$SBX" >/tmp/r15s.log 2>&1
-  (cd "$HOME/.agro/workspaces/harness" && env -u HERMES_HOME agro harness install hermes --host) >/tmp/r15.log 2>&1; rc=$?
-  [ $rc = 0 ] && grep -qF 'Hermes OK: .hermes/skills/agro -> .agro/skills' /tmp/r15.log && result R15-hermes-host-install PASS || result R15-hermes-host-install FAIL "exit=$rc $(tail -2 /tmp/r15.log | tr '\n' ' ')"
+  (cd "$HOME/.agro/workspaces/harness" && env -u HERMES_HOME agro harness install hermes) >/tmp/r15.log 2>&1; rc=$?
+  [ $rc = 1 ] && grep -qF "runs only in a node" /tmp/r15.log && result R15-harness-host-refusal PASS || result R15-harness-host-refusal FAIL "exit=$rc $(tail -2 /tmp/r15.log | tr '\n' ' ')"
   agro restart "$SBX" >>/tmp/r15s.log 2>&1; st=missing
   for i in $(seq 1 60); do st=$(docker inspect --format '{{.State.Health.Status}}' "$SBX" 2>/dev/null || echo missing); [ "$st" = healthy ] && break; sleep 5; done
   [ "$st" = healthy ] || { echo "-- r15 restart: health=$st"; tail -5 /tmp/r15s.log; }

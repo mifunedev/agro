@@ -31,7 +31,7 @@ With Node.js ≥ 22 on the host, install the npm package
 
 ```bash
 npm install -g @mifune/agro          # puts `agro` on your PATH
-npx @mifune/agro sandbox install docker   # or run it without a global install
+npx @mifune/agro sandbox create   # or run it without a global install
 ```
 
 npm does not install Node. Without Node, use `install.sh`. The script downloads
@@ -109,14 +109,15 @@ with an existing nvm Node keeps that Node and its pin.
 
 ## Create the sandbox
 
-Run `agro sandbox install docker` on the host, from any directory:
+Run `agro sandbox create` on the host, from any directory:
 
 ```bash
-agro sandbox install docker
+agro sandbox create
 ```
 
 The wizard asks for the sandbox name, the timezone, the git identity, SSH and
-its host port, the host Docker socket, and the host path for `/home/sandbox`.
+its host port, and the host path for `/home/sandbox`. The wizard asks no Docker
+socket question. To mount the host Docker socket, pass `--docker-socket`.
 The sandbox name must be 1 to 63 lowercase letters, digits, or hyphens, with no
 hyphen at the start or the end. The name is also the container name and the
 hostname. The wizard writes `~/.agro/sandboxes/<name>/agro.json`. `--yes`
@@ -129,7 +130,7 @@ and seeds its workspace from the image. To bind your own project at
 `/home/sandbox/harness`, pass its host path:
 
 ```bash
-agro sandbox install docker --checkout "$PWD" --name <your-project>
+agro sandbox create <your-project> --checkout "$PWD"
 ```
 
 The sandbox builds locally only when `<dir>/.devcontainer/Dockerfile` exists. A
@@ -168,7 +169,7 @@ Flags are in [Lifecycle commands → `agro vendor`](lifecycle-commands.md#equipp
 ## What's installed
 
 The image is Debian Trixie (slim). The `sandbox` user is in sudoers with
-`ALL=(ALL) ALL`, so `sudo` asks for the password. `agro sandbox install docker`
+`ALL=(ALL) ALL`, so `sudo` asks for the password. `agro sandbox create`
 generates a random `SANDBOX_PASSWORD` for each sandbox. Run
 `agro secret get SANDBOX_PASSWORD` to read the generated value.
 

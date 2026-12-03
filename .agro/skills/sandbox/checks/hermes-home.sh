@@ -51,7 +51,7 @@ console.log(bad.length ? bad.join("; ") : `ok _config_version=${show(at("_config
 process.exit(bad.length ? 1 : 0);
 EOF
 ycheck() { NODE_PATH=/tmp/yamlp/node_modules node /tmp/ycheck.cjs "$WS/.hermes/config.yaml" "$WS" "$1" 2>&1 | tail -1; }
-install_hermes() { (cd "$WS" && env -u HERMES_HOME node "$CLI" harness install hermes --host) >"$1" 2>&1; }
+install_hermes() { (cd "$WS" && env -u HERMES_HOME AGRO_EXECUTION_TARGET=local node "$CLI" harness install hermes) >"$1" 2>&1; }
 
 echo "== H04"
 if [ -d "$WS/.git" ]; then

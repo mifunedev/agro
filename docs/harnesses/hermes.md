@@ -17,12 +17,10 @@ agro harness install hermes
 ```
 
 Nothing installs Hermes at boot.
-See [Harnesses Overview](./overview.md#installing-a-harness) for host installation options.
-On the host, select an existing workspace with `--workspace <name>` or `--path <absolute-path>`.
-Without either option, AGRO uses the recorded harness root or the default harness workspace.
+A harness installs only in a node. See [Harnesses Overview](./overview.md#installing-a-harness).
 
 The installer uses the resolved workspace as its target root.
-Local and host targets use the selected absolute path.
+A local target uses the selected absolute path.
 Docker targets use `/home/sandbox/harness`, not the host checkout path.
 AGRO selects `<target-root>/.hermes` as `HERMES_HOME`.
 If `<target-root>/.hermes/config.yaml` does not exist, the first install generates the file with the AGRO defaults.
@@ -66,7 +64,7 @@ For the Docker workspace, run:
 HERMES_HOME=/home/sandbox/harness/.hermes hermes
 ```
 
-For a local or host workspace, use its actual path:
+For a local workspace, use its actual path:
 
 ```bash
 HERMES_HOME="<workspace>/.hermes" hermes
@@ -92,7 +90,7 @@ HERMES_HOME=/home/sandbox/harness/.hermes agro harness install hermes
 HERMES_HOME=/home/sandbox/harness/.hermes agro gateway hermes
 ```
 
-For a local or host workspace, replace `/home/sandbox/harness` with the selected target root.
+For a local workspace, replace `/home/sandbox/harness` with the selected target root.
 `HERMES_GATEWAY_HOME` explicitly selects a gateway identity and overrides inherited `HERMES_HOME`.
 The diagnostic names the conflicting home and the workspace home.
 
@@ -115,7 +113,7 @@ hermes doctor
 ```
 
 For Nous Portal OAuth, use `hermes setup --portal`.
-On the host, replace the exported path with the workspace home that installation prints.
+For a local workspace, replace the exported path with the workspace home that installation prints.
 Authentication resides in `HERMES_HOME/auth.json`; configuration alone does not establish authentication.
 Keep API keys and messaging tokens in the selected home's `.env`.
 Gateway startup preserves `.env` bytes and does not copy credential aliases.
