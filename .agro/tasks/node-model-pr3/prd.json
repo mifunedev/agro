@@ -22,7 +22,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Accepted at 1c7ab639 (worker commits 5a9f8ab3 + repair 1c7ab639). Round 1 repair: criterion 4 failed (second socket prompt in lifecycle.ts maybePromptDockerSocket) and criterion 8 failed (2 invalid-entry tests); owned paths widened to lifecycle.ts, command-table.ts, invalid-entry/lifecycle/execution-target/hands/registry tests and install-docker hint strings. Advisor verification in the task worktree: (1) executed: pnpm test exit 0, sandbox.test.ts create/positional/--name conflict cases; (2) executed: test pins the alias notice line; diff shows runSandboxInstall prints notice then calls runSandboxCreate; (3) executed: unknown-runtime test passes; (4) executed: git grep -n \"Mount host Docker socket\" -- .agro/cli/src exit 1 (no match); (5) executed: --yes/y/n/non-TTY tests pass; diff shows confirmDockerSocket runs first in runSandboxCreate, before any entry write; (6) executed: new/existing/seed tests pass; (7) executed: cli-first-help test passes; (8) executed: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4203 passed, 8 skipped.\nRound 2 after rebase onto PR 2 tip 9113be5c: alias test failed on node-derived storage.homeVolume; repaired in 7ad5b9b6 (test only). Re-verified: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4220 passed, 8 skipped. Rebased worker commits: e9d86694, bd345fb7, 7ad5b9b6.\n Rebased onto origin/feat/1699-brain-network 8ff1de94: commit remapped to d3510524; pnpm typecheck exit 0; pnpm test 4232 passed, 1 failed (bundle-identity clipboard flake, passes alone 6/6).",
+      "notes": "Accepted at 1c7ab639 (worker commits 5a9f8ab3 + repair 1c7ab639). Round 1 repair: criterion 4 failed (second socket prompt in lifecycle.ts maybePromptDockerSocket) and criterion 8 failed (2 invalid-entry tests); owned paths widened to lifecycle.ts, command-table.ts, invalid-entry/lifecycle/execution-target/hands/registry tests and install-docker hint strings. Advisor verification in the task worktree: (1) executed: pnpm test exit 0, sandbox.test.ts create/positional/--name conflict cases; (2) executed: test pins the alias notice line; diff shows runSandboxInstall prints notice then calls runSandboxCreate; (3) executed: unknown-runtime test passes; (4) executed: git grep -n \"Mount host Docker socket\" -- .agro/cli/src exit 1 (no match); (5) executed: --yes/y/n/non-TTY tests pass; diff shows confirmDockerSocket runs first in runSandboxCreate, before any entry write; (6) executed: new/existing/seed tests pass; (7) executed: cli-first-help test passes; (8) executed: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4203 passed, 8 skipped.\nRound 2 after rebase onto PR 2 tip 9113be5c: alias test failed on node-derived storage.homeVolume; repaired in 7ad5b9b6 (test only). Re-verified: pnpm typecheck exit 0; pnpm test exit 0, 132 files, 4220 passed, 8 skipped. Rebased worker commits: e9d86694, bd345fb7, 7ad5b9b6.\n Rebased onto origin/feat/1699-brain-network 8ff1de94: commit remapped to d3510524; pnpm typecheck exit 0; pnpm test 4232 passed, 1 failed (bundle-identity clipboard flake, passes alone 6/6). Rebased onto origin/feat/1699-brain-network f7001b0a; advisor removed a duplicate HandOutcome import that the auto-merge left in lifecycle.ts; pnpm typecheck exit 0; pnpm test 4141 passed, 1 failed (docs-reference, carried to US-006). Commit remapped d3510524 -> e04532cb.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/controllers/sandbox.ts",
@@ -37,7 +37,7 @@
         ".agro/cli/src/__tests__/invalid-entry.test.ts"
       ],
       "external": false,
-      "commit": "d3510524",
+      "commit": "e04532cb",
       "rounds": 2
     },
     {
@@ -54,7 +54,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Accepted at 1ef542a1 (round 0). Advisor verification in the task worktree: pnpm typecheck exit 0; pnpm test exit 0, 133 files, 4231 passed, 8 skipped. (1) executed: shell.test.ts covers docker agro.name then agro.hand.name, then registry, then provider; --provider test asserts no docker call. (2) executed: argv tests for brain and docker hand `docker exec -it --user sandbox <c> sh -c SHELL_ENTRY`; remote `ssh -t <opts> -- <sshDest> SHELL_ENTRY` (console sandbox@host, exe.dev own ssh_dest). Advisor accepted the added `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=` options so host keys match `agro hands exec`. (3) executed: test pins SHELL_ENTRY; advisor ran `sh -n -c <entry>` exit 0 and the cd part in this brain prints `/home/sandbox/harness /bin/zsh`. (4) executed: tests pin not-found list, paused -> `agro hands resume <n>`, stopped -> `agro restart <n>`. (5) executed: \"opens the only registered sandbox when no name is given\" passes. (6) executed: as above. Behavior notes: in-sandbox local zsh path removed (shell always goes through docker or ssh); hands.ts loaded with dynamic import to avoid a load cycle. Rebased onto origin/feat/1699-brain-network 8ff1de94: commit remapped to d13cf428; advisor resolved a one-line import union conflict in lifecycle.ts (entryRoot, legacyHomeVolume, listEntries); pnpm typecheck exit 0; pnpm test 4232 passed, 1 failed (bundle-identity clipboard flake, passes alone 6/6).",
+      "notes": "Accepted at 1ef542a1 (round 0). Advisor verification in the task worktree: pnpm typecheck exit 0; pnpm test exit 0, 133 files, 4231 passed, 8 skipped. (1) executed: shell.test.ts covers docker agro.name then agro.hand.name, then registry, then provider; --provider test asserts no docker call. (2) executed: argv tests for brain and docker hand `docker exec -it --user sandbox <c> sh -c SHELL_ENTRY`; remote `ssh -t <opts> -- <sshDest> SHELL_ENTRY` (console sandbox@host, exe.dev own ssh_dest). Advisor accepted the added `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=` options so host keys match `agro hands exec`. (3) executed: test pins SHELL_ENTRY; advisor ran `sh -n -c <entry>` exit 0 and the cd part in this brain prints `/home/sandbox/harness /bin/zsh`. (4) executed: tests pin not-found list, paused -> `agro hands resume <n>`, stopped -> `agro restart <n>`. (5) executed: \"opens the only registered sandbox when no name is given\" passes. (6) executed: as above. Behavior notes: in-sandbox local zsh path removed (shell always goes through docker or ssh); hands.ts loaded with dynamic import to avoid a load cycle. Rebased onto origin/feat/1699-brain-network 8ff1de94: commit remapped to d13cf428; advisor resolved a one-line import union conflict in lifecycle.ts (entryRoot, legacyHomeVolume, listEntries); pnpm typecheck exit 0; pnpm test 4232 passed, 1 failed (bundle-identity clipboard flake, passes alone 6/6). Rebased onto origin/feat/1699-brain-network f7001b0a; advisor removed a duplicate HandOutcome import that the auto-merge left in lifecycle.ts; pnpm typecheck exit 0; pnpm test 4141 passed, 1 failed (docs-reference, carried to US-006). Commit remapped d13cf428 -> 36b0e414.",
       "dependsOn": [
         "US-001"
       ],
@@ -67,7 +67,7 @@
         ".agro/cli/src/__tests__/shell.test.ts"
       ],
       "external": false,
-      "commit": "d13cf428"
+      "commit": "36b0e414"
     },
     {
       "id": "US-003",
@@ -81,7 +81,7 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Accepted at a5c7b0e6 (commits 0e1c02d5 + repair a5c7b0e6; round 1 repaired sandbox-skill.test.ts brainHarnessRoot pin, hands.ts help, docs/installation.md). Commit boundary moved: 0e1c02d5 also retires the host harness install path, tool --path and harnessRoot/workspaceRoot, because tool.ts and harness.ts imported host-workspace.ts. Advisor verification: (1) executed: ls of the 4 files -> all \"No such file\"; (2) executed: built CLI `node dist/agro.js workspace` -> `agro: unknown command \"workspace\"` exit 1; `agro --help | grep -c workspace` -> 0; (3) executed: git grep -n -e host-workspace -e commands/workspace -- .agro/cli/src exit 1; (4) executed: pnpm typecheck exit 0; pnpm test 4104 passed, 8 skipped, 1 failed: docs-reference.test.ts, all hits are `agro workspace` in docs/lifecycle-commands.md (57, 614-655). US-006 owns that page because the routing replay hashes it; the failure is carried to US-006 by advisor decision.",
+      "notes": "Accepted at a5c7b0e6 (commits 0e1c02d5 + repair a5c7b0e6; round 1 repaired sandbox-skill.test.ts brainHarnessRoot pin, hands.ts help, docs/installation.md). Commit boundary moved: 0e1c02d5 also retires the host harness install path, tool --path and harnessRoot/workspaceRoot, because tool.ts and harness.ts imported host-workspace.ts. Advisor verification: (1) executed: ls of the 4 files -> all \"No such file\"; (2) executed: built CLI `node dist/agro.js workspace` -> `agro: unknown command \"workspace\"` exit 1; `agro --help | grep -c workspace` -> 0; (3) executed: git grep -n -e host-workspace -e commands/workspace -- .agro/cli/src exit 1; (4) executed: pnpm typecheck exit 0; pnpm test 4104 passed, 8 skipped, 1 failed: docs-reference.test.ts, all hits are `agro workspace` in docs/lifecycle-commands.md (57, 614-655). US-006 owns that page because the routing replay hashes it; the failure is carried to US-006 by advisor decision. Rebased onto origin/feat/1699-brain-network f7001b0a; advisor removed a duplicate HandOutcome import that the auto-merge left in lifecycle.ts; pnpm typecheck exit 0; pnpm test 4141 passed, 1 failed (docs-reference, carried to US-006). Commit remapped a5c7b0e6 -> 119debdc.",
       "dependsOn": [
         "US-002"
       ],
@@ -100,7 +100,7 @@
         "docs/installation.md"
       ],
       "external": false,
-      "commit": "a5c7b0e6",
+      "commit": "119debdc",
       "rounds": 1
     },
     {
@@ -119,7 +119,7 @@
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Accepted at abcd3958 (round 0). Advisor verification: (1) executed: built CLI `harness install claude --workspace x` -> unknown flag exit 1; harness.test.ts covers --host/--path and the no-sandbox refusal naming agro shell; (2) executed: `tool install herdr --host` -> `agro tool: unknown flag \"--host\"` exit 1; tool.test.ts covers --path and uninstall; (3) executed: git grep hostCapable/notHostCapableReason in source -> only negative test assertions; hostOnly: true on microsandbox, docker-engine, desktop only; tool-catalog.test.ts pins the set; (4)-(6) executed: tool.test.ts host / VM node (runningOnVmNode: marker and no /.dockerenv) / docker node cases pass, desktop --yes runs sudo -n -- hostInstallArgv, tailscale --yes runs installArgv; (7) executed: host-config.test.ts loads old harnessRoot/workspaceRoot without error; (8) executed: pnpm typecheck exit 0; pnpm test as US-003 (docs-reference failure carried to US-006). Divergence: microsandbox keeps its in-sandbox installer, so in a reachable sandbox it still installs there; hostOnly governs only the host fallback (ADR D5 marks microsandbox provisional until KVM is measured).",
+      "notes": "Accepted at abcd3958 (round 0). Advisor verification: (1) executed: built CLI `harness install claude --workspace x` -> unknown flag exit 1; harness.test.ts covers --host/--path and the no-sandbox refusal naming agro shell; (2) executed: `tool install herdr --host` -> `agro tool: unknown flag \"--host\"` exit 1; tool.test.ts covers --path and uninstall; (3) executed: git grep hostCapable/notHostCapableReason in source -> only negative test assertions; hostOnly: true on microsandbox, docker-engine, desktop only; tool-catalog.test.ts pins the set; (4)-(6) executed: tool.test.ts host / VM node (runningOnVmNode: marker and no /.dockerenv) / docker node cases pass, desktop --yes runs sudo -n -- hostInstallArgv, tailscale --yes runs installArgv; (7) executed: host-config.test.ts loads old harnessRoot/workspaceRoot without error; (8) executed: pnpm typecheck exit 0; pnpm test as US-003 (docs-reference failure carried to US-006). Divergence: microsandbox keeps its in-sandbox installer, so in a reachable sandbox it still installs there; hostOnly governs only the host fallback (ADR D5 marks microsandbox provisional until KVM is measured). Rebased onto origin/feat/1699-brain-network f7001b0a; advisor removed a duplicate HandOutcome import that the auto-merge left in lifecycle.ts; pnpm typecheck exit 0; pnpm test 4141 passed, 1 failed (docs-reference, carried to US-006). Commit remapped abcd3958 -> dc3a980f.",
       "dependsOn": [
         "US-003"
       ],
@@ -136,7 +136,7 @@
         ".agro/cli/src/lib/__tests__/host-config.test.ts"
       ],
       "external": false,
-      "commit": "abcd3958"
+      "commit": "dc3a980f"
     },
     {
       "id": "US-005",
