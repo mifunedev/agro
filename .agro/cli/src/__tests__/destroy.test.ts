@@ -146,11 +146,11 @@ describe("agro destroy — the confirmation policy", () => {
   it("refuses outright when stdin is not a TTY and --yes is absent", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo("acme");
-    const { composeCalls, run } = makeRunner();
+    const { calls, run } = makeRunner();
     const { err, io } = makeIo();
 
     expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(1);
-    expect(composeCalls()).toHaveLength(0);
+    expect(calls).toHaveLength(0);
     expect(err.join("")).toContain("refusing to destroy `acme` without a terminal");
     expect(err.join("")).toContain("--yes");
   });
@@ -290,6 +290,16 @@ describe("agro destroy — attached hands", () => {
     expect(text).toContain("--with-hands");
   });
 
+  it("refuses a brain without a terminal before any docker call", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { err, io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, withHands: true }, io)).toBe(1);
+    expect(calls).toHaveLength(0);
+    expect(err.join("")).toContain("refusing to destroy `acme` without a terminal");
+  });
+
   it("refuses under --yes too while hands are attached", async () => {
     makeBrain();
     const { composeCalls, run } = makeRunner({ status: 0 }, fakeDocker());
@@ -330,7 +340,9 @@ describe("agro destroy — attached hands", () => {
       ["bash", join(root, ".agro", "scripts", "docker-compose.sh"), "--extra-env-file"],
     ]);
     expect(calls[1].args).toEqual(["rm", "-f", "c1"]);
+    expect(calls[2].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Tag}}", "agro-hand-builder"]);
     expect(calls[3].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
+    expect(calls[5].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Tag}}", "agro-hand-reviewer"]);
     expect(calls[6].args).toEqual(["image", "rm", "agro-hand-reviewer:fork-x1"]);
     expect(calls[7].args).toEqual(["volume", "ls", "-q", ...HAND_FILTERS]);
     expect(calls[8].args).toEqual(["volume", "rm", "agro-hand-builder"]);

@@ -32,7 +32,7 @@ import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
-import { brainHandFilters, brainNetwork, dockerCall, HAND_PREFIX } from "../lib/hands/docker-provider.js";
+import { BRAIN_LABEL, brainHandFilters, brainNetwork, dockerCall, HAND_PREFIX } from "../lib/hands/docker-provider.js";
 import type { HandOutcome } from "../lib/hands/provider.js";
 
 
@@ -399,7 +399,7 @@ function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]
     const removed = dockerCall(run, ["rm", "-f", hand.id]);
     if (!removed.ok) return removed;
     const repository = `${HAND_PREFIX}${hand.name}`;
-    const tags = dockerCall(run, ["image", "ls", "--format", "{{.Tag}}", repository]);
+    const tags = dockerCall(run, ["image", "ls", "--filter", `label=${BRAIN_LABEL}=${nodeId}`, "--format", "{{.Tag}}", repository]);
     if (!tags.ok) return tags;
     for (const tag of tags.value.split(/\s+/).filter((value) => value.startsWith("fork"))) {
       const image = dockerCall(run, ["image", "rm", `${repository}:${tag}`]);
@@ -428,6 +428,13 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   const name = destroyConfirmationPhrase(root);
   const run = opts.run ?? spawnRunner;
   const nodeId = config.nodeId;
+  if (opts.yes !== true && process.stdin.isTTY !== true && io.ask === undefined) {
+    io.stderr(
+      `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
+        "re-run with --yes to confirm non-interactively\n",
+    );
+    return 1;
+  }
   let hands: AttachedHand[] = [];
   if (nodeId !== undefined) {
     const listed = attachedHands(run, nodeId);
@@ -447,15 +454,6 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   }
 
   if (opts.yes !== true) {
-    const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-    if (!interactive) {
-      io.stderr(
-        `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
-          "re-run with --yes to confirm non-interactively\n",
-      );
-      return 1;
-    }
-
     const homePath = config.storage?.homePath;
     io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
 
