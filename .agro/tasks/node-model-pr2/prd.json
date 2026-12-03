@@ -249,5 +249,6 @@
     }
   ],
   "pr": 1711,
-  "reviewed": "c5972bdf90613ae886e9d1a6f7cf04d18f8a6729"
+  "reviewed": "c5972bdf90613ae886e9d1a6f7cf04d18f8a6729",
+  "blocked": "review pass 5 (final): US-001 repair needs a third round (allowlist brains on Compose < 2.24.4 lose stop/restart/log/destroy through agro). Supervisor decides A (accept minimum Compose 2.24.4, document), B (third round: drop !override), or C (narrow gate; insufficient). Details in US-001 blocked."
 }
