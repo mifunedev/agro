@@ -19,8 +19,8 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "AC1 executed: advisor real compose up (project agrotest-net, AGRO_NODE_ID=agrotest0a1b, local mifunetu:0.41.1, same network stanza) created agro-net-agrotest0a1b with labels agro.network=1 agro.brain=agrotest0a1b; up --force-recreate kept network id 4ef70035ffde; down removed it; agrotest filters empty after. AC2 executed: docker-compose-network.test.ts refusal tests (no label, other brain) exit 1 and compose not run; worker round 1 ran the same check against real Docker. AC3 executed: docker compose config with AGRO_NODE_ID=0a1b2c3d4e5f renders sandbox on default+brain (agro-net-0a1b2c3d4e5f, not external); empty id renders and the script skips the pre-check, so boot smoke, upgrade smoke and devcontainer.json need no change. AC4 executed: advisor run printed internal=false. AC5 executed: advisor config with egress overlay -> sandbox networks [egress-internal], top-level [egress-internal, egress-out]. AC6 executed: 13 tests in docker-compose-network.test.ts pass. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4127 passed, 8 skipped). Note: compose owns the network (round 1 external network broke boot/upgrade smokes and devcontainer); down -v removes it, so US-006 only needs the guard.",
+      "passes": true,
+      "notes": "AC1 executed: advisor real compose up (project agrotest-net, AGRO_NODE_ID=agrotest0a1b, local mifunetu:0.41.1, same network stanza) created agro-net-agrotest0a1b with labels agro.network=1 agro.brain=agrotest0a1b; up --force-recreate kept network id 4ef70035ffde; down removed it; agrotest filters empty after. AC2 executed: docker-compose-network.test.ts refusal tests (no label, other brain) exit 1 and compose not run; worker round 1 ran the same check against real Docker. AC3 executed: docker compose config with AGRO_NODE_ID=0a1b2c3d4e5f renders sandbox on default+brain (agro-net-0a1b2c3d4e5f, not external); empty id renders and the script skips the pre-check, so boot smoke, upgrade smoke and devcontainer.json need no change. AC4 executed: advisor run printed internal=false. AC5 executed: advisor config with egress overlay -> sandbox networks [egress-internal], top-level [egress-internal, egress-out]. AC6 executed: 13 tests in docker-compose-network.test.ts pass. AC7 executed: pnpm typecheck exit 0; pnpm test exit 0 (4127 passed, 8 skipped). Note: compose owns the network (round 1 external network broke boot/upgrade smokes and devcontainer); down -v removes it, so US-006 only needs the guard. Round 2 (review) executed: network name agro-net-${AGRO_NODE_ID:-${SANDBOX_NAME:-agro}} so id-less sandboxes do not share agro-net- (real compose render tests); docker-compose.sh exits 1 before compose when the egress overlay needs Compose >= 2.24.4 and the version is older or unreadable (tests); sandbox-privilege-boundary.test.ts parses !override with a custom tag (0 TAG_RESOLVE warnings). Advisor: pnpm typecheck exit 0, pnpm test exit 0 (4250 passed).",
       "dependsOn": [],
       "files": [
         ".devcontainer/docker-compose.yml",
@@ -34,7 +34,7 @@
         ".agro/scripts/__tests__/sandbox-privilege-boundary.test.ts"
       ],
       "rounds": 2,
-      "commit": "b4aa52df"
+      "commit": "9302ec68"
     },
     {
       "id": "US-002",
@@ -136,8 +136,8 @@
         "Typecheck passes."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "AC1 executed: projects/AGENTS.md rewritten location-neutral (no agro-path, skill, or gitignore reference); ste-check passes; docker-provider imports agro-asset:projects/AGENTS.md; test asserts bundled text names no .agro/, agro-path, skill, or harness path; node .agro/cli/build.mjs exit 0 and dist contains the text. AC2 executed: real sh tests in temp HOME: existing file and symlink unchanged; missing file written verbatim with $(...) and quotes not executed (text passed as $1, printf %s); hands-docker test pins docker exec --user sandbox sh -c <fixed script> sh <text>; write after sshd, before install; fork write is a no-op. AC3 executed: create write failure removes container and volume, exit 1 with the error, no install; fork failure also removes the fork image. AC4 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4204 passed, 8 skipped). Round 1 (ci-red) executed: CI image build failed with bundled asset not found /opt/agro-assets/projects/AGENTS.md; Dockerfile now copies projects/AGENTS.md (8ca70cc0); real docker build --target base exit 0 (103 s), image removed; new dockerfile-assets.test.ts (2aa1658f) checks every agro-asset import is copied, seen failing with the line removed; advisor pnpm typecheck exit 0, pnpm test exit 0.",
+      "passes": true,
+      "notes": "AC1 executed: projects/AGENTS.md rewritten location-neutral (no agro-path, skill, or gitignore reference); ste-check passes; docker-provider imports agro-asset:projects/AGENTS.md; test asserts bundled text names no .agro/, agro-path, skill, or harness path; node .agro/cli/build.mjs exit 0 and dist contains the text. AC2 executed: real sh tests in temp HOME: existing file and symlink unchanged; missing file written verbatim with $(...) and quotes not executed (text passed as $1, printf %s); hands-docker test pins docker exec --user sandbox sh -c <fixed script> sh <text>; write after sshd, before install; fork write is a no-op. AC3 executed: create write failure removes container and volume, exit 1 with the error, no install; fork failure also removes the fork image. AC4 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4204 passed, 8 skipped). Round 1 (ci-red) executed: CI image build failed with bundled asset not found /opt/agro-assets/projects/AGENTS.md; Dockerfile now copies projects/AGENTS.md (8ca70cc0); real docker build --target base exit 0 (103 s), image removed; new dockerfile-assets.test.ts (2aa1658f) checks every agro-asset import is copied, seen failing with the line removed; advisor pnpm typecheck exit 0, pnpm test exit 0. Round 2 (review) executed: a hand or leftover volume without any agro.brain label (pre-PR2) makes every lookup verb and create exit 1 naming docker rm -f / docker volume rm agro-hand-<name> and recreate; another brain hand still prints exactly no docker hand named <name> (tests).",
       "dependsOn": [
         "US-004"
       ],
@@ -151,7 +151,7 @@
         ".devcontainer/Dockerfile",
         ".agro/scripts/__tests__/mifunetu-image.test.ts"
       ],
-      "commit": "2aa1658f",
+      "commit": "97d159be",
       "rounds": 2
     },
     {
@@ -167,8 +167,8 @@
         "Typecheck passes."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "AC1 executed: destroy.test.ts refusal tests (with and without --yes) show docker ps -a filtered by agro.hand=1 and agro.brain=<nodeId>, hand names printed, exit 1, no prompt, no compose; docker failure exits 1. AC2 executed: call-order test rm -f each hand, its fork images, brain hand volumes, then compose down -v; removal failure exits 1 before compose. AC3 executed: no agro.json/nodeId test makes only the compose call. AC4 executed: help shows [--with-hands] and the network; prompt names agro-net-<id> and the hands. AC5 executed: 9 new tests; network removal by compose down -v proven for real in US-001 acceptance. AC6 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4156 passed, 8 skipped).",
+      "passes": true,
+      "notes": "AC1 executed: destroy.test.ts refusal tests (with and without --yes) show docker ps -a filtered by agro.hand=1 and agro.brain=<nodeId>, hand names printed, exit 1, no prompt, no compose; docker failure exits 1. AC2 executed: call-order test rm -f each hand, its fork images, brain hand volumes, then compose down -v; removal failure exits 1 before compose. AC3 executed: no agro.json/nodeId test makes only the compose call. AC4 executed: help shows [--with-hands] and the network; prompt names agro-net-<id> and the hands. AC5 executed: 9 new tests; network removal by compose down -v proven for real in US-001 acceptance. AC6 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4156 passed, 8 skipped). Round 1 (review) executed: --with-hands fork image ls filters label=agro.brain=<nodeId>; no-terminal refusal precedes any docker call (strict test restored); guard still refuses before prompt and compose with --yes.",
       "dependsOn": [
         "US-002"
       ],
@@ -179,7 +179,7 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         ".agro/cli/src/commands/__tests__/cli-first-help.test.ts"
       ],
-      "commit": "a9bf1b47",
+      "commit": "99f03caa",
       "rounds": 1
     },
     {
