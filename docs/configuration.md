@@ -142,8 +142,12 @@ marks each denied line `DENIED`. `agro egress reload [name]` rewrites
 container keeps running. Both verbs exit 1 on a sandbox whose `access.egress`
 is `open`.
 
-Allowlist mode needs Compose 2.23 or later, because the overlay defines the
-proxy configuration with the inline `configs.content` field. The overlay also
+Allowlist mode needs Docker Compose 2.24.4 or newer, for two reasons. The
+overlay defines the proxy configuration with the inline `configs.content`
+field. The overlay also uses the `!override` tag to keep the sandbox off its
+brain network `agro-net-<nodeId>`. On an older Compose, every agro lifecycle
+verb for an allowlist sandbox exits 1 and names the minimum version. To fix
+this, upgrade Docker Compose. The overlay also
 sets `NODE_USE_ENV_PROXY=1`, so a Node.js `fetch` call, including the one
 corepack makes, uses the proxy.
 

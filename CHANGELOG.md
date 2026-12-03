@@ -20,6 +20,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Give each brain its own Docker network `agro-net-<nodeId>`, labeled `agro.network=1` and `agro.brain=<nodeId>`. Docker hands join only the network of their brain and carry `agro.brain=<nodeId>`, and every `agro hands` verb ignores the hands of another brain. `agro destroy` removes the network. An `access.egress` `allowlist` brain stays on its internal network, so Docker hand creation refuses there ([#1699](https://github.com/mifunedev/agro/issues/1699)).
 - `agro destroy` refuses while the brain has hands and lists them; pass `--with-hands` to remove them first ([#1699](https://github.com/mifunedev/agro/issues/1699)).
 - Console `agro hands create` always sends the console profile `sandbox` and an explicit tools list, with `agro` only for `--profile agro`. The CLI refuses `--profile agro --disposable` before it sends a request ([#1699](https://github.com/mifunedev/agro/issues/1699)).
+- Egress allowlist sandboxes need Docker Compose 2.24.4 or newer. On an older Compose, `agro` refuses every lifecycle verb and names the minimum version ([#1699](https://github.com/mifunedev/agro/issues/1699)).
 
 ### Removed
 
