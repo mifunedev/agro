@@ -291,9 +291,11 @@ permitted`.
 `host.docker.internal`, `cloudflared`, and `tailscale`; none of these pass
 through an HTTP(S) proxy. `access.ssh` (`SANDBOX_SSH`) does not work in
 allowlist mode: the sandbox has no published port, because the sandbox sits on
-an internal network with no route from the host. Allowlist mode needs Compose
-2.23 or later, because the overlay's proxy configuration uses the inline
-`configs.content` field. The overlay sets `NODE_USE_ENV_PROXY=1`, because a
+an internal network with no route from the host. Allowlist mode needs Docker
+Compose 2.24.4 or newer, because the overlay uses the inline `configs.content`
+field and the `!override` tag. The tag keeps the sandbox off its brain network
+`agro-net-<nodeId>`. On an older Compose, every agro lifecycle verb for an
+allowlist sandbox exits 1 and names the minimum version. The overlay sets `NODE_USE_ENV_PROXY=1`, because a
 Node.js `fetch` call, including the one corepack makes, ignores the proxy
 variables without that setting. Allowlist mode defines no rule for each
 binary, and it uses no credential injection or TLS interception. See [the PRD

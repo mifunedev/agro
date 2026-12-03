@@ -181,4 +181,8 @@ volumes, and its registry entry:
 agro destroy <name>
 ```
 
+If the sandbox has docker hands, `agro destroy` lists the hands and exits 1.
+The sandbox and the hands stay. To remove the hands, their volumes, and the
+sandbox, add `--with-hands`.
+
 See [Lifecycle commands](./lifecycle-commands.md).

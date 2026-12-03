@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 function tempDir(): string {
-  const dir = mkdtempSync(join(tmpdir(), "agro-hands-exedev-"));
+  const dir = mkdtempSync(join(tmpdir(), "agro-hand-exedev-"));
   cleanups.push(dir);
   return dir;
 }

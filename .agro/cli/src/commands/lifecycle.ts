@@ -32,6 +32,8 @@ import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
+import { BRAIN_LABEL, brainHandFilters, brainNetwork, dockerCall, HAND_PREFIX } from "../lib/hands/docker-provider.js";
+import type { HandOutcome } from "../lib/hands/provider.js";
 
 
 export interface LifecycleIO {
@@ -365,6 +367,55 @@ export function namedVolumeNames(root: string, config: AgroConfig | undefined): 
 
 export interface DestroyOptions extends SandboxTargetOptions {
   yes?: boolean;
+  withHands?: boolean;
+}
+
+interface AttachedHand {
+  id: string;
+  name: string;
+}
+
+function attachedHands(run: LifecycleRunner, nodeId: string): HandOutcome<AttachedHand[]> {
+  const listed = dockerCall(run, [
+    "ps",
+    "-a",
+    ...brainHandFilters(nodeId),
+    "--format",
+    '{{.ID}}\t{{.Label "agro.hand.name"}}',
+  ]);
+  if (!listed.ok) return listed;
+  const hands = listed.value
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [id = "", name = ""] = line.trim().split("\t");
+      return { id, name: name === "" ? id : name };
+    });
+  return { ok: true, value: hands };
+}
+
+function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]): HandOutcome<void> {
+  for (const hand of hands) {
+    const removed = dockerCall(run, ["rm", "-f", hand.id]);
+    if (!removed.ok) return removed;
+  }
+  const images = dockerCall(run, ["image", "ls", "--filter", `label=${BRAIN_LABEL}=${nodeId}`, "--format", "{{.Repository}}:{{.Tag}}"]);
+  if (!images.ok) return images;
+  const forks = images.value.split(/\s+/).filter((ref) => {
+    const [repository = "", tag = ""] = ref.split(":");
+    return repository.startsWith(HAND_PREFIX) && tag.startsWith("fork");
+  });
+  for (const fork of forks) {
+    const image = dockerCall(run, ["image", "rm", fork]);
+    if (!image.ok) return image;
+  }
+  const volumes = dockerCall(run, ["volume", "ls", "-q", ...brainHandFilters(nodeId)]);
+  if (!volumes.ok) return volumes;
+  for (const volume of volumes.value.split(/\s+/).filter((value) => value !== "")) {
+    const removed = dockerCall(run, ["volume", "rm", volume]);
+    if (!removed.ok) return removed;
+  }
+  return { ok: true, value: undefined };
 }
 
 export function destroyConfirmationPhrase(root: string): string {
@@ -378,17 +429,34 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   }
   const { root, config } = sandboxEntry(opts, `${opts.bin} destroy`);
   const name = destroyConfirmationPhrase(root);
-
-  if (opts.yes !== true) {
-    const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-    if (!interactive) {
+  const run = opts.run ?? spawnRunner;
+  const nodeId = config.nodeId;
+  if (opts.yes !== true && process.stdin.isTTY !== true && io.ask === undefined) {
+    io.stderr(
+      `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
+        "re-run with --yes to confirm non-interactively\n",
+    );
+    return 1;
+  }
+  let hands: AttachedHand[] = [];
+  if (nodeId !== undefined) {
+    const listed = attachedHands(run, nodeId);
+    if (!listed.ok) {
+      io.stderr(`${opts.bin} destroy: ${listed.error}\n`);
+      return 1;
+    }
+    hands = listed.value;
+    if (hands.length > 0 && opts.withHands !== true) {
       io.stderr(
-        `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
-          "re-run with --yes to confirm non-interactively\n",
+        `${opts.bin} destroy: refusing to destroy \`${name}\` while hands are attached to ${brainNetwork(nodeId)}:\n\n` +
+          `  ${hands.map((hand) => hand.name).join("\n  ")}\n\n` +
+          `Remove them with \`${opts.bin} hands destroy <hand>\`, or re-run with --with-hands to remove them too.\n`,
       );
       return 1;
     }
+  }
 
+  if (opts.yes !== true) {
     const homePath = config.storage?.homePath;
     io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
 
@@ -413,11 +481,35 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
       );
     }
 
+    if (nodeId !== undefined && config.access?.egress !== "allowlist") {
+      io.stdout(`\`down -v\` also removes the brain network ${brainNetwork(nodeId)}.\n\n`);
+    }
+    if (hands.length > 0) {
+      io.stdout(
+        "--with-hands first removes these hands with their volumes and fork images:\n\n" +
+          `  ${hands.map((hand) => hand.name).join("\n  ")}\n\n`,
+      );
+    }
+    if (nodeId !== undefined && opts.withHands === true) {
+      io.stdout("--with-hands also removes leftover hand volumes and fork images of this brain.\n\n");
+    }
+
     const askFn = io.ask ?? prompt.ask;
     const answer = (await askFn(`Type the sandbox name \`${name}\` to destroy it:`)).trim();
     if (answer !== name) {
       io.stderr(`${opts.bin} destroy: aborted — nothing was removed\n`);
       return 1;
+    }
+  }
+
+  if (nodeId !== undefined && opts.withHands === true) {
+    const removed = removeHands(run, nodeId, hands);
+    if (!removed.ok) {
+      io.stderr(`${opts.bin} destroy: ${removed.error}; the brain was not destroyed\n`);
+      return 1;
+    }
+    if (hands.length > 0) {
+      io.stdout(`removed ${hands.length} hand(s): ${hands.map((hand) => hand.name).join(", ")}\n`);
     }
   }
 

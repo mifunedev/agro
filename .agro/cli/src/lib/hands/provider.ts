@@ -72,7 +72,6 @@ export interface Hand {
   spec: string | null;
   sshHost: string | null;
   sshDest: string | null;
-  sshPort?: number;
   hostKeyAlias: string;
   remoteName: string | null;
 }
@@ -92,6 +91,7 @@ export interface HandRequest {
   t3?: boolean;
   codeServer?: boolean;
   sshKeyIds?: string[];
+  placesProject?: boolean;
 }
 
 export interface ForkOutcome {

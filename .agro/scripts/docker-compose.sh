@@ -136,9 +136,11 @@ fi
 
 args+=(-f "$(compose_path ".devcontainer/docker-compose.yml")")
 
+egress_overlay=0
 egress_value=${AGRO_EGRESS:-$(read_env_value AGRO_EGRESS)}
 if [ "$(printf '%s' "$egress_value" | tr '[:upper:]' '[:lower:]')" = "allowlist" ]; then
   args+=(-f "$(compose_path ".devcontainer/docker-compose.egress.yml")")
+  egress_overlay=1
 fi
 
 docker_socket_value=${DOCKER_SOCKET:-$(read_env_value DOCKER_SOCKET)}
@@ -188,6 +190,41 @@ fi
 if [ "$PRINT_ARGV" -eq 1 ]; then
   printf '%s\n' docker compose "${args[@]}" "$@"
   exit 0
+fi
+
+EGRESS_COMPOSE_MINIMUM=2.24.4
+
+require_egress_compose_version() {
+  local version
+  version=$(docker compose version --short 2>/dev/null) || version=""
+  if [[ "$version" =~ ^v?([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+    local major=${BASH_REMATCH[1]} minor=${BASH_REMATCH[2]} patch=${BASH_REMATCH[3]}
+    if (( major > 2 || (major == 2 && (minor > 24 || (minor == 24 && patch >= 4))) )); then
+      return 0
+    fi
+  fi
+  printf 'error: AGRO_EGRESS=allowlist needs Docker Compose %s or newer (docker-compose.egress.yml uses !override); found %s\n' \
+    "$EGRESS_COMPOSE_MINIMUM" "${version:-no readable version}" >&2
+  exit 1
+}
+
+[ "$egress_overlay" -eq 0 ] || require_egress_compose_version
+
+refuse_foreign_brain_network() {
+  local node_id="$1"
+  local network="agro-net-$node_id"
+  local owner
+  owner=$(docker network inspect --format '{{index .Labels "agro.brain"}}' "$network" 2>/dev/null) || return 0
+  if [ "$owner" != "$node_id" ]; then
+    printf 'error: network %s exists without the label agro.brain=%s; remove or rename it, then run up again\n' \
+      "$network" "$node_id" >&2
+    exit 1
+  fi
+}
+
+if [ "${1:-}" = "up" ]; then
+  node_id=${AGRO_NODE_ID:-$(read_env_value AGRO_NODE_ID)}
+  [ -z "$node_id" ] || refuse_foreign_brain_network "$node_id"
 fi
 
 exec docker compose "${args[@]}" "$@"

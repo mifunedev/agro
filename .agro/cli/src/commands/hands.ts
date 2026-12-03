@@ -26,7 +26,17 @@ import {
   type DesktopWait,
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
-import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
+import {
+  BRAIN_LABEL,
+  BRAIN_NETWORK_PREFIX,
+  createDockerProvider,
+  dockerPreflight,
+  HAND_LABEL,
+  HAND_PREFIX,
+  INSIDE_BRAIN_ONLY,
+  PROFILE_LABEL,
+  type DockerDeps,
+} from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
 import {
   brainHarnessRoot,
@@ -64,7 +74,9 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--json",
   "--count",
 ] as const;
+const DOCKER_CREATE_FLAGS: readonly string[] = ["--spec", "--profile"];
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const DISPOSABLE_AGRO_LINE = "only a sandbox-profile hand can be disposable: drop --disposable, or use --profile sandbox";
 
 export const HAND_MISSING =
   "no <hand> given — an unquoted #<index> starts a shell comment; write the bare index (4) or quote '#4'";
@@ -121,8 +133,7 @@ function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
 }
 
 function sshOptions(hand: Hand): string[] {
-  const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
-  return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
+  return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`];
 }
 
 function gitEnv(deps: HandsDeps, hand: Hand): NodeJS.ProcessEnv {
@@ -187,6 +198,8 @@ Providers:
   Run \`${bin} config set hands.provider exedev\` to select exe.dev hands.
   \`--provider console|exedev|docker\` selects the provider for one call and
   overrides \`hands.provider\`. Put it before or after the verb.
+  \`--brain <name>\` selects the brain of docker hands on the host. Put it
+  before or after the verb. \`--brain\` applies only to docker hands.
 
 Authority:
   Console hands run with brain authority or operator authority.
@@ -207,6 +220,13 @@ Authority:
   credentials URL, else ${DEFAULT_CONSOLE_URL}. Without a token, the verbs
   exit 2.
 
+Profiles:
+  \`--profile sandbox|agro\` means the same for every provider that accepts
+  it. The profile defaults to sandbox. A sandbox hand is bare: it has the
+  mifunetu image and no agro. An agro hand also has agro@<version of this
+  CLI>. Console and docker hands accept \`--profile\`. exe.dev hands refuse
+  it.
+
 Console hands:
 <hand> is an index (4), an alias, or a uuid.
 Quote '#4' if you write the # sign: an unquoted #4 starts a shell comment.
@@ -217,8 +237,9 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-\`--profile\` sets the hand profile. The profile defaults to sandbox.
-\`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
+\`create\` sends the console profile sandbox and a tools list for every
+authority: agro for \`--profile agro\`, docker for \`--docker\` or
+\`--desktop\`, and desktop for \`--desktop\`. \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
 \`--ssh-key\` and with operator authority, \`create\` finds
@@ -227,12 +248,8 @@ agro-cli@<host name>, and sends its id. When the file does not exist,
 \`create\` exits 1 and creates no hand. With brain authority, \`create\`
 sends only the \`--ssh-key\` ids.
 
-\`--desktop\` adds the desktop tool to the hand. It applies to both profiles.
-\`create\` sends the console role tools: agro, docker, and desktop for the
-profile sandbox, and docker and desktop for the profile agro. With brain
-authority, \`create\` always sends the sandbox tools, because the console
-forces the profile sandbox for a brain. \`--docker\` adds nothing to
-\`--desktop\`. The desktop needs at least \`n4\`. With \`--spec n2\`, \`create\`
+\`--desktop\` adds the desktop and docker tools to the hand. It applies to
+both profiles. \`--docker\` adds nothing to \`--desktop\`. The desktop needs at least \`n4\`. With \`--spec n2\`, \`create\`
 exits 1 before it sends a request. Without \`--spec\`, the console default
 \`n4\` fits. The console refuses a smaller spec with HTTP 422
 SPEC_TOO_SMALL_FOR_TOOL, and HTTP 503 DESKTOP_IMAGE_UNAVAILABLE when the
@@ -270,8 +287,9 @@ hands reach \`running\`, else 1. With N equal to 1, the output does not change.
 
 \`create --disposable\` requests a disposable hand with no data volume.
 --disposable applies only to console hands. Only a sandbox-profile hand can
-be disposable: the console refuses \`--profile agro --disposable\` with
-HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED. On a disposable hand, \`pause\`,
+be disposable: \`create --profile agro --disposable\` exits 1 before it sends
+a request. When the console refuses a disposable hand with
+HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED, \`create\` exits 1. On a disposable hand, \`pause\`,
 \`resume\`, and \`fork\` exit 1 when the console returns
 HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} hands destroy <hand>\`.
 The platform deletes a running disposable hand at the end of the
@@ -307,7 +325,7 @@ waits up to 15 minutes for the VM to reach \`running\`, then prints its name
 and SSH host. \`fork\` runs \`ssh exe.dev cp <hand> [<name>] --copy-tags\`.
 \`pause\`, \`resume\`, and \`destroy\` run \`ssh exe.dev pause\`, \`resume\`,
 and \`rm\`. \`destroy\` asks for confirmation unless --yes is given.
---spec, --disposable, --profile, --docker, --t3, --code-server, --desktop,
+--spec, --disposable, --docker, --t3, --code-server, --desktop,
 --ssh-key, --count, and --json apply only to console hands.
 
 Guards: \`fork\`, \`pause\`, \`resume\`, and \`destroy\` exit 1 without a
@@ -319,39 +337,58 @@ name matches no VM; run them from the brain host.
 
 docker hands:
 <hand> is a hand name. A hand is the container ${HAND_PREFIX}<name> with the
-label ${HAND_LABEL} on the Docker host of the brain. \`list\` shows only labeled
-containers. The verbs need no console token. They exit 2 when
-\`docker version\` fails.
+labels ${HAND_LABEL} and ${BRAIN_LABEL}=<brain id> on the Docker host of the
+brain. The verbs need no console token. They exit 2 when \`docker version\`
+fails.
 
-\`create\` runs the mifunetu image of this CLI version, installs agro in the
-hand, and prints its name, status, spec, and SSH host. The brain public key
-goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
-the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
-and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
+Brain: inside a brain container, the brain id is AGRO_NODE_ID, and the verbs
+find the brain container by its agro.node.id label. On the host, the verbs
+use the running brain container (label agro.role=brain).
+\`--brain <name>\` selects the brain container whose agro.name label is
+<name>. Without \`--brain\`, the host needs exactly one brain container. With
+no brain or more than one, the verb exits 1 and lists the brain names.
+Inside a brain container, \`--brain\` exits 1.
+
+Brain filter: \`list\` shows only the hands with the label
+${BRAIN_LABEL}=<brain id>. \`fork\`, \`pause\`, \`resume\`, \`destroy\`, \`exec\`, and
+\`fetch\` treat a hand of another brain as absent: they print
+\`no docker hand named <hand>\` and exit 1 without a change. \`destroy\`
+removes a leftover volume or fork image only when it has the label of
+this brain.
+
+Network: each hand joins only the network ${BRAIN_NETWORK_PREFIX}<brain id> of its brain,
+and the hand volume has the label ${BRAIN_LABEL}=<brain id>. Only the
+brain reaches the hand, by its container name. \`create\` and \`fork\` exit 1
+and create no container and no volume when every brain network is internal
+or when the brain is not attached to ${BRAIN_NETWORK_PREFIX}<brain id>.
+
+\`create\` runs the mifunetu image of this CLI version and prints the name,
+status, spec, and SSH host of the hand. The container has the label
+${PROFILE_LABEL}=<profile>. \`create\` and \`fork\` write the clone rules of
+this CLI to ~/projects/AGENTS.md in the hand when the file is missing. With
+\`--profile agro\`, \`create\` then installs agro@<version of this CLI> in the
+hand. When the write or the install fails, the verb removes the container,
+the volume, and a fork image, and exits 1. \`fork\` copies the source
+volume, keeps the profile label of the source, and installs nothing. The brain public key
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. On the host,
+\`create\` reads the public key of the selected brain over \`docker exec\`.
+\`--spec nN\` gives the hand N CPUs and 2N GiB memory. The default is n2.
+Swap is off. \`create\` and \`fork\` exit 1 when the memory caps of all hands
+would pass 75% of the host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
 first. It runs \`docker commit\` and copies the hand volume. The fork takes
 the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given. --disposable, --profile, --docker,
---t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
-to \`create\` for console hands. \`list --json\` prints name, status, spec,
-sshHost, and sshPort.
+confirmation unless --yes is given. --disposable, --docker, --t3,
+--code-server, --desktop, --ssh-key, --count, and --json apply only to
+\`create\` for console hands. \`list --json\` prints name, profile, status,
+spec, and sshHost.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
-brain container. A brain in a container reaches the hand by its container
-name on the agro-hands network. The provider connects the brain container
-to that network. Another brain reaches the hand on a port of 127.0.0.1 and
-needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
-the other mode created. A brain container needs a user-defined network that is
-not internal.
-\`create\` refuses the default bridge and internal networks. The verbs
-refuse a brain container with a custom host name.
-
-For a brain on the host, the remote hand-<name> has no port, and the port
-changes after \`pause\` and \`resume\`. Use \`${bin} hands fetch\` or
-\`${bin} hands exec\` for the remote. A plain \`git fetch hand-<name>\` does
-not know the published port.
+brain container.
+On the host, a hand has no SSH host: \`exec\`, \`fetch\`, and \`create\` with
+\`--project\` or \`--clone\` exit 1 and tell the operator to run the verb
+inside the brain. \`create\` then creates no container and no volume.
 
 Projects:
 A project lives at ~/projects/<owner>/<repo> on the hand and at
@@ -365,10 +402,9 @@ credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
 runs \`git fetch hand-<index>\` in the brain project. SSH connects to
 sandbox@<sshHost> for console hands and to <vm>.exe.xyz in a login shell for
-exe.dev hands. For docker hands, it connects to sandbox@<container name> or
-sandbox@127.0.0.1 on the published port in a login shell. SSH uses the
-default brain key and pins each hand's host key by its uuid, VM name, or
-container id.
+exe.dev hands. For docker hands, it connects to sandbox@<container name> in
+a login shell. SSH uses the default brain key and pins each hand's host key
+by its uuid, VM name, or container id.
 `;
 }
 
@@ -389,8 +425,7 @@ function statusReporter(io: HandsIO, prefix: string): (hand: Hand) => void {
 function printRunning(io: HandsIO, hand: Hand, providerId: HandProviderId): void {
   if (providerId === "docker") {
     io.stdout(
-      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nspec: ${hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n` +
-        (hand.sshPort === undefined ? "" : `ssh port: ${hand.sshPort}\n`),
+      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nspec: ${hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n`,
     );
     return;
   }
@@ -477,22 +512,20 @@ function printDockerList(io: HandsIO, hands: Hand[], json: boolean): number {
   if (json) {
     const rows = hands.map((hand) => ({
       name: hand.name ?? hand.label,
+      profile: hand.profile,
       status: hand.status,
       spec: hand.spec,
       sshHost: hand.sshHost,
-      sshPort: hand.sshPort ?? null,
     }));
     io.stdout(`${JSON.stringify(rows)}\n`);
     return 0;
   }
-  const address = (hand: Hand): string =>
-    hand.sshHost === null ? "-" : hand.sshPort === undefined ? hand.sshHost : `${hand.sshHost}:${hand.sshPort}`;
   io.stdout(
     hands.length === 0
       ? "no hands\n"
       : formatTable(
           ["NAME", "STATUS", "SPEC", "SSH HOST"],
-          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", address(hand)]),
+          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", hand.sshHost ?? "-"]),
         ),
   );
   return 0;
@@ -577,6 +610,7 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
   }
   const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
+  if (args.disposable === true && args.profile === "agro") return { ok: false, error: DISPOSABLE_AGRO_LINE };
   return { ok: true, args };
 }
 
@@ -724,6 +758,9 @@ async function runCreate(
     return 1;
   }
   const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count } = parsed.args;
+  if (providerId === "docker" && (project ?? clone) !== undefined && !dockerInContainer(deps)) {
+    return failed(io, prefix, INSIDE_BRAIN_ONLY);
+  }
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -750,6 +787,7 @@ async function runCreate(
     codeServer: apps.has("--code-server"),
     desktop,
     sshKeyIds,
+    placesProject: (project ?? clone) !== undefined,
   };
   if (count > 1) {
     const desktopWait = desktop ? awaitDesktop : undefined;
@@ -1122,7 +1160,7 @@ function consoleOnlyFlag(
 ): string | undefined {
   const refused: readonly string[] =
     verb === "create"
-      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || flag !== "--spec")
+      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || !DOCKER_CREATE_FLAGS.includes(flag))
       : verb === "fork" && providerId === "exedev"
         ? ["--spec"]
         : [];
@@ -1133,14 +1171,19 @@ function consoleOnlyFlag(
 
 const CONTAINERENV_FILE = "/run/.containerenv";
 
-function dockerDeps(deps: HandsDeps): DockerDeps {
+function dockerInContainer(deps: HandsDeps): boolean {
+  return deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE);
+}
+
+function dockerDeps(deps: HandsDeps, brainName: string | undefined): DockerDeps {
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
   return {
     run: deps.run,
     env: deps.env,
     hostname: deps.hostname,
     home: deps.userHome,
-    inContainer: () => deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE),
+    inContainer: () => dockerInContainer(deps),
+    ...(brainName === undefined ? {} : { brainName }),
     version: deps.version,
     publicKey: () => (deps.exists(keyPath) ? deps.readFile(keyPath) : undefined),
     makeTempDir: deps.makeTempDir,
@@ -1150,13 +1193,14 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
 }
 
 type GlobalFlags =
-  | { ok: true; provider: string | undefined; operator: boolean; args: string[] }
+  | { ok: true; provider: string | undefined; brain: string | undefined; operator: boolean; args: string[] }
   | { ok: false; error: string };
 
 function takeGlobalFlags(args: string[]): GlobalFlags {
   const end = args.includes("--") ? args.indexOf("--") : args.length;
   const kept: string[] = [];
   let provider: string | undefined;
+  let brain: string | undefined;
   let operator = false;
   for (let i = 0; i < end; i++) {
     const token = args[i];
@@ -1170,11 +1214,14 @@ function takeGlobalFlags(args: string[]): GlobalFlags {
       if (provider === undefined || i >= end) return { ok: false, error: "--provider requires a value" };
     } else if (token.startsWith("--provider=")) {
       provider = token.slice("--provider=".length);
+    } else if (token === "--brain" || token.startsWith("--brain=")) {
+      brain = token === "--brain" ? (++i < end ? args[i] : undefined) : token.slice("--brain=".length);
+      if (brain === undefined || brain === "") return { ok: false, error: "--brain requires a value" };
     } else {
       kept.push(token);
     }
   }
-  return { ok: true, provider, operator, args: [...kept, ...args.slice(end)] };
+  return { ok: true, provider, brain, operator, args: [...kept, ...args.slice(end)] };
 }
 
 export async function runHands(
@@ -1216,6 +1263,10 @@ export async function runHands(
   let safe: HandsIO;
   let provider: HandProvider;
   let awaitDesktop: AwaitDesktop | undefined;
+  if (flag.brain !== undefined && providerId !== "docker") {
+    io.stderr(`${prefix}: --brain applies only to docker hands\n`);
+    return 1;
+  }
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -1237,7 +1288,7 @@ export async function runHands(
       return 2;
     }
     safe = io;
-    provider = docker ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
+    provider = docker ? createDockerProvider(dockerDeps(deps, flag.brain)) : createExedevProvider(deps);
   } else {
     const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, flag.operator);
     if (!resolved.ok) {
@@ -1253,7 +1304,7 @@ export async function runHands(
       authority === "operator"
         ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
         : undefined;
-    const consoleProvider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
+    const consoleProvider = createConsoleProvider(deps, config, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
     provider = consoleProvider;
     awaitDesktop = consoleProvider.awaitDesktop;
   }

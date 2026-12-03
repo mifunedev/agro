@@ -7,7 +7,6 @@ import {
   toNode,
   toNodeList,
   waitForRunning,
-  type ConsoleAuthority,
   type ConsoleConfig,
   type ConsoleNode,
   type ConsolePollDeps,
@@ -19,10 +18,7 @@ const NO_NODE_ID = "the console response has no node id";
 const DESTROY_ADMIN_LINE = "destroy needs the admin role in agro-console";
 const SPEC_TOO_SMALL_LINE = "the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)";
 const DESKTOP_MIN_SPEC_GB = 4;
-const DESKTOP_ROLE_TOOLS: Record<HandProfile, string[]> = {
-  agro: ["docker", "desktop"],
-  sandbox: ["agro", "docker", "desktop"],
-};
+const CONSOLE_PROFILE = "sandbox";
 const CREATE_REFUSAL_LINES: readonly { status: number; code: string; line: string }[] = [
   {
     status: 422,
@@ -102,14 +98,12 @@ function isDesktopFatal(status: number | undefined): boolean {
   return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 
-function toolsField(
-  docker: boolean | undefined,
-  desktop: boolean | undefined,
-  profile: HandProfile,
-  authority: ConsoleAuthority,
-): Record<string, unknown> {
-  if (desktop === true) return { tools: DESKTOP_ROLE_TOOLS[authority === "brain" ? "sandbox" : profile] };
-  return docker === true ? { docker: true } : {};
+export function consoleTools(profile: HandProfile, docker: boolean | undefined, desktop: boolean | undefined): string[] {
+  return [
+    ...(profile === "agro" ? ["agro"] : []),
+    ...(docker === true || desktop === true ? ["docker"] : []),
+    ...(desktop === true ? ["desktop"] : []),
+  ];
 }
 
 function isBelowDesktopSpec(spec: string | undefined): boolean {
@@ -137,7 +131,6 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
 export function createConsoleProvider(
   deps: ConsolePollDeps,
   config: ConsoleConfig,
-  authority: ConsoleAuthority,
   notice: (message: string) => void,
   localKey?: LocalSshKey,
 ): ConsoleHandProvider {
@@ -210,11 +203,11 @@ export function createConsoleProvider(
         deps,
         config,
         {
-          profile,
+          profile: CONSOLE_PROFILE,
           ...(name === undefined ? {} : { name }),
           ...(spec === undefined ? {} : { spec }),
           ...(sshKeyIds.length === 0 ? {} : { sshKeyIds }),
-          ...toolsField(docker, desktop, profile, authority),
+          tools: consoleTools(profile, docker, desktop),
           ...(t3 === true ? { t3: true } : {}),
           ...(codeServer === true ? { runtimeSettings: { codeServerEnabled: true } } : {}),
           ...(disposable === true ? { disposable: true } : {}),

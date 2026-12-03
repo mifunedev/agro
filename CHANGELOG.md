@@ -11,10 +11,20 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Added
 
 - Add a default Antigravity CLI status line showing model, effort, context, quota usage, and git branch, seeded for new sandboxes without overwriting user files ([#1708](https://github.com/mifunedev/agro/issues/1708)).
+- Add `--profile sandbox|agro` to Docker hands. The default `sandbox` hand is bare; an `agro` hand installs the exact agro version of the creating CLI. Docker hands also get `~/projects/AGENTS.md` when the file is missing, and `--brain <name>` selects the brain of Docker hands on the host ([#1699](https://github.com/mifunedev/agro/issues/1699)).
+- Add `agro destroy --with-hands`, which removes the hands of the brain with their volumes and fork images before `down -v` ([#1699](https://github.com/mifunedev/agro/issues/1699)).
 
 ### Changed
 
 - Give every brain and Docker hand one node identity: sandbox and hand names follow the RFC 1123 label rule (1 to 63 characters), the hostname equals the container name, `agro.json` records a stable `nodeId` and the home volume `storage.homeVolume` (`agro-home-<nodeId>` for a new entry, `<name>_workspace` for an existing one), every node carries `agro.node*` labels, and a brain container finds itself by the label `agro.node.id`. Recreate an existing brain with `agro sandbox install docker --name <name>` to use Docker hands from it ([#1710](https://github.com/mifunedev/agro/issues/1710)).
+- Give each brain its own Docker network `agro-net-<nodeId>`, labeled `agro.network=1` and `agro.brain=<nodeId>`. Docker hands join only the network of their brain and carry `agro.brain=<nodeId>`, and every `agro hands` verb ignores the hands of another brain. `agro destroy` removes the network. An `access.egress` `allowlist` brain stays on its internal network, so Docker hand creation refuses there ([#1699](https://github.com/mifunedev/agro/issues/1699)).
+- `agro destroy` refuses while the brain has hands and lists them; pass `--with-hands` to remove them first ([#1699](https://github.com/mifunedev/agro/issues/1699)).
+- Console `agro hands create` always sends the console profile `sandbox` and an explicit tools list, with `agro` only for `--profile agro`. The CLI refuses `--profile agro --disposable` before it sends a request ([#1699](https://github.com/mifunedev/agro/issues/1699)).
+- Egress allowlist sandboxes need Docker Compose 2.24.4 or newer. On an older Compose, `agro` refuses every lifecycle verb and names the minimum version ([#1699](https://github.com/mifunedev/agro/issues/1699)).
+
+### Removed
+
+- Remove the shared Docker network `agro-hands` and the host mode of Docker hands (the SSH port published on `127.0.0.1`). On the host, `agro hands exec`, `fetch`, and `create --project|--clone` refuse and say to run inside the brain. Hands on `agro-hands` are not listed and must be recreated: remove each `agro-hand-<name>` container and volume, then run `agro hands create` from the brain ([#1699](https://github.com/mifunedev/agro/issues/1699)).
 
 ## [0.42.0] - 2026-12-01
 

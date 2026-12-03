@@ -1,6 +1,6 @@
 services:
   sandbox:
-    networks:
+    networks: !override
       - egress-internal
     depends_on:
       - proxy

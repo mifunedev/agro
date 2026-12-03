@@ -72,16 +72,20 @@ interface RecordedCall {
   args: string[];
 }
 
-function makeRunner(result: RunResult = { status: 0 }): {
+function makeRunner(
+  result: RunResult = { status: 0 },
+  docker: (args: string[]) => RunResult = () => ({ status: 0, stdout: "" }),
+): {
   calls: RecordedCall[];
+  composeCalls: () => RecordedCall[];
   run: LifecycleRunner;
 } {
   const calls: RecordedCall[] = [];
   const run: LifecycleRunner = (cmd, args) => {
     calls.push({ cmd, args: [...args] });
-    return result;
+    return cmd === "docker" ? docker(args) : result;
   };
-  return { calls, run };
+  return { calls, composeCalls: () => calls.filter((call) => call.cmd === "bash"), run };
 }
 
 function makeIo(answers?: string[]): {
@@ -188,11 +192,11 @@ describe("agro destroy — the confirmation policy", () => {
   it("aborts and touches nothing on a bare Enter", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo("acme");
-    const { calls, run } = makeRunner();
+    const { composeCalls, run } = makeRunner();
     const { err, io } = makeIo([""]);
 
     expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(1);
-    expect(calls).toHaveLength(0);
+    expect(composeCalls()).toHaveLength(0);
     expect(err.join("")).toContain("aborted — nothing was removed");
   });
 
@@ -201,11 +205,11 @@ describe("agro destroy — the confirmation policy", () => {
     async (answer) => {
       vi.stubEnv("SANDBOX_NAME", "");
       const root = makeRepo("acme");
-      const { calls, run } = makeRunner();
+      const { composeCalls, run } = makeRunner();
       const { err, io } = makeIo([answer]);
 
       expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(1);
-      expect(calls).toHaveLength(0);
+      expect(composeCalls()).toHaveLength(0);
       expect(err.join("")).toContain("aborted");
     },
   );
@@ -213,27 +217,27 @@ describe("agro destroy — the confirmation policy", () => {
   it("runs `down -v` through the vendored script once the name matches", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo("acme");
-    const { calls, run } = makeRunner();
+    const { composeCalls, run } = makeRunner();
     const { io } = makeIo(["acme"]);
 
     expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("bash");
-    expect(calls[0].args[0]).toBe(join(root, ".agro", "scripts", "docker-compose.sh"));
-    expect(calls[0].args[1]).toBe("--extra-env-file");
-    expect(calls[0].args.slice(3)).toEqual(["down", "-v"]);
+    expect(composeCalls()).toHaveLength(1);
+    expect(composeCalls()[0].cmd).toBe("bash");
+    expect(composeCalls()[0].args[0]).toBe(join(root, ".agro", "scripts", "docker-compose.sh"));
+    expect(composeCalls()[0].args[1]).toBe("--extra-env-file");
+    expect(composeCalls()[0].args.slice(3)).toEqual(["down", "-v"]);
   });
 
   it("skips the prompt entirely under --yes", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo("acme");
-    const { calls, run } = makeRunner();
+    const { composeCalls, run } = makeRunner();
     const { out, asked, io } = makeIo();
 
     expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
     expect(asked).toHaveLength(0);
     expect(out.join("")).toBe(`removed the sandbox entry ${root}\n`);
-    expect(calls[0].args.slice(3)).toEqual(["down", "-v"]);
+    expect(composeCalls()[0].args.slice(3)).toEqual(["down", "-v"]);
   });
 
   it("propagates the child's exit code", async () => {
@@ -245,27 +249,237 @@ describe("agro destroy — the confirmation policy", () => {
   });
 });
 
+describe("agro destroy — attached hands", () => {
+  const NODE_ID = "0a1b2c3d4e5f";
+  const HAND_FILTERS = ["--filter", "label=agro.hand=1", "--filter", `label=agro.brain=${NODE_ID}`];
+
+  function makeBrain(): string {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo("acme");
+    writeFileSync(join(root, "agro.json"), `${JSON.stringify({ version: 1, name: "acme", nodeId: NODE_ID })}\n`);
+    return root;
+  }
+
+  function fakeDocker(overrides: Partial<Record<string, RunResult>> = {}): (args: string[]) => RunResult {
+    const replies: Record<string, RunResult> = {
+      ps: { status: 0, stdout: "c1\tbuilder\nc2\treviewer\n" },
+      "image ls": {
+        status: 0,
+        stdout: "agro-hand-builder:fork-x1\nagro-hand-builder:latest\nagro-hand-reviewer:fork-x1\nagro-sbx-acme:fork-x1\n",
+      },
+      "volume ls": { status: 0, stdout: "agro-hand-builder\nagro-hand-reviewer\n" },
+      ...overrides,
+    };
+    return (args) => {
+      const key = args[0] === "image" || args[0] === "volume" ? `${args[0]} ${args[1]}` : args[0];
+      return replies[key] ?? { status: 0, stdout: "" };
+    };
+  }
+
+  it("names the attached hands and exits 1 before any prompt or compose run", async () => {
+    makeBrain();
+    const { calls, composeCalls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { err, asked, io } = makeIo(["acme"]);
+
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(1);
+    expect(asked).toHaveLength(0);
+    expect(composeCalls()).toHaveLength(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args.slice(0, 6)).toEqual(["ps", "-a", ...HAND_FILTERS]);
+    const text = err.join("");
+    expect(text).toContain("builder");
+    expect(text).toContain("reviewer");
+    expect(text).toContain(`agro-net-${NODE_ID}`);
+    expect(text).toContain("--with-hands");
+  });
+
+  it("refuses a brain without a terminal before any docker call", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { err, io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, withHands: true }, io)).toBe(1);
+    expect(calls).toHaveLength(0);
+    expect(err.join("")).toContain("refusing to destroy `acme` without a terminal");
+  });
+
+  it("refuses under --yes too while hands are attached", async () => {
+    makeBrain();
+    const { composeCalls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(1);
+    expect(composeCalls()).toHaveLength(0);
+  });
+
+  it("exits 1 with the docker error rather than proceeding blind", async () => {
+    makeBrain();
+    const { composeCalls, run } = makeRunner(
+      { status: 0 },
+      fakeDocker({ ps: { status: 1, stderr: "Cannot connect to the Docker daemon" } }),
+    );
+    const { err, io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(1);
+    expect(composeCalls()).toHaveLength(0);
+    expect(err.join("")).toContain("Cannot connect to the Docker daemon");
+  });
+
+  it("removes each hand with its fork images and volumes, then runs `down -v`", async () => {
+    const root = makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, withHands: true }, io)).toBe(0);
+    expect(calls.map((call) => [call.cmd, ...call.args.slice(0, 2)])).toEqual([
+      ["docker", "ps", "-a"],
+      ["docker", "rm", "-f"],
+      ["docker", "rm", "-f"],
+      ["docker", "image", "ls"],
+      ["docker", "image", "rm"],
+      ["docker", "image", "rm"],
+      ["docker", "volume", "ls"],
+      ["docker", "volume", "rm"],
+      ["docker", "volume", "rm"],
+      ["bash", join(root, ".agro", "scripts", "docker-compose.sh"), "--extra-env-file"],
+    ]);
+    expect(calls[1].args).toEqual(["rm", "-f", "c1"]);
+    expect(calls[2].args).toEqual(["rm", "-f", "c2"]);
+    expect(calls[3].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Repository}}:{{.Tag}}"]);
+    expect(calls[4].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
+    expect(calls[5].args).toEqual(["image", "rm", "agro-hand-reviewer:fork-x1"]);
+    expect(calls[6].args).toEqual(["volume", "ls", "-q", ...HAND_FILTERS]);
+    expect(calls[7].args).toEqual(["volume", "rm", "agro-hand-builder"]);
+    expect(calls[9].args.slice(3)).toEqual(["down", "-v"]);
+    expect(existsSync(root)).toBe(false);
+  });
+
+  it("sweeps this brain's leftover hand volumes and fork images under --with-hands with no hand container", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, withHands: true }, io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["docker", "docker", "docker", "docker", "docker", "docker", "docker", "bash"]);
+    expect(calls[0].args.slice(0, 6)).toEqual(["ps", "-a", ...HAND_FILTERS]);
+    expect(calls[1].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Repository}}:{{.Tag}}"]);
+    expect(calls[2].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
+    expect(calls[3].args).toEqual(["image", "rm", "agro-hand-reviewer:fork-x1"]);
+    expect(calls[4].args).toEqual(["volume", "ls", "-q", ...HAND_FILTERS]);
+    expect(calls[5].args).toEqual(["volume", "rm", "agro-hand-builder"]);
+    expect(calls[6].args).toEqual(["volume", "rm", "agro-hand-reviewer"]);
+    expect(calls[7].args.slice(3)).toEqual(["down", "-v"]);
+  });
+
+  it("issues no sweep without --with-hands when no hand container exists", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
+    expect(calls.map((call) => [call.cmd, call.args[0]])).toEqual([["docker", "ps"], ["bash", calls[1].args[0]]]);
+  });
+
+  it("names the leftover sweep in the --with-hands prompt", async () => {
+    makeBrain();
+    const { run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { out, io } = makeIo(["acme"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run, withHands: true }, io)).toBe(0);
+    expect(out.join("")).toContain("--with-hands also removes leftover hand volumes and fork images of this brain");
+  });
+
+  it("omits the brain network line for an egress-allowlist brain", async () => {
+    const root = makeBrain();
+    writeFileSync(
+      join(root, "agro.json"),
+      `${JSON.stringify({ version: 1, name: "acme", nodeId: NODE_ID, access: { egress: "allowlist" } })}\n`,
+    );
+    const { run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { out, io } = makeIo(["acme"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
+    expect(out.join("")).not.toContain("agro-net-");
+  });
+
+  it("names the brain network line for a default-egress brain", async () => {
+    makeBrain();
+    const { run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { out, io } = makeIo(["acme"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
+    expect(out.join("")).toContain(`removes the brain network agro-net-${NODE_ID}`);
+  });
+
+  it("names the network and the hands it will remove in the prompt", async () => {
+    makeBrain();
+    const { composeCalls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { out, io } = makeIo(["acme"]);
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, withHands: true }, io)).toBe(0);
+    const text = out.join("");
+    expect(text).toContain(`removes the brain network agro-net-${NODE_ID}`);
+    expect(text).toContain("--with-hands first removes these hands");
+    expect(text).toContain("builder");
+    expect(text).toContain("reviewer");
+    expect(composeCalls()[0].args.slice(3)).toEqual(["down", "-v"]);
+  });
+
+  it("aborts at the prompt without removing a hand", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { io } = makeIo([""]);
+    expect(await runDestroy({ bin: "agro", ...entry, run, withHands: true }, io)).toBe(1);
+    expect(calls.map((call) => call.args[0])).toEqual(["ps"]);
+  });
+
+  it("stops before compose when a hand removal fails", async () => {
+    const root = makeBrain();
+    const { composeCalls, run } = makeRunner(
+      { status: 0 },
+      fakeDocker({ rm: { status: 1, stderr: "permission denied" } }),
+    );
+    const { err, io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, withHands: true }, io)).toBe(1);
+    expect(composeCalls()).toHaveLength(0);
+    expect(err.join("")).toContain("permission denied");
+    expect(existsSync(root)).toBe(true);
+  });
+
+  it("runs `down -v` alone when no hand is attached", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["docker", "bash"]);
+  });
+
+  it("skips the hand check when the entry has no nodeId", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    makeRepo();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker());
+    const { io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["bash"]);
+  });
+});
+
 describe("parseDestroyArgs", () => {
   it("defaults to prompting", () => {
     const parsed = parseDestroyArgs([]);
-    expect(parsed).toEqual({ ok: true, args: { help: false, yes: false } });
+    expect(parsed).toEqual({ ok: true, args: { help: false, yes: false, withHands: false } });
   });
 
   it("accepts --yes", () => {
     expect(parseDestroyArgs(["--yes"])).toEqual({
       ok: true,
-      args: { help: false, yes: true },
+      args: { help: false, yes: true, withHands: false },
     });
   });
 
   it("takes one optional positional sandbox name", () => {
     expect(parseDestroyArgs(["acme"])).toEqual({
       ok: true,
-      args: { help: false, yes: false, name: "acme" },
+      args: { help: false, yes: false, withHands: false, name: "acme" },
     });
     expect(parseDestroyArgs(["acme", "--yes"])).toEqual({
       ok: true,
-      args: { help: false, yes: true, name: "acme" },
+      args: { help: false, yes: true, withHands: false, name: "acme" },
     });
   });
 
@@ -282,7 +496,7 @@ describe("parseDestroyArgs", () => {
   });
 
   it.each([["--help"], ["-h"], ["help"]])("treats %j as help", (token) => {
-    expect(parseDestroyArgs([token])).toEqual({ ok: true, args: { help: true, yes: false } });
+    expect(parseDestroyArgs([token])).toEqual({ ok: true, args: { help: true, yes: false, withHands: false } });
   });
 });
 
@@ -365,6 +579,8 @@ describe("destroy help", () => {
     const text = spy.mock.calls.map((c) => String(c[0])).join("");
     expect(text).toContain("type the sandbox name");
     expect(text).toContain("--yes");
+    expect(text).toContain("--with-hands");
+    expect(text).toContain("agro-net-<nodeId>");
     expect(text).not.toMatch(/\bmake\b/);
   });
 });
