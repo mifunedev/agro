@@ -60,7 +60,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
   }
   const entry = readSandboxEntry(root, `${opts.bin} sandbox upgrade`);
   try {
-    assertHostnameFits(opts.name, composeProjectName(entry));
+    assertHostnameFits(composeProjectName(ensureNodeIdentity(root, entry, composeProjectName(entry))));
   } catch (error) {
     io.stderr(`${prefix} ${messageOf(error)}\n`);
     return 1;
@@ -78,7 +78,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
   }
   try {
     writeSync(fd, `${process.pid}\n`);
-    let config = readAgroConfig(configFile);
+    const config = readAgroConfig(configFile);
     if (config.image?.mode !== "image") {
       io.stderr(`${prefix} ${opts.name} requires image.mode "image"\n`);
       return 1;
@@ -104,7 +104,6 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
         return 1;
       }
     }
-    config = ensureNodeIdentity(root, config, composeProjectName(config));
     materialize(root, materializeOptions(config), config);
     const apply = (ref: string): Promise<number> => runSandbox({ bin: opts.bin, cwd: root, imageRef: ref, run }, io);
     let failure: string | undefined;

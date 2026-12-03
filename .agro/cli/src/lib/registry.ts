@@ -49,11 +49,11 @@ export function assertSandboxName(name: string, host: string): void {
   }
 }
 
-export function assertHostnameFits(entry: string, hostname: string): void {
-  if (!SERVICE_NAME.test(hostname)) {
+export function assertHostnameFits(name: string): void {
+  if (!SERVICE_NAME.test(name)) {
     throw new Error(
-      `sandbox name "${hostname}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-        `starting and ending with a letter or digit; rename it with \`${activeBin()} config set --sandbox ${entry} name <new name>\``,
+      `sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
+        `starting and ending with a letter or digit; rename it with \`${activeBin()} sandbox rename\` (coming in the next release)`,
     );
   }
 }

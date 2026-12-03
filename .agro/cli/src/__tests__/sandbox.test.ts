@@ -121,19 +121,20 @@ describe("agro sandbox upgrade", () => {
     expect(calls).toEqual([]);
   });
 
-  it("refuses an existing 64-character entry before the lock, the config write or a compose call", async () => {
+  it("refuses an existing 64-character entry before the lock or a compose call, after recording its identity", async () => {
     registry();
     const name = "a".repeat(64);
-    const root = seed(name);
-    const before = readFileSync(join(root, "agro.json"), "utf8");
+    const root = seed(name, undefined, {});
     const { run, calls } = makeRunner();
     const { err, io } = makeIo();
     expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run }, io)).toBe(1);
     expect(err.join("")).toBe(
       `agro sandbox upgrade: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-        `starting and ending with a letter or digit; rename it with \`agro config set --sandbox ${name} name <new name>\`\n`,
+        "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
     );
-    expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
+    const stored = readAgroConfig(join(root, "agro.json"));
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
     expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
     expect(calls).toEqual([]);
   });
@@ -398,39 +399,40 @@ describe("agro sandbox install — name rule", () => {
   });
 
   it.each([["64-character", "a".repeat(64)], ["trailing-dash", "foo-"]])(
-    "refuses to reinstall an existing %s entry before compose runs",
+    "refuses to reinstall an existing %s entry before compose runs, after recording its identity",
     async (_label, name) => {
       const registryPath = registry();
       const root = join(registryPath, name);
       mkdirSync(root, { recursive: true });
       writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name, image: { mode: "image" } })}\n`);
-      const before = readFileSync(agroConfigPath(root), "utf8");
       const { calls, run } = makeRunner();
       const { err, io } = makeIo();
       expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
       expect(err.join("")).toBe(
         `agro sandbox install: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-          `starting and ending with a letter or digit; rename it with \`agro config set --sandbox ${name} name <new name>\`\n`,
+          "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
       );
-      expect(readFileSync(agroConfigPath(root), "utf8")).toBe(before);
+      const stored = readAgroConfig(agroConfigPath(root));
+      expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+      expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
       expect(calls).toEqual([]);
     },
   );
 
-  it("reinstalls an existing 64-character entry renamed to a short name and keeps the short name", async () => {
+  it("reinstalls a legacy entry named my_box under the entry key and keeps its legacy home volume", async () => {
     const registryPath = registry();
-    const entry = "a".repeat(64);
-    const root = join(registryPath, entry);
+    const root = join(registryPath, "ok-box");
     mkdirSync(root, { recursive: true });
-    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "short", image: { mode: "image" } })}\n`);
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "my_box", image: { mode: "image" } })}\n`);
     const { calls, run } = makeRunner();
     const { err, out, io } = makeIo();
-    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: entry, yes: true, run }, io)).toBe(0);
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "ok-box", yes: true, run }, io)).toBe(0);
     expect(err.join("")).toBe("");
-    expect(readAgroConfig(agroConfigPath(root)).name).toBe("short");
-    expect(existsSync(join(registryPath, "short"))).toBe(false);
+    const stored = readAgroConfig(agroConfigPath(root));
+    expect(stored.name).toBe("ok-box");
+    expect(stored.storage?.homeVolume).toBe("my_box_workspace");
     expect(calls.some((call) => call.cmd !== "git")).toBe(true);
-    expect(out.join("")).toContain(`next: agro shell ${entry}\n`);
+    expect(out.join("")).toContain("next: agro shell ok-box\n");
   });
 });
 
