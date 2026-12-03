@@ -252,3 +252,11 @@ None
 13. **Flake.**
     - Claim: a boot-smoke unit test failed one time under full-suite load. It passed 3 of 3 times alone.
     - Outcome: dropped (flake, not reproduced).
+14. **Rebase onto the moved PR 1 tip.**
+    - Claim: PR 1 added 20 commits (to 1d68f6bd) after review pass 4, and the PR turned CONFLICTING. A worker rebased the branch. Only 5848bbf5 conflicted, in `docker-provider.ts` and its tests.
+    - Evidence: the worker kept PR 1's hostname fallback for brain discovery inside PR 2's network model. The worker adapted PR 1's legacy-entry destroy test to the destroy guard. The advisor ran typecheck (exit 0), test (4322 passed), build (exit 0), and two-brain run 6 (34 PASS, 0 FAIL) at a638a477.
+    - Outcome: fixed in this PR. Commit SHAs in the story notes predate the rebase.
+15. **Imprecise `--brain` refusal text.**
+    - Claim: inside a brain, the `--brain` refusal says that agro hands uses the brain's `AGRO_NODE_ID`. After the rebase, discovery also falls back to the brain container named like the hostname.
+    - Evidence: `docker-provider.ts` `readOwnBrain` and the refusal text.
+    - Outcome: dropped. The text names the primary source, and the refusal itself is correct. Each story that owns `docker-provider.ts` is at its round limit.
