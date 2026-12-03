@@ -58,7 +58,7 @@ import {
   runToolUninstall,
 } from "./commands/tool.js";
 import { runToolSetup } from "./commands/t3-mobile.js";
-import { hostCapableToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
+import { hostOnlyToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
 import { sourceDocsUrl } from "./lib/docs.js";
 import { AGRO_PRODUCT, resolveProduct, stateNames, type Product } from "./lib/product.js";
 import { resolveControlDir } from "./lib/layout.js";
@@ -427,22 +427,25 @@ into the persistent home volume, and reports. It never rebuilds or restarts the
 sandbox. A large download is confirmed first, and a non-interactive run without
 --yes installs nothing.
 
-When no sandbox is reachable, \`install\` and \`uninstall\` act on the host. A host
-install needs Linux, because every installer is Debian-specific, and it works
-only on these tools:
-${hostCapableToolIds().map((t) => `  ${t}`).join("\n")}
+These host-only tools install on a host or a VM node:
+${hostOnlyToolIds().map((t) => `  ${t}`).join("\n")}
+On a host or a VM node, a host-only tool installs after a yes/no confirmation,
+or at once with --yes. A host-only tool that has no sandbox installer exits 1
+in a docker node. A host-only tool that has one installs in the sandbox when
+the host reaches a sandbox. A host install needs Linux, because every
+installer is Debian-specific. When no sandbox is reachable, every other tool
+exits 1: run \`${bin} shell <name>\`, then run \`${bin} tool install <tool>\` in the node.
 
 A host install installs into \`~/.local\` and records the install as \`hostTools\`
-in \`~/.agro/config.json\`. On the host,
-\`uninstall\` removes only what \`install\` recorded, from the prefix in that record.
+in \`~/.agro/config.json\`. On a host or a VM node, \`uninstall\` of a host-only
+tool removes only what \`install\` recorded, from the prefix in that record.
 Without a record it refuses, and \`--force\` overrides.
 \`uninstall\` refuses each root-level tool, marked \`(root)\` in \`${bin} tool list\`,
 with and without \`--force\`. The refusal links the manual removal steps.
 
 Flags:
-  --yes            Accept a large download without prompting
+  --yes            Accept a host-only install or a large download without prompting
   --json           Machine-readable output (list/status)
-  --host           Install on the host when the sandbox is not running (install)
   --force          Remove without a recorded host install (uninstall)
 
 Tools:
@@ -994,7 +997,6 @@ export interface InstallerArgs {
   subcommand?: InstallerSubcommand;
   name?: string;
   json: boolean;
-  host: boolean;
   yes?: boolean;
   force: boolean;
 }
@@ -1008,7 +1010,7 @@ export function parseToolArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): P
 }
 
 function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: string): ParseResult<InstallerArgs> {
-  const args: InstallerArgs = { help: false, json: false, host: false, force: false };
+  const args: InstallerArgs = { help: false, json: false, force: false };
   if (noun === "tool") args.yes = false;
   if (rest.length === 0 || isHelpFlag(rest[0])) {
     return { ok: true, args: { ...args, help: true } };
@@ -1019,8 +1021,6 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
   for (const token of rest) {
     if (token === "--json") {
       args.json = true;
-    } else if (tool && token === "--host") {
-      args.host = true;
     } else if (tool && token === "--force") {
       args.force = true;
     } else if (tool && (token === "--yes" || token === "-y")) {
@@ -1048,9 +1048,6 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
   }
   if (sub === "list" && name !== undefined) {
     return { ok: false, error: `${bin} ${noun} list: unexpected argument "${name}"` };
-  }
-  if (sub !== "install" && args.host) {
-    return { ok: false, error: `${bin} ${noun} ${sub}: --host applies to install only` };
   }
   if (sub !== "uninstall" && args.force) {
     return { ok: false, error: `${bin} ${noun} ${sub}: --force applies to uninstall only` };
@@ -1395,7 +1392,7 @@ async function main(argv: string[]): Promise<number> {
     }
     return await (harness ? runHarnessInstall : runToolInstall)(
       a.name as string,
-      { bin, host: a.host, yes: a.yes },
+      { bin, yes: a.yes },
       io,
     );
   }

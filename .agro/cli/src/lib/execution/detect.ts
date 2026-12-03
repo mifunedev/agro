@@ -43,3 +43,10 @@ export function sandboxFallbackWarning(
   if (detectSandbox(env, fileExists).rule !== "fallback") return undefined;
   return `agro: warning: ${SANDBOX_MARKER_FILE} is missing; detected the sandbox from ${DOCKERENV_FILE} and SANDBOX_NAME. Upgrade the sandbox image.\n`;
 }
+
+export function runningOnVmNode(
+  env: NodeJS.ProcessEnv = process.env,
+  fileExists: (path: string) => boolean = existsSync,
+): boolean {
+  return detectSandbox(env, fileExists).inside && !fileExists(DOCKERENV_FILE);
+}

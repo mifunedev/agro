@@ -130,7 +130,6 @@ describe("parseHarnessArgs", () => {
     expect(Object.keys(p.ok ? p.args : {}).sort()).toEqual([
       "force",
       "help",
-      "host",
       "json",
       "name",
       "subcommand",

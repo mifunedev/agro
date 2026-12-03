@@ -125,20 +125,10 @@ export async function collectProbes<Entry, Item>(
   return { items, hostPrefix: host?.prefix };
 }
 
-export function unreachableReason(status: string): string {
+function unreachableReason(status: string): string {
   return runtimeIsAbsent(status)
     ? "No container runtime is on PATH."
     : `The sandbox is not running (${status}).`;
-}
-
-export function sandboxRefusal(bin: string, noun: string, status: string): string {
-  if (runtimeIsAbsent(status)) {
-    return `${bin} ${noun}: no container runtime is on PATH.\n`;
-  }
-  return (
-    `${bin} ${noun}: the sandbox is not running (${status}).\n` +
-    `Start it with \`${bin} sandbox\`, then re-run this command.\n`
-  );
 }
 
 export function nodeOnlyRefusal(bin: string, noun: string, verb: string, id: string, status: string): string {

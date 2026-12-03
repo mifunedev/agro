@@ -67,9 +67,9 @@ describe("tool catalog shape", () => {
     }
   });
 
-  it("marks a root-level host install only on a host-capable entry", () => {
+  it("marks a root-level host install only on a host-only entry", () => {
     for (const t of TOOL_CATALOG) {
-      if (t.hostInstallUser === "root") expect(t.hostCapable, t.id).toBe(true);
+      if (t.hostInstallUser === "root") expect(t.hostOnly, t.id).toBe(true);
     }
     expect(TOOL_CATALOG.filter((t) => t.hostInstallUser === "root").map((t) => t.id)).toEqual([
       "docker-engine",
@@ -87,7 +87,6 @@ describe("tool catalog shape", () => {
     );
 
     expect(scripts.map(([id]) => id)).toEqual([
-      "agent-browser",
       "herdr",
       "cloudflared",
       "microsandbox",
@@ -114,22 +113,17 @@ describe("tool catalog shape", () => {
     expect(body).toContain('"$prefix/bin/msb" --version | grep -qF 0.7.13');
   });
 
-  it("keeps every user-level host installer clear of the operating system package manager", () => {
+  it("marks exactly docker-engine, desktop, and microsandbox host-only", () => {
+    expect(TOOL_CATALOG.filter((t) => t.hostOnly === true).map((t) => t.id)).toEqual([
+      "microsandbox",
+      "docker-engine",
+      "desktop",
+    ]);
     for (const t of TOOL_CATALOG) {
-      if (t.hostInstallArgv === undefined || t.hostInstallUser === "root") continue;
-      const body = t.hostInstallArgv.join("\n");
-      expect(body, t.id).not.toMatch(/\bapt(-get)?\s/);
-      expect(body, t.id).not.toMatch(/\bdpkg\s+-i\b/);
-      if (t.id === "agent-browser") continue;
-      expect(body, t.id).not.toContain("sudo");
-      expect(body, t.id).not.toContain("--with-deps");
-    }
-  });
-
-  it("gives a host installer only to a tool the host gate admits", () => {
-    for (const t of TOOL_CATALOG) {
-      if (t.hostInstallArgv !== undefined) expect(t.hostCapable, t.id).toBe(true);
-      if (t.hostUninstallArgv !== undefined) expect(t.hostCapable, t.id).toBe(true);
+      expect([undefined, true], t.id).toContain(t.hostOnly);
+      expect(Object.keys(t), t.id).not.toContain("hostCapable");
+      expect(Object.keys(t), t.id).not.toContain("notHostCapableReason");
+      if (t.installArgv === undefined && t.hostInstallArgv !== undefined) expect(t.hostOnly, t.id).toBe(true);
     }
   });
 
@@ -233,7 +227,8 @@ describe.each(["aws", "gws"])("%s native installer", (id) => {
   }
 
   it("declares user installation, separate presence and version probes", () => {
-    expect(findTool(id)).toMatchObject({ kind: "installable", hostCapable: true, installUser: "sandbox", versionArgv: [id, "--version"] });
+    expect(findTool(id)).toMatchObject({ kind: "installable", installUser: "sandbox", versionArgv: [id, "--version"] });
+    expect(findTool(id)?.hostOnly).toBeUndefined();
     expect(findTool(id)?.verifyArgv[2]).toBe(`command -v ${id} >/dev/null`);
     expect(findTool(id)?.installArgv?.join(" ")).not.toContain("sudo");
   });
@@ -343,187 +338,12 @@ describe("the catalogs stay separate", () => {
 
   it("keeps the baked-in docker-cli distinct from the host docker engine", () => {
     expect(findTool("docker-cli")?.kind).toBe("baked-in");
-    expect(findTool("docker-cli")?.hostCapable).toBe(false);
+    expect(findTool("docker-cli")?.hostOnly).toBeUndefined();
     expect(findTool("docker-engine")?.hostInstallUser).toBe("root");
   });
 
   it("leaves agent-browser excluded from the harness catalog", () => {
     expect(HARNESS_CATALOG.some((h) => h.id === "agent-browser")).toBe(false);
-  });
-});
-
-describe("agent-browser on the host leaves a headless browser that launches", () => {
-  const script = findTool("agent-browser")!.hostInstallArgv![2];
-  const tail = script.slice(script.indexOf('browser=""'));
-
-  interface HostRun {
-    browser?: boolean;
-    sudo?: boolean;
-    root?: boolean;
-    launches?: boolean;
-    userns?: boolean;
-  }
-
-  function runTail(opts: HostRun): {
-    status: number | null;
-    stdout: string;
-    stderr: string;
-    calls: string[];
-    profile: string | undefined;
-    home: string;
-  } {
-    const dir = mkdtempSync(join(tmpdir(), "agro-agent-browser-host-"));
-    try {
-      const stubs = join(dir, "stubs");
-      const prefix = join(dir, "prefix");
-      const tmp = join(dir, "tmp");
-      const log = join(dir, "calls.log");
-      mkdirSync(stubs);
-      mkdirSync(join(prefix, "bin"), { recursive: true });
-      mkdirSync(tmp);
-      writeFileSync(log, "");
-      const stub = (path: string, body: string): void => {
-        writeFileSync(path, `#!/bin/sh\n${body}\n`);
-        chmodSync(path, 0o755);
-      };
-      stub(
-        join(prefix, "bin", "agent-browser"),
-        `echo "$*" >> ${log}\ncase "$*" in *" open "*) exit ${opts.launches === false ? 1 : 0} ;; esac\nexit 0`,
-      );
-      stub(join(stubs, "id"), `echo ${opts.root === true ? 0 : 1000}`);
-      stub(join(stubs, "cat"), 'exec /bin/cat "$@"');
-      stub(join(stubs, "chmod"), 'exec /bin/chmod "$@"');
-      stub(join(stubs, "tee"), 'exec /usr/bin/tee "$@"');
-      stub(join(stubs, "apparmor_parser"), `echo "apparmor_parser $*" >> ${log}`);
-      if (opts.sudo !== undefined) {
-        stub(join(stubs, "sudo"), opts.sudo ? '[ "$1" = -n ] && exit 0\nexec "$@"' : "exit 1");
-      }
-      if (opts.browser === true) stub(join(stubs, "google-chrome"), "exit 0");
-      const sysctl = join(dir, "apparmor_restrict_unprivileged_userns");
-      writeFileSync(sysctl, opts.userns === true ? "1\n" : "0\n");
-      const profile = join(dir, "agro-agent-browser");
-      writeFileSync(join(dir, ".bash_logout"), 'if [ "$SHLVL" = 1 ]; then\n  false\nfi\n');
-      const [shell, flags] = findTool("agent-browser")!.hostInstallArgv!;
-      const r = spawnSync(join("/bin", shell), [
-        flags,
-        `set -e\nPATH=${stubs}\nprefix=${prefix}\ntmp=${tmp}\nuserns_sysctl=${sysctl}\napparmor_profile=${profile}\n${tail}`,
-      ], {
-        encoding: "utf8",
-        env: { PATH: stubs, HOME: dir },
-      });
-      const calls = readFileSync(log, "utf8").split("\n").filter((line) => line !== "");
-      const written = existsSync(profile) ? readFileSync(profile, "utf8") : undefined;
-      return { status: r.status, stdout: r.stdout, stderr: r.stderr, calls, profile: written, home: dir };
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  }
-
-  it("uses an existing browser and downloads nothing", () => {
-    const r = runTail({ browser: true, sudo: true });
-    expect(r.status).toBe(0);
-    expect(r.stdout).toContain("agent-browser will drive");
-    expect(r.calls.some((c) => c.startsWith("install"))).toBe(false);
-    expect(r.calls).toEqual(["--session agro-install-check open about:blank", "--session agro-install-check close"]);
-  });
-
-  it("downloads Chrome with its system libraries through passwordless sudo", () => {
-    const r = runTail({ sudo: true });
-    expect(r.status).toBe(0);
-    expect(r.calls[0]).toBe("install --with-deps");
-    expect(r.stdout).toContain("agent-browser launched headless Chrome");
-  });
-
-  it("downloads Chrome with its system libraries as root without sudo", () => {
-    const r = runTail({ root: true });
-    expect(r.status).toBe(0);
-    expect(r.calls[0]).toBe("install --with-deps");
-  });
-
-  it("downloads Chrome at user level without passwordless sudo and succeeds when it launches", () => {
-    const r = runTail({ sudo: false });
-    expect(r.status).toBe(0);
-    expect(r.calls[0]).toBe("install");
-  });
-
-  it("names the library command and fails when Chrome cannot launch without sudo", () => {
-    const r = runTail({ sudo: false, launches: false });
-    expect(r.status).toBe(1);
-    expect(r.calls[0]).toBe("install");
-    expect(r.calls.at(-1)).toBe("--session agro-install-check close");
-    expect(r.stderr).toContain("headless Chrome did not launch");
-    expect(r.stderr).toMatch(/sudo \S+\/bin\/agent-browser install --with-deps/);
-  });
-
-  it("fails without the library hint when an existing browser cannot launch", () => {
-    const r = runTail({ browser: true, launches: false });
-    expect(r.status).toBe(1);
-    expect(r.stderr).toContain("headless Chrome did not launch");
-    expect(r.stderr).not.toContain("install --with-deps");
-  });
-
-  it("lets the downloaded Chrome create its sandbox when AppArmor restricts user namespaces", () => {
-    const r = runTail({ sudo: true, userns: true });
-    expect(r.status).toBe(0);
-    expect(r.profile).toBe(
-      [
-        "abi <abi/4.0>,",
-        "include <tunables/global>",
-        `profile agro-agent-browser ${r.home}/.agent-browser/browsers/*/chrome flags=(unconfined) {`,
-        "  userns,",
-        "}",
-        "",
-      ].join("\n"),
-    );
-    expect(r.calls).toContain(`apparmor_parser -r ${join(r.home, "agro-agent-browser")}`);
-    expect(r.calls.findIndex((c) => c.startsWith("apparmor_parser"))).toBeLessThan(
-      r.calls.indexOf("--session agro-install-check open about:blank"),
-    );
-    expect(r.calls.join("\n")).not.toContain("--no-sandbox");
-    expect(r.stdout).toContain("agent-browser launched headless Chrome");
-  });
-
-  it("names the AppArmor profile commands and fails when restricted user namespaces block Chrome without sudo", () => {
-    const r = runTail({ sudo: false, userns: true, launches: false });
-    expect(r.status).toBe(1);
-    expect(r.profile).toBeUndefined();
-    expect(r.calls.some((c) => c.startsWith("apparmor_parser"))).toBe(false);
-    expect(r.stderr).toContain(`sudo tee ${join(r.home, "agro-agent-browser")} >/dev/null <<'EOF'`);
-    expect(r.stderr).toContain(
-      `profile agro-agent-browser ${r.home}/.agent-browser/browsers/*/chrome flags=(unconfined) {\n  userns,\n}\nEOF\n`,
-    );
-    expect(r.stderr).toContain(`sudo apparmor_parser -r ${join(r.home, "agro-agent-browser")}`);
-  });
-
-  it("leaves AppArmor alone when user namespaces are unrestricted or a system browser exists", () => {
-    for (const r of [runTail({ sudo: true }), runTail({ sudo: true, userns: true, browser: true })]) {
-      expect(r.status).toBe(0);
-      expect(r.profile).toBeUndefined();
-      expect(r.calls.some((c) => c.startsWith("apparmor_parser"))).toBe(false);
-    }
-    const failed = runTail({ sudo: false, launches: false });
-    expect(failed.stderr).not.toContain("apparmor_parser");
-  });
-
-  it("removes the downloaded browsers on uninstall and keeps the rest of ~/.agent-browser", () => {
-    const dir = mkdtempSync(join(tmpdir(), "agro-agent-browser-uninstall-"));
-    try {
-      const prefix = join(dir, ".local");
-      mkdirSync(join(prefix, "bin"), { recursive: true });
-      writeFileSync(join(prefix, "bin", "agent-browser"), "");
-      mkdirSync(join(dir, ".agent-browser", "browsers", "chrome-1"), { recursive: true });
-      writeFileSync(join(dir, ".agent-browser", "session.config"), "");
-      const argv = findTool("agent-browser")!.hostUninstallArgv!.map((part) =>
-        part.split(HARNESS_PREFIX_TOKEN).join(prefix),
-      );
-      const r = spawnSync(argv[0], argv.slice(1), { encoding: "utf8", env: { PATH: "/usr/bin:/bin", HOME: dir } });
-      expect(r.status).toBe(0);
-      expect(existsSync(join(prefix, "bin", "agent-browser"))).toBe(false);
-      expect(existsSync(join(dir, ".agent-browser", "browsers"))).toBe(false);
-      expect(existsSync(join(dir, ".agent-browser", "session.config"))).toBe(true);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
   });
 });
 
@@ -566,7 +386,6 @@ describe("agent-browser is installed from the catalog, not the boot path", () =>
 
   it("arms the download gate with the size the install verb quotes", () => {
     expect(ab.downloadSize).toBe("~1 GB");
-    expect(ab.hostDownloadSize).toBe("~400 MB");
     expect(read(".agro/cli/src/commands/tool.ts")).toContain("downloads ${size}");
   });
 
@@ -657,9 +476,9 @@ describe("code-server installs a pinned release for the invoking user", () => {
   const SHA_AMD64 = "889b09ff3a167a293f53cb68a5a7f38dbab6bd2b50d7a5951c757e56ba51a2b0";
   const SHA_ARM64 = "62f7886018923a18cc16112ccfbcd51aee80f8e0c1bb7abc48773d1fd32a7617";
 
-  it("is an installable, host-capable tool that installs without root", () => {
+  it("is an installable tool that installs without root", () => {
     expect(cs.kind).toBe("installable");
-    expect(cs.hostCapable).toBe(true);
+    expect(cs.hostOnly).toBeUndefined();
     expect(cs.hostInstallUser).toBeUndefined();
     expect(cs.installUser).toBe("sandbox");
     expect(cs.hostInstallArgv).toBeUndefined();
@@ -697,7 +516,6 @@ describe("code-server installs a pinned release for the invoking user", () => {
       `${HARNESS_PREFIX_TOKEN}/bin/code-server`,
       `${HARNESS_PREFIX_TOKEN}/lib/code-server-${VERSION}`,
     ]);
-    expect(cs.hostUninstallArgv).toBeUndefined();
   });
 });
 
@@ -712,11 +530,11 @@ describe("ffmpeg installs a pinned static build for the invoking user", () => {
     "ffprobe-linux-arm64.gz": "2ab6aba60ee84412dff9188720703376cb4e7aaf7e0b5e43aa8249f2acae5bf8",
   };
 
-  it("is an installable, host-capable tool that installs without root", () => {
+  it("is an installable tool that installs without root", () => {
+    expect(ff?.hostOnly).toBeUndefined();
     expect(ff).toMatchObject({
       kind: "installable",
       binary: "ffmpeg",
-      hostCapable: true,
       installUser: "sandbox",
       docsPath: "docs/installation.md",
     });
@@ -777,7 +595,6 @@ describe("ffmpeg installs a pinned static build for the invoking user", () => {
       `${HARNESS_PREFIX_TOKEN}/bin/ffmpeg`,
       `${HARNESS_PREFIX_TOKEN}/bin/ffprobe`,
     ]);
-    expect(ff?.hostUninstallArgv).toBeUndefined();
   });
 
   it("arms no download gate, because each architecture downloads about 55 MB", () => {
@@ -797,7 +614,7 @@ describe("docker-engine installs Docker Engine on an Ubuntu host as root", () =>
   it("is a host-only, root-level installable tool", () => {
     expect(dk.kind).toBe("installable");
     expect(dk.binary).toBe("docker");
-    expect(dk.hostCapable).toBe(true);
+    expect(dk.hostOnly).toBe(true);
     expect(dk.hostInstallUser).toBe("root");
     expect(dk.installArgv).toBeUndefined();
     expect(dk.hostInstallArgv!.slice(0, 2)).toEqual(["bash", "-lc"]);
@@ -807,7 +624,7 @@ describe("docker-engine installs Docker Engine on an Ubuntu host as root", () =>
   it("refuses the sandbox by naming access.dockerSocket", () => {
     const reason = dk.notInstallableReason!("agro");
     expect(reason).toContain("access.dockerSocket");
-    expect(reason).toContain("agro tool install docker-engine --host");
+    expect(reason).toContain("installs only on a host or a VM node. Run `agro tool install docker-engine` there.");
   });
 
   it("verifies the engine, the compose plugin, the enabled service and the docker group", () => {
@@ -884,12 +701,12 @@ describe("desktop serves XFCE over XRDP through Tailscale only", () => {
   it("is a host-only, root-level installable tool", () => {
     expect(dt.kind).toBe("installable");
     expect(dt.binary).toBe("xrdp");
-    expect(dt.hostCapable).toBe(true);
+    expect(dt.hostOnly).toBe(true);
     expect(dt.hostInstallUser).toBe("root");
     expect(dt.installArgv).toBeUndefined();
     expect(dt.hostInstallArgv!.slice(0, 2)).toEqual(["bash", "-lc"]);
     expect(dt.uninstallArgv).toBeNull();
-    expect(dt.notInstallableReason!("agro")).toContain("agro tool install desktop --host");
+    expect(dt.notInstallableReason!("agro")).toContain("installs only on a host or a VM node. Run `agro tool install desktop` there.");
   });
 
   it("verifies the package, the enabled service, the Tailscale guard and the session file", () => {

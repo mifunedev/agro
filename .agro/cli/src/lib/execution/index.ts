@@ -40,6 +40,7 @@ export {
   DOCKERENV_FILE,
   EXECUTION_TARGET_ENV,
   runningInsideSandbox,
+  runningOnVmNode,
   SANDBOX_MARKER_FILE,
   sandboxFallbackWarning,
 } from "./detect.js";

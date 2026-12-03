@@ -14,12 +14,9 @@ export interface ToolEntry {
   readonly installUser?: "root" | "sandbox";
   readonly hostInstallUser?: "root";
   readonly downloadSize?: string;
-  readonly hostDownloadSize?: string;
   readonly notInstallableReason?: (bin: string) => string;
-  readonly hostCapable: boolean;
-  readonly notHostCapableReason?: (bin: string) => string;
+  readonly hostOnly?: true;
   readonly uninstallArgv: readonly string[] | null;
-  readonly hostUninstallArgv?: readonly string[];
   readonly startScript?: string;
   readonly docsPath: string;
 }
@@ -43,91 +40,9 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       "-lc",
       "pnpm add -g agent-browser@0.38.1 && find \"$PNPM_HOME\" -name \"agent-browser-linux-*\" -exec chmod +x {} \\; && agent-browser install --with-deps",
     ]),
-    hostInstallArgv: Object.freeze([
-      "bash",
-      "-lc",
-      [
-        "set -e",
-        "version=0.38.1",
-        'case "$(dpkg --print-architecture)" in',
-        "  amd64) arch=x64; sha=5100149a1903211c889de4e545bf36d90803740cea4f99aa22651649f9205ea1 ;;",
-        "  arm64) arch=arm64; sha=937b315ee0761e8a62f7950ddcfef9b3d3d8e8d5eb9c9d2bf9e23e5725664511 ;;",
-        '  *) echo "no pinned agent-browser build for $(dpkg --print-architecture)" >&2; exit 1 ;;',
-        "esac",
-        'prefix="${NPM_USER_PREFIX:-$HOME/.local}"',
-        'tmp="$(mktemp -d)"',
-        "trap 'rm -rf \"$tmp\"' EXIT",
-        'curl -fsSL "https://github.com/vercel-labs/agent-browser/releases/download/v$version/agent-browser-linux-$arch" -o "$tmp/agent-browser"',
-        'echo "$sha  $tmp/agent-browser" | sha256sum -c -',
-        'install -d "$prefix/bin"',
-        'install -m 0755 "$tmp/agent-browser" "$prefix/bin/agent-browser"',
-        "userns_sysctl=/proc/sys/kernel/apparmor_restrict_unprivileged_userns",
-        "apparmor_profile=/etc/apparmor.d/agro-agent-browser",
-        'browser=""',
-        'for candidate in "$AGENT_BROWSER_EXECUTABLE_PATH" google-chrome google-chrome-stable chromium chromium-browser brave-browser microsoft-edge; do',
-        '  test -n "$candidate" || continue',
-        '  resolved="$(command -v "$candidate" 2>/dev/null || true)"',
-        '  test -n "$resolved" || continue',
-        '  browser="$resolved"',
-        "  break",
-        "done",
-        'userns=""',
-        'if [ -z "$browser" ] && [ "$(cat "$userns_sysctl" 2>/dev/null)" = 1 ]; then',
-        "  userns=restricted",
-        "  profile=\"$(printf '%s\\n' 'abi <abi/4.0>,' 'include <tunables/global>' \"profile agro-agent-browser $HOME/.agent-browser/browsers/*/chrome flags=(unconfined) {\" '  userns,' '}')\"",
-        "fi",
-        'deps=""',
-        'if [ -n "$browser" ]; then',
-        '  echo "agent-browser will drive $browser"',
-        'elif [ "$(id -u)" = 0 ] || sudo -n true 2>/dev/null; then',
-        '  if ! command -v sudo >/dev/null 2>&1; then',
-        "    printf '#!/bin/sh\\nexec \"$@\"\\n' > \"$tmp/sudo\"",
-        '    chmod +x "$tmp/sudo"',
-        '    PATH="$tmp:$PATH"',
-        "  fi",
-        '  "$prefix/bin/agent-browser" install --with-deps',
-        '  if [ -n "$userns" ]; then',
-        "    printf '%s\\n' \"$profile\" | sudo tee \"$apparmor_profile\" >/dev/null",
-        '    sudo apparmor_parser -r "$apparmor_profile"',
-        '    userns=""',
-        "  fi",
-        "else",
-        '  "$prefix/bin/agent-browser" install',
-        "  deps=missing",
-        "fi",
-        'export AGENT_BROWSER_SOCKET_DIR="$tmp"',
-        "session=agro-install-check",
-        'launched=yes',
-        '"$prefix/bin/agent-browser" --session "$session" open about:blank >"$tmp/launch.log" 2>&1 || launched=no',
-        '"$prefix/bin/agent-browser" --session "$session" close >/dev/null 2>&1 || true',
-        'if [ "$launched" = no ]; then',
-        '  cat "$tmp/launch.log" >&2',
-        '  echo "agent-browser is installed at $prefix/bin/agent-browser, but headless Chrome did not launch." >&2',
-        '  if [ "$deps" = missing ]; then',
-        '    echo "Chrome needs system libraries, and this user has no passwordless sudo. Run this command, then rerun agro tool install agent-browser:" >&2',
-        '    echo "  sudo $prefix/bin/agent-browser install --with-deps" >&2',
-        "  fi",
-        '  if [ -n "$userns" ]; then',
-        '    echo "AppArmor blocks the user namespaces that the downloaded Chrome needs for its sandbox. Run these commands, then rerun agro tool install agent-browser:" >&2',
-        "    echo \"sudo tee $apparmor_profile >/dev/null <<'EOF'\" >&2",
-        "    printf '%s\\n' \"$profile\" EOF >&2",
-        '    echo "sudo apparmor_parser -r $apparmor_profile" >&2',
-        "  fi",
-        "  exit 1",
-        "fi",
-        'echo "agent-browser launched headless Chrome"',
-      ].join("\n"),
-    ]),
     installUser: "sandbox",
     downloadSize: "~1 GB",
-    hostDownloadSize: "~400 MB",
-    hostCapable: true,
     uninstallArgv: Object.freeze(["bash", "-lc", "pnpm remove -g agent-browser"]),
-    hostUninstallArgv: Object.freeze([
-      "bash",
-      "-c",
-      `rm -rf "${HARNESS_PREFIX_TOKEN}/bin/agent-browser" "$HOME/.agent-browser/browsers"`,
-    ]),
     docsPath: TOOLS_DOC,
   }),
   Object.freeze({
@@ -159,7 +74,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze(["rm", "-rf", `${HARNESS_PREFIX_TOKEN}/bin/herdr`]),
     docsPath: TOOLS_DOC,
   }),
@@ -193,7 +107,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze(["rm", "-rf", `${HARNESS_PREFIX_TOKEN}/bin/cloudflared`]),
     docsPath: TOOLS_DOC,
   }),
@@ -221,7 +134,7 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
+    hostOnly: true,
     uninstallArgv: Object.freeze([
       "rm",
       "-rf",
@@ -239,7 +152,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     versionArgv: Object.freeze(["docker", "--version"]),
     notInstallableReason: (bin: string): string =>
       `The Docker CLI is installed in the base image. Note that the CLI being present says nothing about whether a daemon is reachable — \`${bin} ps <name>\` answers that.`,
-    hostCapable: false,
     uninstallArgv: null,
     docsPath: TOOLS_DOC,
   }),
@@ -252,7 +164,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     versionArgv: Object.freeze(["gh", "--version"]),
     notInstallableReason: (): string =>
       "The GitHub CLI is installed in the base image. Run `gh auth login` inside the sandbox to authenticate it.",
-    hostCapable: false,
     uninstallArgv: null,
     docsPath: TOOLS_DOC,
   }),
@@ -269,7 +180,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       "set -e\narch=\"$(dpkg --print-architecture)\"\ncase \"$arch\" in\n  amd64) tarball=tailscale_1.102.3_amd64.tgz; sha=36ddd9b51be57ffc2990cf76323cfa13643bfbb1b8a969f6183fa164741cdef5 ;;\n  arm64) tarball=tailscale_1.102.3_arm64.tgz; sha=a0fa1b154af8c61f862a2259f559f7396d96c0225f4a863eae2333e1546bbe25 ;;\n  *) echo \"no pinned Tailscale build for $arch\" >&2; exit 1 ;;\nesac\nprefix=\"${NPM_USER_PREFIX:-$HOME/.local}\"\ntmp=\"$(mktemp -d)\"\ntrap 'rm -rf \"$tmp\"' EXIT\ncurl -fsSL \"https://pkgs.tailscale.com/stable/$tarball\" -o \"$tmp/$tarball\"\necho \"$sha  $tmp/$tarball\" | sha256sum -c -\ntar -xzf \"$tmp/$tarball\" -C \"$tmp\"\ninstall -d \"$prefix/bin\"\ninstall -m 0755 \"$tmp/tailscale_1.102.3_$arch/tailscale\" \"$prefix/bin/tailscale\"\ninstall -m 0755 \"$tmp/tailscale_1.102.3_$arch/tailscaled\" \"$prefix/bin/tailscaled\"\ninstall -d -m 0700 \"$HOME/.tailscale\"",
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze([
       "rm",
       "-rf",
@@ -316,7 +226,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze([
       "rm",
       "-rf",
@@ -364,7 +273,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze([
       "rm",
       "-rf",
@@ -422,9 +330,9 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     ]),
     hostInstallUser: "root",
     notInstallableReason: (bin: string): string =>
-      `Docker Engine installs on the host only, with \`${bin} tool install docker-engine --host\`. ` +
+      `Docker Engine installs only on a host or a VM node. Run \`${bin} tool install docker-engine\` there. ` +
       "To use Docker inside the sandbox, set `access.dockerSocket` to true in agro.json on the host and recreate the sandbox. That mounts the host Docker socket, which is effectively host root.",
-    hostCapable: true,
+    hostOnly: true,
     uninstallArgv: null,
     docsPath: TOOLS_DOC,
   }),
@@ -503,9 +411,9 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     ]),
     hostInstallUser: "root",
     notInstallableReason: (bin: string): string =>
-      `The desktop installs on the host only, with \`${bin} tool install desktop --host\`. ` +
+      `The desktop installs only on a host or a VM node. Run \`${bin} tool install desktop\` there. ` +
       "It installs Tailscale and serves XFCE over XRDP on TCP 3389 through Tailscale only.",
-    hostCapable: true,
+    hostOnly: true,
     uninstallArgv: null,
     docsPath: TOOLS_DOC,
   }),
@@ -542,7 +450,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze([
       "rm",
       "-rf",
@@ -583,7 +490,6 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
       ].join("\n"),
     ]),
     installUser: "sandbox",
-    hostCapable: true,
     uninstallArgv: Object.freeze(["rm", "-rf", `${HARNESS_PREFIX_TOKEN}/bin/gws`]),
     docsPath: TOOLS_DOC,
   }),
@@ -601,17 +507,13 @@ export function installableToolIds(): string[] {
   return TOOL_CATALOG.filter((t) => t.installArgv !== undefined).map((t) => t.id);
 }
 
-export function hostCapableToolIds(): string[] {
-  return TOOL_CATALOG.filter((t) => t.hostCapable).map((t) => t.id);
+export function hostOnlyToolIds(): string[] {
+  return TOOL_CATALOG.filter((t) => t.hostOnly === true).map((t) => t.id);
 }
 
-export function resolveToolUninstallArgv(
-  entry: ToolEntry,
-  prefix: string,
-  host = false,
-): string[] | null {
-  const argv = host ? (entry.hostUninstallArgv ?? entry.uninstallArgv) : entry.uninstallArgv;
-  return argv === null || argv === undefined
+export function resolveToolUninstallArgv(entry: ToolEntry, prefix: string): string[] | null {
+  const argv = entry.uninstallArgv;
+  return argv === null
     ? null
     : argv.map((part) => part.split(HARNESS_PREFIX_TOKEN).join(prefix));
 }
