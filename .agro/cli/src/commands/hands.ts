@@ -393,7 +393,7 @@ inside the brain. \`create\` then creates no container and no volume.
 Projects:
 A project lives at ~/projects/<owner>/<repo> on the hand and at
 <harness-root>/projects/<owner>/<repo> on the brain. The harness root is
-\`harnessRoot\` in ~/.agro/config.json, else ~/.agro/workspaces/harness.
+~/.agro/workspaces/harness.
 \`create --project\` prepares the hand folder, adds the remote hand-<index>
 (hand-<name> for exe.dev and docker hands) to the brain project, and pushes
 the current branch. \`create --clone\` clones
