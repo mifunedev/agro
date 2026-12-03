@@ -42,25 +42,35 @@
         "Docker hands run with `--hostname <container name>`. A unit test asserts the flag in the `docker run` argv.",
         "`.agro/scripts/sandbox-boot-smoke.sh` asserts that `hostname` inside the container equals the container name, and fails with a message when the two differ. `.agro/scripts/__tests__/sandbox-boot-smoke.test.ts` pins the assertion.",
         "The boot smoke runs for real against the Docker socket with a container name that starts with `agrotest-`, exits 0, and prints the hostname line. The run removes every container, volume, and network that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/boot-smoke.md`.",
-        "Typecheck passes."
+        "Typecheck passes.",
+        "Review repair R2-B: a lifecycle verb that renders or starts the brain (install, every verb that uses the shared sandbox entry resolver, upgrade) refuses an existing entry whose name is longer than 63 characters before Compose runs. The message names the remedy `agro config set --sandbox <name> name <new name>`. A unit test covers a 64-character existing entry.",
+        "Review repair R2-C: a new sandbox name equal to the host hostname (compared case-insensitively on its first label) is refused, because `agro run` sweeps key on the hostname. A unit test covers the refusal with an injected hostname."
       ],
       "priority": 2,
       "passes": true,
-      "notes": "AC1 executed: grep shows hostname: ${SANDBOX_NAME:-agro} at line 8 of both compose files, next to container_name. AC2 executed: docker-provider.ts start() passes --hostname <container> after --name; docker-provider.test.ts exact argv and hands-docker.test.ts assert it; pnpm test exit 0. AC3 executed: verify_hostname in sandbox-boot-smoke.sh compares `docker exec <cid> hostname` with `docker inspect -f {{.Name}} <cid>` and fails with a message on mismatch; sandbox-boot-smoke.test.ts covers match and mismatch. AC4 executed: real boot smoke with image-only compose, ghcr.io/mifunedev/agro:0.42.0, project agrotest-boot, exit=0, printed \"sandbox boot smoke: hostname agrotest-boot equals the container name\"; agrotest- containers/volumes/networks empty before and after (advisor rechecked: none). Transcript evidence/boot-smoke.md (local; .gitignore keeps evidence out of git, content goes to the PR body). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4102 passed).",
+      "notes": "AC1 executed: grep shows hostname: ${SANDBOX_NAME:-agro} at line 8 of both compose files, next to container_name. AC2 executed: docker-provider.ts start() passes --hostname <container> after --name; docker-provider.test.ts exact argv and hands-docker.test.ts assert it; pnpm test exit 0. AC3 executed: verify_hostname in sandbox-boot-smoke.sh compares `docker exec <cid> hostname` with `docker inspect -f {{.Name}} <cid>` and fails with a message on mismatch; sandbox-boot-smoke.test.ts covers match and mismatch. AC4 executed: real boot smoke with image-only compose, ghcr.io/mifunedev/agro:0.42.0, project agrotest-boot, exit=0, printed \"sandbox boot smoke: hostname agrotest-boot equals the container name\"; agrotest- containers/volumes/networks empty before and after (advisor rechecked: none). Transcript evidence/boot-smoke.md (local; .gitignore keeps evidence out of git, content goes to the PR body). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4102 passed). Reopened by re-review (R2): B long existing names break hostname; C sandbox name equal to host hostname collides with the agro run sweep. Review repair 8b7dbef4: R2-B assertHostnameFits in install, sandboxEntry and upgrade (64-char tests in sandbox.test.ts and lifecycle.test.ts); R2-C new name equal to host hostname refused (4 cases + wizard + prefix case). Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4152 passed, 8 skipped) with and without SANDBOX_NAME.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
-        ".devcontainer/docker-compose.yml",
-        ".devcontainer/docker-compose.image-only.yml",
-        ".agro/cli/src/lib/hands/docker-provider.ts",
-        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
-        ".agro/scripts/sandbox-boot-smoke.sh",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/sandbox.ts",
+        ".agro/cli/src/lib/__tests__/registry.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/registry.ts",
+        ".agro/cli/src/services/sandbox-upgrade.ts",
         ".agro/scripts/__tests__/sandbox-boot-smoke.test.ts",
-        ".agro/tasks/node-model-pr1/evidence/boot-smoke.md"
+        ".agro/scripts/sandbox-boot-smoke.sh",
+        ".agro/tasks/node-model-pr1/evidence/boot-smoke.md",
+        ".devcontainer/docker-compose.image-only.yml",
+        ".devcontainer/docker-compose.yml"
       ],
-      "commit": "03fe596f"
+      "commit": "03fe596f",
+      "rounds": 1
     },
     {
       "id": "US-003",
@@ -104,7 +114,8 @@
         "docs/configuration.md"
       ],
       "commit": "e0a62d2c 117dfcf9 6ea89749",
-      "rounds": 2
+      "rounds": 2,
+      "blocked": "Re-review R2 finding A (readBrain needs AGRO_NODE_ID, which SSH sessions on SANDBOX_SSH do not inherit; proposed fix: fall back to docker ps --filter name=^/<hostname>$ --filter label=agro.role=brain and read agro.node.id) and finding C-exedev (in a docker brain, an exe.dev VM with the brain name passes the CONTAINER_REFUSAL check; proposed fix: refuse when inContainer and AGRO_NODE_ID is set). US-003 is at 2 repair rounds; a third round needs supervisor direction."
     },
     {
       "id": "US-004",
@@ -118,11 +129,12 @@
         "A migration test against the real Docker socket uses names that start with `agrotest-`. It creates a home volume with the compose file from `origin/development` and writes a canary file. It records the legacy name, recreates the container with the new compose file, and reads the same canary. A second run proves that a new entry gets a volume named `agro-home-<id>`. The test removes every resource that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/migration.md`.",
         "`.agro/tasks/node-model-pr1/evidence/manual-review.md` holds the command transcript of US-001 to US-004 through the `agro` entry point, from fresh temp state.",
         "`CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for node identity that references #1710.",
-        "Typecheck passes."
+        "Typecheck passes.",
+        "Review repair R2-E: `agro config set --sandbox <old> name <new>` records the node identity (nodeId and the legacy home volume of the old project name) before it writes the new name. A unit test shows an old entry renamed by config set keeps `storage.homeVolume` = `<old>_workspace`."
       ],
       "priority": 4,
       "passes": true,
-      "notes": "AC1 executed: both compose files set volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}; agro compose config printed agrotest-mig_workspace; AGRO_HOME_MOUNT bind override kept (advisor compose config check). AC2 executed: withNewNodeIdentity sets agro-home-<nodeId> only when no entry existed; unit tests; real run wrote agro-home-c50e5750d5a9. AC3 executed: withNodeIdentity/ensureNodeIdentity fill <name>_workspace with no Docker probe; lifecycle.test.ts and upgrade test assert agro.json holds it at the first compose call; real agro ps agrotest-mig recorded agrotest-mig_workspace. AC4 executed: renderComposeVars emits AGRO_HOME_VOLUME; namedVolumeNames feeds the destroy prompt and config set storage.homePath (destroy.test.ts, config-home-path.test.ts); AGRO_CONFIG_FIELDS and docs/configuration.md. AC5 executed: real Docker; origin/development image-only compose created agrotest-mig_workspace (hostname was container ID dac4db164f5c), canary-41346b278cad written; agro ps recorded the legacy name; recreate with the new compose and the recorded values gave a new container ID, hostname agrotest-mig, five agro.* labels, canary identical; new entry created exactly agro-home-c50e5750d5a9; down -v removed all; agrotest-/agro-home- listings empty before and after (advisor rechecked). Limitation: the CLI host-only rule makes agro sandbox install and agro destroy exit 1 inside a sandbox, so recreate and cleanup ran through docker compose; no override was used. AC6 executed with the same limitation: evidence/manual-review.md runs every agro verb allowed in a sandbox from fresh temp AGRO_HOME (invalid names exit 1, agro ps records identity, agro hands list in an old brain exits 1 with the remedy). AC7 executed: CHANGELOG [Unreleased] ### Changed entry references #1710. AC8 executed: pnpm typecheck exit 0; pnpm test exit 0 (4121 passed). /simplify (1a0e9e68): identity fields left AGRO_CONFIG_FIELDS (criterion amended); agro config set refuses nodeId and storage.homeVolume (config-home-path.test.ts); pnpm test exit 0, 4125 passed. Review repair 88d6e5fd: F1 identity read for the final wizard name; F3 legacy volume uses composeProjectName (empty name -> agro_workspace, SANDBOX_NAME override -> old_workspace); F7 agro config set refuses RECORDED_FIELDS with a clear message. Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4141 passed) with and without SANDBOX_NAME.",
+      "notes": "AC1 executed: both compose files set volumes.workspace.name: ${AGRO_HOME_VOLUME:-${SANDBOX_NAME:-agro}_workspace}; agro compose config printed agrotest-mig_workspace; AGRO_HOME_MOUNT bind override kept (advisor compose config check). AC2 executed: withNewNodeIdentity sets agro-home-<nodeId> only when no entry existed; unit tests; real run wrote agro-home-c50e5750d5a9. AC3 executed: withNodeIdentity/ensureNodeIdentity fill <name>_workspace with no Docker probe; lifecycle.test.ts and upgrade test assert agro.json holds it at the first compose call; real agro ps agrotest-mig recorded agrotest-mig_workspace. AC4 executed: renderComposeVars emits AGRO_HOME_VOLUME; namedVolumeNames feeds the destroy prompt and config set storage.homePath (destroy.test.ts, config-home-path.test.ts); AGRO_CONFIG_FIELDS and docs/configuration.md. AC5 executed: real Docker; origin/development image-only compose created agrotest-mig_workspace (hostname was container ID dac4db164f5c), canary-41346b278cad written; agro ps recorded the legacy name; recreate with the new compose and the recorded values gave a new container ID, hostname agrotest-mig, five agro.* labels, canary identical; new entry created exactly agro-home-c50e5750d5a9; down -v removed all; agrotest-/agro-home- listings empty before and after (advisor rechecked). Limitation: the CLI host-only rule makes agro sandbox install and agro destroy exit 1 inside a sandbox, so recreate and cleanup ran through docker compose; no override was used. AC6 executed with the same limitation: evidence/manual-review.md runs every agro verb allowed in a sandbox from fresh temp AGRO_HOME (invalid names exit 1, agro ps records identity, agro hands list in an old brain exits 1 with the remedy). AC7 executed: CHANGELOG [Unreleased] ### Changed entry references #1710. AC8 executed: pnpm typecheck exit 0; pnpm test exit 0 (4121 passed). /simplify (1a0e9e68): identity fields left AGRO_CONFIG_FIELDS (criterion amended); agro config set refuses nodeId and storage.homeVolume (config-home-path.test.ts); pnpm test exit 0, 4125 passed. Review repair 88d6e5fd: F1 identity read for the final wizard name; F3 legacy volume uses composeProjectName (empty name -> agro_workspace, SANDBOX_NAME override -> old_workspace); F7 agro config set refuses RECORDED_FIELDS with a clear message. Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4141 passed) with and without SANDBOX_NAME. Reopened by re-review (R2): E config set name before any lifecycle verb loses the legacy volume record. Review repair 0c47a74d: R2-E config set --sandbox name calls ensureNodeIdentity with the old project name first (config-home-path.test.ts, old and 64-char cases). Advisor rerun: same gates exit 0.",
       "dependsOn": [
         "US-003"
       ],
@@ -149,7 +161,7 @@
         "docs/configuration.md"
       ],
       "commit": "ee266a33 88d6e5fd",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-005",
