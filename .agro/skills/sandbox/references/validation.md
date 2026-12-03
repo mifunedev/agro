@@ -112,31 +112,32 @@ Runs on different providers are independent. Start one run at a time on each pro
 
 ### Third scenario: the Hermes generated home
 
-`checks/hermes-home.sh` tests that `agro harness install hermes --host` generates `.hermes/config.yaml` in a workspace that tracks no `.hermes/` file. The check uses host mode on a plain VM. The rows run in this order:
+`checks/hermes-home.sh` tests that `agro harness install hermes` generates `.hermes/config.yaml` in a workspace that tracks no `.hermes/` file. `agro harness install` runs only in a node, so the check runs only on an AGRO node in VM image mode: a VM that booted the AGRO image. On a plain VM or in a container, row `H00` fails and the check stops. The rows run in this order:
 
 | Row | PASS when |
 |---|---|
+| `H00-agro-node` | `/etc/agro/sandbox` exists, and `/.dockerenv` and `/run/.containerenv` do not exist. When the row fails, the check prints `SUMMARY fails=1` and exits 1. |
 | `H01-install-agro` | The curl installer at `INSTALL_URL` exits 0 and `agro --version` runs. |
 | `H02-clone-ref` | `git clone --branch "$AGRO_REF"` of `https://github.com/mifunedev/agro` into `$HOME/.agro/workspaces/harness` succeeds. The row fails when `AGRO_REF` is unset. |
 | `H03-cli-source` | The CLI build from the clone succeeds. The detail holds the CLI path, the CLI version, the clone commit, and the Node version. |
 | `H04-untracked-home` | `git ls-files .hermes` in the workspace prints nothing. |
-| `H05-first-install` | `env -u HERMES_HOME agro harness install hermes --host` exits 0. |
+| `H05-first-install` | `env -u HERMES_HOME -u AGRO_PROJECT_ROOT -u AGRO_EXECUTION_TARGET agro harness install hermes` in the workspace exits 0. The CLI selects the local target on the node. |
 | `H06-seed-config` | `.hermes/config.yaml` holds each AGRO seed key with the correct YAML type, and `terminal.cwd` is the workspace path. |
-| `H07-operator-value-kept` | After `hermes config set model.default agro-rcheck-sentinel-model`, a second install exits 0 and keeps the sentinel value. |
+| `H07-operator-value-kept` | After `/home/sandbox/.local/bin/hermes config set model.default agro-rcheck-sentinel-model`, a second install exits 0 and keeps the sentinel value. |
 | `H08-clean-status` | `git status --short .hermes` prints nothing after both installs. |
 | `H09-skills-link` | `.hermes/skills/agro` is the link `../../.agro/skills`. |
 
 The CLI under test comes from the clone, not from the released `agro.js`. Row `H03` runs `npm ci --ignore-scripts` and `npm run build` in `.agro/cli` of the clone. Each `agro harness install hermes` call then runs `node .agro/cli/dist/agro.js`. The installer supplies Node 22 or later: with `--yes`, the installer installs fnm and Node 24 when the VM has no usable Node. Row `H06` parses the file with the `yaml` package at the version in the clone `package.json`. The parse reads integers as `bigint`, so the row tells `85` from `85.0`. The log holds the file content after each install.
 
-Set `AGRO_REF` to the branch under test. Start the run detached on the driver host:
+Set `AGRO_REF` to the branch under test. Set `IMAGE` to the AGRO image, so that the `exedev` adapter boots the VM in image mode. The `console` adapter has no image choice, so the check cannot run on a console node. Start the run detached on the driver host:
 
 ```bash
-tmux new-session -d -s rs-hermes "AGRO_REF=<branch> bash $SKILL/scripts/run.sh exedev checks/hermes-home.sh"
+tmux new-session -d -s rs-hermes "IMAGE=ghcr.io/mifunedev/agro:<version> AGRO_REF=<branch> bash $SKILL/scripts/run.sh exedev checks/hermes-home.sh"
 ```
 
 ### Fourth scenario: the Docker egress allowlist
 
-`checks/docker-egress.sh` tests `access.egress` `allowlist` on a new VM. The check installs AGRO with the curl installer at `INSTALL_URL`. Then the check clones `AGRO_REF` (default `development`), builds the CLI from the clone, and runs `agro config set access.egress allowlist` in the clone. `agro sandbox install docker --checkout <clone> --yes` reads that setting and builds the sandbox image from the clone.
+`checks/docker-egress.sh` tests `access.egress` `allowlist` on a new VM. The check installs AGRO with the curl installer at `INSTALL_URL`. Then the check clones `AGRO_REF` (default `development`), builds the CLI from the clone, and runs `agro config set access.egress allowlist` in the clone. `agro sandbox create --checkout <clone> --yes` reads that setting and builds the sandbox image from the clone.
 
 The rows `E01` to `E20` check the install, the health, and the bootstrap readiness file `/run/agro/bootstrap.ready`. The rows also check the routes, an allowed GitHub request, a denied request with a `TCP_DENIED` line in `agro egress log`, `npm view`, and the Claude Code install. Then the rows check `agro egress reload` with a new host, three bypass attempts as root, and `agro destroy`.
 
@@ -204,9 +205,9 @@ Do not claim a pass from incomplete output.
 |---|---|---|
 | `INSTALL_URL` | `https://github.com/mifunedev/agro/releases/latest/download/install.sh` | The curl installer under test. |
 | `AGRO_JS_URL` | release | The `agro.js` bundle that the installer installs. |
-| `SANDBOX_IMAGE` | CLI default | The image for `agro sandbox install docker --image=<ref>`. |
-| `AGRO_REF` | default branch | The ref that row `R02` clones into the host workspace. `checks/hermes-home.sh` needs `AGRO_REF` and builds the CLI from that ref. |
-| `IMAGE` | provider default | The OCI image that the VM boots. The `exedev` adapter reads `IMAGE`. |
+| `SANDBOX_IMAGE` | CLI default | The image for `agro sandbox create --image=<ref>`. |
+| `AGRO_REF` | default branch | The ref that row `R02` clones into the harness folder `~/.agro/workspaces/harness`. `checks/hermes-home.sh` needs `AGRO_REF` and builds the CLI from that ref. |
+| `IMAGE` | provider default | The OCI image that the VM boots. The `exedev` adapter reads `IMAGE`. `checks/hermes-home.sh` needs the AGRO image. |
 | `KEEP` | `0` | `1` keeps the VM after the run. The log then ends with `== keep <name>`. |
 | `MATRIX_OUT` | `$PWD/matrix-evidence` | The log directory. Per-run state goes to `$MATRIX_OUT/.state`. |
 | `MATRIX_TAG` | `agro-matrix` | The tag on each VM. `<p>_list` counts the VMs with this tag. |
@@ -222,7 +223,7 @@ Do not claim a pass from incomplete output.
 
 `run.sh` forwards `INSTALL_URL`, `AGRO_JS_URL`, `SANDBOX_IMAGE`, and `AGRO_REF` into the VM and writes the build under test into the log. `run.sh` names each VM `agro-mx-<date>-<time>`. `run.sh` writes each log to `$MATRIX_OUT/<provider>-<check>-<YYYYmmdd-HHMMSS>.log`. `restart-test.sh` writes each log to `$MATRIX_OUT/<provider>-restart-<mode>-<YYYYmmdd-HHMMSS>.log`.
 
-A branch run has three sources. `AGRO_JS_URL` sets the CLI bundle. `AGRO_REF` sets the host workspace scripts. `SANDBOX_IMAGE` sets the sandbox image. Image mode ignores `AGRO_REF`, because image mode uses the image seed.
+A branch run has three sources. `AGRO_JS_URL` sets the CLI bundle. `AGRO_REF` sets the scripts in the harness folder on the host. `SANDBOX_IMAGE` sets the sandbox image. In image mode, `checks/agro-rows.sh` ignores `AGRO_REF`, because image mode uses the image seed. `checks/hermes-home.sh` clones `AGRO_REF` in image mode too.
 
 The driver rows run only after `checks/agro-rows.sh`. After that check prints `SUMMARY`, the driver runs three rows from outside the VM: `R09-disconnect`, `R10-ssh-inbound`, and `R11-https-port`. A run of any other check prints no driver row.
 

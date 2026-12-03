@@ -62,7 +62,7 @@ Usage:
   bash install.sh
 
 Installs the prebuilt single-file 'agro' artifact to ~/.local/bin/agro. Nothing
-is cloned or built on this host. Then: agro sandbox install docker
+is cloned or built on this host. Then: agro sandbox create
 
 Prerequisites:
   curl
@@ -256,7 +256,7 @@ ok "agro $("$AGRO_BIN_DIR/agro" --version 2>/dev/null || echo '(run: agro --vers
 cat <<DONEEOF
 
 Next steps:
-  agro sandbox install docker   # create and start a sandbox (needs Docker + Compose)
+  agro sandbox create           # create and start a sandbox (needs Docker + Compose)
   agro shell <name>             # open a shell in it
   agro tool install herdr       # then run: herdr
   agro update                   # upgrade this installed CLI later

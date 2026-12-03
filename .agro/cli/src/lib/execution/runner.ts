@@ -141,7 +141,7 @@ export function assertSpawned(r: RunResult, what: string): void {
 function recoveryRoute(): string {
   const bin = activeBin();
   if (invokedFromImage()) {
-    return `the sandbox image ships this CLI; pull a newer image on the host (${bin} stop, then ${bin} sandbox install docker --name <name>)`;
+    return `the sandbox image ships this CLI; pull a newer image on the host (${bin} stop, then ${bin} sandbox create --name <name>)`;
   }
   return `run \`${AGRO_PRODUCT.bin} vendor\` to re-vendor the control-plane payload`;
 }

@@ -64,19 +64,6 @@ function hostConfigFile(dir: string): string {
   return join(dir, "config.json");
 }
 
-function defaultRoot(home: { dir: string }): string {
-  return join(home.dir, "workspaces", "harness");
-}
-
-function workspace(home: { dir: string }, name: string): string {
-  return join(home.dir, "workspaces", name);
-}
-
-function seedWorkspace(path: string): string {
-  mkdirSync(join(path, ".git"), { recursive: true });
-  return path;
-}
-
 interface RecordedCall {
   cmd: string;
   args: string[];
@@ -143,7 +130,6 @@ describe("parseHarnessArgs", () => {
     expect(Object.keys(p.ok ? p.args : {}).sort()).toEqual([
       "force",
       "help",
-      "host",
       "json",
       "name",
       "subcommand",
@@ -441,931 +427,25 @@ describe("agro harness — inside the sandbox", () => {
 });
 
 
-describe("runHarnessInstall on the host when the sandbox is not running", () => {
-  it.each(["default", "recorded", "path", "workspace"].flatMap(selection => [false, true].map(installed => ({ selection, installed }))))("configures Hermes in the $selection selected host workspace (installed=$installed)", async ({ selection, installed }) => {
-    const repo = makeRepo();
-    const state = emptyStateHome();
-    const user = fakeHome();
-    const selected = seedWorkspace(selection === "default" ? defaultRoot(state) : workspace(state, "selected"));
-    if (selection === "recorded") {
-      writeFileSync(hostConfigFile(state.dir), JSON.stringify({ version: 1, harnessRoot: selected }));
-    }
-    let probes = 0;
-    const { run, calls } = makeRunner((cmd, args) => {
-      if (isInspect(cmd, args)) return exited;
-      if (cmd === "hermes") return { status: probes++ === 0 && !installed ? 1 : 0, stdout: "", stderr: "" };
-      return undefined;
-    });
-    const { io, out } = makeIo();
-    const { HERMES_HOME: _home, ...env } = state.env;
-    expect(await runHarnessInstall("hermes", {
-      bin: "agro", cwd: repo, run, host: true, interactive: false,
-      env, homedir: user.homedir,
-      ...(selection === "path" ? { path: selected } : {}),
-      ...(selection === "workspace" ? { workspace: "selected" } : {}),
-    }, io)).toBe(0);
-    const configure = calls.find(c => c.args.includes("configure"))!;
-    expect(configure.args.slice(-5)).toEqual(["configure", selected, join(selected, ".hermes"), selected, "hermes"]);
-    expect(calls.some(c => c.args.some(a => a.includes("install.sh")))).toBe(!installed);
-    expect(text(out)).toContain(`HERMES_HOME='${selected}/.hermes' hermes`);
-  });
-  interface HostRunner {
-    calls: RecordedCall[];
-    run: LifecycleRunner;
-  }
-
-  function hostRunner(
-    reply: (cmd: string, args: string[]) => RunResult | undefined = () => undefined,
-  ): HostRunner {
-    const calls: RecordedCall[] = [];
-    const run: LifecycleRunner = (cmd, args, opts) => {
-      calls.push({
-        cmd,
-        args: [...args],
-        ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
-      });
-      if (isInspect(cmd, args)) return exited;
-      if (cmd === "git" && args[0] === "clone") {
-        mkdirSync(join(args[2], ".git"), { recursive: true });
-        writeFileSync(join(args[2], "README.md"), "agro\n");
-        return { status: 0, stdout: "", stderr: "" };
-      }
-      return reply(cmd, args) ?? { status: 0, stdout: "", stderr: "" };
-    };
-    return { calls, run };
-  }
-
-  const missingBinary = (binary: string) => (cmd: string): RunResult | undefined =>
-    cmd === binary ? { status: 1, stdout: "", stderr: "not found" } : undefined;
-
-  const gitCalls = (calls: RecordedCall[]): RecordedCall[] =>
-    calls.filter((c) => c.cmd === "git");
-  const npmCalls = (calls: RecordedCall[]): RecordedCall[] =>
-    calls.filter((c) => c.cmd === "npm");
-
-  const readConfig = (dir: string): Record<string, never> =>
-    JSON.parse(readFileSync(hostConfigFile(dir), "utf8"));
-
-  it("keeps the original refusal for a non-interactive run without --host", async () => {
+describe("runHarnessInstall when the sandbox is not running", () => {
+  it.each([true, false])("refuses on the host and names agro shell (interactive=%s)", async (interactive) => {
     const root = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
-    const { calls, run } = hostRunner();
-    const { err, io } = makeIo();
+    const { calls, run } = makeRunner((c, a) => (isInspect(c, a) ? exited : undefined));
+    const { out, err, io } = makeIo();
 
     expect(
       await runHarnessInstall(
         "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
+        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive },
+        { ...io, ask: async () => "y" },
       ),
     ).toBe(1);
-    expect(text(err)).toContain("agro harness: the sandbox is not running (stopped).");
-    expect(text(err)).toContain("Start it with `agro sandbox`, then re-run this command.");
-    expect(text(err)).toContain("Or install on the host with `agro harness install claude --host`.");
-    expect(gitCalls(calls)).toEqual([]);
-    expect(npmCalls(calls)).toEqual([]);
-    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
-  });
-
-  it("uses the existing workspace but installs into the user's ~/.local", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: { ...home.env, PATH: "/usr/bin" },
-          homedir: user.homedir,
-          interactive: false,
-          host: true,
-        },
-        io,
-      ),
-    ).toBe(0);
-
-    expect(gitCalls(calls)).toEqual([]);
-
-    const install = npmCalls(calls)[0];
-    expect(install.args).toEqual([
-      "--prefix",
-      user.prefix,
-      "install",
-      "-g",
-      "@anthropic-ai/claude-code",
-    ]);
-    expect(install.args.some((a) => a.includes(SANDBOX_HARNESS_PREFIX))).toBe(false);
-    expect(install.args.some((a) => a.includes(home.dir))).toBe(false);
-
-    const rendered = text(out);
-    expect(rendered).not.toContain("cloning https://github.com/mifunedev/agro.git into");
-    expect(rendered).toContain(`host workspace ${defaultRoot(home)}`);
-    expect(rendered).toContain(`claude: installed at ${user.prefix}`);
-    expect(rendered).toContain(
-      `Run Claude Code in the AGRO workspace: cd ${defaultRoot(home)} && claude --permission-mode bypassPermissions`,
-    );
-    expect(rendered.trimEnd().endsWith("&& claude --permission-mode bypassPermissions")).toBe(true);
-  });
-
-  it("resolves the workspace registry entry, never the state home root", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    expect(gitCalls(calls)).toEqual([]);
-    expect(readConfig(home.dir).harnessRoot).toBe(defaultRoot(home));
-    expect(readConfig(home.dir).harnessRoot).not.toBe(home.dir);
-    expect(text(out)).toContain(`host workspace ${defaultRoot(home)}`);
-  });
-
-  it("selects a named workspace when --workspace names one", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(workspace(home, "acme"));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-    const { out, io } = makeIo();
-    const asked: string[] = [];
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: true,
-          workspace: "acme",
-        },
-        { ...io, ask: async (q) => { asked.push(q); return "y"; } },
-      ),
-    ).toBe(0);
-    expect(asked).toEqual([]);
-    expect(gitCalls(calls)).toEqual([]);
-    expect(readConfig(home.dir).harnessRoot).toBe(workspace(home, "acme"));
-    expect(text(out)).toContain(`host workspace ${workspace(home, "acme")}`);
-  });
-
-  it("refuses an invalid workspace name and creates nothing", async () => {
-    for (const bad of ["../../.ssh", "Acme"]) {
-      const root = makeRepo();
-      const home = emptyStateHome();
-      const user = fakeHome();
-      const { calls, run } = hostRunner(missingBinary("claude"));
-      const { err, io } = makeIo();
-
-      expect(
-        await runHarnessInstall(
-          "claude",
-          {
-            bin: "agro",
-            cwd: root,
-            run,
-            env: home.env,
-            homedir: user.homedir,
-            interactive: false,
-            workspace: bad,
-          },
-          io,
-        ),
-      ).toBe(1);
-      expect(text(err)).toContain(`invalid workspace name "${bad}"`);
-      expect(text(err)).toContain("use lowercase letters, digits and dashes");
-      expect(gitCalls(calls)).toEqual([]);
-      expect(npmCalls(calls)).toEqual([]);
-      expect(existsSync(hostConfigFile(home.dir))).toBe(false);
-      expect(existsSync(join(home.dir, "workspaces"))).toBe(false);
-    }
-  });
-
-  it("refuses when no workspace exists, naming the create door and every workspace", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(workspace(home, "alpha"));
-    seedWorkspace(workspace(home, "beta"));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-    const { err, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(1);
-    expect(text(err)).toContain(`agro harness: no AGRO workspace at ${defaultRoot(home)}`);
-    expect(text(err)).toContain("Workspaces that exist: alpha, beta");
-    expect(text(err)).toContain("`agro workspace create <name>`");
-    expect(gitCalls(calls)).toEqual([]);
-    expect(npmCalls(calls)).toEqual([]);
-    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
-  });
-
-
-  it("prints the plain binary for a harness with no bypass flag", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { run } = hostRunner(missingBinary("codex"));
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "codex",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).toContain(`Run Codex in the AGRO workspace: cd ${defaultRoot(home)} && codex`);
-    expect(text(out)).not.toContain("--permission-mode");
-  });
-
-  it("reconciles the resolved workspace with link-providers.sh --init", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        makeIo().io,
-      ),
-    ).toBe(0);
-    const link = calls.find((c) => c.cmd === "bash" && c.args.join(" ").includes("link-providers.sh"));
-    expect(link, "link-providers.sh never ran").toBeDefined();
-    expect(link!.args).toContain("--init");
-    expect(link!.args).toContain(defaultRoot(home));
-    expect(calls.indexOf(link!)).toBeLessThan(calls.findIndex((c) => c.cmd === "npm"));
-  });
-
-  it("reconciles the workspace on the reused branch too", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    mkdirSync(join(defaultRoot(home), ".git"), { recursive: true });
-    const { calls, run } = hostRunner(missingBinary("claude"));
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        makeIo().io,
-      ),
-    ).toBe(0);
-    expect(gitCalls(calls)).toEqual([]);
-    expect(
-      calls.some((c) => c.cmd === "bash" && c.args.join(" ").includes("link-providers.sh")),
-    ).toBe(true);
-  });
-
-  it("installs nothing when the workspace cannot be reconciled", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner((cmd, args) => {
-      if (cmd === "bash" && args.join(" ").includes("link-providers.sh")) {
-        return { status: 3, stdout: "", stderr: "" };
-      }
-      return missingBinary("claude")(cmd);
-    });
-    const { err, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(1);
-    expect(text(err)).toContain(`could not link provider skills in ${defaultRoot(home)} (exit 3)`);
-    expect(text(err)).toContain(
-      `bash ${defaultRoot(home)}/.agro/scripts/link-providers.sh --init`,
-    );
-    expect(npmCalls(calls)).toEqual([]);
-    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
-  });
-
-
-  it("refuses a harness root that is a state home root", async () => {
-    for (const state of [".agro", ".agro"]) {
-      const root = makeRepo();
-      const home = emptyStateHome();
-      const user = fakeHome();
-      const inside = join(user.dir, state);
-      const { calls, run } = hostRunner(missingBinary("claude"));
-      const { err, io } = makeIo();
-
-      expect(
-        await runHarnessInstall(
-          "claude",
-          {
-            bin: "agro",
-            cwd: root,
-            run,
-            env: home.env,
-            homedir: user.homedir,
-            interactive: false,
-            path: inside,
-          },
-          io,
-        ),
-      ).toBe(1);
-      expect(text(err)).toContain(`the harness root ${inside} is the state home ${inside} itself`);
-      expect(text(err)).toContain(`mv ${inside} ${join(user.dir, "agro")}`);
-      expect(gitCalls(calls)).toEqual([]);
-      expect(npmCalls(calls)).toEqual([]);
-    }
-  });
-
-  it("points at the reused workspace, naming the resolved harness root", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const elsewhere = mkdtempSync(join(tmpdir(), "oh-harness-elsewhere-"));
-    cleanups.push(elsewhere);
-    mkdirSync(join(elsewhere, ".git"), { recursive: true });
-    const { run } = hostRunner(missingBinary("claude"));
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          path: elsewhere,
-        },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).toContain(`host workspace ${elsewhere}`);
-    expect(text(out)).toContain(
-      `Run Claude Code in the AGRO workspace: cd ${elsewhere} && claude --permission-mode bypassPermissions`,
-    );
-    expect(text(out)).not.toContain(`cd ${home.dir}`);
-  });
-
-  it("writes nothing into the resolved workspace", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        makeIo().io,
-      ),
-    ).toBe(0);
-
-    for (const call of npmCalls(calls)) {
-      expect(call.args.some((a) => a.includes(defaultRoot(home))), call.cmd).toBe(false);
-    }
-    expect(existsSync(join(defaultRoot(home), ".local"))).toBe(false);
-    expect(existsSync(join(home.dir, ".local"))).toBe(false);
-  });
-
-  it("records harnessRoot and an install receipt only after a successful install", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { run } = hostRunner(missingBinary("claude"));
-    const { io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    const config = readConfig(home.dir) as Record<string, unknown>;
-    expect(config.harnessRoot).toBe(defaultRoot(home));
-    expect(config.version).toBe(1);
-
-    const receipt = (config.hostHarnesses as Record<string, Record<string, unknown>>)["claude"];
-    expect(receipt.prefix).toBe(user.prefix);
-    expect(receipt.binary).toBe("claude");
-    expect(receipt.binPath).toBe(join(user.prefix, "bin"));
-    expect(receipt.workspaceRoot).toBe(defaultRoot(home));
-    expect(typeof receipt.installedAt).toBe("string");
-  });
-
-  it("records a host install of claude under claude and retires a claude-code receipt", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    writeFileSync(
-      hostConfigFile(home.dir),
-      JSON.stringify({
-        version: 1,
-        hostHarnesses: {
-          "claude-code": {
-            prefix: user.prefix,
-            binary: "claude",
-            binPath: join(user.prefix, "bin"),
-            installedAt: "2026-01-01T00:00:00.000Z",
-          },
-        },
-      }),
-    );
-    const { run } = hostRunner(missingBinary("claude"));
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        makeIo().io,
-      ),
-    ).toBe(0);
-    const harnesses = (readConfig(home.dir) as Record<string, unknown>).hostHarnesses as Record<string, { installedAt: string }>;
-    expect(Object.keys(harnesses)).toEqual(["claude"]);
-    expect(harnesses.claude.installedAt).not.toBe("2026-01-01T00:00:00.000Z");
-  });
-
-  it("writes no harnessRoot and no receipt when the installer fails", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { run } = hostRunner((cmd) => {
-      if (cmd === "claude") return { status: 1, stdout: "", stderr: "not found" };
-      if (cmd === "npm") return { status: 7, stdout: "", stderr: "network unreachable" };
-      return undefined;
-    });
-    const { err, out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(7);
-    expect(text(err)).toContain("agro harness: installing claude failed (exit 7).");
-    expect(text(out)).not.toContain("from the AGRO workspace");
-    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
-  });
-
-  it("prints the PATH hint only when the prefix bin is absent from PATH", async () => {
-    const root = makeRepo();
-    const user = fakeHome();
-    const binPath = join(user.prefix, "bin");
-
-    const absent = emptyStateHome();
-    seedWorkspace(defaultRoot(absent));
-    const first = hostRunner(missingBinary("claude"));
-    const offPath = makeIo();
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run: first.run,
-          env: { ...absent.env, PATH: "/usr/bin:/bin" },
-          homedir: user.homedir,
-          interactive: false,
-          host: true,
-        },
-        offPath.io,
-      ),
-    ).toBe(0);
-    expect(text(offPath.out)).toContain(`export PATH="${binPath}:$PATH"`);
-
-    const present = emptyStateHome();
-    seedWorkspace(defaultRoot(present));
-    const second = hostRunner(missingBinary("claude"));
-    const onPath = makeIo();
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run: second.run,
-          env: { ...present.env, PATH: `${binPath}:/usr/bin` },
-          homedir: user.homedir,
-          interactive: false,
-          host: true,
-        },
-        onPath.io,
-      ),
-    ).toBe(0);
-    expect(text(onPath.out)).not.toContain("export PATH=");
-  });
-
-  it("prefers --path over a configured harnessRoot for the harness root", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const configured = mkdtempSync(join(tmpdir(), "oh-harness-configured-"));
-    const explicit = mkdtempSync(join(tmpdir(), "oh-harness-explicit-"));
-    cleanups.push(configured, explicit);
-    seedWorkspace(configured);
-    seedWorkspace(explicit);
-    writeFileSync(
-      hostConfigFile(home.dir),
-      `${JSON.stringify({ version: 1, harnessRoot: configured }, null, 2)}\n`,
-    );
-
-    const configuredRun = hostRunner(missingBinary("claude"));
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run: configuredRun.run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          host: true,
-        },
-        makeIo().io,
-      ),
-    ).toBe(0);
-    expect(readConfig(home.dir).harnessRoot).toBe(configured);
-    expect(npmCalls(configuredRun.calls)[0].args).toContain(user.prefix);
-
-    const explicitRun = hostRunner(missingBinary("claude"));
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run: explicitRun.run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          host: true,
-          path: explicit,
-        },
-        makeIo().io,
-      ),
-    ).toBe(0);
-    expect(readConfig(home.dir).harnessRoot).toBe(explicit);
-    expect(npmCalls(explicitRun.calls)[0].args).toContain(user.prefix);
-  });
-
-  it("installs nothing when the interactive operator answers no", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { calls, run } = hostRunner(missingBinary("claude"));
-    const { err, io } = makeIo();
-    const asked: string[] = [];
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true },
-        {
-          ...io,
-          ask: async (q) => {
-            asked.push(q);
-            return "n";
-          },
-        },
-      ),
-    ).toBe(1);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain("Install Claude Code on the host?");
-    expect(text(err)).toContain("agro harness: the sandbox is not running (stopped).");
-    expect(gitCalls(calls)).toEqual([]);
-    expect(npmCalls(calls)).toEqual([]);
-    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
-  });
-
-  it("uses the default workspace after one host confirmation, asking nothing else", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner(missingBinary("claude"));
-    const { io } = makeIo();
-    const asked: string[] = [];
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true },
-        {
-          ...io,
-          ask: async (q) => {
-            asked.push(q);
-            return "y";
-          },
-        },
-      ),
-    ).toBe(0);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain("Install Claude Code on the host?");
-    expect(asked.some((q) => q.includes("Workspace name"))).toBe(false);
-    expect(readConfig(home.dir).harnessRoot).toBe(defaultRoot(home));
-    expect(npmCalls(calls)[0].args).toContain(user.prefix);
-  });
-
-  it("never asks for a workspace name again once a harness root is recorded", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const recorded = mkdtempSync(join(tmpdir(), "oh-harness-recorded-"));
-    cleanups.push(recorded);
-    seedWorkspace(recorded);
-    writeFileSync(
-      hostConfigFile(home.dir),
-      `${JSON.stringify({ version: 1, harnessRoot: recorded }, null, 2)}\n`,
-    );
-    const { calls, run } = hostRunner(missingBinary("codex"));
-    const { out, io } = makeIo();
-    const asked: string[] = [];
-
-    expect(
-      await runHarnessInstall(
-        "codex",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true },
-        {
-          ...io,
-          ask: async (q) => {
-            asked.push(q);
-            return "y";
-          },
-        },
-      ),
-    ).toBe(0);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain("Install Codex on the host?");
-    expect(text(out)).toContain(`using the recorded harness root ${recorded}`);
-    expect(readConfig(home.dir).harnessRoot).toBe(recorded);
-    expect(npmCalls(calls)[0].args).toContain(user.prefix);
-  });
-
-  it("moves the harness root when a later install passes --path", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const recorded = mkdtempSync(join(tmpdir(), "oh-harness-recorded-"));
-    const moved = mkdtempSync(join(tmpdir(), "oh-harness-moved-"));
-    cleanups.push(recorded, moved);
-    seedWorkspace(recorded);
-    seedWorkspace(moved);
-    writeFileSync(
-      hostConfigFile(home.dir),
-      `${JSON.stringify({ version: 1, harnessRoot: recorded }, null, 2)}\n`,
-    );
-    const { calls, run } = hostRunner(missingBinary("codex"));
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "codex",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          path: moved,
-        },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).not.toContain("using the recorded harness root");
-    expect(readConfig(home.dir).harnessRoot).toBe(moved);
-    expect(npmCalls(calls)[0].args).toContain(user.prefix);
-  });
-
-  it("creates no workspace on the first host install and refuses instead", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { calls, run } = hostRunner(missingBinary("codex"));
-    const { err, io } = makeIo();
-    const asked: string[] = [];
-
-    expect(
-      await runHarnessInstall(
-        "codex",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true },
-        {
-          ...io,
-          ask: async (q) => {
-            asked.push(q);
-            return "y";
-          },
-        },
-      ),
-    ).toBe(1);
-    expect(asked).toHaveLength(1);
-    expect(asked[0]).toContain("Install Codex on the host?");
-    expect(text(err)).toContain("No host workspace exists yet.");
-    expect(text(err)).toContain("`agro workspace create <name>`");
-    expect(gitCalls(calls)).toEqual([]);
-    expect(npmCalls(calls)).toEqual([]);
-    expect(existsSync(join(home.dir, "workspaces"))).toBe(false);
-  });
-
-  it("reports an existing host installation without spawning an installer", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    mkdirSync(join(defaultRoot(home), ".git"), { recursive: true });
-    const { calls, run } = hostRunner();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).toContain("claude: already installed (claude)");
-    expect(text(out)).toContain(`host workspace ${defaultRoot(home)}`);
-    expect(text(out)).not.toContain("from the AGRO workspace");
-    expect(gitCalls(calls)).toEqual([]);
-    expect(npmCalls(calls)).toEqual([]);
-  });
-
-  it("records harnessRoot but no receipt when the harness is already installed", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(workspace(home, "beta"));
-    const { calls, run } = hostRunner();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          workspace: "beta",
-        },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).toContain("claude: already installed (claude)");
-    const config = readConfig(home.dir) as Record<string, unknown>;
-    expect(config.harnessRoot).toBe(workspace(home, "beta"));
-    expect(config.hostHarnesses).toBeUndefined();
-    expect(npmCalls(calls)).toEqual([]);
-  });
-
-  it("runs the install again when a prefix binary has no install record (#1244)", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    let installs = 0;
-    const { calls, run } = hostRunner((cmd) => {
-      if (cmd === "claude") return { status: installs > 0 ? 0 : 1, stdout: "", stderr: "" };
-      if (cmd !== "npm") return undefined;
-      installs += 1;
-      mkdirSync(join(user.prefix, "bin"), { recursive: true });
-      writeFileSync(join(user.prefix, "bin", "claude"), "");
-      return { status: installs === 1 ? 1 : 0, stdout: "", stderr: "" };
-    });
-    const opts = { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true };
-
-    expect(await runHarnessInstall("claude", opts, makeIo().io)).toBe(1);
-    const second = makeIo();
-    expect(await runHarnessInstall("claude", opts, second.io)).toBe(0);
-    expect(npmCalls(calls)).toHaveLength(2);
-    expect(text(second.out)).not.toContain("already installed");
-    const config = readConfig(home.dir) as { hostHarnesses?: Record<string, unknown> };
-    expect(config.hostHarnesses?.["claude"]).toBeDefined();
-  });
-
-  it("runs the install again on the host for a recorded harness", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const harness = seedWorkspace(defaultRoot(home));
-    writeFileSync(
-      hostConfigFile(home.dir),
-      JSON.stringify({
-        version: 1,
-        harnessRoot: harness,
-        hostHarnesses: {
-          "claude": {
-            prefix: user.prefix,
-            binary: "claude",
-            binPath: join(user.prefix, "bin"),
-            installedAt: "2026-01-01T00:00:00.000Z",
-            workspaceRoot: harness,
-          },
-        },
-      }),
-    );
-    const { calls, run } = hostRunner();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).toContain("updating Claude Code on the host…");
-    expect(text(out)).not.toContain("already installed");
-    expect(npmCalls(calls)).toHaveLength(1);
-    expect(npmCalls(calls)[0].args).toContain("@anthropic-ai/claude-code");
-    const config = readConfig(home.dir) as { hostHarnesses?: Record<string, { installedAt: string }> };
-    expect(config.hostHarnesses?.["claude"]?.installedAt).not.toBe("2026-01-01T00:00:00.000Z");
-  });
-
-  it("rewrites nothing when the already-installed selection is unchanged", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const beta = seedWorkspace(workspace(home, "beta"));
-    writeFileSync(
-      hostConfigFile(home.dir),
-      `${JSON.stringify({ version: 1, harnessRoot: beta }, null, 2)}\n`,
-    );
-    const before = readFileSync(hostConfigFile(home.dir), "utf8");
-    const { run } = hostRunner();
-    const { io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          workspace: "beta",
-        },
-        io,
-      ),
-    ).toBe(0);
-    expect(readFileSync(hostConfigFile(home.dir), "utf8")).toBe(before);
-  });
-
-  it("installs an on-demand harness nowhere", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { calls, run } = hostRunner();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "t3code",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(out)).toContain("t3code: no installation is needed");
-    expect(text(out)).not.toContain("from the AGRO workspace");
-    expect(gitCalls(calls)).toEqual([]);
+    expect(text(err)).toContain("agro harness: The sandbox is not running (stopped).");
+    expect(text(err)).toContain("Run `agro shell <name>`, then run `agro harness install claude` in the node.");
+    expect(text(out)).toBe("");
+    expect(calls.filter((c) => !isInspect(c.cmd, c.args))).toEqual([]);
     expect(existsSync(hostConfigFile(home.dir))).toBe(false);
   });
 
@@ -1390,7 +470,6 @@ describe("runHarnessInstall on the host when the sandbox is not running", () => 
           env: home.env,
           homedir: user.homedir,
           interactive: true,
-          host: true,
         },
         io,
       ),
@@ -1409,61 +488,25 @@ describe("runHarnessInstall on the host when the sandbox is not running", () => 
   });
 });
 
-describe("parseHarnessArgs host flags", () => {
-  it("parses --host and both --path spellings, and --path implies --host", () => {
-    const host = parseHarnessArgs(["install", "pi", "--host"]);
-    expect(host.ok && host.args.host).toBe(true);
-    const spaced = parseHarnessArgs(["install", "pi", "--path", "/srv/agro"]);
-    expect(spaced.ok && spaced.args.path).toBe("/srv/agro");
-    expect(spaced.ok && spaced.args.host).toBe(true);
-    const equals = parseHarnessArgs(["install", "pi", "--path=/srv/agro"]);
-    expect(equals.ok && equals.args.path).toBe("/srv/agro");
-    expect(equals.ok && equals.args.host).toBe(true);
+describe("parseHarnessArgs retired host flags", () => {
+  it("rejects --host, --workspace, --path, --force, and --yes as unknown flags", () => {
+    for (const verb of ["install", "uninstall"]) {
+      for (const flags of [["--host"], ["--workspace", "acme"], ["--workspace=acme"], ["--path", "/srv/agro"], ["--path=/srv/agro"], ["--force"], ["--yes"]]) {
+        const p = parseHarnessArgs([verb, "pi", ...flags]);
+        expect(p.ok, `${verb} ${flags.join(" ")}`).toBe(false);
+        expect(!p.ok && p.error).toBe(`agro harness: unknown flag "${flags[0]}"`);
+      }
+    }
   });
 
-  it("parses --workspace in both spellings and implies --host", () => {
-    const spaced = parseHarnessArgs(["install", "pi", "--workspace", "acme"]);
-    expect(spaced.ok && spaced.args.workspace).toBe("acme");
-    expect(spaced.ok && spaced.args.host).toBe(true);
-    const equals = parseHarnessArgs(["install", "pi", "--workspace=acme"]);
-    expect(equals.ok && equals.args.workspace).toBe("acme");
-    expect(equals.ok && equals.args.host).toBe(true);
-  });
-
-  it("rejects a bare --workspace and --workspace together with --path", () => {
-    const bare = parseHarnessArgs(["install", "pi", "--workspace"]);
-    expect(bare.ok).toBe(false);
-    expect(!bare.ok && bare.error).toMatch(/--workspace requires a name/);
-    const both = parseHarnessArgs(["install", "pi", "--workspace", "acme", "--path", "/srv/agro"]);
-    expect(both.ok).toBe(false);
-    expect(!both.ok && both.error).toMatch(
-      /--workspace names a registry entry and --path names a directory — pass one, not both/,
-    );
-  });
-
-  it("rejects a bare --path and the host flags on list and status", () => {
-    expect(parseHarnessArgs(["install", "pi", "--path"]).ok).toBe(false);
-    const list = parseHarnessArgs(["list", "--host"]);
-    expect(list.ok).toBe(false);
-    expect(!list.ok && list.error).toMatch(/apply to install only/);
-    expect(parseHarnessArgs(["status", "pi", "--path", "/srv/agro"]).ok).toBe(false);
-  });
-
-  it("documents the host path and the precedence in the help text", () => {
+  it("names agro shell and no host install in the help text", () => {
     const help = captureStdout(printHarnessHelp);
-    expect(help).toContain("--host");
-    expect(help).toContain("--path <dir>");
-    expect(help).toContain("--workspace <name>");
-    expect(help).toContain("~/.agro/workspaces/harness");
-    expect(help).toContain("~/.agro/config.json");
-    expect(help).toContain("harnessRoot");
-    expect(help).not.toMatch(/It requires a running\nsandbox/);
+    expect(help).toContain("`agro shell <name>`");
+    expect(help).not.toMatch(/--host|--workspace|--path|--force|harnessRoot|workspace create/);
   });
 });
 
 describe("runHarnessUninstall", () => {
-  const RECEIPT_KEY = "hostHarnesses";
-
   function hostRunner(
     reply: (cmd: string, args: string[]) => RunResult | undefined = () => undefined,
   ): { calls: RecordedCall[]; run: LifecycleRunner } {
@@ -1479,34 +522,6 @@ describe("runHarnessUninstall", () => {
     };
     return { calls, run };
   }
-
-  function writeReceipt(dir: string, id: string, prefix: string, binary: string): void {
-    writeFileSync(
-      hostConfigFile(dir),
-      `${JSON.stringify(
-        {
-          version: 1,
-          harnessRoot: dir,
-          [RECEIPT_KEY]: {
-            [id]: {
-              prefix,
-              binary,
-              binPath: join(prefix, "bin"),
-              installedAt: "2026-09-15T00:00:00.000Z",
-              workspaceRoot: dir,
-            },
-          },
-        },
-        null,
-        2,
-      )}\n`,
-    );
-  }
-
-  const receiptsIn = (dir: string): Record<string, unknown> => {
-    const config = JSON.parse(readFileSync(hostConfigFile(dir), "utf8")) as Record<string, unknown>;
-    return (config[RECEIPT_KEY] ?? {}) as Record<string, unknown>;
-  };
 
   const removals = (calls: RecordedCall[]): RecordedCall[] =>
     calls.filter((c) => c.args.includes("uninstall") || c.cmd === "rm");
@@ -1541,156 +556,11 @@ describe("runHarnessUninstall", () => {
     expect(existsSync(hostConfigFile(home.dir))).toBe(false);
   });
 
-  it("removes from the receipt's prefix on the host and clears the receipt", async () => {
+  it("removes nothing for an on-demand harness in the sandbox", async () => {
     const root = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
-    writeReceipt(home.dir, "claude", user.prefix, "claude");
-    const { calls, run } = hostRunner();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
-    ).toBe(0);
-
-    const removal = removals(calls)[0];
-    expect(removal.cmd).toBe("npm");
-    expect(removal.args).toEqual([
-      "--prefix",
-      user.prefix,
-      "uninstall",
-      "-g",
-      "@anthropic-ai/claude-code",
-    ]);
-    expect(text(out)).toContain(`claude: removed from ${user.prefix}`);
-    expect(text(out)).toContain("claude: cleared the host install record");
-    expect(receiptsIn(home.dir)).toEqual({});
-  });
-
-  it("removes claude on the host from a receipt recorded under claude-code", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    writeReceipt(home.dir, "claude-code", user.prefix, "claude");
-    const { calls, run } = hostRunner();
-    const { out, err, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
-    ).toBe(0);
-    expect(text(err)).not.toContain("no record of installing");
-    expect(removals(calls)[0].args).toContain(user.prefix);
-    expect(text(out)).toContain("claude: cleared the host install record");
-    expect(receiptsIn(home.dir)).toEqual({});
-  });
-
-  it("uses the recorded prefix even when it differs from the current ~/.local", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const oldHome = mkdtempSync(join(tmpdir(), "oh-harness-oldhome-"));
-    cleanups.push(oldHome);
-    const recordedPrefix = join(oldHome, ".local");
-    writeReceipt(home.dir, "claude", recordedPrefix, "claude");
-    const { calls, run } = hostRunner();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        makeIo().io,
-      ),
-    ).toBe(0);
-
-    const removal = removals(calls)[0];
-    expect(removal.args).toContain(recordedPrefix);
-    expect(removal.args.some((a) => a.includes(user.dir))).toBe(false);
-  });
-
-  it("keeps the receipt when the removal exits non-zero", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    writeReceipt(home.dir, "claude", user.prefix, "claude");
-    const { run } = hostRunner((cmd) =>
-      cmd === "npm" ? { status: 9, stdout: "", stderr: "EACCES" } : undefined,
-    );
-    const { err, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
-    ).toBe(9);
-    expect(text(err)).toContain("agro harness: removing claude failed (exit 9).");
-    expect(Object.keys(receiptsIn(home.dir))).toEqual(["claude"]);
-  });
-
-  it("refuses on the host with no recorded install and names --force", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { calls, run } = hostRunner();
-    const { err, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
-    ).toBe(1);
-    expect(text(err)).toContain("agro harness: no record of installing claude on this host.");
-    expect(text(err)).toContain("Removing it could delete a harness you installed yourself.");
-    expect(text(err)).toContain(`Re-run with \`--force\` to remove it from ${user.prefix}.`);
-    expect(removals(calls)).toEqual([]);
-    expect(calls.every((c) => c.cmd === "docker")).toBe(true);
-  });
-
-  it("removes from ~/.local with --force and no recorded install", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { calls, run } = hostRunner();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        {
-          bin: "agro",
-          cwd: root,
-          run,
-          env: home.env,
-          homedir: user.homedir,
-          interactive: false,
-          force: true,
-        },
-        io,
-      ),
-    ).toBe(0);
-    expect(removals(calls)[0].args).toContain(user.prefix);
-    expect(text(out)).toContain(`claude: removed from ${user.prefix}`);
-  });
-
-  it.each([
-    ["the sandbox", running],
-    ["the host", exited],
-  ])("removes nothing for an on-demand harness against %s", async (_where, inspect) => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { calls, run } = makeRunner((c, a) => (isInspect(c, a) ? inspect : undefined));
+    const { calls, run } = makeRunner((c, a) => (isInspect(c, a) ? running : undefined));
     const { out, io } = makeIo();
 
     expect(
@@ -1704,14 +574,27 @@ describe("runHarnessUninstall", () => {
     expect(removals(calls)).toEqual([]);
   });
 
-  it("reports an absent binary, removes nothing, and clears a stale receipt", async () => {
+  it("removes a host install that an earlier release recorded in hostHarnesses, then clears the receipt", async () => {
     const root = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
-    writeReceipt(home.dir, "claude", user.prefix, "claude");
-    const { calls, run } = hostRunner((cmd) =>
-      cmd === "claude" ? { status: 1, stdout: "", stderr: "not found" } : undefined,
+    writeFileSync(
+      hostConfigFile(home.dir),
+      JSON.stringify({
+        version: 1,
+        harnessRoot: "/srv/agro",
+        hostHarnesses: {
+          claude: {
+            prefix: user.prefix,
+            binary: "claude",
+            binPath: join(user.prefix, "bin"),
+            installedAt: "2026-09-15T00:00:00.000Z",
+            workspaceRoot: "/srv/agro",
+          },
+        },
+      }),
     );
+    const { calls, run } = hostRunner();
     const { out, io } = makeIo();
 
     expect(
@@ -1721,38 +604,47 @@ describe("runHarnessUninstall", () => {
         io,
       ),
     ).toBe(0);
-    expect(text(out)).toContain("claude: not installed (claude)");
+    const removal = removals(calls).find((c) => c.cmd !== "docker")!;
+    expect(removal.args.slice(-5)).toEqual(["--prefix", user.prefix, "uninstall", "-g", "@anthropic-ai/claude-code"]);
+    expect(text(out)).toContain(`claude: removed from ${user.prefix}`);
     expect(text(out)).toContain("claude: cleared the host install record");
-    expect(removals(calls)).toEqual([]);
-    expect(receiptsIn(home.dir)).toEqual({});
+    expect(JSON.parse(readFileSync(hostConfigFile(home.dir), "utf8"))).toEqual({ version: 1, hostHarnesses: {} });
   });
 
-  it("removes nothing when the interactive operator answers no", async () => {
+  it("refuses on the host without a hostHarnesses receipt", async () => {
     const root = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
-    writeReceipt(home.dir, "claude", user.prefix, "claude");
     const { calls, run } = hostRunner();
     const { err, io } = makeIo();
-    const asked: string[] = [];
 
     expect(
       await runHarnessUninstall(
         "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true },
-        {
-          ...io,
-          ask: async (q) => {
-            asked.push(q);
-            return "n";
-          },
-        },
+        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
+        io,
       ),
     ).toBe(1);
-    expect(asked).toEqual([`Remove Claude Code from ${user.prefix}? [y/N]`]);
-    expect(text(err)).toContain("agro harness: removed nothing.");
+    expect(text(err)).toContain("`agro harness uninstall claude` runs only in a node.");
     expect(removals(calls)).toEqual([]);
-    expect(Object.keys(receiptsIn(home.dir))).toEqual(["claude"]);
+    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
+  });
+
+  it.each([
+    ["install", runHarnessInstall, "t3code: no installation is needed — npx fetches it at each run"],
+    ["uninstall", runHarnessUninstall, "t3code: nothing to remove — npx fetches it at each run"],
+  ] as const)("exits 0 on %s of an on-demand harness on the host without a node", async (_verb, runVerb, notice) => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const { calls, run } = hostRunner();
+    const { out, err, io } = makeIo();
+
+    expect(
+      await runVerb("t3code", { bin: "agro", cwd: root, run, env: home.env, homedir: fakeHome().homedir, interactive: false }, io),
+    ).toBe(0);
+    expect(text(out)).toContain(notice);
+    expect(text(err)).toBe("");
+    expect(calls.filter((c) => !isInspect(c.cmd, c.args))).toEqual([]);
   });
 
   it("rejects an unknown harness", async () => {
@@ -1784,45 +676,15 @@ describe("a host with no container runtime", () => {
         ...(opts.timeoutMs !== undefined ? { timeoutMs: opts.timeoutMs } : {}),
       });
       if (cmd === "docker") return spawnFailure(cmd, args, opts);
-      if (cmd === "git" && args[0] === "clone") {
-        mkdirSync(join(args[2], ".git"), { recursive: true });
-        writeFileSync(join(args[2], "README.md"), "agro\n");
-        return { status: 0, stdout: "", stderr: "" };
-      }
       return reply(cmd, args) ?? { status: 0, stdout: "", stderr: "" };
     };
     return { calls, run };
   }
 
-  const missing = (binary: string) => (cmd: string): RunResult | undefined =>
-    cmd === binary ? { status: 1, stdout: "", stderr: "not found" } : undefined;
-
-  const receiptsIn = (dir: string): Record<string, unknown> => {
-    const config = JSON.parse(readFileSync(hostConfigFile(dir), "utf8")) as Record<string, unknown>;
-    return (config.hostHarnesses ?? {}) as Record<string, unknown>;
-  };
-
-  it("installs on the host with --host", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = noRuntime(missing("claude"));
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false, host: true },
-        io,
-      ),
-    ).toBe(0);
-    expect(calls.filter((c) => c.cmd === "git")).toHaveLength(0);
-    expect(calls.filter((c) => c.cmd === "npm")[0].args).toContain(user.prefix);
-    expect(text(out)).toContain(`claude: installed at ${user.prefix}`);
-  });
-
-  it("refuses non-interactively with no --host, naming the runtime and the flag", async () => {
+  it.each([
+    ["install", runHarnessInstall],
+    ["uninstall", runHarnessUninstall],
+  ] as const)("refuses %s with no runtime and names agro shell", async (verb, runVerb) => {
     const root = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
@@ -1830,114 +692,19 @@ describe("a host with no container runtime", () => {
     const { err, io } = makeIo();
 
     expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
+      await runVerb("claude", { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true }, io),
     ).toBe(1);
-    expect(text(err)).toBe(
-      "agro harness: no container runtime is on PATH.\n" +
-        "Or install on the host with \`agro harness install claude --host\`.\n",
-    );
-    expect(calls.every((c) => c.cmd === "docker")).toBe(true);
+    expect(text(err)).toContain("agro harness: No container runtime is on PATH.");
+    expect(text(err)).toContain(`Run \`agro shell <name>\`, then run \`agro harness ${verb} claude\` in the node.`);
+    expect(calls.filter((c) => c.cmd !== "docker")).toEqual([]);
+    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
   });
 
-  it("asks without claiming the sandbox is stopped, then installs on yes", async () => {
+  it("leaves list probing the host prefix", async () => {
     const root = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
-    seedWorkspace(defaultRoot(home));
-    const { calls, run } = noRuntime(missing("claude"));
-    const { io } = makeIo();
-    const asked: string[] = [];
-
-    expect(
-      await runHarnessInstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: true },
-        {
-          ...io,
-          ask: async (q) => {
-            asked.push(q);
-            return asked.length === 1 ? "y" : "";
-          },
-        },
-      ),
-    ).toBe(0);
-    expect(asked[0]).toBe("No container runtime is on PATH. Install Claude Code on the host? [y/N]");
-    expect(asked[0]).not.toContain("not running");
-    expect(calls.filter((c) => c.cmd === "npm")[0].args).toContain(user.prefix);
-  });
-
-  it("uninstalls on the host from the receipt's prefix", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    writeFileSync(
-      hostConfigFile(home.dir),
-      `${JSON.stringify(
-        {
-          version: 1,
-          harnessRoot: home.dir,
-          hostHarnesses: {
-            "claude": {
-              prefix: user.prefix,
-              binary: "claude",
-              binPath: join(user.prefix, "bin"),
-              installedAt: "2026-09-15T00:00:00.000Z",
-              workspaceRoot: home.dir,
-            },
-          },
-        },
-        null,
-        2,
-      )}\n`,
-    );
-    const { calls, run } = noRuntime();
-    const { out, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
-    ).toBe(0);
-    expect(calls.filter((c) => c.cmd === "npm")[0].args).toEqual([
-      "--prefix",
-      user.prefix,
-      "uninstall",
-      "-g",
-      "@anthropic-ai/claude-code",
-    ]);
-    expect(text(out)).toContain(`claude: removed from ${user.prefix}`);
-    expect(receiptsIn(home.dir)).toEqual({});
-  });
-
-  it("refuses an unrecorded uninstall with the receipt message, not a docker error", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    const { run } = noRuntime();
-    const { err, io } = makeIo();
-
-    expect(
-      await runHarnessUninstall(
-        "claude",
-        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
-        io,
-      ),
-    ).toBe(1);
-    expect(text(err)).toContain("agro harness: no record of installing claude on this host.");
-    expect(text(err)).not.toMatch(/docker/);
-  });
-
-  it("leaves list and status probing the host exactly as before", async () => {
-    const root = makeRepo();
-    const home = emptyStateHome();
-    const user = fakeHome();
-    mkdirSync(join(defaultRoot(home), ".git"), { recursive: true });
+    mkdirSync(user.prefix, { recursive: true });
     const { run } = noRuntime();
     const { out, io } = makeIo();
 
@@ -2029,14 +796,28 @@ describe("harness commands on the host with a registered sandbox", () => {
     }
   });
 
-  it("keeps the container that SANDBOX_NAME sets", async () => {
+  it("targets the registered entry's name, not an inherited SANDBOX_NAME", async () => {
     const cwd = registeredSandbox("agro-sbx-1");
-    vi.stubEnv("SANDBOX_NAME", "agro-chosen");
+    vi.stubEnv("SANDBOX_NAME", "other");
     const { calls, run } = sandboxRunner();
 
     await runHarnessInstall("claude", { bin: "agro", cwd, run, env: HOST, homedir: fakeHome().homedir }, makeIo().io);
 
-    expect(calls.find((c) => isInspect(c.cmd, c.args))!.args).toContain("agro-chosen");
+    expect(calls.find((c) => isInspect(c.cmd, c.args))!.args).toContain("agro-sbx-1");
+    expect(new Set(containersOf(calls))).toEqual(new Set(["agro-sbx-1"]));
+  });
+
+  it("targets the project config name, not an inherited SANDBOX_NAME", async () => {
+    registeredSandbox("agro-sbx-1");
+    vi.stubEnv("SANDBOX_NAME", "other");
+    const repo = makeRepo();
+    const { calls, run } = sandboxRunner();
+
+    await runHarnessInstall("claude", { bin: "agro", cwd: repo, run, env: HOST, homedir: fakeHome().homedir }, makeIo().io);
+
+    const inspect = calls.find((c) => isInspect(c.cmd, c.args))!;
+    expect(inspect.args).toContain("probe");
+    expect(inspect.args).not.toContain("other");
   });
 
   it("keeps the container that the project config name sets", async () => {
@@ -2082,7 +863,6 @@ describe("OpenClaw workspace binding", () => {
 
   const isConfigure = (c: EnvCall): boolean => c.args.includes("scripts/openclaw-workspace.sh") && c.args.includes("configure");
   const isNpmInstall = (c: EnvCall): boolean => c.args.includes("openclaw@2026.9.9");
-  const isLink = (c: EnvCall): boolean => c.args.includes("scripts/link-providers.sh");
   const success = /installed at|installed —|already installed/;
 
   function sandboxRoot(): string {
@@ -2095,31 +875,6 @@ describe("OpenClaw workspace binding", () => {
   function inside(root: string, extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
     return { PATH: process.env.PATH, HOME: join(root, "user"), AGRO_EXECUTION_TARGET: "local", AGRO_PROJECT_ROOT: root, ...extra };
   }
-
-  it.each(["default", "recorded", "path", "workspace"].flatMap(selection => [false, true].map(installed => ({ selection, installed }))))("binds OpenClaw to the $selection selected host workspace (installed=$installed)", async ({ selection, installed }) => {
-    const repo = makeRepo();
-    const state = emptyStateHome();
-    const user = fakeHome();
-    const selected = seedWorkspace(selection === "default" ? defaultRoot(state) : workspace(state, "selected"));
-    if (selection === "recorded") {
-      writeFileSync(hostConfigFile(state.dir), JSON.stringify({ version: 1, harnessRoot: selected }));
-    }
-    const { calls, run } = openclawRunner({ installed });
-    const { io, out } = makeIo();
-    const { OPENCLAW_STATE_DIR: _state, ...env } = state.env;
-    expect(await runHarnessInstall("openclaw", {
-      bin: "agro", cwd: repo, run, host: true, interactive: false,
-      env, homedir: user.homedir,
-      ...(selection === "path" ? { path: selected } : {}),
-      ...(selection === "workspace" ? { workspace: "selected" } : {}),
-    }, io)).toBe(0);
-    const configure = calls.find(isConfigure)!;
-    expect(configure.args.slice(-4)).toEqual(["configure", selected, join(selected, ".openclaw"), "openclaw"]);
-    expect(configure.env?.OPENCLAW_STATE_DIR).toBe(join(selected, ".openclaw"));
-    expect(calls.some(isNpmInstall)).toBe(!installed);
-    if (!installed) expect(calls.indexOf(configure)).toBeGreaterThan(calls.findIndex(isNpmInstall));
-    expect(text(out)).toContain(`OPENCLAW_STATE_DIR=${selected}/.openclaw openclaw\n`);
-  });
 
   it.each([false, true])("uses /home/sandbox/harness through Docker (installed=%s)", async installed => {
     const repo = makeRepo();
@@ -2173,21 +928,6 @@ describe("OpenClaw workspace binding", () => {
     expect(text(err)).toContain("OpenClaw workspace configuration failed (exit 7)");
   });
 
-  it("reports no success when the host configuration fails", async () => {
-    const repo = makeRepo();
-    const state = emptyStateHome();
-    const user = fakeHome();
-    seedWorkspace(defaultRoot(state));
-    const { run } = openclawRunner({ configExit: 3 });
-    const { io, out } = makeIo();
-    const { OPENCLAW_STATE_DIR: _state, ...env } = state.env;
-    expect(await runHarnessInstall("openclaw", {
-      bin: "agro", cwd: repo, run, host: true, interactive: false, env, homedir: user.homedir,
-    }, io)).toBe(3);
-    expect(text(out)).not.toMatch(success);
-    expect(existsSync(hostConfigFile(state.dir))).toBe(false);
-  });
-
   it("refuses a conflicting inherited state directory before any change", async () => {
     const root = sandboxRoot();
     const { calls, run } = openclawRunner();
@@ -2199,23 +939,6 @@ describe("OpenClaw workspace binding", () => {
     expect(text(err)).toContain("/foreign/openclaw");
     expect(text(err)).toContain(`${root}/.openclaw`);
     expect(text(out)).not.toMatch(success);
-  });
-
-  it("refuses a conflicting inherited state directory on the host before linking providers", async () => {
-    const repo = makeRepo();
-    const state = emptyStateHome();
-    const user = fakeHome();
-    const selected = seedWorkspace(defaultRoot(state));
-    const { calls, run } = openclawRunner();
-    const { io, err } = makeIo();
-    expect(await runHarnessInstall("openclaw", {
-      bin: "agro", cwd: repo, run, host: true, interactive: false, homedir: user.homedir,
-      env: { ...state.env, OPENCLAW_STATE_DIR: join(user.dir, ".openclaw") },
-    }, io)).toBe(1);
-    expect(calls.some(c => isLink(c) || isConfigure(c) || isNpmInstall(c))).toBe(false);
-    expect(text(err)).toContain(join(user.dir, ".openclaw"));
-    expect(text(err)).toContain(`${selected}/.openclaw`);
-    expect(existsSync(hostConfigFile(state.dir))).toBe(false);
   });
 
   it("accepts an inherited state directory that normalizes to the workspace state directory", async () => {

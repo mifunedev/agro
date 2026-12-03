@@ -33,13 +33,13 @@ export interface SandboxIO extends LifecycleIO {
   ask?: (q: string) => Promise<string>;
 }
 
-export interface SandboxInstallOptions {
+export interface SandboxCreateOptions {
   bin: string;
-  runtime: string;
   name?: string;
   checkout?: string;
   homeMount?: string;
   yes?: boolean;
+  dockerSocket?: boolean;
   image?: boolean;
   imageRef?: string;
   noBuild?: boolean;
@@ -47,6 +47,10 @@ export interface SandboxInstallOptions {
   cwd?: string;
   run?: LifecycleRunner;
   hostname?: string;
+}
+
+export interface SandboxInstallOptions extends SandboxCreateOptions {
+  runtime: string;
 }
 
 function hostTimezone(): string {
@@ -171,11 +175,6 @@ async function runWizard(config: AgroConfig, io: SandboxIO, host: string, comman
     );
     if (Number.isInteger(port) && port >= 1 && port <= 65535) access.sshPort = port;
   }
-  access.dockerSocket = await askYesNo(
-    ask,
-    "Mount host Docker socket into the sandbox? (effectively host root)",
-    config.access?.dockerSocket === true,
-  );
   config.access = access;
 
   const homePath = await askDefaulted(
@@ -190,24 +189,50 @@ export async function runSandboxInstall(
   opts: SandboxInstallOptions,
   io: SandboxIO,
 ): Promise<number> {
-  const run = opts.run ?? spawnRunner;
-  if (opts.runtime !== SANDBOX_RUNTIME) {
+  const { runtime, ...createOpts } = opts;
+  if (runtime !== SANDBOX_RUNTIME) {
     io.stderr(
-      `${opts.bin} sandbox install: unknown runtime "${opts.runtime}" — the only runtime is ${SANDBOX_RUNTIME}\n`,
+      `${opts.bin} sandbox install: unknown runtime "${runtime}" — the only runtime is ${SANDBOX_RUNTIME}\n`,
     );
     return 1;
   }
+  io.stderr(
+    `\`${opts.bin} sandbox install docker\` is an alias of \`${opts.bin} sandbox create\`. The alias goes away in the next release.\n`,
+  );
+  return await runSandboxCreate(createOpts, io);
+}
+
+async function confirmDockerSocket(opts: SandboxCreateOptions, io: SandboxIO): Promise<boolean> {
+  io.stderr(
+    `${opts.bin} sandbox create: warning: --docker-socket mounts the host Docker socket. The socket gives the sandbox root access on the host.\n`,
+  );
+  if (opts.yes === true) return true;
+  if (process.stdin.isTTY !== true && io.ask === undefined) {
+    io.stderr(`${opts.bin} sandbox create: --docker-socket needs --yes when no terminal is attached\n`);
+    return false;
+  }
+  if (await prompt.askYesNo(io.ask ?? prompt.ask, "Mount the host Docker socket?", false)) return true;
+  io.stderr(`${opts.bin} sandbox create: --docker-socket not confirmed. No entry is written.\n`);
+  return false;
+}
+
+export async function runSandboxCreate(
+  opts: SandboxCreateOptions,
+  io: SandboxIO,
+): Promise<number> {
+  const run = opts.run ?? spawnRunner;
+  if (opts.dockerSocket === true && !(await confirmDockerSocket(opts, io))) return 1;
 
   const checkout = opts.checkout === undefined ? undefined : resolve(opts.checkout);
   if (checkout !== undefined && !existsSync(checkout)) {
-    io.stderr(`${opts.bin} sandbox install: --checkout directory does not exist: ${checkout}\n`);
+    io.stderr(`${opts.bin} sandbox create: --checkout directory does not exist: ${checkout}\n`);
     return 1;
   }
 
   const repoSeed = readSeedConfig(checkout);
   const name = opts.name ?? repoSeed?.name ?? nextDefaultName(run);
   const host = opts.hostname ?? hostname();
-  const command = `${opts.bin} sandbox install`;
+  const command = `${opts.bin} sandbox create`;
   const existing = readEntryConfig(name, command);
   try {
     if (existing === undefined) assertSandboxName(name, host);
@@ -226,7 +251,7 @@ export async function runSandboxInstall(
   if (buildRequested && !isBuildCapable(configCheckout(config))) {
     const target = configCheckout(config) ?? resolve(opts.checkout ?? ".");
     io.stderr(
-      `${opts.bin} sandbox install: image.mode is "build" but ${join(target, ".devcontainer", "Dockerfile")} ` +
+      `${opts.bin} sandbox create: image.mode is "build" but ${join(target, ".devcontainer", "Dockerfile")} ` +
         "does not exist — point --checkout <dir> at a harness checkout that has .devcontainer/Dockerfile, " +
         'or set image.mode to "image" to run the prebuilt image\n',
     );
@@ -237,7 +262,7 @@ export async function runSandboxInstall(
     try {
       config.storage = { ...config.storage, homePath: prepareHomeMount(opts.homeMount) };
     } catch (error) {
-      io.stderr(`${opts.bin} sandbox install: ${messageOf(error)}\n`);
+      io.stderr(`${opts.bin} sandbox create: ${messageOf(error)}\n`);
       return 1;
     }
   }
@@ -254,12 +279,14 @@ export async function runSandboxInstall(
         config.storage = { ...config.storage, homePath: prepareHomeMount(chosen) };
       } catch (error) {
         io.stderr(
-          `${opts.bin} sandbox install: ${messageOf(error)}\n`,
+          `${opts.bin} sandbox create: ${messageOf(error)}\n`,
         );
         return 1;
       }
     }
   }
+
+  if (opts.dockerSocket === true) config.access = { ...config.access, dockerSocket: true };
 
   if (opts.imageRef !== undefined) {
     config.image = { ...config.image, ref: opts.imageRef, mode: "image" };

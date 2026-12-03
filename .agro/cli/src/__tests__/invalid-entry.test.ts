@@ -262,7 +262,7 @@ describe("other verbs that target a registry entry", () => {
     [["secret", "get", "GH_TOKEN", "--sandbox", ENTRY], "secret get"],
     [["secret", "list", "--sandbox", ENTRY], "secret list"],
     [["run", "--sandbox", ENTRY, "--", "true"], "run"],
-    [["sandbox", "install", "docker", "--name", ENTRY, "--yes"], "sandbox install"],
+    [["sandbox", "create", "--name", ENTRY, "--yes"], "sandbox create"],
   ])("`agro %s` exits 1 with the error and the remedy and keeps the entry", async (argv, command) => {
     const root = invalidEntry();
     const before = readFileSync(join(root, "agro.json"), "utf8");
@@ -280,7 +280,7 @@ describe("other verbs that target a registry entry", () => {
 
     await expect(
       runSandboxInstall({ bin: "agro", runtime: "docker", name: ENTRY, yes: true, run }, silentIo().io),
-    ).rejects.toThrow(refusal(root, "sandbox install").trimEnd());
+    ).rejects.toThrow(refusal(root, "sandbox create").trimEnd());
     expect(calls).toEqual([]);
     expect(readdirSync(root)).toEqual(["agro.json"]);
   });

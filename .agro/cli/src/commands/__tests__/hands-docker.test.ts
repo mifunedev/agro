@@ -353,7 +353,7 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "dev"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      `agro hands create: the brain is not attached to its network agro-net-${NODE_ID}; recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\n`,
+      `agro hands create: the brain is not attached to its network agro-net-${NODE_ID}; recreate the brain with the current agro: run agro sandbox create --name <name> on the host\n`,
     );
     expect(writes(r.calls)).toEqual([]);
   });
@@ -557,7 +557,7 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run, { env: {}, ...overrides });
     expect(await runHands(["list"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      `agro hands list: ${reason}; recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\n`,
+      `agro hands list: ${reason}; recreate the brain with the current agro: run agro sandbox create --name <name> on the host\n`,
     );
     expect(dockerCalls(r.calls).some((args) => args[0] === "network")).toBe(false);
   });
@@ -569,7 +569,7 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run, { env });
     expect(await runHands(["list"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      `agro hands list: ${reason}; recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\n`,
+      `agro hands list: ${reason}; recreate the brain with the current agro: run agro sandbox create --name <name> on the host\n`,
     );
     expect(dockerCalls(r.calls).some((args) => args[0] === "network")).toBe(false);
   });
@@ -616,7 +616,7 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run);
     expect(await runHands(args, h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      `agro hands ${verb}: the brain is not attached to its network agro-net-${NODE_ID}; recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\n`,
+      `agro hands ${verb}: the brain is not attached to its network agro-net-${NODE_ID}; recreate the brain with the current agro: run agro sandbox create --name <name> on the host\n`,
     );
     expect(writes(r.calls)).toEqual([]);
     expect(r.calls.some((c) => c.cmd === "ssh" || c.cmd === "git")).toBe(false);

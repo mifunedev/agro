@@ -180,7 +180,7 @@ describe("sandbox skill", () => {
     const source = readFileSync(join(root, ".agro/cli/src/commands/hands.ts"), "utf8");
     const provider = readFileSync(join(root, ".agro/cli/src/lib/hands/provider.ts"), "utf8");
     const rootBody = /function brainHarnessRoot\([^]*?\n\}/.exec(provider)?.[0];
-    expect(rootBody).toContain("readHostConfig(env, home).harnessRoot ?? defaultHarnessRoot(env, home)");
+    expect(rootBody).toContain("return defaultHarnessRoot(env, home);");
     const brainBody = /function brainProjectPath\([^]*?\n\}/.exec(source)?.[0];
     expect(brainBody).toContain("join(brainHarnessRoot(");
     const segments = [...brainBody!.matchAll(/"([^"]+)"/g)].map((match) => match[1]);
@@ -191,7 +191,7 @@ describe("sandbox skill", () => {
       .replace("${slug.owner}", "<owner>").replace("${slug.repo}", "<repo>");
     expect(handPath).toBeDefined();
     expect(source).toContain(`${brainPath} on the brain`);
-    expect(source).toMatch(/harnessRoot\\?` in ~\/\.agro\/config\.json/);
+    expect(source).toContain("The harness root is\n~/.agro/workspaces/harness.");
     const hands = reference("hands");
     const setupPaths = [...hands.matchAll(/^\s*(?:GIT_SSH_COMMAND="[^"]*" )?git -C (\S+)/gm)].map((match) => match[1]);
     expect(setupPaths).toEqual(Array(5).fill(brainPath));

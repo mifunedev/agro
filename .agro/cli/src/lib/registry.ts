@@ -53,7 +53,7 @@ export function assertHostnameFits(name: string): void {
   if (!SERVICE_NAME.test(name)) {
     throw new Error(
       `sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-        `starting and ending with a letter or digit; rename it with \`${activeBin()} sandbox rename\` (coming in the next release)`,
+        `starting and ending with a letter or digit; rename it with \`${activeBin()} sandbox rename\``,
     );
   }
 }
@@ -237,7 +237,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
     if (!isDirectory(root)) {
       throw new Error(
         `no sandbox named \`${opts.name}\` in ${registryRoot()} — ` +
-          `create one with \`${activeBin()} sandbox install docker --name ${opts.name}\``,
+          `create one with \`${activeBin()} sandbox create --name ${opts.name}\``,
       );
     }
     return root;
@@ -258,7 +258,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
 
   if (names.length === 0) {
     throw new Error(
-      `no sandbox is registered in ${registryRoot()} — create one with \`${activeBin()} sandbox install docker\``,
+      `no sandbox is registered in ${registryRoot()} — create one with \`${activeBin()} sandbox create\``,
     );
   }
   throw new Error(

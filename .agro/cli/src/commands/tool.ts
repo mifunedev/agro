@@ -1,9 +1,11 @@
+import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import {
   ExecutionSpawnError,
   resolveExecutionTarget,
   resolveTargetStatus,
   runningInsideSandbox,
+  runningOnVmNode,
 } from "../lib/execution/index.js";
 import type { LocalIdentity } from "../lib/execution/local-target.js";
 import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
@@ -12,15 +14,15 @@ import {
   homeOf,
   hostBinaryUnderPrefix,
   hostPrefix,
+  hostReceiptRecordedOrUnreadable,
   hostTargetFor,
   installedCell,
   isInteractive,
   isReachable,
   markSandboxInstall,
+  nodeOnlyRefusal,
   onPath,
   removeInstalled,
-  sandboxRefusal,
-  unreachableReason,
   writeInstalledNote,
   writeTable,
   uninstallFromHost,
@@ -31,19 +33,11 @@ import type { ExecutionTarget } from "../lib/execution/target.js";
 import { sourceDocsUrl } from "../lib/docs.js";
 import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../lib/harnesses/catalog.js";
 import { NAMES } from "../lib/layout.js";
-import {
-  readHostConfig,
-  recordHarnessRoot,
-  resolveHarnessRoot,
-  writeHostConfig,
-  type HostToolReceipt,
-} from "../lib/host-config.js";
-import { resolveExistingWorkspace } from "../lib/host-workspace.js";
+import { readHostConfig, writeHostConfig, type HostToolReceipt } from "../lib/host-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { ask as promptAsk, askYesNo, confirm } from "../lib/prompt.js";
 import {
   findTool,
-  hostCapableToolIds,
   installableToolIds,
   resolveToolInstallArgv,
   resolveToolUninstallArgv,
@@ -52,7 +46,7 @@ import {
   TOOL_HOST_PLATFORM,
   type ToolEntry,
 } from "../lib/tools/catalog.js";
-import { configuredContainerName, DEFAULT_CONTAINER_NAME } from "./lifecycle.js";
+import { sandboxContainerName } from "./lifecycle.js";
 
 
 const ROOT_TOOL_REMOVAL_DOCS = `${sourceDocsUrl("docs/installation.md")}#remove-a-root-level-tool`;
@@ -70,13 +64,12 @@ export interface ToolOptions {
   run?: LifecycleRunner;
   json?: boolean;
   env?: NodeJS.ProcessEnv;
-  host?: boolean;
-  path?: string;
   interactive?: boolean;
   homedir?: () => string;
   force?: boolean;
   platform?: NodeJS.Platform;
   identity?: () => LocalIdentity;
+  fileExists?: (path: string) => boolean;
 }
 
 export interface ToolInstallOptions extends ToolOptions {
@@ -93,7 +86,7 @@ interface ToolRow {
   installed: boolean | null;
   version: string | null;
   installable: boolean;
-  hostCapable: boolean;
+  hostOnly: boolean;
   hostRoot: boolean;
   location: ToolLocation;
   docs: string;
@@ -106,7 +99,7 @@ function targetFor(
   run: LifecycleRunner,
   env?: NodeJS.ProcessEnv,
 ): ExecutionTarget {
-  const name = configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
+  const name = sandboxContainerName(root);
   return resolveExecutionTarget({
     projectRoot: root,
     container: name,
@@ -225,7 +218,7 @@ function rowOf(
     installed,
     version,
     installable: entry.installArgv !== undefined,
-    hostCapable: entry.hostCapable,
+    hostOnly: entry.hostOnly === true,
     hostRoot: entry.hostInstallUser === "root",
     location,
     docs: sourceDocsUrl(entry.docsPath),
@@ -273,7 +266,7 @@ function renderDetail(collected: Collected<ToolRow>, io: ToolIO, bin: string): v
     io.stdout(`\n${r.id} — ${r.title}\n`);
     io.stdout(`  version:    ${r.version ?? "—"}\n`);
     io.stdout(`  installable: ${r.installable ? "yes" : "no"}\n`);
-    io.stdout(`  on the host: ${r.hostCapable ? "yes" : "no"}\n`);
+    io.stdout(`  host only:  ${r.hostOnly ? "yes" : "no"}\n`);
     io.stdout(`  see ${r.docs}\n`);
   }
 }
@@ -323,9 +316,8 @@ async function confirmDownload(
   entry: ToolEntry,
   opts: ToolInstallOptions,
   io: ToolIO,
-  host = false,
 ): Promise<boolean> {
-  const size = host ? entry.hostDownloadSize : entry.downloadSize;
+  const size = entry.downloadSize;
   if (size === undefined) return true;
   if (opts.yes === true) return true;
 
@@ -340,8 +332,20 @@ async function confirmDownload(
   return false;
 }
 
-function hostCapableList(bin: string): string {
-  return `Tools that install on the host:\n${hostCapableToolIds().map((t) => `  ${bin} tool install ${t} --host`).join("\n")}\n`;
+type HostSite = "the host" | "this node";
+
+async function confirmHostInstall(entry: ToolEntry, opts: ToolInstallOptions, io: ToolIO, site: HostSite): Promise<boolean> {
+  if (opts.yes === true) return true;
+  if (!isInteractive(opts)) {
+    io.stderr(
+      `${opts.bin} tool: ${entry.id} installs on ${site} and this is not an interactive terminal.\n` +
+        `Run \`${opts.bin} tool install ${entry.id} --yes\` to install it.\n`,
+    );
+    return false;
+  }
+  if (await askYesNo(io.ask ?? promptAsk, `Install ${entry.title} on ${site}?`, false)) return true;
+  io.stderr(`${opts.bin} tool: installed nothing.\n`);
+  return false;
 }
 
 async function installOnHost(
@@ -349,69 +353,26 @@ async function installOnHost(
   opts: ToolInstallOptions,
   io: ToolIO,
   run: LifecycleRunner,
-  status: string,
+  site: HostSite,
 ): Promise<number> {
   const bin = opts.bin;
   const env = opts.env ?? process.env;
   const home = homeOf(opts);
-  const flagged = opts.host === true || opts.path !== undefined;
-
-  if (!entry.hostCapable) {
-    io.stderr(sandboxRefusal(bin, "tool", status));
-    io.stderr(`\n${bin} tool: ${entry.id} cannot be installed on the host.\n`);
-    io.stderr(`${(entry.notHostCapableReason ?? entry.notInstallableReason)?.(bin) ?? ""}\n\n`);
-    io.stderr(hostCapableList(bin));
-    return 1;
-  }
 
   const platform = platformOf(opts);
   if (platform !== TOOL_HOST_PLATFORM) {
-    io.stderr(sandboxRefusal(bin, "tool", status));
     io.stderr(
-      `\n${bin} tool: a host install needs ${TOOL_HOST_PLATFORM}; this host is ${platform}.\n` +
-        `Every tool installer in the catalog is Debian-specific. Install ${entry.id} with your own package manager, or start the sandbox.\n`,
+      `${bin} tool: a host install needs ${TOOL_HOST_PLATFORM}; this host is ${platform}.\n` +
+        `Every tool installer in the catalog is Debian-specific. Install ${entry.id} with your own package manager.\n`,
     );
     return 1;
   }
 
-  if (!flagged && !isInteractive(opts)) {
-    io.stderr(
-      sandboxRefusal(bin, "tool", status) +
-        `Or install on the host with \`${bin} tool install ${entry.id} --host\`.\n`,
-    );
-    return 1;
-  }
-
-  let root: string;
-  let recorded: string | undefined;
-  try {
-    recorded = readHostConfig(env, home).harnessRoot;
-    root = resolveHarnessRoot(opts.path, env, home);
-  } catch (err) {
-    io.stderr(`${bin} tool: ${messageOf(err)}\n`);
-    return 1;
-  }
-  const sticky = opts.path === undefined && recorded !== undefined && recorded !== "";
-
-  if (!flagged) {
-    if (!(await askYesNo(io.ask ?? promptAsk, `${unreachableReason(status)} Install ${entry.title} on the host?`, false))) {
-      io.stderr(sandboxRefusal(bin, "tool", status));
-      return 1;
-    }
-  }
-  if (sticky) io.stdout(`using the recorded harness root ${root}\n`);
-
-  const resolved = resolveExistingWorkspace(bin, "tool", root, env, home);
-  if (!resolved.ok) {
-    io.stderr(resolved.refusal);
-    return 1;
-  }
-  root = resolved.root;
-  io.stdout(`host workspace ${root}\n`);
+  if (!(await confirmHostInstall(entry, opts, io, site))) return 1;
 
   const prefix = hostPrefix(home);
   const installEnv: Record<string, string> = { NPM_USER_PREFIX: prefix };
-  const target = hostTargetFor(root, prefix, run, env);
+  const target = hostTargetFor(home, prefix, run, env);
 
   let hasReceipt: boolean;
   try {
@@ -425,27 +386,21 @@ async function installOnHost(
     (hasReceipt || entry.hostInstallUser === "root" || !hostBinaryUnderPrefix(entry, prefix))
   ) {
     io.stdout(`${entry.id}: already installed (${entry.binary})\n`);
-    try {
-      recordHarnessRoot(root, env, home);
-    } catch (err) {
-      io.stderr(`${bin} tool: could not record the harness root: ${messageOf(err)}\n`);
-      return 1;
-    }
     return 0;
   }
 
   const sudo = entry.hostInstallUser === "root" && !isRootUser(opts);
   if (sudo && (await tryExec(target, ["sudo", "-n", "true"], undefined))?.exitCode !== 0) {
     io.stderr(
-      `${bin} tool: ${entry.id} installs as root on the host and needs passwordless \`sudo\`.\n` +
+      `${bin} tool: ${entry.id} installs as root on ${site} and needs passwordless \`sudo\`.\n` +
         `\`sudo -n true\` failed. Configure passwordless sudo for this user, or run as root.\n`,
     );
     return 1;
   }
 
-  if (!(await confirmDownload(entry, opts, io, true))) return 1;
+  if (!(await confirmDownload(entry, opts, io))) return 1;
 
-  io.stdout(`installing ${entry.title} on the host…\n`);
+  io.stdout(`installing ${entry.title} on ${site}…\n`);
   const argv = resolveToolInstallArgv(entry, true)!;
   const r = await target.exec({
     argv: sudo ? ["sudo", "-n", "--", ...argv] : argv,
@@ -460,14 +415,13 @@ async function installOnHost(
   const installedAt = new Date().toISOString();
   const receipt: HostToolReceipt =
     entry.hostInstallUser === "root"
-      ? { scope: "root", binary: entry.binary, installedAt, workspaceRoot: root }
-      : { prefix, binary: entry.binary, binPath: harnessBinPath(prefix), installedAt, workspaceRoot: root };
+      ? { scope: "root", binary: entry.binary, installedAt }
+      : { prefix, binary: entry.binary, binPath: harnessBinPath(prefix), installedAt };
   try {
     const config = readHostConfig(env, home);
     writeHostConfig(
       {
         ...config,
-        harnessRoot: root,
         hostTools: { ...(config.hostTools ?? {}), [entry.id]: receipt },
       },
       env,
@@ -479,14 +433,13 @@ async function installOnHost(
   }
 
   if (entry.hostInstallUser === "root") {
-    io.stdout(`${entry.id} installed on the host — see ${sourceDocsUrl(entry.docsPath)}\n`);
+    io.stdout(`${entry.id} installed on ${site} — see ${sourceDocsUrl(entry.docsPath)}\n`);
     return 0;
   }
   io.stdout(`${entry.id}: installed at ${prefix} — see ${sourceDocsUrl(entry.docsPath)}\n`);
   if (!onPath(prefix, env)) {
     io.stdout(`Add this line to your shell profile: export PATH="${harnessBinPath(prefix)}:$PATH"\n`);
   }
-  io.stdout(`Run ${entry.binary} from the AGRO workspace: cd ${root}\n`);
   return 0;
 }
 
@@ -497,11 +450,12 @@ export async function runToolInstall(
 ): Promise<number> {
   const run = opts.run ?? spawnRunner;
   const root = resolveProjectRoot(opts.cwd);
+  const env = opts.env ?? process.env;
+  const fileExists = opts.fileExists ?? existsSync;
 
   const entry = findTool(name);
   if (!entry) return unknownTool(name, io, opts.bin);
 
-  const hostOnly = entry.installArgv === undefined && entry.hostInstallArgv !== undefined;
   const refuseContainer = (): number => {
     io.stderr(`${opts.bin} tool: ${entry.id} cannot be installed by this command.\n\n`);
     io.stderr(`${entry.notInstallableReason?.(opts.bin) ?? ""}\n\n`);
@@ -509,18 +463,22 @@ export async function runToolInstall(
     return 1;
   };
 
-  if (entry.installArgv === undefined && (!hostOnly || runningInsideSandbox(opts.env ?? process.env))) {
-    return refuseContainer();
+  if (entry.hostOnly === true && runningOnVmNode(env, fileExists)) {
+    return await installOnHost(entry, opts, io, run, "this node");
+  }
+  if (entry.installArgv === undefined) {
+    if (entry.hostOnly !== true || runningInsideSandbox(env, fileExists)) return refuseContainer();
+    return await installOnHost(entry, opts, io, run, "the host");
   }
 
   const target = targetFor(root, run, opts.env);
   const status = await resolveTargetStatus(target);
 
-  if (!isReachable(status) || (hostOnly && opts.host === true)) {
-    return await installOnHost(entry, opts, io, run, status);
+  if (!isReachable(status)) {
+    if (entry.hostOnly === true) return await installOnHost(entry, opts, io, run, "the host");
+    io.stderr(nodeOnlyRefusal(opts.bin, "tool", "install", entry.id, status));
+    return 1;
   }
-
-  if (entry.installArgv === undefined) return refuseContainer();
 
   const already = await probeInstalled(target, entry, "sandbox");
   if (already === true && await sandboxMarkerExists(target, entry)) {
@@ -563,7 +521,7 @@ async function removeTool(
   io: ToolIO,
   host = false,
 ): Promise<RemovalOutcome> {
-  const argv = resolveToolUninstallArgv(entry, prefix, host)!;
+  const argv = resolveToolUninstallArgv(entry, prefix)!;
   const installed = await probeInstalled(target, entry, user);
   return removeInstalled(entry, "tool", argv, installed, target, prefix, user, opts, io);
 }
@@ -594,11 +552,22 @@ export async function runToolUninstall(
     return 1;
   }
 
-  const target = targetFor(root, run, opts.env);
-  if (!isReachable(await resolveTargetStatus(target))) {
-    return await uninstallFromHost("tool", entry, opts, io, run, (hostTarget, prefix) =>
-      removeTool(entry, hostTarget, prefix, undefined, opts, io, true),
+  const removeFromHost = (): Promise<number> =>
+    uninstallFromHost(entry, opts, io, run, (hostTarget, prefix) =>
+      removeTool(entry, hostTarget, prefix, undefined, opts, io),
     );
+  if (entry.hostOnly === true && runningOnVmNode(opts.env ?? process.env, opts.fileExists ?? existsSync)) {
+    return await removeFromHost();
+  }
+
+  const target = targetFor(root, run, opts.env);
+  const status = await resolveTargetStatus(target);
+  if (!isReachable(status)) {
+    if (entry.hostOnly === true || hostReceiptRecordedOrUnreadable("hostTools", entry.id, opts)) {
+      return await removeFromHost();
+    }
+    io.stderr(nodeOnlyRefusal(opts.bin, "tool", "uninstall", entry.id, status));
+    return 1;
   }
 
   const outcome = await removeTool(entry, target, SANDBOX_HARNESS_PREFIX, "sandbox", opts, io);

@@ -5,9 +5,9 @@ import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../harnesses/catalog.js"
 import {
   isRootToolReceipt,
   readHostConfig,
-  resolveHarnessRoot,
   writeHostConfig,
   type HostConfig,
+  type HostReceiptField,
 } from "../host-config.js";
 import { ask, askYesNo, type Asker } from "../prompt.js";
 import { LocalExecutionTarget } from "./local-target.js";
@@ -87,19 +87,10 @@ export function hostTargetFor(
   });
 }
 
-export function probeableHost(
-  env: NodeJS.ProcessEnv,
-  home: string,
-): { root: string; prefix: string } | undefined {
-  let root: string;
-  try {
-    root = resolveHarnessRoot(undefined, env, home);
-  } catch {
-    return undefined;
-  }
+function probeableHost(home: string): { root: string; prefix: string } | undefined {
   const prefix = hostPrefix(home);
-  if (!existsSync(join(root, ".git")) && !existsSync(prefix)) return undefined;
-  return { root, prefix };
+  if (!existsSync(prefix)) return undefined;
+  return { root: home, prefix };
 }
 
 export interface ProbeSite {
@@ -123,7 +114,7 @@ export async function collectProbes<Entry, Item>(
   unknown: (entry: Entry) => Item,
 ): Promise<Collected<Item>> {
   const reachable = isReachable(await resolveTargetStatus(target));
-  const host = reachable ? undefined : probeableHost(env ?? process.env, home);
+  const host = reachable ? undefined : probeableHost(home);
   if (!reachable && host === undefined) return { items: entries.map(unknown) };
 
   const probeTarget = host ? hostTargetFor(host.root, host.prefix, run, env ?? process.env) : target;
@@ -135,19 +126,16 @@ export async function collectProbes<Entry, Item>(
   return { items, hostPrefix: host?.prefix };
 }
 
-export function unreachableReason(status: string): string {
+function unreachableReason(status: string): string {
   return runtimeIsAbsent(status)
     ? "No container runtime is on PATH."
     : `The sandbox is not running (${status}).`;
 }
 
-export function sandboxRefusal(bin: string, noun: string, status: string): string {
-  if (runtimeIsAbsent(status)) {
-    return `${bin} ${noun}: no container runtime is on PATH.\n`;
-  }
+export function nodeOnlyRefusal(bin: string, noun: string, verb: string, id: string, status: string): string {
   return (
-    `${bin} ${noun}: the sandbox is not running (${status}).\n` +
-    `Start it with \`${bin} sandbox\`, then re-run this command.\n`
+    `${bin} ${noun}: ${unreachableReason(status)} \`${bin} ${noun} ${verb} ${id}\` runs only in a node.\n` +
+    `Run \`${bin} shell <name>\`, then run \`${bin} ${noun} ${verb} ${id}\` in the node.\n`
   );
 }
 
@@ -218,55 +206,56 @@ export async function markSandboxInstall(
   return r.exitCode === 0;
 }
 
+type HostSiteOptions = { env?: NodeJS.ProcessEnv; homedir?: () => string };
+
+export function hostReceiptRecordedOrUnreadable(field: HostReceiptField, id: string, opts: HostSiteOptions): boolean {
+  try {
+    return readHostConfig(opts.env ?? process.env, homeOf(opts))[field]?.[id] !== undefined;
+  } catch {
+    return true;
+  }
+}
+
 export async function uninstallFromHost(
-  noun: "harness" | "tool",
   entry: { id: string },
-  opts: { bin: string; env?: NodeJS.ProcessEnv; homedir?: () => string; force?: boolean },
+  opts: HostSiteOptions & { bin: string; force?: boolean },
   io: { stdout: (s: string) => void; stderr: (s: string) => void },
   run: LifecycleRunner,
   remove: (target: ExecutionTarget, prefix: string) => Promise<RemovalOutcome>,
-  refuseWorkspace: (workspace: string) => string | undefined = () => undefined,
+  field: HostReceiptField = "hostTools",
 ): Promise<number> {
   const bin = opts.bin;
+  const noun = field === "hostTools" ? "tool" : "harness";
   const env = opts.env ?? process.env;
   const home = homeOf(opts);
   const computed = hostPrefix(home);
-  const key = noun === "harness" ? "hostHarnesses" : "hostTools";
 
   let config: HostConfig;
-  let workspace: string;
   try {
     config = readHostConfig(env, home);
-    workspace = resolveHarnessRoot(undefined, env, home);
   } catch (err) {
     io.stderr(`${bin} ${noun}: ${messageOf(err)}\n`);
     return 1;
   }
 
-  const refusal = refuseWorkspace(workspace);
-  if (refusal !== undefined) {
-    io.stderr(refusal);
-    return 1;
-  }
-
-  const receipt = config[key]?.[entry.id];
+  const receipt = config[field]?.[entry.id];
   if (receipt === undefined && opts.force !== true) {
     io.stderr(
       `${bin} ${noun}: no record of installing ${entry.id} on this host.\n` +
-        `Removing it could delete a ${noun} you installed yourself. ` +
+        "Removing it could delete a tool you installed yourself. " +
         `Re-run with \`--force\` to remove it from ${computed}.\n`,
     );
     return 1;
   }
 
   const prefix = receipt === undefined || isRootToolReceipt(receipt) ? computed : receipt.prefix;
-  const outcome = await remove(hostTargetFor(receipt?.workspaceRoot ?? workspace, prefix, run, env), prefix);
+  const outcome = await remove(hostTargetFor(home, prefix, run, env), prefix);
 
   if (outcome.dropReceipt && receipt !== undefined) {
-    const remaining = { ...(config[key] ?? {}) };
+    const remaining = { ...(config[field] ?? {}) };
     delete remaining[entry.id];
     try {
-      writeHostConfig({ ...config, [key]: remaining }, env, home);
+      writeHostConfig({ ...config, [field]: remaining }, env, home);
     } catch (err) {
       io.stderr(`${bin} ${noun}: could not clear the install record: ${messageOf(err)}\n`);
       return 1;

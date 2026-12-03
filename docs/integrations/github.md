@@ -85,7 +85,7 @@ ssh -T git@github.com    # "Hi <user>! You've successfully authenticated…"
 ## Credential persistence
 
 The `gh` token lives in `~/.config/gh/`, inside the `/home/sandbox` mount. The
-token survives `agro stop` and `agro sandbox install docker`. `agro destroy`
+token survives `agro stop` and `agro sandbox create`. `agro destroy`
 deletes the home volume with the token and the keys. After a destroy, run
 `gh auth login` again. `storage.homePath` in `agro.json` keeps the home on a
 host path, and `agro destroy` leaves a host path in place.

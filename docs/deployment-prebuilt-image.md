@@ -1,11 +1,11 @@
-# Creating a sandbox: `agro sandbox install docker`
+# Creating a sandbox: `agro sandbox create`
 
-`agro sandbox install docker` creates a sandbox. Run the command on the host,
+`agro sandbox create` creates a sandbox. Run the command on the host,
 from any directory. The command writes a registry entry under
 `${AGRO_HOME:-~/.agro}/sandboxes/<name>/` and starts the container:
 
 ```bash
-agro sandbox install docker   # wizard: name, timezone, git identity, SSH, Docker socket
+agro sandbox create           # wizard: name, timezone, git identity, SSH, home path
 agro shell <name>             # attach as the sandbox user
 ```
 
@@ -92,9 +92,9 @@ the entrypoint detected:
 ## Pin an image
 
 ```bash
-agro sandbox install docker                     # run ghcr.io/mifunedev/agro:<CLI version>
-agro sandbox install docker --version=0.13.0    # pin the official 0.13.0 release
-agro sandbox install docker --image=<registry>/<image>:<tag>   # run a custom image
+agro sandbox create                     # run ghcr.io/mifunedev/agro:<CLI version>
+agro sandbox create --version=0.13.0    # pin the official 0.13.0 release
+agro sandbox create --image=<registry>/<image>:<tag>   # run a custom image
 ```
 
 - `--version <X.Y.Z>` selects `ghcr.io/mifunedev/agro:<X.Y.Z>`. The flag accepts
@@ -111,7 +111,7 @@ after `agro self-upgrade` the next start runs the image of the new CLI version.
 
 The CLI takes the image ref from the first source in this list that holds one:
 
-1. `--version <X.Y.Z>` or `--image=<ref>` on `agro sandbox install docker`
+1. `--version <X.Y.Z>` or `--image=<ref>` on `agro sandbox create`
 2. `AGRO_SANDBOX_IMAGE` in the process environment
 3. `image.ref` in the `agro.json` of the entry
 4. `ghcr.io/mifunedev/agro:<CLI version>`
@@ -120,7 +120,7 @@ To pin an existing sandbox, run these commands on the host:
 
 ```bash
 agro config set --sandbox <name> image.ref ghcr.io/mifunedev/agro:0.13.0
-agro stop <name> && agro sandbox install docker --name <name>
+agro stop <name> && agro sandbox create <name>
 ```
 
 To follow `latest`, set `image.ref` to `ghcr.io/mifunedev/agro:latest` and set
@@ -133,7 +133,7 @@ without a reinstall, use
 ```bash
 cd <your-project>
 agro vendor
-agro sandbox install docker --checkout "$PWD" --name <your-project>
+agro sandbox create <your-project> --checkout "$PWD"
 ```
 
 The CLI bind-mounts the checkout at `/home/sandbox/harness`. Your checkout then

@@ -26,17 +26,13 @@ agro harness status hermes        # one harness
 ![The editor terminal runs agro harness install opencode in the sandbox.](../img/harnesses-overview-install.png)
 Callouts: 1 is the command. 2 is the install target. 3 is the install result.
 
-When the sandbox is not running, `install` offers a host installation instead. See [Lifecycle commands → Host workspaces](../lifecycle-commands.md#host-workspaces-agro-workspace) for the host workspace model, precedence rules, and flags. One refusal matters here: the state home itself (`~/.agro`) can never be a harness root. If the resolved root is `~/.agro`, move it out first, for example `mv ~/.agro ~/agro`. Then re-run the install.
+A harness installs only in a node, never on the host. When no sandbox is reachable, `install` and `uninstall` exit 1. Run `agro shell <name>`, then run the command in the node. See [Lifecycle commands → Opening a shell](../lifecycle-commands.md#opening-a-shell-agro-shell).
 
 Flags:
 
 | Flag | Effect |
 |---|---|
 | `--json` | `list` and `status` only: machine-readable output |
-| `--host` | `install` only: install on the host when the sandbox is not running |
-| `--workspace <name>` | `install` only: select the existing host workspace `~/.agro/workspaces/<name>`; implies `--host` |
-| `--path <dir>` | `install` only: select an existing harness root outside the registry; implies `--host` |
-| `--force` | `uninstall` only: remove on the host with no recorded install |
 
 `agro harness` also works from inside the sandbox. There it installs into the environment you are already in, and `list`/`status` report the CLIs present rather than `?`. See [Lifecycle commands → Where you are standing when you type `agro`](../lifecycle-commands.md#where-you-are-standing-when-you-type-agro).
 
@@ -52,8 +48,6 @@ claude update                      # the harness updates itself
 If AGRO installed the harness, `agro harness install <id>` runs the install command of the catalog entry again. Each install command installs the latest version.
 
 - In the sandbox, AGRO writes the marker `/home/sandbox/.local/share/agro/harnesses/<id>.installed` after an install. If the marker exists and the binary runs, the command prints `updating <title> in the sandbox…`.
-- On the host, AGRO records the install in the host config. If the record exists and the binary runs, the command prints `updating <title> on the host…`.
-- On the host, if the binary runs but is outside `~/.local/bin` and has no record, AGRO did not install the binary. The command prints `already installed` and changes nothing.
 
 For Hermes, the update also configures the Hermes workspace again.
 
@@ -63,13 +57,12 @@ A new image can change the Node major, for example from Node 22 to Node 24. The 
 
 ## Removing a harness
 
-`agro harness uninstall <id>` undoes an install. The command resolves its target exactly as `install` does: the running sandbox when one is reachable, the host when none is.
+`agro harness uninstall <id>` undoes an install. The command resolves its target exactly as `install` does: the running sandbox. When no sandbox is reachable, the command exits 1.
 
-In the sandbox the command removes from `/home/sandbox/.local` with no further checks. On the host the command removes only what it recorded, and refuses when no record exists unless you pass `--force`.
+In the sandbox the command removes from `/home/sandbox/.local` with no further checks.
 
 ```bash
-agro harness uninstall opencode           # sandbox if running, else the host record
-agro harness uninstall opencode --force   # host removal with no record, from ~/.local
+agro harness uninstall opencode
 ```
 
 Each catalog entry has a `kind`. `installable` harnesses install through the verb. `npx` fetches an `on-demand` harness (T3 Code) at each run; AGRO never installs it. An install persists because the home volume persists. `agro destroy` removes that volume, and the install with it.

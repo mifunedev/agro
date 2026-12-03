@@ -178,7 +178,7 @@ explanations in `docs/` and reusable procedures in canonical skills.
 
 Use the lifecycle in this order:
 
-1. Run `agro sandbox install docker` on the host.
+1. Run `agro sandbox create` on the host.
 2. Run `agro shell <name>`.
 3. Run `agro tool install herdr`, then `herdr`.
 4. Run `gh auth login && gh auth setup-git` once from the first Herdr pane.

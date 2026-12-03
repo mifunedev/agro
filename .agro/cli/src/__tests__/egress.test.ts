@@ -121,6 +121,27 @@ describe("agro egress log", () => {
   });
 });
 
+describe("agro egress under an inherited SANDBOX_NAME", () => {
+  it.each(["log", "reload"] as const)("%s gives compose the entry identity", (verb) => {
+    makeEntry({ ...ALLOWLIST, nodeId: "0a1b2c3d4e5f", storage: { homeVolume: "agro-home-0a1b2c3d4e5f" } });
+    vi.stubEnv("SANDBOX_NAME", "other");
+    vi.stubEnv("AGRO_NODE_ID", "other");
+    vi.stubEnv("AGRO_HOME_VOLUME", "other");
+    const seen: { args: string[]; env?: NodeJS.ProcessEnv }[] = [];
+    const run: LifecycleRunner = (_cmd, args, opts) => {
+      seen.push({ args: [...args], ...(opts.env ? { env: { ...opts.env } } : {}) });
+      return { status: 0, stdout: "" };
+    };
+    expect(runEgress(verb, { bin: "agro", name: ENTRY_NAME, run }, makeIo().io)).toBe(0);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].env?.SANDBOX_NAME).toBe(ENTRY_NAME);
+    expect(seen[0].env?.AGRO_NODE_ID).toBe("0a1b2c3d4e5f");
+    expect(seen[0].env?.AGRO_HOME_VOLUME).toBe("agro-home-0a1b2c3d4e5f");
+    expect(seen[0].args).not.toContain("other");
+    expect(Object.values(seen[0].env ?? {})).not.toContain("other");
+  });
+});
+
 describe("agro egress reload", () => {
   it("regenerates egress-allow.txt and reconfigures the proxy through the compose wrapper", () => {
     const root = makeEntry(ALLOWLIST);

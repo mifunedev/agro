@@ -130,9 +130,9 @@ describe("named volumes — what destroy is about to delete", () => {
 });
 
 describe("destroy confirmation phrase", () => {
-  it("prefers the ambient SANDBOX_NAME, matching what compose interpolates", () => {
+  it("prefers agro.json over an inherited SANDBOX_NAME", () => {
     vi.stubEnv("SANDBOX_NAME", "from-env");
-    expect(destroyConfirmationPhrase(makeRepo("from-file"))).toBe("from-env");
+    expect(destroyConfirmationPhrase(makeRepo("from-file"))).toBe("from-file");
   });
 
   it("falls back to agro.json, then to the default", () => {
@@ -340,6 +340,8 @@ describe("agro destroy — attached hands", () => {
       ["docker", "volume", "rm"],
       ["docker", "volume", "rm"],
       ["bash", join(root, ".agro", "scripts", "docker-compose.sh"), "--extra-env-file"],
+      ["docker", "volume", "ls"],
+      ["docker", "network", "ls"],
     ]);
     expect(calls[1].args).toEqual(["rm", "-f", "c1"]);
     expect(calls[2].args).toEqual(["rm", "-f", "c2"]);
@@ -358,7 +360,9 @@ describe("agro destroy — attached hands", () => {
     const { io } = makeIo();
 
     expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, withHands: true }, io)).toBe(0);
-    expect(calls.map((call) => call.cmd)).toEqual(["docker", "docker", "docker", "docker", "docker", "docker", "docker", "bash"]);
+    expect(calls.map((call) => call.cmd)).toEqual([
+      "docker", "docker", "docker", "docker", "docker", "docker", "docker", "bash", "docker", "docker",
+    ]);
     expect(calls[0].args.slice(0, 6)).toEqual(["ps", "-a", ...HAND_FILTERS]);
     expect(calls[1].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Repository}}:{{.Tag}}"]);
     expect(calls[2].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
@@ -367,6 +371,8 @@ describe("agro destroy — attached hands", () => {
     expect(calls[5].args).toEqual(["volume", "rm", "agro-hand-builder"]);
     expect(calls[6].args).toEqual(["volume", "rm", "agro-hand-reviewer"]);
     expect(calls[7].args.slice(3)).toEqual(["down", "-v"]);
+    expect(calls[8].args).toEqual(["volume", "ls", "--filter", "name=^acme_workspace$", "--format", "{{.Name}}"]);
+    expect(calls[9].args).toEqual(["network", "ls", "--filter", `name=^agro-net-${NODE_ID}$`, "--format", "{{.Name}}"]);
   });
 
   it("issues no sweep without --with-hands when no hand container exists", async () => {
@@ -374,7 +380,12 @@ describe("agro destroy — attached hands", () => {
     const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
     const { io } = makeIo();
     expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
-    expect(calls.map((call) => [call.cmd, call.args[0]])).toEqual([["docker", "ps"], ["bash", calls[1].args[0]]]);
+    expect(calls.map((call) => [call.cmd, call.args[0], call.args[1]])).toEqual([
+      ["docker", "ps", "-a"],
+      ["bash", calls[1].args[0], calls[1].args[1]],
+      ["docker", "volume", "ls"],
+      ["docker", "network", "ls"],
+    ]);
   });
 
   it("names the leftover sweep in the --with-hands prompt", async () => {
@@ -395,6 +406,18 @@ describe("agro destroy — attached hands", () => {
     const { out, io } = makeIo(["acme"]);
     expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
     expect(out.join("")).not.toContain("agro-net-");
+  });
+
+  it("removes no network of an egress-allowlist brain that has no brain network", async () => {
+    const root = makeBrain();
+    writeFileSync(
+      join(root, "agro.json"),
+      `${JSON.stringify({ version: 1, name: "acme", nodeId: NODE_ID, access: { egress: "allowlist" } })}\n`,
+    );
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, makeIo().io)).toBe(0);
+    expect(calls.filter((call) => call.args[0] === "network").map((call) => call.args[1])).toEqual(["ls"]);
+    expect(existsSync(root)).toBe(false);
   });
 
   it("names the brain network line for a default-egress brain", async () => {
@@ -446,7 +469,7 @@ describe("agro destroy — attached hands", () => {
     const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
     const { io } = makeIo();
     expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
-    expect(calls.map((call) => call.cmd)).toEqual(["docker", "bash"]);
+    expect(calls.map((call) => call.cmd)).toEqual(["docker", "bash", "docker", "docker"]);
   });
 
   it("skips the hand check when the entry has no nodeId", async () => {
@@ -456,6 +479,94 @@ describe("agro destroy — attached hands", () => {
     const { io } = makeIo();
     expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
     expect(calls.map((call) => call.cmd)).toEqual(["bash"]);
+  });
+});
+
+describe("agro destroy — the entry's home volume and brain network", () => {
+  const NODE_ID = "19b3516a4565";
+  const VOLUME = `agro-home-${NODE_ID}`;
+  const NETWORK = `agro-net-${NODE_ID}`;
+
+  function makeRenamedBrain(storage: Record<string, string> = { homeVolume: VOLUME }): string {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo("agrotest-b");
+    writeFileSync(join(root, "agro.json"), `${JSON.stringify({ version: 1, name: "agrotest-b", nodeId: NODE_ID, storage })}\n`);
+    return root;
+  }
+
+  function leftovers(opts: { volume?: boolean; network?: boolean; attached?: string } = {}): (args: string[]) => RunResult {
+    return (args) => {
+      const verb = `${args[0]} ${args[1]}`;
+      if (verb === "volume ls") return { status: 0, stdout: opts.volume === true ? `${VOLUME}\n` : "" };
+      if (verb === "network ls") return { status: 0, stdout: opts.network === true ? `${NETWORK}\n` : "" };
+      if (verb === "network inspect") return { status: 0, stdout: `${opts.attached ?? "0"}\n` };
+      return { status: 0, stdout: "" };
+    };
+  }
+
+  const dockerAfterCompose = (calls: RecordedCall[]): string[] =>
+    calls.slice(calls.findIndex((call) => call.cmd === "bash") + 1).map((call) => call.args.join(" "));
+
+  it("removes the home volume and the brain network after `down -v` when they still exist", async () => {
+    const root = makeRenamedBrain();
+    const { calls, run } = makeRunner({ status: 0 }, leftovers({ volume: true, network: true }));
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, makeIo().io)).toBe(0);
+    expect(dockerAfterCompose(calls)).toEqual([
+      `volume ls --filter name=^${VOLUME}$ --format {{.Name}}`,
+      `volume rm ${VOLUME}`,
+      `network ls --filter name=^${NETWORK}$ --format {{.Name}}`,
+      `network inspect -f {{len .Containers}} ${NETWORK}`,
+      `network rm ${NETWORK}`,
+    ]);
+    expect(existsSync(root)).toBe(false);
+  });
+
+  it("removes nothing more when `down -v` already removed both", async () => {
+    makeRenamedBrain();
+    const { calls, run } = makeRunner({ status: 0 }, leftovers());
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, makeIo().io)).toBe(0);
+    expect(dockerAfterCompose(calls)).toEqual([
+      `volume ls --filter name=^${VOLUME}$ --format {{.Name}}`,
+      `network ls --filter name=^${NETWORK}$ --format {{.Name}}`,
+    ]);
+  });
+
+  it("names only the entry's own volume and network in every removal", async () => {
+    makeRenamedBrain();
+    const run = makeRunner({ status: 0 }, (args) =>
+      args[1] === "ls"
+        ? { status: 0, stdout: `${VOLUME}x\nagro-home-other\n${NETWORK}x\nagro-hands\n` }
+        : { status: 0, stdout: "" },
+    );
+    expect(await runDestroy({ bin: "agro", ...entry, run: run.run, yes: true }, makeIo().io)).toBe(0);
+    expect(dockerAfterCompose(run.calls).filter((line) => / rm /.test(` ${line} `))).toEqual([]);
+  });
+
+  it("keeps the network and the entry and exits 1 while a container is attached", async () => {
+    const root = makeRenamedBrain();
+    const { calls, run } = makeRunner({ status: 0 }, leftovers({ network: true, attached: "1" }));
+    const { err, io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(1);
+    expect(dockerAfterCompose(calls)).not.toContain(`network rm ${NETWORK}`);
+    expect(err.join("")).toContain(`the network ${NETWORK} still has 1 attached container(s)`);
+    expect(existsSync(root)).toBe(true);
+  });
+
+  it("skips the volume when the home is a host bind", async () => {
+    makeRenamedBrain({ homePath: "/srv/home", homeVolume: VOLUME });
+    const { calls, run } = makeRunner({ status: 0 }, leftovers({ volume: true }));
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, makeIo().io)).toBe(0);
+    expect(dockerAfterCompose(calls)).toEqual([`network ls --filter name=^${NETWORK}$ --format {{.Name}}`]);
+  });
+
+  it("names the volume and the network in the confirmation text", async () => {
+    makeRenamedBrain();
+    const { run } = makeRunner({ status: 0 }, leftovers());
+    const { out, io } = makeIo(["agrotest-b"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
+    const text = out.join("");
+    expect(text).toContain(`  ${VOLUME}\n`);
+    expect(text).toContain(`removes the brain network ${NETWORK}`);
   });
 });
 

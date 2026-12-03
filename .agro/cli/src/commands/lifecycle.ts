@@ -3,7 +3,6 @@ import { tmpdir } from "node:os";
 import { basename, join, sep } from "node:path";
 import {
   ExecutionExitError,
-  ExecutionSpawnError,
   HostOnlyError,
   resolveExecutionTarget,
   runningInsideSandbox,
@@ -15,26 +14,28 @@ import {
   type LifecycleRunner,
   type RunResult,
 } from "../lib/execution/runner.js";
-import { renderComposeEnv } from "../lib/config-render.js";
+import { renderComposeEnv, renderComposeVars } from "../lib/config-render.js";
 import { getAgroConfigValue, agroConfigPath, readAgroConfig, VOLUME_NAME, type AgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
 import {
   ensureNodeIdentity,
+  entryRoot,
   legacyHomeVolume,
+  listEntries,
   materialize,
   materializeOptions,
+  readSandboxEntry,
   registryRoot,
   resolveSandboxEntry,
   type SandboxEntry,
 } from "../lib/registry.js";
-import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
+import type { HandOutcome } from "../lib/hands/provider.js";
+import type { HandShell } from "./hands.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { BRAIN_LABEL, brainHandFilters, brainNetwork, dockerCall, HAND_PREFIX } from "../lib/hands/docker-provider.js";
-import type { HandOutcome } from "../lib/hands/provider.js";
-
 
 export interface LifecycleIO {
   stdout: (s: string) => void;
@@ -67,6 +68,24 @@ function writeComposeEnv(root: string, dir: string): string {
     encoding: "utf8",
   });
   return file;
+}
+
+const ENTRY_IDENTITY_KEYS = ["SANDBOX_NAME", "AGRO_NODE_ID", "AGRO_HOME_VOLUME"] as const;
+
+export function composeChildEnv(
+  root: string,
+  overrides: Record<string, string> = {},
+): NodeJS.ProcessEnv | undefined {
+  const file = agroConfigPath(root);
+  if (!existsSync(file)) {
+    return Object.keys(overrides).length === 0 ? undefined : { ...process.env, ...overrides };
+  }
+  const config = readAgroConfig(file);
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of ENTRY_IDENTITY_KEYS) delete env[key];
+  for (const { key, value } of renderComposeVars(config)) env[key] = value;
+  env.SANDBOX_NAME = config.name || DEFAULT_SANDBOX_NAME;
+  return { ...env, ...overrides };
 }
 
 export function withComposeEnvFile<T>(root: string, fn: (extraArgs: string[]) => T): T {
@@ -137,33 +156,6 @@ function fromProcessEnv(key: string): string | undefined {
   return value !== undefined && value !== "" ? value : undefined;
 }
 
-function dockerSocketConfigured(root: string): boolean {
-  return configuredField(root, "access.dockerSocket") !== undefined;
-}
-
-async function maybePromptDockerSocket(root: string, io: LifecycleIO, bin: string): Promise<void> {
-  if (dockerSocketConfigured(root)) return;
-  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-  if (!interactive) return;
-  const envDir = join(root, ".devcontainer");
-  if (!existsSync(envDir)) return;
-  const askFn = io.ask ?? prompt.ask;
-  const answer = (
-    await askFn(
-      "Mount host Docker socket into the sandbox? (effectively host root — enable only if the agent must drive Docker) [y/N]",
-    )
-  )
-    .trim()
-    .toLowerCase();
-  const enabled = answer === "y" || answer === "yes";
-  setEnvValue(root, "DOCKER_SOCKET", enabled ? "true" : "false", bin);
-  io.stdout(
-    enabled
-      ? "DOCKER_SOCKET=true — host Docker socket will be mounted\n"
-      : "DOCKER_SOCKET=false — host Docker socket stays unmounted\n",
-  );
-}
-
 export function configuredImage(root: string): string | undefined {
   return agroEnvValue(process.env, "SANDBOX_IMAGE") ?? configuredString(root, "image.ref");
 }
@@ -179,8 +171,7 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
   const imageRef = useImage
     ? (opts.imageRef ?? configuredImage(root) ?? officialImageRef(AGRO_VERSION))
     : undefined;
-  const env: NodeJS.ProcessEnv | undefined =
-    imageRef === undefined ? undefined : { ...process.env, ...agroEnvPair("SANDBOX_IMAGE", imageRef) };
+  const env = composeChildEnv(root, imageRef === undefined ? {} : agroEnvPair("SANDBOX_IMAGE", imageRef));
 
   if (opts.printArgv === true) {
     const script = requireLifecycleScript(root, "docker-compose.sh");
@@ -208,7 +199,6 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
     io.stderr(`${new HostOnlyError(`\`${opts.bin} sandbox\``).message}\n`);
     return 1;
   }
-  await maybePromptDockerSocket(root, io, opts.bin);
   requireLifecycleScript(root, "docker-compose.sh");
   ensureSandboxPassword(root);
 
@@ -241,15 +231,19 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
 }
 
 export function configuredContainerName(root: string): string | undefined {
-  return fromProcessEnv("SANDBOX_NAME") ?? configuredString(root, "name");
+  return configuredString(root, "name");
+}
+
+export function containerNameFor(configuredName: string | undefined): string {
+  return configuredName || (fromProcessEnv("SANDBOX_NAME") ?? DEFAULT_CONTAINER_NAME);
 }
 
 export function composeProjectName(config: AgroConfig | undefined): string {
-  return fromProcessEnv("SANDBOX_NAME") ?? (config?.name || DEFAULT_CONTAINER_NAME);
+  return containerNameFor(config?.name);
 }
 
-function sandboxName(root: string): string {
-  return configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
+export function sandboxContainerName(root: string): string {
+  return containerNameFor(configuredContainerName(root));
 }
 
 export interface SandboxTarget {
@@ -262,26 +256,130 @@ export function resolveSandboxTarget(
   command: string,
 ): SandboxTarget {
   const root = sandboxRoot(opts, command);
-  return { root, container: sandboxName(root) };
+  return { root, container: sandboxContainerName(root) };
 }
 
-export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
+export const SHELL_ENTRY =
+  'cd ~/.agro/workspaces/harness 2>/dev/null || cd ~/harness 2>/dev/null || cd ~; s=$(getent passwd "$(id -un)" 2>/dev/null | cut -d: -f7); exec "${s:-/bin/sh}" -l';
+
+export type HandShellResolver = (ref: string, provider: string | undefined) => Promise<HandOutcome<HandShell>>;
+
+export interface ShellOptions extends SandboxTargetOptions {
+  provider?: string;
+  resolveHand?: HandShellResolver;
+  inContainer?: () => boolean;
+}
+
+interface DockerNode {
+  container: string;
+  state: string;
+  name: string;
+  handName: string;
+  role: string;
+}
+
+const DOCKER_NODE_FORMAT =
+  '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}\t{{.Label "agro.role"}}';
+
+function dockerNodes(run: LifecycleRunner): DockerNode[] {
+  const r = run("docker", ["ps", "-a", "--filter", "label=agro.node=1", "--format", DOCKER_NODE_FORMAT], {
+    stdio: "capture",
+  });
+  if (r.error || r.status !== 0) return [];
+  return (r.stdout ?? "")
+    .split("\n")
+    .filter((line) => line.trim() !== "")
+    .map((line) => {
+      const [container = "", state = "", name = "", handName = "", role = ""] = line.trim().split("\t");
+      return { container, state, name: name === "" ? container : name, handName, role };
+    });
+}
+
+function attachShell(bin: string, run: LifecycleRunner, cmd: string, args: string[]): number {
+  const r = run(cmd, args, { stdio: "inherit" });
+  if (r.error?.code === "ENOENT") {
+    throw new Error(`${cmd} is required for \`${bin} shell\` but was not found on PATH`);
+  }
+  assertSpawned(r, cmd);
+  return r.status ?? 1;
+}
+
+function openContainer(
+  bin: string,
+  run: LifecycleRunner,
+  io: LifecycleIO,
+  node: Pick<DockerNode, "container" | "handName" | "role"> & { state: string | undefined },
+  name: string,
+): number {
+  const { container, state } = node;
+  if (state !== undefined && state !== "running") {
+    const hand = node.role === "hand";
+    const status = state === "paused" ? "paused" : "stopped";
+    const remedy = hand
+      ? `${bin} hands resume ${node.handName === "" ? name : node.handName}`
+      : state === "paused"
+        ? `docker unpause ${container}`
+        : `${bin} restart ${name}`;
+    io.stderr(`${bin} shell: ${name} is ${status}. Run \`${remedy}\`.\n`);
+    return 1;
+  }
+  return attachShell(bin, run, "docker", ["exec", "-it", "--user", "sandbox", container, "sh", "-c", SHELL_ENTRY]);
+}
+
+function foundLine(found: string[]): string {
+  return found.length === 0 ? "Found no nodes." : `Found: ${[...new Set(found)].sort().join(", ")}.`;
+}
+
+export async function runShell(opts: ShellOptions, io: LifecycleIO): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const { root, container: name } = resolveSandboxTarget(opts, `${opts.bin} shell`);
-  const target = resolveExecutionTarget({ projectRoot: root, container: name, run });
-  let code: number;
-  try {
-    code = target.attach({ argv: ["zsh"], user: "sandbox" });
-  } catch (err) {
-    if (err instanceof ExecutionSpawnError && err.code === "ENOENT") {
-      throw new Error(`${err.binary} is required for \`${opts.bin} shell\` but was not found on PATH`);
+  const { bin, name } = opts;
+  const command = `${bin} shell`;
+  const local = opts.provider === undefined;
+  if (opts.provider === "docker" && name !== undefined) {
+    const inContainer = opts.inContainer ?? (await import("./hands.js")).insideContainer;
+    if (!inContainer()) {
+      const hands = dockerNodes(run).filter((n) => n.role === "hand");
+      const hand = hands.find((n) => n.handName === name) ?? hands.find((n) => n.name === name);
+      if (hand !== undefined) return openContainer(bin, run, io, hand, name);
+      io.stderr(`${bin} shell: no docker hand named ${name}. ${foundLine(hands.map((n) => n.handName || n.name))}\n`);
+      return 1;
     }
-    throw err;
   }
-  if (code !== 0) {
-    io.stderr(`container \`${name}\` not running? start it with \`${opts.bin} restart ${name}\`\n`);
+  const entries = local ? listEntries() : [];
+  const isEntry = name !== undefined && entries.includes(name);
+  if (isEntry) readSandboxEntry(entryRoot(name), command);
+  const unnamed = local && name === undefined ? resolveSandboxTarget(opts, command) : undefined;
+  const nodes = local ? dockerNodes(run) : [];
+  const openEntry = ({ root, container }: SandboxTarget): number => {
+    const node = nodes.find((n) => n.container === container);
+    return openContainer(
+      bin,
+      run,
+      io,
+      { container, state: node?.state, handName: node?.handName ?? "", role: node?.role ?? "brain" },
+      name ?? basename(root),
+    );
+  };
+  if (unnamed !== undefined) return openEntry(unnamed);
+  if (local && name !== undefined) {
+    const node = nodes.find((n) => n.name === name) ?? nodes.find((n) => n.handName === name);
+    if (node !== undefined) return openContainer(bin, run, io, node, name);
+    if (isEntry) return openEntry(resolveSandboxTarget(opts, command));
   }
-  return code;
+  if (name === undefined) {
+    io.stderr(`${bin} shell: --provider needs a hand name\n`);
+    return 1;
+  }
+  const resolveHand = opts.resolveHand ?? (await import("./hands.js")).resolveHandShell;
+  const hand = await resolveHand(name, opts.provider);
+  if (hand.ok) {
+    return attachShell(bin, run, "ssh", ["-t", ...hand.value.options, "--", hand.value.dest, SHELL_ENTRY]);
+  }
+  if (local) {
+    io.stderr(`${bin} shell: no node named ${name}. ${foundLine([...nodes.map((n) => n.name), ...entries])}\n`);
+  }
+  io.stderr(`${bin} shell: ${hand.error}\n`);
+  return 1;
 }
 
 const COMPOSE_VERBS = Object.freeze({
@@ -313,27 +411,28 @@ export function runComposeVerb(
     process.stderr.write(hostOnlyRefusal(opts.bin, verb));
     return 1;
   }
-  const run = opts.run ?? spawnRunner;
   const root = sandboxRoot(opts, `${opts.bin} ${verb}`);
+  return runComposeAt(root, [...COMPOSE_VERBS[verb], ...extra], opts.run, verb);
+}
+
+export function runComposeAt(
+  root: string,
+  args: string[],
+  run: LifecycleRunner = spawnRunner,
+  label: string = args[0] ?? "",
+): number {
   const script = requireLifecycleScript(root, "docker-compose.sh");
+  const env = composeChildEnv(root);
   return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, ...COMPOSE_VERBS[verb], ...extra], {
-      stdio: "inherit",
-    });
-    assertSpawned(r, `bash ${script} ${verb}`);
+    const r = run("bash", [script, ...extraArgs, ...args], { stdio: "inherit", ...(env ? { env } : {}) });
+    assertSpawned(r, `bash ${script} ${label}`);
     return r.status ?? 1;
   });
 }
 
 export function runComposeConfig(opts: SandboxTargetOptions, extra: string[] = []): number {
-  const run = opts.run ?? spawnRunner;
   const root = sandboxRoot(opts, `${opts.bin} compose config`);
-  const script = requireLifecycleScript(root, "docker-compose.sh");
-  return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, "config", ...extra], { stdio: "inherit" });
-    assertSpawned(r, `bash ${script} config`);
-    return r.status ?? 1;
-  });
+  return runComposeAt(root, ["config", ...extra], opts.run);
 }
 
 const VOLUME_KEY_LINE = new RegExp(`^ {2}(${VOLUME_NAME.source.slice(1, -1)}):\\s*$`);
@@ -359,7 +458,7 @@ export function namedVolumes(root: string): string[] {
 
 export function namedVolumeNames(root: string, config: AgroConfig | undefined): string[] {
   const project = composeProjectName(config);
-  const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? config?.storage?.homeVolume;
+  const homeVolume = config === undefined ? fromProcessEnv("AGRO_HOME_VOLUME") : config.storage?.homeVolume;
   return namedVolumes(root).map((volume) =>
     volume === "workspace" ? (homeVolume ?? legacyHomeVolume(project)) : `${project}_${volume}`,
   );
@@ -418,8 +517,48 @@ function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]
   return { ok: true, value: undefined };
 }
 
+function entryHomeVolume(config: AgroConfig): string | undefined {
+  const homePath = config.storage?.homePath;
+  return homePath !== undefined && homePath !== "" ? undefined : config.storage?.homeVolume;
+}
+
+function existsByName(run: LifecycleRunner, kind: "volume" | "network", name: string): HandOutcome<boolean> {
+  const listed = dockerCall(run, [kind, "ls", "--filter", `name=^${name}$`, "--format", "{{.Name}}"]);
+  if (!listed.ok) return listed;
+  return { ok: true, value: listed.value.split("\n").some((line) => line.trim() === name) };
+}
+
+function removeLeftovers(run: LifecycleRunner, config: AgroConfig): string[] {
+  const problems: string[] = [];
+  const volume = entryHomeVolume(config);
+  if (volume !== undefined) {
+    const found = existsByName(run, "volume", volume);
+    if (!found.ok) problems.push(found.error);
+    else if (found.value) {
+      const removed = dockerCall(run, ["volume", "rm", volume]);
+      if (!removed.ok) problems.push(`could not remove the volume ${volume}: ${removed.error}`);
+    }
+  }
+  if (config.nodeId !== undefined) {
+    const network = brainNetwork(config.nodeId);
+    const found = existsByName(run, "network", network);
+    if (!found.ok) problems.push(found.error);
+    else if (found.value) {
+      const attached = dockerCall(run, ["network", "inspect", "-f", "{{len .Containers}}", network]);
+      if (!attached.ok) problems.push(attached.error);
+      else if (attached.value.trim() !== "0") {
+        problems.push(`the network ${network} still has ${attached.value.trim()} attached container(s)`);
+      } else {
+        const removed = dockerCall(run, ["network", "rm", network]);
+        if (!removed.ok) problems.push(`could not remove the network ${network}: ${removed.error}`);
+      }
+    }
+  }
+  return problems;
+}
+
 export function destroyConfirmationPhrase(root: string): string {
-  return sandboxName(root);
+  return sandboxContainerName(root);
 }
 
 export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise<number> {
@@ -482,7 +621,7 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     }
 
     if (nodeId !== undefined && config.access?.egress !== "allowlist") {
-      io.stdout(`\`down -v\` also removes the brain network ${brainNetwork(nodeId)}.\n\n`);
+      io.stdout(`It also removes the brain network ${brainNetwork(nodeId)}.\n\n`);
     }
     if (hands.length > 0) {
       io.stdout(
@@ -514,7 +653,16 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   }
 
   const code = runComposeVerb("destroy", { ...opts, name: basename(root) });
-  if (code === 0 && root.startsWith(registryRoot() + sep)) {
+  if (code !== 0) return code;
+  const leftovers = removeLeftovers(run, config);
+  if (leftovers.length > 0) {
+    io.stderr(
+      `${opts.bin} destroy: ${leftovers.join("; ")}. The entry ${root} stays. ` +
+        `Fix the cause, then run \`${opts.bin} destroy ${basename(root)} --yes\` again.\n`,
+    );
+    return 1;
+  }
+  if (root.startsWith(registryRoot() + sep)) {
     rmSync(root, { recursive: true, force: true });
     io.stdout(`removed the sandbox entry ${root}\n`);
   }

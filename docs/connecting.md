@@ -30,8 +30,10 @@ agro shell <name>
 ![The browser editor shows the node workspace and a terminal that runs agro shell into the sandbox.](img/connecting-editor-shell.png)
 Callouts: 1 is the node workspace in the **Explorer**. 2 is the command. 3 is the shell in the sandbox.
 
-`agro shell` attaches as the `sandbox` user. `agro sandbox list` prints the
-names. If the target container has no `sandbox` user, run
+`agro shell` attaches as the `sandbox` user and opens a login shell in the
+harness folder. `agro shell` also opens a hand. See
+[Lifecycle commands → Opening a shell](lifecycle-commands.md#opening-a-shell-agro-shell).
+`agro sandbox list` prints the names. If the target container has no `sandbox` user, run
 `docker exec -it -u <user> <container> zsh`.
 
 Option A forwards no ports. You cannot open `localhost:3000` in your laptop
@@ -41,7 +43,7 @@ browser through this option alone.
 > Container* reads `.devcontainer/devcontainer.json`, which names only
 > `docker-compose.yml`. It bypasses `.agro/scripts/docker-compose.sh` and applies
 > no compose overlays: no SSH, no host Docker socket, and no `composeOverrides`
-> entry. Create the sandbox with `agro sandbox install docker`, then attach.
+> entry. Create the sandbox with `agro sandbox create`, then attach.
 > Details:
 > [lifecycle commands](lifecycle-commands.md#vs-code-reopen-in-container-applies-no-overlays).
 
@@ -143,7 +145,7 @@ services:
 
 ```bash
 agro config set composeOverrides /srv/agro/docker-compose.expose.yml --sandbox <name>
-agro stop <name> && agro sandbox install docker --name <name>
+agro stop <name> && agro sandbox create <name>
 ```
 
 A `0.0.0.0` bind exposes the port on every host interface, including a public

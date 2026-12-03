@@ -37,9 +37,11 @@ export function nonEmpty(value: string | undefined): string | undefined {
 
 export { DockerComposeExecutionTarget, type DockerComposeTargetOptions };
 export {
+  CONTAINERENV_FILE,
   DOCKERENV_FILE,
   EXECUTION_TARGET_ENV,
   runningInsideSandbox,
+  runningOnVmNode,
   SANDBOX_MARKER_FILE,
   sandboxFallbackWarning,
 } from "./detect.js";

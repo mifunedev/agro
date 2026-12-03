@@ -66,7 +66,7 @@ res E03-egress-setting "$(verdict "$rc")" "rc=$rc $(printf '%s' "$out" | flat 12
 
 echo "== E04 install"
 t0=$(date +%s)
-agro sandbox install docker --name "$N" --checkout "$CLONE" --yes >/tmp/sandbox-install.log 2>&1; rc=$?
+agro sandbox create "$N" --checkout "$CLONE" --yes >/tmp/sandbox-install.log 2>&1; rc=$?
 tail -8 /tmp/sandbox-install.log | quote
 res E04-install "$(verdict "$rc")" "rc=$rc secs=$(( $(date +%s) - t0 ))"
 

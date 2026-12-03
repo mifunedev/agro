@@ -55,7 +55,7 @@ not have to match a later canonical version.
 - The npm token has publish rights for the `@mifune` scope, including the
   `@mifune/agro` package name.
 - The GHCR package `mifunedev/agro` is set to public after its first push. A new
-  GHCR package is private by default, so `agro sandbox install docker` cannot
+  GHCR package is private by default, so `agro sandbox create` cannot
   pull it until the operator changes the visibility.
 - The operator sets the GHCR package `mifunedev/mifunetu` to public after its
   first push. Until then, an anonymous pull of the image fails.
@@ -90,7 +90,7 @@ Install the pre-release:
 
 ```bash
 npm i -g @mifune/agro@minimal
-agro sandbox install docker --version 0.15.0-minimal.1
+agro sandbox create --version 0.15.0-minimal.1
 ```
 
 ## 1. Resolve the canonical destination

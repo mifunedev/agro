@@ -68,14 +68,14 @@ agro --help
 
 ### 2. Create the sandbox
 
-`agro sandbox install docker` runs from **any** directory and needs no project
+`agro sandbox create` runs from **any** directory and needs no project
 checkout.
 
 Set up the sandbox, then enter it. For checkout and persistent home options, see [Create the sandbox](docs/installation.md#create-the-sandbox).
 
 ```bash
 # Create a sandbox with the setup wizard
-agro sandbox install docker
+agro sandbox create
 
 # Enter the sandbox; replace <name> with your sandbox name
 agro shell <name>

@@ -1,17 +1,19 @@
 import { messageOf } from "./execution/runner.js";
 import { existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from "node:fs";
-import { basename, dirname, isAbsolute, join, resolve } from "node:path";
-import { HARNESS_ALIASES } from "./harnesses/catalog.js";
+import { basename, dirname, isAbsolute, join } from "node:path";
 import { resolveUserStateHome } from "./layout.js";
-import { ENTRY_NAME } from "./registry.js";
 
 const HOST_CONFIG_MODE = 0o644;
 
 export const HOST_CONFIG_FILE = "config.json";
 
-export const WORKSPACES_SUBDIR = "workspaces";
+const WORKSPACES_SUBDIR = "workspaces";
 
-export const DEFAULT_WORKSPACE_NAME = "harness";
+const HARNESS_FOLDER_NAME = "harness";
+
+const RETIRED_FIELDS = ["harnessRoot"] as const;
+
+const RETIRED_RECEIPT_FIELDS = ["workspaceRoot"] as const;
 
 export const HAND_PROVIDER_IDS = ["console", "exedev", "docker"] as const;
 
@@ -23,32 +25,31 @@ export interface HostHandsSettings {
   provider?: HandProviderId;
 }
 
-export interface HostHarnessReceipt {
+export interface HostPrefixToolReceipt {
   prefix: string;
   binary: string;
   binPath: string;
   installedAt: string;
-  workspaceRoot?: string;
 }
 
 export interface HostRootToolReceipt {
   scope: "root";
   binary: string;
   installedAt: string;
-  workspaceRoot?: string;
 }
 
-export type HostToolReceipt = HostHarnessReceipt | HostRootToolReceipt;
+export type HostToolReceipt = HostPrefixToolReceipt | HostRootToolReceipt;
 
 export function isRootToolReceipt(receipt: HostToolReceipt): receipt is HostRootToolReceipt {
   return (receipt as Partial<HostRootToolReceipt>).scope === "root";
 }
 
+export type HostReceiptField = "hostTools" | "hostHarnesses";
+
 export interface HostConfig {
   version: 1;
-  harnessRoot?: string;
-  hostHarnesses?: Record<string, HostHarnessReceipt>;
   hostTools?: Record<string, HostToolReceipt>;
+  hostHarnesses?: Record<string, HostToolReceipt>;
   hands?: HostHandsSettings;
   [key: string]: unknown;
 }
@@ -61,52 +62,24 @@ export function hostConfigPath(env: NodeJS.ProcessEnv, home: string): string {
   return join(hostStateHome(env, home), HOST_CONFIG_FILE);
 }
 
-export function assertWorkspaceName(name: string): void {
-  if (!ENTRY_NAME.test(name)) {
-    throw new Error(
-      `invalid workspace name "${name}" — use lowercase letters, digits and dashes, starting with a letter or digit`,
-    );
-  }
-}
-
-export function workspacesRoot(env: NodeJS.ProcessEnv, home: string): string {
-  return join(hostStateHome(env, home), WORKSPACES_SUBDIR);
-}
-
-export function workspaceRoot(name: string, env: NodeJS.ProcessEnv, home: string): string {
-  assertWorkspaceName(name);
-  return join(workspacesRoot(env, home), name);
-}
-
 export function defaultHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
-  return join(workspacesRoot(env, home), DEFAULT_WORKSPACE_NAME);
+  return join(hostStateHome(env, home), WORKSPACES_SUBDIR, HARNESS_FOLDER_NAME);
 }
 
 export function validateHostConfig(value: unknown): HostConfig {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw new Error(`${HOST_CONFIG_FILE}: must contain a JSON object`);
   }
-  const record = value as Record<string, unknown>;
+  const record: Record<string, unknown> = { ...(value as Record<string, unknown>) };
+  for (const field of RETIRED_FIELDS) delete record[field];
 
   if (record.version !== undefined && record.version !== 1) {
     throw fieldError("version", "must be 1");
   }
 
-  const harnessRoot = record.harnessRoot;
-  if (harnessRoot !== undefined) {
-    if (typeof harnessRoot !== "string" || harnessRoot === "") {
-      throw fieldError("harnessRoot", "must be a non-empty string");
-    }
-    if (!isAbsolute(harnessRoot)) {
-      throw fieldError("harnessRoot", "must be an absolute path");
-    }
+  for (const field of ["hostTools", "hostHarnesses"] as const) {
+    if (record[field] !== undefined) record[field] = validateToolReceipts(record[field], field);
   }
-
-  const hostHarnesses = record.hostHarnesses;
-  if (hostHarnesses !== undefined) validateReceipts(hostHarnesses, "hostHarnesses", "harness");
-
-  const hostTools = record.hostTools;
-  if (hostTools !== undefined) validateReceipts(hostTools, "hostTools", "tool", true);
 
   const hands = record.hands;
   if (hands !== undefined) {
@@ -136,18 +109,20 @@ function absoluteField(value: unknown, path: string): string {
   return value;
 }
 
-function validateReceipts(value: unknown, field: string, noun: string, allowRootScope = false): void {
+function validateToolReceipts(value: unknown, field: HostReceiptField): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
-    throw fieldError(field, `must be a JSON object keyed by ${noun} id`);
+    throw fieldError(field, "must be a JSON object keyed by tool id");
   }
+  const receipts: Record<string, unknown> = {};
   for (const [id, receipt] of Object.entries(value as Record<string, unknown>)) {
-    if (id === "") throw fieldError(field, `must use a non-empty ${noun} id as each key`);
+    if (id === "") throw fieldError(field, "must use a non-empty tool id as each key");
     const at = `${field}.${id}`;
     if (!receipt || typeof receipt !== "object" || Array.isArray(receipt)) {
       throw fieldError(at, "must be a JSON object");
     }
-    const entry = receipt as Record<string, unknown>;
-    if (allowRootScope && entry.scope !== undefined) {
+    const entry: Record<string, unknown> = { ...(receipt as Record<string, unknown>) };
+    for (const key of RETIRED_RECEIPT_FIELDS) delete entry[key];
+    if (entry.scope !== undefined) {
       if (entry.scope !== "root") throw fieldError(`${at}.scope`, 'must be "root" when present');
       for (const key of ["prefix", "binPath"]) {
         if (entry[key] !== undefined) throw fieldError(`${at}.${key}`, 'must be absent when scope is "root"');
@@ -162,10 +137,9 @@ function validateReceipts(value: unknown, field: string, noun: string, allowRoot
     if (typeof entry.installedAt !== "string" || entry.installedAt === "") {
       throw fieldError(`${at}.installedAt`, "must be a non-empty string");
     }
-    if (entry.workspaceRoot !== undefined) {
-      absoluteField(entry.workspaceRoot, `${at}.workspaceRoot`);
-    }
+    receipts[id] = entry;
   }
+  return receipts;
 }
 
 export function readHostConfig(env: NodeJS.ProcessEnv, home: string): HostConfig {
@@ -186,18 +160,7 @@ export function readHostConfig(env: NodeJS.ProcessEnv, home: string): HostConfig
   } catch {
     throw new Error(`${basename(path)} is not valid JSON: ${path}`);
   }
-  return withCanonicalHarnessIds(validateHostConfig(parsed));
-}
-
-function withCanonicalHarnessIds(config: HostConfig): HostConfig {
-  if (config.hostHarnesses === undefined) return config;
-  const harnesses = { ...config.hostHarnesses };
-  for (const [alias, { canonical }] of Object.entries(HARNESS_ALIASES)) {
-    if (!Object.hasOwn(harnesses, alias)) continue;
-    harnesses[canonical] ??= harnesses[alias];
-    delete harnesses[alias];
-  }
-  return { ...config, hostHarnesses: harnesses };
+  return validateHostConfig(parsed);
 }
 
 export function writeHostConfig(config: HostConfig, env: NodeJS.ProcessEnv, home: string): void {
@@ -217,24 +180,6 @@ export function writeHostConfig(config: HostConfig, env: NodeJS.ProcessEnv, home
     }
     throw error;
   }
-}
-
-export function resolveHarnessRoot(
-  explicit: string | undefined,
-  env: NodeJS.ProcessEnv,
-  home: string,
-): string {
-  if (typeof explicit === "string" && explicit !== "") return resolve(explicit);
-  const configured = readHostConfig(env, home).harnessRoot;
-  if (typeof configured === "string" && configured !== "") return resolve(configured);
-  return defaultHarnessRoot(env, home);
-}
-
-export function recordHarnessRoot(root: string, env: NodeJS.ProcessEnv, home: string): void {
-  const config = readHostConfig(env, home);
-  const recorded = config.harnessRoot;
-  if (typeof recorded === "string" && recorded !== "" && resolve(recorded) === root) return;
-  writeHostConfig({ ...config, harnessRoot: root }, env, home);
 }
 
 function fieldError(path: string, requirement: string): Error {

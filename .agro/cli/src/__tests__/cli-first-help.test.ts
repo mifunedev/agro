@@ -38,8 +38,13 @@ describe("cli-first help — the single agro identity", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     expect(text).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
     expect(text).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
-    expect(text).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(install\|list\|upgrade\)$/m);
+    expect(text).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, rename, and upgrade sandboxes \(create\|list\|rename\|upgrade\)$/m);
     expect(text).toMatch(/^agro — AGRO CLI/);
+  });
+
+  it("top-level help does not list the retired workspace verb", () => {
+    const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    expect(text).not.toMatch(/^ {2}agro workspace/m);
   });
 
   it("top-level help lists clipboard without advertising the private server", () => {
@@ -58,6 +63,18 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).not.toContain("Upload image batches");
     expect(text).toContain("Default port: 3500");
     expect(text).toContain("Stop preserves all uploaded batches");
+  });
+
+  it("shell help says one verb opens any node as sandbox", async () => {
+    const { printShellHelp } = await import("../cli.js");
+    expect(captureStdout(() => printAgroHelp(AGRO_PRODUCT))).toMatch(
+      /^ {2}agro shell \[name\] +Open a shell on any node, brain or hand, as sandbox$/m,
+    );
+    const text = captureStdout(() => printShellHelp("agro"));
+    expect(text).toContain("agro shell [name] [--provider console|exedev|docker]");
+    expect(text).toContain("docker exec -it --user sandbox <container>");
+    expect(text).toContain("ssh -t <destination>");
+    expect(text).not.toContain("zsh");
   });
 
   it("top-level help lists agro auth", () => {
@@ -87,6 +104,18 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toMatch(/^agro sandbox — Create and list sandboxes\n/);
     expect(text).toMatch(/^  agro sandbox list \[--json\]$/m);
     expect(text).toMatch(/^  agro sandbox upgrade <name> --version <X\.Y\.Z>$/m);
+    expect(text).toMatch(/^  agro sandbox rename <old> <new>$/m);
+  });
+
+  it("sandbox help and top-level help show sandbox create as the primary form", () => {
+    const sandbox = captureStdout(() => printSandboxHelp("agro"));
+    expect(sandbox).toMatch(/^  agro sandbox create \[name\] \[--name <name>\]/m);
+    expect(sandbox).toMatch(/--docker-socket/);
+    expect(sandbox).not.toMatch(/^ {2}agro sandbox install docker/m);
+    const top = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    expect(top).toMatch(/^ {2}agro sandbox <args\.\.\.> .*\(create\|list\|rename\|upgrade\)$/m);
+    expect(top).not.toContain("sandbox install");
+    expect(top).not.toContain("install|list|upgrade");
   });
 });
 
@@ -158,7 +187,7 @@ describe.concurrent(
       expect(top.code).toBe(0);
       expect(top.stdout).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
       expect(top.stdout).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
-      expect(top.stdout).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(install\|list\|upgrade\)$/m);
+      expect(top.stdout).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, rename, and upgrade sandboxes \(create\|list\|rename\|upgrade\)$/m);
     });
 
     it("clipboard help documents lifecycle and default port without running a service", async () => {
@@ -290,7 +319,7 @@ describe.concurrent(
         });
         expect(await run(AGRO_JS, ["sandbox", "list"], { AGRO_HOME: home })).toEqual({
           code: 0,
-          stdout: `no sandbox is registered in ${join(home, "sandboxes")} — create one with \`agro sandbox install docker\`\n`,
+          stdout: `no sandbox is registered in ${join(home, "sandboxes")} — create one with \`agro sandbox create\`\n`,
           stderr: "",
         });
       } finally {

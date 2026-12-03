@@ -18,7 +18,7 @@ other file.
 | Dependency | Required for | Install |
 |---|---|---|
 | Docker with the Compose plugin | The sandbox | [docs.docker.com/get-docker](https://docs.docker.com/get-docker/) |
-| Git | `agro vendor --from-remote` and `agro workspace create` | [git-scm.com](https://git-scm.com/) |
+| Git | `agro vendor --from-remote` | [git-scm.com](https://git-scm.com/) |
 | Node.js ≥ 22 (24 recommended) | The `agro` CLI | [nodejs.org](https://nodejs.org/), or let `install.sh` install fnm and Node 24 |
 
 The host needs nothing else. pnpm, Python, and every agent CLI run inside the
@@ -31,7 +31,7 @@ With Node.js ≥ 22 on the host, install the npm package
 
 ```bash
 npm install -g @mifune/agro          # puts `agro` on your PATH
-npx @mifune/agro sandbox install docker   # or run it without a global install
+npx @mifune/agro sandbox create   # or run it without a global install
 ```
 
 npm does not install Node. Without Node, use `install.sh`. The script downloads
@@ -109,14 +109,15 @@ with an existing nvm Node keeps that Node and its pin.
 
 ## Create the sandbox
 
-Run `agro sandbox install docker` on the host, from any directory:
+Run `agro sandbox create` on the host, from any directory:
 
 ```bash
-agro sandbox install docker
+agro sandbox create
 ```
 
 The wizard asks for the sandbox name, the timezone, the git identity, SSH and
-its host port, the host Docker socket, and the host path for `/home/sandbox`.
+its host port, and the host path for `/home/sandbox`. The wizard asks no Docker
+socket question. To mount the host Docker socket, pass `--docker-socket`.
 The sandbox name must be 1 to 63 lowercase letters, digits, or hyphens, with no
 hyphen at the start or the end. The name is also the container name and the
 hostname. The wizard writes `~/.agro/sandboxes/<name>/agro.json`. `--yes`
@@ -129,7 +130,7 @@ and seeds its workspace from the image. To bind your own project at
 `/home/sandbox/harness`, pass its host path:
 
 ```bash
-agro sandbox install docker --checkout "$PWD" --name <your-project>
+agro sandbox create <your-project> --checkout "$PWD"
 ```
 
 The sandbox builds locally only when `<dir>/.devcontainer/Dockerfile` exists. A
@@ -168,7 +169,7 @@ Flags are in [Lifecycle commands → `agro vendor`](lifecycle-commands.md#equipp
 ## What's installed
 
 The image is Debian Trixie (slim). The `sandbox` user is in sudoers with
-`ALL=(ALL) ALL`, so `sudo` asks for the password. `agro sandbox install docker`
+`ALL=(ALL) ALL`, so `sudo` asks for the password. `agro sandbox create`
 generates a random `SANDBOX_PASSWORD` for each sandbox. Run
 `agro secret get SANDBOX_PASSWORD` to read the generated value.
 
@@ -206,8 +207,7 @@ See [Security considerations](security-considerations.md).
 
 When `agro tool install tailscale` installs into the sandbox, it installs the
 binaries and starts `tailscaled` through `.agro/scripts/tailscaled.sh`. Each
-container boot starts `tailscaled` again. A host install (`--host`) installs the
-binaries only and does not start `tailscaled`. Nothing runs `tailscale up` for you. Run `tailscale up` to join a tailnet.
+container boot starts `tailscaled` again. Nothing runs `tailscale up` for you. Run `tailscale up` to join a tailnet.
 See [Connecting → Mobile access over Tailscale](connecting.md#mobile-access-over-tailscale).
 
 `agro tool install ffmpeg` installs `ffmpeg` and `ffprobe`. If `ffmpeg` has no
@@ -243,49 +243,30 @@ Removal preserves `~/.aws` and Google configuration and credentials.
 
 ### Host tools
 
-When no sandbox is reachable, `agro tool install` and `agro tool uninstall` act
-on the host. A host install needs Linux, because every installer is
-Debian-specific. It also needs an existing workspace: `--path <dir>`, then
-`harnessRoot` in `~/.agro/config.json`, then `~/.agro/workspaces/harness`. The
-install records the id under `hostTools` in `~/.agro/config.json`.
-`agro tool uninstall` removes only a recorded id. `--force` removes from
-`~/.local` without a record.
+Three tools are host-only: `microsandbox`, `docker-engine`, and `desktop`. They
+install on a host or on a VM node. A host install needs Linux, because every
+installer is Debian-specific. The command asks one yes/no question. `--yes`
+skips the question. The install records the id under `hostTools` in
+`~/.agro/config.json`. `agro tool uninstall` removes only a recorded id.
+`--force` removes from `~/.local` without a record.
 
-| Tool | Host install | Level | Sandbox |
-|------|--------------|-------|---------|
-| `agent-browser`, `herdr`, `cloudflared`, `microsandbox`, `tailscale`, `ffmpeg` | pinned binary in `~/.local` | invoking user | installs into `~/.local` |
-| `code-server` | pinned release in `~/.local/lib/code-server-<version>` | invoking user | installs into `~/.local` |
-| `aws` | pinned AWS CLI v2 bundle and launchers in the user prefix; requires `unzip` | invoking user | same layout; includes `unzip` |
-| `gws` | pinned Google Workspace CLI binary in `<prefix>/bin/gws` | invoking user | same layout |
+Every other tool installs only in a node. When no sandbox is reachable, the
+command exits 1. Run `agro shell <name>`, then run `agro tool install <tool>` in
+the node.
+
+| Tool | Host install | Level | Docker node |
+|------|--------------|-------|-------------|
+| `microsandbox` | pinned binary in `~/.local` | invoking user | installs into `~/.local` |
 | `docker-engine` | Docker Engine and Compose from Docker's apt repository; adds you to the `docker` group | root | refused; names `access.dockerSocket` |
 | `desktop` | XFCE, XRDP, and system Tailscale; serves TCP 3389 only through Tailscale | root | refused |
 
-On the host, `agent-browser` uses the first Chromium-family browser it finds.
-Set `AGENT_BROWSER_EXECUTABLE_PATH` to choose one. When the host has no such
-browser, the install downloads Chrome for Testing into
-`~/.agent-browser/browsers`. The download gate quotes `~400 MB`. When you are
-root or `sudo -n true` succeeds, the install also installs the shared libraries
-that Chrome needs. The install then opens `about:blank` in headless Chrome.
-When Chrome does not launch, the install exits 1. Without root or passwordless
-`sudo`, it also prints the command that installs the libraries.
-Ubuntu 23.10 and later restrict unprivileged user namespaces with AppArmor,
-and the downloaded Chrome needs them for its sandbox. When
-`kernel.apparmor_restrict_unprivileged_userns` is `1`, the install writes the
-AppArmor profile `/etc/apparmor.d/agro-agent-browser` and loads it with
-`apparmor_parser -r`. The profile applies only to
-`~/.agent-browser/browsers/*/chrome`. This step needs root or passwordless
-`sudo`. Without them, the install prints the commands that add the profile.
-The install never disables the Chrome sandbox.
-`agro tool uninstall agent-browser` removes the binary and
-`~/.agent-browser/browsers`, and keeps the other files in `~/.agent-browser`.
-
 A root-level install runs through `sudo -n` when you are not root. When
 `sudo -n true` fails, the command exits 1, changes nothing, and names
-passwordless `sudo`. Install a root-level tool with `--host`:
+passwordless `sudo`. Install a root-level tool on the host:
 
 ```bash
-agro tool install docker-engine --host   # then log in again for the docker group
-agro tool install desktop --host
+agro tool install docker-engine --yes   # then log in again for the docker group
+agro tool install desktop --yes
 ```
 
 When `agro tool setup t3-mobile enable` already installed `agro-tailscaled.service`,

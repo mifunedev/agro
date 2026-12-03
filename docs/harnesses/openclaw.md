@@ -16,7 +16,7 @@ agro harness install openclaw
 ```
 
 Nothing installs OpenClaw at boot.
-See [Harnesses Overview](./overview.md#installing-a-harness) for host installation options.
+A harness installs only in a node. See [Harnesses Overview](./overview.md#installing-a-harness).
 
 AGRO installs the pinned version `2026.9.9` with npm.
 The package goes to `~/.local/lib/node_modules/openclaw`.
@@ -28,7 +28,7 @@ The sandbox image meets this requirement.
 ## State directory
 
 The installer uses the resolved workspace as its target root.
-Local and host targets use the selected absolute path.
+A local target uses the selected absolute path.
 Docker targets use `/home/sandbox/harness`, not the host checkout path.
 AGRO selects `<target-root>/.openclaw` as `OPENCLAW_STATE_DIR`.
 Git ignores the state directory.
@@ -69,7 +69,7 @@ For the Docker workspace, run:
 OPENCLAW_STATE_DIR=/home/sandbox/harness/.openclaw openclaw
 ```
 
-For a local or host workspace, use its actual path:
+For a local workspace, use its actual path:
 
 ```bash
 OPENCLAW_STATE_DIR="<workspace>/.openclaw" openclaw

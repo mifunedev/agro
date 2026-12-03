@@ -7,9 +7,8 @@ import { assertHostnameFits, ensureNodeIdentity, entryRoot, materialize, materia
 import { officialImageRef, parseReleaseVersion } from "../lib/version.js";
 import {
   composeProjectName,
-  configuredContainerName,
-  DEFAULT_CONTAINER_NAME,
   runSandbox,
+  sandboxContainerName,
   type LifecycleIO,
 } from "../commands/lifecycle.js";
 
@@ -92,7 +91,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
     const run = opts.run ?? spawnRunner;
     let priorRef = config.image.ref;
     if (!priorRef) {
-      const name = configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
+      const name = sandboxContainerName(root);
       const inspected = run("docker", ["inspect", "-f", "{{.Config.Image}}", name], { stdio: "capture" });
       priorRef = inspected.status === 0 && !inspected.error ? inspected.stdout?.trim() : undefined;
       if (!priorRef) {

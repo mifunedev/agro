@@ -1,5 +1,6 @@
-import { runSandboxInstall, type SandboxIO } from "../commands/sandbox.js";
+import { runSandboxCreate, runSandboxInstall, type SandboxIO } from "../commands/sandbox.js";
 import { runSandboxList } from "../commands/sandbox-list.js";
+import { runSandboxRename } from "../commands/sandbox-rename.js";
 import { runSandboxUpgrade } from "../services/sandbox-upgrade.js";
 import { AGRO_PRODUCT, stateNames } from "../lib/product.js";
 import { DEFAULT_NAME_PREFIX } from "../lib/registry.js";
@@ -18,14 +19,15 @@ export function printSandboxHelp(bin: string = AGRO_PRODUCT.bin): void {
   process.stdout.write(`${bin} sandbox — Create and list sandboxes
 
 Usage:
-  ${bin} sandbox install docker [--name <name>] [--checkout <dir>]
-                            [--home-mount <dir>] [--yes]
+  ${bin} sandbox create [name] [--name <name>] [--checkout <dir>]
+                            [--home-mount <dir>] [--docker-socket] [--yes]
                             [--version <X.Y.Z> | --image[=<ref>]]
                             [--no-build] [--print-argv]
   ${bin} sandbox list [--json]
+  ${bin} sandbox rename <old> <new>
   ${bin} sandbox upgrade <name> --version <X.Y.Z>
 
-\`install\` writes a sandbox entry under \${${stateNames(bin).envPrefix}HOME:-~/${stateNames(bin).userStateDir}}/sandboxes/<name>/,
+\`create\` writes a sandbox entry under \${${stateNames(bin).envPrefix}HOME:-~/${stateNames(bin).userStateDir}}/sandboxes/<name>/,
 materialises the compose files and the compose wrapper into it, then starts the
 container. It needs no project checkout and runs from any directory. Without
 --checkout the sandbox runs the prebuilt image; with --checkout <dir> that
@@ -33,12 +35,21 @@ checkout is bound at /home/sandbox/harness; the sandbox builds locally only
 when that directory holds .devcontainer/Dockerfile.
 
 On a terminal without --yes it asks for the sandbox name, the timezone, the git
-identity, SSH (with its host port), the host Docker socket, and the host path
-for /home/sandbox. With --checkout it seeds those answers from that
-checkout's ${stateNames(bin).configFile}.
+identity, SSH (with its host port), and the host path for /home/sandbox. With
+--checkout it seeds those answers from that checkout's ${stateNames(bin).configFile}.
+
+\`rename\` recreates the container of <old> as <new> and moves the registry
+entry. The node id, the home volume, and the brain network stay the same. When
+the new container does not start, it restores <old>. Run it on the host.
+
+\`${bin} sandbox install docker [--name <name>] ...\` is a deprecated alias of
+\`create\`. The alias goes away in the next release.
 
 Flags:
-  --name <name>    Registry entry name (default: the lowest free ${DEFAULT_NAME_PREFIX}<n>)
+  [name], --name <name>
+                   Registry entry name (default: the lowest free ${DEFAULT_NAME_PREFIX}<n>)
+  --docker-socket  Mount the host Docker socket. The socket gives the sandbox
+                   root access on the host. Asks for confirmation unless --yes
   --checkout <dir> Bind this checkout into the sandbox and seed the defaults
                    from its ${stateNames(bin).configFile}. The sandbox builds
                    locally only when that directory holds
@@ -73,9 +84,11 @@ export interface SandboxArgs {
   runtime?: string;
   version?: string;
   name?: string;
+  newName?: string;
   checkout?: string;
   homeMount?: string;
   yes: boolean;
+  dockerSocket?: boolean;
   image: boolean;
   imageRef?: string;
   noBuild: boolean;
@@ -134,10 +147,26 @@ export function parseSandboxArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
     }
     return { ok: true, args: { ...args, subcommand: "upgrade", name, version } };
   }
-  if (head !== "install" && head !== "list") {
+  if (head === "rename") {
+    if (tail.length === 1 && isHelpFlag(tail[0])) {
+      return { ok: true, args: { ...args, subcommand: "rename", help: true } };
+    }
+    const flag = tail.find((token) => token.startsWith("-"));
+    if (flag !== undefined) {
+      return { ok: false, error: `${bin} sandbox rename: unknown flag "${flag}"` };
+    }
+    if (tail.length < 2) {
+      return { ok: false, error: `${bin} sandbox rename: the old and the new name are required` };
+    }
+    if (tail.length > 2) {
+      return { ok: false, error: `${bin} sandbox rename: unexpected argument "${tail[2]}"` };
+    }
+    return { ok: true, args: { ...args, subcommand: "rename", name: tail[0], newName: tail[1] } };
+  }
+  if (head !== "create" && head !== "install" && head !== "list") {
     return {
       ok: false,
-      error: `${bin} sandbox: unknown subcommand "${head}" — expected install or list`,
+      error: `${bin} sandbox: unknown subcommand "${head}" — expected create, list, rename, or upgrade`,
       showHelp: true,
     };
   }
@@ -160,6 +189,8 @@ export function parseSandboxArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
       i++;
     } else if (token === "--yes") {
       args.yes = true;
+    } else if (token === "--docker-socket") {
+      args.dockerSocket = true;
     } else if (token === "--no-build") {
       args.noBuild = true;
     } else if (token === "--print-argv") {
@@ -219,6 +250,21 @@ export function parseSandboxArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
     return { ok: true, args };
   }
 
+  if (head === "create") {
+    if (positionals.length > 1) {
+      return { ok: false, error: `${bin} sandbox create: unexpected argument "${positionals[1]}"` };
+    }
+    const [name] = positionals;
+    if (name !== undefined && args.name !== undefined && name !== args.name) {
+      return {
+        ok: false,
+        error: `${bin} sandbox create: the name "${name}" conflicts with --name "${args.name}" — pass one name`,
+      };
+    }
+    if (name !== undefined) args.name = name;
+    return { ok: true, args };
+  }
+
   if (positionals.length === 0) {
     return {
       ok: false,
@@ -250,22 +296,24 @@ export async function runSandboxCommand(rest: string[], bin: string): Promise<nu
     stderr: (s: string) => process.stderr.write(s),
   };
   if (a.subcommand === "list") return await runSandboxList({ bin, json: a.json }, io);
+  if (a.subcommand === "rename") {
+    return await runSandboxRename({ bin, from: a.name as string, to: a.newName as string }, io);
+  }
   if (a.subcommand === "upgrade") {
     return await runSandboxUpgrade({ bin, name: a.name as string, version: a.version as string }, io);
   }
-  return await runSandboxInstall(
-    {
-      bin,
-      runtime: a.runtime as string,
-      ...(a.name !== undefined ? { name: a.name } : {}),
-      ...(a.checkout !== undefined ? { checkout: a.checkout } : {}),
-      ...(a.homeMount !== undefined ? { homeMount: a.homeMount } : {}),
-      yes: a.yes,
-      image: a.image,
-      ...(a.imageRef !== undefined ? { imageRef: a.imageRef } : {}),
-      noBuild: a.noBuild,
-      printArgv: a.printArgv,
-    },
-    io,
-  );
+  const createOpts = {
+    bin,
+    ...(a.name !== undefined ? { name: a.name } : {}),
+    ...(a.checkout !== undefined ? { checkout: a.checkout } : {}),
+    ...(a.homeMount !== undefined ? { homeMount: a.homeMount } : {}),
+    yes: a.yes,
+    ...(a.dockerSocket === true ? { dockerSocket: true } : {}),
+    image: a.image,
+    ...(a.imageRef !== undefined ? { imageRef: a.imageRef } : {}),
+    noBuild: a.noBuild,
+    printArgv: a.printArgv,
+  };
+  if (a.subcommand === "create") return await runSandboxCreate(createOpts, io);
+  return await runSandboxInstall({ ...createOpts, runtime: a.runtime as string }, io);
 }

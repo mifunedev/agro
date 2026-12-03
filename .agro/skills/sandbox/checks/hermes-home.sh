@@ -6,9 +6,15 @@ result() { echo "RESULT $1 $2 ${3:-}"; [ "$2" = FAIL ] && fails=$((fails+1)); re
 oneline() { sed 's/\x1b\[[0-9;]*m//g' "$@" | tail -3 | tr '\n' ' '; }
 WS="$HOME/.agro/workspaces/harness"
 CLI="$WS/.agro/cli/dist/agro.js"
-HERMES="$HOME/.local/bin/hermes"
+HERMES=/home/sandbox/.local/bin/hermes
 SENTINEL=agro-rcheck-sentinel-model
 echo "== hermes generated home on $(. /etc/os-release; echo "$PRETTY_NAME"), ref=${AGRO_REF:-unset}"
+
+if [ ! -e /etc/agro/sandbox ] || [ -e /.dockerenv ] || [ -e /run/.containerenv ]; then
+  result H00-agro-node FAIL "not an AGRO node in VM image mode: /etc/agro/sandbox must exist outside a container, because agro harness install runs only in a node"
+  echo "SUMMARY fails=$fails"
+  exit 1
+fi
 
 echo "== H01"
 curl -fsSL "${INSTALL_URL:-https://github.com/mifunedev/agro/releases/latest/download/install.sh}" -o /tmp/install.sh && bash /tmp/install.sh --yes >/tmp/install.log 2>&1; rc=$?; hash -r
@@ -51,7 +57,7 @@ console.log(bad.length ? bad.join("; ") : `ok _config_version=${show(at("_config
 process.exit(bad.length ? 1 : 0);
 EOF
 ycheck() { NODE_PATH=/tmp/yamlp/node_modules node /tmp/ycheck.cjs "$WS/.hermes/config.yaml" "$WS" "$1" 2>&1 | tail -1; }
-install_hermes() { (cd "$WS" && env -u HERMES_HOME node "$CLI" harness install hermes --host) >"$1" 2>&1; }
+install_hermes() { (cd "$WS" && env -u HERMES_HOME -u AGRO_PROJECT_ROOT -u AGRO_EXECUTION_TARGET node "$CLI" harness install hermes) >"$1" 2>&1; }
 
 echo "== H04"
 if [ -d "$WS/.git" ]; then

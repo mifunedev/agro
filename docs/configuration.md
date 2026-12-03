@@ -20,17 +20,17 @@ The same schema has two homes, and the flag you pass picks one:
 
 | Home | Path | Written by | Holds |
 | --- | --- | --- | --- |
-| **Registry entry** | `${AGRO_HOME:-~/.agro}/sandboxes/<name>/agro.json` | `agro sandbox install docker`, then `agro config set --sandbox <name>` | the sandbox: `name`, `nodeId`, `checkout`, `timezone`, `git.*`, `access.*`, `image.*`, `storage.homePath`, `storage.homeVolume`, `composeOverrides` |
+| **Registry entry** | `${AGRO_HOME:-~/.agro}/sandboxes/<name>/agro.json` | `agro sandbox create`, then `agro config set --sandbox <name>` | the sandbox: `name`, `nodeId`, `checkout`, `timezone`, `git.*`, `access.*`, `image.*`, `storage.homePath`, `storage.homeVolume`, `composeOverrides` |
 | **Project** | `<repo>/agro.json` | you, and `agro config set` with no flag | the settings a checkout wants to carry in git |
 
-`agro sandbox install docker` writes the registry entry and, beside it, the
+`agro sandbox create` writes the registry entry and, beside it, the
 compose files and the compose wrapper. The CLI **generates** those files and
 re-materialises them on every lifecycle call, so edit only `agro.json` there.
 A registry entry keeps its own gitignored `.env`, written with
 `agro secret set <KEY> --sandbox <name>`.
 
-The project `agro.json` is the seed, not the sandbox. `agro sandbox install
-docker --checkout <dir>` reads the project `agro.json` once to pre-fill the wizard;
+The project `agro.json` is the seed, not the sandbox. `agro sandbox
+create --checkout <dir>` reads the project `agro.json` once to pre-fill the wizard;
 after that, the entry is authoritative. The CLI writes nothing else into a checkout — no
 `AGENTS.md`, no provider configuration, no `.gitignore` line other than the
 `.env` line `agro secret set` adds inside a git checkout.
@@ -50,7 +50,7 @@ checkout at `/home/sandbox/harness`. `agro langfuse apply` reads
 keys with `agro secret set <KEY>` and no flag. No container process reads
 `META_API_KEY` from a `.env` file. `agro config set` refuses a secret key and `agro secret set` refuses a non-secret
 key, each pointing at the other command. Apply a change with
-`agro stop <name> && agro sandbox install docker --name <name>`.
+`agro stop <name> && agro sandbox create <name>`.
 
 ## How `agro.json` reaches the sandbox
 
@@ -84,12 +84,12 @@ or the CLI consumes the field itself.
 | --- | --- | --- | --- | --- |
 | `version` | number | `1` | — | Schema version. Must be `1`. |
 | `name` | string | directory name | `SANDBOX_NAME` | Container and Compose project name. |
-| `nodeId` | string (12 lowercase hex characters) | generated | `AGRO_NODE_ID` | Stable node ID of the sandbox. `agro sandbox install docker` writes it for a new entry. Each lifecycle verb writes it for an entry without one before Compose runs. Compose sets it as the container label `agro.node.id` and as the environment variable `AGRO_NODE_ID`. A brain container finds itself through this label. `agro` writes this field. `agro config set` does not change it. |
-| `runtime` | `"docker"` | unset | — | Legacy field. The only accepted value is `docker`. An unset field means `docker`. `agro sandbox install docker` does not write the field, and `agro config set` does not accept the field. An earlier release can have written a different value. Any other value makes the `agro.json` invalid. `agro sandbox list` skips an entry with an invalid `agro.json` and prints one warning line. Each other verb that targets the entry prints the validation error and a remedy, and exits 1. To fix the entry, correct its `agro.json` or remove the entry directory. For the retired value `openshell`, the remedy adds a first step: run `openshell sandbox delete <name>`, then remove the entry directory. |
-| `checkout` | string | unset | `AGRO_REPO_DIR` | Absolute **host** path of a checkout to bind-mount at `/home/sandbox/harness`. `agro sandbox install docker --checkout <dir>` sets the field. The CLI selects the build-capable compose base only when that path holds `.devcontainer/Dockerfile`. This field also lets a lifecycle verb resolve this sandbox from inside that directory. Unset means image-only: the entrypoint seeds the workspace volume from the image's `/opt/agro-seed`. The field `repo` and the flag `--repo` remain as deprecated aliases. A file that holds both fields uses `checkout`. |
+| `nodeId` | string (12 lowercase hex characters) | generated | `AGRO_NODE_ID` | Stable node ID of the sandbox. `agro sandbox create` writes it for a new entry. Each lifecycle verb writes it for an entry without one before Compose runs. Compose sets it as the container label `agro.node.id` and as the environment variable `AGRO_NODE_ID`. A brain container finds itself through this label. `agro` writes this field. `agro config set` does not change it. |
+| `runtime` | `"docker"` | unset | — | Legacy field. The only accepted value is `docker`. An unset field means `docker`. `agro sandbox create` does not write the field, and `agro config set` does not accept the field. An earlier release can have written a different value. Any other value makes the `agro.json` invalid. `agro sandbox list` skips an entry with an invalid `agro.json` and prints one warning line. Each other verb that targets the entry prints the validation error and a remedy, and exits 1. To fix the entry, correct its `agro.json` or remove the entry directory. For the retired value `openshell`, the remedy adds a first step: run `openshell sandbox delete <name>`, then remove the entry directory. |
+| `checkout` | string | unset | `AGRO_REPO_DIR` | Absolute **host** path of a checkout to bind-mount at `/home/sandbox/harness`. `agro sandbox create --checkout <dir>` sets the field. The CLI selects the build-capable compose base only when that path holds `.devcontainer/Dockerfile`. This field also lets a lifecycle verb resolve this sandbox from inside that directory. Unset means image-only: the entrypoint seeds the workspace volume from the image's `/opt/agro-seed`. The field `repo` and the flag `--repo` remain as deprecated aliases. A file that holds both fields uses `checkout`. |
 | `timezone` | string | `America/Los_Angeles` | `TZ` | Timezone for log timestamps. |
-| `storage.homePath` | string | unset | `AGRO_HOME_MOUNT` | Absolute **host** path for the single `/home/sandbox` mount. Leave unset and Docker manages it as the named volume in `storage.homeVolume`. Must start with `/`; use a dedicated empty directory, since the sandbox takes ownership of every file in that directory. Set this field at create time with `agro sandbox install docker --home-mount <dir>`. The flag resolves the argument to an absolute path. The flag creates the directory when the directory is absent. The flag accepts a non-empty directory. `agro config set storage.homePath <dir>` refuses the change when the volume in `storage.homeVolume` already exists. The next start would swap the mount source and orphan every file in that volume. Pass `--force` to override the refusal. A stale `AGRO_HOME_MOUNT` in `.devcontainer/.env` outranks this value, because the wrapper passes the dotenv last. |
-| `storage.homeVolume` | string (Docker volume name) | recorded by the CLI | `AGRO_HOME_VOLUME` | Name of the Docker volume for `/home/sandbox`. `agro sandbox install docker` records `agro-home-<nodeId>` for a new entry. For an entry created before this field, the first lifecycle verb that resolves the entry records `<name>_workspace` before Compose runs. Docker already gave that volume this name. `agro config set storage.homePath` and `agro destroy` use this name. `storage.homePath` overrides the volume. `agro` writes this field. `agro config set` does not change it. |
+| `storage.homePath` | string | unset | `AGRO_HOME_MOUNT` | Absolute **host** path for the single `/home/sandbox` mount. Leave unset and Docker manages it as the named volume in `storage.homeVolume`. Must start with `/`; use a dedicated empty directory, since the sandbox takes ownership of every file in that directory. Set this field at create time with `agro sandbox create --home-mount <dir>`. The flag resolves the argument to an absolute path. The flag creates the directory when the directory is absent. The flag accepts a non-empty directory. `agro config set storage.homePath <dir>` refuses the change when the volume in `storage.homeVolume` already exists. The next start would swap the mount source and orphan every file in that volume. Pass `--force` to override the refusal. A stale `AGRO_HOME_MOUNT` in `.devcontainer/.env` outranks this value, because the wrapper passes the dotenv last. |
+| `storage.homeVolume` | string (Docker volume name) | recorded by the CLI | `AGRO_HOME_VOLUME` | Name of the Docker volume for `/home/sandbox`. `agro sandbox create` records `agro-home-<nodeId>` for a new entry. For an entry created before this field, the first lifecycle verb that resolves the entry records `<name>_workspace` before Compose runs. Docker already gave that volume this name. `agro config set storage.homePath` and `agro destroy` use this name. `storage.homePath` overrides the volume. `agro` writes this field. `agro config set` does not change it. |
 
 ### Git identity inside the sandbox
 
@@ -115,7 +115,7 @@ at boot. The install lands in `~/.local` inside the persistent home volume, and
 | `access.ssh` | boolean | `false` | `SANDBOX_SSH` | Applies the `docker-compose.ssh.yml` overlay, which runs sshd for direct container SSH. See [sshd](integrations/sshd.md). |
 | `access.sshPort` | number (1–65535) | `2222` | `SANDBOX_SSH_PORT` | Host loopback port published for SSH. |
 | `access.sshAuthorizedKeys` | string | unset | — | One or more public keys, newline or literal `\n` separated, read by `entrypoint.sh` through `agro config show`. The field holds public key material, not a secret. Without a key and without password auth nobody can log in, and sshd warns loudly. |
-| `access.sshPasswordAuth` | boolean | `false` | — | Enables SSH password auth, which uses the `SANDBOX_PASSWORD` secret. `agro sandbox install docker` generates this value; run `agro secret get SANDBOX_PASSWORD` to read the generated value. Never enable password auth on a public-facing bind. |
+| `access.sshPasswordAuth` | boolean | `false` | — | Enables SSH password auth, which uses the `SANDBOX_PASSWORD` secret. `agro sandbox create` generates this value; run `agro secret get SANDBOX_PASSWORD` to read the generated value. Never enable password auth on a public-facing bind. |
 | `access.egress` | enum: `open`, `allowlist` | `open` | `AGRO_EGRESS` | Selects the sandbox's outbound network mode. `allowlist` routes traffic through a proxy that permits only known hosts. |
 | `access.egressAllow` | array of strings | `[]` | — | Extra hosts the `allowlist` proxy permits, beyond the built-in policy hosts. |
 
@@ -182,8 +182,8 @@ Recipe: [Creating a sandbox](deployment-prebuilt-image.md).
 
 | Field | Type | Default | Compose variable | What the field does |
 | --- | --- | --- | --- | --- |
-| `image.ref` | string | `ghcr.io/mifunedev/agro:<CLI version>` | `AGRO_SANDBOX_IMAGE` | Published image reference. Set the field per sandbox with `agro config set --sandbox <name> image.ref <ref>`. `agro sandbox install docker` writes this field only for an explicit pin: `--version <X.Y.Z>` or `--image=<ref>`. Without a pin, each start of an `image`-mode sandbox renders the default. If the CLI version is not a plain `X.Y.Z` release, the default tag is `latest`. The install preserves a configured value. |
-| `image.mode` | `"build"` \| `"image"` | `build` | — | Whether the lifecycle builds locally or runs `image.ref`. A build happens only when the entry carries `checkout` and that directory holds `.devcontainer/Dockerfile`. Pairs with `agro sandbox install docker --image`. |
+| `image.ref` | string | `ghcr.io/mifunedev/agro:<CLI version>` | `AGRO_SANDBOX_IMAGE` | Published image reference. Set the field per sandbox with `agro config set --sandbox <name> image.ref <ref>`. `agro sandbox create` writes this field only for an explicit pin: `--version <X.Y.Z>` or `--image=<ref>`. Without a pin, each start of an `image`-mode sandbox renders the default. If the CLI version is not a plain `X.Y.Z` release, the default tag is `latest`. The install preserves a configured value. |
+| `image.mode` | `"build"` \| `"image"` | `build` | — | Whether the lifecycle builds locally or runs `image.ref`. A build happens only when the entry carries `checkout` and that directory holds `.devcontainer/Dockerfile`. Pairs with `agro sandbox create --image`. |
 | `image.pullPolicy` | `"missing"` \| `"always"` \| `"never"` | `missing` | `AGRO_PULL_POLICY` | Compose pull policy for `image.ref`. |
 
 ### Compose overlays

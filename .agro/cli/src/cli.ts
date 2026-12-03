@@ -39,6 +39,7 @@ import { isHelpFlag, runSandboxCommand, type ParseResult } from "./controllers/s
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
 import { runAuth } from "./commands/auth.js";
 import { runHands } from "./commands/hands.js";
+import { HAND_PROVIDER_IDS, isHandProviderId } from "./lib/host-config.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
 export { isHelpFlag, parseSandboxArgs, printSandboxHelp } from "./controllers/sandbox.js";
@@ -49,12 +50,7 @@ import {
   runHarnessStatus,
   runHarnessUninstall,
 } from "./commands/harness.js";
-import {
-  runWorkspaceCreate,
-  runWorkspaceList,
-} from "./commands/workspace.js";
 import { RUN_ISOLATIONS, runRun, type RunIsolation } from "./commands/run.js";
-import { AGRO_REPO_URL } from "./lib/host-workspace.js";
 import { harnessIds } from "./lib/harnesses/catalog.js";
 import {
   runToolInstall,
@@ -63,7 +59,7 @@ import {
   runToolUninstall,
 } from "./commands/tool.js";
 import { runToolSetup } from "./commands/t3-mobile.js";
-import { hostCapableToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
+import { hostOnlyToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
 import { sourceDocsUrl } from "./lib/docs.js";
 import { AGRO_PRODUCT, resolveProduct, stateNames, type Product } from "./lib/product.js";
 import { resolveControlDir } from "./lib/layout.js";
@@ -81,7 +77,6 @@ import {
   INSTALLER_SUBCOMMANDS,
   LANGFUSE_VERBS,
   SECRET_VERBS,
-  WORKSPACE_SUBCOMMANDS,
   isOneOf,
   type ConfigIntegration,
   type ConfigVerb,
@@ -89,7 +84,6 @@ import {
   type InstallerSubcommand,
   type LangfuseVerb,
   type SecretVerb,
-  type WorkspaceSubcommand,
 } from "./command-table.js";
 
 const DEFAULT_SOURCE_CONTROL_DIR = resolve(
@@ -131,8 +125,8 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
   process.stdout.write(`${bin} — ${title} (v${VERSION})
 
 Usage:
-  ${bin} sandbox <args...>      Create, list, and upgrade sandboxes (install|list|upgrade)
-  ${bin} shell [name]           Open a zsh shell in the running sandbox container
+  ${bin} sandbox <args...>      Create, list, rename, and upgrade sandboxes (create|list|rename|upgrade)
+  ${bin} shell [name]           Open a shell on any node, brain or hand, as sandbox
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
   ${bin} langfuse <args...>     Render, check, or disable Langfuse tracing files (apply|status|disable)
@@ -145,7 +139,6 @@ Usage:
   ${bin} destroy [name]         Remove the sandbox and wipe its named volumes
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
-  ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
   ${bin} run -- <command...>    Run a command in an ephemeral container at the repository root
   ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|destroy)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
@@ -173,7 +166,7 @@ Usage:
 
 ${stateNames(bin).configFile} holds every non-secret setting and is tracked by git. Credentials live
 in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
-change with \`${bin} stop <name> && ${bin} sandbox install docker --name <name>\`. Field
+change with \`${bin} stop <name> && ${bin} sandbox create <name>\`. Field
 reference:
 ${sourceDocsUrl("docs/configuration.md")}
 
@@ -296,16 +289,28 @@ Flags:
 }
 
 export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} shell — Open a shell in the running sandbox container
+  process.stdout.write(`${bin} shell — Open a shell on any node, brain or hand, as the user sandbox
 
 Usage:
-  ${bin} shell [name]
+  ${bin} shell [name] [--provider console|exedev|docker]
 
-Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a sandbox entry
-from \`${bin} sandbox list\`; with exactly one registered sandbox, or from inside a
-checkout a sandbox was created for, it can be omitted. The container is the
-entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits with docker's
-exit code.
+The command finds [name] in this order:
+  1. A docker container with the labels agro.node=1 and agro.name=[name].
+     A docker hand also matches on its hand name.
+  2. A sandbox entry from \`${bin} sandbox list\`.
+  3. A hand from the provider in \`--provider\` or \`hands.provider\`.
+\`--provider\` skips steps 1 and 2. Outside a container, \`--provider docker\`
+opens the docker hand with the label agro.hand.name=[name] directly.
+
+A docker node opens with \`docker exec -it --user sandbox <container>\`. A remote
+hand opens with \`ssh -t <destination>\`. The shell starts in
+~/.agro/workspaces/harness, else in ~/harness, else in ~, and runs the login
+shell of the user.
+
+Omit [name] when exactly one sandbox is registered, or inside a checkout that a
+sandbox was created for. The container of an entry is the entry's own name, or
+"${DEFAULT_CONTAINER_NAME}" when the entry sets none. When no node matches, the command
+exits 1 and lists the nodes that it found.
 `);
 }
 
@@ -314,57 +319,20 @@ export function printHarnessHelp(bin: string = AGRO_PRODUCT.bin): void {
 
 Usage:
   ${bin} harness list                     List known harnesses and their state
-  ${bin} harness install <name>           Install a harness into the sandbox or the host
-  ${bin} harness uninstall <name>         Remove a harness the same way it was installed
+  ${bin} harness install <name>           Install a harness into the node
+  ${bin} harness uninstall <name>         Remove a harness from the node
   ${bin} harness status [name]            Show installed state
 
-\`install\` and \`uninstall\` act on the running sandbox. When no sandbox is
-reachable they act on the host. A host install needs an existing AGRO workspace
-and creates none — run \`${bin} workspace create\` first. The fallback root is
-the workspace registry entry \`~/.agro/workspaces/harness\`. \`--workspace <name>\`
-chooses another entry and \`--path <dir>\` a directory outside the registry. A
-successful install records the root as \`harnessRoot\` in \`~/.agro/config.json\`. The
-install prefix is always \`~/.local\`.
-
-On the host, \`uninstall\` removes only the harness \`install\` recorded, from the
-prefix in that record. Without a record it refuses, and \`--force\` overrides. In
-the sandbox it needs no record. See \`docs/harnesses/overview.md\`.
+\`install\` and \`uninstall\` act on the running sandbox. A harness never installs
+on the host. When no sandbox is reachable, both commands exit 1. Run
+\`${bin} shell <name>\`, then run the command in the node. See
+\`docs/harnesses/overview.md\`.
 
 Flags:
   --json           Machine-readable output (list/status)
-  --host           Install on the host when the sandbox is not running (install)
-  --workspace <name>  Workspace registry entry to clone into; implies --host (install)
-  --path <dir>     Harness root outside the registry; implies --host (install)
-  --force          Remove without a recorded host install (uninstall)
 
 Harnesses:
 ${harnessIds().map((h) => `  ${h}`).join("\n")}
-`);
-}
-
-export function printWorkspaceHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} workspace — Create and list host AGRO workspaces
-
-Usage:
-  ${bin} workspace create [<name>] [--ref <ref>]
-                                   Clone the AGRO repository into a registry entry
-  ${bin} workspace list              List every host workspace
-
-A host workspace is an AGRO checkout under \`~/.agro/workspaces/<name>\`. \`create\`
-clones ${AGRO_REPO_URL} into that entry, and reuses an existing checkout. The
-implicit name is \`harness\`. Pass \`default\` to create that named workspace.
-\`--path <dir>\` creates the workspace outside the registry instead.
-
-\`create\` records no default. A host install selects its root with
-\`${bin} harness install <harness> --workspace <name>\`, and that install records the
-root as \`harnessRoot\`. \`list\` marks the recorded root.
-
-Flags:
-  --json           Machine-readable output
-  --path <dir>     Create the workspace at a directory outside the registry
-  --ref <ref>      Clone this branch or tag instead of the default branch (create
-                   only). A missing ref exits 1 and leaves no target directory.
-                   An existing checkout is reused as is.
 `);
 }
 
@@ -461,25 +429,25 @@ into the persistent home volume, and reports. It never rebuilds or restarts the
 sandbox. A large download is confirmed first, and a non-interactive run without
 --yes installs nothing.
 
-When no sandbox is reachable, \`install\` and \`uninstall\` act on the host. A host
-install needs Linux, because every installer is Debian-specific, and it works
-only on these tools:
-${hostCapableToolIds().map((t) => `  ${t}`).join("\n")}
+These host-only tools install on a host or a VM node:
+${hostOnlyToolIds().map((t) => `  ${t}`).join("\n")}
+On a host or a VM node, a host-only tool installs after a yes/no confirmation,
+or at once with --yes. A host-only tool that has no sandbox installer exits 1
+in a docker node. A host-only tool that has one installs in the sandbox when
+the host reaches a sandbox. A host install needs Linux, because every
+installer is Debian-specific. When no sandbox is reachable, every other tool
+exits 1: run \`${bin} shell <name>\`, then run \`${bin} tool install <tool>\` in the node.
 
-A host install needs an existing AGRO workspace — \`--path <dir>\`, then
-\`harnessRoot\` in \`~/.agro/config.json\`, then \`~/.agro/workspaces/harness\`. It creates
-no workspace: run \`${bin} workspace create\` first. It installs into
-\`~/.local\` and records the install as \`hostTools\` in that same file. On the host,
-\`uninstall\` removes only what \`install\` recorded, from the prefix in that record.
+A host install installs into \`~/.local\` and records the install as \`hostTools\`
+in \`~/.agro/config.json\`. On a host or a VM node, \`uninstall\` of a host-only
+tool removes only what \`install\` recorded, from the prefix in that record.
 Without a record it refuses, and \`--force\` overrides.
 \`uninstall\` refuses each root-level tool, marked \`(root)\` in \`${bin} tool list\`,
 with and without \`--force\`. The refusal links the manual removal steps.
 
 Flags:
-  --yes            Accept a large download without prompting
+  --yes            Accept a host-only install or a large download without prompting
   --json           Machine-readable output (list/status)
-  --host           Install on the host when the sandbox is not running (install)
-  --path <dir>     Harness root outside the registry; implies --host (install)
   --force          Remove without a recorded host install (uninstall)
 
 Tools:
@@ -927,12 +895,26 @@ export function parseVendorArgs(
 export interface ShellArgs {
   help: boolean;
   name?: string;
+  provider?: string;
 }
 
 export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<ShellArgs> {
   const args: ShellArgs = { help: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { help: true } };
-  for (const token of rest) {
+  for (let i = 0; i < rest.length; i += 1) {
+    const token = rest[i];
+    if (token === "--provider" || token.startsWith("--provider=")) {
+      const value = token === "--provider" ? rest[++i] : token.slice("--provider=".length);
+      if (value === undefined || value === "") return { ok: false, error: `${bin} shell: --provider requires a value` };
+      if (!isHandProviderId(value)) {
+        return {
+          ok: false,
+          error: `${bin} shell: --provider must be one of ${HAND_PROVIDER_IDS.join(", ")}, got "${value}"`,
+        };
+      }
+      args.provider = value;
+      continue;
+    }
     if (token.startsWith("-")) {
       return { ok: false, error: `${bin} shell: unknown flag "${token}"` };
     }
@@ -941,88 +923,6 @@ export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): 
     }
     args.name = token;
   }
-  return { ok: true, args };
-}
-
-export interface WorkspaceArgs {
-  help: boolean;
-  subcommand?: WorkspaceSubcommand;
-  name?: string;
-  json: boolean;
-  path?: string;
-  ref?: string;
-}
-
-export function parseWorkspaceArgs(
-  rest: string[],
-  bin: string = AGRO_PRODUCT.bin,
-): ParseResult<WorkspaceArgs> {
-  const args: WorkspaceArgs = { help: false, json: false };
-  if (rest.length === 0 || isHelpFlag(rest[0])) {
-    return { ok: true, args: { ...args, help: true } };
-  }
-
-  const positionals: string[] = [];
-  let expectPath = false;
-  let expectRef = false;
-  for (const token of rest) {
-    if (expectPath) {
-      expectPath = false;
-      args.path = token;
-    } else if (expectRef) {
-      expectRef = false;
-      args.ref = token;
-    } else if (token === "--json") {
-      args.json = true;
-    } else if (token === "--path") {
-      expectPath = true;
-    } else if (token.startsWith("--path=")) {
-      args.path = token.slice("--path=".length);
-    } else if (token === "--ref") {
-      expectRef = true;
-    } else if (token.startsWith("--ref=")) {
-      args.ref = token.slice("--ref=".length);
-    } else if (token.startsWith("-")) {
-      return { ok: false, error: `${bin} workspace: unknown flag "${token}"` };
-    } else {
-      positionals.push(token);
-    }
-  }
-  if (expectPath || args.path === "") {
-    return { ok: false, error: `${bin} workspace: --path requires a directory` };
-  }
-  if (expectRef || args.ref === "") {
-    return { ok: false, error: `${bin} workspace: --ref requires a branch or tag` };
-  }
-
-  const [sub, name, ...extra] = positionals;
-  if (!isOneOf(WORKSPACE_SUBCOMMANDS, sub)) {
-    return {
-      ok: false,
-      error: `${bin} workspace: unknown subcommand "${sub}" — expected create or list`,
-      showHelp: true,
-    };
-  }
-  if (extra.length > 0) {
-    return { ok: false, error: `${bin} workspace: unexpected argument "${extra[0]}"` };
-  }
-  if (sub === "list" && name !== undefined) {
-    return { ok: false, error: `${bin} workspace list: unexpected argument "${name}"` };
-  }
-  if (sub === "list" && args.path !== undefined) {
-    return { ok: false, error: `${bin} workspace list: --path applies to create only` };
-  }
-  if (sub === "list" && args.ref !== undefined) {
-    return { ok: false, error: `${bin} workspace list: --ref applies to create only` };
-  }
-  if (args.path !== undefined && name !== undefined) {
-    return {
-      ok: false,
-      error: `${bin} workspace: --path names a directory and <name> names a registry entry — pass one, not both`,
-    };
-  }
-  args.subcommand = sub;
-  if (name !== undefined) args.name = name;
   return { ok: true, args };
 }
 
@@ -1105,9 +1005,6 @@ export interface InstallerArgs {
   subcommand?: InstallerSubcommand;
   name?: string;
   json: boolean;
-  host: boolean;
-  path?: string;
-  workspace?: string;
   yes?: boolean;
   force: boolean;
 }
@@ -1121,51 +1018,26 @@ export function parseToolArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): P
 }
 
 function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: string): ParseResult<InstallerArgs> {
-  const args: InstallerArgs = { help: false, json: false, host: false, force: false };
+  const args: InstallerArgs = { help: false, json: false, force: false };
   if (noun === "tool") args.yes = false;
   if (rest.length === 0 || isHelpFlag(rest[0])) {
     return { ok: true, args: { ...args, help: true } };
   }
 
-  const valueKeys: ("path" | "workspace")[] = noun === "harness" ? ["path", "workspace"] : ["path"];
+  const tool = noun === "tool";
   const positionals: string[] = [];
-  let expectKey: "path" | "workspace" | undefined;
   for (const token of rest) {
-    const key = valueKeys.find((k) => token === `--${k}` || token.startsWith(`--${k}=`));
-    if (expectKey) {
-      args[expectKey] = token;
-      args.host = true;
-      expectKey = undefined;
-    } else if (token === "--json") {
+    if (token === "--json") {
       args.json = true;
-    } else if (token === "--host") {
-      args.host = true;
-    } else if (token === "--force") {
+    } else if (tool && token === "--force") {
       args.force = true;
-    } else if (noun === "tool" && (token === "--yes" || token === "-y")) {
+    } else if (tool && (token === "--yes" || token === "-y")) {
       args.yes = true;
-    } else if (key && token === `--${key}`) {
-      expectKey = key;
-    } else if (key) {
-      args[key] = token.slice(`--${key}=`.length);
-      args.host = true;
     } else if (token.startsWith("-")) {
       return { ok: false, error: `${bin} ${noun}: unknown flag "${token}"` };
     } else {
       positionals.push(token);
     }
-  }
-  if (expectKey === "path" || args.path === "") {
-    return { ok: false, error: `${bin} ${noun}: --path requires a directory` };
-  }
-  if (expectKey === "workspace" || args.workspace === "") {
-    return { ok: false, error: `${bin} ${noun}: --workspace requires a name` };
-  }
-  if (args.path !== undefined && args.workspace !== undefined) {
-    return {
-      ok: false,
-      error: `${bin} ${noun}: --workspace names a registry entry and --path names a directory — pass one, not both`,
-    };
   }
 
   const [sub, name, ...extra] = positionals;
@@ -1184,10 +1056,6 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
   }
   if (sub === "list" && name !== undefined) {
     return { ok: false, error: `${bin} ${noun} list: unexpected argument "${name}"` };
-  }
-  if (sub !== "install" && args.host) {
-    const hostFlags = noun === "harness" ? "--host, --workspace and --path" : "--host and --path";
-    return { ok: false, error: `${bin} ${noun} ${sub}: ${hostFlags} apply to install only` };
   }
   if (sub !== "uninstall" && args.force) {
     return { ok: false, error: `${bin} ${noun} ${sub}: --force applies to uninstall only` };
@@ -1418,7 +1286,14 @@ async function main(argv: string[]): Promise<number> {
   if (first === "shell") {
     const a = parsedArgs(parseShellArgs(argv.slice(1), bin), () => printShellHelp(bin));
     if (typeof a === "number") return a;
-    return runShell(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
+    return await runShell(
+      {
+        bin,
+        ...(a.name === undefined ? {} : { name: a.name }),
+        ...(a.provider === undefined ? {} : { provider: a.provider }),
+      },
+      stdio(),
+    );
   }
 
   if (first === "destroy") {
@@ -1461,25 +1336,6 @@ async function main(argv: string[]): Promise<number> {
       stdio(),
       {},
       bin,
-    );
-  }
-
-  if (first === "workspace") {
-    const a = parsedArgs(parseWorkspaceArgs(argv.slice(1), bin), () => printWorkspaceHelp(bin));
-    if (typeof a === "number") return a;
-    const io = stdio();
-    if (a.subcommand === "list") {
-      return await runWorkspaceList({ bin, json: a.json }, io);
-    }
-    return await runWorkspaceCreate(
-      a.name,
-      {
-        bin,
-        json: a.json,
-        ...(a.path !== undefined ? { path: a.path } : {}),
-        ...(a.ref !== undefined ? { ref: a.ref } : {}),
-      },
-      io,
     );
   }
 
@@ -1544,7 +1400,7 @@ async function main(argv: string[]): Promise<number> {
     }
     return await (harness ? runHarnessInstall : runToolInstall)(
       a.name as string,
-      { bin, host: a.host, yes: a.yes, path: a.path, workspace: a.workspace },
+      { bin, yes: a.yes },
       io,
     );
   }

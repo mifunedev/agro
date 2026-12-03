@@ -138,8 +138,9 @@ the host filesystem and out of host user state.
 **Docker socket (off by default).** The compose files mount no Docker socket.
 `access.dockerSocket: true` in `agro.json` adds
 [`docker-compose.docker-sock.yml`](../.devcontainer/docker-compose.docker-sock.yml),
-which mounts `/var/run/docker.sock`. The `agro sandbox install docker` wizard
-asks, and the default answer is no.
+which mounts `/var/run/docker.sock`. The `agro sandbox create` wizard does not
+ask. `agro sandbox create --docker-socket` sets the field after a warning and a
+confirmation. `--yes` skips the confirmation.
 
 > **Warning.** Socket access is host root. An agent with the socket can start a
 > privileged container that mounts the host filesystem. With the socket mounted,
@@ -179,7 +180,7 @@ The base container publishes no ports.
 - **sshd (opt-in).** `access.ssh: true` adds
   [`docker-compose.ssh.yml`](../.devcontainer/docker-compose.ssh.yml). The
   default posture is a `127.0.0.1` bind, public-key auth, `PermitRootLogin no`,
-  and password auth off. Before `agro sandbox install docker` creates the
+  and password auth off. Before `agro sandbox create` creates the
   container, a port-collision preflight refuses a port in use. `agro sandbox
   install docker` generates a random `SANDBOX_PASSWORD`; run `agro secret get
   SANDBOX_PASSWORD` to read the generated value. You own the remaining weaker choice: a
@@ -256,7 +257,7 @@ a prompt instruction.
 ## 8. Egress allowlist — ENFORCED, opt-in
 
 `access.egress` defaults to `open`: the sandbox keeps its current, unrestricted
-route out. Set `access.egress: "allowlist"` and `agro sandbox install docker`
+route out. Set `access.egress: "allowlist"` and `agro sandbox create`
 adds [`docker-compose.egress.yml`](../.devcontainer/docker-compose.egress.yml).
 The overlay puts the sandbox on an `internal: true` network and adds a `proxy`
 service on a second, egress-only network. The sandbox has no default route and

@@ -78,7 +78,7 @@ const NAME_LABEL = "agro.name";
 const ROLE_LABEL = "agro.role";
 const PROVIDER_LABEL = "agro.provider=docker";
 const RECREATE_BRAIN =
-  "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
+  "recreate the brain with the current agro: run agro sandbox create --name <name> on the host";
 const BRAIN_FORMAT = `{{.ID}}\t{{.Networks}}\t{{.Label "${NODE_ID_LABEL}"}}`;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 export const INSIDE_BRAIN_ONLY =

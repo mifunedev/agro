@@ -25,7 +25,7 @@ roder --version
 agro harness status roder
 ```
 
-See [Harnesses overview](./overview.md#installing-a-harness) for host installation when the sandbox is not running.
+A harness installs only in a node. See [Harnesses overview](./overview.md#installing-a-harness).
 
 ## Authentication and configuration
 
