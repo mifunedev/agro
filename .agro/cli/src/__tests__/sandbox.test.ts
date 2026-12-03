@@ -272,6 +272,19 @@ describe("agro sandbox upgrade", () => {
     expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
   });
 
+  it("inspects the entry's configured container, not an inherited SANDBOX_NAME", async () => {
+    registry();
+    vi.stubEnv("SANDBOX_NAME", "other");
+    seed("box", { mode: "image" });
+    const calls: RecordedCall[] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      calls.push({ cmd, args: [...args] });
+      return { status: 1, stdout: "" };
+    };
+    expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.16.0", run }, makeIo().io)).toBe(1);
+    expect(calls).toEqual([{ cmd: "docker", args: ["inspect", "-f", "{{.Config.Image}}", "box"] }]);
+  });
+
   it.each([
     { status: 1, stdout: "" },
     { status: 0, stdout: "  \n" },

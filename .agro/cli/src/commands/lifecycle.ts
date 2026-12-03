@@ -231,15 +231,19 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
 }
 
 export function configuredContainerName(root: string): string | undefined {
-  return fromProcessEnv("SANDBOX_NAME") ?? configuredString(root, "name");
+  return configuredString(root, "name");
+}
+
+export function containerNameFor(configuredName: string | undefined): string {
+  return configuredName || (fromProcessEnv("SANDBOX_NAME") ?? DEFAULT_CONTAINER_NAME);
 }
 
 export function composeProjectName(config: AgroConfig | undefined): string {
-  return config?.name || (fromProcessEnv("SANDBOX_NAME") ?? DEFAULT_CONTAINER_NAME);
+  return containerNameFor(config?.name);
 }
 
-function sandboxName(root: string): string {
-  return configuredString(root, "name") ?? fromProcessEnv("SANDBOX_NAME") ?? DEFAULT_CONTAINER_NAME;
+export function sandboxContainerName(root: string): string {
+  return containerNameFor(configuredContainerName(root));
 }
 
 export interface SandboxTarget {
@@ -252,7 +256,7 @@ export function resolveSandboxTarget(
   command: string,
 ): SandboxTarget {
   const root = sandboxRoot(opts, command);
-  return { root, container: sandboxName(root) };
+  return { root, container: sandboxContainerName(root) };
 }
 
 export const SHELL_ENTRY =
@@ -529,7 +533,7 @@ function removeLeftovers(run: LifecycleRunner, config: AgroConfig): string[] {
 }
 
 export function destroyConfirmationPhrase(root: string): string {
-  return sandboxName(root);
+  return sandboxContainerName(root);
 }
 
 export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise<number> {

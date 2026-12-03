@@ -45,7 +45,7 @@ import {
   TOOL_HOST_PLATFORM,
   type ToolEntry,
 } from "../lib/tools/catalog.js";
-import { configuredContainerName, DEFAULT_CONTAINER_NAME } from "./lifecycle.js";
+import { sandboxContainerName } from "./lifecycle.js";
 
 
 const ROOT_TOOL_REMOVAL_DOCS = `${sourceDocsUrl("docs/installation.md")}#remove-a-root-level-tool`;
@@ -98,7 +98,7 @@ function targetFor(
   run: LifecycleRunner,
   env?: NodeJS.ProcessEnv,
 ): ExecutionTarget {
-  const name = configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
+  const name = sandboxContainerName(root);
   return resolveExecutionTarget({
     projectRoot: root,
     container: name,

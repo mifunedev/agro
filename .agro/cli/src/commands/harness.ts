@@ -36,7 +36,7 @@ import {
   SANDBOX_HARNESS_PREFIX,
   type HarnessEntry,
 } from "../lib/harnesses/catalog.js";
-import { configuredContainerName, DEFAULT_CONTAINER_NAME } from "./lifecycle.js";
+import { configuredContainerName, containerNameFor } from "./lifecycle.js";
 
 
 export interface HarnessIO {
@@ -88,7 +88,7 @@ function targetFor(
   run: LifecycleRunner,
   env?: NodeJS.ProcessEnv,
 ): ExecutionTarget {
-  const name = configuredContainerName(root) ?? registeredContainerName(cwd) ?? DEFAULT_CONTAINER_NAME;
+  const name = containerNameFor(configuredContainerName(root) ?? registeredContainerName(cwd));
   return resolveExecutionTarget({
     projectRoot: root,
     container: name,

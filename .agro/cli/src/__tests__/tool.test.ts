@@ -298,6 +298,23 @@ describe("agro tool install — the ~1 GB download gate", () => {
     );
   });
 
+  it("installs into the entry's configured container, not an inherited SANDBOX_NAME", async () => {
+    vi.stubEnv("SANDBOX_NAME", "other");
+    try {
+      const root = makeRepo();
+      const { calls, run } = liveHost();
+      expect(await runToolInstall("agent-browser", { bin: "agro", cwd: root, run, yes: true }, makeIo().io)).toBe(0);
+      const targeted = calls.filter((c) => c.cmd === "docker" && (c.args[0] === "inspect" || c.args[0] === "exec"));
+      expect(targeted.length).toBeGreaterThan(0);
+      for (const call of targeted) {
+        expect(call.args).toContain("probe");
+        expect(call.args).not.toContain("other");
+      }
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it("--yes bypasses the prompt entirely", async () => {
     const root = makeRepo();
     const { calls, run } = liveHost();

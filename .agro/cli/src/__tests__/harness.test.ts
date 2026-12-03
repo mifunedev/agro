@@ -723,14 +723,28 @@ describe("harness commands on the host with a registered sandbox", () => {
     }
   });
 
-  it("keeps the container that SANDBOX_NAME sets", async () => {
+  it("targets the registered entry's name, not an inherited SANDBOX_NAME", async () => {
     const cwd = registeredSandbox("agro-sbx-1");
-    vi.stubEnv("SANDBOX_NAME", "agro-chosen");
+    vi.stubEnv("SANDBOX_NAME", "other");
     const { calls, run } = sandboxRunner();
 
     await runHarnessInstall("claude", { bin: "agro", cwd, run, env: HOST, homedir: fakeHome().homedir }, makeIo().io);
 
-    expect(calls.find((c) => isInspect(c.cmd, c.args))!.args).toContain("agro-chosen");
+    expect(calls.find((c) => isInspect(c.cmd, c.args))!.args).toContain("agro-sbx-1");
+    expect(new Set(containersOf(calls))).toEqual(new Set(["agro-sbx-1"]));
+  });
+
+  it("targets the project config name, not an inherited SANDBOX_NAME", async () => {
+    registeredSandbox("agro-sbx-1");
+    vi.stubEnv("SANDBOX_NAME", "other");
+    const repo = makeRepo();
+    const { calls, run } = sandboxRunner();
+
+    await runHarnessInstall("claude", { bin: "agro", cwd: repo, run, env: HOST, homedir: fakeHome().homedir }, makeIo().io);
+
+    const inspect = calls.find((c) => isInspect(c.cmd, c.args))!;
+    expect(inspect.args).toContain("probe");
+    expect(inspect.args).not.toContain("other");
   });
 
   it("keeps the container that the project config name sets", async () => {

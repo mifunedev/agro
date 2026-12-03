@@ -30,8 +30,11 @@ import {
   runSandbox,
   runShell,
   SHELL_ENTRY,
+  composeProjectName,
   configuredContainerName,
+  containerNameFor,
   DEFAULT_CONTAINER_NAME,
+  sandboxContainerName,
   type LifecycleIO,
   type LifecycleRunner,
   type RunResult,
@@ -421,6 +424,34 @@ describe("configuredContainerName", () => {
     writeOhJson(root, { name: "from-json" });
 
     expect(configuredContainerName(root)).toBe("from-json");
+  });
+});
+
+describe("sandboxContainerName", () => {
+  it("prefers the agro.json name over an inherited SANDBOX_NAME", () => {
+    vi.stubEnv("SANDBOX_NAME", "other");
+    const root = makeRepo();
+    writeOhJson(root, { name: "from-json" });
+
+    expect(configuredContainerName(root)).toBe("from-json");
+    expect(sandboxContainerName(root)).toBe("from-json");
+    expect(composeProjectName(readAgroConfig(agroConfigPath(root)))).toBe("from-json");
+  });
+
+  it("falls back to SANDBOX_NAME only when the root has no configured name", () => {
+    vi.stubEnv("SANDBOX_NAME", "other");
+    const root = makeRepo();
+
+    expect(configuredContainerName(root)).toBeUndefined();
+    expect(sandboxContainerName(root)).toBe("other");
+    expect(containerNameFor(undefined)).toBe("other");
+  });
+
+  it("falls back to the default name when neither is set", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo();
+
+    expect(sandboxContainerName(root)).toBe(DEFAULT_CONTAINER_NAME);
   });
 });
 
