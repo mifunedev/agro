@@ -1127,7 +1127,7 @@ describe("docker verb routing", () => {
 
   it.each([
     ["an empty name", "", "", "agro_workspace"],
-    ["a SANDBOX_NAME override", "configured", "old", "old_workspace"],
+    ["an inherited SANDBOX_NAME", "configured", "old", "configured_workspace"],
   ])("records the volume Compose created for an old entry with %s", (_case, name, override, volume) => {
     vi.stubEnv("SANDBOX_NAME", override);
     vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");

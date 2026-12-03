@@ -1,4 +1,5 @@
 import { existsSync, mkdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { hostname } from "node:os";
 import { join } from "node:path";
 import { agroConfigPath, configCheckout, writeAgroConfig, type AgroConfig } from "../lib/agro-config.js";
 import { HostOnlyError, runningInsideSandbox } from "../lib/execution/index.js";
@@ -12,13 +13,14 @@ import {
   registryRoot,
 } from "../lib/registry.js";
 import { brainNetwork, dockerCall } from "../lib/hands/docker-provider.js";
-import { runComposeAt, runSandbox, type LifecycleIO } from "./lifecycle.js";
+import { composeProjectName, runComposeAt, runSandbox, type LifecycleIO } from "./lifecycle.js";
 
 export interface SandboxRenameOptions {
   bin: string;
   from: string;
   to: string;
   run?: LifecycleRunner;
+  hostname?: string;
 }
 
 const REMOVE_CONTAINERS = ["rm", "--stop", "--force"];
@@ -91,8 +93,8 @@ export async function runSandboxRename(opts: SandboxRenameOptions, io: Lifecycle
     return 1;
   };
   try {
-    assertSandboxName(from);
-    assertSandboxName(to);
+    entryRoot(from);
+    assertSandboxName(to, opts.hostname ?? hostname());
   } catch (error) {
     return refuse(messageOf(error));
   }
@@ -144,7 +146,8 @@ async function renameLocked(
     return 1;
   }
 
-  const config = ensureNodeIdentity(fromRoot, readSandboxEntry(fromRoot, `${bin} sandbox rename`));
+  const entry = readSandboxEntry(fromRoot, `${bin} sandbox rename`);
+  const config = ensureNodeIdentity(fromRoot, entry, composeProjectName(entry));
   const nodeId = config.nodeId as string;
   let moved = false;
   let failure: string | undefined;

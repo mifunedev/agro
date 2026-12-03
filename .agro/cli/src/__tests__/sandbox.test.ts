@@ -137,7 +137,7 @@ describe("agro sandbox upgrade", () => {
     expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run }, io)).toBe(1);
     expect(err.join("")).toBe(
       `agro sandbox upgrade: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-        "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
+        "starting and ending with a letter or digit; rename it with `agro sandbox rename`\n",
     );
     const stored = readAgroConfig(join(root, "agro.json"));
     expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
@@ -417,7 +417,7 @@ describe("agro sandbox create — name rule", () => {
       expect(await runSandboxCreate({ bin: "agro", name, yes: true, run }, io)).toBe(1);
       expect(err.join("")).toBe(
         `agro sandbox create: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-          "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
+          "starting and ending with a letter or digit; rename it with `agro sandbox rename`\n",
       );
       const stored = readAgroConfig(agroConfigPath(root));
       expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);

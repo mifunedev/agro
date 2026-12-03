@@ -53,7 +53,7 @@ export function assertHostnameFits(name: string): void {
   if (!SERVICE_NAME.test(name)) {
     throw new Error(
       `sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-        `starting and ending with a letter or digit; rename it with \`${activeBin()} sandbox rename\` (coming in the next release)`,
+        `starting and ending with a letter or digit; rename it with \`${activeBin()} sandbox rename\``,
     );
   }
 }

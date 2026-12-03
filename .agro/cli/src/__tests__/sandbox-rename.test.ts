@@ -213,6 +213,7 @@ describe("agro sandbox rename", () => {
     seed("other");
     const cases: [string, Record<string, string>, string[], string][] = [
       ["Bad_Name", {}, [], "invalid sandbox name"],
+      ["myhost", {}, [], "it equals the host hostname"],
       ["other", {}, [], "already uses other"],
       ["busy", {}, ["busy"], "a docker container already uses the name busy"],
       ["new", { SANDBOX_NAME: "old" }, [], "runs inside old"],
@@ -223,7 +224,7 @@ describe("agro sandbox rename", () => {
       for (const [key, value] of Object.entries(env)) vi.stubEnv(key, value);
       const docker = fakeDocker({ taken });
       const { io, err } = makeIo();
-      expect(await runSandboxRename({ bin: "agro", from: "old", to, run: docker.run }, io)).toBe(1);
+      expect(await runSandboxRename({ bin: "agro", from: "old", to, run: docker.run, hostname: "myhost" }, io)).toBe(1);
       expect(err.join("")).toContain(message);
       expect(docker.calls.filter((c) => c.cmd === "bash")).toEqual([]);
       expect(readEntry("old").name).toBe("old");
