@@ -135,8 +135,8 @@
         "Typecheck passes."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "AC1 executed: projects/AGENTS.md rewritten location-neutral (no agro-path, skill, or gitignore reference); ste-check passes; docker-provider imports agro-asset:projects/AGENTS.md; test asserts bundled text names no .agro/, agro-path, skill, or harness path; node .agro/cli/build.mjs exit 0 and dist contains the text. AC2 executed: real sh tests in temp HOME: existing file and symlink unchanged; missing file written verbatim with $(...) and quotes not executed (text passed as $1, printf %s); hands-docker test pins docker exec --user sandbox sh -c <fixed script> sh <text>; write after sshd, before install; fork write is a no-op. AC3 executed: create write failure removes container and volume, exit 1 with the error, no install; fork failure also removes the fork image. AC4 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4204 passed, 8 skipped).",
+      "passes": true,
+      "notes": "AC1 executed: projects/AGENTS.md rewritten location-neutral (no agro-path, skill, or gitignore reference); ste-check passes; docker-provider imports agro-asset:projects/AGENTS.md; test asserts bundled text names no .agro/, agro-path, skill, or harness path; node .agro/cli/build.mjs exit 0 and dist contains the text. AC2 executed: real sh tests in temp HOME: existing file and symlink unchanged; missing file written verbatim with $(...) and quotes not executed (text passed as $1, printf %s); hands-docker test pins docker exec --user sandbox sh -c <fixed script> sh <text>; write after sshd, before install; fork write is a no-op. AC3 executed: create write failure removes container and volume, exit 1 with the error, no install; fork failure also removes the fork image. AC4 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4204 passed, 8 skipped). Round 1 (ci-red) executed: CI image build failed with bundled asset not found /opt/agro-assets/projects/AGENTS.md; Dockerfile now copies projects/AGENTS.md (8ca70cc0); real docker build --target base exit 0 (103 s), image removed; new dockerfile-assets.test.ts (2aa1658f) checks every agro-asset import is copied, seen failing with the line removed; advisor pnpm typecheck exit 0, pnpm test exit 0.",
       "dependsOn": [
         "US-004"
       ],
@@ -150,7 +150,7 @@
         ".devcontainer/Dockerfile",
         ".agro/scripts/__tests__/mifunetu-image.test.ts"
       ],
-      "commit": "f4106250",
+      "commit": "2aa1658f",
       "rounds": 1
     },
     {
