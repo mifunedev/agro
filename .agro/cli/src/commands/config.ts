@@ -20,9 +20,9 @@ import {
 } from "../lib/host-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import * as prompt from "../lib/prompt.js";
-import { resolveSandboxRoot } from "../lib/registry.js";
+import { ensureNodeIdentity, resolveSandboxRoot } from "../lib/registry.js";
 import { isSecretKey, type SecretKey } from "../lib/secrets.js";
-import { namedVolumeNames } from "./lifecycle.js";
+import { composeProjectName, namedVolumeNames } from "./lifecycle.js";
 
 export interface ConfigIO {
   stdout: (s: string) => void;
@@ -40,6 +40,7 @@ export interface ConfigOptions {
 }
 
 const HOME_PATH_FIELD = "storage.homePath";
+const NAME_FIELD = "name";
 
 const SECRET_KEY_BY_CONFIG_PATH: Record<string, SecretKey> = {
   "langfuse.publickey": "LANGFUSE_PUBLIC_KEY",
@@ -172,6 +173,10 @@ export async function runConfigSet(
 
   let outcome: string;
   try {
+    if (key === NAME_FIELD && opts.sandbox !== undefined) {
+      const current = readAgroConfig(agroConfigPath(root));
+      ensureNodeIdentity(root, current, composeProjectName(current));
+    }
     outcome = setConfigField(root, key, value);
   } catch (error) {
     io.stderr(`${opts.bin} config set: ${messageOf(error)}\n`);

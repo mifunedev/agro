@@ -239,3 +239,25 @@ describe("config set node identity", () => {
     expect(calls).toEqual([]);
   });
 });
+
+describe("config set name on an existing sandbox entry", () => {
+  it.each(["old", "a".repeat(64)])("records the nodeId and the %s_workspace home before it writes the new name", async (old) => {
+    const home = mkdtempSync(join(tmpdir(), "agro-config-rename-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = join(home, "sandboxes", old);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: old, image: { mode: "image" } })}\n`, "utf8");
+    const { run, calls } = runnerReturning(VOLUME_ABSENT);
+    const { io } = makeIo();
+
+    expect(await runConfigSet("name", "new", { bin: "agro", sandbox: old, run }, io)).toBe(0);
+
+    const stored = JSON.parse(readFileSync(agroConfigPath(root), "utf8"));
+    expect(stored.name).toBe("new");
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage).toEqual({ homeVolume: `${old}_workspace` });
+    expect(calls).toEqual([]);
+  });
+});
