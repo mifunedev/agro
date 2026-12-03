@@ -68,9 +68,21 @@ Status: DRAFT
 - [ ] The command refuses with exit 1 when `<new>` fails the name rule, when a registry entry or a docker container already uses `<new>`, or when it runs inside the node `<old>`.
 - [ ] On success, the container and its hostname are `<new>`, the registry entry is `<new>`, and `agro.node.id`, the home volume, and `agro-net-<id>` are the same as before.
 - [ ] When the recreate fails, the command removes the partial `<new>` container, restores the `<old>` entry, starts `<old>` again, and exits 1. A test forces this failure.
-- [ ] The rename never runs `docker compose down -v` and removes no volume and no network.
+- [ ] The rename never runs `docker compose down -v`, removes no volume, and never removes `agro-net-<id>`. The real-Docker run changed this criterion: the first text said "no network", and the ADR keeps only the volume and the brain network.
 - [ ] With `SANDBOX_NAME=other` in the environment, `create`, `rename`, and `destroy` of `agrotest-x` give Compose the project, container name, and hostname `agrotest-x` and never `other`. A test pins the child environment and argv for all three verbs.
 - [ ] `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass.
+
+### US-009: Destroy after rename removes the brain volume and network
+
+**Description:** As the operator, I want `agro destroy` to remove a renamed brain completely so that a rename leaves no orphan volume or network.
+
+**Acceptance Criteria:**
+
+- [ ] After `agro sandbox rename <old> <new>`, `agro destroy <new> --yes` removes the home volume and `agro-net-<id>`, although Compose labels both with the project `<old>`. A test pins a `docker volume rm <home volume>` and a `docker network rm agro-net-<id>` after `down -v` when each still exists, and no such call when each is gone.
+- [ ] `agro destroy` removes only the home volume of its entry and the network `agro-net-<id>` of its entry. It never removes a volume or network of another node.
+- [ ] After the old container is gone, `agro sandbox rename` removes each network that has the label `com.docker.compose.project=<old>`, except `agro-net-<id>`. A test pins those calls.
+- [ ] The destroy confirmation text names the volume and the network that the command removes.
+- [ ] `pnpm typecheck` passes, and `pnpm test` passes except the `docs-reference` failure that US-006 owns.
 
 ### US-006: Lifecycle documentation for PRs 1 to 3
 

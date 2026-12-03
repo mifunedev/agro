@@ -147,13 +147,13 @@
         "The command refuses with exit 1 when `<new>` fails the name rule, when a registry entry or a docker container already uses `<new>`, or when it runs inside the node `<old>`.",
         "On success, the container and its hostname are `<new>`, the registry entry is `<new>`, and `agro.node.id`, the home volume, and `agro-net-<id>` are the same as before.",
         "When the recreate fails, the command removes the partial `<new>` container, restores the `<old>` entry, starts `<old>` again, and exits 1. A test forces this failure.",
-        "The rename never runs `docker compose down -v` and removes no volume and no network.",
+        "The rename never runs `docker compose down -v`, removes no volume, and never removes `agro-net-<id>`. The real-Docker run changed this criterion: the first text said \"no network\", and the ADR keeps only the volume and the brain network.",
         "With `SANDBOX_NAME=other` in the environment, `create`, `rename`, and `destroy` of `agrotest-x` give Compose the project, container name, and hostname `agrotest-x` and never `other`. A test pins the child environment and argv for all three verbs.",
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Round 1 reopened: worker commit 099aad5c; unit gate passed (typecheck 0; pnpm test 4149 passed, 1 failed docs-reference carried to US-006). Advisor real-Docker verification (review.sh, advisor-run, no worker) recreated the real sandbox agro-sbx-local at 2026-12-03T00:37:48Z: inherited SANDBOX_NAME overrode the target name in Compose interpolation and in commands/lifecycle.ts:218,410 and .agro/scripts/docker-compose.sh:161. Supervisor directed the fix into PR 3; criterion added. See prd.md ## Lessons.",
+      "passes": true,
+      "notes": "Accepted at fe7d6b3f (099aad5c rename, round 1 dd742122 inherited-SANDBOX_NAME fix, round 2 fe7d6b3f egress child env). Unit: pnpm typecheck exit 0; pnpm test 4154 passed, 8 skipped, 1 failed (docs-reference, owned by US-006); sandbox-rename + egress tests 29 passed. (1) executed: lock test passes. (2) executed: refusal tests pass. (3) executed against real Docker (review.sh, env -u SANDBOX_NAME, AGRO_EXECUTION_TARGET=docker-compose, guard wrapper rendering compose config before each up/rm/down): rename agrotest-a -> agrotest-b: hostname agrotest-b, entry moved, agro.node.id 19b3516a4565, volume agro-home-19b3516a4565 and agro-net-19b3516a4565 unchanged, old container gone. (4) executed against real Docker: PATH wrapper failed compose up for agrotest-c; rename exited non-zero; agrotest-b running with the same node id and volume; no agrotest-c container or entry. (5) executed: unit argv checks; guard.log shows only rm/up during rename. Criterion amended to the ADR intent (keep volume and agro-net-<id>); old project networks are handled by US-009. (6) executed: three SANDBOX_NAME=other regression tests pass; non-mutating dry run with SANDBOX_NAME=agro-sbx-local inherited rendered compose project and container agrotest-a (guard.log). Red-first run of the new tests on the old code was blocked by the safety net (git checkout <ref> -- <path>); reasoned: without the fix those compose calls receive no child env. (7) executed: typecheck/test as above.",
       "dependsOn": [
         "US-004"
       ],
@@ -173,7 +173,34 @@
         ".agro/cli/src/__tests__/destroy.test.ts"
       ],
       "external": false,
-      "rounds": 1
+      "rounds": 2,
+      "commit": "fe7d6b3f"
+    },
+    {
+      "id": "US-009",
+      "title": "Destroy after rename removes the brain volume and network",
+      "description": "As the operator, I want `agro destroy` to remove a renamed brain completely so that a rename leaves no orphan volume or network.",
+      "acceptanceCriteria": [
+        "After `agro sandbox rename <old> <new>`, `agro destroy <new> --yes` removes the home volume and `agro-net-<id>`, although Compose labels both with the project `<old>`. A test pins a `docker volume rm <home volume>` and a `docker network rm agro-net-<id>` after `down -v` when each still exists, and no such call when each is gone.",
+        "`agro destroy` removes only the home volume of its entry and the network `agro-net-<id>` of its entry. It never removes a volume or network of another node.",
+        "After the old container is gone, `agro sandbox rename` removes each network that has the label `com.docker.compose.project=<old>`, except `agro-net-<id>`. A test pins those calls.",
+        "The destroy confirmation text names the volume and the network that the command removes.",
+        "`pnpm typecheck` passes, and `pnpm test` passes except the `docs-reference` failure that US-006 owns."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/sandbox-rename.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/__tests__/sandbox-rename.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ],
+      "external": false
     },
     {
       "id": "US-006",
@@ -192,7 +219,8 @@
       "passes": false,
       "notes": "",
       "dependsOn": [
-        "US-005"
+        "US-005",
+        "US-009"
       ],
       "files": [
         "docs",
