@@ -11,6 +11,7 @@ import {
   readSandboxEntry,
   registryRoot,
 } from "../lib/registry.js";
+import { brainNetwork, dockerCall } from "../lib/hands/docker-provider.js";
 import { runComposeAt, runSandbox, type LifecycleIO } from "./lifecycle.js";
 
 export interface SandboxRenameOptions {
@@ -50,6 +51,25 @@ function runningNodeId(run: LifecycleRunner, name: string): string | undefined {
   if (r.error !== undefined || r.status !== 0) return undefined;
   const [running, nodeId] = (r.stdout ?? "").trim().split(" ");
   return running === "true" ? nodeId : undefined;
+}
+
+function removeProjectNetworks(run: LifecycleRunner, project: string, keep: string): string[] {
+  const listed = dockerCall(run, [
+    "network",
+    "ls",
+    "--filter",
+    `label=com.docker.compose.project=${project}`,
+    "--format",
+    "{{.Name}}",
+  ]);
+  if (!listed.ok) return [listed.error];
+  const warnings: string[] = [];
+  for (const network of listed.value.split("\n").map((line) => line.trim())) {
+    if (network === "" || network === keep) continue;
+    const removed = dockerCall(run, ["network", "rm", network]);
+    if (!removed.ok) warnings.push(`could not remove the network ${network}: ${removed.error}`);
+  }
+  return warnings;
 }
 
 function retarget(root: string, config: AgroConfig, name: string): void {
@@ -131,6 +151,9 @@ async function renameLocked(
   try {
     const removed = runComposeAt(fromRoot, REMOVE_CONTAINERS, run);
     if (removed !== 0) throw new Error(`could not remove the container ${from} (exit ${removed})`);
+    for (const warning of removeProjectNetworks(run, from, brainNetwork(nodeId))) {
+      io.stderr(`${prefix} warning: ${warning}\n`);
+    }
     renameSync(fromRoot, toRoot);
     moved = true;
     retarget(toRoot, config, to);

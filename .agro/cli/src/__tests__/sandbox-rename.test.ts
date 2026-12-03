@@ -57,7 +57,9 @@ function envValue(args: string[], key: string): string | undefined {
   return readFileSync(args[at + 1], "utf8").match(new RegExp(`^${key}=(.*)$`, "m"))?.[1];
 }
 
-function fakeDocker(opts: { taken?: string[]; failUpFor?: string; label?: string } = {}): FakeDocker {
+function fakeDocker(
+  opts: { taken?: string[]; failUpFor?: string; label?: string; networks?: string[]; failNetworkRm?: string } = {},
+): FakeDocker {
   const calls: Call[] = [];
   const running = new Map<string, string>();
   const run: LifecycleRunner = (cmd, args): RunResult => {
@@ -86,6 +88,12 @@ function fakeDocker(opts: { taken?: string[]; failUpFor?: string; label?: string
       }
       return (opts.taken ?? []).includes(name) || running.has(name) ? { status: 0, stdout: "[]" } : { status: 1, stderr: "No such container" };
     }
+    if (cmd === "docker" && args[0] === "network" && args[1] === "ls") {
+      return { status: 0, stdout: (opts.networks ?? []).map((name) => `${name}\n`).join("") };
+    }
+    if (cmd === "docker" && args[0] === "network" && args[1] === "rm" && args[2] === opts.failNetworkRm) {
+      return { status: 1, stderr: "network has active endpoints" };
+    }
     return { status: 0, stdout: "" };
   };
   const compose = (): string[] =>
@@ -109,7 +117,7 @@ function expectNoDestruction(calls: Call[]): void {
     const line = call.args.join(" ");
     expect(line).not.toMatch(/\bdown\b/);
     expect(line).not.toMatch(/\bvolume\b/);
-    expect(line).not.toMatch(/\bnetwork\b/);
+    expect(line).not.toContain(`agro-net-${NODE_ID}`);
   }
 }
 
@@ -133,7 +141,7 @@ describe("agro sandbox rename", () => {
   it("recreates the container as the new name and keeps the node id, the home volume, and the network", async () => {
     registry();
     seed("old");
-    const docker = fakeDocker();
+    const docker = fakeDocker({ networks: ["old_default", `agro-net-${NODE_ID}`, "old_egress-internal"] });
     const { io, out } = makeIo();
     expect(await runSandboxRename({ bin: "agro", from: "old", to: "new", run: docker.run }, io)).toBe(0);
 
@@ -142,8 +150,13 @@ describe("agro sandbox rename", () => {
       expect(call.nodeId).toBe(NODE_ID);
       expect(call.homeVolume).toBe(`agro-home-${NODE_ID}`);
     }
-    expect(docker.calls.filter((c) => c.cmd === "docker").map((c) => c.args.join(" "))).toEqual([
+    expect(docker.calls.map((c) => (c.cmd === "bash" ? `compose ${c.project}` : c.args.join(" ")))).toEqual([
       "container inspect new",
+      "compose old",
+      "network ls --filter label=com.docker.compose.project=old --format {{.Name}}",
+      "network rm old_default",
+      "network rm old_egress-internal",
+      "compose new",
       'container inspect -f {{.State.Running}} {{index .Config.Labels "agro.node.id"}} new',
     ]);
     expectNoDestruction(docker.calls);
@@ -153,6 +166,17 @@ describe("agro sandbox rename", () => {
     expect(existsSync(renameLockPath("old"))).toBe(false);
     expect(existsSync(renameLockPath("new"))).toBe(false);
     expect(out.join("")).toContain("next: agro shell new");
+  });
+
+  it("warns and goes on when an old project network cannot be removed", async () => {
+    registry();
+    seed("old");
+    const docker = fakeDocker({ networks: ["old_default"], failNetworkRm: "old_default" });
+    const { io, err } = makeIo();
+    expect(await runSandboxRename({ bin: "agro", from: "old", to: "new", run: docker.run }, io)).toBe(0);
+    expect(docker.compose()).toEqual(["old rm --stop --force", "new up -d --no-build"]);
+    expect(err.join("")).toContain("warning: could not remove the network old_default");
+    expect(readEntry("new").name).toBe("new");
   });
 
   it("pins a legacy entry to its old home volume before the recreate", async () => {

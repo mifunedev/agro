@@ -488,6 +488,46 @@ function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]
   return { ok: true, value: undefined };
 }
 
+function entryHomeVolume(config: AgroConfig): string | undefined {
+  const homePath = config.storage?.homePath;
+  return homePath !== undefined && homePath !== "" ? undefined : config.storage?.homeVolume;
+}
+
+function existsByName(run: LifecycleRunner, kind: "volume" | "network", name: string): HandOutcome<boolean> {
+  const listed = dockerCall(run, [kind, "ls", "--filter", `name=^${name}$`, "--format", "{{.Name}}"]);
+  if (!listed.ok) return listed;
+  return { ok: true, value: listed.value.split("\n").some((line) => line.trim() === name) };
+}
+
+function removeLeftovers(run: LifecycleRunner, config: AgroConfig): string[] {
+  const problems: string[] = [];
+  const volume = entryHomeVolume(config);
+  if (volume !== undefined) {
+    const found = existsByName(run, "volume", volume);
+    if (!found.ok) problems.push(found.error);
+    else if (found.value) {
+      const removed = dockerCall(run, ["volume", "rm", volume]);
+      if (!removed.ok) problems.push(`could not remove the volume ${volume}: ${removed.error}`);
+    }
+  }
+  if (config.nodeId !== undefined) {
+    const network = brainNetwork(config.nodeId);
+    const found = existsByName(run, "network", network);
+    if (!found.ok) problems.push(found.error);
+    else if (found.value) {
+      const attached = dockerCall(run, ["network", "inspect", "-f", "{{len .Containers}}", network]);
+      if (!attached.ok) problems.push(attached.error);
+      else if (attached.value.trim() !== "0") {
+        problems.push(`the network ${network} still has ${attached.value.trim()} attached container(s)`);
+      } else {
+        const removed = dockerCall(run, ["network", "rm", network]);
+        if (!removed.ok) problems.push(`could not remove the network ${network}: ${removed.error}`);
+      }
+    }
+  }
+  return problems;
+}
+
 export function destroyConfirmationPhrase(root: string): string {
   return sandboxName(root);
 }
@@ -552,7 +592,7 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     }
 
     if (nodeId !== undefined && config.access?.egress !== "allowlist") {
-      io.stdout(`\`down -v\` also removes the brain network ${brainNetwork(nodeId)}.\n\n`);
+      io.stdout(`It also removes the brain network ${brainNetwork(nodeId)}.\n\n`);
     }
     if (hands.length > 0) {
       io.stdout(
@@ -584,7 +624,16 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   }
 
   const code = runComposeVerb("destroy", { ...opts, name: basename(root) });
-  if (code === 0 && root.startsWith(registryRoot() + sep)) {
+  if (code !== 0) return code;
+  const leftovers = removeLeftovers(run, config);
+  if (leftovers.length > 0) {
+    io.stderr(
+      `${opts.bin} destroy: ${leftovers.join("; ")}. The entry ${root} stays. ` +
+        `Fix the cause, then run \`${opts.bin} destroy ${basename(root)} --yes\` again.\n`,
+    );
+    return 1;
+  }
+  if (root.startsWith(registryRoot() + sep)) {
     rmSync(root, { recursive: true, force: true });
     io.stdout(`removed the sandbox entry ${root}\n`);
   }
