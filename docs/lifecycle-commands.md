@@ -96,9 +96,10 @@ agro shell <name>                # attach as the sandbox user
   `agro.provider=docker` on the container, and sets `AGRO_NODE_ID` in the
   container. The brain network is `agro-net-<nodeId>`. See
   [Configuration](configuration.md) for `nodeId` and `storage.homeVolume`.
-- A host lifecycle verb takes the Compose project, the container name, and the
-  hostname from its target entry. An inherited `SANDBOX_NAME` in the host shell
-  does not change them.
+- A host verb takes the Compose project, the container name, and the hostname
+  from `name` in its target entry. When the entry has no `name`, the verb uses
+  `SANDBOX_NAME` from the environment, else `agro`. An inherited `SANDBOX_NAME`
+  never overrides a configured `name`.
 - The wizard asks no Docker socket question. `--docker-socket` sets
   `access.dockerSocket` to `true`. The command first prints a warning: the
   socket gives the sandbox root access on the host. With `--yes`, the command
@@ -181,8 +182,11 @@ The command does these steps:
 4. Move the entry directory to `<new>`.
 5. Set `name` in `agro.json` to `<new>`.
 6. Write the compose files again.
-7. Start the container `<new>` with the hostname `<new>`.
-8. Read the label `agro.node.id` of `<new>`. The value must be `<nodeId>`.
+7. Create the container `<new>` with the hostname `<new>`. When `<old>` ran
+   before the rename, start `<new>`. When `<old>` did not run, leave `<new>`
+   stopped.
+8. Read the label `agro.node.id` and the state of `<new>`. The label must be
+   `<nodeId>`, and the state must match the state of `<old>`.
 
 After a rename, the node id, the home volume, and the network
 `agro-net-<nodeId>` are the same as before. The command prints
@@ -190,7 +194,9 @@ After a rename, the node id, the home volume, and the network
 
 The command exits 1 and changes nothing in these cases:
 
-- `<old>` or `<new>` fails the name rule, or `<new>` equals `<old>`.
+- `<new>` fails the name rule, `<new>` equals the hostname of the host, or
+  `<new>` equals `<old>`. `<old>` can be an entry name from an earlier release
+  that ends with a dash or has more than 63 characters.
 - The command runs inside a sandbox, or `SANDBOX_NAME` equals `<old>`.
 - No entry named `<old>` exists.
 - A lock file of `<old>` or `<new>` exists. Remove the lock file that the
@@ -198,7 +204,7 @@ The command exits 1 and changes nothing in these cases:
 - A registry entry or a docker container already uses `<new>`.
 
 If a step after step 1 fails, the command removes the container `<new>`, moves
-the entry back to `<old>`, starts `<old>` again, and exits 1. If that restore
+the entry back to `<old>`, recreates `<old>` in its earlier state, and exits 1. If that restore
 fails too, the command prints the recovery commands for the host and exits 1.
 
 ## Opening a shell: `agro shell`
@@ -220,9 +226,15 @@ The command finds `[name]` in this order:
 3. A hand from the provider in `--provider`, else from `hands.provider` in the
    host config.
 
-`--provider` skips steps 1 and 2. Without `[name]`, the command opens the
-single registered entry, or the entry whose `checkout` contains the current
-directory. Without `[name]`, `--provider` exits 1.
+`--provider` skips steps 1 and 2. `--provider` must be `console`, `exedev`, or
+`docker`. Outside a container, `--provider docker` finds the docker hand by
+the label `agro.hand.name=<name>`, else `agro.name=<name>`, and opens the hand
+with `docker exec`.
+Inside a brain, `--provider docker` opens the hand with `ssh -t`.
+
+Without `[name]`, the command opens the single registered entry, or the entry
+whose `checkout` contains the current directory. Without `[name]`,
+`--provider` exits 1.
 
 A docker node opens with `docker exec -it --user sandbox <container>`. A
 remote hand opens with `ssh -t` to the SSH destination that the provider
@@ -233,9 +245,12 @@ the harness folder is `/home/sandbox/harness`. In a hand, the shell starts in
 
 The command exits 1 in these cases:
 
+- `--provider` has another value.
 - No node matches. The message lists the node names that the command found.
-- The docker node is paused. The message names `agro hands resume <name>`.
-- The docker node is stopped. The message names `agro restart <name>`.
+- The docker hand is paused or stopped. The message names
+  `agro hands resume <hand>`.
+- The brain is stopped. The message names `agro restart <name>`.
+- The brain is paused. The message names `docker unpause <container>`.
 
 Without a Docker socket, the command finds no docker node and continues with
 the registry and the hand provider.
@@ -679,9 +694,9 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | Verb | On the host | Inside the sandbox |
 |---|---|---|
 | `agro harness install` | installs into the running container over Docker Compose; exits 1 and names `agro shell` when the container is not reachable | installs live, in place |
-| `agro harness uninstall` | removes from the running container over Docker Compose; exits 1 and names `agro shell` when the container is not reachable | removes live, in place |
+| `agro harness uninstall` | removes from the running container over Docker Compose. Without a reachable container: removes the host install of a harness with a `hostHarnesses` record from an earlier release. Exits 1 and names `agro shell` for every other harness | removes live, in place |
 | `agro tool install` | installs into the running container over Docker Compose; when the container is not reachable, installs a `hostOnly` tool on the host and refuses every other tool | installs live, in place; on a VM node, installs a `hostOnly` tool on the node |
-| `agro tool uninstall` | removes from the running container over Docker Compose. Without a reachable container: removes the recorded host install of a `hostOnly` tool, and refuses every other tool | removes live, in place |
+| `agro tool uninstall` | removes from the running container over Docker Compose. Without a reachable container: removes the recorded host install of a `hostOnly` tool. Also removes the host install of a tool with a `hostTools` record from an earlier release. Refuses every other tool | removes live, in place |
 | `agro harness list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when that prefix does not exist | reports the real state of this environment |
 | `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when that prefix does not exist | reports the real state of this environment |
 | `agro tool setup t3-mobile` | acts on the host | acts in the sandbox |
@@ -705,14 +720,24 @@ no `herdr` until you run `agro tool install herdr`. Each install lands in
 
 A harness installs only in a node. `agro harness install` and
 `agro harness uninstall` take no host flags. When no sandbox is reachable, the
-command exits 1. Run `agro shell <name>`, then run the command in the node. See
+command exits 1. Run `agro shell <name>`, then run the command in the node.
+These exceptions apply on a host with no reachable sandbox:
+
+- An on-demand harness runs through `npx`. `agro harness install` and
+  `agro harness uninstall` of an on-demand harness exit 0 and change nothing.
+- An earlier release installed harnesses on the host with `--host` and
+  recorded each install under `hostHarnesses` in `~/.agro/config.json`.
+  `agro harness uninstall` removes such an install and clears the record.
+
+See
 [Harnesses Overview](harnesses/overview.md#installing-a-harness).
 
 ### Host-only tools: the `hostOnly` rule
 
 Three tools carry the catalog flag `hostOnly`: `docker-engine`, `desktop`, and
 `microsandbox`. A `hostOnly` tool installs on a host or on a VM node. A VM node
-has `/etc/agro/sandbox` and no `/.dockerenv`. `agro tool install` takes no
+has `/etc/agro/sandbox`, no `/.dockerenv`, and no `/run/.containerenv`. A
+Podman container is not a VM node. `agro tool install` takes no
 `--host` and no `--path`:
 
 - On a VM node, a `hostOnly` tool installs on the node.

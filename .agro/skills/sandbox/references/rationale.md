@@ -56,15 +56,16 @@ The fresh install is the first thing that a new operator does. Each row runs `ag
 
 ## Why each Hermes generated-home row
 
-Git tracks no file under `.hermes/`. `agro harness install hermes` writes the AGRO defaults into `.hermes/config.yaml` on the first install (mifunedev/agro#1400). The rows prove this behavior on a new VM with the CLI and the scripts of one branch. A unit test with a stub `hermes` binary cannot prove this behavior, because the real Hermes binary also writes the file.
+Git tracks no file under `.hermes/`. `agro harness install hermes` writes the AGRO defaults into `.hermes/config.yaml` on the first install (mifunedev/agro#1400). The rows prove this behavior on a new AGRO node in VM image mode with the CLI and the scripts of one branch. A unit test with a stub `hermes` binary cannot prove this behavior, because the real Hermes binary also writes the file.
 
 | Row | AGRO expectation | A failure means |
 |---|---|---|
+| `H00-agro-node` | The check runs on an AGRO node in VM image mode: `/etc/agro/sandbox` exists, and no container marker exists. | `agro harness install` refuses outside a node. The check stops before the install rows. |
 | `H01-install-agro` | The curl installer installs `agro` and Node 22 or later. | The host prerequisites are missing. The later rows cannot run. |
 | `H02-clone-ref` | `AGRO_REF` names a branch that the VM can clone. | The run tests no branch. A run without `AGRO_REF` fails on purpose. |
 | `H03-cli-source` | The CLI builds from the clone. | The log does not prove which CLI ran. The check skips the install rows. |
 | `H04-untracked-home` | `git ls-files .hermes` prints nothing. | A tracked file under `.hermes/` remains. |
-| `H05-first-install` | The host install exits 0 in a workspace with no `.hermes/config.yaml`. | The install fails without a tracked seed file. |
+| `H05-first-install` | The install on the node exits 0 in a workspace with no `.hermes/config.yaml`. | The install fails without a tracked seed file. |
 | `H06-seed-config` | Each seed key has the AGRO value and YAML type, and `terminal.cwd` is the workspace path. | The seed is missing, has a wrong type, or Hermes changed it. |
 | `H07-operator-value-kept` | A second install keeps an operator value for `model.default`. | The install writes over operator configuration. |
 | `H08-clean-status` | `git status --short .hermes` prints nothing after both installs. | Generated state is visible to git. |

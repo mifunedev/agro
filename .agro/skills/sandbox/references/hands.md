@@ -84,6 +84,7 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
   Every docker verb shows and changes only the hands of the current brain. A hand of another brain counts as absent: the verb prints `no docker hand named <hand>` and exits 1.
   The brain container needs a user-defined Docker network without `internal: true`. In `access.egress` `allowlist` mode, the brain is only on an internal network, so the docker provider refuses `create` and `fork`.
   Run docker hand verbs inside the brain. On the host, `exec`, `fetch`, and `create --project` or `create --clone` exit 1 and tell the operator to run the verb inside the brain.
+  On the host, `agro shell <hand> --provider docker` opens the hand with `docker exec`. Inside the brain, the command uses `ssh`.
   On the host, `--brain <name>` selects the brain. Without `--brain`, the host must run exactly one brain.
 - A fork copies the hand disk, including credentials.
   Fork only when every credential on the source hand can go to the new hand.

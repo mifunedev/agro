@@ -27,7 +27,7 @@ Prerequisites:
 
 The adapter manages VMs through the exe.dev SSH command API: `new --json`, `ls --json`, `rm`, and `restart`. The adapter runs commands in a VM with `ssh <name>.exe.xyz`. The adapter needs no API token. Do not paste an API token into a chat or a log.
 
-Set `IMAGE=<oci-ref>` to boot a VM from an image. `IMAGE=ghcr.io/mifunedev/agro:<version>` gives the image mode of `checks/agro-rows.sh`.
+Set `IMAGE=<oci-ref>` to boot a VM from an image. `IMAGE=ghcr.io/mifunedev/agro:<version>` gives the image mode of `checks/agro-rows.sh`. The Hermes check `checks/hermes-home.sh` runs only on a VM in this image mode.
 
 `exedev_row_https` requests `https://<name>.exe.xyz/`. HTTP 200 gives `PASS`. A redirect, 401, or 403 gives `SKIPPED`, because the exe.dev proxy is private until the operator shares the VM.
 
