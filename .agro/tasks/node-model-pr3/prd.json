@@ -218,8 +218,8 @@
         "`pnpm test` passes, except the sandbox-routing replay test, which US-007 repairs."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 3c3fa7d6 (round 0). Inputs: PR 2 evidence deferred-lifecycle-commands.md, deferred-hands.md/.diff (snapshotted to .agro/tasks/node-model-pr3/evidence/deferred/), PR 1 prd.md US-005 items (PR 1 has no open PR and no deferred note file). (1) executed: lifecycle-commands.md headings \"Creating a sandbox\", \"A sandbox from an earlier release\", \"Renaming a sandbox: agro sandbox rename\", \"Opening a shell: agro shell\", \"Host-only tools: the hostOnly rule\", \"Docker hands\", \"agro destroy and its confirmation policy\"; diff of hands.md vs deferred-hands.md shows only two intended corrections (no --host harness install; recreate remedy names agro sandbox create --name). Worker checklist maps every PR 1 and PR 2 item. (2) executed: git grep agro workspace|agro-hands|hostCapable over docs README.md AGENTS.md .agro/skills .agro/scripts/install.sh exit 1. (3) executed: sandbox install docker only at lifecycle-commands.md:34 and :117, both alias lines. (4) executed: --host only at docs/integrations/langfuse.md:363 (langfuse CLI flag) and lifecycle-commands.md:716 (states tool install takes no --host). (5) executed: CHANGELOG Unreleased Added/Changed/Removed entries present. (6) executed by worker: STE counts before->after unchanged on every page (lifecycle 2->2, README 3->3, release SKILL 1->1, others 0->0). (7) executed: pnpm typecheck exit 0; pnpm test 4173 passed, 8 skipped, 1 failed: sandbox-routing observed replay (stale instructionSha256), owned by US-007. AGENTS.md diff: only lifecycle step 1. Out-of-page changes to check in review: agro-rows.sh R02/R03/R05/R15, hermes-home.sh uses AGRO_EXECUTION_TARGET=local (not run on a VM), harness pages. cli-first-install-smoke.sh still uses the alias (tests mock it).",
       "dependsOn": [
         "US-005",
         "US-009"
@@ -235,7 +235,8 @@
         ".agro/scripts/cli-first-install-smoke.sh",
         ".agro/scripts/__tests__"
       ],
-      "external": false
+      "external": false,
+      "commit": "3c3fa7d6"
     },
     {
       "id": "US-007",
