@@ -557,7 +557,7 @@ describe("docker provider guards", () => {
 });
 
 describe("docker provider brain filter", () => {
-  it.each(VERBS.flatMap((verb) => [OTHER_NODE_ID, ""].map((brain) => [verb, brain] as const)))(
+  it.each(VERBS.map((verb) => [verb, OTHER_NODE_ID] as const))(
     "%s treats a hand with the brain label %j as absent and changes nothing",
     async (verb, brain) => {
       const { provider, calls } = setup({
@@ -608,6 +608,48 @@ describe("docker provider brain filter", () => {
       ok: false,
       error: "a volume named agro-hand-alpha already exists and is not a hand volume of this brain",
     });
+    expect(volumeCreates(calls)).toEqual([]);
+    expect(dockerRuns(calls)).toEqual([]);
+  });
+});
+
+describe("docker provider hands from before brain networks", () => {
+  const LEGACY =
+    "agro-hand-alpha has no agro.brain label: hands from before brain networks must be recreated; remove it with docker rm -f agro-hand-alpha and docker volume rm agro-hand-alpha, then run agro hands create";
+
+  it.each(VERBS)("%s names the cleanup for a hand without an agro.brain label and changes nothing", async (verb) => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", brain: "" }),
+      [volumeLabels("alpha")]: ok("1\talpha\t\n"),
+      [imageTags("alpha")]: ok(""),
+      [key("stop", ID)]: ok(),
+      [key("start", ID)]: ok(),
+      [key("rm", "-f", ID)]: ok(),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    expect(await act(provider, verb, "alpha")).toEqual({ ok: false, error: LEGACY });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("destroy names the cleanup for a leftover volume without an agro.brain label", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: noSuch("agro-hand-alpha"),
+      [volumeLabels("alpha")]: ok("1\talpha\t\n"),
+      [imageTags("alpha")]: ok(""),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: false, error: LEGACY });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("create names the cleanup for a leftover volume without an agro.brain label", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [volumeExists("alpha")]: ok("agro-hand-alpha\n"),
+        [volumeLabels("alpha")]: ok("1\talpha\t\n"),
+      }),
+    );
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({ ok: false, error: LEGACY });
     expect(volumeCreates(calls)).toEqual([]);
     expect(dockerRuns(calls)).toEqual([]);
   });

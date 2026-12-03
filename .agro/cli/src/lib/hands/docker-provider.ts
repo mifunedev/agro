@@ -137,6 +137,8 @@ export function brainHandFilters(nodeId: string): string[] {
 
 type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled"; error: string };
 
+type VolumeOwner = "mine" | "legacy" | "other";
+
 interface Created {
   containerId?: string;
   volume: boolean;
@@ -153,6 +155,10 @@ function fail(error: string): Failure {
 
 function voided<T>(outcome: HandOutcome<T>): HandOutcome<void> {
   return outcome.ok ? OK : outcome;
+}
+
+function legacyHand(container: string): string {
+  return `${container} has no ${BRAIN_LABEL} label: hands from before brain networks must be recreated; remove it with docker rm -f ${container} and docker volume rm ${container}, then run agro hands create`;
 }
 
 function firstLine(text: string | undefined): string {
@@ -459,6 +465,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
         const error = `refusing to ${verb} ${container.name}: it is not labeled ${HAND_LABEL}`;
         return target === byName ? fail(error) : { ok: true, value: { kind: "unlabeled", error } };
       }
+      if (owner === "") return fail(legacyHand(hand.name));
       if (owner !== nodeId) continue;
       if (!validHandName(hand.handName) || hand.name !== containerName(hand.handName)) {
         return fail(`refusing to ${verb} ${hand.name}: its agro.hand.name label does not match the container name`);
@@ -468,12 +475,14 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: { kind: "none" } };
   }
 
-  function handVolume(name: string, nodeId: string): HandOutcome<boolean> {
+  function handVolume(name: string, nodeId: string): HandOutcome<VolumeOwner> {
     const labels = docker(run, ["volume", "inspect", "--format", VOLUME_LABELS_FORMAT, containerName(name)]);
     if (succeeded(labels)) {
-      return { ok: true, value: (labels.stdout ?? "").replace(/\r?\n$/, "") === `1\t${name}\t${nodeId}` };
+      const fields = (labels.stdout ?? "").replace(/\r?\n$/, "");
+      if (fields === `1\t${name}\t${nodeId}`) return { ok: true, value: "mine" };
+      return { ok: true, value: fields === `1\t${name}\t` ? "legacy" : "other" };
     }
-    if (notFound(labels)) return { ok: true, value: false };
+    if (notFound(labels)) return { ok: true, value: "other" };
     return fail(failure("volume inspect", labels));
   }
 
@@ -542,8 +551,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (succeeded(docker(run, ["volume", "inspect", "--format", "{{.Name}}", named]))) {
       const labeled = handVolume(name, nodeId);
       if (!labeled.ok) return labeled;
+      if (labeled.value === "legacy") return fail(legacyHand(named));
       return fail(
-        labeled.value
+        labeled.value === "mine"
           ? `a volume named ${named} already exists; run agro hands destroy ${name} to remove a leftover volume after the volume is 10 minutes old`
           : `a volume named ${named} already exists and is not a hand volume of this brain`,
       );
@@ -760,7 +770,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro hands pause ${handName} first`);
     const sourceVolume = handVolume(handName, nodeId);
     if (!sourceVolume.ok) return sourceVolume;
-    if (!sourceVolume.value) {
+    if (sourceVolume.value !== "mine") {
       return fail(`the volume ${containerName(handName)} of hand ${handName} is missing or is not a hand volume`);
     }
     const planned = plan("fork", request, spec ?? DEFAULT_SPEC, profile);
@@ -837,7 +847,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       if (!validHandName(ref)) return missing;
       const leftover = handVolume(ref, nodeId);
       if (!leftover.ok) return leftover;
-      if (leftover.value) return removeLeftover(ref, nodeId);
+      if (leftover.value === "mine") return removeLeftover(ref, nodeId);
+      if (leftover.value === "legacy") return fail(legacyHand(containerName(ref)));
       const images = removeForkImages(ref, nodeId);
       if (!images.ok) return images;
       return images.value > 0 ? OK : missing;
@@ -851,7 +862,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     }
     const volume = handVolume(container.handName, nodeId);
     if (!volume.ok) return volume;
-    return volume.value ? removeVolume(container.handName) : OK;
+    return volume.value === "mine" ? removeVolume(container.handName) : OK;
   }
 
   function removeForkImages(name: string, nodeId: string): HandOutcome<number> {

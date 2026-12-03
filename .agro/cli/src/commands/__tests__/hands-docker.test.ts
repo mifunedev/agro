@@ -579,6 +579,24 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls.some((c) => c.cmd === "ssh" || c.cmd === "git")).toBe(false);
   });
 
+  it.each([
+    ["exec", ["exec", "alpha", "--", "true"]],
+    ["pause", ["pause", "alpha"]],
+    ["resume", ["resume", "alpha"]],
+    ["fork", ["fork", "alpha", "--name", "copy"]],
+    ["destroy", ["destroy", "alpha", "--yes"]],
+    ["fetch", ["fetch", "alpha", "--project", "acme/widget"]],
+  ])("%s names the cleanup for a hand from before brain networks and changes nothing", async (verb, args) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited", brain: "" }] });
+    const h = harness(r.run);
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      `agro hands ${verb}: agro-hand-alpha has no agro.brain label: hands from before brain networks must be recreated; remove it with docker rm -f agro-hand-alpha and docker volume rm agro-hand-alpha, then run agro hands create\n`,
+    );
+    expect(writes(r.calls)).toEqual([]);
+    expect(r.calls.some((c) => c.cmd === "ssh" || c.cmd === "git")).toBe(false);
+  });
+
   it("points the TLS pull at the docker folder under the brain home", async () => {
     const r = fakeDocker({ imageMissing: true });
     const h = harness(r.run, { env: { AGRO_NODE_ID: NODE_ID, DOCKER_HOST: "tcp://docker.internal:2376", DOCKER_TLS_VERIFY: "1" } });
