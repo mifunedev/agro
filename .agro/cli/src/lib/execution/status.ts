@@ -7,6 +7,7 @@ import {
   readHostConfig,
   writeHostConfig,
   type HostConfig,
+  type HostReceiptField,
 } from "../host-config.js";
 import { ask, askYesNo, type Asker } from "../prompt.js";
 import { LocalExecutionTarget } from "./local-target.js";
@@ -205,14 +206,26 @@ export async function markSandboxInstall(
   return r.exitCode === 0;
 }
 
+type HostSiteOptions = { env?: NodeJS.ProcessEnv; homedir?: () => string };
+
+export function hostReceiptRecordedOrUnreadable(field: HostReceiptField, id: string, opts: HostSiteOptions): boolean {
+  try {
+    return readHostConfig(opts.env ?? process.env, homeOf(opts))[field]?.[id] !== undefined;
+  } catch {
+    return true;
+  }
+}
+
 export async function uninstallFromHost(
   entry: { id: string },
-  opts: { bin: string; env?: NodeJS.ProcessEnv; homedir?: () => string; force?: boolean },
+  opts: HostSiteOptions & { bin: string; force?: boolean },
   io: { stdout: (s: string) => void; stderr: (s: string) => void },
   run: LifecycleRunner,
   remove: (target: ExecutionTarget, prefix: string) => Promise<RemovalOutcome>,
+  field: HostReceiptField = "hostTools",
 ): Promise<number> {
   const bin = opts.bin;
+  const noun = field === "hostTools" ? "tool" : "harness";
   const env = opts.env ?? process.env;
   const home = homeOf(opts);
   const computed = hostPrefix(home);
@@ -221,14 +234,14 @@ export async function uninstallFromHost(
   try {
     config = readHostConfig(env, home);
   } catch (err) {
-    io.stderr(`${bin} tool: ${messageOf(err)}\n`);
+    io.stderr(`${bin} ${noun}: ${messageOf(err)}\n`);
     return 1;
   }
 
-  const receipt = config.hostTools?.[entry.id];
+  const receipt = config[field]?.[entry.id];
   if (receipt === undefined && opts.force !== true) {
     io.stderr(
-      `${bin} tool: no record of installing ${entry.id} on this host.\n` +
+      `${bin} ${noun}: no record of installing ${entry.id} on this host.\n` +
         "Removing it could delete a tool you installed yourself. " +
         `Re-run with \`--force\` to remove it from ${computed}.\n`,
     );
@@ -239,12 +252,12 @@ export async function uninstallFromHost(
   const outcome = await remove(hostTargetFor(home, prefix, run, env), prefix);
 
   if (outcome.dropReceipt && receipt !== undefined) {
-    const remaining = { ...(config.hostTools ?? {}) };
+    const remaining = { ...(config[field] ?? {}) };
     delete remaining[entry.id];
     try {
-      writeHostConfig({ ...config, hostTools: remaining }, env, home);
+      writeHostConfig({ ...config, [field]: remaining }, env, home);
     } catch (err) {
-      io.stderr(`${bin} tool: could not clear the install record: ${messageOf(err)}\n`);
+      io.stderr(`${bin} ${noun}: could not clear the install record: ${messageOf(err)}\n`);
       return 1;
     }
     io.stdout(`${entry.id}: cleared the host install record\n`);

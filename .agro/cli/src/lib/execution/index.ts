@@ -37,6 +37,7 @@ export function nonEmpty(value: string | undefined): string | undefined {
 
 export { DockerComposeExecutionTarget, type DockerComposeTargetOptions };
 export {
+  CONTAINERENV_FILE,
   DOCKERENV_FILE,
   EXECUTION_TARGET_ENV,
   runningInsideSandbox,

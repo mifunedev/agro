@@ -115,7 +115,7 @@ describe("readHostConfig", () => {
     expect(() => readHostConfig(env, OVERRIDDEN_HOME)).toThrow(/config\.json is not valid JSON/);
   });
 
-  it("loads a file with the retired harnessRoot, hostHarnesses, and workspaceRoot fields", () => {
+  it("drops the retired harnessRoot and workspaceRoot fields and keeps earlier hostHarnesses receipts", () => {
     const env = stateHome(".agro");
     writeFileSync(
       hostConfigPath(env, OVERRIDDEN_HOME),
@@ -126,7 +126,11 @@ describe("readHostConfig", () => {
         hostTools: { herdr: { ...receipt, workspaceRoot: "/srv/agro" } },
       }),
     );
-    expect(readHostConfig(env, OVERRIDDEN_HOME)).toEqual({ version: 1, hostTools: { herdr: receipt } });
+    expect(readHostConfig(env, OVERRIDDEN_HOME)).toEqual({
+      version: 1,
+      hostHarnesses: { "claude-code": { ...receipt, binary: "claude" } },
+      hostTools: { herdr: receipt },
+    });
   });
 
   it("drops the retired fields on the next write", () => {

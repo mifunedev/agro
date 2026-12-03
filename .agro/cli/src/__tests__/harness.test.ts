@@ -574,6 +574,79 @@ describe("runHarnessUninstall", () => {
     expect(removals(calls)).toEqual([]);
   });
 
+  it("removes a host install that an earlier release recorded in hostHarnesses, then clears the receipt", async () => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeFileSync(
+      hostConfigFile(home.dir),
+      JSON.stringify({
+        version: 1,
+        harnessRoot: "/srv/agro",
+        hostHarnesses: {
+          claude: {
+            prefix: user.prefix,
+            binary: "claude",
+            binPath: join(user.prefix, "bin"),
+            installedAt: "2026-09-15T00:00:00.000Z",
+            workspaceRoot: "/srv/agro",
+          },
+        },
+      }),
+    );
+    const { calls, run } = hostRunner();
+    const { out, io } = makeIo();
+
+    expect(
+      await runHarnessUninstall(
+        "claude",
+        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
+        io,
+      ),
+    ).toBe(0);
+    const removal = removals(calls).find((c) => c.cmd !== "docker")!;
+    expect(removal.args.slice(-5)).toEqual(["--prefix", user.prefix, "uninstall", "-g", "@anthropic-ai/claude-code"]);
+    expect(text(out)).toContain(`claude: removed from ${user.prefix}`);
+    expect(text(out)).toContain("claude: cleared the host install record");
+    expect(JSON.parse(readFileSync(hostConfigFile(home.dir), "utf8"))).toEqual({ version: 1, hostHarnesses: {} });
+  });
+
+  it("refuses on the host without a hostHarnesses receipt", async () => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const { calls, run } = hostRunner();
+    const { err, io } = makeIo();
+
+    expect(
+      await runHarnessUninstall(
+        "claude",
+        { bin: "agro", cwd: root, run, env: home.env, homedir: user.homedir, interactive: false },
+        io,
+      ),
+    ).toBe(1);
+    expect(text(err)).toContain("`agro harness uninstall claude` runs only in a node.");
+    expect(removals(calls)).toEqual([]);
+    expect(existsSync(hostConfigFile(home.dir))).toBe(false);
+  });
+
+  it.each([
+    ["install", runHarnessInstall, "t3code: no installation is needed — npx fetches it at each run"],
+    ["uninstall", runHarnessUninstall, "t3code: nothing to remove — npx fetches it at each run"],
+  ] as const)("exits 0 on %s of an on-demand harness on the host without a node", async (_verb, runVerb, notice) => {
+    const root = makeRepo();
+    const home = emptyStateHome();
+    const { calls, run } = hostRunner();
+    const { out, err, io } = makeIo();
+
+    expect(
+      await runVerb("t3code", { bin: "agro", cwd: root, run, env: home.env, homedir: fakeHome().homedir, interactive: false }, io),
+    ).toBe(0);
+    expect(text(out)).toContain(notice);
+    expect(text(err)).toBe("");
+    expect(calls.filter((c) => !isInspect(c.cmd, c.args))).toEqual([]);
+  });
+
   it("rejects an unknown harness", async () => {
     const root = makeRepo();
     const { calls, run } = hostRunner();

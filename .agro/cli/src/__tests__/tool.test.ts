@@ -16,7 +16,7 @@ import {
   type ToolIO,
 } from "../commands/tool.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
-import { DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
+import { CONTAINERENV_FILE, DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
 import {
   TOOL_CATALOG,
   findTool,
@@ -777,10 +777,30 @@ describe("agro tool uninstall", () => {
     expect(receiptsIn(home.dir)).toEqual({});
   });
 
-  it("refuses a non-host-only tool on the host, even with a receipt and --force, and names agro shell", async () => {
+  it("removes a non-host-only tool that an earlier release installed on the host with a receipt", async () => {
     const home = emptyStateHome();
     const user = fakeHome();
     writeReceipt(home.dir, "herdr", user.prefix, "herdr");
+    const { calls, run } = hostRunner();
+    const { io, out } = makeIo();
+
+    expect(
+      await runToolUninstall(
+        "herdr",
+        { bin: "agro", cwd: makeRepo(), run, env: home.env, homedir: user.homedir, interactive: false },
+        io,
+      ),
+    ).toBe(0);
+    expect(calls.find((c) => c.cmd === "rm")!.args).toEqual(["-rf", join(user.prefix, "bin", "herdr")]);
+    expect(hostText(out)).toContain(`herdr: removed from ${user.prefix}`);
+    expect(hostText(out)).toContain("herdr: cleared the host install record");
+    expect(receiptsIn(home.dir)).toEqual({});
+  });
+
+  it("refuses a non-host-only tool on the host with no receipt, even with --force, and names agro shell", async () => {
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeReceipt(home.dir, "microsandbox", user.prefix, "msb");
     const before = readFileSync(hostConfigFile(home.dir), "utf8");
     const { calls, run } = hostRunner();
     const { io, err } = makeIo();
@@ -1040,6 +1060,7 @@ describe("host-only tools", () => {
   const INSIDE: NodeJS.ProcessEnv = { AGRO_EXECUTION_TARGET: "local" };
   const vmNode = (path: string): boolean => path === SANDBOX_MARKER_FILE;
   const dockerNode = (path: string): boolean => path === SANDBOX_MARKER_FILE || path === DOCKERENV_FILE;
+  const podmanNode = (path: string): boolean => path === SANDBOX_MARKER_FILE || path === CONTAINERENV_FILE;
   const isDockerInstaller = (c: RecordedCall): boolean =>
     c.args.some((a) => a.includes("docker-compose-plugin"));
   const isSudoProbe = (c: RecordedCall): boolean =>
@@ -1053,12 +1074,17 @@ describe("host-only tools", () => {
     ]);
   });
 
-  it.each(["docker-engine", "desktop"])("%s exits 1 in a docker node", async (id) => {
+  it.each([
+    ["docker-engine", dockerNode],
+    ["desktop", dockerNode],
+    ["docker-engine", podmanNode],
+    ["desktop", podmanNode],
+  ])("%s exits 1 in a docker or podman node", async (id, node) => {
     const root = makeRepo();
     const { calls, run } = makeRunner();
     const { io, err } = makeIo(true);
     expect(
-      await runToolInstall(id, { bin: "agro", cwd: root, run, env: INSIDE, fileExists: dockerNode, yes: true }, io),
+      await runToolInstall(id, { bin: "agro", cwd: root, run, env: INSIDE, fileExists: node, yes: true }, io),
     ).toBe(1);
     expect(hostText(err)).toContain(`agro tool: ${id} cannot be installed by this command.`);
     expect(hostText(err)).toContain(findTool(id)!.notInstallableReason!("agro"));

@@ -6,6 +6,8 @@ export const SANDBOX_MARKER_FILE = "/etc/agro/sandbox";
 
 export const DOCKERENV_FILE = "/.dockerenv";
 
+export const CONTAINERENV_FILE = "/run/.containerenv";
+
 export const EXECUTION_TARGET_ENV = "AGRO_EXECUTION_TARGET";
 
 type SandboxDetectionRule = "override" | "marker" | "fallback" | "none";
@@ -48,5 +50,5 @@ export function runningOnVmNode(
   env: NodeJS.ProcessEnv = process.env,
   fileExists: (path: string) => boolean = existsSync,
 ): boolean {
-  return detectSandbox(env, fileExists).inside && !fileExists(DOCKERENV_FILE);
+  return detectSandbox(env, fileExists).inside && !fileExists(DOCKERENV_FILE) && !fileExists(CONTAINERENV_FILE);
 }

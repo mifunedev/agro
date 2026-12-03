@@ -14,6 +14,7 @@ import {
   homeOf,
   hostBinaryUnderPrefix,
   hostPrefix,
+  hostReceiptRecordedOrUnreadable,
   hostTargetFor,
   installedCell,
   isInteractive,
@@ -562,7 +563,9 @@ export async function runToolUninstall(
   const target = targetFor(root, run, opts.env);
   const status = await resolveTargetStatus(target);
   if (!isReachable(status)) {
-    if (entry.hostOnly === true) return await removeFromHost();
+    if (entry.hostOnly === true || hostReceiptRecordedOrUnreadable("hostTools", entry.id, opts)) {
+      return await removeFromHost();
+    }
     io.stderr(nodeOnlyRefusal(opts.bin, "tool", "uninstall", entry.id, status));
     return 1;
   }

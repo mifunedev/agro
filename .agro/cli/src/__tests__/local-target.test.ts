@@ -2,11 +2,13 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
+  CONTAINERENV_FILE,
   DOCKERENV_FILE,
   HostOnlyError,
   LocalExecutionTarget,
   resolveExecutionTarget,
   runningInsideSandbox,
+  runningOnVmNode,
   SANDBOX_MARKER_FILE,
   sandboxFallbackWarning,
   type LifecycleRunner,
@@ -133,6 +135,22 @@ describe("sandboxFallbackWarning", () => {
   it("is written by exactly one call in the CLI entry point", () => {
     const source = readFileSync(fileURLToPath(new URL("../cli.ts", import.meta.url)), "utf8");
     expect(source.match(/sandboxFallbackWarning\(/g)).toHaveLength(1);
+  });
+});
+
+describe("runningOnVmNode", () => {
+  const files = (...paths: string[]) => (p: string): boolean => paths.includes(p);
+
+  it("is true with the sandbox marker and no container marker", () => {
+    expect(runningOnVmNode({}, files(SANDBOX_MARKER_FILE))).toBe(true);
+  });
+
+  it.each([DOCKERENV_FILE, CONTAINERENV_FILE])("is false with the sandbox marker inside a container with %s", (marker) => {
+    expect(runningOnVmNode({}, files(SANDBOX_MARKER_FILE, marker))).toBe(false);
+  });
+
+  it("is false on a host without the sandbox marker", () => {
+    expect(runningOnVmNode({}, files())).toBe(false);
   });
 });
 

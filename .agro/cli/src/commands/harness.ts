@@ -10,11 +10,13 @@ import { spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
 import {
   collectProbes,
   homeOf,
+  hostReceiptRecordedOrUnreadable,
   installedCell,
   isReachable,
   markSandboxInstall,
   nodeOnlyRefusal,
   removeInstalled,
+  uninstallFromHost,
   writeInstalledNote,
   writeTable,
   type Collected,
@@ -423,6 +425,14 @@ export async function runHarnessUninstall(
   const target = targetFor(root, opts.cwd, run, opts.env);
   const status = await resolveTargetStatus(target);
   if (!isReachable(status)) {
+    if (hostReceiptRecordedOrUnreadable("hostHarnesses", entry.id, opts)) {
+      return await uninstallFromHost(entry, opts, io, run, (hostTarget, prefix) =>
+        removeHarness(entry, hostTarget, prefix, undefined, opts, io), "hostHarnesses");
+    }
+    if (entry.kind === "on-demand") {
+      io.stdout(`${entry.id}: nothing to remove — npx fetches it at each run\n`);
+      return 0;
+    }
     io.stderr(nodeOnlyRefusal(opts.bin, "harness", "uninstall", entry.id, status));
     return 1;
   }
@@ -456,6 +466,10 @@ export async function runHarnessInstall(
   const status = await resolveTargetStatus(target);
 
   if (!isReachable(status)) {
+    if (entry.kind === "on-demand") {
+      io.stdout(`${entry.id}: no installation is needed — npx fetches it at each run\n`);
+      return 0;
+    }
     io.stderr(nodeOnlyRefusal(opts.bin, "harness", "install", entry.id, status));
     return 1;
   }

@@ -32,7 +32,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Remove the shared Docker network `agro-hands` and the host mode of Docker hands (the SSH port published on `127.0.0.1`). On the host, `agro hands exec`, `fetch`, and `create --project|--clone` refuse and say to run inside the brain. Hands on `agro-hands` are not listed and must be recreated: remove each `agro-hand-<name>` container and volume, then run `agro hands create` from the brain ([#1699](https://github.com/mifunedev/agro/issues/1699)).
 - Remove `agro workspace`. To put the harness folder on a host, run `git clone https://github.com/mifunedev/agro.git ~/.agro/workspaces/harness` ([#1710](https://github.com/mifunedev/agro/issues/1710)).
-- Remove host harness installs: `agro harness install` and `uninstall` lose `--host`, `--workspace`, `--path`, and `--force`, and refuse with a pointer to `agro shell` when no sandbox is reachable. `agro tool install` and `uninstall` lose `--host` and `--path`. The host config drops `harnessRoot` and ignores it in an existing file ([#1710](https://github.com/mifunedev/agro/issues/1710)).
+- Remove host harness installs: `agro harness install` and `uninstall` lose `--host`, `--workspace`, `--path`, and `--force`, and refuse with a pointer to `agro shell` when no sandbox is reachable. An on-demand (npx) harness still needs no node. `agro tool install` and `uninstall` lose `--host` and `--path`. On a host, `agro harness uninstall` and `agro tool uninstall` still remove an install that an earlier release recorded in `hostHarnesses` or `hostTools`, then clear the record. The host config drops `harnessRoot` and ignores it in an existing file ([#1710](https://github.com/mifunedev/agro/issues/1710)).
 
 ## [0.42.0] - 2026-12-01
 

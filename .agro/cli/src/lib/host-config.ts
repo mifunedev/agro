@@ -11,7 +11,7 @@ const WORKSPACES_SUBDIR = "workspaces";
 
 const HARNESS_FOLDER_NAME = "harness";
 
-const RETIRED_FIELDS = ["harnessRoot", "hostHarnesses"] as const;
+const RETIRED_FIELDS = ["harnessRoot"] as const;
 
 const RETIRED_RECEIPT_FIELDS = ["workspaceRoot"] as const;
 
@@ -44,9 +44,12 @@ export function isRootToolReceipt(receipt: HostToolReceipt): receipt is HostRoot
   return (receipt as Partial<HostRootToolReceipt>).scope === "root";
 }
 
+export type HostReceiptField = "hostTools" | "hostHarnesses";
+
 export interface HostConfig {
   version: 1;
   hostTools?: Record<string, HostToolReceipt>;
+  hostHarnesses?: Record<string, HostToolReceipt>;
   hands?: HostHandsSettings;
   [key: string]: unknown;
 }
@@ -74,7 +77,9 @@ export function validateHostConfig(value: unknown): HostConfig {
     throw fieldError("version", "must be 1");
   }
 
-  if (record.hostTools !== undefined) record.hostTools = validateToolReceipts(record.hostTools);
+  for (const field of ["hostTools", "hostHarnesses"] as const) {
+    if (record[field] !== undefined) record[field] = validateToolReceipts(record[field], field);
+  }
 
   const hands = record.hands;
   if (hands !== undefined) {
@@ -104,8 +109,7 @@ function absoluteField(value: unknown, path: string): string {
   return value;
 }
 
-function validateToolReceipts(value: unknown): Record<string, unknown> {
-  const field = "hostTools";
+function validateToolReceipts(value: unknown, field: HostReceiptField): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
     throw fieldError(field, "must be a JSON object keyed by tool id");
   }
