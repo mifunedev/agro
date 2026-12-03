@@ -32,6 +32,8 @@ import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
+import { brainHandFilters, brainNetwork, dockerCall, HAND_PREFIX } from "../lib/hands/docker-provider.js";
+import type { HandOutcome } from "../lib/hands/provider.js";
 
 
 export interface LifecycleIO {
@@ -373,25 +375,8 @@ interface AttachedHand {
   name: string;
 }
 
-type DockerOutcome<T> = { ok: true; value: T } | { ok: false; error: string };
-
-function dockerCapture(run: LifecycleRunner, args: string[]): DockerOutcome<string> {
-  const r = run("docker", args, { stdio: "capture" });
-  if (r.error === undefined && r.status === 0) return { ok: true, value: r.stdout ?? "" };
-  const detail = (r.stderr ?? "").trim() || r.error?.message || `exit ${r.status ?? "unknown"}`;
-  return { ok: false, error: `docker ${args.slice(0, 2).join(" ")} failed: ${detail}` };
-}
-
-function brainNetwork(nodeId: string): string {
-  return `agro-net-${nodeId}`;
-}
-
-function brainHandFilters(nodeId: string): string[] {
-  return ["--filter", "label=agro.hand=1", "--filter", `label=agro.brain=${nodeId}`];
-}
-
-function attachedHands(run: LifecycleRunner, nodeId: string): DockerOutcome<AttachedHand[]> {
-  const listed = dockerCapture(run, [
+function attachedHands(run: LifecycleRunner, nodeId: string): HandOutcome<AttachedHand[]> {
+  const listed = dockerCall(run, [
     "ps",
     "-a",
     ...brainHandFilters(nodeId),
@@ -409,22 +394,22 @@ function attachedHands(run: LifecycleRunner, nodeId: string): DockerOutcome<Atta
   return { ok: true, value: hands };
 }
 
-function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]): DockerOutcome<void> {
+function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]): HandOutcome<void> {
   for (const hand of hands) {
-    const removed = dockerCapture(run, ["rm", "-f", hand.id]);
+    const removed = dockerCall(run, ["rm", "-f", hand.id]);
     if (!removed.ok) return removed;
-    const repository = `agro-hand-${hand.name}`;
-    const tags = dockerCapture(run, ["image", "ls", "--format", "{{.Tag}}", repository]);
+    const repository = `${HAND_PREFIX}${hand.name}`;
+    const tags = dockerCall(run, ["image", "ls", "--format", "{{.Tag}}", repository]);
     if (!tags.ok) return tags;
     for (const tag of tags.value.split(/\s+/).filter((value) => value.startsWith("fork"))) {
-      const image = dockerCapture(run, ["image", "rm", `${repository}:${tag}`]);
+      const image = dockerCall(run, ["image", "rm", `${repository}:${tag}`]);
       if (!image.ok) return image;
     }
   }
-  const volumes = dockerCapture(run, ["volume", "ls", "-q", ...brainHandFilters(nodeId)]);
+  const volumes = dockerCall(run, ["volume", "ls", "-q", ...brainHandFilters(nodeId)]);
   if (!volumes.ok) return volumes;
   for (const volume of volumes.value.split(/\s+/).filter((value) => value !== "")) {
-    const removed = dockerCapture(run, ["volume", "rm", volume]);
+    const removed = dockerCall(run, ["volume", "rm", volume]);
     if (!removed.ok) return removed;
   }
   return { ok: true, value: undefined };

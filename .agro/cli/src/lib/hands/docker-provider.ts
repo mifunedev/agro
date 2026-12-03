@@ -127,8 +127,12 @@ interface Brain {
   networks: string[];
 }
 
-function brainNetwork(nodeId: string): string {
+export function brainNetwork(nodeId: string): string {
   return `${BRAIN_NETWORK_PREFIX}${nodeId}`;
+}
+
+export function brainHandFilters(nodeId: string): string[] {
+  return ["--filter", `label=${HAND_LABEL}`, "--filter", `label=${BRAIN_LABEL}=${nodeId}`];
 }
 
 type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled"; error: string };
@@ -166,6 +170,13 @@ function succeeded(result: RunResult): boolean {
 
 function docker(run: LifecycleRunner, args: string[], env?: NodeJS.ProcessEnv): RunResult {
   return run("docker", args, { stdio: "capture", ...(env === undefined ? {} : { env }) });
+}
+
+export function dockerCall(run: LifecycleRunner, args: string[], env?: NodeJS.ProcessEnv): HandOutcome<string> {
+  const result = docker(run, args, env);
+  if (succeeded(result)) return { ok: true, value: result.stdout ?? "" };
+  const step = ["container", "image", "volume", "network"].includes(args[0]) ? args.slice(0, 2).join(" ") : args[0];
+  return fail(failure(step, result));
 }
 
 function notFound(result: RunResult): boolean {
@@ -255,10 +266,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   const { run } = deps;
 
   function call(args: string[], env?: NodeJS.ProcessEnv): HandOutcome<string> {
-    const result = docker(run, args, env);
-    if (succeeded(result)) return { ok: true, value: result.stdout ?? "" };
-    const step = ["container", "image", "volume", "network"].includes(args[0]) ? args.slice(0, 2).join(" ") : args[0];
-    return fail(failure(step, result));
+    return dockerCall(run, args, env);
   }
 
   function isBrainName(name: string): boolean {
@@ -889,17 +897,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     async list() {
       const current = brain();
       if (!current.ok) return current;
-      const listed = call([
-        "ps",
-        "-a",
-        "--no-trunc",
-        "--filter",
-        `label=${HAND_LABEL}`,
-        "--filter",
-        `label=${BRAIN_LABEL}=${current.value.nodeId}`,
-        "--format",
-        PS_FORMAT,
-      ]);
+      const listed = call(["ps", "-a", "--no-trunc", ...brainHandFilters(current.value.nodeId), "--format", PS_FORMAT]);
       if (!listed.ok) return listed;
       const containers = listed.value
         .split(/\r?\n/)
