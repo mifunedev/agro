@@ -72,7 +72,8 @@
         ".devcontainer/docker-compose.yml"
       ],
       "commit": "03fe596f",
-      "rounds": 2
+      "rounds": 2,
+      "blocked": "Re-review R5 (on 7ebb261d) found that the rename/reinstall remedy chain does not converge: (1) a nameless entry checks the default name but writes the entry key; (2) a wizard answer naming an existing entry checks its stored name but writes the answer; (4) the SERVICE_NAME check now refuses teardown verbs (destroy, stop, down) for legacy names like my_box, and the rename remedy runs before ensureNodeIdentity pins the old volume; (5) a kept stored name can collide with another entry's compose project. A third round needs supervisor direction. Advisor recommendation: shrink the model instead of patching further: revert 7ebb261d's keep-the-renamed-name path (install writes name = entry key again); apply the hostname check only to verbs that create or start a container (install, up, restart, upgrade), never to teardown or read verbs; record node identity before the check; and point an invalid legacy name at `agro sandbox rename` (PR 3, S3.3) instead of `config set name`."
     },
     {
       "id": "US-003",
@@ -119,7 +120,8 @@
         "docs/configuration.md"
       ],
       "commit": "e0a62d2c 117dfcf9 6ea89749",
-      "rounds": 4
+      "rounds": 4,
+      "blocked": "Re-review R5 finding 3 (on d58e8753): the exe.dev guard fails open when the docker lookup fails (for example no socket, status 1), so a docker brain without AGRO_NODE_ID and without the socket still matches an exe.dev VM by hostname. The round-4 brief asked for that fail-open on purpose, to keep the legitimate case (agro in a container on an exe.dev VM, where the image ships the docker CLI and usually has no socket). Fail-closed on any lookup error breaks that case; fail-open leaves this one. A fifth round is a trade-off for the operator: (a) fail closed on any error except ENOENT, (b) keep fail-open and record it, or (c) refuse only when the brain is positively found and add a marker file at boot (out of PR 1 scope)."
     },
     {
       "id": "US-004",
