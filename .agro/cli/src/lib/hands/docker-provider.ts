@@ -158,7 +158,7 @@ function voided<T>(outcome: HandOutcome<T>): HandOutcome<void> {
 }
 
 function legacyHand(container: string): string {
-  return `${container} has no ${BRAIN_LABEL} label: hands from before brain networks must be recreated; remove it with docker rm -f ${container} and docker volume rm ${container}, then run agro hands create`;
+  return `${container} has no ${BRAIN_LABEL} label: hands from before brain networks must be recreated; remove it with docker rm -f ${container}, docker volume rm ${container}, and docker image rm for each ${container}:fork-* image that docker image ls ${container} lists, then run agro hands create`;
 }
 
 function firstLine(text: string | undefined): string {
@@ -926,7 +926,9 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       const current = brain();
       if (!current.ok) return current;
       const found = lookup("resolve", ref, current.value.nodeId);
-      return found.ok ? { ok: true, value: describe(found.value) } : found;
+      if (!found.ok) return found;
+      const usable = requireUsableBrainNetwork(current.value);
+      return usable.ok ? { ok: true, value: describe(found.value) } : usable;
     },
     create,
     fork,

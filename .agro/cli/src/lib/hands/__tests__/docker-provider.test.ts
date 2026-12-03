@@ -472,6 +472,29 @@ describe("docker provider resolve", () => {
     expect(await provider.resolve("ghost")).toEqual({ ok: false, error: "no docker hand named ghost" });
   });
 
+  it("refuses a brain that is not attached to its network", async () => {
+    const { provider, calls } = setup({
+      ...brainNets("agro-sbx-local_default"),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
+    });
+    expect(await provider.resolve("alpha")).toEqual({ ok: false, error: `the brain is not attached to its network ${NET}; ${RECREATE}` });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("refuses a brain whose only network is internal", async () => {
+    const { provider, calls } = setup({
+      ...brainNets("egress_internal"),
+      [internal("egress_internal")]: ok("true\n"),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
+    });
+    expect(await provider.resolve("alpha")).toEqual({
+      ok: false,
+      error:
+        "the brain networks (egress_internal) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
   it("tells the operator on the host to run the verb inside the brain and makes no docker call", async () => {
     const { provider, calls } = onHost({ [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }) });
     expect(await provider.resolve("alpha")).toEqual({ ok: false, error: INSIDE_ONLY });
@@ -615,7 +638,7 @@ describe("docker provider brain filter", () => {
 
 describe("docker provider hands from before brain networks", () => {
   const LEGACY =
-    "agro-hand-alpha has no agro.brain label: hands from before brain networks must be recreated; remove it with docker rm -f agro-hand-alpha and docker volume rm agro-hand-alpha, then run agro hands create";
+    "agro-hand-alpha has no agro.brain label: hands from before brain networks must be recreated; remove it with docker rm -f agro-hand-alpha, docker volume rm agro-hand-alpha, and docker image rm for each agro-hand-alpha:fork-* image that docker image ls agro-hand-alpha lists, then run agro hands create";
 
   it.each(VERBS)("%s names the cleanup for a hand without an agro.brain label and changes nothing", async (verb) => {
     const { provider, calls } = setup({

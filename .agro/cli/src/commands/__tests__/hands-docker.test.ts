@@ -602,7 +602,21 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run);
     expect(await runHands(args, h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      `agro hands ${verb}: agro-hand-alpha has no agro.brain label: hands from before brain networks must be recreated; remove it with docker rm -f agro-hand-alpha and docker volume rm agro-hand-alpha, then run agro hands create\n`,
+      `agro hands ${verb}: agro-hand-alpha has no agro.brain label: hands from before brain networks must be recreated; remove it with docker rm -f agro-hand-alpha, docker volume rm agro-hand-alpha, and docker image rm for each agro-hand-alpha:fork-* image that docker image ls agro-hand-alpha lists, then run agro hands create\n`,
+    );
+    expect(writes(r.calls)).toEqual([]);
+    expect(r.calls.some((c) => c.cmd === "ssh" || c.cmd === "git")).toBe(false);
+  });
+
+  it.each([
+    ["exec", ["exec", "alpha", "--", "true"]],
+    ["fetch", ["fetch", "alpha", "--project", "acme/widget"]],
+  ])("%s refuses a brain that is not attached to its network and makes no ssh call", async (verb, args) => {
+    const r = fakeDocker({ hands: [ALPHA], brainNetworks: "agro-sbx-local_default" });
+    const h = harness(r.run);
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      `agro hands ${verb}: the brain is not attached to its network agro-net-${NODE_ID}; recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host\n`,
     );
     expect(writes(r.calls)).toEqual([]);
     expect(r.calls.some((c) => c.cmd === "ssh" || c.cmd === "git")).toBe(false);
