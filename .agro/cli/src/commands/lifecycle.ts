@@ -398,13 +398,16 @@ function removeHands(run: LifecycleRunner, nodeId: string, hands: AttachedHand[]
   for (const hand of hands) {
     const removed = dockerCall(run, ["rm", "-f", hand.id]);
     if (!removed.ok) return removed;
-    const repository = `${HAND_PREFIX}${hand.name}`;
-    const tags = dockerCall(run, ["image", "ls", "--filter", `label=${BRAIN_LABEL}=${nodeId}`, "--format", "{{.Tag}}", repository]);
-    if (!tags.ok) return tags;
-    for (const tag of tags.value.split(/\s+/).filter((value) => value.startsWith("fork"))) {
-      const image = dockerCall(run, ["image", "rm", `${repository}:${tag}`]);
-      if (!image.ok) return image;
-    }
+  }
+  const images = dockerCall(run, ["image", "ls", "--filter", `label=${BRAIN_LABEL}=${nodeId}`, "--format", "{{.Repository}}:{{.Tag}}"]);
+  if (!images.ok) return images;
+  const forks = images.value.split(/\s+/).filter((ref) => {
+    const [repository = "", tag = ""] = ref.split(":");
+    return repository.startsWith(HAND_PREFIX) && tag.startsWith("fork");
+  });
+  for (const fork of forks) {
+    const image = dockerCall(run, ["image", "rm", fork]);
+    if (!image.ok) return image;
   }
   const volumes = dockerCall(run, ["volume", "ls", "-q", ...brainHandFilters(nodeId)]);
   if (!volumes.ok) return volumes;
@@ -478,7 +481,7 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
       );
     }
 
-    if (nodeId !== undefined) {
+    if (nodeId !== undefined && config.access?.egress !== "allowlist") {
       io.stdout(`\`down -v\` also removes the brain network ${brainNetwork(nodeId)}.\n\n`);
     }
     if (hands.length > 0) {
@@ -486,6 +489,9 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
         "--with-hands first removes these hands with their volumes and fork images:\n\n" +
           `  ${hands.map((hand) => hand.name).join("\n  ")}\n\n`,
       );
+    }
+    if (nodeId !== undefined && opts.withHands === true) {
+      io.stdout("--with-hands also removes leftover hand volumes and fork images of this brain.\n\n");
     }
 
     const askFn = io.ask ?? prompt.ask;
@@ -496,13 +502,15 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     }
   }
 
-  if (nodeId !== undefined && hands.length > 0) {
+  if (nodeId !== undefined && opts.withHands === true) {
     const removed = removeHands(run, nodeId, hands);
     if (!removed.ok) {
       io.stderr(`${opts.bin} destroy: ${removed.error}; the brain was not destroyed\n`);
       return 1;
     }
-    io.stdout(`removed ${hands.length} hand(s): ${hands.map((hand) => hand.name).join(", ")}\n`);
+    if (hands.length > 0) {
+      io.stdout(`removed ${hands.length} hand(s): ${hands.map((hand) => hand.name).join(", ")}\n`);
+    }
   }
 
   const code = runComposeVerb("destroy", { ...opts, name: basename(root) });

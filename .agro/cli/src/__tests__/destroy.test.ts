@@ -263,7 +263,10 @@ describe("agro destroy — attached hands", () => {
   function fakeDocker(overrides: Partial<Record<string, RunResult>> = {}): (args: string[]) => RunResult {
     const replies: Record<string, RunResult> = {
       ps: { status: 0, stdout: "c1\tbuilder\nc2\treviewer\n" },
-      "image ls": { status: 0, stdout: "fork-x1\nlatest\n" },
+      "image ls": {
+        status: 0,
+        stdout: "agro-hand-builder:fork-x1\nagro-hand-builder:latest\nagro-hand-reviewer:fork-x1\nagro-sbx-acme:fork-x1\n",
+      },
       "volume ls": { status: 0, stdout: "agro-hand-builder\nagro-hand-reviewer\n" },
       ...overrides,
     };
@@ -329,10 +332,9 @@ describe("agro destroy — attached hands", () => {
     expect(calls.map((call) => [call.cmd, ...call.args.slice(0, 2)])).toEqual([
       ["docker", "ps", "-a"],
       ["docker", "rm", "-f"],
-      ["docker", "image", "ls"],
-      ["docker", "image", "rm"],
       ["docker", "rm", "-f"],
       ["docker", "image", "ls"],
+      ["docker", "image", "rm"],
       ["docker", "image", "rm"],
       ["docker", "volume", "ls"],
       ["docker", "volume", "rm"],
@@ -340,14 +342,67 @@ describe("agro destroy — attached hands", () => {
       ["bash", join(root, ".agro", "scripts", "docker-compose.sh"), "--extra-env-file"],
     ]);
     expect(calls[1].args).toEqual(["rm", "-f", "c1"]);
-    expect(calls[2].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Tag}}", "agro-hand-builder"]);
-    expect(calls[3].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
-    expect(calls[5].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Tag}}", "agro-hand-reviewer"]);
-    expect(calls[6].args).toEqual(["image", "rm", "agro-hand-reviewer:fork-x1"]);
-    expect(calls[7].args).toEqual(["volume", "ls", "-q", ...HAND_FILTERS]);
-    expect(calls[8].args).toEqual(["volume", "rm", "agro-hand-builder"]);
-    expect(calls[10].args.slice(3)).toEqual(["down", "-v"]);
+    expect(calls[2].args).toEqual(["rm", "-f", "c2"]);
+    expect(calls[3].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Repository}}:{{.Tag}}"]);
+    expect(calls[4].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
+    expect(calls[5].args).toEqual(["image", "rm", "agro-hand-reviewer:fork-x1"]);
+    expect(calls[6].args).toEqual(["volume", "ls", "-q", ...HAND_FILTERS]);
+    expect(calls[7].args).toEqual(["volume", "rm", "agro-hand-builder"]);
+    expect(calls[9].args.slice(3)).toEqual(["down", "-v"]);
     expect(existsSync(root)).toBe(false);
+  });
+
+  it("sweeps this brain's leftover hand volumes and fork images under --with-hands with no hand container", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, withHands: true }, io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["docker", "docker", "docker", "docker", "docker", "docker", "docker", "bash"]);
+    expect(calls[0].args.slice(0, 6)).toEqual(["ps", "-a", ...HAND_FILTERS]);
+    expect(calls[1].args).toEqual(["image", "ls", "--filter", `label=agro.brain=${NODE_ID}`, "--format", "{{.Repository}}:{{.Tag}}"]);
+    expect(calls[2].args).toEqual(["image", "rm", "agro-hand-builder:fork-x1"]);
+    expect(calls[3].args).toEqual(["image", "rm", "agro-hand-reviewer:fork-x1"]);
+    expect(calls[4].args).toEqual(["volume", "ls", "-q", ...HAND_FILTERS]);
+    expect(calls[5].args).toEqual(["volume", "rm", "agro-hand-builder"]);
+    expect(calls[6].args).toEqual(["volume", "rm", "agro-hand-reviewer"]);
+    expect(calls[7].args.slice(3)).toEqual(["down", "-v"]);
+  });
+
+  it("issues no sweep without --with-hands when no hand container exists", async () => {
+    makeBrain();
+    const { calls, run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(0);
+    expect(calls.map((call) => [call.cmd, call.args[0]])).toEqual([["docker", "ps"], ["bash", calls[1].args[0]]]);
+  });
+
+  it("names the leftover sweep in the --with-hands prompt", async () => {
+    makeBrain();
+    const { run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { out, io } = makeIo(["acme"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run, withHands: true }, io)).toBe(0);
+    expect(out.join("")).toContain("--with-hands also removes leftover hand volumes and fork images of this brain");
+  });
+
+  it("omits the brain network line for an egress-allowlist brain", async () => {
+    const root = makeBrain();
+    writeFileSync(
+      join(root, "agro.json"),
+      `${JSON.stringify({ version: 1, name: "acme", nodeId: NODE_ID, access: { egress: "allowlist" } })}\n`,
+    );
+    const { run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { out, io } = makeIo(["acme"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
+    expect(out.join("")).not.toContain("agro-net-");
+  });
+
+  it("names the brain network line for a default-egress brain", async () => {
+    makeBrain();
+    const { run } = makeRunner({ status: 0 }, fakeDocker({ ps: { status: 0, stdout: "" } }));
+    const { out, io } = makeIo(["acme"]);
+    expect(await runDestroy({ bin: "agro", ...entry, run }, io)).toBe(0);
+    expect(out.join("")).toContain(`removes the brain network agro-net-${NODE_ID}`);
   });
 
   it("names the network and the hands it will remove in the prompt", async () => {

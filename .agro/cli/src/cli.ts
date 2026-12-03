@@ -532,8 +532,9 @@ Flags:
   --yes   Skip the prompt. Required when stdin is not a terminal — without a
           terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
   --with-hands
-          Remove each attached hand with its volume and fork images, then run
-          \`down -v\`. The prompt names the hands it will remove.
+          Remove each attached hand with its volume and fork images, and any
+          leftover hand volume or fork image labeled agro.brain=<nodeId>, then
+          run \`down -v\`. The prompt names the hands it will remove.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for the full mapping.
 `);
