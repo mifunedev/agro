@@ -456,8 +456,8 @@ describe("sandboxContainerName", () => {
 });
 
 describe("runShell", () => {
-  const brainNode = "agro-brain\trunning\tagro-brain\t";
-  const handNode = "agro-hand-worker\trunning\tagro-hand-worker\tworker";
+  const brainNode = "agro-brain\trunning\tagro-brain\t\tbrain";
+  const handNode = "agro-hand-worker\trunning\tagro-hand-worker\tworker\thand";
 
   function nodeRunner(nodes: string[], attach: RunResult = { status: 0 }): {
     calls: RecordedCall[];
@@ -505,7 +505,7 @@ describe("runShell", () => {
         "--filter",
         "label=agro.node=1",
         "--format",
-        '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}',
+        '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}\t{{.Label "agro.role"}}',
       ],
       dockerShell("agro-brain"),
     ]);
@@ -560,24 +560,100 @@ describe("runShell", () => {
     expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([["ssh", "-t", "--", "vm.exe.xyz", SHELL_ENTRY]]);
   });
 
-  it("refuses a paused docker node and names agro hands resume", async () => {
+  it.each([
+    ["paused", "paused"],
+    ["exited", "stopped"],
+  ])("refuses a %s docker hand and names agro hands resume", async (state, status) => {
     makeRepo();
-    const { calls, run } = nodeRunner(["agro-hand-worker\tpaused\tagro-hand-worker\tworker"]);
+    const { calls, run } = nodeRunner([`agro-hand-worker\t${state}\tagro-hand-worker\tworker\thand`]);
     const { err, io } = makeIo();
 
-    expect(await runShell({ bin: "agro", name: "worker", run }, io)).toBe(1);
-    expect(err).toEqual(["agro shell: worker is paused. Run `agro hands resume worker`.\n"]);
+    expect(await runShell({ bin: "agro", name: "agro-hand-worker", run }, io)).toBe(1);
+    expect(err).toEqual([`agro shell: agro-hand-worker is ${status}. Run \`agro hands resume worker\`.\n`]);
     expect(calls).toHaveLength(1);
   });
 
-  it("refuses a stopped docker node and names agro restart", async () => {
+  it("refuses a stopped brain and names agro restart", async () => {
     makeRepo();
-    const { calls, run } = nodeRunner(["agro-brain\texited\tagro-brain\t"]);
+    const { calls, run } = nodeRunner(["agro-brain\texited\tagro-brain\t\tbrain"]);
     const { err, io } = makeIo();
 
     expect(await runShell({ bin: "agro", name: "agro-brain", run }, io)).toBe(1);
     expect(err).toEqual(["agro shell: agro-brain is stopped. Run `agro restart agro-brain`.\n"]);
     expect(calls).toHaveLength(1);
+  });
+
+  it("refuses a paused brain and names docker unpause", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner(["agro-brain-1\tpaused\tagro-brain\t\tbrain"]);
+    const { err, io } = makeIo();
+
+    expect(await runShell({ bin: "agro", name: "agro-brain", run }, io)).toBe(1);
+    expect(err).toEqual(["agro shell: agro-brain is paused. Run `docker unpause agro-brain-1`.\n"]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("opens a docker hand by its labels with --provider docker outside a container", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner([brainNode, handNode]);
+    const resolveHand = vi.fn(unresolved);
+
+    expect(
+      await runShell(
+        { bin: "agro", name: "worker", provider: "docker", run, resolveHand, inContainer: () => false },
+        makeIo().io,
+      ),
+    ).toBe(0);
+    expect(resolveHand).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(2);
+    expect([calls[1].cmd, ...calls[1].args]).toEqual(dockerShell("agro-hand-worker"));
+  });
+
+  it("names only docker hands when --provider docker finds no hand outside a container", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner([brainNode, handNode]);
+    const { err, io } = makeIo();
+
+    expect(
+      await runShell(
+        { bin: "agro", name: "agro-brain", provider: "docker", run, resolveHand: unresolved, inContainer: () => false },
+        io,
+      ),
+    ).toBe(1);
+    expect(err).toEqual(["agro shell: no docker hand named agro-brain. Found: worker.\n"]);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("uses the docker provider over ssh with --provider docker inside a brain", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner([brainNode, handNode]);
+    const resolveHand = vi.fn(async () => ({
+      ok: true as const,
+      value: { options: [], dest: "sandbox@agro-hand-worker" },
+    }));
+
+    expect(
+      await runShell(
+        { bin: "agro", name: "worker", provider: "docker", run, resolveHand, inContainer: () => true },
+        makeIo().io,
+      ),
+    ).toBe(0);
+    expect(resolveHand).toHaveBeenCalledWith("worker", "docker");
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([
+      ["ssh", "-t", "--", "sandbox@agro-hand-worker", SHELL_ENTRY],
+    ]);
+  });
+
+  it("prints only the provider error when --provider skips local discovery", async () => {
+    makeRepo();
+    const { calls, run } = nodeRunner([brainNode]);
+    const { err, io } = makeIo();
+
+    expect(
+      await runShell({ bin: "agro", name: "absent", provider: "console", run, resolveHand: unresolved }, io),
+    ).toBe(1);
+    expect(err).toEqual(["agro shell: console: no hand named absent\n"]);
+    expect(calls).toHaveLength(0);
   });
 
   it("exits 1 and lists the nodes it found when no node matches", async () => {
@@ -1064,6 +1140,13 @@ describe("parseShellArgs", () => {
     const missing = parseShellArgs(["w", "--provider"]);
     expect(missing.ok).toBe(false);
     if (!missing.ok) expect(missing.error).toBe("agro shell: --provider requires a value");
+  });
+
+  it("rejects a --provider outside console, exedev and docker", () => {
+    const bad = parseShellArgs(["w", "--provider", "aws"]);
+    expect(bad.ok).toBe(false);
+    if (!bad.ok) expect(bad.error).toBe('agro shell: --provider must be one of console, exedev, docker, got "aws"');
+    expect(parseShellArgs(["--provider=console", "w"]).ok).toBe(true);
   });
 });
 

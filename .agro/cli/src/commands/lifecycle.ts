@@ -267,6 +267,7 @@ export type HandShellResolver = (ref: string, provider: string | undefined) => P
 export interface ShellOptions extends SandboxTargetOptions {
   provider?: string;
   resolveHand?: HandShellResolver;
+  inContainer?: () => boolean;
 }
 
 interface DockerNode {
@@ -274,9 +275,11 @@ interface DockerNode {
   state: string;
   name: string;
   handName: string;
+  role: string;
 }
 
-const DOCKER_NODE_FORMAT = '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}';
+const DOCKER_NODE_FORMAT =
+  '{{.Names}}\t{{.State}}\t{{.Label "agro.name"}}\t{{.Label "agro.hand.name"}}\t{{.Label "agro.role"}}';
 
 function dockerNodes(run: LifecycleRunner): DockerNode[] {
   const r = run("docker", ["ps", "-a", "--filter", "label=agro.node=1", "--format", DOCKER_NODE_FORMAT], {
@@ -287,8 +290,8 @@ function dockerNodes(run: LifecycleRunner): DockerNode[] {
     .split("\n")
     .filter((line) => line.trim() !== "")
     .map((line) => {
-      const [container = "", state = "", name = "", handName = ""] = line.trim().split("\t");
-      return { container, state, name: name === "" ? container : name, handName };
+      const [container = "", state = "", name = "", handName = "", role = ""] = line.trim().split("\t");
+      return { container, state, name: name === "" ? container : name, handName, role };
     });
 }
 
@@ -305,19 +308,26 @@ function openContainer(
   bin: string,
   run: LifecycleRunner,
   io: LifecycleIO,
-  container: string,
-  state: string | undefined,
+  node: Pick<DockerNode, "container" | "handName" | "role"> & { state: string | undefined },
   name: string,
 ): number {
-  if (state === "paused") {
-    io.stderr(`${bin} shell: ${name} is paused. Run \`${bin} hands resume ${name}\`.\n`);
-    return 1;
-  }
+  const { container, state } = node;
   if (state !== undefined && state !== "running") {
-    io.stderr(`${bin} shell: ${name} is stopped. Run \`${bin} restart ${name}\`.\n`);
+    const hand = node.role === "hand";
+    const status = state === "paused" ? "paused" : "stopped";
+    const remedy = hand
+      ? `${bin} hands resume ${node.handName === "" ? name : node.handName}`
+      : state === "paused"
+        ? `docker unpause ${container}`
+        : `${bin} restart ${name}`;
+    io.stderr(`${bin} shell: ${name} is ${status}. Run \`${remedy}\`.\n`);
     return 1;
   }
   return attachShell(bin, run, "docker", ["exec", "-it", "--user", "sandbox", container, "sh", "-c", SHELL_ENTRY]);
+}
+
+function foundLine(found: string[]): string {
+  return found.length === 0 ? "Found no nodes." : `Found: ${[...new Set(found)].sort().join(", ")}.`;
 }
 
 export async function runShell(opts: ShellOptions, io: LifecycleIO): Promise<number> {
@@ -325,19 +335,35 @@ export async function runShell(opts: ShellOptions, io: LifecycleIO): Promise<num
   const { bin, name } = opts;
   const command = `${bin} shell`;
   const local = opts.provider === undefined;
+  if (opts.provider === "docker" && name !== undefined) {
+    const inContainer = opts.inContainer ?? (await import("./hands.js")).insideContainer;
+    if (!inContainer()) {
+      const hands = dockerNodes(run).filter((n) => n.role === "hand");
+      const hand = hands.find((n) => n.handName === name) ?? hands.find((n) => n.name === name);
+      if (hand !== undefined) return openContainer(bin, run, io, hand, name);
+      io.stderr(`${bin} shell: no docker hand named ${name}. ${foundLine(hands.map((n) => n.handName || n.name))}\n`);
+      return 1;
+    }
+  }
   const entries = local ? listEntries() : [];
   const isEntry = name !== undefined && entries.includes(name);
   if (isEntry) readSandboxEntry(entryRoot(name), command);
   const unnamed = local && name === undefined ? resolveSandboxTarget(opts, command) : undefined;
   const nodes = local ? dockerNodes(run) : [];
   const openEntry = ({ root, container }: SandboxTarget): number => {
-    const state = nodes.find((n) => n.container === container)?.state;
-    return openContainer(bin, run, io, container, state, name ?? basename(root));
+    const node = nodes.find((n) => n.container === container);
+    return openContainer(
+      bin,
+      run,
+      io,
+      { container, state: node?.state, handName: node?.handName ?? "", role: node?.role ?? "brain" },
+      name ?? basename(root),
+    );
   };
   if (unnamed !== undefined) return openEntry(unnamed);
   if (local && name !== undefined) {
     const node = nodes.find((n) => n.name === name) ?? nodes.find((n) => n.handName === name);
-    if (node !== undefined) return openContainer(bin, run, io, node.container, node.state, name);
+    if (node !== undefined) return openContainer(bin, run, io, node, name);
     if (isEntry) return openEntry(resolveSandboxTarget(opts, command));
   }
   if (name === undefined) {
@@ -349,10 +375,9 @@ export async function runShell(opts: ShellOptions, io: LifecycleIO): Promise<num
   if (hand.ok) {
     return attachShell(bin, run, "ssh", ["-t", ...hand.value.options, "--", hand.value.dest, SHELL_ENTRY]);
   }
-  const found = [...new Set([...nodes.map((n) => n.name), ...entries])].sort();
-  io.stderr(
-    `${bin} shell: no node named ${name}. ${found.length === 0 ? "Found no nodes." : `Found: ${found.join(", ")}.`}\n`,
-  );
+  if (local) {
+    io.stderr(`${bin} shell: no node named ${name}. ${foundLine([...nodes.map((n) => n.name), ...entries])}\n`);
+  }
   io.stderr(`${bin} shell: ${hand.error}\n`);
   return 1;
 }

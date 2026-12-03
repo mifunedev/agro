@@ -1171,8 +1171,12 @@ function consoleOnlyFlag(
 
 const CONTAINERENV_FILE = "/run/.containerenv";
 
+export function insideContainer(exists: (path: string) => boolean = existsSync): boolean {
+  return exists(DOCKERENV_FILE) || exists(CONTAINERENV_FILE);
+}
+
 function dockerInContainer(deps: HandsDeps): boolean {
-  return deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE);
+  return insideContainer(deps.exists);
 }
 
 function openSshProvider(

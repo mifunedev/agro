@@ -39,6 +39,7 @@ import { isHelpFlag, runSandboxCommand, type ParseResult } from "./controllers/s
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
 import { runAuth } from "./commands/auth.js";
 import { runHands } from "./commands/hands.js";
+import { HAND_PROVIDER_IDS, isHandProviderId } from "./lib/host-config.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
 export { isHelpFlag, parseSandboxArgs, printSandboxHelp } from "./controllers/sandbox.js";
@@ -298,7 +299,8 @@ The command finds [name] in this order:
      A docker hand also matches on its hand name.
   2. A sandbox entry from \`${bin} sandbox list\`.
   3. A hand from the provider in \`--provider\` or \`hands.provider\`.
-\`--provider\` skips steps 1 and 2.
+\`--provider\` skips steps 1 and 2. Outside a container, \`--provider docker\`
+opens the docker hand with the label agro.hand.name=[name] directly.
 
 A docker node opens with \`docker exec -it --user sandbox <container>\`. A remote
 hand opens with \`ssh -t <destination>\`. The shell starts in
@@ -904,6 +906,12 @@ export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): 
     if (token === "--provider" || token.startsWith("--provider=")) {
       const value = token === "--provider" ? rest[++i] : token.slice("--provider=".length);
       if (value === undefined || value === "") return { ok: false, error: `${bin} shell: --provider requires a value` };
+      if (!isHandProviderId(value)) {
+        return {
+          ok: false,
+          error: `${bin} shell: --provider must be one of ${HAND_PROVIDER_IDS.join(", ")}, got "${value}"`,
+        };
+      }
       args.provider = value;
       continue;
     }
