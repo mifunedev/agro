@@ -20,6 +20,7 @@ import { getAgroConfigValue, agroConfigPath, readAgroConfig, VOLUME_NAME, type A
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
 import {
+  assertHostnameFits,
   ensureNodeIdentity,
   legacyHomeVolume,
   materialize,
@@ -104,6 +105,7 @@ export interface SandboxOptions extends LifecycleOptions {
 function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
   if (!existsSync(agroConfigPath(entry.root))) return entry;
+  assertHostnameFits(basename(entry.root), composeProjectName(entry.config));
   const config = ensureNodeIdentity(entry.root, entry.config, composeProjectName(entry.config));
   materialize(entry.root, materializeOptions(config), config);
   return { root: entry.root, config };

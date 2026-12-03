@@ -36,10 +36,24 @@ export function registryRoot(): string {
   return join(agroHome(), "sandboxes");
 }
 
-export function assertSandboxName(name: string): void {
+export function assertSandboxName(name: string, host: string): void {
   if (!SERVICE_NAME.test(name)) {
     throw new Error(
       `invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit`,
+    );
+  }
+  if (name === host.split(".")[0].toLowerCase()) {
+    throw new Error(
+      `invalid sandbox name "${name}" — it equals the host hostname, and \`${activeBin()} run\` keys its sweeps on the hostname; choose another name`,
+    );
+  }
+}
+
+export function assertHostnameFits(entry: string, hostname: string): void {
+  if (hostname.length > 63) {
+    throw new Error(
+      `sandbox name "${hostname}" is longer than 63 characters and cannot be the container hostname — ` +
+        `rename it with \`${activeBin()} config set --sandbox ${entry} name <new name>\``,
     );
   }
 }

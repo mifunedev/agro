@@ -69,13 +69,13 @@ describe("registryRoot", () => {
 describe("sandbox names", () => {
   it("accepts lowercase names with digits and dashes", () => {
     for (const name of ["agro-sbx-1", "box", "a1-b2", "a", "a".repeat(63)]) {
-      expect(() => assertSandboxName(name)).not.toThrow();
+      expect(() => assertSandboxName(name, "host")).not.toThrow();
     }
   });
 
   it("rejects anything else, naming the rule", () => {
     for (const name of ["Box", "-box", "box-", "my_box", "a".repeat(64), "a b", "box/../etc", ""]) {
-      expect(() => assertSandboxName(name), name).toThrow(
+      expect(() => assertSandboxName(name, "host"), name).toThrow(
         /invalid sandbox name .* use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit/,
       );
     }

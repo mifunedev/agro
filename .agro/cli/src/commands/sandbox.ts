@@ -1,5 +1,5 @@
 import { existsSync, mkdirSync, mkdtempSync, rmSync, statSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
 import {
@@ -16,6 +16,7 @@ import {
 import { nonEmpty } from "../lib/execution/index.js";
 import * as prompt from "../lib/prompt.js";
 import {
+  assertHostnameFits,
   assertSandboxName,
   ENTRY_NAME,
   entryRoot,
@@ -44,6 +45,7 @@ export interface SandboxInstallOptions {
   printArgv?: boolean;
   cwd?: string;
   run?: LifecycleRunner;
+  hostname?: string;
 }
 
 function hostTimezone(): string {
@@ -84,9 +86,9 @@ function readSeedConfig(repo: string | undefined): AgroConfig | undefined {
   return existsSync(file) ? readAgroConfig(file) : undefined;
 }
 
-function assertInstallName(name: string): void {
-  if (ENTRY_NAME.test(name) && existsSync(agroConfigPath(entryRoot(name)))) return;
-  assertSandboxName(name);
+function assertInstallName(name: string, host: string): void {
+  if (ENTRY_NAME.test(name) && existsSync(agroConfigPath(entryRoot(name)))) return assertHostnameFits(name, name);
+  assertSandboxName(name, host);
 }
 
 function readEntryConfig(name: string, command: string): AgroConfig | undefined {
@@ -143,12 +145,12 @@ function seedConfig(
   return config;
 }
 
-async function runWizard(config: AgroConfig, io: SandboxIO): Promise<void> {
+async function runWizard(config: AgroConfig, io: SandboxIO, host: string): Promise<void> {
   const ask = io.ask ?? prompt.ask;
   const { askDefaulted, askYesNo } = prompt;
 
   config.name = await askDefaulted(ask, "Sandbox name", config.name ?? "");
-  assertInstallName(config.name);
+  assertInstallName(config.name, host);
   config.timezone = await askDefaulted(ask, "Timezone", config.timezone ?? "UTC");
   config.git = {
     userName: await askDefaulted(ask, "Git user name", config.git?.userName ?? ""),
@@ -202,8 +204,9 @@ export async function runSandboxInstall(
 
   const repoSeed = readSeedConfig(checkout);
   const name = opts.name ?? repoSeed?.name ?? nextDefaultName(run);
+  const host = opts.hostname ?? hostname();
   try {
-    assertInstallName(name);
+    assertInstallName(name, host);
   } catch (error) {
     io.stderr(`${opts.bin} sandbox install: ${messageOf(error)}\n`);
     return 1;
@@ -241,7 +244,7 @@ export async function runSandboxInstall(
   const homePathBeforeWizard = config.storage?.homePath;
   if (interactive) {
     prompt.header("Configure the sandbox  (press Enter to accept the shown default)");
-    await runWizard(config, io);
+    await runWizard(config, io, host);
     const chosen = config.storage?.homePath;
     if (chosen !== undefined && chosen !== homePathBeforeWizard) {
       try {

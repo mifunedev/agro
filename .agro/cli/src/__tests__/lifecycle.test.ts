@@ -1165,6 +1165,26 @@ describe("docker verb routing", () => {
     expect(seen[1]).toEqual(seen[0]);
   });
 
+  it("refuses an existing entry with a 64-character name before compose runs or agro.json changes", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    const name = "a".repeat(64);
+    writeOhJson(root, { name, runtime: "docker" });
+    const before = readFileSync(agroConfigPath(root), "utf8");
+    const message =
+      `sandbox name "${name}" is longer than 63 characters and cannot be the container hostname — ` +
+      `rename it with \`agro config set --sandbox ${ENTRY_NAME} name <new name>\``;
+    for (const verb of composeVerbs()) {
+      const { calls, run } = makeRunner([{ status: 0 }]);
+      expect(() => runComposeVerb(verb, { bin: "agro", ...entry, run })).toThrow(message);
+      expect(calls).toEqual([]);
+    }
+    expect(() => runComposeConfig({ bin: "agro", ...entry, run: makeRunner().run })).toThrow(message);
+    expect(() => runShell({ bin: "agro", ...entry, run: makeRunner().run }, makeIo().io)).toThrow(message);
+    expect(readFileSync(agroConfigPath(root), "utf8")).toBe(before);
+  });
+
   it("routes compose config and shell for a docker entry", () => {
     vi.stubEnv("SANDBOX_NAME", "");
     vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");

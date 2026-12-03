@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { agroConfigPath, readAgroConfig, writeAgroConfig } from "../lib/agro-config.js";
 import { runningInsideSandbox } from "../lib/execution/index.js";
 import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
-import { ensureNodeIdentity, entryRoot, materialize, materializeOptions, readSandboxEntry } from "../lib/registry.js";
+import { assertHostnameFits, ensureNodeIdentity, entryRoot, materialize, materializeOptions, readSandboxEntry } from "../lib/registry.js";
 import { officialImageRef, parseReleaseVersion } from "../lib/version.js";
 import {
   composeProjectName,
@@ -58,7 +58,13 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
     io.stderr(`${prefix} no sandbox entry named "${opts.name}"\n`);
     return 1;
   }
-  readSandboxEntry(root, `${opts.bin} sandbox upgrade`);
+  const entry = readSandboxEntry(root, `${opts.bin} sandbox upgrade`);
+  try {
+    assertHostnameFits(opts.name, composeProjectName(entry));
+  } catch (error) {
+    io.stderr(`${prefix} ${messageOf(error)}\n`);
+    return 1;
+  }
   const lock = join(root, ".sandbox-upgrade.lock");
   let fd: number;
   try {

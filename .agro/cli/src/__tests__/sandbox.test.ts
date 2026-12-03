@@ -121,6 +121,23 @@ describe("agro sandbox upgrade", () => {
     expect(calls).toEqual([]);
   });
 
+  it("refuses an existing 64-character entry before the lock, the config write or a compose call", async () => {
+    registry();
+    const name = "a".repeat(64);
+    const root = seed(name);
+    const before = readFileSync(join(root, "agro.json"), "utf8");
+    const { run, calls } = makeRunner();
+    const { err, io } = makeIo();
+    expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run }, io)).toBe(1);
+    expect(err.join("")).toBe(
+      `agro sandbox upgrade: sandbox name "${name}" is longer than 63 characters and cannot be the container hostname — ` +
+        `rename it with \`agro config set --sandbox ${name} name <new name>\`\n`,
+    );
+    expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
+    expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
   it("rewrites a stale compose file to the current checkout asset before the compose call", async () => {
     registry();
     const root = seed("box");
@@ -345,6 +362,56 @@ describe("agro sandbox install — name rule", () => {
       `agro sandbox install: invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit\n`,
     );
     expect(existsSync(registryPath)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["myhost", "MyHost", "myhost.example.com", "MYHOST.lan"])(
+    "refuses a new entry named like the host hostname %s and writes no entry",
+    async (host) => {
+      const registryPath = registry();
+      const { calls, run } = makeRunner();
+      const { err, io } = makeIo();
+      expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "myhost", yes: true, run, hostname: host }, io)).toBe(1);
+      expect(err.join("")).toBe(
+        'agro sandbox install: invalid sandbox name "myhost" — it equals the host hostname, and `agro run` keys its sweeps on the hostname; choose another name\n',
+      );
+      expect(existsSync(registryPath)).toBe(false);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("refuses the host hostname as the wizard name", async () => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { io } = makeIo(["myhost"]);
+    await expect(runSandboxInstall({ bin: "agro", runtime: "docker", name: "box", run, hostname: "myhost" }, io)).rejects.toThrow(
+      'invalid sandbox name "myhost" — it equals the host hostname',
+    );
+    expect(existsSync(registryPath)).toBe(false);
+    expect(calls.filter((call) => call.cmd !== "git")).toEqual([]);
+  });
+
+  it("accepts a new entry whose name only shares a prefix with the host hostname", async () => {
+    registry();
+    const { run } = makeRunner();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "myhost-2", yes: true, run, hostname: "myhost" }, makeIo().io)).toBe(0);
+  });
+
+  it("refuses to reinstall an existing 64-character entry before compose runs", async () => {
+    const registryPath = registry();
+    const name = "a".repeat(64);
+    const root = join(registryPath, name);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name, image: { mode: "image" } })}\n`);
+    const before = readFileSync(agroConfigPath(root), "utf8");
+    const { calls, run } = makeRunner();
+    const { err, io } = makeIo();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
+    expect(err.join("")).toBe(
+      `agro sandbox install: sandbox name "${name}" is longer than 63 characters and cannot be the container hostname — ` +
+        `rename it with \`agro config set --sandbox ${name} name <new name>\`\n`,
+    );
+    expect(readFileSync(agroConfigPath(root), "utf8")).toBe(before);
     expect(calls).toEqual([]);
   });
 });
