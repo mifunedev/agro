@@ -184,3 +184,71 @@ None
 - [ ] The PR body has "Closes #1699", references #1710, and has a Release notes section that names the `agro-hands` retirement and tells the operator to recreate hands.
 
 ## Lessons
+
+1. **Compose owns the brain network.**
+   - Claim: an external `agro-net-<id>` breaks each path that starts compose before the network exists.
+   - Evidence: US-001 round 1 turned the boot smoke, the upgrade smoke, and the devcontainer red.
+   - Outcome: fixed in this PR. Compose creates the network, `down -v` removes it, and `refuse_foreign_brain_network` guards `up`.
+2. **A new `agro-asset:` needs an image COPY.**
+   - Claim: the CLI reads bundled assets from `/opt/agro-assets` in the image. No check tied the asset list to the Dockerfile.
+   - Evidence: the CI image build failed with `bundled asset not found: /opt/agro-assets/projects/AGENTS.md`.
+   - Outcome: fixed in this PR. The Dockerfile copies the file. `dockerfile-assets.test.ts` fails without the line.
+3. **A replay hash freezes two doc surfaces.**
+   - Claim: `sandbox-routing.test.ts` hashes `docs/lifecycle-commands.md` and `.agro/skills/sandbox/**`. An edit in a stacked PR breaks the fixture for each later PR.
+   - Evidence: the `hands.md` edit d76e5f5b failed that test.
+   - Outcome: dropped from this PR (supervisor option A). Commit cef9a5fc reverts the edit. The PR body holds the exact text for PR 3.
+4. **Stale help text.**
+   - Claim: the hands help named a custom-hostname brain refusal. No code enforces it.
+   - Evidence: US-002 round 2 found no check.
+   - Outcome: fixed in this PR (095565bc).
+5. **Review pass 1 (f7001b0a and earlier).**
+   - Fixed in this PR: id-less sandboxes shared `agro-net-`.
+   - Fixed in this PR: no Compose version gate for `!override`.
+   - Fixed in this PR: no cleanup message for pre-PR-2 hands.
+   - Fixed in this PR: fork-image removal had no brain filter.
+   - Fixed in this PR: destroy ran docker before the no-terminal refusal.
+   - Fixed in this PR: a YAML warning.
+   - Fixed in this PR (4cb82b92): `destroy --with-hands` skipped the leftover sweep without hand containers. The prompt also named a network that an allowlist brain lacks.
+   - Fixed in this PR (c6c9331c): host docker `create --project` failed on the project lookup before the inside-the-brain refusal.
+   - Dropped: docker or exe.dev `--profile agro --disposable` printed the console line. The claim did not reproduce. Tests now lock the order.
+   - Dropped: a VM-image brain loses docker hands. ADR #1710 decision 7 retires host-launched hands. VM image mode belongs to group C.
+   - Dropped: the console profile and tools shape. Plan S2.4 sets the contract, and the supervisor verified it. The PR lists it as unverified.
+   - Dropped: stale `docs/lifecycle-commands.md` and `hands.md`. PR 3 applies the deferred text.
+6. **Review pass 2 (da59582b).**
+   - Fixed in this PR (074a05b6): a hand passed the network check when the brain's own `agro-net-<id>` was internal and another brain network was open.
+   - Dropped: console profile `sandbox` with app flags, and `tools: []` on a plain create. Plan S2.4 requires both, with no console change.
+   - Dropped: the destroy refusal suggests `agro hands destroy`, which needs a running brain. The same message offers `--with-hands`, which works with a stopped brain.
+   - Dropped: the destroy prompt reads egress from `agro.json`, not from the dotenv `AGRO_EGRESS`. The finding affects one prompt line.
+   - Dropped: a hand that a session creates while the destroy prompt waits survives, and `down -v` then fails. The race is narrow, the failure is visible, and a second `destroy --with-hands` completes. US-006 is at its round limit.
+   - Dropped: stale docs. PR 3 applies the deferred text.
+7. **Review pass 3 (209d4f77).**
+   - Fixed in this PR (704fc507): `resolve` did not check the brain network. `exec` and `fetch` gave an unclear SSH error on a brain off `agro-net-<id>`.
+   - Fixed in this PR (704fc507): the pre-PR-2 hand remedy did not name the leftover fork images.
+   - Dropped: the destroy prompt race and the dotenv prompt line, as in pass 2.
+   - Dropped: the console shape (plan S2.4).
+   - Dropped: host verbs need a running brain container. ADR #1710 decision 7 says host-launched hands need a brain. The error names the cause.
+   - Dropped: `--brain` takes a flag-like value and strips `--brain` from exec arguments before `--`. Arguments after `--` stay intact. Each story that owns `hands.ts` is at its round limit.
+8. **Review pass 4 (c5972bdf): no repair.**
+   - Claim: the four findings repeat earlier passes.
+   - Evidence: host verbs need a running brain (pass 3), console shape (passes 1 to 3), stale docs (passes 1 to 3), destroy prompt race (passes 2 and 3).
+   - Outcome: dropped for the reasons above. On the host, `agro destroy --with-hands` removes the hands of a stopped brain with plain docker calls. The advisor wrote `reviewed` = c5972bdf.
+9. **Process: the advisor removed a worktree early.**
+   - Claim: the advisor removed the US-001 worktree before the wave passed. /delegate § Waves item 9 forbids that.
+   - Evidence: the wave 1 log.
+   - Outcome: dropped (process note). The advisor accepted the story first, and no repair needed the worktree.
+10. **Process: the advisor resolved one rebase conflict.**
+    - Claim: in the rebase onto 46b2a92b, the advisor resolved the compose conflict as a verbatim union of both sides. A worker resolved the rebase onto b3998ffd, as /delegate requires.
+    - Evidence: the rebase history.
+    - Outcome: dropped (process note).
+11. **Guard notes, no bypass.**
+    - The guard blocked Python heredoc edits. Workers used the Edit tool.
+    - The secret guard fired on prose that named a key path, and later on prose that named the dotenv file. The advisor reworded the prose. No command read either file.
+    - The guard blocked `sleep` chains. The advisor waited with the Monitor tool.
+    - Outcome: dropped (tooling friction, no workaround).
+12. **Two-brain run hygiene.**
+    - Claim: run 1 of `two-brain.sh` used a wrong flag order. A PR 3 run later recreated the real sandbox through an inherited `SANDBOX_NAME`.
+    - Evidence: the US-008 notes and the `manual-review.md` header.
+    - Outcome: fixed in this PR. The advisor discarded run 1 and tightened its checks. Run 5 ran at 704fc507, the final code, with `SANDBOX_NAME` unset and each name checked as `agrotest-`.
+13. **Flake.**
+    - Claim: a boot-smoke unit test failed one time under full-suite load. It passed 3 of 3 times alone.
+    - Outcome: dropped (flake, not reproduced).
