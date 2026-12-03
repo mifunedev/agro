@@ -622,14 +622,14 @@ describe("runShell", () => {
     expect(calls[1].args[4]).toBe(DEFAULT_CONTAINER_NAME);
   });
 
-  it("an ambient SANDBOX_NAME beats agro.json, matching what compose interpolates", async () => {
+  it("agro.json beats an inherited SANDBOX_NAME", async () => {
     vi.stubEnv("SANDBOX_NAME", "from-env");
     const root = makeRepo();
     writeOhJson(root, { name: "from-json" });
     const { calls, run } = nodeRunner([]);
 
     expect(await runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls[1].args[4]).toBe("from-env");
+    expect(calls[1].args[4]).toBe("from-json");
   });
 
   it("propagates the exit code of the shell", async () => {
@@ -1222,13 +1222,13 @@ describe("docker verb routing", () => {
     ]);
   });
 
-  it("leaves docker sandbox naming to the ambient-first docker rules", () => {
+  it("names the docker sandbox from the entry, not an inherited SANDBOX_NAME", () => {
     vi.stubEnv("SANDBOX_NAME", "other");
     const root = makeRepo();
     writeOhJson(root, { name: "configured", runtime: "docker" });
 
-    expect(resolveSandboxTarget(entry, "agro shell").container).toBe("other");
-    expect(destroyConfirmationPhrase(root)).toBe("other");
+    expect(resolveSandboxTarget(entry, "agro shell").container).toBe("configured");
+    expect(destroyConfirmationPhrase(root)).toBe("configured");
 
     vi.stubEnv("SANDBOX_NAME", "");
     expect(resolveSandboxTarget(entry, "agro shell").container).toBe("configured");

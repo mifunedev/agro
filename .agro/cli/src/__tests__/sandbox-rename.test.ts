@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { renameLockPath, runSandboxRename } from "../commands/sandbox-rename.js";
+import { runSandboxCreate } from "../commands/sandbox.js";
+import { runDestroy } from "../commands/lifecycle.js";
 import { parseSandboxArgs } from "../controllers/sandbox.js";
 import { entryRoot, materialize, registryRoot } from "../lib/registry.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
@@ -259,5 +261,90 @@ describe("agro sandbox rename", () => {
     expect(text).toContain("  docker rm -f new\n");
     expect(text).toContain("  agro sandbox create old --yes\n");
     expect(readEntry("old").name).toBe("old");
+  });
+});
+
+describe("compose identity under an inherited SANDBOX_NAME", () => {
+  interface EnvCall {
+    cmd: string;
+    args: string[];
+    env?: NodeJS.ProcessEnv;
+  }
+
+  function recorder(): { calls: EnvCall[]; run: LifecycleRunner } {
+    const calls: EnvCall[] = [];
+    const running = new Set<string>();
+    const run: LifecycleRunner = (cmd, args, options) => {
+      calls.push({ cmd, args: [...args], ...(options.env ? { env: { ...options.env } } : {}) });
+      if (cmd === "bash") {
+        const project = options.env?.SANDBOX_NAME ?? "";
+        if (args.includes("up")) running.add(project);
+        if (args.includes("rm") || args.includes("down")) running.delete(project);
+        return { status: 0 };
+      }
+      if (cmd === "docker" && args[0] === "container" && args[1] === "inspect") {
+        const name = args[args.length - 1];
+        if (!running.has(name)) return { status: 1, stderr: "No such container" };
+        const id = JSON.parse(readFileSync(join(entryRoot(name), "agro.json"), "utf8")).nodeId as string;
+        return { status: 0, stdout: `true ${id}\n` };
+      }
+      if (cmd === "git") return { status: 0, stdout: "Ada\n" };
+      return { status: 0, stdout: "" };
+    };
+    return { calls, run };
+  }
+
+  function expectEntryIdentity(calls: EnvCall[], projects: string[]): void {
+    const compose = calls.filter((c) => c.cmd === "bash");
+    expect(compose.map((c) => c.env?.SANDBOX_NAME)).toEqual(projects);
+    const entry = JSON.parse(readFileSync(join(entryRoot(projects[projects.length - 1]), "agro.json"), "utf8")) as {
+      nodeId: string;
+      storage: { homeVolume: string };
+    };
+    for (const call of compose) {
+      expect(call.env?.AGRO_NODE_ID).toBe(entry.nodeId);
+      expect(call.env?.AGRO_HOME_VOLUME).toBe(entry.storage.homeVolume);
+    }
+    for (const call of calls) {
+      expect(call.args).not.toContain("other");
+      expect(Object.values(call.env ?? {})).not.toContain("other");
+    }
+  }
+
+  function inherit(): void {
+    registry();
+    vi.stubEnv("SANDBOX_NAME", "other");
+    vi.stubEnv("AGRO_NODE_ID", "other");
+    vi.stubEnv("AGRO_HOME_VOLUME", "other");
+  }
+
+  it("create gives compose the entry identity", async () => {
+    inherit();
+    const { calls, run } = recorder();
+    expect(await runSandboxCreate({ bin: "agro", name: "agrotest-x", yes: true, run }, makeIo().io)).toBe(0);
+    expectEntryIdentity(calls, ["agrotest-x"]);
+  });
+
+  it("rename gives compose the identity of each entry", async () => {
+    inherit();
+    seed("agrotest-x");
+    const { calls, run } = recorder();
+    expect(await runSandboxRename({ bin: "agro", from: "agrotest-x", to: "agrotest-y", run }, makeIo().io)).toBe(0);
+    expectEntryIdentity(calls, ["agrotest-x", "agrotest-y"]);
+  });
+
+  it("destroy gives compose the entry identity", async () => {
+    inherit();
+    seed("agrotest-x");
+    const { calls, run } = recorder();
+    const identity = JSON.parse(readFileSync(join(entryRoot("agrotest-x"), "agro.json"), "utf8"));
+    const restore = (): void => {
+      mkdirSync(entryRoot("agrotest-x"), { recursive: true });
+      writeFileSync(join(entryRoot("agrotest-x"), "agro.json"), `${JSON.stringify(identity)}\n`);
+    };
+    expect(await runDestroy({ bin: "agro", name: "agrotest-x", yes: true, run }, makeIo().io)).toBe(0);
+    expect(calls.filter((c) => c.cmd === "bash").map((c) => c.args.slice(-2))).toEqual([["down", "-v"]]);
+    restore();
+    expectEntryIdentity(calls, ["agrotest-x"]);
   });
 });

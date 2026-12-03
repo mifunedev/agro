@@ -14,7 +14,7 @@ import {
   type LifecycleRunner,
   type RunResult,
 } from "../lib/execution/runner.js";
-import { renderComposeEnv } from "../lib/config-render.js";
+import { renderComposeEnv, renderComposeVars } from "../lib/config-render.js";
 import { getAgroConfigValue, agroConfigPath, readAgroConfig, VOLUME_NAME, type AgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
@@ -68,6 +68,24 @@ function writeComposeEnv(root: string, dir: string): string {
     encoding: "utf8",
   });
   return file;
+}
+
+const ENTRY_IDENTITY_KEYS = ["SANDBOX_NAME", "AGRO_NODE_ID", "AGRO_HOME_VOLUME"] as const;
+
+export function composeChildEnv(
+  root: string,
+  overrides: Record<string, string> = {},
+): NodeJS.ProcessEnv | undefined {
+  const file = agroConfigPath(root);
+  if (!existsSync(file)) {
+    return Object.keys(overrides).length === 0 ? undefined : { ...process.env, ...overrides };
+  }
+  const config = readAgroConfig(file);
+  const env: NodeJS.ProcessEnv = { ...process.env };
+  for (const key of ENTRY_IDENTITY_KEYS) delete env[key];
+  for (const { key, value } of renderComposeVars(config)) env[key] = value;
+  env.SANDBOX_NAME = config.name || DEFAULT_SANDBOX_NAME;
+  return { ...env, ...overrides };
 }
 
 export function withComposeEnvFile<T>(root: string, fn: (extraArgs: string[]) => T): T {
@@ -153,8 +171,7 @@ export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise
   const imageRef = useImage
     ? (opts.imageRef ?? configuredImage(root) ?? officialImageRef(AGRO_VERSION))
     : undefined;
-  const env: NodeJS.ProcessEnv | undefined =
-    imageRef === undefined ? undefined : { ...process.env, ...agroEnvPair("SANDBOX_IMAGE", imageRef) };
+  const env = composeChildEnv(root, imageRef === undefined ? {} : agroEnvPair("SANDBOX_IMAGE", imageRef));
 
   if (opts.printArgv === true) {
     const script = requireLifecycleScript(root, "docker-compose.sh");
@@ -218,11 +235,11 @@ export function configuredContainerName(root: string): string | undefined {
 }
 
 export function composeProjectName(config: AgroConfig | undefined): string {
-  return fromProcessEnv("SANDBOX_NAME") ?? (config?.name || DEFAULT_CONTAINER_NAME);
+  return config?.name || (fromProcessEnv("SANDBOX_NAME") ?? DEFAULT_CONTAINER_NAME);
 }
 
 function sandboxName(root: string): string {
-  return configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
+  return configuredString(root, "name") ?? fromProcessEnv("SANDBOX_NAME") ?? DEFAULT_CONTAINER_NAME;
 }
 
 export interface SandboxTarget {
@@ -376,8 +393,9 @@ export function runComposeAt(
   label: string = args[0] ?? "",
 ): number {
   const script = requireLifecycleScript(root, "docker-compose.sh");
+  const env = composeChildEnv(root);
   return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, ...args], { stdio: "inherit" });
+    const r = run("bash", [script, ...extraArgs, ...args], { stdio: "inherit", ...(env ? { env } : {}) });
     assertSpawned(r, `bash ${script} ${label}`);
     return r.status ?? 1;
   });
@@ -411,7 +429,7 @@ export function namedVolumes(root: string): string[] {
 
 export function namedVolumeNames(root: string, config: AgroConfig | undefined): string[] {
   const project = composeProjectName(config);
-  const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? config?.storage?.homeVolume;
+  const homeVolume = config === undefined ? fromProcessEnv("AGRO_HOME_VOLUME") : config.storage?.homeVolume;
   return namedVolumes(root).map((volume) =>
     volume === "workspace" ? (homeVolume ?? legacyHomeVolume(project)) : `${project}_${volume}`,
   );

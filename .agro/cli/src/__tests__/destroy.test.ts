@@ -130,9 +130,9 @@ describe("named volumes — what destroy is about to delete", () => {
 });
 
 describe("destroy confirmation phrase", () => {
-  it("prefers the ambient SANDBOX_NAME, matching what compose interpolates", () => {
+  it("prefers agro.json over an inherited SANDBOX_NAME", () => {
     vi.stubEnv("SANDBOX_NAME", "from-env");
-    expect(destroyConfirmationPhrase(makeRepo("from-file"))).toBe("from-env");
+    expect(destroyConfirmationPhrase(makeRepo("from-file"))).toBe("from-file");
   });
 
   it("falls back to agro.json, then to the default", () => {
