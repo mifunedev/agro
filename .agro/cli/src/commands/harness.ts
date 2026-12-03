@@ -6,41 +6,21 @@ import {
 import { agroEnvPair, agroEnvValue, remoteControlDirScript } from "../lib/layout.js";
 import { sourceDocsUrl } from "../lib/docs.js";
 import { runningInsideSandbox } from "../lib/execution/detect.js";
-import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
+import { spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
 import {
   collectProbes,
   homeOf,
-  hostBinaryUnderPrefix,
-  hostPrefix,
-  hostTargetFor,
   installedCell,
-  isInteractive,
   isReachable,
   markSandboxInstall,
-  onPath,
+  nodeOnlyRefusal,
   removeInstalled,
-  sandboxRefusal,
-  unreachableReason,
   writeInstalledNote,
   writeTable,
-  uninstallFromHost,
   type Collected,
   type RemovalOutcome,
 } from "../lib/execution/status.js";
 import type { ExecResult, ExecutionTarget } from "../lib/execution/target.js";
-import {
-  readHostConfig,
-  recordHarnessRoot,
-  resolveHarnessRoot,
-  workspaceRoot,
-  writeHostConfig,
-  type HostHarnessReceipt,
-} from "../lib/host-config.js";
-import {
-  resolveExistingWorkspace,
-  stateHomeRootRefusal,
-} from "../lib/host-workspace.js";
-import { ask as promptAsk, askYesNo } from "../lib/prompt.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { InvalidSandboxEntryError } from "../lib/agro-config.js";
 import { activeBin } from "../lib/product.js";
@@ -48,9 +28,7 @@ import { resolveSandboxRoot } from "../lib/registry.js";
 import {
   findHarness,
   HARNESS_ALIASES,
-  harnessBinPath,
   harnessIds,
-  harnessLaunchCommand,
   HARNESS_CATALOG,
   resolveInstallArgv,
   resolveUninstallArgv,
@@ -73,12 +51,8 @@ export interface HarnessOptions {
   run?: LifecycleRunner;
   json?: boolean;
   env?: NodeJS.ProcessEnv;
-  host?: boolean;
-  path?: string;
   interactive?: boolean;
   homedir?: () => string;
-  force?: boolean;
-  workspace?: string;
 }
 
 export type HarnessLocation = "sandbox" | "host" | "unknown";
@@ -418,192 +392,6 @@ function configureOpenclaw(
   }, (result) => `${bin} harness: OpenClaw workspace configuration failed (exit ${result.exitCode}); no installation success reported.\n`);
 }
 
-async function installOnHost(
-  entry: HarnessEntry,
-  opts: HarnessOptions,
-  io: HarnessIO,
-  run: LifecycleRunner,
-  status: string,
-): Promise<number> {
-  const bin = opts.bin;
-  const env = opts.env ?? process.env;
-  const home = homeOf(opts);
-  const flagged = opts.host === true || opts.path !== undefined || opts.workspace !== undefined;
-
-  if (!flagged && !isInteractive(opts)) {
-    io.stderr(
-      sandboxRefusal(bin, "harness", status) +
-        `Or install on the host with \`${bin} harness install ${entry.id} --host\`.\n`,
-    );
-    return 1;
-  }
-
-  if (entry.kind === "on-demand") {
-    io.stdout(`${entry.id}: no installation is needed — npx fetches it at each run\n`);
-    return 0;
-  }
-
-  let root: string;
-  let recorded: string | undefined;
-  let explicit: string | undefined;
-  try {
-    explicit =
-      opts.workspace !== undefined ? workspaceRoot(opts.workspace, env, home) : opts.path;
-    recorded = readHostConfig(env, home).harnessRoot;
-    root = resolveHarnessRoot(explicit, env, home);
-  } catch (err) {
-    io.stderr(`${bin} harness: ${messageOf(err)}\n`);
-    return 1;
-  }
-  const sticky = explicit === undefined && recorded !== undefined && recorded !== "";
-
-  if (!flagged) {
-    if (!(await askYesNo(io.ask ?? promptAsk, `${unreachableReason(status)} Install ${entry.title} on the host?`, false))) {
-      io.stderr(sandboxRefusal(bin, "harness", status));
-      return 1;
-    }
-  }
-  if (sticky) io.stdout(`using the recorded harness root ${root}\n`);
-
-  const nested = stateHomeRootRefusal(bin, root, home);
-  if (nested !== undefined) {
-    io.stderr(nested);
-    return 1;
-  }
-
-  const resolved = resolveExistingWorkspace(bin, "harness", root, env, home);
-  if (!resolved.ok) {
-    io.stderr(resolved.refusal);
-    return 1;
-  }
-  root = resolved.root;
-  io.stdout(`host workspace ${root}\n`);
-
-  const prefix = hostPrefix(home);
-  const target = hostTargetFor(root, prefix, run, env);
-
-  const hermes = entry.id === "hermes";
-  const openclaw = entry.id === "openclaw";
-  if (hermes) {
-    const code = await validateHermesHome(target, io, bin, undefined, env.HERMES_HOME, root);
-    if (code !== 0) return code;
-  }
-  if (openclaw) {
-    const code = await validateOpenclawState(target, io, bin, undefined, env.OPENCLAW_STATE_DIR, root);
-    if (code !== 0) return code;
-  }
-
-  const linked = await target.exec({
-    argv: remoteControlDirScript(root, "scripts/link-providers.sh", ["--init"]),
-    env: agroEnvPair("PROJECT_ROOT", root),
-    stdio: "inherit",
-  });
-  if (linked.exitCode !== 0) {
-    io.stderr(
-      `${bin} harness: could not link provider skills in ${root} (exit ${linked.exitCode}); nothing was installed.\n` +
-        `Run: bash ${root}/.agro/scripts/link-providers.sh --init\n`,
-    );
-    return 1;
-  }
-
-  const installEnv = hermes ? hermesEnv(root) : openclaw ? openclawEnv(root) : undefined;
-  if (hermes) {
-    const code = await reconcileHermes(target, io, bin, undefined, root);
-    if (code !== 0) return code;
-  }
-
-  let hasReceipt: boolean;
-  try {
-    hasReceipt = readHostConfig(env, home).hostHarnesses?.[entry.id] !== undefined;
-  } catch (err) {
-    io.stderr(`${bin} harness: ${messageOf(err)}\n`);
-    return 1;
-  }
-  const present = await probeInstalled(target, entry, prefix, undefined, installEnv) === true;
-  if (present && !hasReceipt && !hostBinaryUnderPrefix(entry, prefix)) {
-    if (hermes) {
-      const code = await configureHermes(target, io, bin, undefined, root);
-      if (code !== 0) return code;
-    }
-    if (openclaw) {
-      const code = await configureOpenclaw(target, io, bin, undefined, root);
-      if (code !== 0) return code;
-    }
-    io.stdout(`${entry.id}: already installed (${entry.binary})\n`);
-    try {
-      recordHarnessRoot(root, env, home);
-    } catch (err) {
-      io.stderr(`${bin} harness: could not record the harness root: ${messageOf(err)}\n`);
-      return 1;
-    }
-    if (hermes) hermesLaunch(io, root);
-    if (openclaw) openclawLaunch(io, root);
-    return 0;
-  }
-
-  if (hermes) {
-    const code = await seedHermes(target, io, bin, undefined, root);
-    if (code !== 0) return code;
-  }
-  io.stdout(`${present && hasReceipt ? "updating" : "installing"} ${entry.title} on the host…\n`);
-  const r = await target.exec({
-    argv: resolveInstallArgv(entry, prefix),
-    stdio: "inherit",
-    ...(installEnv ? { env: installEnv } : {}),
-  });
-  if (r.exitCode !== 0) {
-    io.stderr(`${bin} harness: installing ${entry.id} failed (exit ${r.exitCode}).\n`);
-    return r.exitCode;
-  }
-
-  if (hermes) {
-    if (await probeInstalled(target, entry, prefix, undefined, installEnv) !== true) {
-      io.stderr(`${bin} harness: Hermes installation finished but executable verification failed.\n`);
-      return 1;
-    }
-    const code = await reconcileHermes(target, io, bin, undefined, root);
-    if (code !== 0) return code;
-    const configured = await configureHermes(target, io, bin, undefined, root);
-    if (configured !== 0) return configured;
-  }
-  if (openclaw) {
-    const configured = await configureOpenclaw(target, io, bin, undefined, root);
-    if (configured !== 0) return configured;
-  }
-
-  const receipt: HostHarnessReceipt = {
-    prefix,
-    binary: entry.binary,
-    binPath: harnessBinPath(prefix),
-    installedAt: new Date().toISOString(),
-    workspaceRoot: root,
-  };
-  try {
-    const config = readHostConfig(env, home);
-    writeHostConfig(
-      {
-        ...config,
-        harnessRoot: root,
-        hostHarnesses: { ...(config.hostHarnesses ?? {}), [entry.id]: receipt },
-      },
-      env,
-      home,
-    );
-  } catch (err) {
-    io.stderr(`${bin} harness: could not record the install: ${messageOf(err)}\n`);
-    return 1;
-  }
-
-  io.stdout(`${entry.id}: installed at ${prefix} — see ${sourceDocsUrl(entry.docsPath)} for authentication\n`);
-  if (!onPath(prefix, env)) {
-    io.stdout(`Add this line to your shell profile: export PATH="${harnessBinPath(prefix)}:$PATH"\n`);
-  }
-  if (hermes) hermesLaunch(io, root);
-  else if (openclaw) openclawLaunch(io, root);
-  else io.stdout(`Run ${entry.title} in the AGRO workspace: cd ${root} && ${harnessLaunchCommand(entry)}\n`);
-  return 0;
-}
-
 async function removeHarness(
   entry: HarnessEntry,
   target: ExecutionTarget,
@@ -633,20 +421,10 @@ export async function runHarnessUninstall(
   if (!entry) return unknownHarness(name, io, opts.bin);
 
   const target = targetFor(root, opts.cwd, run, opts.env);
-  if (!isReachable(await resolveTargetStatus(target))) {
-    if (resolveUninstallArgv(entry, hostPrefix(homeOf(opts))) === null) {
-      io.stdout(`${entry.id}: nothing to remove — npx fetches it at each run\n`);
-      return 0;
-    }
-    return await uninstallFromHost(
-      "harness",
-      entry,
-      opts,
-      io,
-      run,
-      (hostTarget, prefix) => removeHarness(entry, hostTarget, prefix, undefined, opts, io),
-      (workspace) => stateHomeRootRefusal(opts.bin, workspace, homeOf(opts)),
-    );
+  const status = await resolveTargetStatus(target);
+  if (!isReachable(status)) {
+    io.stderr(nodeOnlyRefusal(opts.bin, "harness", "uninstall", entry.id, status));
+    return 1;
   }
 
   const outcome = await removeHarness(entry, target, SANDBOX_HARNESS_PREFIX, "sandbox", opts, io);
@@ -678,7 +456,8 @@ export async function runHarnessInstall(
   const status = await resolveTargetStatus(target);
 
   if (!isReachable(status)) {
-    return await installOnHost(entry, opts, io, run, status);
+    io.stderr(nodeOnlyRefusal(opts.bin, "harness", "install", entry.id, status));
+    return 1;
   }
 
   const hermes = entry.id === "hermes";

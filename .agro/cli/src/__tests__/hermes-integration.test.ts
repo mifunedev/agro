@@ -207,36 +207,6 @@ describe("Hermes installation postconditions", () => {
     expect(t.err.join("")).toContain(join(t.root, ".hermes", "config.yaml"));
   });
 
-  it("sets the workspace home for each link step on the host path", async () => {
-    const t = setup();
-    const state = mkdtempSync(join(tmpdir(), "oh-hermes-state-"));
-    const user = mkdtempSync(join(tmpdir(), "oh-hermes-user-"));
-    roots.push(state, user);
-    const workspace = join(state, "workspaces", "harness");
-    mkdirSync(join(workspace, ".git"), { recursive: true });
-    const calls: { cmd: string; args: string[]; env?: NodeJS.ProcessEnv }[] = [];
-    let probes = 0;
-    const run: LifecycleRunner = (cmd, args, opts) => {
-      calls.push({ cmd, args: [...args], env: opts.env });
-      if (cmd === "docker" && args[0] === "inspect") return { status: 0, stdout: "exited\n", stderr: "" };
-      if (cmd === "hermes") return { status: probes++ === 0 ? 1 : 0, stdout: "", stderr: "" };
-      return { status: 0, stdout: "", stderr: "" };
-    };
-    const { HERMES_HOME: _unset, ...parent } = process.env;
-    expect(await runHarnessInstall("hermes", { bin: "agro",
-      cwd: t.root, run, homedir: () => user, interactive: false, host: true,
-      env: { ...parent, HOME: user, AGRO_HOME: state, HERMES_HOME: join(workspace, ".hermes") },
-    }, { stdout: () => {}, stderr: () => {} })).toBe(0);
-    const links = calls.filter(c => c.args.includes("--hermes-only"));
-    expect(links).toHaveLength(2);
-    for (const link of links) expect(link.env?.HERMES_HOME).toBe(join(workspace, ".hermes"));
-    const seed = calls.find(c => c.args.includes("seed"))!;
-    const install = calls.find(c => c.args.some(a => a.includes("install.sh")))!;
-    expect(seed.args.slice(-3)).toEqual(["seed", workspace, join(workspace, ".hermes")]);
-    expect(seed.env?.HERMES_HOME).toBe(join(workspace, ".hermes"));
-    expect(calls.indexOf(seed)).toBeLessThan(calls.indexOf(install));
-  });
-
   it("updates an installed integration and configures it once", async () => {
     const t = setup({ installed: true });
     expect(await t.invoke()).toBe(0);

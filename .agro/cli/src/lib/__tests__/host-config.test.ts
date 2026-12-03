@@ -3,17 +3,12 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, wri
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  assertWorkspaceName,
   defaultHarnessRoot,
   hostConfigPath,
   readHostConfig,
-  resolveHarnessRoot,
   validateHostConfig,
-  workspaceRoot,
-  workspacesRoot,
   writeHostConfig,
 } from "../host-config.js";
-import { ENTRY_NAME } from "../registry.js";
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -67,47 +62,9 @@ describe("hostConfigPath", () => {
 
   it("round-trips a config through <home>/.agro/config.json", () => {
     const home = userHome("clean");
-    writeHostConfig({ version: 1, harnessRoot: "/srv/recorded" }, {}, home);
+    writeHostConfig({ version: 1, hands: { provider: "docker" } }, {}, home);
     expect(existsSync(join(home, ".agro", "config.json"))).toBe(true);
-    expect(readHostConfig({}, home).harnessRoot).toBe("/srv/recorded");
-    expect(resolveHarnessRoot(undefined, {}, home)).toBe("/srv/recorded");
-  });
-});
-
-describe("workspace roots", () => {
-  it("names <home>/.agro/workspaces/<name>", () => {
-    const home = userHome("clean");
-    expect(workspaceRoot("acme", {}, home)).toBe(join(home, ".agro", "workspaces", "acme"));
-    expect(workspacesRoot({}, home)).toBe(join(home, ".agro", "workspaces"));
-  });
-
-  it("sits beside the sandbox registry, never at the state home root", () => {
-    const home = userHome("clean");
-    const root = defaultHarnessRoot({}, home);
-    expect(root).toBe(join(home, ".agro", "workspaces", "harness"));
-    expect(root).not.toBe(join(home, ".agro"));
-    expect(root.startsWith(join(home, ".agro", "sandboxes"))).toBe(false);
-  });
-
-  it("validates a workspace name exactly as a sandbox name", () => {
-    const home = userHome("clean");
-    for (const bad of ["../../.ssh", "/etc", "Acme", "-lead", "a b", ""]) {
-      expect(() => workspaceRoot(bad, {}, home), bad).toThrow(/invalid workspace name/);
-      expect(() => assertWorkspaceName(bad), bad).toThrow(
-        /use lowercase letters, digits and dashes, starting with a letter or digit/,
-      );
-      expect(ENTRY_NAME.test(bad), bad).toBe(false);
-    }
-    for (const good of ["default", "acme", "a1-b2"]) {
-      expect(() => assertWorkspaceName(good), good).not.toThrow();
-    }
-  });
-
-  it("follows an explicit state home override", () => {
-    const env = stateHome(".agro");
-    expect(defaultHarnessRoot(env, OVERRIDDEN_HOME)).toBe(
-      join(env.AGRO_HOME!, "workspaces", "harness"),
-    );
+    expect(readHostConfig({}, home).hands?.provider).toBe("docker");
   });
 });
 
@@ -127,10 +84,24 @@ describe("defaultHarnessRoot", () => {
       const home = userHome(shape);
       const root = defaultHarnessRoot({}, home);
       expect(root, shape).not.toBe(join(home, ".agro"));
-      expect(root, shape).not.toBe(join(home, ".agro"));
+      expect(root.startsWith(join(home, ".agro", "sandboxes")), shape).toBe(false);
     }
   });
+
+  it("follows an explicit state home override", () => {
+    const env = stateHome(".agro");
+    expect(defaultHarnessRoot(env, OVERRIDDEN_HOME)).toBe(
+      join(env.AGRO_HOME!, "workspaces", "harness"),
+    );
+  });
 });
+
+const receipt = {
+  prefix: "/home/dev/.local",
+  binary: "herdr",
+  binPath: "/home/dev/.local/bin",
+  installedAt: "2026-09-15T00:00:00.000Z",
+};
 
 describe("readHostConfig", () => {
   it("returns an empty version 1 config when the file is absent", () => {
@@ -144,62 +115,42 @@ describe("readHostConfig", () => {
     expect(() => readHostConfig(env, OVERRIDDEN_HOME)).toThrow(/config\.json is not valid JSON/);
   });
 
-  const legacyReceipt = {
-    prefix: "/home/u/.local",
-    binary: "claude",
-    binPath: "/home/u/.local/bin",
-    installedAt: "2026-01-01T00:00:00.000Z",
-  };
-
-  it("moves a claude-code receipt to claude", () => {
+  it("loads a file with the retired harnessRoot, hostHarnesses, and workspaceRoot fields", () => {
     const env = stateHome(".agro");
     writeFileSync(
       hostConfigPath(env, OVERRIDDEN_HOME),
-      JSON.stringify({ version: 1, hostHarnesses: { "claude-code": legacyReceipt, codex: { ...legacyReceipt, binary: "codex" } } }),
+      JSON.stringify({
+        version: 1,
+        harnessRoot: "/srv/agro",
+        hostHarnesses: { "claude-code": { ...receipt, binary: "claude", workspaceRoot: "/srv/agro" } },
+        hostTools: { herdr: { ...receipt, workspaceRoot: "/srv/agro" } },
+      }),
     );
-    const harnesses = readHostConfig(env, OVERRIDDEN_HOME).hostHarnesses!;
-    expect(harnesses.claude).toEqual(legacyReceipt);
-    expect(harnesses.codex.binary).toBe("codex");
-    expect(Object.keys(harnesses)).not.toContain("claude-code");
+    expect(readHostConfig(env, OVERRIDDEN_HOME)).toEqual({ version: 1, hostTools: { herdr: receipt } });
   });
 
-  it("moves a muse-code receipt to muse", () => {
-    const env = stateHome(".agro");
-    const museReceipt = { ...legacyReceipt, binary: "muse" };
-    writeFileSync(hostConfigPath(env, OVERRIDDEN_HOME), JSON.stringify({ version: 1, hostHarnesses: { "muse-code": museReceipt } }));
-    expect(readHostConfig(env, OVERRIDDEN_HOME).hostHarnesses).toEqual({ muse: museReceipt });
-  });
-
-  it("keeps the claude receipt and drops claude-code when both exist", () => {
-    const env = stateHome(".agro");
-    const current = { ...legacyReceipt, installedAt: "2026-09-01T00:00:00.000Z" };
-    writeFileSync(
-      hostConfigPath(env, OVERRIDDEN_HOME),
-      JSON.stringify({ version: 1, hostHarnesses: { "claude-code": legacyReceipt, claude: current } }),
-    );
-    expect(readHostConfig(env, OVERRIDDEN_HOME).hostHarnesses).toEqual({ claude: current });
-  });
-
-  it("retires the claude-code key on the next write", () => {
+  it("drops the retired fields on the next write", () => {
     const env = stateHome(".agro");
     const path = hostConfigPath(env, OVERRIDDEN_HOME);
-    writeFileSync(path, JSON.stringify({ version: 1, hostHarnesses: { "claude-code": legacyReceipt } }));
+    writeFileSync(
+      path,
+      JSON.stringify({ version: 1, harnessRoot: "relative", hostTools: { herdr: { ...receipt, workspaceRoot: "" } } }),
+    );
     writeHostConfig(readHostConfig(env, OVERRIDDEN_HOME), env, OVERRIDDEN_HOME);
-    const stored = JSON.parse(readFileSync(path, "utf8")) as { hostHarnesses: Record<string, unknown> };
-    expect(stored.hostHarnesses).toEqual({ claude: legacyReceipt });
+    expect(JSON.parse(readFileSync(path, "utf8"))).toEqual({ version: 1, hostTools: { herdr: receipt } });
   });
 });
 
 describe("writeHostConfig", () => {
-  it("round-trips harnessRoot and stamps version 1", () => {
+  it("round-trips a receipt and stamps version 1", () => {
     const env = stateHome(".agro");
-    writeHostConfig({ version: 1, harnessRoot: "/srv/agro" }, env, OVERRIDDEN_HOME);
-    expect(readHostConfig(env, OVERRIDDEN_HOME)).toEqual({ version: 1, harnessRoot: "/srv/agro" });
+    writeHostConfig({ version: 1, hostTools: { herdr: receipt } }, env, OVERRIDDEN_HOME);
+    expect(readHostConfig(env, OVERRIDDEN_HOME)).toEqual({ version: 1, hostTools: { herdr: receipt } });
   });
 
   it("writes the file with mode 0644", () => {
     const env = stateHome(".agro");
-    writeHostConfig({ version: 1, harnessRoot: "/srv/agro" }, env, OVERRIDDEN_HOME);
+    writeHostConfig({ version: 1 }, env, OVERRIDDEN_HOME);
     expect(statSync(hostConfigPath(env, OVERRIDDEN_HOME)).mode & 0o777).toBe(0o644);
   });
 
@@ -212,18 +163,6 @@ describe("writeHostConfig", () => {
 });
 
 describe("validateHostConfig", () => {
-  it("rejects a relative harnessRoot", () => {
-    expect(() => validateHostConfig({ harnessRoot: "relative/path" })).toThrow(
-      /harnessRoot must be an absolute path/,
-    );
-  });
-
-  it("rejects an empty harnessRoot", () => {
-    expect(() => validateHostConfig({ harnessRoot: "" })).toThrow(
-      /harnessRoot must be a non-empty string/,
-    );
-  });
-
   it("rejects a non-object", () => {
     expect(() => validateHostConfig([])).toThrow(/must contain a JSON object/);
     expect(() => validateHostConfig("nope")).toThrow(/must contain a JSON object/);
@@ -251,89 +190,39 @@ describe("validateHostConfig", () => {
     expect(() => validateHostConfig({ hands: "exedev" })).toThrow(/^config\.json: hands must be a JSON object$/);
   });
 
-  const receipt = {
-    prefix: "/home/dev/.local",
-    binary: "claude",
-    binPath: "/home/dev/.local/bin",
-    installedAt: "2026-09-15T00:00:00.000Z",
-  };
-
-  it("accepts a hostHarnesses receipt", () => {
-    const config = validateHostConfig({ hostHarnesses: { "claude-code": receipt } });
-    expect(config.hostHarnesses?.["claude-code"]).toEqual(receipt);
+  it("accepts a prefix receipt and a root receipt", () => {
+    const root = { scope: "root", binary: "xrdp", installedAt: receipt.installedAt };
+    const config = validateHostConfig({ hostTools: { herdr: receipt, desktop: root } });
+    expect(config.hostTools).toEqual({ herdr: receipt, desktop: root });
   });
 
-  it("accepts a receipt that names its workspace root", () => {
-    const withRoot = { ...receipt, workspaceRoot: "/srv/agro" };
-    const config = validateHostConfig({ hostHarnesses: { "claude-code": withRoot } });
-    expect(config.hostHarnesses?.["claude-code"].workspaceRoot).toBe("/srv/agro");
-  });
-
-  it("rejects a hostHarnesses map that is not an object", () => {
-    expect(() => validateHostConfig({ hostHarnesses: [] })).toThrow(
-      /hostHarnesses must be a JSON object keyed by harness id/,
-    );
+  it("rejects a hostTools map that is not an object", () => {
+    expect(() => validateHostConfig({ hostTools: [] })).toThrow(/hostTools must be a JSON object keyed by tool id/);
   });
 
   it("rejects a receipt that is not an object", () => {
-    expect(() => validateHostConfig({ hostHarnesses: { "claude-code": "yes" } })).toThrow(
-      /hostHarnesses\.claude-code must be a JSON object/,
-    );
+    expect(() => validateHostConfig({ hostTools: { herdr: "yes" } })).toThrow(/hostTools\.herdr must be a JSON object/);
   });
 
-  it("rejects a relative prefix, binPath or workspaceRoot", () => {
-    for (const field of ["prefix", "binPath", "workspaceRoot"]) {
-      expect(() =>
-        validateHostConfig({
-          hostHarnesses: { "claude-code": { ...receipt, [field]: "relative/path" } },
-        }),
-        field,
-      ).toThrow(new RegExp(`hostHarnesses\\.claude-code\\.${field} must be an absolute path`));
+  it("rejects a relative prefix or binPath", () => {
+    for (const field of ["prefix", "binPath"]) {
+      expect(() => validateHostConfig({ hostTools: { herdr: { ...receipt, [field]: "relative/path" } } }), field).toThrow(
+        new RegExp(`hostTools\\.herdr\\.${field} must be an absolute path`),
+      );
     }
   });
 
   it("rejects a receipt with no binary or no install time", () => {
     for (const field of ["binary", "installedAt"]) {
-      expect(() =>
-        validateHostConfig({ hostHarnesses: { "claude-code": { ...receipt, [field]: "" } } }),
-        field,
-      ).toThrow(new RegExp(`hostHarnesses\\.claude-code\\.${field} must be a non-empty string`));
+      expect(() => validateHostConfig({ hostTools: { herdr: { ...receipt, [field]: "" } } }), field).toThrow(
+        new RegExp(`hostTools\\.herdr\\.${field} must be a non-empty string`),
+      );
     }
   });
 
-  it("round-trips a receipt through the config file", () => {
-    const env = stateHome(".agro");
-    writeHostConfig({ version: 1, hostHarnesses: { codex: { ...receipt, binary: "codex" } } }, env, OVERRIDDEN_HOME);
-    expect(readHostConfig(env, OVERRIDDEN_HOME).hostHarnesses?.codex.binary).toBe("codex");
-  });
-});
-
-describe("resolveHarnessRoot", () => {
-  it("prefers an explicit path", () => {
-    const env = stateHome(".agro");
-    writeHostConfig({ version: 1, harnessRoot: "/srv/agro" }, env, OVERRIDDEN_HOME);
-    expect(resolveHarnessRoot("/opt/explicit", env, OVERRIDDEN_HOME)).toBe("/opt/explicit");
-  });
-
-  it("falls back to the configured harnessRoot", () => {
-    const env = stateHome(".agro");
-    writeHostConfig({ version: 1, harnessRoot: "/srv/agro" }, env, OVERRIDDEN_HOME);
-    expect(resolveHarnessRoot(undefined, env, OVERRIDDEN_HOME)).toBe("/srv/agro");
-  });
-
-  it("keeps a recorded default workspace instead of migrating it", () => {
-    const home = userHome("clean");
-    const recorded = workspaceRoot("default", {}, home);
-    writeHostConfig({ version: 1, harnessRoot: recorded }, {}, home);
-    expect(resolveHarnessRoot(undefined, {}, home)).toBe(recorded);
-    expect(readHostConfig({}, home).harnessRoot).toBe(recorded);
-  });
-
-  it("falls back to <home>/.agro/workspaces/harness when no config exists", () => {
-    const home = userHome("legacy-registry");
-    expect(resolveHarnessRoot(undefined, {}, home)).toBe(defaultHarnessRoot({}, home));
-    expect(resolveHarnessRoot(undefined, {}, home)).toBe(
-      join(home, ".agro", "workspaces", "harness"),
-    );
+  it("rejects a root receipt that names a prefix", () => {
+    expect(() =>
+      validateHostConfig({ hostTools: { desktop: { scope: "root", binary: "xrdp", installedAt: "x", prefix: "/p" } } }),
+    ).toThrow(/hostTools\.desktop\.prefix must be absent when scope is "root"/);
   });
 });

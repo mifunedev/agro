@@ -42,6 +42,11 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toMatch(/^agro — AGRO CLI/);
   });
 
+  it("top-level help does not list the retired workspace verb", () => {
+    const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    expect(text).not.toMatch(/^ {2}agro workspace/m);
+  });
+
   it("top-level help lists clipboard without advertising the private server", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     expect(text).toContain("clipboard <args...>");

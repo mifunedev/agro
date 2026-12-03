@@ -49,12 +49,7 @@ import {
   runHarnessStatus,
   runHarnessUninstall,
 } from "./commands/harness.js";
-import {
-  runWorkspaceCreate,
-  runWorkspaceList,
-} from "./commands/workspace.js";
 import { RUN_ISOLATIONS, runRun, type RunIsolation } from "./commands/run.js";
-import { AGRO_REPO_URL } from "./lib/host-workspace.js";
 import { harnessIds } from "./lib/harnesses/catalog.js";
 import {
   runToolInstall,
@@ -81,7 +76,6 @@ import {
   INSTALLER_SUBCOMMANDS,
   LANGFUSE_VERBS,
   SECRET_VERBS,
-  WORKSPACE_SUBCOMMANDS,
   isOneOf,
   type ConfigIntegration,
   type ConfigVerb,
@@ -89,7 +83,6 @@ import {
   type InstallerSubcommand,
   type LangfuseVerb,
   type SecretVerb,
-  type WorkspaceSubcommand,
 } from "./command-table.js";
 
 const DEFAULT_SOURCE_CONTROL_DIR = resolve(
@@ -145,7 +138,6 @@ Usage:
   ${bin} destroy [name]         Remove the sandbox and wipe its named volumes
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
-  ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
   ${bin} run -- <command...>    Run a command in an ephemeral container at the repository root
   ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|destroy)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
@@ -325,57 +317,20 @@ export function printHarnessHelp(bin: string = AGRO_PRODUCT.bin): void {
 
 Usage:
   ${bin} harness list                     List known harnesses and their state
-  ${bin} harness install <name>           Install a harness into the sandbox or the host
-  ${bin} harness uninstall <name>         Remove a harness the same way it was installed
+  ${bin} harness install <name>           Install a harness into the node
+  ${bin} harness uninstall <name>         Remove a harness from the node
   ${bin} harness status [name]            Show installed state
 
-\`install\` and \`uninstall\` act on the running sandbox. When no sandbox is
-reachable they act on the host. A host install needs an existing AGRO workspace
-and creates none — run \`${bin} workspace create\` first. The fallback root is
-the workspace registry entry \`~/.agro/workspaces/harness\`. \`--workspace <name>\`
-chooses another entry and \`--path <dir>\` a directory outside the registry. A
-successful install records the root as \`harnessRoot\` in \`~/.agro/config.json\`. The
-install prefix is always \`~/.local\`.
-
-On the host, \`uninstall\` removes only the harness \`install\` recorded, from the
-prefix in that record. Without a record it refuses, and \`--force\` overrides. In
-the sandbox it needs no record. See \`docs/harnesses/overview.md\`.
+\`install\` and \`uninstall\` act on the running sandbox. A harness never installs
+on the host. When no sandbox is reachable, both commands exit 1. Run
+\`${bin} shell <name>\`, then run the command in the node. See
+\`docs/harnesses/overview.md\`.
 
 Flags:
   --json           Machine-readable output (list/status)
-  --host           Install on the host when the sandbox is not running (install)
-  --workspace <name>  Workspace registry entry to clone into; implies --host (install)
-  --path <dir>     Harness root outside the registry; implies --host (install)
-  --force          Remove without a recorded host install (uninstall)
 
 Harnesses:
 ${harnessIds().map((h) => `  ${h}`).join("\n")}
-`);
-}
-
-export function printWorkspaceHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} workspace — Create and list host AGRO workspaces
-
-Usage:
-  ${bin} workspace create [<name>] [--ref <ref>]
-                                   Clone the AGRO repository into a registry entry
-  ${bin} workspace list              List every host workspace
-
-A host workspace is an AGRO checkout under \`~/.agro/workspaces/<name>\`. \`create\`
-clones ${AGRO_REPO_URL} into that entry, and reuses an existing checkout. The
-implicit name is \`harness\`. Pass \`default\` to create that named workspace.
-\`--path <dir>\` creates the workspace outside the registry instead.
-
-\`create\` records no default. A host install selects its root with
-\`${bin} harness install <harness> --workspace <name>\`, and that install records the
-root as \`harnessRoot\`. \`list\` marks the recorded root.
-
-Flags:
-  --json           Machine-readable output
-  --path <dir>     Create the workspace at a directory outside the registry
-  --ref <ref>      Clone this branch or tag instead of the default branch (create
-                   only). A missing ref exits 1 and leaves no target directory.
-                   An existing checkout is reused as is.
 `);
 }
 
@@ -477,10 +432,8 @@ install needs Linux, because every installer is Debian-specific, and it works
 only on these tools:
 ${hostCapableToolIds().map((t) => `  ${t}`).join("\n")}
 
-A host install needs an existing AGRO workspace — \`--path <dir>\`, then
-\`harnessRoot\` in \`~/.agro/config.json\`, then \`~/.agro/workspaces/harness\`. It creates
-no workspace: run \`${bin} workspace create\` first. It installs into
-\`~/.local\` and records the install as \`hostTools\` in that same file. On the host,
+A host install installs into \`~/.local\` and records the install as \`hostTools\`
+in \`~/.agro/config.json\`. On the host,
 \`uninstall\` removes only what \`install\` recorded, from the prefix in that record.
 Without a record it refuses, and \`--force\` overrides.
 \`uninstall\` refuses each root-level tool, marked \`(root)\` in \`${bin} tool list\`,
@@ -490,7 +443,6 @@ Flags:
   --yes            Accept a large download without prompting
   --json           Machine-readable output (list/status)
   --host           Install on the host when the sandbox is not running (install)
-  --path <dir>     Harness root outside the registry; implies --host (install)
   --force          Remove without a recorded host install (uninstall)
 
 Tools:
@@ -963,88 +915,6 @@ export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): 
   return { ok: true, args };
 }
 
-export interface WorkspaceArgs {
-  help: boolean;
-  subcommand?: WorkspaceSubcommand;
-  name?: string;
-  json: boolean;
-  path?: string;
-  ref?: string;
-}
-
-export function parseWorkspaceArgs(
-  rest: string[],
-  bin: string = AGRO_PRODUCT.bin,
-): ParseResult<WorkspaceArgs> {
-  const args: WorkspaceArgs = { help: false, json: false };
-  if (rest.length === 0 || isHelpFlag(rest[0])) {
-    return { ok: true, args: { ...args, help: true } };
-  }
-
-  const positionals: string[] = [];
-  let expectPath = false;
-  let expectRef = false;
-  for (const token of rest) {
-    if (expectPath) {
-      expectPath = false;
-      args.path = token;
-    } else if (expectRef) {
-      expectRef = false;
-      args.ref = token;
-    } else if (token === "--json") {
-      args.json = true;
-    } else if (token === "--path") {
-      expectPath = true;
-    } else if (token.startsWith("--path=")) {
-      args.path = token.slice("--path=".length);
-    } else if (token === "--ref") {
-      expectRef = true;
-    } else if (token.startsWith("--ref=")) {
-      args.ref = token.slice("--ref=".length);
-    } else if (token.startsWith("-")) {
-      return { ok: false, error: `${bin} workspace: unknown flag "${token}"` };
-    } else {
-      positionals.push(token);
-    }
-  }
-  if (expectPath || args.path === "") {
-    return { ok: false, error: `${bin} workspace: --path requires a directory` };
-  }
-  if (expectRef || args.ref === "") {
-    return { ok: false, error: `${bin} workspace: --ref requires a branch or tag` };
-  }
-
-  const [sub, name, ...extra] = positionals;
-  if (!isOneOf(WORKSPACE_SUBCOMMANDS, sub)) {
-    return {
-      ok: false,
-      error: `${bin} workspace: unknown subcommand "${sub}" — expected create or list`,
-      showHelp: true,
-    };
-  }
-  if (extra.length > 0) {
-    return { ok: false, error: `${bin} workspace: unexpected argument "${extra[0]}"` };
-  }
-  if (sub === "list" && name !== undefined) {
-    return { ok: false, error: `${bin} workspace list: unexpected argument "${name}"` };
-  }
-  if (sub === "list" && args.path !== undefined) {
-    return { ok: false, error: `${bin} workspace list: --path applies to create only` };
-  }
-  if (sub === "list" && args.ref !== undefined) {
-    return { ok: false, error: `${bin} workspace list: --ref applies to create only` };
-  }
-  if (args.path !== undefined && name !== undefined) {
-    return {
-      ok: false,
-      error: `${bin} workspace: --path names a directory and <name> names a registry entry — pass one, not both`,
-    };
-  }
-  args.subcommand = sub;
-  if (name !== undefined) args.name = name;
-  return { ok: true, args };
-}
-
 export interface RunArgs {
   help: boolean;
   prune?: boolean;
@@ -1125,8 +995,6 @@ export interface InstallerArgs {
   name?: string;
   json: boolean;
   host: boolean;
-  path?: string;
-  workspace?: string;
   yes?: boolean;
   force: boolean;
 }
@@ -1146,45 +1014,22 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
     return { ok: true, args: { ...args, help: true } };
   }
 
-  const valueKeys: ("path" | "workspace")[] = noun === "harness" ? ["path", "workspace"] : ["path"];
+  const tool = noun === "tool";
   const positionals: string[] = [];
-  let expectKey: "path" | "workspace" | undefined;
   for (const token of rest) {
-    const key = valueKeys.find((k) => token === `--${k}` || token.startsWith(`--${k}=`));
-    if (expectKey) {
-      args[expectKey] = token;
-      args.host = true;
-      expectKey = undefined;
-    } else if (token === "--json") {
+    if (token === "--json") {
       args.json = true;
-    } else if (token === "--host") {
+    } else if (tool && token === "--host") {
       args.host = true;
-    } else if (token === "--force") {
+    } else if (tool && token === "--force") {
       args.force = true;
-    } else if (noun === "tool" && (token === "--yes" || token === "-y")) {
+    } else if (tool && (token === "--yes" || token === "-y")) {
       args.yes = true;
-    } else if (key && token === `--${key}`) {
-      expectKey = key;
-    } else if (key) {
-      args[key] = token.slice(`--${key}=`.length);
-      args.host = true;
     } else if (token.startsWith("-")) {
       return { ok: false, error: `${bin} ${noun}: unknown flag "${token}"` };
     } else {
       positionals.push(token);
     }
-  }
-  if (expectKey === "path" || args.path === "") {
-    return { ok: false, error: `${bin} ${noun}: --path requires a directory` };
-  }
-  if (expectKey === "workspace" || args.workspace === "") {
-    return { ok: false, error: `${bin} ${noun}: --workspace requires a name` };
-  }
-  if (args.path !== undefined && args.workspace !== undefined) {
-    return {
-      ok: false,
-      error: `${bin} ${noun}: --workspace names a registry entry and --path names a directory — pass one, not both`,
-    };
   }
 
   const [sub, name, ...extra] = positionals;
@@ -1205,8 +1050,7 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
     return { ok: false, error: `${bin} ${noun} list: unexpected argument "${name}"` };
   }
   if (sub !== "install" && args.host) {
-    const hostFlags = noun === "harness" ? "--host, --workspace and --path" : "--host and --path";
-    return { ok: false, error: `${bin} ${noun} ${sub}: ${hostFlags} apply to install only` };
+    return { ok: false, error: `${bin} ${noun} ${sub}: --host applies to install only` };
   }
   if (sub !== "uninstall" && args.force) {
     return { ok: false, error: `${bin} ${noun} ${sub}: --force applies to uninstall only` };
@@ -1490,25 +1334,6 @@ async function main(argv: string[]): Promise<number> {
     );
   }
 
-  if (first === "workspace") {
-    const a = parsedArgs(parseWorkspaceArgs(argv.slice(1), bin), () => printWorkspaceHelp(bin));
-    if (typeof a === "number") return a;
-    const io = stdio();
-    if (a.subcommand === "list") {
-      return await runWorkspaceList({ bin, json: a.json }, io);
-    }
-    return await runWorkspaceCreate(
-      a.name,
-      {
-        bin,
-        json: a.json,
-        ...(a.path !== undefined ? { path: a.path } : {}),
-        ...(a.ref !== undefined ? { ref: a.ref } : {}),
-      },
-      io,
-    );
-  }
-
   if (first === "run") {
     const a = parsedArgs(parseRunArgs(argv.slice(1), bin), () => printRunHelp(bin));
     if (typeof a === "number") return a;
@@ -1570,7 +1395,7 @@ async function main(argv: string[]): Promise<number> {
     }
     return await (harness ? runHarnessInstall : runToolInstall)(
       a.name as string,
-      { bin, host: a.host, yes: a.yes, path: a.path, workspace: a.workspace },
+      { bin, host: a.host, yes: a.yes },
       io,
     );
   }

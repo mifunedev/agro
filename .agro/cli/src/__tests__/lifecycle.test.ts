@@ -1245,3 +1245,17 @@ describe("retired node command", () => {
     expect(stderr.mock.calls.map((c) => String(c[0])).join("")).toContain('agro: unknown command "node"');
   });
 });
+
+describe("retired workspace command", () => {
+  it.each([["workspace"], ["workspace", "create"], ["workspace", "list"]])(
+    "routes agro %s through the unknown-command path with exit 1",
+    async (...argv) => {
+      const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+      const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+      expect(await runCli(argv)).toBe(1);
+      expect(stderr.mock.calls.map((c) => String(c[0])).join("")).toContain('agro: unknown command "workspace"');
+      expect(stdout.mock.calls.map((c) => String(c[0])).join("")).not.toMatch(/^ {2}agro workspace/m);
+    },
+  );
+});

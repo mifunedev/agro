@@ -7,16 +7,11 @@ import {
   HANDS_PROVIDER_FIELD,
   hostConfigPath,
   isHandProviderId,
-  readHostConfig,
   type HandProviderId,
 } from "../host-config.js";
 
 export function brainHarnessRoot(env: NodeJS.ProcessEnv, home: string): string {
-  try {
-    return readHostConfig(env, home).harnessRoot ?? defaultHarnessRoot(env, home);
-  } catch {
-    return defaultHarnessRoot(env, home);
-  }
+  return defaultHarnessRoot(env, home);
 }
 
 function readJson(path: string): unknown {

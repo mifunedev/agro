@@ -122,13 +122,14 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     expect(r.calls.some(isUpstream)).toBe(false);
   });
 
-  it("uses the recorded harnessRoot copy", async () => {
-    const r = await enable({ agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", DEFAULT_HARNESS] }, () => () => undefined);
+  it("ignores a retired harnessRoot and uses the default harness folder", async () => {
+    const harness = join(RECORDED_HOME, "workspaces", "harness");
+    const r = await enable({ agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", harness] }, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(harness)]);
   });
 
-  it("inside the sandbox the sandbox checkout wins over the recorded harness", async () => {
+  it("inside the sandbox the sandbox checkout wins over the default harness folder", async () => {
     const r = await enable(
       { inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", SANDBOX_HARNESS] },
       () => () => undefined,
@@ -137,10 +138,10 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
   });
 
-  it("inside the sandbox falls back to the recorded harness when the checkout lacks the script", async () => {
-    const r = await enable({ inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness"] }, () => () => undefined);
+  it("inside the sandbox falls back to the default harness folder when the checkout lacks the script", async () => {
+    const r = await enable({ inSandbox: true, scriptRoots: [DEFAULT_HARNESS] }, () => () => undefined);
     expect(r.code).toBe(0);
-    expect(r.calls[0]).toEqual(["bash", scriptIn("/srv/harness")]);
+    expect(r.calls[0]).toEqual(["bash", scriptIn(DEFAULT_HARNESS)]);
   });
 
   it("never runs a script from the current directory or its parents, even with no harness copy", async () => {
@@ -164,12 +165,12 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     expect(r.stderr.trim().split("\n")).toHaveLength(1);
   });
 
-  it("no harness script inside the sandbox names the sandbox and recorded harness paths", async () => {
-    const r = await enable({ inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: [] }, () => () => undefined);
+  it("no harness script inside the sandbox names the sandbox and default harness paths", async () => {
+    const r = await enable({ inSandbox: true, scriptRoots: [] }, () => () => undefined);
     expect(r.code).toBe(1);
     expect(r.calls).toEqual([]);
     expect(r.stderr).toContain(scriptIn(SANDBOX_HARNESS));
-    expect(r.stderr).toContain(scriptIn("/srv/harness"));
+    expect(r.stderr).toContain(scriptIn(DEFAULT_HARNESS));
   });
 
   it("a missing tailscale binary runs the catalog installArgv on this machine before the script", async () => {

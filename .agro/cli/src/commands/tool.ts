@@ -31,14 +31,7 @@ import type { ExecutionTarget } from "../lib/execution/target.js";
 import { sourceDocsUrl } from "../lib/docs.js";
 import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../lib/harnesses/catalog.js";
 import { NAMES } from "../lib/layout.js";
-import {
-  readHostConfig,
-  recordHarnessRoot,
-  resolveHarnessRoot,
-  writeHostConfig,
-  type HostToolReceipt,
-} from "../lib/host-config.js";
-import { resolveExistingWorkspace } from "../lib/host-workspace.js";
+import { readHostConfig, writeHostConfig, type HostToolReceipt } from "../lib/host-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { ask as promptAsk, askYesNo, confirm } from "../lib/prompt.js";
 import {
@@ -71,7 +64,6 @@ export interface ToolOptions {
   json?: boolean;
   env?: NodeJS.ProcessEnv;
   host?: boolean;
-  path?: string;
   interactive?: boolean;
   homedir?: () => string;
   force?: boolean;
@@ -354,7 +346,7 @@ async function installOnHost(
   const bin = opts.bin;
   const env = opts.env ?? process.env;
   const home = homeOf(opts);
-  const flagged = opts.host === true || opts.path !== undefined;
+  const flagged = opts.host === true;
 
   if (!entry.hostCapable) {
     io.stderr(sandboxRefusal(bin, "tool", status));
@@ -382,36 +374,16 @@ async function installOnHost(
     return 1;
   }
 
-  let root: string;
-  let recorded: string | undefined;
-  try {
-    recorded = readHostConfig(env, home).harnessRoot;
-    root = resolveHarnessRoot(opts.path, env, home);
-  } catch (err) {
-    io.stderr(`${bin} tool: ${messageOf(err)}\n`);
-    return 1;
-  }
-  const sticky = opts.path === undefined && recorded !== undefined && recorded !== "";
-
   if (!flagged) {
     if (!(await askYesNo(io.ask ?? promptAsk, `${unreachableReason(status)} Install ${entry.title} on the host?`, false))) {
       io.stderr(sandboxRefusal(bin, "tool", status));
       return 1;
     }
   }
-  if (sticky) io.stdout(`using the recorded harness root ${root}\n`);
-
-  const resolved = resolveExistingWorkspace(bin, "tool", root, env, home);
-  if (!resolved.ok) {
-    io.stderr(resolved.refusal);
-    return 1;
-  }
-  root = resolved.root;
-  io.stdout(`host workspace ${root}\n`);
 
   const prefix = hostPrefix(home);
   const installEnv: Record<string, string> = { NPM_USER_PREFIX: prefix };
-  const target = hostTargetFor(root, prefix, run, env);
+  const target = hostTargetFor(home, prefix, run, env);
 
   let hasReceipt: boolean;
   try {
@@ -425,12 +397,6 @@ async function installOnHost(
     (hasReceipt || entry.hostInstallUser === "root" || !hostBinaryUnderPrefix(entry, prefix))
   ) {
     io.stdout(`${entry.id}: already installed (${entry.binary})\n`);
-    try {
-      recordHarnessRoot(root, env, home);
-    } catch (err) {
-      io.stderr(`${bin} tool: could not record the harness root: ${messageOf(err)}\n`);
-      return 1;
-    }
     return 0;
   }
 
@@ -460,14 +426,13 @@ async function installOnHost(
   const installedAt = new Date().toISOString();
   const receipt: HostToolReceipt =
     entry.hostInstallUser === "root"
-      ? { scope: "root", binary: entry.binary, installedAt, workspaceRoot: root }
-      : { prefix, binary: entry.binary, binPath: harnessBinPath(prefix), installedAt, workspaceRoot: root };
+      ? { scope: "root", binary: entry.binary, installedAt }
+      : { prefix, binary: entry.binary, binPath: harnessBinPath(prefix), installedAt };
   try {
     const config = readHostConfig(env, home);
     writeHostConfig(
       {
         ...config,
-        harnessRoot: root,
         hostTools: { ...(config.hostTools ?? {}), [entry.id]: receipt },
       },
       env,
@@ -486,7 +451,6 @@ async function installOnHost(
   if (!onPath(prefix, env)) {
     io.stdout(`Add this line to your shell profile: export PATH="${harnessBinPath(prefix)}:$PATH"\n`);
   }
-  io.stdout(`Run ${entry.binary} from the AGRO workspace: cd ${root}\n`);
   return 0;
 }
 
@@ -596,7 +560,7 @@ export async function runToolUninstall(
 
   const target = targetFor(root, run, opts.env);
   if (!isReachable(await resolveTargetStatus(target))) {
-    return await uninstallFromHost("tool", entry, opts, io, run, (hostTarget, prefix) =>
+    return await uninstallFromHost(entry, opts, io, run,(hostTarget, prefix) =>
       removeTool(entry, hostTarget, prefix, undefined, opts, io, true),
     );
   }

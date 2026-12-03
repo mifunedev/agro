@@ -359,14 +359,14 @@ describe("agro config hands.provider", () => {
   it("keeps the other host config fields", async () => {
     const host = hostScope();
     mkdirSync(host.agroHome, { recursive: true });
-    writeFileSync(host.configFile, JSON.stringify({ version: 1, harnessRoot: "/srv/agro" }), "utf8");
+    writeFileSync(host.configFile, JSON.stringify({ version: 1, custom: "kept" }), "utf8");
     const { io, out } = makeIo();
     const opts = { bin: "agro", env: {}, home: host.home };
     expect(await runConfigSet("hands.provider", "exedev", opts, io)).toBe(0);
     expect(await runConfigSet("hands.provider", "exedev", opts, io)).toBe(0);
     expect(JSON.parse(readFileSync(host.configFile, "utf8"))).toEqual({
       version: 1,
-      harnessRoot: "/srv/agro",
+      custom: "kept",
       hands: { provider: "exedev" },
     });
     expect(out.join("")).toContain(`${host.configFile}: hands.provider already exedev`);
