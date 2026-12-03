@@ -121,10 +121,16 @@ describe("agro sandbox upgrade", () => {
     expect(calls).toEqual([]);
   });
 
-  it("refuses an existing 64-character entry before the lock or a compose call, after recording its identity", async () => {
+  it("records identity only under the lock and refuses an existing 64-character entry before a compose call", async () => {
     registry();
     const name = "a".repeat(64);
     const root = seed(name, undefined, {});
+    const lock = join(root, ".sandbox-upgrade.lock");
+    writeFileSync(lock, "1\n");
+    const before = readFileSync(join(root, "agro.json"), "utf8");
+    expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run: makeRunner().run }, makeIo().io)).toBe(1);
+    expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
+    rmSync(lock);
     const { run, calls } = makeRunner();
     const { err, io } = makeIo();
     expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run }, io)).toBe(1);
@@ -415,7 +421,7 @@ describe("agro sandbox install — name rule", () => {
       const stored = readAgroConfig(agroConfigPath(root));
       expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
       expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
-      expect(calls).toEqual([]);
+      expect(calls.filter((call) => call.cmd !== "git")).toEqual([]);
     },
   );
 
@@ -548,6 +554,24 @@ describe("agro sandbox install — node identity", () => {
     const mybox = readJson(agroConfigPath(join(registryPath, "mybox")));
     expect(mybox.nodeId).toBe("0a1b2c3d4e5f");
     expect(mybox.storage).toEqual({ homeVolume: "mybox_workspace" });
+  });
+
+  it("leaves an existing entry without a nodeId byte-identical under --print-argv", async () => {
+    const registryPath = registry();
+    writeEntry(registryPath, "preview", {});
+    const before = readFileSync(agroConfigPath(join(registryPath, "preview")), "utf8");
+    const { run } = makeRunner();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "preview", yes: true, printArgv: true, run }, makeIo().io)).toBe(0);
+    expect(readFileSync(agroConfigPath(join(registryPath, "preview")), "utf8")).toBe(before);
+  });
+
+  it("refuses a wizard answer naming an existing entry with an invalid key without changing that entry", async () => {
+    const registryPath = registry();
+    const invalid = "a".repeat(64);
+    writeEntry(registryPath, invalid, {});
+    const before = readFileSync(agroConfigPath(join(registryPath, invalid)), "utf8");
+    await expect(renameInWizard("agro-sbx-1", invalid)).rejects.toThrow(`sandbox name "${invalid}" is not a valid hostname`);
+    expect(readFileSync(agroConfigPath(join(registryPath, invalid)), "utf8")).toBe(before);
   });
 });
 

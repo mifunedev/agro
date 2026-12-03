@@ -20,7 +20,6 @@ import { getAgroConfigValue, agroConfigPath, readAgroConfig, VOLUME_NAME, type A
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
 import {
-  assertHostnameFits,
   ensureNodeIdentity,
   legacyHomeVolume,
   materialize,
@@ -102,11 +101,10 @@ export interface SandboxOptions extends LifecycleOptions {
   printArgv?: boolean;
 }
 
-function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string, starts = false): SandboxEntry {
+function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
   if (!existsSync(agroConfigPath(entry.root))) return entry;
   const config = ensureNodeIdentity(entry.root, entry.config, composeProjectName(entry.config));
-  if (starts) assertHostnameFits(composeProjectName(config));
   materialize(entry.root, materializeOptions(config), config);
   return { root: entry.root, config };
 }
@@ -314,7 +312,7 @@ export function runComposeVerb(
     return 1;
   }
   const run = opts.run ?? spawnRunner;
-  const root = sandboxEntry(opts, `${opts.bin} ${verb}`, verb === "restart").root;
+  const root = sandboxRoot(opts, `${opts.bin} ${verb}`);
   const script = requireLifecycleScript(root, "docker-compose.sh");
   return withComposeEnvFile(root, (extraArgs) => {
     const r = run("bash", [script, ...extraArgs, ...COMPOSE_VERBS[verb], ...extra], {

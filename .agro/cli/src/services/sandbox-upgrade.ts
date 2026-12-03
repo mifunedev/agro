@@ -58,13 +58,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
     io.stderr(`${prefix} no sandbox entry named "${opts.name}"\n`);
     return 1;
   }
-  const entry = readSandboxEntry(root, `${opts.bin} sandbox upgrade`);
-  try {
-    assertHostnameFits(composeProjectName(ensureNodeIdentity(root, entry, composeProjectName(entry))));
-  } catch (error) {
-    io.stderr(`${prefix} ${messageOf(error)}\n`);
-    return 1;
-  }
+  readSandboxEntry(root, `${opts.bin} sandbox upgrade`);
   const lock = join(root, ".sandbox-upgrade.lock");
   let fd: number;
   try {
@@ -78,7 +72,9 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
   }
   try {
     writeSync(fd, `${process.pid}\n`);
-    const config = readAgroConfig(configFile);
+    const entry = readAgroConfig(configFile);
+    const config = ensureNodeIdentity(root, entry, composeProjectName(entry));
+    assertHostnameFits(composeProjectName(config));
     if (config.image?.mode !== "image") {
       io.stderr(`${prefix} ${opts.name} requires image.mode "image"\n`);
       return 1;

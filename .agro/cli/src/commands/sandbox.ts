@@ -89,7 +89,6 @@ function readSeedConfig(repo: string | undefined): AgroConfig | undefined {
 
 function assertInstallName(name: string, host: string, existing: AgroConfig | undefined): void {
   if (existing === undefined) return assertSandboxName(name, host);
-  ensureNodeIdentity(entryRoot(name), existing, composeProjectName(existing));
   assertHostnameFits(name);
 }
 
@@ -211,7 +210,7 @@ export async function runSandboxInstall(
   const command = `${opts.bin} sandbox install`;
   const existing = readEntryConfig(name, command);
   try {
-    assertInstallName(name, host, existing);
+    if (existing === undefined) assertSandboxName(name, host);
   } catch (error) {
     io.stderr(`${command}: ${messageOf(error)}\n`);
     return 1;
@@ -276,7 +275,17 @@ export async function runSandboxInstall(
     ...(useNoBuild ? { noBuild: true } : {}),
   };
 
-  const target = readEntryConfig(config.name as string, command);
+  const root = entryRoot(config.name as string);
+  const entry = readEntryConfig(config.name as string, command);
+  const target = entry === undefined || opts.printArgv === true
+    ? entry
+    : ensureNodeIdentity(root, entry, composeProjectName(entry));
+  try {
+    assertInstallName(config.name as string, host, target);
+  } catch (error) {
+    io.stderr(`${command}: ${messageOf(error)}\n`);
+    return 1;
+  }
   const identified = withNodeIdentity(
     { ...config, nodeId: target?.nodeId, storage: { ...config.storage, homeVolume: target?.storage?.homeVolume } },
     target === undefined ? undefined : composeProjectName(target),
@@ -293,7 +302,6 @@ export async function runSandboxInstall(
     }
   }
 
-  const root = entryRoot(config.name as string);
   mkdirSync(root, { recursive: true });
   writeAgroConfig(root, identified);
   materialize(root, materializeOptions(config));

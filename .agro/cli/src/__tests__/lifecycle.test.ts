@@ -1166,13 +1166,13 @@ describe("docker verb routing", () => {
   });
 
   it.each(["my_box", "a".repeat(64)])(
-    "lets a legacy entry named %s stop, ps, log, shell, compose config and destroy, and records its identity",
+    "lets a legacy entry named %s restart, stop, ps, log, shell, compose config and destroy, and records its identity",
     async (name) => {
       vi.stubEnv("SANDBOX_NAME", "");
       vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
       const root = makeRepo();
       writeOhJson(root, { name, runtime: "docker" });
-      for (const verb of ["stop", "ps", "logs"] as const) {
+      for (const verb of ["restart", "stop", "ps", "logs"] as const) {
         const { calls, run } = makeRunner([{ status: 0 }]);
         expect(runComposeVerb(verb, { bin: "agro", ...entry, run })).toBe(0);
         expect(calls).toHaveLength(1);
@@ -1182,25 +1182,6 @@ describe("docker verb routing", () => {
       const down = makeRunner([{ status: 1 }]);
       expect(await runDestroy({ bin: "agro", yes: true, ...entry, run: down.run }, makeIo().io)).toBe(1);
       expect(down.calls.map((c) => c.args.slice(-2))).toEqual([["down", "-v"]]);
-      const stored = readAgroConfig(agroConfigPath(root));
-      expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
-      expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
-    },
-  );
-
-  it.each(["my_box", "a".repeat(64)])(
-    "refuses restart for a legacy entry named %s before compose runs, after recording its identity",
-    (name) => {
-      vi.stubEnv("SANDBOX_NAME", "");
-      vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
-      const root = makeRepo();
-      writeOhJson(root, { name, runtime: "docker" });
-      const { calls, run } = makeRunner([{ status: 0 }]);
-      expect(() => runComposeVerb("restart", { bin: "agro", ...entry, run })).toThrow(
-        `sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
-          "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)",
-      );
-      expect(calls).toEqual([]);
       const stored = readAgroConfig(agroConfigPath(root));
       expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
       expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
