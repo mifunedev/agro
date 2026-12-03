@@ -139,6 +139,20 @@ verify_nothing_installed() {
   [ "$failed" = "0" ]
 }
 
+verify_hostname() {
+  local cid="$1"
+  local container hostname
+
+  container=$(docker inspect -f '{{.Name}}' "$cid" 2>/dev/null) || container=""
+  container=${container#/}
+  hostname=$(docker exec "$cid" hostname 2>/dev/null) || hostname=""
+  if [ -z "$container" ] || [ "$hostname" != "$container" ]; then
+    echo "sandbox boot smoke failed: hostname is '${hostname:-<unreadable>}' but the container name is '${container:-<unreadable>}'" >&2
+    return 1
+  fi
+  echo "sandbox boot smoke: hostname $hostname equals the container name"
+}
+
 verify_compose_init() {
   local cid="$1"
   local pid1
@@ -171,6 +185,10 @@ while [ "$(date +%s)" -le "$end" ]; do
   else
     # shellcheck disable=SC2086 # HEALTH_CMD intentionally splits into command argv.
     if docker exec "$cid" $HEALTH_CMD >/tmp/sandbox-boot-smoke-health.out 2>/tmp/sandbox-boot-smoke-health.err; then
+      if ! verify_hostname "$cid"; then
+        status_diagnostics "$cid"
+        exit 1
+      fi
       if ! docker exec -u sandbox "$cid" sh -lc \
         'test -w "$HOME/.config" && test -w "$HOME/.herdr" && command -v lsof >/dev/null && lsof -v >/dev/null 2>&1 && command -v htop >/dev/null && htop --version >/dev/null && command -v telnet >/dev/null && telnet --version >/dev/null && /sbin/ldconfig -p | grep -q libatomic.so.1'; then
         echo "sandbox boot smoke failed: required utilities, Herdr runtime, or writable state is unavailable" >&2
@@ -193,7 +211,7 @@ while [ "$(date +%s)" -le "$end" ]; do
         status_diagnostics "$cid"
         exit 1
       fi
-      echo "sandbox boot smoke ok: $SERVICE ($cid) passed $HEALTH_CMD, Compose init PID 1 with bootstrap readiness, Herdr runtime, bind-ownership, and installed no harness or tool at boot"
+      echo "sandbox boot smoke ok: $SERVICE ($cid) passed $HEALTH_CMD, hostname equals container name, Compose init PID 1 with bootstrap readiness, Herdr runtime, bind-ownership, and installed no harness or tool at boot"
       exit 0
     fi
     last_status=$(docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$cid" 2>/dev/null || echo "inspect-failed")

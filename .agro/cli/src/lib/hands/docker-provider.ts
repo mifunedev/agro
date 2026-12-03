@@ -1,6 +1,7 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { microvmImageRef } from "../execution/microvm-target.js";
 import { join } from "node:path";
+import { NODE_ID, SERVICE_NAME } from "../agro-config.js";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -26,7 +27,6 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.spec"}}',
   '{{index .Config.Labels "agro.hand.mode"}}',
 ].join("\t");
-export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const START_SCRIPT = [
   "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
   'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
@@ -42,7 +42,6 @@ export const START_SCRIPT = [
 const SSHD_PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 
-const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const UNROUTABLE_NETWORKS = ["bridge", "host", "none"];
@@ -51,7 +50,6 @@ const HANDS_NETWORK_LABEL = "agro.hand.network=1";
 const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
 const YOUNG_VOLUME_MS = 10 * 60 * 1000;
 const FULL_ID = /^[0-9a-f]{64}$/;
-const SHORT_ID = /^[0-9a-f]{12}$/;
 const STOPPED_STATES = ["exited", "created"];
 const LOCAL_ENDPOINT = /^(?:(?:unix|npipe):\/\/|tcp:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::[0-9]+)?\/?$)/;
 const VOLUME_LABELS_FORMAT = '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}';
@@ -59,6 +57,15 @@ const VOLUME_OWNER_FORMAT = '{{index .Labels "agro.hand.owner"}}';
 const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
+const HAND_NAME_RULE = `--name must make ${HAND_PREFIX}<name> 1-63 lowercase letters, digits and dashes, and the name must start and end with a letter or digit`;
+const NODE_LABEL = "agro.node=1";
+const NODE_ID_LABEL = "agro.node.id";
+const NAME_LABEL = "agro.name";
+const ROLE_LABEL = "agro.role";
+const PROVIDER_LABEL = "agro.provider=docker";
+const RECREATE_BRAIN =
+  "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
+const BRAIN_FORMAT = `{{.ID}}\t{{.Networks}}\t{{.Label "${NODE_ID_LABEL}"}}`;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 
 export interface DockerDeps {
@@ -95,6 +102,11 @@ interface Plan {
   memTotal: number;
   owner: string;
   mode: HandMode;
+}
+
+interface Brain {
+  id: string;
+  networks: string[];
 }
 
 type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled"; error: string };
@@ -153,6 +165,10 @@ function containerName(name: string): string {
   return `${HAND_PREFIX}${name}`;
 }
 
+function validHandName(name: string): boolean {
+  return SERVICE_NAME.test(name) && SERVICE_NAME.test(containerName(name));
+}
+
 function modeOf(value: string): HandMode | null {
   return value === "host" || value === "container" ? value : null;
 }
@@ -165,7 +181,7 @@ function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
   if (fields.length !== 6) return undefined;
   const [id, name, state, handName, spec, mode] = fields.map((field) => field.trim());
-  if (!CONTAINER_ID.test(id) || !HAND_NAME.test(handName) || name !== containerName(handName) || state === "") {
+  if (!CONTAINER_ID.test(id) || !validHandName(handName) || name !== containerName(handName) || state === "") {
     return undefined;
   }
   return { id, name, state, image: null, handName, spec: specOf(spec), mode: modeOf(mode) };
@@ -186,6 +202,17 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
     mode: modeOf(mode),
     labeled: label === "1",
   };
+}
+
+function brainPsArgs(filter: string): string[] {
+  return ["ps", "--no-trunc", "--filter", filter, "--filter", `label=${ROLE_LABEL}=brain`, "--format", BRAIN_FORMAT];
+}
+
+export function dockerBrainNamed(run: LifecycleRunner, host: string): HandOutcome<boolean> {
+  if (!SERVICE_NAME.test(host)) return { ok: true, value: false };
+  const result = docker(run, brainPsArgs(`name=^/${host}$`));
+  if (!succeeded(result)) return fail(failure("ps", result));
+  return { ok: true, value: (result.stdout ?? "").split("\n").some((row) => row.trim() !== "") };
 }
 
 export function dockerPreflight(run: LifecycleRunner): HandOutcome<void> {
@@ -209,48 +236,72 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return fail(failure(step, result));
   }
 
-  function brainHost(): string {
-    return deps.hostname().trim();
-  }
-
   function isBrainName(name: string): boolean {
-    const host = brainHost();
+    const host = deps.hostname().trim();
     return deps.inContainer() && host !== "" && name === host;
   }
 
   function isBrain(container: { id: string; name: string }): boolean {
-    const host = brainHost();
-    return isBrainName(container.name) || (deps.inContainer() && CONTAINER_ID.test(host) && container.id.startsWith(host));
+    if (isBrainName(container.name)) return true;
+    const found = brain();
+    return found.ok && found.value !== null && container.id === found.value.id;
   }
 
   function brainRefusal(verb: string, ref: string): Failure {
     return fail(`refusing to ${verb} ${ref}: it is this brain`);
   }
 
-  let brainNetworksMemo: HandOutcome<string[] | null> | undefined;
+  let brainMemo: HandOutcome<Brain | null> | undefined;
 
-  function brainNetworks(): HandOutcome<string[] | null> {
-    brainNetworksMemo ??= readBrainNetworks();
-    return brainNetworksMemo;
+  function brain(): HandOutcome<Brain | null> {
+    brainMemo ??= readBrain();
+    return brainMemo;
   }
 
-  function readBrainNetworks(): HandOutcome<string[] | null> {
+  function readBrain(): HandOutcome<Brain | null> {
     if (!deps.inContainer()) return { ok: true, value: null };
-    const host = brainHost();
-    const unknownBrain = fail(
-      `this brain runs in a container that Docker does not know by its host name ${host}; run the brain container with its default host name on a user-defined network, not the host network`,
-    );
-    if (!SHORT_ID.test(host)) return unknownBrain;
-    const result = docker(run, ["container", "inspect", "--format", NETWORKS_FORMAT, host]);
-    if (!succeeded(result)) return notFound(result) ? unknownBrain : fail(failure("container inspect", result));
-    const [id = "", ...networks] = (result.stdout ?? "").split(/\s+/).filter((field) => field !== "");
-    if (!id.startsWith(host)) return unknownBrain;
-    return { ok: true, value: networks };
+    const nodeId = (deps.env.AGRO_NODE_ID ?? "").trim();
+    return NODE_ID.test(nodeId) ? brainByNodeId(nodeId) : brainByHostname();
+  }
+
+  function listBrains(filter: string): HandOutcome<string[][]> {
+    const listed = call(brainPsArgs(filter));
+    if (!listed.ok) return listed;
+    const rows = listed.value.split("\n").filter((row) => row.trim() !== "");
+    return { ok: true, value: rows.map((row) => row.trim().split("\t")) };
+  }
+
+  function toBrain([id = "", networks = ""]: string[]): HandOutcome<Brain> {
+    return { ok: true, value: { id, networks: networks.split(",").filter((network) => network !== "") } };
+  }
+
+  function brainByNodeId(nodeId: string): HandOutcome<Brain> {
+    const listed = listBrains(`label=${NODE_ID_LABEL}=${nodeId}`);
+    if (!listed.ok) return listed;
+    const rows = listed.value;
+    if (rows.length === 0) return fail(`no running container carries the label ${NODE_ID_LABEL}=${nodeId}; ${RECREATE_BRAIN}`);
+    if (rows.length > 1) {
+      return fail(`${rows.length} running containers carry the label ${NODE_ID_LABEL}=${nodeId}; remove every copy but this brain`);
+    }
+    return toBrain(rows[0]);
+  }
+
+  function brainByHostname(): HandOutcome<Brain> {
+    const host = deps.hostname().trim();
+    const missing = "this brain runs in a container without AGRO_NODE_ID";
+    if (!SERVICE_NAME.test(host)) return fail(`${missing} and its hostname is not a valid name; ${RECREATE_BRAIN}`);
+    const listed = listBrains(`name=^/${host}$`);
+    if (!listed.ok) return listed;
+    const rows = listed.value;
+    if (rows.length !== 1) return fail(`${missing} and no single running brain container is named ${host}; ${RECREATE_BRAIN}`);
+    const label = (rows[0][2] ?? "").trim();
+    if (!NODE_ID.test(label)) return fail(`the brain container ${host} carries no valid ${NODE_ID_LABEL} label; ${RECREATE_BRAIN}`);
+    return toBrain(rows[0]);
   }
 
   function containerMode(): boolean {
-    const networks = brainNetworks();
-    return networks.ok && networks.value !== null;
+    const found = brain();
+    return found.ok && found.value !== null;
   }
 
   let endpointMemo: HandOutcome<string> | undefined;
@@ -306,14 +357,14 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   let handsNetworkJoined = false;
 
-  function joinHandsNetwork(networks: string[]): HandOutcome<void> {
+  function joinHandsNetwork({ id, networks }: Brain): HandOutcome<void> {
     if (handsNetworkJoined) return OK;
     const usable = requireUsableBrainNetwork(networks);
     if (!usable.ok) return usable;
     const ensured = ensureHandsNetwork();
     if (!ensured.ok) return ensured;
     if (!networks.includes(HANDS_NETWORK)) {
-      const connected = docker(run, ["network", "connect", HANDS_NETWORK, brainHost()]);
+      const connected = docker(run, ["network", "connect", HANDS_NETWORK, id]);
       if (!succeeded(connected) && !alreadyExists(connected)) return fail(failure("network connect", connected));
     }
     handsNetworkJoined = true;
@@ -321,13 +372,13 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function ready(join: boolean): HandOutcome<HandMode> {
-    const networks = brainNetworks();
-    if (!networks.ok) return networks;
-    if (networks.value === null) {
+    const found = brain();
+    if (!found.ok) return found;
+    if (found.value === null) {
       const local = requireLocalEndpoint();
       return local.ok ? { ok: true, value: "host" } : local;
     }
-    const joined = join ? joinHandsNetwork(networks.value) : OK;
+    const joined = join ? joinHandsNetwork(found.value) : OK;
     return joined.ok ? { ok: true, value: "container" } : joined;
   }
 
@@ -378,7 +429,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function findContainer(verb: string, ref: string): HandOutcome<Found> {
-    if (isBrainName(ref)) return brainRefusal(verb, ref);
+    if (isBrainName(containerName(ref))) return brainRefusal(verb, ref);
     const byName = containerName(ref);
     for (const target of FULL_ID.test(ref) ? [byName, ref] : [byName]) {
       const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
@@ -395,7 +446,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
         const error = `refusing to ${verb} ${container.name}: it is not labeled ${HAND_LABEL}`;
         return target === byName ? fail(error) : { ok: true, value: { kind: "unlabeled", error } };
       }
-      if (!HAND_NAME.test(hand.handName) || hand.name !== containerName(hand.handName)) {
+      if (!validHandName(hand.handName) || hand.name !== containerName(hand.handName)) {
         return fail(`refusing to ${verb} ${hand.name}: its agro.hand.name label does not match the container name`);
       }
       return { ok: true, value: { kind: "hand", container: hand } };
@@ -453,8 +504,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
 
   function plan(verb: string, request: HandRequest, fallbackSpec: string): HandOutcome<Plan> {
     const name = request.name ?? deps.randomHex();
-    if (!HAND_NAME.test(name)) return fail(`--name must match ${HAND_NAME.source}`);
-    if (isBrainName(name) || isBrainName(containerName(name))) return brainRefusal(verb, name);
+    if (!validHandName(name)) return fail(HAND_NAME_RULE);
+    if (isBrainName(containerName(name))) return brainRefusal(verb, name);
     const owner = deps.randomHex();
     const spec = request.spec ?? fallbackSpec;
     const parsed = SPEC.exec(spec);
@@ -587,16 +638,20 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       "-d",
       "--name",
       container,
-      "--label",
-      HAND_LABEL,
-      "--label",
-      `agro.hand.name=${name}`,
-      "--label",
-      `agro.hand.spec=${spec}`,
-      "--label",
-      `agro.hand.owner=${owner}`,
-      "--label",
-      `agro.hand.mode=${mode}`,
+      "--hostname",
+      container,
+      ...[
+        HAND_LABEL,
+        `agro.hand.name=${name}`,
+        `agro.hand.spec=${spec}`,
+        `agro.hand.owner=${owner}`,
+        `agro.hand.mode=${mode}`,
+        NODE_LABEL,
+        `${NODE_ID_LABEL}=${owner}`,
+        `${NAME_LABEL}=${container}`,
+        `${ROLE_LABEL}=hand`,
+        PROVIDER_LABEL,
+      ].flatMap((label) => ["--label", label]),
       "--restart",
       "unless-stopped",
       "--init",
@@ -743,7 +798,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
       const missing = absent(found.value, ref);
-      if (!HAND_NAME.test(ref)) return missing;
+      if (!validHandName(ref)) return missing;
       const leftover = handVolume(ref);
       if (!leftover.ok) return leftover;
       if (leftover.value) return removeLeftover(ref);

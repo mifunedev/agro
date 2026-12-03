@@ -16,10 +16,18 @@ import {
   type RunResult,
 } from "../lib/execution/runner.js";
 import { renderComposeEnv } from "../lib/config-render.js";
-import { getAgroConfigValue, agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
+import { getAgroConfigValue, agroConfigPath, readAgroConfig, VOLUME_NAME, type AgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
-import { materialize, registryRoot, resolveSandboxEntry, type SandboxEntry } from "../lib/registry.js";
+import {
+  ensureNodeIdentity,
+  legacyHomeVolume,
+  materialize,
+  materializeOptions,
+  registryRoot,
+  resolveSandboxEntry,
+  type SandboxEntry,
+} from "../lib/registry.js";
 import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
@@ -95,11 +103,10 @@ export interface SandboxOptions extends LifecycleOptions {
 
 function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
-  if (existsSync(agroConfigPath(entry.root))) {
-    const repo = entry.config.repo;
-    materialize(entry.root, repo === undefined || repo === "" ? {} : { repo }, entry.config);
-  }
-  return entry;
+  if (!existsSync(agroConfigPath(entry.root))) return entry;
+  const config = ensureNodeIdentity(entry.root, entry.config, composeProjectName(entry.config));
+  materialize(entry.root, materializeOptions(config), config);
+  return { root: entry.root, config };
 }
 
 function sandboxRoot(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): string {
@@ -235,6 +242,10 @@ export function configuredContainerName(root: string): string | undefined {
   return fromProcessEnv("SANDBOX_NAME") ?? configuredString(root, "name");
 }
 
+export function composeProjectName(config: AgroConfig | undefined): string {
+  return fromProcessEnv("SANDBOX_NAME") ?? (config?.name || DEFAULT_CONTAINER_NAME);
+}
+
 function sandboxName(root: string): string {
   return configuredContainerName(root) ?? DEFAULT_CONTAINER_NAME;
 }
@@ -323,6 +334,8 @@ export function runComposeConfig(opts: SandboxTargetOptions, extra: string[] = [
   });
 }
 
+const VOLUME_KEY_LINE = new RegExp(`^ {2}(${VOLUME_NAME.source.slice(1, -1)}):\\s*$`);
+
 export function namedVolumes(root: string): string[] {
   let text: string;
   try {
@@ -336,10 +349,18 @@ export function namedVolumes(root: string): string[] {
   const names: string[] = [];
   for (const line of lines.slice(start + 1)) {
     if (/^\S/.test(line)) break;
-    const match = /^ {2}([A-Za-z0-9][A-Za-z0-9_.-]*):\s*$/.exec(line);
+    const match = VOLUME_KEY_LINE.exec(line);
     if (match) names.push(match[1]);
   }
   return names;
+}
+
+export function namedVolumeNames(root: string, config: AgroConfig | undefined): string[] {
+  const project = composeProjectName(config);
+  const homeVolume = fromProcessEnv("AGRO_HOME_VOLUME") ?? config?.storage?.homeVolume;
+  return namedVolumes(root).map((volume) =>
+    volume === "workspace" ? (homeVolume ?? legacyHomeVolume(project)) : `${project}_${volume}`,
+  );
 }
 
 export interface DestroyOptions extends SandboxTargetOptions {
@@ -379,7 +400,7 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
           "stay there. Delete that directory yourself if you also want them gone.\n\n",
       );
     } else {
-      const volumes = namedVolumes(root).map((volume) => `${name}_${volume}`);
+      const volumes = namedVolumeNames(root, config);
       io.stdout("`docker compose down -v` removes the containers and deletes\n");
       io.stdout(
         volumes.length > 0

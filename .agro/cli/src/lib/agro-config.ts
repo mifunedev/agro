@@ -62,6 +62,7 @@ export interface ImageSettings {
 
 export interface StorageSettings {
   homePath?: string;
+  homeVolume?: string;
 }
 
 export interface LangfuseSettings {
@@ -87,13 +88,18 @@ export interface RunSettings {
   microvm?: RunMicrovmSettings;
 }
 
-const SERVICE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+export const SERVICE_NAME = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
+
+export const NODE_ID = /^[0-9a-f]{12}$/;
+
+export const VOLUME_NAME = /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/;
 
 export const SANDBOX_RUNTIME = "docker" as const;
 
 export interface AgroConfig {
   version: 1;
   name?: string;
+  nodeId?: string;
   runtime?: typeof SANDBOX_RUNTIME;
   repo?: string;
   checkout?: string;
@@ -195,6 +201,9 @@ export function validateAgroConfig(value: unknown): AgroConfig {
   }
 
   expectString(record, "name");
+  if (record.nodeId !== undefined && (typeof record.nodeId !== "string" || !NODE_ID.test(record.nodeId))) {
+    throw fieldError("nodeId", "must be 12 lowercase hex characters");
+  }
   expectEnum(record, "runtime", "", [SANDBOX_RUNTIME]);
   expectString(record, "repo");
   expectString(record, "checkout");
@@ -203,6 +212,10 @@ export function validateAgroConfig(value: unknown): AgroConfig {
   const storage = expectSection(record, "storage");
   if (storage) {
     expectString(storage, "homePath", "storage.");
+    const homeVolume = storage.homeVolume;
+    if (homeVolume !== undefined && (typeof homeVolume !== "string" || !VOLUME_NAME.test(homeVolume))) {
+      throw fieldError("storage.homeVolume", "must be a Docker volume name: a letter or digit, then letters, digits, _, . or -");
+    }
     const homePath = storage.homePath;
     if (typeof homePath === "string" && homePath !== "") {
       if (!homePath.startsWith("/")) {
@@ -377,6 +390,8 @@ export interface AgroConfigField {
   type: AgroConfigFieldType;
   values?: readonly string[];
 }
+
+export const RECORDED_FIELDS = ["nodeId", "storage.homeVolume"] as const;
 
 export const AGRO_CONFIG_FIELDS: readonly AgroConfigField[] = [
   { path: "name", type: "string" },

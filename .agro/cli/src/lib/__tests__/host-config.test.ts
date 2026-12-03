@@ -13,7 +13,7 @@ import {
   workspacesRoot,
   writeHostConfig,
 } from "../host-config.js";
-import { SANDBOX_NAME_PATTERN } from "../registry.js";
+import { ENTRY_NAME } from "../registry.js";
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -96,7 +96,7 @@ describe("workspace roots", () => {
       expect(() => assertWorkspaceName(bad), bad).toThrow(
         /use lowercase letters, digits and dashes, starting with a letter or digit/,
       );
-      expect(SANDBOX_NAME_PATTERN.test(bad), bad).toBe(false);
+      expect(ENTRY_NAME.test(bad), bad).toBe(false);
     }
     for (const good of ["default", "acme", "a1-b2"]) {
       expect(() => assertWorkspaceName(good), good).not.toThrow();

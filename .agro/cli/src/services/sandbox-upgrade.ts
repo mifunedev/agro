@@ -3,9 +3,15 @@ import { join } from "node:path";
 import { agroConfigPath, readAgroConfig, writeAgroConfig } from "../lib/agro-config.js";
 import { runningInsideSandbox } from "../lib/execution/index.js";
 import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
-import { entryRoot, readSandboxEntry } from "../lib/registry.js";
+import { assertHostnameFits, ensureNodeIdentity, entryRoot, materialize, materializeOptions, readSandboxEntry } from "../lib/registry.js";
 import { officialImageRef, parseReleaseVersion } from "../lib/version.js";
-import { configuredContainerName, DEFAULT_CONTAINER_NAME, runSandbox, type LifecycleIO } from "../commands/lifecycle.js";
+import {
+  composeProjectName,
+  configuredContainerName,
+  DEFAULT_CONTAINER_NAME,
+  runSandbox,
+  type LifecycleIO,
+} from "../commands/lifecycle.js";
 
 export interface SandboxUpgradeOptions {
   bin: string;
@@ -66,7 +72,9 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
   }
   try {
     writeSync(fd, `${process.pid}\n`);
-    const config = readAgroConfig(configFile);
+    const entry = readAgroConfig(configFile);
+    const config = ensureNodeIdentity(root, entry, composeProjectName(entry));
+    assertHostnameFits(composeProjectName(config));
     if (config.image?.mode !== "image") {
       io.stderr(`${prefix} ${opts.name} requires image.mode "image"\n`);
       return 1;
@@ -92,6 +100,7 @@ export async function runSandboxUpgrade(opts: SandboxUpgradeOptions, io: Lifecyc
         return 1;
       }
     }
+    materialize(root, materializeOptions(config), config);
     const apply = (ref: string): Promise<number> => runSandbox({ bin: opts.bin, cwd: root, imageRef: ref, run }, io);
     let failure: string | undefined;
     try {

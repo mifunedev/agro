@@ -5,7 +5,9 @@ import {
   agroConfigFieldPaths,
   agroConfigPath,
   readAgroConfig,
+  RECORDED_FIELDS,
 } from "../lib/agro-config.js";
+import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { brainHarnessRoot, resolveHandProviderId, retiredHandsNotice } from "../lib/hands/provider.js";
 import {
@@ -18,9 +20,9 @@ import {
 } from "../lib/host-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import * as prompt from "../lib/prompt.js";
-import { resolveSandboxRoot } from "../lib/registry.js";
+import { ensureNodeIdentity, resolveSandboxRoot } from "../lib/registry.js";
 import { isSecretKey, type SecretKey } from "../lib/secrets.js";
-import { destroyConfirmationPhrase, namedVolumes } from "./lifecycle.js";
+import { composeProjectName, namedVolumeNames } from "./lifecycle.js";
 
 export interface ConfigIO {
   stdout: (s: string) => void;
@@ -38,6 +40,7 @@ export interface ConfigOptions {
 }
 
 const HOME_PATH_FIELD = "storage.homePath";
+const NAME_FIELD = "name";
 
 const SECRET_KEY_BY_CONFIG_PATH: Record<string, SecretKey> = {
   "langfuse.publickey": "LANGFUSE_PUBLIC_KEY",
@@ -56,8 +59,9 @@ function currentHomePath(root: string): string | undefined {
 }
 
 function existingNamedVolume(root: string, run: LifecycleRunner): string | undefined {
-  const project = destroyConfirmationPhrase(root);
-  for (const volume of namedVolumes(root).map((name) => `${project}_${name}`)) {
+  const file = agroConfigPath(root);
+  const config = existsSync(file) ? readAgroConfig(file) : undefined;
+  for (const volume of namedVolumeNames(root, config)) {
     const result = run("docker", ["volume", "inspect", volume], { stdio: "capture" });
     if (result.error === undefined && result.status === 0) return volume;
   }
@@ -141,6 +145,11 @@ export async function runConfigSet(
 
   if (key === HANDS_PROVIDER_FIELD) return setHandProvider(value, opts, io);
 
+  if (RECORDED_FIELDS.some((field) => field === key)) {
+    io.stderr(`${opts.bin} config set: ${key} is recorded by agro and cannot be set\n`);
+    return 1;
+  }
+
   if (!findAgroConfigField(key)) {
     io.stderr(`${opts.bin} config set: unknown field "${key}"\n\nFields:\n${configFieldList()}\n`);
     return 1;
@@ -164,6 +173,10 @@ export async function runConfigSet(
 
   let outcome: string;
   try {
+    if (key === NAME_FIELD && opts.sandbox !== undefined) {
+      const current = readAgroConfig(agroConfigPath(root));
+      ensureNodeIdentity(root, current, composeProjectName(current));
+    }
     outcome = setConfigField(root, key, value);
   } catch (error) {
     io.stderr(`${opts.bin} config set: ${messageOf(error)}\n`);

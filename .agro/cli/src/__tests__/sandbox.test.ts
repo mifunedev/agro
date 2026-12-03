@@ -11,6 +11,7 @@ import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { runSandboxUpgrade } from "../services/sandbox-upgrade.js";
 import { parse } from "yaml";
 import egressPolicy from "agro-asset:.devcontainer/egress-policy.yaml";
+import composeRepo from "agro-asset:.devcontainer/docker-compose.yml";
 
 const cleanups: string[] = [];
 
@@ -24,6 +25,7 @@ function registry(): string {
   cleanups.push(home);
   vi.stubEnv("AGRO_HOME", home);
   vi.stubEnv("TZ", "UTC");
+  vi.stubEnv("SANDBOX_NAME", "");
   return join(home, "sandboxes");
 }
 
@@ -69,6 +71,11 @@ function makeIo(answers?: string[]): {
 const readJson = (path: string): Record<string, unknown> =>
   JSON.parse(readFileSync(path, "utf8"));
 
+const renderedIdentity = (args: string[]) => {
+  const env = readFileSync(args[args.indexOf("--extra-env-file") + 1], "utf8");
+  return { nodeId: env.match(/^AGRO_NODE_ID=(.*)$/m)?.[1], homeVolume: env.match(/^AGRO_HOME_VOLUME=(.*)$/m)?.[1] };
+};
+
 function tempDir(prefix = "oh-sandbox-repo-"): string {
   const dir = mkdtempSync(join(tmpdir(), prefix));
   cleanups.push(dir);
@@ -86,12 +93,16 @@ describe("agro sandbox upgrade", () => {
   const target = officialImageRef("0.13.0");
   const previous = officialImageRef("0.12.0");
 
-  function seed(name = "box", image: Record<string, unknown> = { mode: "image", ref: previous }): string {
+  function seed(
+    name = "box",
+    image: Record<string, unknown> = { mode: "image", ref: previous },
+    identity: Record<string, unknown> = { nodeId: "0a1b2c3d4e5f", storage: { homePath: "/srv/persistent-home", homeVolume: "box_workspace" } },
+  ): string {
     const root = entryRoot(name);
     mkdirSync(root, { recursive: true });
     writeFileSync(join(root, "agro.json"), `${JSON.stringify({
       version: 1, name, runtime: "docker", image,
-      storage: { homePath: "/srv/persistent-home" }, checkout: "/srv/checkout",
+      storage: { homePath: "/srv/persistent-home" }, ...identity, checkout: "/srv/checkout",
       access: { dockerSocket: true }, composeOverrides: ["other.yml"],
     })}\n`);
     materialize(root, { checkout: "/srv/checkout" });
@@ -108,6 +119,62 @@ describe("agro sandbox upgrade", () => {
     expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
     expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
     expect(calls).toEqual([]);
+  });
+
+  it("records identity only under the lock and refuses an existing 64-character entry before a compose call", async () => {
+    registry();
+    const name = "a".repeat(64);
+    const root = seed(name, undefined, {});
+    const lock = join(root, ".sandbox-upgrade.lock");
+    writeFileSync(lock, "1\n");
+    const before = readFileSync(join(root, "agro.json"), "utf8");
+    expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run: makeRunner().run }, makeIo().io)).toBe(1);
+    expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
+    rmSync(lock);
+    const { run, calls } = makeRunner();
+    const { err, io } = makeIo();
+    expect(await runSandboxUpgrade({ bin: "agro", name, version: "0.13.0", run }, io)).toBe(1);
+    expect(err.join("")).toBe(
+      `agro sandbox upgrade: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
+        "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
+    );
+    const stored = readAgroConfig(join(root, "agro.json"));
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
+    expect(existsSync(join(root, ".sandbox-upgrade.lock"))).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it("rewrites a stale compose file to the current checkout asset before the compose call", async () => {
+    registry();
+    const root = seed("box");
+    const compose = join(root, ".devcontainer", "docker-compose.yml");
+    writeFileSync(compose, "services: {}\n");
+    const seen: string[] = [];
+    const run: LifecycleRunner = () => {
+      seen.push(readFileSync(compose, "utf8"));
+      return { status: 0 };
+    };
+    expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.13.0", run }, makeIo().io)).toBe(0);
+    expect(seen).toEqual([composeRepo]);
+  });
+
+  it("records a missing nodeId and the legacy home volume before the compose call and renders the stored values", async () => {
+    registry();
+    const root = seed("box", { mode: "image", ref: previous }, {});
+    const seen: Record<string, unknown>[] = [];
+    const run: LifecycleRunner = (_cmd, args) => {
+      const stored = readAgroConfig(join(root, "agro.json"));
+      seen.push({ stored: { nodeId: stored.nodeId, homeVolume: stored.storage?.homeVolume }, rendered: renderedIdentity(args) });
+      return { status: 0 };
+    };
+    expect(await runSandboxUpgrade({ bin: "agro", name: "box", version: "0.13.0", run }, makeIo().io)).toBe(0);
+    const after = readJson(join(root, "agro.json"));
+    expect(after.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    const identity = { nodeId: after.nodeId, homeVolume: "box_workspace" };
+    expect(seen).toEqual([{ stored: identity, rendered: identity }]);
+    expect(after.storage).toEqual({ homePath: "/srv/persistent-home", homeVolume: "box_workspace" });
+    expect(after.image).toEqual({ mode: "image", ref: target });
   });
 
   it("stages the selected image before config write and preserves home, checkout, dotenv and other fields", async () => {
@@ -292,6 +359,89 @@ describe("agro sandbox upgrade", () => {
   });
 });
 
+describe("agro sandbox install — name rule", () => {
+  it.each(["Bad_Name", "-box", "box-", "my-box-", "a".repeat(64)])("refuses %s for a new entry and writes no entry", async (name) => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { err, io } = makeIo();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
+    expect(err.join("")).toBe(
+      `agro sandbox install: invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit\n`,
+    );
+    expect(existsSync(registryPath)).toBe(false);
+    expect(calls).toEqual([]);
+  });
+
+  it.each(["myhost", "MyHost", "myhost.example.com", "MYHOST.lan"])(
+    "refuses a new entry named like the host hostname %s and writes no entry",
+    async (host) => {
+      const registryPath = registry();
+      const { calls, run } = makeRunner();
+      const { err, io } = makeIo();
+      expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "myhost", yes: true, run, hostname: host }, io)).toBe(1);
+      expect(err.join("")).toBe(
+        'agro sandbox install: invalid sandbox name "myhost" — it equals the host hostname, and `agro run` keys its sweeps on the hostname; choose another name\n',
+      );
+      expect(existsSync(registryPath)).toBe(false);
+      expect(calls).toEqual([]);
+    },
+  );
+
+  it("refuses the host hostname as the wizard name", async () => {
+    const registryPath = registry();
+    const { calls, run } = makeRunner();
+    const { io } = makeIo(["myhost"]);
+    await expect(runSandboxInstall({ bin: "agro", runtime: "docker", name: "box", run, hostname: "myhost" }, io)).rejects.toThrow(
+      'invalid sandbox name "myhost" — it equals the host hostname',
+    );
+    expect(existsSync(registryPath)).toBe(false);
+    expect(calls.filter((call) => call.cmd !== "git")).toEqual([]);
+  });
+
+  it("accepts a new entry whose name only shares a prefix with the host hostname", async () => {
+    registry();
+    const { run } = makeRunner();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "myhost-2", yes: true, run, hostname: "myhost" }, makeIo().io)).toBe(0);
+  });
+
+  it.each([["64-character", "a".repeat(64)], ["trailing-dash", "foo-"]])(
+    "refuses to reinstall an existing %s entry before compose runs, after recording its identity",
+    async (_label, name) => {
+      const registryPath = registry();
+      const root = join(registryPath, name);
+      mkdirSync(root, { recursive: true });
+      writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name, image: { mode: "image" } })}\n`);
+      const { calls, run } = makeRunner();
+      const { err, io } = makeIo();
+      expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run }, io)).toBe(1);
+      expect(err.join("")).toBe(
+        `agro sandbox install: sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
+          "starting and ending with a letter or digit; rename it with `agro sandbox rename` (coming in the next release)\n",
+      );
+      const stored = readAgroConfig(agroConfigPath(root));
+      expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+      expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
+      expect(calls.filter((call) => call.cmd !== "git")).toEqual([]);
+    },
+  );
+
+  it("reinstalls a legacy entry named my_box under the entry key and keeps its legacy home volume", async () => {
+    const registryPath = registry();
+    const root = join(registryPath, "ok-box");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "my_box", image: { mode: "image" } })}\n`);
+    const { calls, run } = makeRunner();
+    const { err, out, io } = makeIo();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "ok-box", yes: true, run }, io)).toBe(0);
+    expect(err.join("")).toBe("");
+    const stored = readAgroConfig(agroConfigPath(root));
+    expect(stored.name).toBe("ok-box");
+    expect(stored.storage?.homeVolume).toBe("my_box_workspace");
+    expect(calls.some((call) => call.cmd !== "git")).toBe(true);
+    expect(out.join("")).toContain("next: agro shell ok-box\n");
+  });
+});
+
 describe("agro sandbox install — runtime selection", () => {
   it.each(["microsandbox", "openshell", "podman"])(
     "refuses the %s runtime and writes no entry",
@@ -317,6 +467,111 @@ describe("agro sandbox install — runtime selection", () => {
     const raw = readJson(agroConfigPath(join(registryPath, "plain")));
     expect(raw).not.toHaveProperty("runtime");
     expect(raw.name).toBe("plain");
+  });
+});
+
+describe("agro sandbox install — node identity", () => {
+  const install = (name: string, run: LifecycleRunner, checkout?: string) =>
+    runSandboxInstall({ bin: "agro", runtime: "docker", name, yes: true, run, ...(checkout ? { checkout } : {}) }, makeIo().io);
+
+  it("writes a 12-hex nodeId for a new entry before compose renders it, and keeps it on reinstall", async () => {
+    const registryPath = registry();
+    const rendered: ReturnType<typeof renderedIdentity>[] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      if (cmd === "git") return { status: 0, stdout: "" };
+      if (args.includes("--extra-env-file")) rendered.push(renderedIdentity(args));
+      return { status: 0 };
+    };
+    expect(await install("ident", run)).toBe(0);
+    const stored = readJson(agroConfigPath(join(registryPath, "ident")));
+    const nodeId = stored.nodeId as string;
+    expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage).toEqual({ homeVolume: `agro-home-${nodeId}` });
+    expect(rendered.at(-1)).toEqual({ nodeId, homeVolume: `agro-home-${nodeId}` });
+    expect(await install("ident", run)).toBe(0);
+    const again = readJson(agroConfigPath(join(registryPath, "ident")));
+    expect(again.nodeId).toBe(nodeId);
+    expect(again.storage).toEqual({ homeVolume: `agro-home-${nodeId}` });
+  });
+
+  it("records the legacy <name>_workspace volume when it reinstalls an entry created before node identity", async () => {
+    const registryPath = registry();
+    const root = join(registryPath, "legacy");
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: "legacy", image: { mode: "image" } })}\n`);
+    expect(await install("legacy", makeRunner().run)).toBe(0);
+    const stored = readJson(agroConfigPath(root));
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage).toEqual({ homeVolume: "legacy_workspace" });
+  });
+
+  it.each([
+    ["a nodeId", { nodeId: "0a1b2c3d4e5f" }],
+    ["a home volume", { storage: { homeVolume: "shared-home" } }],
+  ])("never copies %s from a checkout seed", async (_field, seeded) => {
+    const registryPath = registry();
+    const checkout = tempDir("oh-sandbox-seed-");
+    writeFileSync(join(checkout, "agro.json"), `${JSON.stringify({ version: 1, ...seeded })}\n`);
+    expect(await install("seeded", makeRunner().run, checkout)).toBe(0);
+    const stored = readJson(agroConfigPath(join(registryPath, "seeded")));
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.nodeId).not.toBe("0a1b2c3d4e5f");
+    expect(stored.storage).toEqual({ homeVolume: `agro-home-${stored.nodeId}` });
+  });
+
+  it("gives two new entries two different nodeIds", async () => {
+    const registryPath = registry();
+    expect(await install("one", makeRunner().run)).toBe(0);
+    expect(await install("two", makeRunner().run)).toBe(0);
+    const one = readJson(agroConfigPath(join(registryPath, "one"))).nodeId;
+    const two = readJson(agroConfigPath(join(registryPath, "two"))).nodeId;
+    expect(one).not.toBe(two);
+  });
+
+  const writeEntry = (registryPath: string, name: string, body: Record<string, unknown>) => {
+    mkdirSync(join(registryPath, name), { recursive: true });
+    writeFileSync(agroConfigPath(join(registryPath, name)), `${JSON.stringify({ version: 1, name, image: { mode: "image" }, ...body })}\n`);
+  };
+  const renameInWizard = (from: string, to: string) =>
+    runSandboxInstall({ bin: "agro", runtime: "docker", name: from, run: makeRunner().run }, makeIo([to]).io);
+
+  it("gives a new nodeId to a new entry the wizard renames from an entry with identity", async () => {
+    const registryPath = registry();
+    const foo = { nodeId: "0a1b2c3d4e5f", storage: { homeVolume: "agro-home-0a1b2c3d4e5f" } };
+    writeEntry(registryPath, "foo", foo);
+    expect(await renameInWizard("foo", "bar")).toBe(0);
+    const bar = readJson(agroConfigPath(join(registryPath, "bar")));
+    expect(bar.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(bar.nodeId).not.toBe("0a1b2c3d4e5f");
+    expect(bar.storage).toEqual({ homeVolume: `agro-home-${bar.nodeId}` });
+    expect(readJson(agroConfigPath(join(registryPath, "foo")))).toMatchObject(foo);
+  });
+
+  it("keeps the identity and legacy volume of an existing entry the wizard renames a new name to", async () => {
+    const registryPath = registry();
+    writeEntry(registryPath, "mybox", { nodeId: "0a1b2c3d4e5f" });
+    expect(await renameInWizard("agro-sbx-1", "mybox")).toBe(0);
+    const mybox = readJson(agroConfigPath(join(registryPath, "mybox")));
+    expect(mybox.nodeId).toBe("0a1b2c3d4e5f");
+    expect(mybox.storage).toEqual({ homeVolume: "mybox_workspace" });
+  });
+
+  it("leaves an existing entry without a nodeId byte-identical under --print-argv", async () => {
+    const registryPath = registry();
+    writeEntry(registryPath, "preview", {});
+    const before = readFileSync(agroConfigPath(join(registryPath, "preview")), "utf8");
+    const { run } = makeRunner();
+    expect(await runSandboxInstall({ bin: "agro", runtime: "docker", name: "preview", yes: true, printArgv: true, run }, makeIo().io)).toBe(0);
+    expect(readFileSync(agroConfigPath(join(registryPath, "preview")), "utf8")).toBe(before);
+  });
+
+  it("refuses a wizard answer naming an existing entry with an invalid key without changing that entry", async () => {
+    const registryPath = registry();
+    const invalid = "a".repeat(64);
+    writeEntry(registryPath, invalid, {});
+    const before = readFileSync(agroConfigPath(join(registryPath, invalid)), "utf8");
+    await expect(renameInWizard("agro-sbx-1", invalid)).rejects.toThrow(`sandbox name "${invalid}" is not a valid hostname`);
+    expect(readFileSync(agroConfigPath(join(registryPath, invalid)), "utf8")).toBe(before);
   });
 });
 

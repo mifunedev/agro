@@ -34,8 +34,10 @@ const RETIRED = [
 
 const HOST_SIDE_KEYS = [
   "SANDBOX_NAME",
+  "AGRO_NODE_ID",
   "TZ",
   "AGRO_HOME_MOUNT",
+  "AGRO_HOME_VOLUME",
   "AGRO_REPO_DIR",
   "GIT_USER_NAME",
   "GIT_USER_EMAIL",
@@ -59,9 +61,10 @@ function composeInterpolatedVars(): string[] {
 function fullConfig(): AgroConfig {
   const config = defaultAgroConfig("demo");
   config.runtime = "docker";
+  config.nodeId = "0a1b2c3d4e5f";
   config.repo = "/srv/checkout";
   config.git = { userName: "Ada", userEmail: "ada@example.com" };
-  config.storage = { homePath: "/srv/oh-home" };
+  config.storage = { homePath: "/srv/oh-home", homeVolume: "agro-home-0a1b2c3d4e5f" };
   config.access = {
     ssh: true,
     sshPort: 2022,
@@ -98,8 +101,10 @@ describe("renderComposeEnv", () => {
   it("carries every host-side setting through from agro.json", () => {
     const text = renderComposeEnv(fullConfig());
     expect(text).toContain("SANDBOX_NAME=demo");
+    expect(text).toContain("AGRO_NODE_ID=0a1b2c3d4e5f");
     expect(text).toContain("TZ=America/Los_Angeles");
     expect(text).toContain("AGRO_HOME_MOUNT=/srv/oh-home");
+    expect(text).toContain("AGRO_HOME_VOLUME=agro-home-0a1b2c3d4e5f");
     expect(text).toContain("AGRO_REPO_DIR=/srv/checkout");
     expect(text).toContain("GIT_USER_NAME=Ada");
     expect(text).toContain("GIT_USER_EMAIL=ada@example.com");

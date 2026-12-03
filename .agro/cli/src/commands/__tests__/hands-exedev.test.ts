@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { runHands, type HandsDeps } from "../hands.js";
 import { brainHarnessRoot, resolveHandProviderId } from "../../lib/hands/provider.js";
+import { createExedevProvider } from "../../lib/hands/exedev-provider.js";
 
 const LS_JSON = readFileSync(join(dirname(fileURLToPath(import.meta.url)), "fixtures", "exedev-ls.json"), "utf8");
 const HAND = "agro-sbx-dev-001";
@@ -14,6 +15,16 @@ const SSH_OPTIONS = ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAli
 const GIT_SSH = `ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${HAND}`;
 const EXEDEV = ["-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=accept-new", "exe.dev"];
 const LS = [...EXEDEV, "ls", "--json"];
+const BRAIN_BY_NAME = [
+  "ps",
+  "--no-trunc",
+  "--filter",
+  "name=^/agro-supervisor$",
+  "--filter",
+  "label=agro.role=brain",
+  "--format",
+  '{{.ID}}\t{{.Networks}}\t{{.Label "agro.node.id"}}',
+];
 const WHOAMI = [...EXEDEV, "whoami", "--json"];
 const PROJECT_SUFFIX = ["projects", "acme", "widget"];
 
@@ -50,6 +61,7 @@ interface Replies {
   write?: RunResult;
   ssh?: number;
   git?: number;
+  docker?: RunResult;
 }
 
 function fakeRunner(replies: Replies = {}) {
@@ -66,6 +78,7 @@ function fakeRunner(replies: Replies = {}) {
     }
     if (cmd === "ssh" && args[4] === "exe.dev") return replies.write ?? { status: 0, stdout: "" };
     if (cmd === "ssh") return { status: replies.ssh ?? 0 };
+    if (cmd === "docker") return replies.docker ?? { status: 0, stdout: "" };
     return { status: replies.git ?? 0 };
   };
   return { calls, run };
@@ -458,6 +471,68 @@ describe("agro hands lifecycle on exedev hands", () => {
     expect(exedevWrites(r.calls)).toEqual([["pause", HAND]]);
   });
 
+  it.each(["fork", "pause", "resume", "destroy"])(
+    "%s refuses inside an agro docker brain even when a VM has the brain name",
+    async (verb) => {
+      const r = fakeRunner({ ls: lsOf(vm(HAND), vm("agro-supervisor", "running", [])) });
+      const h = harness(r.run, { env: { AGRO_NODE_ID: "0a1b2c3d4e5f" }, inContainer: () => true });
+      expect(await runHands([verb, HAND, ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
+      expect(h.stderr()).toBe(
+        `agro hands ${verb}: cannot identify this brain inside a container; run agro hands from the brain host\n`,
+      );
+      expect(exedevWrites(r.calls)).toEqual([]);
+    },
+  );
+
+  it.each(["fork", "pause", "resume", "destroy"])(
+    "%s refuses without AGRO_NODE_ID when a docker brain carries the host name",
+    async (verb) => {
+      const r = fakeRunner({
+        ls: lsOf(vm(HAND), vm("agro-supervisor", "running", [])),
+        docker: { status: 0, stdout: "3f2a9c1b7d4e\tagro-net\t0a1b2c3d4e5f\n" },
+      });
+      const h = harness(r.run, { env: { SSH_CONNECTION: "10.0.0.2 50000 10.0.0.1 22" }, inContainer: () => true });
+      expect(await runHands([verb, HAND, ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
+      expect(h.stderr()).toBe(
+        `agro hands ${verb}: cannot identify this brain inside a container; run agro hands from the brain host\n`,
+      );
+      expect(exedevWrites(r.calls)).toEqual([]);
+      expect(r.calls.filter((c) => c.cmd === "docker").map((c) => c.args)).toEqual([BRAIN_BY_NAME]);
+    },
+  );
+
+  it("pauses inside a container after one docker lookup finds no brain by the host name", async () => {
+    const r = fakeRunner({ ls: lsOf(vm(HAND), vm("agro-supervisor", "running", [])) });
+    const h = harness(r.run, { inContainer: () => true });
+    expect(await runHands(["pause", HAND], h.io, h.deps)).toBe(0);
+    expect(exedevWrites(r.calls)).toEqual([["pause", HAND]]);
+    expect(r.calls.filter((c) => c.cmd === "docker").map((c) => c.args)).toEqual([BRAIN_BY_NAME]);
+  });
+
+  it("pauses inside a container when docker is not installed", async () => {
+    const r = fakeRunner({
+      ls: lsOf(vm(HAND), vm("agro-supervisor", "running", [])),
+      docker: { status: null, error: { code: "ENOENT", message: "spawn docker ENOENT" } },
+    });
+    const h = harness(r.run, { inContainer: () => true });
+    expect(await runHands(["pause", HAND], h.io, h.deps)).toBe(0);
+    expect(exedevWrites(r.calls)).toEqual([["pause", HAND]]);
+  });
+
+  it("skips the docker lookup when the host name is not a valid name", async () => {
+    const r = fakeRunner({ ls: lsOf(vm(HAND), vm("Agro_Supervisor", "running", [])) });
+    const h = harness(r.run, { hostname: () => "Agro_Supervisor", inContainer: () => true });
+    expect(await runHands(["pause", HAND], h.io, h.deps)).toBe(0);
+    expect(r.calls.some((c) => c.cmd === "docker")).toBe(false);
+  });
+
+  it("skips the docker lookup when AGRO_NODE_ID is valid", async () => {
+    const r = fakeRunner({ ls: lsOf(vm(HAND)) });
+    const h = harness(r.run, { env: { AGRO_NODE_ID: "0a1b2c3d4e5f" }, inContainer: () => true });
+    expect(await runHands(["pause", HAND], h.io, h.deps)).toBe(1);
+    expect(r.calls.some((c) => c.cmd === "docker")).toBe(false);
+  });
+
   it("pauses outside a container when the host name matches no VM", async () => {
     const r = fakeRunner({ ls: lsOf(vm(HAND)) });
     const h = harness(r.run, { hostname: () => "laptop" });
@@ -539,6 +614,15 @@ describe("agro hands lifecycle on exedev hands", () => {
     expect(await runHands(["create", "--name", "agro-supervisor"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe("agro hands create: refusing to create agro-supervisor: it is this brain\n");
     expect(exedevWrites(r.calls)).toEqual([]);
+  });
+
+  it("looks up the docker brain once per provider instance", async () => {
+    const r = fakeRunner({ ls: lsOf(vm(HAND), vm("agro-supervisor", "running", [])) });
+    const h = harness(r.run, { inContainer: () => true });
+    const provider = createExedevProvider(h.deps as HandsDeps);
+    expect(await provider.pause(HAND)).toEqual({ ok: true, value: undefined });
+    expect(await provider.resume(HAND)).toEqual({ ok: true, value: undefined });
+    expect(r.calls.filter((c) => c.cmd === "docker").map((c) => c.args)).toEqual([BRAIN_BY_NAME]);
   });
 });
 

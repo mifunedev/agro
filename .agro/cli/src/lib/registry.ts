@@ -1,5 +1,6 @@
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { basename, dirname, join, resolve, sep } from "node:path";
+import { randomBytes } from "node:crypto";
 import composeRepo from "agro-asset:.devcontainer/docker-compose.yml";
 import composeImageOnly from "agro-asset:.devcontainer/docker-compose.image-only.yml";
 import composeSsh from "agro-asset:.devcontainer/docker-compose.ssh.yml";
@@ -9,13 +10,21 @@ import composeWrapper from "agro-asset:.agro/scripts/docker-compose.sh";
 import pathsShell from "agro-asset:.agro/scripts/paths.sh";
 import checkHostPort from "agro-asset:.agro/scripts/check-host-port.sh";
 import { messageOf, spawnRunner, type LifecycleRunner } from "./execution/runner.js";
-import { agroConfigPath, InvalidSandboxEntryError, readAgroConfig, type AgroConfig } from "./agro-config.js";
+import {
+  agroConfigPath,
+  configCheckout,
+  InvalidSandboxEntryError,
+  readAgroConfig,
+  SERVICE_NAME,
+  writeAgroConfig,
+  type AgroConfig,
+} from "./agro-config.js";
 import { activeBin } from "./product.js";
 import { egressAllowHosts } from "./egress-policy.js";
 import { isDirectory } from "./project.js";
 import { resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
-export const SANDBOX_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
+export const ENTRY_NAME = /^[a-z0-9][a-z0-9-]*$/;
 
 export const DEFAULT_NAME_PREFIX = "agro-sbx-";
 
@@ -27,16 +36,50 @@ export function registryRoot(): string {
   return join(agroHome(), "sandboxes");
 }
 
-export function assertSandboxName(name: string): void {
-  if (!SANDBOX_NAME_PATTERN.test(name)) {
+export function assertSandboxName(name: string, host: string): void {
+  if (!SERVICE_NAME.test(name)) {
     throw new Error(
-      `invalid sandbox name "${name}" — use lowercase letters, digits and dashes, starting with a letter or digit`,
+      `invalid sandbox name "${name}" — use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit`,
+    );
+  }
+  if (name === host.split(".")[0].toLowerCase()) {
+    throw new Error(
+      `invalid sandbox name "${name}" — it equals the host hostname, and \`${activeBin()} run\` keys its sweeps on the hostname; choose another name`,
     );
   }
 }
 
+export function assertHostnameFits(name: string): void {
+  if (!SERVICE_NAME.test(name)) {
+    throw new Error(
+      `sandbox name "${name}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
+        `starting and ending with a letter or digit; rename it with \`${activeBin()} sandbox rename\` (coming in the next release)`,
+    );
+  }
+}
+
+export function legacyHomeVolume(name: string): string {
+  return `${name}_workspace`;
+}
+
+export function withNodeIdentity(config: AgroConfig, legacyProject?: string): AgroConfig {
+  if (config.nodeId !== undefined && config.storage?.homeVolume !== undefined) return config;
+  const nodeId = config.nodeId ?? randomBytes(6).toString("hex");
+  const homeVolume =
+    config.storage?.homeVolume ?? (legacyProject === undefined ? `agro-home-${nodeId}` : legacyHomeVolume(legacyProject));
+  return { ...config, nodeId, storage: { ...config.storage, homeVolume } };
+}
+
+export function ensureNodeIdentity(root: string, config: AgroConfig, legacyProject: string): AgroConfig {
+  const next = withNodeIdentity(config, legacyProject);
+  if (next !== config) writeAgroConfig(root, next);
+  return next;
+}
+
 export function entryRoot(name: string): string {
-  assertSandboxName(name);
+  if (!ENTRY_NAME.test(name)) {
+    throw new Error(`invalid sandbox name "${name}" — use lowercase letters, digits and dashes, starting with a letter or digit`);
+  }
   return join(registryRoot(), name);
 }
 
@@ -46,7 +89,7 @@ export function listEntries(): string[] {
   return readdirSync(root, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => SANDBOX_NAME_PATTERN.test(name))
+    .filter((name) => ENTRY_NAME.test(name))
     .filter((name) => existsSync(agroConfigPath(join(root, name))))
     .sort();
 }
@@ -108,6 +151,11 @@ export function nextDefaultName(run: LifecycleRunner = spawnRunner): string {
     const candidate = `${DEFAULT_NAME_PREFIX}${n}`;
     if (!taken.has(candidate)) return candidate;
   }
+}
+
+export function materializeOptions(config: AgroConfig): MaterializeOptions {
+  const checkout = configCheckout(config);
+  return checkout === undefined ? {} : { checkout };
 }
 
 export interface MaterializeOptions {

@@ -4,7 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGRO_COMMANDS } from "../command-table.js";
-import { AGRO_CONFIG_FIELDS } from "../lib/agro-config.js";
+import { AGRO_CONFIG_FIELDS, RECORDED_FIELDS } from "../lib/agro-config.js";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const SHELL_FENCES = new Set(["", "bash", "sh", "shell", "console", "zsh"]);
@@ -122,7 +122,7 @@ describe("documentation references", () => {
   });
 
   it("names only agro.json config keys that exist", () => {
-    const fields = new Set(AGRO_CONFIG_FIELDS.map((f) => f.path));
+    const fields = new Set<string>([...AGRO_CONFIG_FIELDS.map((f) => f.path), ...RECORDED_FIELDS]);
     const sections = new Set([...fields].filter((f) => f.includes(".")).map((f) => f.split(".")[0]));
     audit(INLINE, (l) =>
       l.code.flatMap((code) =>

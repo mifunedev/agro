@@ -5,12 +5,15 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   assertSandboxName,
+  ensureNodeIdentity,
   entryRoot,
   listEntries,
   materialize,
   nextDefaultName,
+  readSandboxEntry,
   registryRoot,
   resolveSandboxRoot,
+  withNodeIdentity,
 } from "../registry.js";
 import type { LifecycleRunner, RunResult } from "../execution/runner.js";
 import { withInvokedBin } from "../../__tests__/invoked-bin.js";
@@ -65,15 +68,49 @@ describe("registryRoot", () => {
 
 describe("sandbox names", () => {
   it("accepts lowercase names with digits and dashes", () => {
-    for (const name of ["agro-sbx-1", "box", "a1-b2"]) {
-      expect(() => assertSandboxName(name)).not.toThrow();
+    for (const name of ["agro-sbx-1", "box", "a1-b2", "a", "a".repeat(63)]) {
+      expect(() => assertSandboxName(name, "host")).not.toThrow();
     }
   });
 
   it("rejects anything else, naming the rule", () => {
-    for (const name of ["Box", "-box", "a b", "box/../etc", ""]) {
-      expect(() => assertSandboxName(name), name).toThrow(/invalid sandbox name/);
+    for (const name of ["Box", "-box", "box-", "my_box", "a".repeat(64), "a b", "box/../etc", ""]) {
+      expect(() => assertSandboxName(name, "host"), name).toThrow(
+        /invalid sandbox name .* use 1-63 lowercase letters, digits and dashes, starting and ending with a letter or digit/,
+      );
     }
+  });
+});
+
+describe("ensureNodeIdentity", () => {
+  it("writes a 12-hex nodeId and the legacy home volume into an entry without them and leaves a complete entry untouched", () => {
+    registry();
+    const root = addEntry("box");
+    const filled = ensureNodeIdentity(root, readSandboxEntry(root, "agro"), "box");
+    expect(filled.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(filled.storage?.homeVolume).toBe("box_workspace");
+    const stored = JSON.parse(readFileSync(join(root, "agro.json"), "utf8"));
+    expect(stored.nodeId).toBe(filled.nodeId);
+    expect(stored.storage.homeVolume).toBe("box_workspace");
+
+    const before = readFileSync(join(root, "agro.json"), "utf8");
+    const config = readSandboxEntry(root, "agro");
+    expect(ensureNodeIdentity(root, config, "box")).toBe(config);
+    expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
+  });
+
+  it("keeps a recorded home volume and fills only a missing nodeId", () => {
+    registry();
+    const root = addEntry("box", { storage: { homeVolume: "agro-home-0a1b2c3d4e5f", homePath: "/srv/home" } });
+    const filled = ensureNodeIdentity(root, readSandboxEntry(root, "agro"), "box");
+    expect(filled.storage).toEqual({ homeVolume: "agro-home-0a1b2c3d4e5f", homePath: "/srv/home" });
+    expect(filled.nodeId).toMatch(/^[0-9a-f]{12}$/);
+  });
+
+  it("names a new node's home volume agro-home-<nodeId>", () => {
+    const fresh = withNodeIdentity({ version: 1, name: "box", storage: { homePath: "/srv/home" } });
+    expect(fresh.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(fresh.storage).toEqual({ homePath: "/srv/home", homeVolume: `agro-home-${fresh.nodeId}` });
   });
 });
 
@@ -107,6 +144,19 @@ describe("listEntries", () => {
     addEntry("alpha");
     mkdirSync(join(root, "not-an-entry"), { recursive: true });
     expect(listEntries()).toEqual(["alpha", "beta"]);
+  });
+
+  it("lists and resolves an existing entry whose name only the old rule allows", () => {
+    const registryPath = registry();
+    const root = addEntry("my-box-");
+    expect(root).toBe(join(registryPath, "my-box-"));
+    expect(listEntries()).toEqual(["my-box-"]);
+    expect(resolveSandboxRoot({ name: "my-box-" })).toBe(root);
+  });
+
+  it.each(["../etc", "Box", "-box", "a b", ""])("refuses the unsafe entry path %j", (name) => {
+    registry();
+    expect(() => entryRoot(name)).toThrow(/invalid sandbox name/);
   });
 
   it("is empty when the registry does not exist yet", () => {

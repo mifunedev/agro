@@ -36,10 +36,11 @@ import {
   type RunResult,
 } from "../commands/lifecycle.js";
 import { runSandboxCommand } from "../controllers/sandbox.js";
-import { agroConfigPath } from "../lib/agro-config.js";
+import { agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { readSecret, secretsFilePath, setSecret } from "../lib/secrets.js";
 import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 import { withInvokedBinAsync } from "./invoked-bin.js";
+import composeRepo from "agro-asset:.devcontainer/docker-compose.yml";
 
 const readOhJson = (root: string): Record<string, never> =>
   JSON.parse(readFileSync(agroConfigPath(root), "utf8"));
@@ -1114,6 +1115,78 @@ describe("docker verb routing", () => {
       expect(calls[0].args.slice(-COMPOSE_ARGS[verb].length - 1)).toEqual([...COMPOSE_ARGS[verb], "--extra"]);
     }
   });
+
+  it.each([
+    ["an empty name", "", "", "agro_workspace"],
+    ["a SANDBOX_NAME override", "configured", "old", "old_workspace"],
+  ])("records the volume Compose created for an old entry with %s", (_case, name, override, volume) => {
+    vi.stubEnv("SANDBOX_NAME", override);
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    writeOhJson(root, { name, runtime: "docker" });
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run: () => ({ status: 0 }) })).toBe(0);
+    expect(readAgroConfig(agroConfigPath(root)).storage?.homeVolume).toBe(volume);
+  });
+
+  it("keeps the checkout compose variant for an entry with checkout after a lifecycle verb", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured", runtime: "docker", checkout: "/srv/checkout" });
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run: () => ({ status: 0 }) })).toBe(0);
+    expect(readFileSync(join(root, ".devcontainer", "docker-compose.yml"), "utf8")).toBe(composeRepo);
+  });
+
+  it("records a nodeId and the legacy home volume for an old entry before the first compose call and keeps them", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured", runtime: "docker" });
+    const seen: unknown[][] = [];
+    const run: LifecycleRunner = (_cmd, args) => {
+      const stored = readAgroConfig(agroConfigPath(root));
+      const env = fs.readFileSync(args[args.indexOf("--extra-env-file") + 1], "utf8");
+      seen.push([
+        stored.nodeId,
+        stored.storage?.homeVolume,
+        env.match(/^AGRO_NODE_ID=(.*)$/m)?.[1],
+        env.match(/^AGRO_HOME_VOLUME=(.*)$/m)?.[1],
+      ]);
+      return { status: 0 };
+    };
+
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run })).toBe(0);
+    const nodeId = readOhJson(root).nodeId as string;
+    expect(nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(seen).toEqual([[nodeId, "configured_workspace", nodeId, "configured_workspace"]]);
+
+    expect(runComposeVerb("ps", { bin: "agro", ...entry, run })).toBe(0);
+    expect(readOhJson(root).nodeId).toBe(nodeId);
+    expect(seen[1]).toEqual(seen[0]);
+  });
+
+  it.each(["my_box", "a".repeat(64)])(
+    "lets a legacy entry named %s restart, stop, ps, log, shell, compose config and destroy, and records its identity",
+    async (name) => {
+      vi.stubEnv("SANDBOX_NAME", "");
+      vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+      const root = makeRepo();
+      writeOhJson(root, { name, runtime: "docker" });
+      for (const verb of ["restart", "stop", "ps", "logs"] as const) {
+        const { calls, run } = makeRunner([{ status: 0 }]);
+        expect(runComposeVerb(verb, { bin: "agro", ...entry, run })).toBe(0);
+        expect(calls).toHaveLength(1);
+      }
+      expect(runComposeConfig({ bin: "agro", ...entry, run: makeRunner().run })).toBe(0);
+      expect(runShell({ bin: "agro", ...entry, run: makeRunner().run }, makeIo().io)).toBe(0);
+      const down = makeRunner([{ status: 1 }]);
+      expect(await runDestroy({ bin: "agro", yes: true, ...entry, run: down.run }, makeIo().io)).toBe(1);
+      expect(down.calls.map((c) => c.args.slice(-2))).toEqual([["down", "-v"]]);
+      const stored = readAgroConfig(agroConfigPath(root));
+      expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+      expect(stored.storage?.homeVolume).toBe(`${name}_workspace`);
+    },
+  );
 
   it("routes compose config and shell for a docker entry", () => {
     vi.stubEnv("SANDBOX_NAME", "");

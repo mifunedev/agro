@@ -35,6 +35,7 @@ function makeRoot(name: string): string {
   writeFileSync(join(dir, ".devcontainer", "docker-compose.yml"), COMPOSE, "utf8");
   writeFileSync(agroConfigPath(dir), `${JSON.stringify({ name }, null, 2)}\n`, "utf8");
   vi.stubEnv("SANDBOX_NAME", "");
+  vi.stubEnv("AGRO_HOME_VOLUME", "");
   return dir;
 }
 
@@ -99,6 +100,23 @@ describe("config set storage.homePath guard", () => {
     expect(code).toBe(0);
     expect(calls).toEqual([["docker", "volume", "inspect", "demo_workspace"]]);
     expect(readConfig(root).storage?.homePath).toBe("/srv/demo-home");
+  });
+
+  it("checks the recorded home volume name", async () => {
+    const root = makeRoot("demo");
+    writeFileSync(
+      agroConfigPath(root),
+      `${JSON.stringify({ name: "demo", storage: { homeVolume: "agro-home-0a1b2c3d4e5f" } }, null, 2)}\n`,
+      "utf8",
+    );
+    const { run, calls } = runnerReturning(VOLUME_PRESENT);
+    const { io, err } = makeIo();
+
+    const code = await runConfigSet("storage.homePath", "/srv/demo-home", { bin: "agro", cwd: root, run }, io);
+
+    expect(code).toBe(1);
+    expect(calls).toEqual([["docker", "volume", "inspect", "agro-home-0a1b2c3d4e5f"]]);
+    expect(err.join("")).toContain("agro-home-0a1b2c3d4e5f");
   });
 
   it("fails open when the docker daemon is unreachable or docker is missing", async () => {
@@ -202,5 +220,44 @@ describe("parseConfigArgs --force", () => {
         value: "2222",
       },
     });
+  });
+});
+
+describe("config set node identity", () => {
+  it.each([
+    ["nodeId", "0a1b2c3d4e5f"],
+    ["storage.homeVolume", "shared-home"],
+  ])("refuses %s as a recorded field and leaves agro.json unchanged", async (key, value) => {
+    const root = makeRoot("demo");
+    const before = readFileSync(agroConfigPath(root), "utf8");
+    const { run, calls } = runnerReturning(VOLUME_ABSENT);
+    const { io, err } = makeIo();
+
+    expect(await runConfigSet(key, value, { bin: "agro", cwd: root, run }, io)).toBe(1);
+    expect(err.join("")).toBe(`agro config set: ${key} is recorded by agro and cannot be set\n`);
+    expect(readFileSync(agroConfigPath(root), "utf8")).toBe(before);
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("config set name on an existing sandbox entry", () => {
+  it.each(["old", "a".repeat(64)])("records the nodeId and the %s_workspace home before it writes the new name", async (old) => {
+    const home = mkdtempSync(join(tmpdir(), "agro-config-rename-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = join(home, "sandboxes", old);
+    mkdirSync(root, { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name: old, image: { mode: "image" } })}\n`, "utf8");
+    const { run, calls } = runnerReturning(VOLUME_ABSENT);
+    const { io } = makeIo();
+
+    expect(await runConfigSet("name", "new", { bin: "agro", sandbox: old, run }, io)).toBe(0);
+
+    const stored = JSON.parse(readFileSync(agroConfigPath(root), "utf8"));
+    expect(stored.name).toBe("new");
+    expect(stored.nodeId).toMatch(/^[0-9a-f]{12}$/);
+    expect(stored.storage).toEqual({ homeVolume: `${old}_workspace` });
+    expect(calls).toEqual([]);
   });
 });

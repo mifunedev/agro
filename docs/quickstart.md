@@ -39,8 +39,10 @@ Callouts: 1 is the command. 2 is the started container. 3 is the next command.
 
 The wizard asks for the sandbox name, the timezone, your git identity, SSH, the
 host Docker socket, and the host path for `/home/sandbox`. `--yes` keeps every
-default. The default name is `agro-sbx-<n>`. The entry lands in
-`~/.agro/sandboxes/<name>/`.
+default. The default name is `agro-sbx-<n>`. A name must be 1 to 63 lowercase
+letters, digits, or hyphens, with no hyphen at the start or the end. The entry
+lands in `~/.agro/sandboxes/<name>/`. A new sandbox keeps `/home/sandbox` in the
+Docker volume `agro-home-<id>`, where `<id>` is the `nodeId` in `agro.json`.
 
 Without `--checkout`, the sandbox runs the published image and needs no project
 checkout. To bind your own checkout at `/home/sandbox/harness`, see
