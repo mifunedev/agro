@@ -109,7 +109,7 @@
       ],
       "priority": 4,
       "passes": true,
-      "notes": "AC1 executed: docker-provider/hands-docker tests: default and sandbox create run no install exec and label agro.hand.profile=sandbox; agro create labels agro and runs installAgro(V) after the sshd probe; fork copies the source profile label, no install; list --json prints profile (null when unlabeled). AC2 executed: docker accepts --profile; help Profiles section (sandbox bare, agro adds agro@V for every provider) asserted by help tests. AC3 executed: consoleTools() (agro iff --profile agro; docker for --docker or --desktop; desktop for --desktop); create always sends profile sandbox and explicit tools; table test over brain/operator authority, default/sandbox/agro/agro --docker, with and without --desktop. DESKTOP_ROLE_TOOLS deleted in favor of consoleTools (same mapping, one function). Round 1: --profile agro --disposable exits 1 in parsing with no API call (test). AC4 reasoned: commits touch only agro CLI files in this repo. AC5 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4197 passed, 8 skipped).",
+      "notes": "AC1 executed: docker-provider/hands-docker tests: default and sandbox create run no install exec and label agro.hand.profile=sandbox; agro create labels agro and runs installAgro(V) after the sshd probe; fork copies the source profile label, no install; list --json prints profile (null when unlabeled). AC2 executed: docker accepts --profile; help Profiles section (sandbox bare, agro adds agro@V for every provider) asserted by help tests. AC3 executed: consoleTools() (agro iff --profile agro; docker for --docker or --desktop; desktop for --desktop); create always sends profile sandbox and explicit tools; table test over brain/operator authority, default/sandbox/agro/agro --docker, with and without --desktop. DESKTOP_ROLE_TOOLS deleted in favor of consoleTools (same mapping, one function). Round 1: --profile agro --disposable exits 1 in parsing with no API call (test). AC4 reasoned: commits touch only agro CLI files in this repo. AC5 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (132 files, 4197 passed, 8 skipped). Round 2 (review) executed, c6c9331c (from 6c3a9b54): host docker create with --project/--clone refuses with INSIDE_BRAIN_ONLY (exported from docker-provider.ts, one source) before any brain-project lookup; red test failed before the fix. The review claim that docker/exe.dev --profile agro --disposable prints the sandbox-profile line did not reproduce (console-only check runs first); tests now lock that in. advisor pnpm typecheck exit 0, pnpm test exit 0 (4261 passed).",
       "dependsOn": [
         "US-003"
       ],
@@ -123,7 +123,7 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
       "commit": "312f04a6",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-005",
@@ -168,7 +168,7 @@
       ],
       "priority": 6,
       "passes": true,
-      "notes": "AC1 executed: destroy.test.ts refusal tests (with and without --yes) show docker ps -a filtered by agro.hand=1 and agro.brain=<nodeId>, hand names printed, exit 1, no prompt, no compose; docker failure exits 1. AC2 executed: call-order test rm -f each hand, its fork images, brain hand volumes, then compose down -v; removal failure exits 1 before compose. AC3 executed: no agro.json/nodeId test makes only the compose call. AC4 executed: help shows [--with-hands] and the network; prompt names agro-net-<id> and the hands. AC5 executed: 9 new tests; network removal by compose down -v proven for real in US-001 acceptance. AC6 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4156 passed, 8 skipped). Round 1 (review) executed: --with-hands fork image ls filters label=agro.brain=<nodeId>; no-terminal refusal precedes any docker call (strict test restored); guard still refuses before prompt and compose with --yes.",
+      "notes": "AC1 executed: destroy.test.ts refusal tests (with and without --yes) show docker ps -a filtered by agro.hand=1 and agro.brain=<nodeId>, hand names printed, exit 1, no prompt, no compose; docker failure exits 1. AC2 executed: call-order test rm -f each hand, its fork images, brain hand volumes, then compose down -v; removal failure exits 1 before compose. AC3 executed: no agro.json/nodeId test makes only the compose call. AC4 executed: help shows [--with-hands] and the network; prompt names agro-net-<id> and the hands. AC5 executed: 9 new tests; network removal by compose down -v proven for real in US-001 acceptance. AC6 executed: advisor pnpm typecheck exit 0, pnpm test exit 0 (131 files, 4156 passed, 8 skipped). Round 1 (review) executed: --with-hands fork image ls filters label=agro.brain=<nodeId>; no-terminal refusal precedes any docker call (strict test restored); guard still refuses before prompt and compose with --yes. Round 2 (review) executed, 4cb82b92: destroy --with-hands always runs the brain-filtered leftover sweep (one image ls --filter label=agro.brain=<id>, removes only agro-hand-*:fork*; volume sweep by brainHandFilters) even with zero hand containers; prompt names the sweep; the agro-net-<id> line is skipped when access.egress=allowlist. destroy.test.ts red 4/51 then green; advisor pnpm typecheck exit 0, pnpm test exit 0 (4261 passed, 8 skipped) after integration.",
       "dependsOn": [
         "US-002"
       ],
@@ -180,7 +180,7 @@
         ".agro/cli/src/commands/__tests__/cli-first-help.test.ts"
       ],
       "commit": "99f03caa",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-007",
