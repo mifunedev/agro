@@ -184,7 +184,7 @@
       ],
       "priority": 5,
       "passes": true,
-      "notes": "Round 1 blocked on the routing replay hash; supervisor direction reverted docs/lifecycle-commands.md and amended criteria 1-3. AC1 executed: worker restored the page; the advisor confirmed the only lifecycle-commands.md change is in the saved deferred diff. AC2 pending until the PR exists: the deferred diff is saved for the PR-body section \"Deferred to PR3: lifecycle-commands.md\"; the advisor checks the PR body after gh pr create. AC3 executed: git diff origin/development -- docs/lifecycle-commands.md prints nothing. AC4 executed: installation.md:357 and quickstart.md:45 state agro-home-<id>; installation.md:361 gives the migration note; quickstart.md does not name <name>_workspace. AC5 executed: name rule at installation.md:120 and quickstart.md:42. AC6 executed: the git grep prints only installation.md:361 (legacy record); runtimes/ and README.md state no changed fact and are unchanged. AC7 executed: ste-check exit 0 on both pages (0 findings, the same as origin/development). AC8 executed: pnpm test exit 0 (4121 passed); pnpm typecheck exit 0.",
+      "notes": "Round 1 blocked on the routing replay hash; supervisor direction reverted docs/lifecycle-commands.md and amended criteria 1-3. AC1 executed: worker restored the page; the advisor confirmed the only lifecycle-commands.md change is in the saved deferred diff. AC2 pending until the PR exists: the deferred diff is saved for the PR-body section \"Deferred to PR3: lifecycle-commands.md\"; the advisor checks the PR body after gh pr create. AC3 executed: git diff origin/development -- docs/lifecycle-commands.md prints nothing. AC4 executed: installation.md:357 and quickstart.md:45 state agro-home-<id>; installation.md:361 gives the migration note; quickstart.md does not name <name>_workspace. AC5 executed: name rule at installation.md:120 and quickstart.md:42. AC6 executed: the git grep prints only installation.md:361 (legacy record); runtimes/ and README.md state no changed fact and are unchanged. AC7 executed: ste-check exit 0 on both pages (0 findings, the same as origin/development). AC8 executed: pnpm test exit 0 (4121 passed); pnpm typecheck exit 0. AC2 executed: PR #1713 body has the section Deferred to PR3: lifecycle-commands.md with the hand name rule, hand hostname, agro.node.id discovery, agro-home-<nodeId>, and the old-brain recreate remedy (grep of the live body).",
       "dependsOn": [
         "US-004"
       ],
@@ -199,5 +199,6 @@
       "commit": "8a40ac9c"
     }
   ],
-  "reviewed": "459d80789e7556bc6b80a79b508c9caf50e0b051"
+  "reviewed": "459d80789e7556bc6b80a79b508c9caf50e0b051",
+  "pr": 1713
 }
