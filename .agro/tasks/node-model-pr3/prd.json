@@ -188,8 +188,8 @@
         "`pnpm typecheck` passes, and `pnpm test` passes except the `docs-reference` failure that US-006 owns."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at ea6f5491 (round 0). Unit: pnpm typecheck exit 0; pnpm test 4161 passed, 8 skipped, 1 failed (docs-reference, owned by US-006). Real Docker (review.sh with env -u SANDBOX_NAME, AGRO_EXECUTION_TARGET=docker-compose, guard wrapper; guard.log shows only agrotest- projects): create agrotest-a --docker-socket, rename to agrotest-b, forced rename failure to agrotest-c rolled back, hand agrotest-h created inside the test brain, destroy refused with the hand attached, destroy --with-hands --yes. (1) executed: after the rename, destroy removed agro-home-04c403122cf9 and agro-net-04c403122cf9 (both labeled project agrotest-a); unit tests pin volume rm / network rm after down -v and no call when gone. (2) executed: unit test with near-miss names (agro-home-<id>x, agro-home-other, agro-net-<id>x, agro-hands) runs no rm; real run left agro-sbx-local, agro-hand-mifunetu-1 and their objects untouched. (3) executed: unit test pins rm of old_default and old_egress-internal and no call on agro-net-<id>; real run left no agrotest-a_default. (4) executed: unit test pins the confirmation text. (5) executed: typecheck/test as above.",
       "dependsOn": [
         "US-005"
       ],
@@ -200,7 +200,8 @@
         ".agro/cli/src/__tests__/sandbox-rename.test.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "ea6f5491"
     },
     {
       "id": "US-006",
