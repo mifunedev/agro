@@ -69,6 +69,7 @@ Status: DRAFT
 - [ ] On success, the container and its hostname are `<new>`, the registry entry is `<new>`, and `agro.node.id`, the home volume, and `agro-net-<id>` are the same as before.
 - [ ] When the recreate fails, the command removes the partial `<new>` container, restores the `<old>` entry, starts `<old>` again, and exits 1. A test forces this failure.
 - [ ] The rename never runs `docker compose down -v` and removes no volume and no network.
+- [ ] With `SANDBOX_NAME=other` in the environment, `create`, `rename`, and `destroy` of `agrotest-x` give Compose the project, container name, and hostname `agrotest-x` and never `other`. A test pins the child environment and argv for all three verbs.
 - [ ] `pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass.
 
 ### US-006: Lifecycle documentation for PRs 1 to 3
@@ -197,3 +198,5 @@ Group C, egress for hands, the merge of `sandbox create` into `hands create`, ag
 - [ ] CI is PASS and `gh pr ready` ran.
 
 ## Lessons
+
+- Incident, 2026-12-03T00:37:48Z: an advisor run recreated the real sandbox `agro-sbx-local`. Claim: a host lifecycle verb took the Compose project and container name from the inherited `SANDBOX_NAME`, not from its target node. Evidence: the advisor ran its own US-005 verification script (`review.sh`, no worker) with `AGRO_EXECUTION_TARGET=docker-compose`, the override that the supervisor authorized, and `agro sandbox create agrotest-a --yes`. The shell had `SANDBOX_NAME=agro-sbx-local`. Compose gives the shell environment precedence over `--env-file`, so `name:`, `container_name:`, and `hostname:` resolved to `agro-sbx-local`, and Compose replaced the running sandbox (label `com.docker.compose.replace=agro-sbx-local`). The CLI also prefers the process `SANDBOX_NAME` at `commands/lifecycle.ts:218,410`, and `.agro/scripts/docker-compose.sh:161` does the same. The leftovers carry the new entry id: container `049e5de883ae_agro-sbx-local`, volume `agro-home-659b50705154`, network `agro-net-659b50705154`. The supervisor handles them. Outcome: fixed in this PR. Host lifecycle verbs derive the project and container name from the target entry, and the Compose child process gets the entry values ahead of any inherited value. A regression test runs create, rename, and destroy of `agrotest-x` with `SANDBOX_NAME=other`. From that point, each Docker run by the advisor and the workers unsets `SANDBOX_NAME` and checks the resolved project and container name before each up, down, recreate, or destroy.

@@ -148,11 +148,12 @@
         "On success, the container and its hostname are `<new>`, the registry entry is `<new>`, and `agro.node.id`, the home volume, and `agro-net-<id>` are the same as before.",
         "When the recreate fails, the command removes the partial `<new>` container, restores the `<old>` entry, starts `<old>` again, and exits 1. A test forces this failure.",
         "The rename never runs `docker compose down -v` and removes no volume and no network.",
+        "With `SANDBOX_NAME=other` in the environment, `create`, `rename`, and `destroy` of `agrotest-x` give Compose the project, container name, and hostname `agrotest-x` and never `other`. A test pins the child environment and argv for all three verbs.",
         "`pnpm --dir .agro/cli test` and `pnpm --dir .agro/cli typecheck` pass."
       ],
       "priority": 5,
       "passes": false,
-      "notes": "",
+      "notes": "Round 1 reopened: worker commit 099aad5c; unit gate passed (typecheck 0; pnpm test 4149 passed, 1 failed docs-reference carried to US-006). Advisor real-Docker verification (review.sh, advisor-run, no worker) recreated the real sandbox agro-sbx-local at 2026-12-03T00:37:48Z: inherited SANDBOX_NAME overrode the target name in Compose interpolation and in commands/lifecycle.ts:218,410 and .agro/scripts/docker-compose.sh:161. Supervisor directed the fix into PR 3; criterion added. See prd.md ## Lessons.",
       "dependsOn": [
         "US-004"
       ],
@@ -162,9 +163,17 @@
         ".agro/cli/src/lib/registry.ts",
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/__tests__/sandbox.test.ts",
-        ".agro/cli/src/lib/__tests__/registry.test.ts"
+        ".agro/cli/src/lib/__tests__/registry.test.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/config-render.ts",
+        ".agro/cli/src/lib/execution",
+        ".agro/scripts/docker-compose.sh",
+        ".agro/scripts/__tests__",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts"
       ],
-      "external": false
+      "external": false,
+      "rounds": 1
     },
     {
       "id": "US-006",
