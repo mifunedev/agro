@@ -44,11 +44,13 @@
         "The boot smoke runs for real against the Docker socket with a container name that starts with `agrotest-`, exits 0, and prints the hostname line. The run removes every container, volume, and network that it creates. The transcript is in `.agro/tasks/node-model-pr1/evidence/boot-smoke.md`.",
         "Typecheck passes.",
         "Review repair R2-B: a lifecycle verb that renders or starts the brain (install, every verb that uses the shared sandbox entry resolver, upgrade) refuses an existing entry whose name is longer than 63 characters before Compose runs. The message names the remedy `agro config set --sandbox <name> name <new name>`. A unit test covers a 64-character existing entry.",
-        "Review repair R2-C: a new sandbox name equal to the host hostname (compared case-insensitively on its first label) is refused, because `agro run` sweeps key on the hostname. A unit test covers the refusal with an injected hostname."
+        "Review repair R2-C: a new sandbox name equal to the host hostname (compared case-insensitively on its first label) is refused, because `agro run` sweeps key on the hostname. A unit test covers the refusal with an injected hostname.",
+        "Review repair R4-1: reinstalling an existing entry checks and keeps the entry's configured name (the name in its agro.json), not the entry directory name; after `agro config set --sandbox <long> name <short>`, `agro sandbox install docker --name <long>` passes the hostname check and keeps name <short>. A unit test covers it.",
+        "Review repair R4-3: the hostname check uses SERVICE_NAME (1-63 chars, no leading or trailing dash, lowercase), not only the length. A unit test covers an existing entry named `foo-`."
       ],
       "priority": 2,
       "passes": true,
-      "notes": "AC1 executed: grep shows hostname: ${SANDBOX_NAME:-agro} at line 8 of both compose files, next to container_name. AC2 executed: docker-provider.ts start() passes --hostname <container> after --name; docker-provider.test.ts exact argv and hands-docker.test.ts assert it; pnpm test exit 0. AC3 executed: verify_hostname in sandbox-boot-smoke.sh compares `docker exec <cid> hostname` with `docker inspect -f {{.Name}} <cid>` and fails with a message on mismatch; sandbox-boot-smoke.test.ts covers match and mismatch. AC4 executed: real boot smoke with image-only compose, ghcr.io/mifunedev/agro:0.42.0, project agrotest-boot, exit=0, printed \"sandbox boot smoke: hostname agrotest-boot equals the container name\"; agrotest- containers/volumes/networks empty before and after (advisor rechecked: none). Transcript evidence/boot-smoke.md (local; .gitignore keeps evidence out of git, content goes to the PR body). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4102 passed). Reopened by re-review (R2): B long existing names break hostname; C sandbox name equal to host hostname collides with the agro run sweep. Review repair 8b7dbef4: R2-B assertHostnameFits in install, sandboxEntry and upgrade (64-char tests in sandbox.test.ts and lifecycle.test.ts); R2-C new name equal to host hostname refused (4 cases + wizard + prefix case). Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4152 passed, 8 skipped) with and without SANDBOX_NAME.",
+      "notes": "AC1 executed: grep shows hostname: ${SANDBOX_NAME:-agro} at line 8 of both compose files, next to container_name. AC2 executed: docker-provider.ts start() passes --hostname <container> after --name; docker-provider.test.ts exact argv and hands-docker.test.ts assert it; pnpm test exit 0. AC3 executed: verify_hostname in sandbox-boot-smoke.sh compares `docker exec <cid> hostname` with `docker inspect -f {{.Name}} <cid>` and fails with a message on mismatch; sandbox-boot-smoke.test.ts covers match and mismatch. AC4 executed: real boot smoke with image-only compose, ghcr.io/mifunedev/agro:0.42.0, project agrotest-boot, exit=0, printed \"sandbox boot smoke: hostname agrotest-boot equals the container name\"; agrotest- containers/volumes/networks empty before and after (advisor rechecked: none). Transcript evidence/boot-smoke.md (local; .gitignore keeps evidence out of git, content goes to the PR body). AC5 executed: pnpm typecheck exit 0; pnpm test exit 0 (4102 passed). Reopened by re-review (R2): B long existing names break hostname; C sandbox name equal to host hostname collides with the agro run sweep. Review repair 8b7dbef4: R2-B assertHostnameFits in install, sandboxEntry and upgrade (64-char tests in sandbox.test.ts and lifecycle.test.ts); R2-C new name equal to host hostname refused (4 cases + wizard + prefix case). Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4152 passed, 8 skipped) with and without SANDBOX_NAME. Reopened by re-review R4: findings 1 (install ignores the renamed config name) and 3 (length-only check). Round 2 repair 7ebb261d: R4-1 reinstall checks and keeps the configured name (sandbox.test.ts: reinstalls an existing 64-character entry renamed to a short name and keeps the short name); R4-3 assertHostnameFits uses SERVICE_NAME (install and lifecycle tests for 64-character and foo-). Advisor rerun: pnpm typecheck exit 0; pnpm test exit 0 (4168 passed, 8 skipped) with and without SANDBOX_NAME.",
       "dependsOn": [
         "US-001"
       ],
@@ -70,7 +72,7 @@
         ".devcontainer/docker-compose.yml"
       ],
       "commit": "03fe596f",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-003",
@@ -116,7 +118,8 @@
         "docs/configuration.md"
       ],
       "commit": "e0a62d2c 117dfcf9 6ea89749",
-      "rounds": 3
+      "rounds": 3,
+      "blocked": "Round 3 did not fully meet R3-C: in an SSH session inside a docker brain (no AGRO_NODE_ID), the exe.dev guard still treats an exe.dev VM with the brain name as this brain (re-review R4 finding 2). Proposed fix: give the exe.dev guard the docker brain lookup (one docker ps for the container named like the hostname with agro.role=brain) and refuse with CONTAINER_REFUSAL when it finds one. A fourth round needs supervisor direction; alternative: defer to PR 3 (SSH session environment) as Lesson 17."
     },
     {
       "id": "US-004",
