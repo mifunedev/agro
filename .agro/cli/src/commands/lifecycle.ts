@@ -365,27 +365,27 @@ export function runComposeVerb(
     process.stderr.write(hostOnlyRefusal(opts.bin, verb));
     return 1;
   }
-  const run = opts.run ?? spawnRunner;
   const root = sandboxRoot(opts, `${opts.bin} ${verb}`);
+  return runComposeAt(root, [...COMPOSE_VERBS[verb], ...extra], opts.run, verb);
+}
+
+export function runComposeAt(
+  root: string,
+  args: string[],
+  run: LifecycleRunner = spawnRunner,
+  label: string = args[0] ?? "",
+): number {
   const script = requireLifecycleScript(root, "docker-compose.sh");
   return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, ...COMPOSE_VERBS[verb], ...extra], {
-      stdio: "inherit",
-    });
-    assertSpawned(r, `bash ${script} ${verb}`);
+    const r = run("bash", [script, ...extraArgs, ...args], { stdio: "inherit" });
+    assertSpawned(r, `bash ${script} ${label}`);
     return r.status ?? 1;
   });
 }
 
 export function runComposeConfig(opts: SandboxTargetOptions, extra: string[] = []): number {
-  const run = opts.run ?? spawnRunner;
   const root = sandboxRoot(opts, `${opts.bin} compose config`);
-  const script = requireLifecycleScript(root, "docker-compose.sh");
-  return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, "config", ...extra], { stdio: "inherit" });
-    assertSpawned(r, `bash ${script} config`);
-    return r.status ?? 1;
-  });
+  return runComposeAt(root, ["config", ...extra], opts.run);
 }
 
 const VOLUME_KEY_LINE = new RegExp(`^ {2}(${VOLUME_NAME.source.slice(1, -1)}):\\s*$`);

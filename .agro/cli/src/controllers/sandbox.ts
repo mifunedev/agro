@@ -1,5 +1,6 @@
 import { runSandboxCreate, runSandboxInstall, type SandboxIO } from "../commands/sandbox.js";
 import { runSandboxList } from "../commands/sandbox-list.js";
+import { runSandboxRename } from "../commands/sandbox-rename.js";
 import { runSandboxUpgrade } from "../services/sandbox-upgrade.js";
 import { AGRO_PRODUCT, stateNames } from "../lib/product.js";
 import { DEFAULT_NAME_PREFIX } from "../lib/registry.js";
@@ -23,6 +24,7 @@ Usage:
                             [--version <X.Y.Z> | --image[=<ref>]]
                             [--no-build] [--print-argv]
   ${bin} sandbox list [--json]
+  ${bin} sandbox rename <old> <new>
   ${bin} sandbox upgrade <name> --version <X.Y.Z>
 
 \`create\` writes a sandbox entry under \${${stateNames(bin).envPrefix}HOME:-~/${stateNames(bin).userStateDir}}/sandboxes/<name>/,
@@ -35,6 +37,10 @@ when that directory holds .devcontainer/Dockerfile.
 On a terminal without --yes it asks for the sandbox name, the timezone, the git
 identity, SSH (with its host port), and the host path for /home/sandbox. With
 --checkout it seeds those answers from that checkout's ${stateNames(bin).configFile}.
+
+\`rename\` recreates the container of <old> as <new> and moves the registry
+entry. The node id, the home volume, and the brain network stay the same. When
+the new container does not start, it restores <old>. Run it on the host.
 
 \`${bin} sandbox install docker [--name <name>] ...\` is a deprecated alias of
 \`create\`. The alias goes away in the next release.
@@ -78,6 +84,7 @@ export interface SandboxArgs {
   runtime?: string;
   version?: string;
   name?: string;
+  newName?: string;
   checkout?: string;
   homeMount?: string;
   yes: boolean;
@@ -140,10 +147,26 @@ export function parseSandboxArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
     }
     return { ok: true, args: { ...args, subcommand: "upgrade", name, version } };
   }
+  if (head === "rename") {
+    if (tail.length === 1 && isHelpFlag(tail[0])) {
+      return { ok: true, args: { ...args, subcommand: "rename", help: true } };
+    }
+    const flag = tail.find((token) => token.startsWith("-"));
+    if (flag !== undefined) {
+      return { ok: false, error: `${bin} sandbox rename: unknown flag "${flag}"` };
+    }
+    if (tail.length < 2) {
+      return { ok: false, error: `${bin} sandbox rename: the old and the new name are required` };
+    }
+    if (tail.length > 2) {
+      return { ok: false, error: `${bin} sandbox rename: unexpected argument "${tail[2]}"` };
+    }
+    return { ok: true, args: { ...args, subcommand: "rename", name: tail[0], newName: tail[1] } };
+  }
   if (head !== "create" && head !== "install" && head !== "list") {
     return {
       ok: false,
-      error: `${bin} sandbox: unknown subcommand "${head}" — expected create, list, or upgrade`,
+      error: `${bin} sandbox: unknown subcommand "${head}" — expected create, list, rename, or upgrade`,
       showHelp: true,
     };
   }
@@ -273,6 +296,9 @@ export async function runSandboxCommand(rest: string[], bin: string): Promise<nu
     stderr: (s: string) => process.stderr.write(s),
   };
   if (a.subcommand === "list") return await runSandboxList({ bin, json: a.json }, io);
+  if (a.subcommand === "rename") {
+    return await runSandboxRename({ bin, from: a.name as string, to: a.newName as string }, io);
+  }
   if (a.subcommand === "upgrade") {
     return await runSandboxUpgrade({ bin, name: a.name as string, version: a.version as string }, io);
   }

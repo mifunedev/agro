@@ -124,7 +124,7 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
   process.stdout.write(`${bin} — ${title} (v${VERSION})
 
 Usage:
-  ${bin} sandbox <args...>      Create, list, and upgrade sandboxes (create|list|upgrade)
+  ${bin} sandbox <args...>      Create, list, rename, and upgrade sandboxes (create|list|rename|upgrade)
   ${bin} shell [name]           Open a shell on any node, brain or hand, as sandbox
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
