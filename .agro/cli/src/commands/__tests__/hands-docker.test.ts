@@ -485,6 +485,17 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls).toEqual([]);
   });
 
+  it.each([[["--profile", "agro", "--disposable"]], [["--disposable", "--profile=agro"]]])(
+    "refuses %j with the console-only line, not the sandbox-profile line",
+    async (flags) => {
+      const r = fakeDocker();
+      const h = harness(r.run);
+      expect(await runHands(["create", ...flags], h.io, h.deps)).toBe(1);
+      expect(h.stderr()).toBe("agro hands create: --disposable applies only to console hands\n");
+      expect(r.calls).toEqual([]);
+    },
+  );
+
   it("refuses --operator and check", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
@@ -627,6 +638,18 @@ describe("agro hands with hands.provider docker", () => {
     expect(writes(r.calls)).toEqual([]);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" || args[0] === "run")).toBe(false);
     expect(r.calls.some((c) => c.cmd === "ssh" || (c.cmd === "git" && (c.args.includes("remote") || c.args.includes("push"))))).toBe(false);
+  });
+
+  it.each([
+    ["--project", "o/r"],
+    ["--clone", "o/r"],
+  ])("refuses a host create with %s before any brain project lookup", async (...flag) => {
+    const r = fakeDocker();
+    const h = harness(r.run, {}, []);
+    expect(await runHands(["create", "--provider", "docker", ...flag], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro hands create: ${INSIDE_ONLY}\n`);
+    expect(writes(r.calls)).toEqual([]);
+    expect(r.calls.some((c) => c.cmd === "git" || c.cmd === "ssh")).toBe(false);
   });
 
   it("creates a hand on the host with the public key of the only brain and prints no SSH host", async () => {

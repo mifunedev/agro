@@ -1579,6 +1579,32 @@ describe("agro hands create --desktop", () => {
     });
   });
 
+  it.each([
+    [["--profile", "agro", "--disposable"], "--profile"],
+    [["--disposable", "--profile=agro"], "--disposable"],
+  ])(
+    "refuses %j on exedev hands with the console-only line for %s before any provider call",
+    async (flags, refused) => {
+      const home = mkdtempSync(join(tmpdir(), "agro-hand-disposable-"));
+      try {
+        const runs: string[][] = [];
+        const h = harness([{ status: 200 }], {
+          userHome: () => home,
+          run: (cmd, args) => {
+            runs.push([cmd, ...args]);
+            return { status: 0, stdout: "{}" };
+          },
+        });
+        expect(await runHands(["--provider", "exedev", "create", ...flags], h.io, h.deps)).toBe(1);
+        expect(h.stderr()).toBe(`agro hands create: ${refused} applies only to console hands\n`);
+        expect(runs).toEqual([]);
+        expect(h.calls).toEqual([]);
+      } finally {
+        rmSync(home, { recursive: true, force: true });
+      }
+    },
+  );
+
   it("refuses --desktop on exedev hands before any provider call", async () => {
     const home = mkdtempSync(join(tmpdir(), "agro-hand-desktop-"));
     try {

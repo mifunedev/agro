@@ -33,6 +33,7 @@ import {
   dockerPreflight,
   HAND_LABEL,
   HAND_PREFIX,
+  INSIDE_BRAIN_ONLY,
   PROFILE_LABEL,
   type DockerDeps,
 } from "../lib/hands/docker-provider.js";
@@ -757,6 +758,9 @@ async function runCreate(
     return 1;
   }
   const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count } = parsed.args;
+  if (providerId === "docker" && (project ?? clone) !== undefined && !dockerInContainer(deps)) {
+    return failed(io, prefix, INSIDE_BRAIN_ONLY);
+  }
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1167,6 +1171,10 @@ function consoleOnlyFlag(
 
 const CONTAINERENV_FILE = "/run/.containerenv";
 
+function dockerInContainer(deps: HandsDeps): boolean {
+  return deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE);
+}
+
 function dockerDeps(deps: HandsDeps, brainName: string | undefined): DockerDeps {
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
   return {
@@ -1174,7 +1182,7 @@ function dockerDeps(deps: HandsDeps, brainName: string | undefined): DockerDeps 
     env: deps.env,
     hostname: deps.hostname,
     home: deps.userHome,
-    inContainer: () => deps.exists(DOCKERENV_FILE) || deps.exists(CONTAINERENV_FILE),
+    inContainer: () => dockerInContainer(deps),
     ...(brainName === undefined ? {} : { brainName }),
     version: deps.version,
     publicKey: () => (deps.exists(keyPath) ? deps.readFile(keyPath) : undefined),

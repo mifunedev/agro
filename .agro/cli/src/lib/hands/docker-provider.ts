@@ -81,7 +81,7 @@ const RECREATE_BRAIN =
   "recreate the brain with the current agro: run agro sandbox install docker --name <name> on the host";
 const BRAIN_FORMAT = `{{.ID}}\t{{.Networks}}\t{{.Label "${NODE_ID_LABEL}"}}`;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
-const INSIDE_BRAIN_ONLY =
+export const INSIDE_BRAIN_ONLY =
   "docker hands are reachable only on the network of their brain; run this verb inside the brain";
 
 export interface DockerDeps {
