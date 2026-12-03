@@ -50,10 +50,10 @@ export function assertSandboxName(name: string, host: string): void {
 }
 
 export function assertHostnameFits(entry: string, hostname: string): void {
-  if (hostname.length > 63) {
+  if (!SERVICE_NAME.test(hostname)) {
     throw new Error(
-      `sandbox name "${hostname}" is longer than 63 characters and cannot be the container hostname — ` +
-        `rename it with \`${activeBin()} config set --sandbox ${entry} name <new name>\``,
+      `sandbox name "${hostname}" is not a valid hostname — use 1-63 lowercase letters, digits and dashes, ` +
+        `starting and ending with a letter or digit; rename it with \`${activeBin()} config set --sandbox ${entry} name <new name>\``,
     );
   }
 }

@@ -86,12 +86,13 @@ function readSeedConfig(repo: string | undefined): AgroConfig | undefined {
   return existsSync(file) ? readAgroConfig(file) : undefined;
 }
 
-function assertInstallName(name: string, host: string): void {
-  if (ENTRY_NAME.test(name) && existsSync(agroConfigPath(entryRoot(name)))) return assertHostnameFits(name, name);
+function assertInstallName(name: string, host: string, existing: AgroConfig | undefined): void {
+  if (existing !== undefined) return assertHostnameFits(name, composeProjectName(existing));
   assertSandboxName(name, host);
 }
 
 function readEntryConfig(name: string, command: string): AgroConfig | undefined {
+  if (!ENTRY_NAME.test(name)) return undefined;
   const root = entryRoot(name);
   return existsSync(agroConfigPath(root)) ? readSandboxEntry(root, command) : undefined;
 }
@@ -145,12 +146,16 @@ function seedConfig(
   return config;
 }
 
-async function runWizard(config: AgroConfig, io: SandboxIO, host: string): Promise<void> {
+async function runWizard(config: AgroConfig, entry: string, io: SandboxIO, host: string, command: string): Promise<string> {
   const ask = io.ask ?? prompt.ask;
   const { askDefaulted, askYesNo } = prompt;
 
-  config.name = await askDefaulted(ask, "Sandbox name", config.name ?? "");
-  assertInstallName(config.name, host);
+  const answer = await askDefaulted(ask, "Sandbox name", config.name ?? "");
+  if (answer !== config.name) {
+    assertInstallName(answer, host, readEntryConfig(answer, command));
+    config.name = answer;
+    entry = answer;
+  }
   config.timezone = await askDefaulted(ask, "Timezone", config.timezone ?? "UTC");
   config.git = {
     userName: await askDefaulted(ask, "Git user name", config.git?.userName ?? ""),
@@ -182,6 +187,7 @@ async function runWizard(config: AgroConfig, io: SandboxIO, host: string): Promi
     config.storage?.homePath ?? "",
   );
   if (homePath !== "") config.storage = { ...config.storage, homePath: resolve(homePath) };
+  return entry;
 }
 
 export async function runSandboxInstall(
@@ -205,15 +211,17 @@ export async function runSandboxInstall(
   const repoSeed = readSeedConfig(checkout);
   const name = opts.name ?? repoSeed?.name ?? nextDefaultName(run);
   const host = opts.hostname ?? hostname();
+  const command = `${opts.bin} sandbox install`;
+  const existing = readEntryConfig(name, command);
   try {
-    assertInstallName(name, host);
+    assertInstallName(name, host, existing);
   } catch (error) {
-    io.stderr(`${opts.bin} sandbox install: ${messageOf(error)}\n`);
+    io.stderr(`${command}: ${messageOf(error)}\n`);
     return 1;
   }
 
-  const existing = readEntryConfig(name, `${opts.bin} sandbox install`);
-  const config = seedConfig(name, checkout, mergeSettings(existing, repoSeed), run);
+  const config = seedConfig(nonEmpty(existing?.name) ?? name, checkout, mergeSettings(existing, repoSeed), run);
+  let entry = name;
 
   const buildRequested =
     config.image?.mode === "build" &&
@@ -244,7 +252,7 @@ export async function runSandboxInstall(
   const homePathBeforeWizard = config.storage?.homePath;
   if (interactive) {
     prompt.header("Configure the sandbox  (press Enter to accept the shown default)");
-    await runWizard(config, io, host);
+    entry = await runWizard(config, entry, io, host, command);
     const chosen = config.storage?.homePath;
     if (chosen !== undefined && chosen !== homePathBeforeWizard) {
       try {
@@ -272,7 +280,7 @@ export async function runSandboxInstall(
     ...(useNoBuild ? { noBuild: true } : {}),
   };
 
-  const target = readEntryConfig(config.name as string, `${opts.bin} sandbox install`);
+  const target = readEntryConfig(entry, command);
   const identified = withNodeIdentity(
     { ...config, nodeId: target?.nodeId, storage: { ...config.storage, homeVolume: target?.storage?.homeVolume } },
     target === undefined ? undefined : composeProjectName(target),
@@ -289,14 +297,14 @@ export async function runSandboxInstall(
     }
   }
 
-  const root = entryRoot(config.name as string);
+  const root = entryRoot(entry);
   mkdirSync(root, { recursive: true });
   writeAgroConfig(root, identified);
   materialize(root, materializeOptions(config));
 
   const code = await runSandbox({ ...sandboxOpts, cwd: root }, io);
   if (code === 0) {
-    io.stdout(`next: ${opts.bin} shell ${config.name}\n`);
+    io.stdout(`next: ${opts.bin} shell ${entry}\n`);
   }
   return code;
 }
