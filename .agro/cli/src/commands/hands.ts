@@ -125,6 +125,13 @@ function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
   return join(brainHarnessRoot(deps.env, deps.userHome()), "projects", slug.owner, slug.repo);
 }
 
+const SSH_URL = /^ssh:\/\/(?:[^@/]+@)?([^@:/]+)(?::\d+)?\//;
+const SCP_URL = /^(?:[^@/:]+@)?([^@/:]+):(?!\/\/)/;
+
+function remoteUrlHost(url: string): string | undefined {
+  return (SSH_URL.exec(url) ?? SCP_URL.exec(url))?.[1];
+}
+
 function sshOptions(hand: Hand): string[] {
   const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
   return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
@@ -1047,11 +1054,12 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
     io.stderr(`${prefix}: hand ${parsed.ref} has no index\n`);
     return 1;
   }
-  const sshDest = resolved.hand.sshDest;
-  if (sshDest !== null) {
+  const { sshHost, sshDest } = resolved.hand;
+  if (sshHost !== null && sshDest !== null) {
     const current = deps.run("git", ["-C", found.path, "remote", "get-url", remote], { stdio: "capture" });
     const url = current.stdout?.trim() ?? "";
-    if (current.status === 0 && !url.startsWith(`${sshDest}:`)) {
+    const host = current.status === 0 ? remoteUrlHost(url) : undefined;
+    if (host !== undefined && host !== sshHost) {
       const expected = `${sshDest}:${handProjectPath(parsed.project)}`;
       io.stderr(
         `${prefix}: remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${found.path} remote set-url ${remote} ${expected}\n`,
