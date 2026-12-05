@@ -8,12 +8,15 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- `agro tool install gh --host` adds a pinned `gh` to host `~/.local`, sandbox or not; `agro tool uninstall gh` removes it. `agro tool list` marks baked-in host tools `installable` or `system` ([#1719](https://github.com/mifunedev/agro/issues/1719)).
+
 ## [0.44.0] - 2026-12-05
 
 ### Added
 
 - Add `agro hands lifecycle` to read and set the auto-pause idle timeout of a console hand, and `agro hands create --idle-timeout` to set it at creation ([#1717](https://github.com/mifunedev/agro/issues/1717)).
-- `agro tool install gh --host` installs a pinned `gh` into `~/.local` on a host without a sandbox. `agro tool --help` and the docs state that the sandbox image ships `gh` ([#1719](https://github.com/mifunedev/agro/issues/1719)).
 
 ### Removed
 
