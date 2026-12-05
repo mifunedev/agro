@@ -24,7 +24,7 @@
         "The changed tracked code adds no explanatory comments."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Advisor re-ran in the task worktree. executed: grep -rn 1.102.3 .agro/cli/src exit 1 (no match). executed: vitest tool-catalog/tool/t3-mobile from repo root exit 0, 318 passed (308 baseline); covers rendered-script cases fresh, update, current, checksum mismatch, invalid .sha256, unresolved version x2, and rerun in sandbox/host plus herdr short-circuit. executed: pnpm run typecheck exit 0. reasoned: script reads TarballsVersion, downloads tailscale_<v>_<arch>.tgz, sha256sum -c against <tarball>.sha256 (diff inspected). executed: ste-check on docs/installation.md changed lines no findings. reasoned: docs paragraph and table row state latest, checksum, refusal, rerun-to-update. reasoned: CHANGELOG Unreleased ### Security entry added. reasoned: no comment lines added (diff inspected). Plan vitest command corrected to the repo-root form; the --dir form matches no include glob.",
       "dependsOn": [],
       "files": [
@@ -35,7 +35,8 @@
         "docs/installation.md",
         "CHANGELOG.md"
       ],
-      "commit": "78770438"
+      "commit": "78770438",
+      "rounds": 1
     },
     {
       "id": "US-002",
