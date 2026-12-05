@@ -345,6 +345,30 @@ describe("agro hands fetch", () => {
     expect(h.stderr()).toBe("");
   });
 
+  it.each([
+    "sandbox@calm-lynx.tail1234.ts.net:projects/acme/widget",
+    "sandbox@CALM-LYNX:projects/acme/widget",
+    "sandbox@[fd7a:115c::1]:projects/acme/widget",
+  ])("fetches the remote %s", async (url) => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", url);
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: RUNNING }], r.run);
+    expect(await runHands(["fetch", "#7", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(r.calls.at(-1)?.args).toEqual(["-C", project, "fetch", "hand-7"]);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("refuses a remote at a host that only shares the alias prefix", async () => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", "sandbox@calm-lynx-1:projects/acme/widget");
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: RUNNING }], r.run);
+    expect(await runHands(["fetch", "#7", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(r.calls.some((c) => c.args.includes("fetch"))).toBe(false);
+    expect(h.stderr()).toContain(`git -C ${project} remote set-url hand-7 sandbox@calm-lynx:projects/acme/widget`);
+  });
+
   it("refuses an ssh:// remote at the console SSH host", async () => {
     const { home, project } = brainHome();
     git(project, "remote", "add", "hand-7", "ssh://sandbox@hand-7.example/~/projects/acme/widget");
