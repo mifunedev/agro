@@ -79,6 +79,7 @@ Status: DRAFT
 - [ ] The `CHANGELOG.md` entry states that `sshHost` in `list --json` and `create --json` is the alias for a console hand.
 - [ ] `docs/lifecycle-commands.md` states the `fetch` refusal for a remote at another host.
 - [ ] `fetch` compares the host of the remote URL with `sshHost`. It reads the host from `[user@]host:path` and from `ssh://[user@]host[:port]/path`. A remote at the same host fetches. A remote at another host gets the refusal. A URL of another form fetches as before. Tests prove the `ssh://` form at the same host and at another host.
+- [ ] The `fetch` host comparison ignores case and accepts a host that starts with `<sshHost>.`, such as the tailnet FQDN. A bracketed IPv6 host does not parse, so `fetch` runs as before. Tests prove the FQDN form, an uppercase host, and the IPv6 form.
 - [ ] `npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0.
 
 ## Summary
