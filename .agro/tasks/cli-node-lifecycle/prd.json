@@ -64,7 +64,7 @@
       "title": "Document the verb and the flag",
       "description": "As an operator, I want the docs and the changelog to describe `agro hands lifecycle` and `create --idle-timeout` so that I can find the feature without the source.",
       "acceptanceCriteria": [
-        "`docs/lifecycle-commands.md` lists `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `--idle-timeout` in the `agro hands` row of the verb table. \u00a7 Console hands has a bullet that states the read output, the three values, operator authority, the console range check, and the console-only scope.",
+        "`docs/lifecycle-commands.md` lists `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `--idle-timeout` in the `agro hands` row of the verb table. § Console hands has a bullet that states the read output, the three values, operator authority, the console range check, and the console-only scope.",
         "`.agro/skills/sandbox/references/hands.md` names `agro hands lifecycle <hand> --operator --idle-timeout <minutes|off|default>` next to the `pause` guidance.",
         "`CHANGELOG.md` has one `### Added` entry under `## [Unreleased]`, at most 250 characters, linked to issue #1717.",
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` reports no finding on the changed lines.",
@@ -106,5 +106,6 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1718
 }
