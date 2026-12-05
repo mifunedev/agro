@@ -49,8 +49,8 @@
         "`npm run typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: help tests pass; HANDS_VERBS includes lifecycle; help has the lifecycle usage line, create --idle-timeout, and the spec Help paragraph verbatim plus one paragraph. AC2 executed: parser tests for n, off->0, default (null on lifecycle, omitted on create), both flag forms, bad values exit 1 with no request. AC3-4 executed: five-line tests for default, stored, off, does not apply, free range, last auto-pause, missing index/alias; PATCH path/body 60/0/null then lines. AC5 executed: exact JSON line in spec field order; 403/422/404 with and without --json give empty stdout, one stderr line, exit 1. AC6 executed: no hand, two hands, unknown flag match pause. AC7 executed: exedev and docker refusals with no run call and no fetch. AC8 executed: 41 tests red first per worker. AC9 executed by advisor: npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands/__tests__/ exit 0 (644 pass). AC10 executed by advisor: npm run typecheck exit 0. Worker note: one npx tsx download from npm (no console call) while capturing output; throwaway test file deleted before commit.",
       "dependsOn": [
         "US-001"
       ],
@@ -59,7 +59,8 @@
         ".agro/cli/src/command-table.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "0931d52e"
     },
     {
       "id": "US-003",
