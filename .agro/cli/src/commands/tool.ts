@@ -420,8 +420,10 @@ async function installOnHost(
     io.stderr(`${bin} tool: ${messageOf(err)}\n`);
     return 1;
   }
+  const updatesOwnInstall =
+    entry.updatesOnRerun === true && (hasReceipt || hostBinaryUnderPrefix(entry, prefix));
   if (
-    entry.updatesOnRerun !== true &&
+    !updatesOwnInstall &&
     await probeInstalled(target, entry, undefined, installEnv) === true &&
     (hasReceipt || entry.hostInstallUser === "root" || !hostBinaryUnderPrefix(entry, prefix))
   ) {

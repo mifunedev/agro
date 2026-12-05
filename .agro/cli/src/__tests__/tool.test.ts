@@ -855,6 +855,32 @@ describe("agro tool install tailscale — starts the daemon", () => {
     expect(installerCalls(calls)[0].args.join(" ")).toContain("pkgs.tailscale.com/stable");
   });
 
+  it("keeps the already-installed short-circuit for a tailscale outside the prefix with no receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    const { calls, run } = hostRunner();
+    const { io, out } = makeIo();
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX };
+    expect(await runToolInstall("tailscale", opts, io)).toBe(0);
+    expect(hostText(out)).toContain("tailscale: already installed (tailscale)");
+    expect(installerCalls(calls)).toEqual([]);
+  });
+
+  it("reruns the installer on the host for a tailscale in the prefix with no receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    mkdirSync(join(user.prefix, "bin"), { recursive: true });
+    writeFileSync(join(user.prefix, "bin", "tailscale"), "");
+    const { calls, run } = hostRunner();
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX };
+    expect(await runToolInstall("tailscale", opts, makeIo().io)).toBe(0);
+    expect(installerCalls(calls)).toHaveLength(1);
+  });
+
   it("keeps the already-installed short-circuit on the host for another tool with a receipt", async () => {
     const repo = makeRepo();
     const home = emptyStateHome();

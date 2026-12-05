@@ -792,13 +792,33 @@ describe("the tailscale install script resolves, verifies, and refreshes the lat
   it.each([
     ["an unparseable version", '{"TarballsVersion": "latest"}'],
     ["a failed request", ""],
-  ])("refuses %s before any tarball download", (_case, json) => {
+  ])("refuses %s on a fresh install before any tarball download", (_case, json) => {
     const t = setup({ json });
     const r = t.run();
     expect(r.status).not.toBe(0);
     expect(r.stderr).toContain(JSON_URL);
     expect(t.tarballFetched()).toBe(false);
     expect(t.installedVersion()).toBeUndefined();
+  });
+  it.each([
+    ["an unparseable version", '{"TarballsVersion": "latest"}'],
+    ["a failed request", ""],
+  ])("keeps an installed tailscale and exits 0 on %s", (_case, json) => {
+    const t = setup({ json, installed: OLDER });
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toContain(`could not resolve the latest stable Tailscale version from ${JSON_URL}; keeping tailscale ${OLDER}`);
+    expect(t.tarballFetched()).toBe(false);
+    expect(t.installedVersion()).toBe(OLDER);
+  });
+
+  it("keeps an installed tailscale that is newer than the latest stable", () => {
+    const t = setup({ installed: "1.110.0" });
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(`tailscale 1.110.0 is newer than the latest stable ${LATEST}; keeping it`);
+    expect(t.tarballFetched()).toBe(false);
+    expect(t.installedVersion()).toBe("1.110.0");
   });
 });
 

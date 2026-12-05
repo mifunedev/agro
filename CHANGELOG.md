@@ -14,7 +14,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Security
 
-- `agro tool install tailscale` installs the latest stable Tailscale, verified against the published SHA-256, instead of a pinned 1.102.3, and a rerun updates it ([#1714](https://github.com/mifunedev/agro/issues/1714)).
+- `agro tool install tailscale` installs the latest stable Tailscale instead of a pinned 1.102.3, and checks the tarball against the SHA-256 that Tailscale publishes next to it, over HTTPS. A rerun updates Tailscale ([#1714](https://github.com/mifunedev/agro/issues/1714)).
 
 ## [0.42.0] - 2026-12-01
 
