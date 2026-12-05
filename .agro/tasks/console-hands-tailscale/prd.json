@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1726-console-hands-tailscale",
+  "description": "Reach console hands over Tailscale by alias: the console hand SSH host defaults to the hand alias (its MagicDNS name).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Console hand SSH host defaults to the alias",
+      "description": "As an operator on a brain in the tailnet, I want `agro hands` to reach a console hand at its alias. Then `exec`, `fetch`, and the `hand-<index>` push remote work through Tailscale SSH without a brain key in agro-console.",
+      "acceptanceCriteria": [
+        "`toHand` in `.agro/cli/src/lib/hands/console-provider.ts` sets `sshHost` to the node alias when the node has an alias and a console `sshHost`. `sshDest` is `sandbox@<alias>`.",
+        "When the node alias is null, `sshHost` is the console `sshHost`. When the console `sshHost` is null, `sshHost` and `sshDest` are null.",
+        "`hostKeyAlias` stays the node uuid.",
+        "A test proves that `agro hands exec <hand> -- <cmd>` on a console hand runs `ssh` with `sandbox@<alias>` and `HostKeyAlias=<uuid>`, and that the SSH options do not contain `BatchMode`.",
+        "A test proves that `create --project` on a console hand points the remote `hand-<index>` at `sandbox@<alias>:projects/<owner>/<repo>`.",
+        "A test proves that `list --json` and `create --json` print the alias as `sshHost` and `ssh sandbox@<alias>` as `ssh`.",
+        "A test proves the alias-null fallback to the console `sshHost`.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/cli/src/commands/__tests__/hands-project.test.ts` exits 0.",
+        "`npm --prefix .agro/cli run typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Document console hands over Tailscale",
+      "description": "As an operator, I want the help text, the docs, and the sandbox skill reference to say how console hands connect. Then I know that the brain must join the tailnet, and I expect a one-time Tailscale SSH check.",
+      "acceptanceCriteria": [
+        "The `agro hands --help` text in `.agro/cli/src/commands/hands.ts` states three facts for console hands. SSH connects to `sandbox@<alias>` over Tailscale. The brain must be in the same tailnet. The first connection can ask for a one-time Tailscale SSH check in a browser.",
+        "`docs/lifecycle-commands.md` states the same three facts in the console hands section and no longer says `sandbox@<sshHost>` for console hands.",
+        "The console column of the SSH destination row in `.agro/skills/sandbox/references/hands.md` reads `sandbox@<alias>` over Tailscale, and the console remote examples use `sandbox@<alias>`.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that links issue #1726.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/sandbox/references/hands.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Manual review transcript",
+      "description": "As the advisor, I want a command transcript from a real brain so that the PR shows the change against a live console hand.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/console-hands-tailscale/evidence/manual-review.md` records `agro hands list --json` from the built CLI of the branch, and the console hand 96 row shows `sshHost` `tranquil-grove-j2r76c`.",
+        "The transcript records `agro hands exec 96 -- hostname` from the built CLI of the branch, with its exit status. If Tailscale SSH asks for the browser check, the transcript records the prompt text and the status.",
+        "The transcript runs only read-only commands and creates no hand."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/console-hands-tailscale/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
