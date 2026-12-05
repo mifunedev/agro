@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- `agro tool install gh --host` installs a pinned `gh` into `~/.local` on a host without a sandbox. `agro tool --help` and the docs state that the sandbox image ships `gh` ([#1719](https://github.com/mifunedev/agro/issues/1719)).
+
 ## [0.43.0] - 2026-12-05
 
 ### Added
