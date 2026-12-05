@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add `agro hands lifecycle` to read and set the auto-pause idle timeout of a console hand, and `agro hands create --idle-timeout` to set it at creation ([#1717](https://github.com/mifunedev/agro/issues/1717)).
+
 ## [0.43.0] - 2026-12-05
 
 ### Added
