@@ -48,8 +48,8 @@
         "Typecheck passes: `pnpm typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": true,
-      "notes": "Advisor reran in task checkout. AC1-AC3 executed: tool.test.ts host-row test (gh kind installable/installable true/hostCapable true/location host; docker-cli kind system/installable false; docker-engine installable true). AC4 executed: sandbox-running row test keeps baked-in/false/sandbox. AC5 executed: install gh --host test asserts NPM_USER_PREFIX=host prefix and hostTools.gh receipt. AC6 executed: gh-outside-prefix test prints gh: already installed (gh), no installer, no receipt. AC7 executed: sandbox-running install/uninstall gh exit 1, stderr sandbox image, no docker exec. AC8 executed: host uninstall with receipt runs only rm -f <prefix>/bin/gh and drops receipt. AC9 executed: docker-cli test keeps both-path refusal with base image text. AC10 executed: agro run -- pnpm vitest run tool.test.ts tool-catalog.test.ts exit 0 (290/290). AC11 executed: agro run -- pnpm typecheck exit 0. Full suite: 4107 passed, 2 failed = baseline only.",
+      "passes": false,
+      "notes": "Advisor reran in task checkout. AC1-AC3 executed: tool.test.ts host-row test (gh kind installable/installable true/hostCapable true/location host; docker-cli kind system/installable false; docker-engine installable true). AC4 executed: sandbox-running row test keeps baked-in/false/sandbox. AC5 executed: install gh --host test asserts NPM_USER_PREFIX=host prefix and hostTools.gh receipt. AC6 executed: gh-outside-prefix test prints gh: already installed (gh), no installer, no receipt. AC7 executed: sandbox-running install/uninstall gh exit 1, stderr sandbox image, no docker exec. AC8 executed: host uninstall with receipt runs only rm -f <prefix>/bin/gh and drops receipt. AC9 executed: docker-cli test keeps both-path refusal with base image text. AC10 executed: agro run -- pnpm vitest run tool.test.ts tool-catalog.test.ts exit 0 (290/290). AC11 executed: agro run -- pnpm typecheck exit 0. Full suite: 4107 passed, 2 failed = baseline only. | Reopened by /code-review pass 1 on #1720: uninstall cannot remove a receipted host gh while the sandbox runs; refusal reuses install text; --host flag help too narrow.",
       "dependsOn": [
         "US-001"
       ],
@@ -58,7 +58,8 @@
         ".agro/cli/src/__tests__/tool.test.ts"
       ],
       "external": false,
-      "commit": "f9784c44"
+      "commit": "f9784c44",
+      "rounds": 1
     },
     {
       "id": "US-003",
@@ -75,8 +76,8 @@
         "`pnpm vitest run` exits 0, except for failures recorded in `evidence/baseline.md`."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "Accepted 75065472 (worker; advisor re-ran every gate). 1: `agro run -- pnpm -C .agro/cli build` exit 0, then `node .agro/cli/dist/agro.js tool --help` exit 0; `grep -c \"Most tools are baked into the image\"` = 0. 2: help lists docker-cli and gh under \"The sandbox image ships these tools\" (derived from TOOL_CATALOG kind baked-in) and prints \"For example, `agro tool install gh --host` installs `gh` on a host without a sandbox.\" 3-5: docs/installation.md diff read: § Tools names the image copy and `agro tool install gh --host`; § Host tools has the gh row (pinned binary in ~/.local, invoking user, refused; the image ships gh); KIND installable/system sentence present. 6: one [Unreleased] ### Added entry, 229 characters. 7: `bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exit 0, no findings. 8: `agro run -- pnpm vitest run --maxWorkers=1` 128/130 files pass; only the 2 baseline failures (invalid-entry old-box, antigravity-statusline mode). Typecheck `agro run -- pnpm -C .agro/cli typecheck` exit 0. Rerun after the VM OOM restart.",
+      "passes": false,
+      "notes": "Accepted 75065472 (worker; advisor re-ran every gate). 1: `agro run -- pnpm -C .agro/cli build` exit 0, then `node .agro/cli/dist/agro.js tool --help` exit 0; `grep -c \"Most tools are baked into the image\"` = 0. 2: help lists docker-cli and gh under \"The sandbox image ships these tools\" (derived from TOOL_CATALOG kind baked-in) and prints \"For example, `agro tool install gh --host` installs `gh` on a host without a sandbox.\" 3-5: docs/installation.md diff read: § Tools names the image copy and `agro tool install gh --host`; § Host tools has the gh row (pinned binary in ~/.local, invoking user, refused; the image ships gh); KIND installable/system sentence present. 6: one [Unreleased] ### Added entry, 229 characters. 7: `bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exit 0, no findings. 8: `agro run -- pnpm vitest run --maxWorkers=1` 128/130 files pass; only the 2 baseline failures (invalid-entry old-box, antigravity-statusline mode). Typecheck `agro run -- pnpm -C .agro/cli typecheck` exit 0. Rerun after the VM OOM restart. | Reopened by /code-review pass 1 on #1720: uninstall cannot remove a receipted host gh while the sandbox runs; refusal reuses install text; --host flag help too narrow.",
       "dependsOn": [
         "US-002"
       ],
@@ -87,7 +88,8 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": "75065472"
+      "commit": "75065472",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -101,8 +103,8 @@
         "The story deletes the temp dir, and `test ! -e <temp dir>` exits 0."
       ],
       "priority": 4,
-      "passes": true,
-      "notes": "Accepted 0cb849b7 (worker transcript; advisor read evidence/manual-review.md and re-checked). 1: every command runs node .agro/cli/dist/agro.js (built from 5d6f24b3), one fenced block each with exit codes. 2: real home read-only: tool list exit 0 (gh installable yes, docker-cli system yes), tool status gh exit 0 (KIND installable, gh version 2.106.1, on the host: yes), tool status gh --json exit 0 (kind installable, installable true, location host). 3: HOME=$T/home PATH=$T/shim (shim = /usr/local/bin + /usr/bin symlinks minus gh; `PATH=$T/shim command -v gh` exit 1): tool install gh --path <worktree> exit 0 (sha256 OK, $T/home/.local/bin/gh, hostTools.gh written), tool status gh exit 0 (installable yes), tool uninstall gh exit 0 (binary removed, hostTools {}). Extra: second install prints \"gh: already installed (gh)\" exit 0 with no download; second uninstall exit 1 \"agro tool: no record of installing gh on this host.\" 4: sha256sum /usr/bin/gh before and after d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c; advisor re-ran it after acceptance: same. 5: rm -rf \"$T\"; test ! -e \"$T\" exit 0; advisor ls of gh-review.* finds nothing.",
+      "passes": false,
+      "notes": "Accepted 0cb849b7 (worker transcript; advisor read evidence/manual-review.md and re-checked). 1: every command runs node .agro/cli/dist/agro.js (built from 5d6f24b3), one fenced block each with exit codes. 2: real home read-only: tool list exit 0 (gh installable yes, docker-cli system yes), tool status gh exit 0 (KIND installable, gh version 2.106.1, on the host: yes), tool status gh --json exit 0 (kind installable, installable true, location host). 3: HOME=$T/home PATH=$T/shim (shim = /usr/local/bin + /usr/bin symlinks minus gh; `PATH=$T/shim command -v gh` exit 1): tool install gh --path <worktree> exit 0 (sha256 OK, $T/home/.local/bin/gh, hostTools.gh written), tool status gh exit 0 (installable yes), tool uninstall gh exit 0 (binary removed, hostTools {}). Extra: second install prints \"gh: already installed (gh)\" exit 0 with no download; second uninstall exit 1 \"agro tool: no record of installing gh on this host.\" 4: sha256sum /usr/bin/gh before and after d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c; advisor re-ran it after acceptance: same. 5: rm -rf \"$T\"; test ! -e \"$T\" exit 0; advisor ls of gh-review.* finds nothing. | Reopened: transcript predates the merge of origin/development (shows microsandbox); rerun at the final head.",
       "dependsOn": [
         "US-003"
       ],
@@ -110,7 +112,8 @@
         ".agro/tasks/gh-default-package/evidence/manual-review.md"
       ],
       "external": false,
-      "commit": "0cb849b7"
+      "commit": "0cb849b7",
+      "rounds": 1
     },
     {
       "id": "US-005",
