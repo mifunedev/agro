@@ -14,7 +14,7 @@ Status: DRAFT
 - [ ] `findTool("gh").hostInstallArgv` downloads `gh_2.106.1_linux_<arch>.tar.gz` from `https://github.com/cli/cli/releases/download/v2.106.1/` for `amd64` and `arm64`. It checks SHA-256 `1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d` (amd64) and `b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024` (arm64), and exits 1 on another architecture.
 - [ ] The host installer writes only `${NPM_USER_PREFIX:-$HOME/.local}/bin/gh` and fails when `<prefix>/bin/gh --version` does not start with `gh version 2.106.1`.
 - [ ] `findTool("gh").hostUninstallArgv` removes only `${HARNESS_PREFIX_TOKEN}/bin/gh`.
-- [ ] `notInstallableReason` for `gh` names `agro tool install gh --host` for a host without a sandbox.
+- [ ] `notInstallableReason` for `gh` names `agro tool install gh --host` for a host install, with or without a sandbox. (Amended after review pass 2.)
 - [ ] A real run of the resolved host argv with `NPM_USER_PREFIX=<new temp dir>` creates `<temp dir>/bin/gh`, and that binary prints `gh version 2.106.1`. The run leaves the `sha256sum` of `/usr/bin/gh` unchanged. The run deletes the temp dir.
 - [ ] `pnpm vitest run .agro/cli/src/__tests__/tool-catalog.test.ts` exits 0.
 - [ ] Typecheck passes: `pnpm typecheck` exits 0.
