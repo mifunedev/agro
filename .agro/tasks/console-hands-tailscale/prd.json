@@ -68,8 +68,8 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Reopened: US-006 edits docs/lifecycle-commands.md, which the replay hashes; re-record after US-006. Prior: 1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added under evidence/replay; build runs gradeDecisions (provenance equals sourceProvenance()). 2 executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests).",
+      "passes": true,
+      "notes": "Re-recorded after US-006 (b436a1e2): freeze, run 1 17, build all exit 0; 17 decisions, 17/17 match oracle route and owners, observedModel claude-opus-5-5 only; diff limited to decisions.json and evidence/replay (frozen.json, R1-R17). Advisor ran npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts: exit 0 (33 passed). 1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added under evidence/replay; build runs gradeDecisions (provenance equals sourceProvenance()). 2 executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests).",
       "dependsOn": [
         "US-002",
         "US-006"
@@ -78,7 +78,8 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/console-hands-tailscale/evidence/replay/"
       ],
-      "commit": "070e3deb"
+      "commit": "b436a1e2",
+      "rounds": 2
     },
     {
       "id": "US-004",
