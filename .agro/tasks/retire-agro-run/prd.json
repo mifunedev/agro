@@ -42,7 +42,7 @@
         "`pnpm exec vitest run .agro/cli/src/__tests__/invalid-entry.test.ts .agro/cli/src/lib/__tests__/egress-policy.test.ts .agro/cli/src/lib/hands` exits 0."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "AC1 executed: test -e on 7 paths, none exist. AC2 executed: invalid-entry.test.ts 'retired run command' passes. AC3 executed: grep '^  (agro|${bin}) run' cli.ts exit 1. AC4 executed: git grep symbols exit 1. AC5 executed: grep run: command-table.ts exit 1. AC6 executed: pnpm typecheck exit 0. AC7 executed: vitest invalid-entry, egress-policy, hands, cli-first-help, lifecycle exit 0 (342 tests). Known: docs-reference.test.ts fails until US-006 removes docs mentions.",
       "dependsOn": [
         "US-001"
@@ -63,7 +63,8 @@
         ".agro/cli/src/__tests__/invalid-entry.test.ts",
         ".agro/cli/README.md"
       ],
-      "commit": "19b06ec6"
+      "commit": "19b06ec6",
+      "rounds": 1
     },
     {
       "id": "US-003",
@@ -71,13 +72,13 @@
       "description": "As a user with an old `agro.json`, I want agro to keep working and to name the dead `run` key. Then the upgrade breaks nothing silently.",
       "acceptanceCriteria": [
         "`git grep -nE 'RunSettings|RunService|RunMicrovmSettings' .agro/cli/src` prints nothing.",
-        "A test loads a config that holds `run.services` and asserts no error and exactly one stderr line: `agro.json: key \"run\" is ignored: agro run is retired`.",
+        "A test loads a config that holds `run.services` and asserts no error and exactly one stderr line: `agro.json: key \"run\" is ignored: agro run is retired; remove the key`.",
         "A test loads a config without `run` and asserts no warning.",
         "`pnpm exec vitest run .agro/cli/src/lib/__tests__/agro-config.test.ts` exits 0.",
         "`pnpm typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "AC1 executed: git grep Run* types exit 1. AC2 executed: agro-config.test.ts 'retired run key' reads a run.services config 3 times, asserts one stderr line. AC3 executed: config without run yields empty stderr. AC4 executed: vitest agro-config.test.ts exit 0 (82 tests). AC5 executed: pnpm typecheck exit 0. Note: worker wrote the source before the tests.",
       "dependsOn": [
         "US-002"
@@ -86,7 +87,8 @@
         ".agro/cli/src/lib/agro-config.ts",
         ".agro/cli/src/lib/__tests__/agro-config.test.ts"
       ],
-      "commit": "008959cf"
+      "commit": "008959cf",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -120,7 +122,7 @@
         "The route table in `.agro/skills/sandbox/SKILL.md` has exactly three routes: `host`, `hands`, `exedev`. The `host` route names `projects/<owner>/<repo>` and worktrees for parallel work.",
         "These files do not exist: `.agro/skills/sandbox/references/local-docker.md`, `.agro/skills/sandbox/references/local-msb.md`, `.agro/skills/sandbox/checks/agro-run-matrix.sh`.",
         "The hand route in `.agro/skills/sandbox/references/hands.md` uses `agro hands exec <hand> --project <owner>/<repo> -- <command>` with no `agro run`.",
-        "`.agro/skills/delegate/SKILL.md` § Dispatch record tells the advisor to run baseline, verification, and acceptance commands directly.",
+        "`.agro/skills/delegate/SKILL.md` \u00a7 Dispatch record tells the advisor to run baseline, verification, and acceptance commands directly.",
         "`git grep -nwE 'agro run|local/docker|local/msb|microsandbox' -- .agro/skills` prints nothing.",
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-skill.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts .agro/scripts/__tests__/standard-skills-link.test.ts` exits 0.",
         "`bash .agro/scripts/link-providers.sh --check` exits 0, or the link test above covers the check when the script has no `--check` flag."
@@ -151,7 +153,7 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed doc."
       ],
       "priority": 6,
-      "passes": true,
+      "passes": false,
       "notes": "AC1 executed: test -e docs/runtimes/microsandbox.md false. AC2 executed: git grep -nwE retired terms in docs, README.md, .agro/cli/README.md exit 1. AC3 executed: CHANGELOG Unreleased Removed entry names agro run and flags, both routes, the three run keys, the microsandbox install, both msb removal paths, 1721 and 1722. AC4 executed by worker: ste-check counts not increased. Tests executed: docs-reference, docs, docs-images, sandbox-skill exit 0.",
       "dependsOn": [
         "US-002",
@@ -163,7 +165,8 @@
         "README.md",
         "CHANGELOG.md"
       ],
-      "commit": "31b4a9aa"
+      "commit": "31b4a9aa",
+      "rounds": 1
     },
     {
       "id": "US-007",

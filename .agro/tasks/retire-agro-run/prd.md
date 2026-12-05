@@ -36,7 +36,7 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] `git grep -nE 'RunSettings|RunService|RunMicrovmSettings' .agro/cli/src` prints nothing.
-- [ ] A test loads a config that holds `run.services` and asserts no error and exactly one stderr line: `agro.json: key "run" is ignored: agro run is retired`.
+- [ ] A test loads a config that holds `run.services` and asserts no error and exactly one stderr line: `agro.json: key "run" is ignored: agro run is retired; remove the key`.
 - [ ] A test loads a config without `run` and asserts no warning.
 - [ ] `pnpm exec vitest run .agro/cli/src/lib/__tests__/agro-config.test.ts` exits 0.
 - [ ] `pnpm typecheck` exits 0.
