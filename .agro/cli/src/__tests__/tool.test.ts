@@ -335,7 +335,7 @@ const HOST_INSTALLERS: ReadonlyArray<readonly [string, string]> = [
   ["herdr", "herdr-linux-"],
   ["cloudflared", "cloudflared-linux-"],
   ["microsandbox", "install-msb.sh"],
-  ["tailscale", "pkgs.tailscale.com/stable/"],
+  ["tailscale", "pkgs.tailscale.com/stable"],
   ["code-server", "coder/code-server/releases/download/"],
   ["ffmpeg", "eugeneware/ffmpeg-static/releases/download/"],
   ["aws", "awscli.amazonaws.com/"],
@@ -827,14 +827,72 @@ describe("agro tool install tailscale — starts the daemon", () => {
     expect(calls.filter(isStart)).toHaveLength(1);
   });
 
-  it("still runs the start script when the sandbox reports already installed", async () => {
+  it("reruns the install script, then the start script once, when the sandbox reports already installed", async () => {
     const root = makeRepo();
     const { calls, run } = liveHost();
     const { io, out } = makeIo();
     expect(await runToolInstall("tailscale", { bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(out.join("")).toContain("tailscale: already installed");
-    expect(calls.some(isSandboxInstall)).toBe(false);
+    expect(out.join("")).not.toContain("tailscale: already installed");
+    const install = calls.findIndex(isSandboxInstall);
+    expect(install).toBeGreaterThanOrEqual(0);
+    expect(calls.filter(isSandboxInstall)).toHaveLength(1);
+    expect(calls.findIndex(sandboxStart)).toBeGreaterThan(install);
     expect(calls.filter(sandboxStart)).toHaveLength(1);
+  });
+
+  it("reruns the installer on the host when a tailscale receipt exists", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeReceipt(home.dir, "tailscale", user.prefix, "tailscale");
+    seedWorkspace(home.dir);
+    const { calls, run } = hostRunner();
+    const { io, out } = makeIo();
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX };
+    expect(await runToolInstall("tailscale", opts, io)).toBe(0);
+    expect(hostText(out)).not.toContain("already installed");
+    expect(installerCalls(calls)).toHaveLength(1);
+    expect(installerCalls(calls)[0].args.join(" ")).toContain("pkgs.tailscale.com/stable");
+  });
+
+  it("keeps the already-installed short-circuit for a tailscale outside the prefix with no receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    const { calls, run } = hostRunner();
+    const { io, out } = makeIo();
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX };
+    expect(await runToolInstall("tailscale", opts, io)).toBe(0);
+    expect(hostText(out)).toContain("tailscale: already installed (tailscale)");
+    expect(installerCalls(calls)).toEqual([]);
+  });
+
+  it("reruns the installer on the host for a tailscale in the prefix with no receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    mkdirSync(join(user.prefix, "bin"), { recursive: true });
+    writeFileSync(join(user.prefix, "bin", "tailscale"), "");
+    const { calls, run } = hostRunner();
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX };
+    expect(await runToolInstall("tailscale", opts, makeIo().io)).toBe(0);
+    expect(installerCalls(calls)).toHaveLength(1);
+  });
+
+  it("keeps the already-installed short-circuit on the host for another tool with a receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeReceipt(home.dir, "herdr", user.prefix, "herdr");
+    seedWorkspace(home.dir);
+    const { calls, run } = hostRunner();
+    const { io, out } = makeIo();
+    const opts = { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false, host: true, platform: LINUX };
+    expect(await runToolInstall("herdr", opts, io)).toBe(0);
+    expect(hostText(out)).toContain("herdr: already installed (herdr)");
+    expect(installerCalls(calls)).toEqual([]);
   });
 
   it("installs only the binaries on the host and starts no daemon", async () => {

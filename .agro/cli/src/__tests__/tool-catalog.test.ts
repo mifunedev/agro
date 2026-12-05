@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -579,9 +580,6 @@ describe("agent-browser is installed from the catalog, not the boot path", () =>
 describe("tailscale is installed from the catalog, not the boot path", () => {
   const ts = findTool("tailscale")!;
   const ENTRYPOINT = read(".devcontainer/entrypoint.sh");
-  const VERSION = "1.102.3";
-  const SHA_AMD64 = "36ddd9b51be57ffc2990cf76323cfa13643bfbb1b8a969f6183fa164741cdef5";
-  const SHA_ARM64 = "a0fa1b154af8c61f862a2259f559f7396d96c0225f4a863eae2333e1546bbe25";
 
   it("declares neither a build arg, an entrypoint guard, nor an agro.json key", () => {
     expect(Object.keys(ts)).not.toContain("buildArg");
@@ -591,22 +589,28 @@ describe("tailscale is installed from the catalog, not the boot path", () => {
 
   it("is absent from the boot path and the Dockerfile", () => {
     expect(ENTRYPOINT).not.toContain("INSTALL_TAILSCALE");
-    expect(ENTRYPOINT).not.toContain(`tailscale_${VERSION}_`);
+    expect(ENTRYPOINT).not.toContain("pkgs.tailscale.com/stable");
     expect(read(".devcontainer/Dockerfile")).not.toContain("INSTALL_TAILSCALE");
   });
 
-  it("is the sole owner of the pinned version and both checksums", () => {
-    const argv = ts.installArgv!.join(" ");
-    expect(argv).toContain(`tailscale_${VERSION}_`);
-    for (const sha of [SHA_AMD64, SHA_ARM64]) {
-      expect(argv, sha).toContain(sha);
-      expect(ENTRYPOINT, sha).not.toContain(sha);
-    }
-    expect(argv).toContain("sha256sum -c -");
+  it("pins no version and no checksum", () => {
+    const script = ts.installArgv!.join("\n");
+    expect(script).not.toMatch(/tailscale_\d+\.\d+\.\d+_/);
+    expect(script).not.toMatch(/[0-9a-f]{64}/);
+    expect(script).toContain('tarball="tailscale_${version}_$arch.tgz"');
   });
 
-  it("downloads from the pinned stable base", () => {
-    expect(ts.installArgv!.join(" ")).toContain("https://pkgs.tailscale.com/stable/");
+  it("resolves the latest stable version and checks the published checksum", () => {
+    const script = ts.installArgv!.join("\n");
+    expect(script).toContain("base=https://pkgs.tailscale.com/stable");
+    expect(script).toContain('"$base/?mode=json"');
+    expect(script).toContain("TarballsVersion");
+    expect(script).toContain('"$base/$tarball.sha256"');
+    expect(script).toContain('echo "$sha  $tmp/$tarball" | sha256sum -c -');
+  });
+
+  it("is the only tool that reruns its installer when already installed", () => {
+    expect(TOOL_CATALOG.filter((t) => t.updatesOnRerun === true).map((t) => t.id)).toEqual(["tailscale"]);
   });
 
   it("installs as the sandbox user into the home mount", () => {
@@ -647,6 +651,174 @@ describe("tailscale is installed from the catalog, not the boot path", () => {
   it("is reachable only through `agro tool install` — never through compose", () => {
     expect(read(".devcontainer/docker-compose.yml")).not.toContain("INSTALL_TAILSCALE");
     expect(read(".agro/cli/src/lib/config-render.ts")).toContain('"INSTALL_TAILSCALE"');
+  });
+});
+
+describe("the tailscale install script resolves, verifies, and refreshes the latest stable", () => {
+  const LATEST = "1.106.4";
+  const OLDER = "1.100.0";
+  const BASE = "https://pkgs.tailscale.com/stable";
+  const JSON_URL = `${BASE}/?mode=json`;
+  const TARBALL = `tailscale_${LATEST}_amd64.tgz`;
+  const dirs: string[] = [];
+  afterEach(() => {
+    while (dirs.length > 0) rmSync(dirs.pop()!, { recursive: true, force: true });
+  });
+
+  const versionScript = (version: string): string =>
+    `#!/bin/sh\necho ${version}\necho "  tailscale commit: test"\n`;
+
+  interface Fixture {
+    readonly json?: string;
+    readonly sha?: (real: string) => string;
+    readonly installed?: string;
+  }
+
+  function setup(fixture: Fixture = {}) {
+    const dir = mkdtempSync(join(tmpdir(), "agro-tailscale-script-"));
+    dirs.push(dir);
+    const stub = join(dir, "stub");
+    const served = join(dir, "served");
+    const home = join(dir, "home");
+    const prefix = join(dir, "prefix");
+    const log = join(dir, "curl.log");
+    const build = join(dir, "build", `tailscale_${LATEST}_amd64`);
+    for (const d of [stub, served, home, build]) mkdirSync(d, { recursive: true });
+
+    writeFileSync(join(build, "tailscale"), versionScript(LATEST), { mode: 0o755 });
+    writeFileSync(join(build, "tailscaled"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    const tar = spawnSync("tar", ["-czf", join(served, TARBALL), "-C", join(dir, "build"), `tailscale_${LATEST}_amd64`]);
+    expect(tar.status).toBe(0);
+    const real = createHash("sha256").update(readFileSync(join(served, TARBALL))).digest("hex");
+    writeFileSync(join(served, `${TARBALL}.sha256`), fixture.sha ? fixture.sha(real) : real);
+    if (fixture.json !== "") {
+      writeFileSync(join(served, "index.json"), fixture.json ?? `{\n\t"TarballsVersion": "${LATEST}",\n\t"Tarballs": {}\n}\n`);
+    }
+
+    writeFileSync(join(stub, "dpkg"), "#!/bin/sh\necho amd64\n", { mode: 0o755 });
+    writeFileSync(
+      join(stub, "curl"),
+      [
+        "#!/bin/sh",
+        'out=""; url=""',
+        'while [ $# -gt 0 ]; do',
+        '  case "$1" in',
+        '    -o) out="$2"; shift ;;',
+        "    -*) ;;",
+        '    *) url="$1" ;;',
+        "  esac",
+        "  shift",
+        "done",
+        `echo "$url" >> "${log}"`,
+        'case "$url" in',
+        `  "${JSON_URL}") file="${served}/index.json" ;;`,
+        `  "${BASE}/"*) file="${served}/\${url#${BASE}/}" ;;`,
+        "  *) exit 22 ;;",
+        "esac",
+        '[ -f "$file" ] || exit 22',
+        'if [ -n "$out" ]; then cp "$file" "$out"; else cat "$file"; fi',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    if (fixture.installed !== undefined) {
+      mkdirSync(join(prefix, "bin"), { recursive: true });
+      writeFileSync(join(prefix, "bin", "tailscale"), versionScript(fixture.installed), { mode: 0o755 });
+      writeFileSync(join(prefix, "bin", "tailscaled"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+    }
+
+    const script = join(dir, "install.sh");
+    writeFileSync(script, findTool("tailscale")!.installArgv![2]);
+
+    const run = () =>
+      spawnSync("bash", [script], {
+        env: { PATH: `${stub}:/usr/bin:/bin`, HOME: home, NPM_USER_PREFIX: prefix },
+        encoding: "utf8",
+      });
+    const urls = (): string[] => (existsSync(log) ? readFileSync(log, "utf8").trim().split("\n") : []);
+    const tarballFetched = (): boolean => urls().some((u) => u.endsWith(".tgz"));
+    const installedVersion = (): string | undefined => {
+      const bin = join(prefix, "bin", "tailscale");
+      if (!existsSync(bin)) return undefined;
+      return spawnSync(bin, ["--version"], { encoding: "utf8" }).stdout.split("\n")[0];
+    };
+    return { run, urls, tarballFetched, installedVersion, prefix, home };
+  }
+
+  it("installs the latest stable into the prefix on a fresh install", () => {
+    const t = setup();
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(t.urls()).toEqual([JSON_URL, `${BASE}/${TARBALL}`, `${BASE}/${TARBALL}.sha256`]);
+    expect(t.installedVersion()).toBe(LATEST);
+    expect(existsSync(join(t.prefix, "bin", "tailscaled"))).toBe(true);
+    expect(existsSync(join(t.home, ".tailscale"))).toBe(true);
+    expect(r.stdout).not.toContain("updated tailscale");
+  });
+
+  it("updates an older install and asks for a tailscaled restart", () => {
+    const t = setup({ installed: OLDER });
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(t.installedVersion()).toBe(LATEST);
+    expect(r.stdout).toContain(`updated tailscale ${OLDER} to ${LATEST}; restart tailscaled to run it`);
+  });
+
+  it("downloads nothing and exits 0 when the latest stable is installed", () => {
+    const t = setup({ installed: LATEST });
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(`tailscale ${LATEST} is the latest stable`);
+    expect(t.tarballFetched()).toBe(false);
+    expect(t.urls()).toEqual([JSON_URL]);
+  });
+
+  it("refuses a tarball that does not match the published checksum", () => {
+    const t = setup({ installed: OLDER, sha: () => "0".repeat(64) });
+    const r = t.run();
+    expect(r.status).not.toBe(0);
+    expect(t.installedVersion()).toBe(OLDER);
+  });
+
+  it("refuses a published checksum that is not 64 hex characters", () => {
+    const t = setup({ sha: () => "<html>not found</html>" });
+    const r = t.run();
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain(`${BASE}/${TARBALL}.sha256`);
+    expect(t.installedVersion()).toBeUndefined();
+  });
+
+  it.each([
+    ["an unparseable version", '{"TarballsVersion": "latest"}'],
+    ["a failed request", ""],
+  ])("refuses %s on a fresh install before any tarball download", (_case, json) => {
+    const t = setup({ json });
+    const r = t.run();
+    expect(r.status).not.toBe(0);
+    expect(r.stderr).toContain(JSON_URL);
+    expect(t.tarballFetched()).toBe(false);
+    expect(t.installedVersion()).toBeUndefined();
+  });
+  it.each([
+    ["an unparseable version", '{"TarballsVersion": "latest"}'],
+    ["a failed request", ""],
+  ])("keeps an installed tailscale and exits 0 on %s", (_case, json) => {
+    const t = setup({ json, installed: OLDER });
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stderr).toContain(`could not resolve the latest stable Tailscale version from ${JSON_URL}; keeping tailscale ${OLDER}`);
+    expect(t.tarballFetched()).toBe(false);
+    expect(t.installedVersion()).toBe(OLDER);
+  });
+
+  it("keeps an installed tailscale that is newer than the latest stable", () => {
+    const t = setup({ installed: "1.110.0" });
+    const r = t.run();
+    expect(r.status, r.stderr).toBe(0);
+    expect(r.stdout).toContain(`tailscale 1.110.0 is newer than the latest stable ${LATEST}; keeping it`);
+    expect(t.tarballFetched()).toBe(false);
+    expect(t.installedVersion()).toBe("1.110.0");
   });
 });
 

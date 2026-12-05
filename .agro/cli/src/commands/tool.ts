@@ -420,7 +420,10 @@ async function installOnHost(
     io.stderr(`${bin} tool: ${messageOf(err)}\n`);
     return 1;
   }
+  const updatesOwnInstall =
+    entry.updatesOnRerun === true && (hasReceipt || hostBinaryUnderPrefix(entry, prefix));
   if (
+    !updatesOwnInstall &&
     await probeInstalled(target, entry, undefined, installEnv) === true &&
     (hasReceipt || entry.hostInstallUser === "root" || !hostBinaryUnderPrefix(entry, prefix))
   ) {
@@ -523,7 +526,7 @@ export async function runToolInstall(
   if (entry.installArgv === undefined) return refuseContainer();
 
   const already = await probeInstalled(target, entry, "sandbox");
-  if (already === true && await sandboxMarkerExists(target, entry)) {
+  if (already === true && entry.updatesOnRerun !== true && await sandboxMarkerExists(target, entry)) {
     io.stdout(`${entry.id}: already installed (${entry.binary})\n`);
     return await runSandboxStartScript(entry, target, opts.bin, io);
   }
