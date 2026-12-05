@@ -193,8 +193,10 @@ agy     → agy --dangerously-skip-permissions
 `agent-browser`, `tailscale`, `code-server`, `ffmpeg`, `aws`,
 and `gws` are optional, installable tools:
 `agro tool install <name>` puts a pinned, checksum-verified binary into
-`~/.local`. The image ships `gh` and `docker-cli`, and `agro tool install`
-refuses both tools. `agro tool install agent-browser` downloads
+`~/.local`. The image ships `gh` and `docker-cli`. In the sandbox,
+`agro tool install` refuses both tools. On the host, with or
+without a sandbox, `agro tool install gh --host` installs `gh`.
+`agro tool install agent-browser` downloads
 about 1 GB, so it asks first. `--yes` accepts in a non-interactive run.
 
 The Docker CLI reaches the host daemon only when `access.dockerSocket` is `true`.
@@ -249,12 +251,15 @@ Removal preserves `~/.aws` and Google configuration and credentials.
 ### Host tools
 
 When no sandbox is reachable, `agro tool install` and `agro tool uninstall` act
-on the host. A host install needs Linux, because every installer is
+on the host. When a sandbox runs, `agro tool install gh --host` and
+`agro tool uninstall gh` also act on the host. A host install needs Linux, because every installer is
 Debian-specific. It also needs an existing workspace: `--path <dir>`, then
 `harnessRoot` in `~/.agro/config.json`, then `~/.agro/workspaces/harness`. The
 install records the id under `hostTools` in `~/.agro/config.json`.
 `agro tool uninstall` removes only a recorded id. `--force` removes from
 `~/.local` without a record.
+On the host, when a baked-in tool has a host installer, `agro tool list` shows
+KIND `installable` for that tool. Otherwise, `agro tool list` shows KIND `system`. For example, `gh` shows `installable` and `docker-cli` shows `system`.
 
 | Tool | Host install | Level | Sandbox |
 |------|--------------|-------|---------|
@@ -263,6 +268,7 @@ install records the id under `hostTools` in `~/.agro/config.json`.
 | `code-server` | pinned release in `~/.local/lib/code-server-<version>` | invoking user | installs into `~/.local` |
 | `aws` | pinned AWS CLI v2 bundle and launchers in the user prefix; requires `unzip` | invoking user | same layout; includes `unzip` |
 | `gws` | pinned Google Workspace CLI binary in `<prefix>/bin/gws` | invoking user | same layout |
+| `gh` | pinned binary in `~/.local` | invoking user | refused; the image ships `gh` |
 | `docker-engine` | Docker Engine and Compose from Docker's apt repository; adds you to the `docker` group | root | refused; names `access.dockerSocket` |
 | `desktop` | XFCE, XRDP, and system Tailscale; serves TCP 3389 only through Tailscale | root | refused |
 

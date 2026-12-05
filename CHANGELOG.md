@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- `agro tool install gh --host` adds a pinned `gh` to host `~/.local`, sandbox or not; `agro tool uninstall gh` removes it. `agro tool list` marks baked-in host tools `installable` or `system` ([#1719](https://github.com/mifunedev/agro/issues/1719)).
+
 ## [0.44.0] - 2026-12-05
 
 ### Added

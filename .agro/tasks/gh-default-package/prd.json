@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1719-gh-default-package",
+  "description": "gh as a default package, with truthful agro tool state: keep gh in the sandbox image, add a pinned host installer, and make agro tool list/status report the probed location.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Pinned gh host installer in the tool catalog",
+      "description": "As an operator on a host-mode node, I want `agro` to install a pinned, checked `gh` into `~/.local` so that I can use `gh` without `sudo` or a sandbox.",
+      "acceptanceCriteria": [
+        "`findTool(\"gh\")` has `kind: \"baked-in\"`, `installArgv` undefined, `uninstallArgv: null`, and `hostCapable: true`.",
+        "`findTool(\"gh\").hostInstallArgv` downloads `gh_2.106.1_linux_<arch>.tar.gz` from `https://github.com/cli/cli/releases/download/v2.106.1/` for `amd64` and `arm64`. It checks SHA-256 `1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d` (amd64) and `b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024` (arm64), and exits 1 on another architecture.",
+        "The host installer writes only `${NPM_USER_PREFIX:-$HOME/.local}/bin/gh` and fails when `<prefix>/bin/gh --version` does not start with `gh version 2.106.1`.",
+        "`findTool(\"gh\").hostUninstallArgv` removes only `${HARNESS_PREFIX_TOKEN}/bin/gh`.",
+        "`notInstallableReason` for `gh` names `agro tool install gh --host` for a host install, with or without a sandbox. (Amended after review pass 2.)",
+        "A real run of the resolved host argv with `NPM_USER_PREFIX=<new temp dir>` creates `<temp dir>/bin/gh`, and that binary prints `gh version 2.106.1`. The run leaves the `sha256sum` of `/usr/bin/gh` unchanged. The run deletes the temp dir.",
+        "`pnpm vitest run .agro/cli/src/__tests__/tool-catalog.test.ts` exits 0.",
+        "Typecheck passes: `pnpm typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "AC1 executed: tool-catalog.test.ts gh block asserts kind baked-in, installArgv undefined, uninstallArgv null, hostCapable true (agro run -- pnpm vitest run .agro/cli/src/__tests__/tool-catalog.test.ts exit 0, 161/161). AC2 executed: same tests pin URL, version 2.106.1, both SHA-256 values and the exit-1 arch branch. AC3 executed: tests assert only <prefix>/bin/gh is installed and the gh version check; real run confirmed. AC4 executed: resolveToolUninstallArgv host -> rm -f <prefix>/bin/gh, sandbox -> null (test). AC5 executed: notInstallableReason(\"agro\") contains agro tool install gh --host (test). AC6 executed by advisor: NPM_USER_PREFIX=<mktemp dir> bash -lc <resolved host argv> exit 0; sha256sum OK; <tmp>/bin/gh --version -> gh version 2.106.1 (2026-12-04); sha256sum -c /usr/bin/gh OK; rm -rf tmp; test ! -e exit 0. AC7 executed: exit 0. AC8 executed: agro run -- pnpm typecheck exit 0. Known: tool.test.ts has 2 expected failures (base image wording, hostCapable id list) owned by US-002. | Reopened by /code-review pass 2 on #1720: gh notInstallableReason limits --host to a host without a sandbox; uninstall guard should check the removal location (hostOnly). | Review-pass-2 repair accepted 9f1c7dc4: gh reason now \"To install it on the host, run `agro tool install gh --host`.\"; uninstall guard uses resolveToolUninstallArgv(entry, \"\", hostOnly); new catalog shape test. Advisor re-ran `agro run -- pnpm -C .agro/cli typecheck` exit 0 and `agro run -- pnpm vitest run --maxWorkers=1` 127/128 files (only the antigravity-statusline baseline fails). Criterion amended in prd.md/json. | Reopened by /code-review pass 3 on #1720: refusal text inside the sandbox advises the refused command and gives no removal path; --host help names only gh though docker-engine and desktop are also host-only. | Review-pass-3 text repair accepted 7b6d1b31: gh reason \"On the host, `agro tool install gh --host` installs it and `agro tool uninstall gh` removes it.\"; help derives host-only list via hostOnlyToolIds() (gh, docker-engine, desktop) and new --host flag line. Advisor re-ran typecheck exit 0 and full `agro run -- pnpm vitest run --maxWorkers=1` 127/128 files (only antigravity-statusline baseline). tool.ts unchanged.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts"
+      ],
+      "external": false,
+      "commit": "7b6d1b31",
+      "rounds": 2
+    },
+    {
+      "id": "US-002",
+      "title": "Location-aware tool rows, and gh install and uninstall on the host",
+      "description": "As an operator, I want `agro tool list` and `agro tool status` to describe the machine that they probed so that a host never reports a sandbox image fact.",
+      "acceptanceCriteria": [
+        "When the sandbox is not reachable and `agro` probes the host, the `gh` row of `agro tool list --json` has `kind: \"installable\"`, `installable: true`, `hostCapable: true`, and `location: \"host\"`.",
+        "In the same host case, the `docker-cli` row has `kind: \"system\"` and `installable: false`.",
+        "In the same host case, the `docker-engine` row has `installable: true`.",
+        "When the sandbox is running, the `gh` and `docker-cli` rows keep `kind: \"baked-in\"`, `installable: false`, and `location: \"sandbox\"`.",
+        "When the sandbox is not running, `agro tool install gh --host` runs the host argv with `NPM_USER_PREFIX` set to the host prefix, and writes `hostTools.gh` in `~/.agro/config.json`.",
+        "When `gh` is on PATH outside the host prefix and `hostTools.gh` is absent, `agro tool install gh --host` prints `gh: already installed (gh)`, runs no installer, and writes no `hostTools.gh`.",
+        "When the sandbox is running, `agro tool install gh` without `--host` exits 1, prints `sandbox image` in stderr, and runs no command in the container. Inside the sandbox, `agro tool uninstall gh` exits 1 the same way.",
+        "When the sandbox is running, `agro tool uninstall gh` acts on the host. With `hostTools.gh`, it removes only `<prefix>/bin/gh`. Without `hostTools.gh`, it exits 1 with `no record of installing gh on this host`. It runs no command in the container. (Amended after review pass 1.)",
+        "When the sandbox is not running and `hostTools.gh` exists, `agro tool uninstall gh` removes only `<prefix>/bin/gh` and drops `hostTools.gh`.",
+        "The `docker-cli` install and uninstall refusals keep their current exit codes and messages.",
+        "`pnpm vitest run .agro/cli/src/__tests__/tool.test.ts .agro/cli/src/__tests__/tool-catalog.test.ts` exits 0.",
+        "Typecheck passes: `pnpm typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Advisor reran in task checkout. AC1-AC3 executed: tool.test.ts host-row test (gh kind installable/installable true/hostCapable true/location host; docker-cli kind system/installable false; docker-engine installable true). AC4 executed: sandbox-running row test keeps baked-in/false/sandbox. AC5 executed: install gh --host test asserts NPM_USER_PREFIX=host prefix and hostTools.gh receipt. AC6 executed: gh-outside-prefix test prints gh: already installed (gh), no installer, no receipt. AC7 executed: sandbox-running install/uninstall gh exit 1, stderr sandbox image, no docker exec. AC8 executed: host uninstall with receipt runs only rm -f <prefix>/bin/gh and drops receipt. AC9 executed: docker-cli test keeps both-path refusal with base image text. AC10 executed: agro run -- pnpm vitest run tool.test.ts tool-catalog.test.ts exit 0 (290/290). AC11 executed: agro run -- pnpm typecheck exit 0. Full suite: 4107 passed, 2 failed = baseline only. | Reopened by /code-review pass 1 on #1720: uninstall cannot remove a receipted host gh while the sandbox runs; refusal reuses install text; --host flag help too narrow. | Round 1 accepted 31a20926 + 67675de2 (review pass 1 repair): host-only tools uninstall on the host while the sandbox runs (receipt guard; no receipt -> exit 1 \"no record of installing gh on this host\"), inside the sandbox uninstall gh refuses like install, --host flag help states the gh case, docs updated. Advisor re-ran `agro run -- pnpm -C .agro/cli typecheck` exit 0; `agro run -- pnpm vitest run --maxWorkers=1` tool.test.ts tool-catalog.test.ts cli-first-help.test.ts exit 0 (3/3 files, 320 tests); ste-check docs/installation.md exit 0. Criterion amended in prd.md/json. | Reopened by /code-review pass 2 on #1720: gh notInstallableReason limits --host to a host without a sandbox; uninstall guard should check the removal location (hostOnly). | Review-pass-2 repair accepted 9f1c7dc4: gh reason now \"To install it on the host, run `agro tool install gh --host`.\"; uninstall guard uses resolveToolUninstallArgv(entry, \"\", hostOnly); new catalog shape test. Advisor re-ran `agro run -- pnpm -C .agro/cli typecheck` exit 0 and `agro run -- pnpm vitest run --maxWorkers=1` 127/128 files (only the antigravity-statusline baseline fails). Criterion amended in prd.md/json.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/__tests__/tool.test.ts"
+      ],
+      "external": false,
+      "commit": "9f1c7dc4",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Help text, docs, and changelog",
+      "description": "As a reader, I want `agro tool --help` and `docs/installation.md` to state where `gh` comes from in each mode so that the help and the docs match the CLI.",
+      "acceptanceCriteria": [
+        "`node .agro/cli/dist/agro.js tool --help` does not contain `Most tools are baked into the image`.",
+        "`node .agro/cli/dist/agro.js tool --help` states that `gh` and `docker-cli` ship in the sandbox image, and its host list contains `agro tool install gh --host`.",
+        "`docs/installation.md` § Tools states that the image ships `gh` and that `agro tool install gh --host` installs `gh` on a host without a sandbox.",
+        "`docs/installation.md` § Host tools has a `gh` row: pinned binary in `~/.local`, invoking user, sandbox refused because the image ships `gh`.",
+        "`docs/installation.md` states that on the host a baked-in tool reports KIND `installable` when a host installer exists, and `system` otherwise.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` for this change, with 250 characters or fewer.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0, or reports no finding on a line that this story changed.",
+        "`pnpm vitest run` exits 0, except for failures recorded in `evidence/baseline.md`."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Accepted 75065472 (worker; advisor re-ran every gate). 1: `agro run -- pnpm -C .agro/cli build` exit 0, then `node .agro/cli/dist/agro.js tool --help` exit 0; `grep -c \"Most tools are baked into the image\"` = 0. 2: help lists docker-cli and gh under \"The sandbox image ships these tools\" (derived from TOOL_CATALOG kind baked-in) and prints \"For example, `agro tool install gh --host` installs `gh` on a host without a sandbox.\" 3-5: docs/installation.md diff read: § Tools names the image copy and `agro tool install gh --host`; § Host tools has the gh row (pinned binary in ~/.local, invoking user, refused; the image ships gh); KIND installable/system sentence present. 6: one [Unreleased] ### Added entry, 229 characters. 7: `bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exit 0, no findings. 8: `agro run -- pnpm vitest run --maxWorkers=1` 128/130 files pass; only the 2 baseline failures (invalid-entry old-box, antigravity-statusline mode). Typecheck `agro run -- pnpm -C .agro/cli typecheck` exit 0. Rerun after the VM OOM restart. | Reopened by /code-review pass 1 on #1720: uninstall cannot remove a receipted host gh while the sandbox runs; refusal reuses install text; --host flag help too narrow. | Round 1 accepted 31a20926 + 67675de2 (review pass 1 repair): host-only tools uninstall on the host while the sandbox runs (receipt guard; no receipt -> exit 1 \"no record of installing gh on this host\"), inside the sandbox uninstall gh refuses like install, --host flag help states the gh case, docs updated. Advisor re-ran `agro run -- pnpm -C .agro/cli typecheck` exit 0; `agro run -- pnpm vitest run --maxWorkers=1` tool.test.ts tool-catalog.test.ts cli-first-help.test.ts exit 0 (3/3 files, 320 tests); ste-check docs/installation.md exit 0. Criterion amended in prd.md/json. | Reopened by /code-review pass 3 on #1720: refusal text inside the sandbox advises the refused command and gives no removal path; --host help names only gh though docker-engine and desktop are also host-only. | Review-pass-3 text repair accepted 7b6d1b31: gh reason \"On the host, `agro tool install gh --host` installs it and `agro tool uninstall gh` removes it.\"; help derives host-only list via hostOnlyToolIds() (gh, docker-engine, desktop) and new --host flag line. Advisor re-ran typecheck exit 0 and full `agro run -- pnpm vitest run --maxWorkers=1` 127/128 files (only antigravity-statusline baseline). tool.ts unchanged.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        "docs/installation.md",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "7b6d1b31",
+      "rounds": 2
+    },
+    {
+      "id": "US-004",
+      "title": "Manual-review transcript in host mode",
+      "description": "As a reviewer, I want a host-mode transcript of the real CLI so that I can check the rows, an install, and an uninstall.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/gh-default-package/evidence/manual-review.md` holds each command and its output, run through `node .agro/cli/dist/agro.js`.",
+        "The transcript runs `tool list`, `tool status gh`, and `tool status gh --json` on this node with the real home, read-only.",
+        "The transcript runs `tool install gh --path <worktree>`, `tool status gh`, and `tool uninstall gh`. Each command gets `HOME=<new temp dir>` and a PATH without `gh` inline.",
+        "The transcript records the `sha256sum` of `/usr/bin/gh` before and after, and the two values are equal.",
+        "The story deletes the temp dir, and `test ! -e <temp dir>` exits 0."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Accepted 0cb849b7 (worker transcript; advisor read evidence/manual-review.md and re-checked). 1: every command runs node .agro/cli/dist/agro.js (built from 5d6f24b3), one fenced block each with exit codes. 2: real home read-only: tool list exit 0 (gh installable yes, docker-cli system yes), tool status gh exit 0 (KIND installable, gh version 2.106.1, on the host: yes), tool status gh --json exit 0 (kind installable, installable true, location host). 3: HOME=$T/home PATH=$T/shim (shim = /usr/local/bin + /usr/bin symlinks minus gh; `PATH=$T/shim command -v gh` exit 1): tool install gh --path <worktree> exit 0 (sha256 OK, $T/home/.local/bin/gh, hostTools.gh written), tool status gh exit 0 (installable yes), tool uninstall gh exit 0 (binary removed, hostTools {}). Extra: second install prints \"gh: already installed (gh)\" exit 0 with no download; second uninstall exit 1 \"agro tool: no record of installing gh on this host.\" 4: sha256sum /usr/bin/gh before and after d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c; advisor re-ran it after acceptance: same. 5: rm -rf \"$T\"; test ! -e \"$T\" exit 0; advisor ls of gh-review.* finds nothing. | Reopened: transcript predates the merge of origin/development (shows microsandbox); rerun at the final head. | Round 1 accepted 538a30c5: transcript rerun from a2c27195 (after the merge and review fixes). Advisor checked: header SHA a2c27195, no microsandbox rows, real-home gh row installable yes; temp-home install/status/uninstall exit 0; rerun \"gh: already installed (gh)\" exit 0; second uninstall exit 1 \"no record of installing gh on this host.\"; `PATH=$T/shim command -v gh` exit 1; sha256 before/after d7c84653…675c and advisor re-run identical; temp dir gone (ls gh-review.* finds nothing).",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/gh-default-package/evidence/manual-review.md"
+      ],
+      "external": false,
+      "commit": "538a30c5",
+      "rounds": 1
+    },
+    {
+      "id": "US-005",
+      "title": "[agro-console] Brain nodes install gh at preparation",
+      "description": "As a brain node owner, I want `gh` on the node after setup so that I sign in to GitHub without an install step.",
+      "acceptanceCriteria": [
+        "The rendered `agro-brain-prepare` script runs `agro tool install gh --host --path /home/sandbox/.agro/workspaces/harness` through `as_user`, after the marker exists, on each run.",
+        "A test with a fake `agro` asserts that the gh install call follows `agro workspace create harness` and runs as the ssh user.",
+        "A test asserts that a failed gh install writes `agro-brain-prepare: agro tool install gh --host failed` to stderr, keeps the marker, and leaves the script exit status 0.",
+        "A test asserts that a failed workspace create runs no gh install.",
+        "`packages/shared/src/__tests__/fixtures/pool-cloud-init-sha256.json` changes only the pool digest. The sandbox and cold digests do not change.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` that links mifunedev/agro-console#951 and names the agro release dependency.",
+        "`pnpm --filter @agro-console/shared test` exits 0.",
+        "`pnpm layering:test` exits 0.",
+        "`pnpm type-check` exits 0."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "agro-console repo. Accepted 8d68bc11 + repair d43be22e (round 1: advisor moved the step after report brain.workspace_created so a slow gh download cannot delay that phase). Advisor re-ran: 1: rendered line `as_user agro tool install gh --host --path /home/sandbox/.agro/workspaces/harness </dev/null || echo \"agro-brain-prepare: agro tool install gh --host failed, continuing without gh\" >&2` inside `if test -e \"$marker\"`, after the report (diff read). 2-4: host `cd packages/shared && node --import tsx --test src/__tests__/cloud-init.test.ts` 466/473 pass; new tests pass: \"installs gh ... after the workspace create\" (after create, setpriv sandbox, after phase report), \"a failed gh install is logged and fails neither the unit nor the marker\" (stderr text, marker true, status 0), \"a failed workspace create does not install gh\", \"after the marker exists still installs gh\". The 7 failures equal evidence/console-baseline.md exactly (diff of sorted names). 5: pool-cloud-init-sha256.json changes only `pool` (9c0ab7f3… -> 72692207…); hostname and fromRecoveryPoint keys render no brain-prepare and are unchanged; no other digest fixture changed. 6: one [Unreleased] ### Added entry links #951 and mifunedev/agro#1720 and states the release dependency. 7: `pnpm --filter @agro-console/shared test` cannot pass in the agro image (no rsync, partial Python; baseline fails too); reasoned via the host targeted run, and the CI unit-tests job must be green before ready. 8: `agro run -- pnpm layering:test` exit 0. 9: `agro run -- pnpm type-check` exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "repo": "mifunedev/agro-console",
+      "files": [
+        "packages/shared/src/index.ts",
+        "packages/shared/src/__tests__/cloud-init.test.ts",
+        "packages/shared/src/__tests__/fixtures/pool-cloud-init-sha256.json",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "d43be22e",
+      "rounds": 1
+    },
+    {
+      "id": "US-006",
+      "title": "[agro-console] Walkthrough step 4 without the apt install",
+      "description": "As a reader of the console design, I want walkthrough step 4 to match the node, without an apt install of `gh`.",
+      "acceptanceCriteria": [
+        "`docs/design/console-mvp.md` does not contain `sudo apt-get install -y gh`.",
+        "Step (4) of the walkthrough in `docs/design/console-mvp.md` shows `gh auth login && gh auth setup-git` and states that node setup installs `gh` with `agro tool install gh --host`.",
+        "`git diff --stat origin/development -- docs/` lists only `docs/design/console-mvp.md`."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "agro-console repo. Accepted 1abf735b (worker). Advisor re-ran: 1: `grep -c \"sudo apt-get install -y gh\" docs/design/console-mvp.md` = 0. 2: step (4) now reads \"(4) connect GitHub with `gh auth login && gh auth setup-git` (caption: node setup installs `gh` with `agro tool install gh --host`; run that command if `gh` is missing);\" 3: `git diff --stat origin/development -- docs/` lists only docs/design/console-mvp.md (1 insertion, 1 deletion, line 254).",
+      "dependsOn": [
+        "US-005"
+      ],
+      "repo": "mifunedev/agro-console",
+      "files": [
+        "docs/design/console-mvp.md"
+      ],
+      "external": false,
+      "commit": "1abf735b"
+    }
+  ],
+  "pr": 1720,
+  "reviewed": "7b6d1b31",
+  "reviewNotes": "#1720: /simplify (1 reviewer, 7 fixes applied in be7e3e11, 3 skipped); /code-review pass 1 at 22b23a95-era head (1 important + nits; fixed 31a20926, 67675de2; transcript rerun 538a30c5); pass 2 at 22b23a95 (nits; fixed 9f1c7dc4); pass 3 at 062d7701 (1 important pre-existing message bug in installOnHost sandboxRefusal on non-Linux hosts: skipped, Lessons; text nits fixed 7b6d1b31; dpkg arch, unknown-location rows, foreign gh: skipped, Lessons). reviewed=7b6d1b31: the text-only repair of the pass-3 findings, verified by the advisor; supervisor capped passes at two per PR unless a correctness finding stays open. #952: /simplify done (ce98987e); /code-review pass 1 at ce98987e (6 findings: apt lock, timeout children, reinstall per boot, bare command workspace refuted by the advisor from tool.ts and host-config.ts; design-doc-without-UI and test index nits skipped, Lessons); pass 2 at ce98987e (CHANGELOG step-order and log-line wording fixed by a worker in 58b8317e, advisor verified the one-file diff; agro-never-upgrades refuted by the daily heartbeat agro-update; release-before-doc covered by the release order; exit-status log and timeout test nits skipped, Lessons). No correctness finding open; no further passes."
+}

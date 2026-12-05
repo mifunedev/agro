@@ -7,7 +7,10 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   findTool,
+  hostOnlyToolIds,
   installableToolIds,
+  resolveToolInstallArgv,
+  resolveToolUninstallArgv,
   toolIds,
   TOOL_CATALOG,
 } from "../lib/tools/catalog.js";
@@ -89,6 +92,7 @@ describe("tool catalog shape", () => {
       "agent-browser",
       "herdr",
       "cloudflared",
+      "gh",
       "tailscale",
       "code-server",
       "ffmpeg",
@@ -118,6 +122,18 @@ describe("tool catalog shape", () => {
     for (const t of TOOL_CATALOG) {
       if (t.hostInstallArgv !== undefined) expect(t.hostCapable, t.id).toBe(true);
       if (t.hostUninstallArgv !== undefined) expect(t.hostCapable, t.id).toBe(true);
+    }
+  });
+
+  it("gives a host uninstaller only to a tool whose sandbox uninstaller exists or that installs on the host only", () => {
+    for (const t of TOOL_CATALOG) {
+      if (t.installArgv !== undefined && t.hostUninstallArgv !== undefined) expect(t.uninstallArgv, t.id).not.toBeNull();
+    }
+  });
+
+  it("gives every host-capable tool a host installer", () => {
+    for (const t of TOOL_CATALOG) {
+      if (t.hostCapable) expect(resolveToolInstallArgv(t, true), t.id).toBeDefined();
     }
   });
 
@@ -314,6 +330,62 @@ describe.each(["aws", "gws"])("%s native installer", (id) => {
       expect(script.indexOf("command -v unzip")).toBeLessThan(script.indexOf("curl -fsSL"));
     });
   }
+});
+
+describe("gh keeps the image copy and pins a host installer", () => {
+  const gh = findTool("gh")!;
+  const body = gh.hostInstallArgv?.join("\n") ?? "";
+
+  it("stays baked-in in the sandbox and host-capable on the host", () => {
+    expect(gh.kind).toBe("baked-in");
+    expect(gh.installArgv).toBeUndefined();
+    expect(gh.uninstallArgv).toBeNull();
+    expect(gh.hostCapable).toBe(true);
+    expect(gh.hostInstallArgv?.slice(0, 2)).toEqual(["bash", "-lc"]);
+  });
+
+  it("pins GitHub CLI 2.106.1 for amd64 and arm64 behind SHA-256 checks", () => {
+    expect(body).toContain("version=2.106.1");
+    expect(body).toContain(
+      "amd64) sha=1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d",
+    );
+    expect(body).toContain(
+      "arm64) sha=b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024",
+    );
+    expect(body).toContain(
+      'curl -fsSL "https://github.com/cli/cli/releases/download/v$version/gh_${version}_linux_$arch.tar.gz"',
+    );
+    expect(body).toContain('arch="$(dpkg --print-architecture)"');
+    expect(body).toContain("sha256sum -c -");
+    expect(body).toMatch(/\*\) echo "no pinned GitHub CLI build for [^"]*" >&2; exit 1 ;;/);
+  });
+
+  it("installs only the gh binary into the prefix and checks its version", () => {
+    expect(body).toContain('prefix="${NPM_USER_PREFIX:-$HOME/.local}"');
+    const installs = body.split("\n").filter((line) => /^install\b/.test(line));
+    expect(installs).toEqual([
+      'install -d "$prefix/bin"',
+      'install -m 0755 "$tmp/gh_${version}_linux_$arch/bin/gh" "$prefix/bin/gh"',
+    ]);
+    expect(body).toContain('case "$("$prefix/bin/gh" --version | head -n 1)" in');
+    expect(body).toContain('  "gh version $version"*) ;;');
+    expect(body).toMatch(/\*\) echo "installed gh does not report gh version \$version" >&2; exit 1 ;;\nesac$/);
+  });
+
+  it("removes only the installed gh binary on a host uninstall", () => {
+    expect(resolveToolUninstallArgv(gh, "/opt/prefix", true)).toEqual(["rm", "-f", "/opt/prefix/bin/gh"]);
+    expect(resolveToolUninstallArgv(gh, "/opt/prefix", false)).toBeNull();
+  });
+
+  it("points the host at the host installer", () => {
+    expect(gh.notInstallableReason?.("agro")).toContain("agro tool install gh --host");
+    expect(gh.notInstallableReason?.("agro")).toContain("agro tool uninstall gh");
+    expect(gh.notInstallableReason?.("agro")).toContain("gh auth login");
+  });
+
+  it("lists the host-only tools in catalog order", () => {
+    expect(hostOnlyToolIds()).toEqual(["gh", "docker-engine", "desktop"]);
+  });
 });
 
 describe("the catalogs stay separate", () => {

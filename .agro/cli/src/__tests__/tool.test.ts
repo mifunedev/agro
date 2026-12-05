@@ -343,6 +343,7 @@ const HOST_INSTALLERS: ReadonlyArray<readonly [string, string]> = [
   ["agent-browser", "agent-browser-linux-"],
   ["herdr", "herdr-linux-"],
   ["cloudflared", "cloudflared-linux-"],
+  ["gh", "cli/cli/releases/download/"],
   ["tailscale", "pkgs.tailscale.com/stable"],
   ["code-server", "coder/code-server/releases/download/"],
   ["ffmpeg", "eugeneware/ffmpeg-static/releases/download/"],
@@ -1117,33 +1118,125 @@ describe("agro tool uninstall", () => {
     expect(receiptsIn(home.dir)).toEqual({});
   });
 
-  it.each(["docker-cli", "gh"])(
-    "%s: is uninstallable in the sandbox and on the host alike",
-    async (id) => {
-      const repo = makeRepo();
-      for (const inspect of [running, exited]) {
-        const { calls, run } = hostRunner(() => undefined, inspect);
-        const { io, err } = makeIo();
-        expect(
-          await runToolUninstall(
-            id,
-            {
-              bin: "agro",
-              cwd: repo,
-              run,
-              env: emptyStateHome().env,
-              homedir: fakeHome().homedir,
-              interactive: false,
-            },
-            io,
-          ),
-        ).toBe(1);
-        expect(hostText(err)).toContain(`agro tool: ${id} cannot be removed by this command.`);
-        expect(hostText(err)).toContain("base image");
-        expect(calls).toEqual([]);
-      }
-    },
-  );
+  it("docker-cli: is uninstallable in the sandbox and on the host alike", async () => {
+    const repo = makeRepo();
+    for (const inspect of [running, exited]) {
+      const { calls, run } = hostRunner(() => undefined, inspect);
+      const { io, err } = makeIo();
+      expect(
+        await runToolUninstall(
+          "docker-cli",
+          {
+            bin: "agro",
+            cwd: repo,
+            run,
+            env: emptyStateHome().env,
+            homedir: fakeHome().homedir,
+            interactive: false,
+          },
+          io,
+        ),
+      ).toBe(1);
+      expect(hostText(err)).toContain("agro tool: docker-cli cannot be removed by this command.");
+      expect(hostText(err)).toContain("base image");
+      expect(calls).toEqual([]);
+    }
+  });
+
+  it("gh: refuses removal inside the sandbox and runs nothing", async () => {
+    const repo = makeRepo();
+    const { calls, run } = hostRunner();
+    const { io, err } = makeIo();
+    expect(
+      await runToolUninstall(
+        "gh",
+        {
+          bin: "agro",
+          cwd: repo,
+          run,
+          env: { ...emptyStateHome().env, AGRO_EXECUTION_TARGET: "local" },
+          homedir: fakeHome().homedir,
+          interactive: false,
+          force: true,
+        },
+        io,
+      ),
+    ).toBe(1);
+    expect(hostText(err)).toContain("agro tool: gh cannot be removed by this command.");
+    expect(hostText(err)).toContain("sandbox image");
+    expect(calls).toEqual([]);
+  });
+
+  it("gh: removes only the host binary while the sandbox runs and runs nothing in the container", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeReceipt(home.dir, "gh", user.prefix, "gh");
+    const { calls, run } = hostRunner(() => undefined, running);
+    expect(
+      await runToolUninstall(
+        "gh",
+        { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false },
+        makeIo().io,
+      ),
+    ).toBe(0);
+    expect(calls.filter((c) => c.cmd === "rm").map((c) => c.args)).toEqual([["-f", join(user.prefix, "bin", "gh")]]);
+    expect(calls.some((c) => c.cmd === "docker")).toBe(false);
+    expect(receiptsIn(home.dir)).toEqual({});
+  });
+
+  it("gh: refuses removal without a host receipt while the sandbox runs", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const { calls, run } = hostRunner(() => undefined, running);
+    const { io, err } = makeIo();
+    expect(
+      await runToolUninstall(
+        "gh",
+        { bin: "agro", cwd: repo, run, env: home.env, homedir: fakeHome().homedir, interactive: false },
+        io,
+      ),
+    ).toBe(1);
+    expect(hostText(err)).toContain("agro tool: no record of installing gh on this host.");
+    expect(hostText(err)).toContain("--force");
+    expect(hostText(err)).not.toContain("cannot be removed by this command");
+    expect(calls.some((c) => c.cmd === "docker")).toBe(false);
+    expect(calls.some((c) => c.cmd === "rm")).toBe(false);
+  });
+
+  it("gh: removes only the recorded binary from the host and drops its receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeReceipt(home.dir, "gh", user.prefix, "gh");
+    const { calls, run } = hostRunner();
+    expect(
+      await runToolUninstall(
+        "gh",
+        { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false },
+        makeIo().io,
+      ),
+    ).toBe(0);
+    const removals = calls.filter((c) => c.cmd === "rm");
+    expect(removals.map((c) => c.args)).toEqual([["-f", join(user.prefix, "bin", "gh")]]);
+    expect(receiptsIn(home.dir)).toEqual({});
+  });
+
+  it("gh: refuses host removal without a receipt", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const { calls, run } = hostRunner();
+    const { io, err } = makeIo();
+    expect(
+      await runToolUninstall(
+        "gh",
+        { bin: "agro", cwd: repo, run, env: home.env, homedir: fakeHome().homedir, interactive: false },
+        io,
+      ),
+    ).toBe(1);
+    expect(hostText(err)).toContain("agro tool: no record of installing gh on this host.");
+    expect(calls.some((c) => c.cmd === "rm")).toBe(false);
+  });
 
   it("rejects an unknown tool", async () => {
     const repo = makeRepo();
@@ -1230,9 +1323,97 @@ describe("tool location reporting", () => {
       io,
     );
     const rows = JSON.parse(out.join("")) as Array<Record<string, unknown>>;
-    expect(rows.filter((r) => r.hostCapable === true).map((r) => r.id)).toEqual(
-      [...HOST_INSTALLERS.slice(0, -2).map(([id]) => id), "docker-engine", "desktop", "aws", "gws"],
+    expect(rows.filter((r) => r.hostCapable === true).map((r) => r.id)).toEqual([
+      ...HOST_INSTALLERS.slice(0, -2).map(([id]) => id),
+      "docker-engine",
+      "desktop",
+      "aws",
+      "gws",
+    ]);
+  });
+
+  it("reports host facts, not image facts, when it probes the host", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    seedWorkspace(defaultRoot(home));
+    const { run } = hostRunner();
+    const { io, out } = makeIo();
+    await runToolList(
+      { bin: "agro", cwd: repo, run, json: true, env: home.env, homedir: fakeHome().homedir },
+      io,
     );
+    const rows = JSON.parse(out.join("")) as Array<Record<string, unknown>>;
+    const row = (id: string) => rows.find((r) => r.id === id)!;
+    expect(row("gh")).toMatchObject({ kind: "installable", installable: true, hostCapable: true, location: "host" });
+    expect(row("docker-cli")).toMatchObject({ kind: "system", installable: false, location: "host" });
+    expect(row("docker-engine")).toMatchObject({ installable: true, location: "host" });
+    expect(row("herdr")).toMatchObject({ kind: "installable", installable: true, location: "host" });
+  });
+
+  it("keeps the image facts for gh and docker-cli when the sandbox runs", async () => {
+    const repo = makeRepo();
+    const { io, out } = makeIo();
+    await runToolList(
+      { bin: "agro", cwd: repo, run: liveHost().run, json: true, env: emptyStateHome().env, homedir: fakeHome().homedir },
+      io,
+    );
+    const rows = JSON.parse(out.join("")) as Array<Record<string, unknown>>;
+    for (const id of ["gh", "docker-cli"]) {
+      expect(rows.find((r) => r.id === id), id).toMatchObject({
+        kind: "baked-in",
+        installable: false,
+        location: "sandbox",
+      });
+    }
+  });
+});
+
+describe("agro tool install gh", () => {
+  const hostOpts = (repo: string, home: { env: NodeJS.ProcessEnv }, user: { homedir: () => string }, run: LifecycleRunner) => ({
+    bin: "agro",
+    cwd: repo,
+    run,
+    env: { ...home.env, PATH: "/usr/bin" },
+    homedir: user.homedir,
+    interactive: false,
+    host: true,
+    platform: LINUX,
+    yes: true,
+  });
+
+  it("records hostTools.gh after a host install", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    const { run } = hostRunner(absentOnHost("gh"));
+    expect(await runToolInstall("gh", hostOpts(repo, home, user, run), makeIo().io)).toBe(0);
+    expect(receiptsIn(home.dir).gh).toMatchObject({ prefix: user.prefix, binary: "gh" });
+  });
+
+  it("reports a gh outside the host prefix as installed and records nothing", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    seedWorkspace(defaultRoot(home));
+    const { calls, run } = hostRunner();
+    const { io, out } = makeIo();
+    expect(await runToolInstall("gh", hostOpts(repo, home, user, run), io)).toBe(0);
+    expect(hostText(out)).toContain("gh: already installed (gh)");
+    expect(installerCalls(calls)).toEqual([]);
+    expect(receiptsIn(home.dir).gh).toBeUndefined();
+  });
+
+  it("refuses an install into the running sandbox and runs nothing in the container", async () => {
+    const repo = makeRepo();
+    const { calls, run } = liveHost();
+    const { io, err } = makeIo();
+    expect(
+      await runToolInstall("gh", { bin: "agro", cwd: repo, run, env: emptyStateHome().env, homedir: fakeHome().homedir, yes: true }, io),
+    ).toBe(1);
+    expect(hostText(err)).toContain("agro tool: gh cannot be installed by this command.");
+    expect(hostText(err)).toContain("sandbox image");
+    expect(calls.some((c) => c.cmd === "docker" && c.args[0] === "exec")).toBe(false);
   });
 });
 

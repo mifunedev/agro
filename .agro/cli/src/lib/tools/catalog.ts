@@ -218,10 +218,37 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     binary: "gh",
     verifyArgv: commandCheck("gh"),
     versionArgv: Object.freeze(["gh", "--version"]),
-    notInstallableReason: (): string =>
-      "The GitHub CLI is installed in the base image. Run `gh auth login` inside the sandbox to authenticate it.",
-    hostCapable: false,
+    notInstallableReason: (bin: string): string =>
+      `The GitHub CLI ships in the sandbox image. Run \`gh auth login\` inside the sandbox to authenticate it. On the host, \`${bin} tool install gh --host\` installs it and \`${bin} tool uninstall gh\` removes it.`,
+    hostInstallArgv: Object.freeze([
+      "bash",
+      "-lc",
+      [
+        "set -e",
+        "version=2.106.1",
+        'arch="$(dpkg --print-architecture)"',
+        'case "$arch" in',
+        "  amd64) sha=1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d ;;",
+        "  arm64) sha=b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024 ;;",
+        '  *) echo "no pinned GitHub CLI build for $arch" >&2; exit 1 ;;',
+        "esac",
+        'prefix="${NPM_USER_PREFIX:-$HOME/.local}"',
+        'tmp="$(mktemp -d)"',
+        "trap 'rm -rf \"$tmp\"' EXIT",
+        'curl -fsSL "https://github.com/cli/cli/releases/download/v$version/gh_${version}_linux_$arch.tar.gz" -o "$tmp/gh.tar.gz"',
+        'echo "$sha  $tmp/gh.tar.gz" | sha256sum -c -',
+        'tar -xzf "$tmp/gh.tar.gz" -C "$tmp"',
+        'install -d "$prefix/bin"',
+        'install -m 0755 "$tmp/gh_${version}_linux_$arch/bin/gh" "$prefix/bin/gh"',
+        'case "$("$prefix/bin/gh" --version | head -n 1)" in',
+        '  "gh version $version"*) ;;',
+        '  *) echo "installed gh does not report gh version $version" >&2; exit 1 ;;',
+        "esac",
+      ].join("\n"),
+    ]),
+    hostCapable: true,
     uninstallArgv: null,
+    hostUninstallArgv: Object.freeze(["rm", "-f", `${HARNESS_PREFIX_TOKEN}/bin/gh`]),
     docsPath: TOOLS_DOC,
   }),
   Object.freeze({
@@ -618,6 +645,16 @@ export function installableToolIds(): string[] {
 
 export function hostCapableToolIds(): string[] {
   return TOOL_CATALOG.filter((t) => t.hostCapable).map((t) => t.id);
+}
+
+export function hostOnlyToolIds(): string[] {
+  return TOOL_CATALOG.filter((t) => t.installArgv === undefined && t.hostInstallArgv !== undefined).map(
+    (t) => t.id,
+  );
+}
+
+export function bakedInToolIds(): string[] {
+  return TOOL_CATALOG.filter((t) => t.kind === "baked-in").map((t) => t.id);
 }
 
 export function resolveToolUninstallArgv(

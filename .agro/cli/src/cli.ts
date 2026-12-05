@@ -62,7 +62,7 @@ import {
   runToolUninstall,
 } from "./commands/tool.js";
 import { runToolSetup } from "./commands/t3-mobile.js";
-import { hostCapableToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
+import { bakedInToolIds, hostCapableToolIds, hostOnlyToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
 import { sourceDocsUrl } from "./lib/docs.js";
 import { AGRO_PRODUCT, resolveProduct, stateNames, type Product } from "./lib/product.js";
 import { resolveControlDir } from "./lib/layout.js";
@@ -405,7 +405,10 @@ Usage:
   ${bin} tool uninstall <name>          Remove a tool the same way it was installed
   ${bin} tool setup t3-mobile <enable|pair|disable|status>  Set up T3 Code phone access on this machine
 
-Most tools are baked into the image and are report-only; \`install\` works on:
+The sandbox image ships these tools, and \`install\` refuses them in the sandbox:
+${bakedInToolIds().map((id) => `  ${id}`).join("\n")}
+
+In the sandbox, \`install\` works on:
 ${installableToolIds().map((t) => `  ${t}`).join("\n")}
 
 \`install\` is the only door: it probes the running sandbox, installs the tool
@@ -417,6 +420,9 @@ When no sandbox is reachable, \`install\` and \`uninstall\` act on the host. A h
 install needs Linux, because every installer is Debian-specific, and it works
 only on these tools:
 ${hostCapableToolIds().map((t) => `  ${t}`).join("\n")}
+These tools install only on the host, also while a sandbox runs: ${hostOnlyToolIds().join(", ")}.
+For example, \`${bin} tool install gh --host\` installs \`gh\` on the host. From the host,
+\`${bin} tool uninstall gh\` removes gh.
 
 A host install needs an existing AGRO workspace — \`--path <dir>\`, then
 \`harnessRoot\` in \`~/.agro/config.json\`, then \`~/.agro/workspaces/harness\`. It creates
@@ -430,7 +436,7 @@ with and without \`--force\`. The refusal links the manual removal steps.
 Flags:
   --yes            Accept a large download without prompting
   --json           Machine-readable output (list/status)
-  --host           Install on the host when the sandbox is not running (install)
+  --host           Install on the host; host-only tools install there even while a sandbox runs (install)
   --path <dir>     Harness root outside the registry; implies --host (install)
   --force          Remove without a recorded host install (uninstall)
 
