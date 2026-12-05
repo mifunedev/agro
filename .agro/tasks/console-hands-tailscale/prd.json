@@ -90,8 +90,8 @@
         "A PR against `master` of `mifunedev/website` is open, and its body names the URL of the agro PR."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Website PR https://github.com/mifunedev/website/pull/129 (commit 2d5d6a4). Advisor reran in the website worktree: npm test exit 0, lint exit 0, check:docs-drift exit 0, ste-check on connect/getting-started/snapshots/nodes exit 0, npm run build exit 0; grep for the unqualified 'no SSH key accepts no SSH connection' claims exit 1. PR #129 body begins 'Companion to https://github.com/mifunedev/agro/pull/1727'.",
       "dependsOn": [
         "US-001"
       ],
@@ -100,7 +100,8 @@
         "projects/mifunedev/website/content/docs/console/getting-started.md",
         "projects/mifunedev/website/content/docs/console/snapshots.md",
         "projects/mifunedev/website/content/docs/console/nodes.md"
-      ]
+      ],
+      "commit": "mifunedev/website@2d5d6a4"
     },
     {
       "id": "US-005",
