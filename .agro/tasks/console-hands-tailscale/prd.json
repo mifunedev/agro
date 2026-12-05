@@ -115,8 +115,8 @@
         "The transcript runs only read-only commands and creates no hand."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Separate-brain run (upstream supervisor, brain agro-sbx-local 100.69.254.65, HEAD d51fe34): hands list --json --operator showed hand 96 sshHost tranquil-grove-j2r76c (PASS); hands exec 96 --operator -- hostname FAILED exit 255: REMOTE HOST IDENTIFICATION HAS CHANGED, offending ED25519 key pinned under de78d3a1-2d17-4615-97c1-5cdcc47c7445 by an earlier released-CLI run against the console host; Tailscale presents SHA256:L1mAOMRyIfeV/au1ou9cBohrzdT7pxXU3O8Au/bCuRg. Defect fixed in US-006. BLOCKED NEED: rerun of the same commands at the US-006 SHA from the separate brain. Prior: BLOCKED NEED (supervisor direction): a run of this branch's `agro hands exec 96 -- hostname` from a separate tailnet brain. Evidence so far does not show exec over Tailscale: from hand 96 itself, `hands exec 96 --operator -- hostname` reached sandbox@tranquil-grove-j2r76c (host key matched the uuid pin) and ended Permission denied (publickey), exit 255; the self-connection hypothesis is unconfirmed. Marked external: the run needs another brain. Prior: Round 1: brain token owns no hands (list [] ; exec 96 HTTP 403 BRAIN_TOKEN_TARGET_FORBIDDEN); advisor approved --operator for read-only commands. 1 executed: built CLI hands list --json --operator exit 0; hand 96 row sshHost tranquil-grove-j2r76c (was ssh-tranquil-grove-j2r76c.mifune.io). 2 executed: hands exec 96 --operator -- hostname recorded: ssh to sandbox@tranquil-grove-j2r76c, host key pinned under uuid de78d3a1 with no mismatch, then Permission denied (publickey), exit 255; no Tailscale check appeared. The run connects hand 96 to itself; a self-connection over the tailnet reaches local sshd, not Tailscale SSH. End-to-end Tailscale SSH from a separate brain stays unverified in this run (supervisor observed ssh sandbox@tranquil-grove-j2r76c works from a brain sandbox). 3 executed: read-only commands only; no hand created.",
+      "passes": true,
+      "notes": "Separate-brain evidence (upstream supervisor, brain agro-sbx-local 100.69.254.65, not hand 96), recorded in evidence/manual-review.md. Run 2 at 1cfe3c8 with the old console-host uuid pin still in known_hosts: hands list --json --operator showed hand 96 sshHost tranquil-grove-j2r76c; timeout 90 node .agro/cli/dist/agro.js hands exec 96 --operator -- hostname printed \"Warning: Permanently added 'de78d3a1-2d17-4615-97c1-5cdcc47c7445.tailscale' (ED25519) to the list of known hosts.\" and tranquil-grove-j2r76c, exit 0. Run 1 at d51fe34 failed exit 255 REMOTE HOST IDENTIFICATION HAS CHANGED (fixed by US-006). Read-only commands only; no hand created. Earlier self-connection runs from hand 96 (Permission denied (publickey), exit 255) are not Tailscale evidence.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -126,8 +126,7 @@
         ".agro/tasks/console-hands-tailscale/evidence/manual-review.md"
       ],
       "commit": "d60a4854",
-      "rounds": 1,
-      "external": true
+      "rounds": 1
     },
     {
       "id": "US-006",

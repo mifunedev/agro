@@ -104,3 +104,48 @@ The brain token on this host owns no hands. Hand 96 is the host itself.
    server on the alias refused the public key, so the command did not run.
    This run is from the hand to itself. The run was not retried with another
    transport or flag.
+
+## Separate-brain runs (upstream supervisor)
+
+The upstream supervisor ran these from brain `agro-sbx-local` (100.69.254.65),
+a tailnet peer separate from hand 96. Each run built the CLI from the branch
+with `npm --prefix .agro/cli ci --ignore-scripts` and
+`npm --prefix .agro/cli run build`.
+
+### Run 1 at d51fe34 (before US-006)
+
+1. `node .agro/cli/dist/agro.js hands list --json --operator`: hand 96 shows
+   `sshHost` `tranquil-grove-j2r76c`.
+2. `timeout 90 node .agro/cli/dist/agro.js hands exec 96 --operator -- hostname`:
+   exit 255.
+
+   ```
+   WARNING: REMOTE HOST IDENTIFICATION HAS CHANGED!
+   The fingerprint for the ED25519 key sent by the remote host is
+   SHA256:L1mAOMRyIfeV/au1ou9cBohrzdT7pxXU3O8Au/bCuRg.
+   Offending ED25519 key in ~/.ssh/known_hosts:306
+   Host key for de78d3a1-2d17-4615-97c1-5cdcc47c7445 has changed and you have requested strict checking.
+   Host key verification failed.
+   ```
+
+   An earlier released-CLI run had pinned the console SSH host key under the
+   uuid. Tailscale SSH presents another key. US-006 fixes this.
+
+### Run 2 at 1cfe3c8 (after US-006)
+
+The old console-host pin under the uuid stayed in `known_hosts`. Nobody edited
+the file.
+
+1. `node .agro/cli/dist/agro.js hands list --json --operator`: hand 96 shows
+   `sshHost` `tranquil-grove-j2r76c`.
+2. `timeout 90 node .agro/cli/dist/agro.js hands exec 96 --operator -- hostname`:
+   exit 0.
+
+   ```
+   Warning: Permanently added 'de78d3a1-2d17-4615-97c1-5cdcc47c7445.tailscale' (ED25519) to the list of known hosts.
+   tranquil-grove-j2r76c
+   ```
+
+   The command ran over Tailscale SSH from a separate brain. The brain pinned
+   the Tailscale host key under `<uuid>.tailscale` and left the old pin unused.
+   This run also covers the US-006 pre-existing pin case.
