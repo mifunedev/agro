@@ -758,7 +758,7 @@ function pushProject(
 }
 
 async function runCreate(
-  tokens: string[],
+  args: CreateArgs,
   io: HandsIO,
   deps: HandsDeps,
   providerId: HandProviderId,
@@ -766,13 +766,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const parsed = parseCreate(tokens);
-  if (!parsed.ok) {
-    io.stderr(`${prefix}: ${parsed.error}\n`);
-    return 1;
-  }
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes } =
-    parsed.args;
+  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1207,10 +1201,8 @@ function lifecycleJson(lifecycle: HandLifecycle): string {
   })}\n`;
 }
 
-async function runLifecycle(tokens: string[], io: HandsIO, provider: ConsoleHandProvider, prefix: string): Promise<number> {
-  const parsed = parseLifecycle(tokens);
-  if (!parsed.ok) return failed(io, prefix, parsed.error);
-  const { ref, json, idleTimeout } = parsed.args;
+async function runLifecycle(args: LifecycleArgs, io: HandsIO, provider: ConsoleHandProvider, prefix: string): Promise<number> {
+  const { ref, json, idleTimeout } = args;
   const result = idleTimeout === undefined ? await provider.lifecycle(ref) : await provider.setIdleTimeout(ref, idleTimeout);
   if (!result.ok) return failed(io, prefix, result.error);
   io.stdout(json ? lifecycleJson(result.value) : lifecycleLines(result.value));
@@ -1295,6 +1287,27 @@ function takeGlobalFlags(args: string[]): GlobalFlags {
   return { ok: true, provider, operator, args: [...kept, ...args.slice(end)] };
 }
 
+type ConsoleSession =
+  | { ok: false }
+  | { ok: true; io: HandsIO; config: ConsoleConfig; authority: ConsoleAuthority; keyPath: string; provider: ConsoleHandProvider };
+
+function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
+  const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, operator);
+  if (!resolved.ok) {
+    io.stderr(`${resolved.error}\n`);
+    return { ok: false };
+  }
+  const { config, authority } = resolved;
+  const hidden = hiding(io, config.token);
+  const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
+  const localKey: LocalSshKey | undefined =
+    authority === "operator"
+      ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
+      : undefined;
+  const provider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
+  return { ok: true, io: hidden, config, authority, keyPath, provider };
+}
+
 export async function runHands(
   args: string[],
   io: HandsIO,
@@ -1334,6 +1347,7 @@ export async function runHands(
   let safe: HandsIO;
   let provider: HandProvider;
   let awaitDesktop: AwaitDesktop | undefined;
+  let create: ReturnType<typeof parseCreate> | undefined;
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -1356,28 +1370,28 @@ export async function runHands(
     }
     safe = io;
     provider = docker ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
+  } else if (verb === "lifecycle") {
+    const parsed = parseLifecycle(rest);
+    if (!parsed.ok) return failed(io, prefix, parsed.error);
+    const session = openConsole(io, deps, flag.operator, prefix);
+    return session.ok ? runLifecycle(parsed.args, session.io, session.provider, prefix) : 2;
   } else {
-    const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, flag.operator);
-    if (!resolved.ok) {
-      io.stderr(`${resolved.error}\n`);
-      return 2;
+    if (verb === "create") {
+      create = parseCreate(rest);
+      if (!create.ok) return failed(io, prefix, create.error);
     }
-    const { config, authority } = resolved;
-    const hidden = hiding(io, config.token);
-    safe = hidden;
-    const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
-    if (verb === "check") return runCheck(rest, hidden, deps, config, authority, keyPath, prefix);
-    const localKey: LocalSshKey | undefined =
-      authority === "operator"
-        ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
-        : undefined;
-    const consoleProvider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
-    if (verb === "lifecycle") return runLifecycle(rest, hidden, consoleProvider, prefix);
-    provider = consoleProvider;
-    awaitDesktop = consoleProvider.awaitDesktop;
+    const session = openConsole(io, deps, flag.operator, prefix);
+    if (!session.ok) return 2;
+    safe = session.io;
+    if (verb === "check") return runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix);
+    provider = session.provider;
+    awaitDesktop = session.provider.awaitDesktop;
   }
   if (verb === "list") return runList(rest, safe, providerId, provider, prefix);
-  if (verb === "create") return runCreate(rest, safe, deps, providerId, provider, prefix, awaitDesktop);
+  if (verb === "create") {
+    const parsed = create ?? parseCreate(rest);
+    return parsed.ok ? runCreate(parsed.args, safe, deps, providerId, provider, prefix, awaitDesktop) : failed(safe, prefix, parsed.error);
+  }
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);

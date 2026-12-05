@@ -2479,6 +2479,35 @@ describe("agro hands lifecycle", () => {
   });
 });
 
+describe("agro hands argument validation without credentials", () => {
+  const IDLE_ERROR = "--idle-timeout must be a whole number of minutes, off, or default";
+  const loggedOut = () => harness([{ status: 200, body: {} }], { readFile: brainFiles({}).readFile, readCredentials: noCredentials });
+
+  it.each([
+    [["lifecycle", "96", "--idle-timeout", "1.5"], `agro hands lifecycle: ${IDLE_ERROR}\n`],
+    [["lifecycle"], `agro hands lifecycle: ${HAND_MISSING}\n`],
+    [["lifecycle", "4", "5"], "agro hands lifecycle: takes exactly one hand\n"],
+    [["lifecycle", "4", "--all"], 'agro hands lifecycle: unknown flag "--all"\n'],
+    [["create", "--idle-timeout", "1.5"], `agro hands create: ${IDLE_ERROR}\n`],
+  ])("refuses %j with exit 1 before the credential lookup", async (args, message) => {
+    const h = loggedOut();
+    expect(await runHands(["--operator", ...args], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(message);
+    expect(h.all()).not.toContain("not logged in to agro-console");
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each([[["lifecycle", "96"]], [["lifecycle", "96", "--idle-timeout", "45"]], [["create", "--idle-timeout", "120"]]])(
+    "exits 2 with the login message for valid %j and sends no request",
+    async (args) => {
+      const h = loggedOut();
+      expect(await runHands(["--operator", ...args], h.io, h.deps)).toBe(2);
+      expect(h.stderr()).toBe(`${CONSOLE_CONFIG_MISSING}\n`);
+      expect(h.calls).toEqual([]);
+    },
+  );
+});
+
 describe("agro hands create --idle-timeout", () => {
   const QUEUED: Reply = { status: 202, body: { id: "u9", status: "queued" } };
   const RUNNING: Reply = {
