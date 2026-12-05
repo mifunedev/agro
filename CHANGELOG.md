@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Removed
+
+- Remove `agro run` with its `--isolation`, `--image`, and `--sandbox` flags, the `local/docker` and `local/msb` routes, and `agro tool install microsandbox`. The `run.*` keys in `agro.json` (`run.services`, `run.env`, `run.microvm.image`) have no effect, and `agro` prints a warning when it finds them. Run a command on the host in `projects/<owner>/<repo>`, or on a hand with `agro hands exec <hand> --project <owner>/<repo> -- <command>`. To remove an installed msb, run `rm -rf ~/.local/bin/msb ~/.local/microsandbox` ([#1721](https://github.com/mifunedev/agro/issues/1721), [#1722](https://github.com/mifunedev/agro/issues/1722)).
+
 ## [0.43.0] - 2026-12-05
 
 ### Added

@@ -190,7 +190,7 @@ agy     → agy --dangerously-skip-permissions
 ### Tools
 
 `agro tool list` shows every tool and its state. `herdr`, `cloudflared`,
-`agent-browser`, `microsandbox`, `tailscale`, `code-server`, `ffmpeg`, `aws`,
+`agent-browser`, `tailscale`, `code-server`, `ffmpeg`, `aws`,
 and `gws` are optional, installable tools:
 `agro tool install <name>` puts a pinned, checksum-verified binary into
 `~/.local`. The image ships `gh` and `docker-cli`, and `agro tool install`
@@ -258,7 +258,7 @@ install records the id under `hostTools` in `~/.agro/config.json`.
 
 | Tool | Host install | Level | Sandbox |
 |------|--------------|-------|---------|
-| `agent-browser`, `herdr`, `cloudflared`, `microsandbox`, `ffmpeg` | pinned binary in `~/.local` | invoking user | installs into `~/.local` |
+| `agent-browser`, `herdr`, `cloudflared`, `ffmpeg` | pinned binary in `~/.local` | invoking user | installs into `~/.local` |
 | `tailscale` | latest stable binaries in `~/.local`, checked against the SHA-256 published next to the tarball; a rerun updates them | invoking user | installs into `~/.local` |
 | `code-server` | pinned release in `~/.local/lib/code-server-<version>` | invoking user | installs into `~/.local` |
 | `aws` | pinned AWS CLI v2 bundle and launchers in the user prefix; requires `unzip` | invoking user | same layout; includes `unzip` |
