@@ -128,7 +128,7 @@
       ],
       "priority": 5,
       "passes": true,
-      "notes": "Option B (operator decision via supervisor): tests are the evidence for the operator read and the 1.5/missing-hand refusals. Worker commit d052c20f. Advisor reran each step: AC1 npm --prefix .agro/cli run build exit 0. AC2 executed: hands lifecycle 96 --operator --json -> 'not logged in to agro-console: run agro auth login' exit 2; named test titles verified with git grep in console-provider.test.ts and hands.test.ts. AC3 executed: hands lifecycle 96 -> 'lifecycle needs operator authority: rerun with --operator' exit 1 (live console). AC4 executed: --idle-timeout 1.5 exit 1 with the idle-timeout message; no hand exit 1 with the missing-hand message; --provider docker create --idle-timeout 30 exit 1 'applies only to console hands'; none needs credentials after US-005. AC5 reasoned: only read-only commands ran; the transcript states tests alone cover the write path. AC6 executed: grep for bearer/token=/email finds none; ste-check exit 0.",
+      "notes": "Option B (operator decision via supervisor): tests are the evidence for the operator read and the 1.5/missing-hand refusals. Worker commit d052c20f. Advisor reran each step: AC1 npm --prefix .agro/cli run build exit 0. AC2 executed: hands lifecycle 96 --operator --json -> 'not logged in to agro-console: run agro auth login' exit 2; named test titles verified with git grep in console-provider.test.ts and hands.test.ts. AC3 executed: hands lifecycle 96 -> 'lifecycle needs operator authority: rerun with --operator' exit 1 (live console). AC4 executed: --idle-timeout 1.5 exit 1 with the idle-timeout message; no hand exit 1 with the missing-hand message; --provider docker create --idle-timeout 30 exit 1 'applies only to console hands'; none needs credentials after US-005. AC5 reasoned: only read-only commands ran; the transcript states tests alone cover the write path. AC6 executed: grep for bearer/token=/email finds none; ste-check exit 0. | Supervisor update: the operator ran agro auth login (role admin). Advisor ran the read-only live read with the CLI built at 5a9304c0: hands lifecycle 96 --operator -> five lines, 'auto-pause: after 30 min idle (console default)', 'range: 5-1440 min, off allowed', exit 0; --json -> one line with idleTimeoutMinutes 30, storedIdleTimeoutMinutes null, exit 0. Worker commit c75d80ab records it in section A. No write ran. AC2 now also has live evidence.",
       "dependsOn": [
         "US-002",
         "US-005"
@@ -137,7 +137,7 @@
         ".agro/tasks/cli-node-lifecycle/evidence/manual-review.md"
       ],
       "external": false,
-      "commit": "d052c20f"
+      "commit": "c75d80ab"
     }
   ],
   "pr": 1718
