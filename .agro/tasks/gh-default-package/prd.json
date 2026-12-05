@@ -154,8 +154,8 @@
         "`git diff --stat origin/development -- docs/` lists only `docs/design/console-mvp.md`."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "agro-console repo. Accepted 1abf735b (worker). Advisor re-ran: 1: `grep -c \"sudo apt-get install -y gh\" docs/design/console-mvp.md` = 0. 2: step (4) now reads \"(4) connect GitHub with `gh auth login && gh auth setup-git` (caption: node setup installs `gh` with `agro tool install gh --host`; run that command if `gh` is missing);\" 3: `git diff --stat origin/development -- docs/` lists only docs/design/console-mvp.md (1 insertion, 1 deletion, line 254).",
       "dependsOn": [
         "US-005"
       ],
@@ -163,7 +163,8 @@
       "files": [
         "docs/design/console-mvp.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "1abf735b"
     }
   ],
   "pr": 1720
