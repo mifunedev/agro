@@ -31,7 +31,8 @@ Status: DRAFT
 - [ ] When the sandbox is running, the `gh` and `docker-cli` rows keep `kind: "baked-in"`, `installable: false`, and `location: "sandbox"`.
 - [ ] When the sandbox is not running, `agro tool install gh --host` runs the host argv with `NPM_USER_PREFIX` set to the host prefix, and writes `hostTools.gh` in `~/.agro/config.json`.
 - [ ] When `gh` is on PATH outside the host prefix and `hostTools.gh` is absent, `agro tool install gh --host` prints `gh: already installed (gh)`, runs no installer, and writes no `hostTools.gh`.
-- [ ] When the sandbox is running, `agro tool install gh` and `agro tool uninstall gh` exit 1, print `base image` or `sandbox image` in stderr, and run no command in the container.
+- [ ] When the sandbox is running, `agro tool install gh` without `--host` exits 1, prints `sandbox image` in stderr, and runs no command in the container. Inside the sandbox, `agro tool uninstall gh` exits 1 the same way.
+- [ ] When the sandbox is running, `agro tool uninstall gh` acts on the host. With `hostTools.gh`, it removes only `<prefix>/bin/gh`. Without `hostTools.gh`, it exits 1 with `no record of installing gh on this host`. It runs no command in the container. (Amended after review pass 1.)
 - [ ] When the sandbox is not running and `hostTools.gh` exists, `agro tool uninstall gh` removes only `<prefix>/bin/gh` and drops `hostTools.gh`.
 - [ ] The `docker-cli` install and uninstall refusals keep their current exit codes and messages.
 - [ ] `pnpm vitest run .agro/cli/src/__tests__/tool.test.ts .agro/cli/src/__tests__/tool-catalog.test.ts` exits 0.
