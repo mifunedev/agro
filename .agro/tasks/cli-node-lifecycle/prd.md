@@ -51,6 +51,19 @@ The spec artifact is [`spec/index.html`](spec/index.html) (scope, evidence, cons
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/hands-auto-pause.md docs/README.md` exits 0.
 - [ ] `npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln "docs/README.md\|CHANGELOG" -- '*test*'`).
 
+### US-005: Validate lifecycle arguments before the credential lookup
+
+**Description:** As an operator, I want `agro hands lifecycle` and `create --idle-timeout` to refuse a bad argument before the credential check, so that I see the real error without credentials.
+
+**Acceptance Criteria:**
+
+- [ ] On the console provider, `runHands` validates the `lifecycle` arguments before `resolveHandsConsoleConfig`. Without credentials, `--idle-timeout 1.5`, no hand, two hands, and an unknown flag each exit 1 with the same message as with credentials. The output does not contain `not logged in to agro-console`.
+- [ ] On the console provider, `create --idle-timeout 1.5` exits 1 with `--idle-timeout must be a whole number of minutes, off, or default` without credentials.
+- [ ] Valid arguments without credentials still exit 2 with `not logged in to agro-console: run agro auth login`, and the CLI sends no request.
+- [ ] The worker writes the tests before the code. Tests in `.agro/cli/src/commands/__tests__/hands.test.ts` cover each criterion above with no credentials and a fake `fetch` that records no call.
+- [ ] `npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands/__tests__/` exits 0.
+- [ ] `npm run typecheck` exits 0.
+
 ### US-004: Capture the manual review transcript
 
 **Description:** As a reviewer, I want a command transcript of the built CLI against the live console so that I can confirm what shipped.
@@ -58,9 +71,9 @@ The spec artifact is [`spec/index.html`](spec/index.html) (scope, evidence, cons
 **Acceptance Criteria:**
 
 - [ ] `.agro/tasks/cli-node-lifecycle/evidence/manual-review.md` holds the commands and the observed output of the built CLI `node .agro/cli/dist/agro.js` after `npm --prefix .agro/cli run build` exits 0.
-- [ ] The transcript has one read-only live read: `node .agro/cli/dist/agro.js hands lifecycle 96 --operator` and the same command with `--json`. The output shows the effective idle timeout of node 96.
+- [ ] The transcript has `node .agro/cli/dist/agro.js hands lifecycle 96 --operator` and the same command with `--json`, with the observed output and exit status. On a host without `agro auth login` credentials, the output is the credential refusal. The transcript names the `console-provider.test.ts` and `hands.test.ts` tests for the operator read, the five-line output, and the `--json` output.
 - [ ] The transcript has the brain-authority read `node .agro/cli/dist/agro.js hands lifecycle 96` and its observed line and exit status.
-- [ ] The transcript has three local refusals that send no request: `--idle-timeout 1.5`, `lifecycle` with no hand, and `--provider docker create --idle-timeout 30`.
+- [ ] The transcript has three local refusals that send no request: `--idle-timeout 1.5`, `lifecycle` with no hand, and `--provider docker create --idle-timeout 30`. Each refusal prints its own message and exits 1 without operator credentials. The tests in `hands.test.ts` are the evidence for the `--idle-timeout 1.5` and missing-hand refusals.
 - [ ] The story runs no PATCH, no create, no pause, and no destroy against a real node. The transcript states that only tests cover the write path.
 - [ ] The transcript contains no token, no credential path content, and no email address.
 
