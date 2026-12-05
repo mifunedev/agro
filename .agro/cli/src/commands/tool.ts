@@ -602,10 +602,9 @@ export async function runToolUninstall(
 
   if (resolveToolUninstallArgv(entry, "", true) === null) return refuseRemoval();
 
+  const hostOnly = entry.installArgv === undefined && entry.hostInstallArgv !== undefined;
   const target = targetFor(root, run, opts.env);
-  const reachable = isReachable(await resolveTargetStatus(target));
-  if (reachable && resolveToolUninstallArgv(entry, "", false) === null) return refuseRemoval();
-  if (!reachable) {
+  if (hostOnly || !isReachable(await resolveTargetStatus(target))) {
     return await uninstallFromHost("tool", entry, opts, io, run, (hostTarget, prefix) =>
       removeTool(entry, hostTarget, prefix, undefined, opts, io, true),
     );

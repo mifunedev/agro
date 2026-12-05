@@ -1143,20 +1143,40 @@ describe("agro tool uninstall", () => {
     }
   });
 
-  it("gh: refuses removal from the running sandbox and runs nothing in the container", async () => {
+  it("gh: removes only the host binary while the sandbox runs and runs nothing in the container", async () => {
     const repo = makeRepo();
+    const home = emptyStateHome();
+    const user = fakeHome();
+    writeReceipt(home.dir, "gh", user.prefix, "gh");
+    const { calls, run } = hostRunner(() => undefined, running);
+    expect(
+      await runToolUninstall(
+        "gh",
+        { bin: "agro", cwd: repo, run, env: home.env, homedir: user.homedir, interactive: false },
+        makeIo().io,
+      ),
+    ).toBe(0);
+    expect(calls.filter((c) => c.cmd === "rm").map((c) => c.args)).toEqual([["-f", join(user.prefix, "bin", "gh")]]);
+    expect(calls.some((c) => c.cmd === "docker")).toBe(false);
+    expect(receiptsIn(home.dir)).toEqual({});
+  });
+
+  it("gh: refuses removal without a host receipt while the sandbox runs", async () => {
+    const repo = makeRepo();
+    const home = emptyStateHome();
     const { calls, run } = hostRunner(() => undefined, running);
     const { io, err } = makeIo();
     expect(
       await runToolUninstall(
         "gh",
-        { bin: "agro", cwd: repo, run, env: emptyStateHome().env, homedir: fakeHome().homedir, interactive: false },
+        { bin: "agro", cwd: repo, run, env: home.env, homedir: fakeHome().homedir, interactive: false },
         io,
       ),
     ).toBe(1);
-    expect(hostText(err)).toContain("agro tool: gh cannot be removed by this command.");
-    expect(hostText(err)).toContain("sandbox image");
-    expect(calls.some((c) => c.cmd === "docker" && c.args[0] === "exec")).toBe(false);
+    expect(hostText(err)).toContain("agro tool: no record of installing gh on this host.");
+    expect(hostText(err)).toContain("--force");
+    expect(hostText(err)).not.toContain("cannot be removed by this command");
+    expect(calls.some((c) => c.cmd === "docker")).toBe(false);
     expect(calls.some((c) => c.cmd === "rm")).toBe(false);
   });
 

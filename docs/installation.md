@@ -194,8 +194,9 @@ agy     → agy --dangerously-skip-permissions
 and `gws` are optional, installable tools:
 `agro tool install <name>` puts a pinned, checksum-verified binary into
 `~/.local`. The image ships `gh` and `docker-cli`. In the sandbox,
-`agro tool install` refuses both tools. On a host without a sandbox,
-`agro tool install gh --host` installs `gh`. `agro tool install agent-browser` downloads
+`agro tool install` refuses both tools. On the host, with or
+without a sandbox, `agro tool install gh --host` installs `gh`.
+`agro tool install agent-browser` downloads
 about 1 GB, so it asks first. `--yes` accepts in a non-interactive run.
 
 The Docker CLI reaches the host daemon only when `access.dockerSocket` is `true`.
@@ -250,7 +251,8 @@ Removal preserves `~/.aws` and Google configuration and credentials.
 ### Host tools
 
 When no sandbox is reachable, `agro tool install` and `agro tool uninstall` act
-on the host. A host install needs Linux, because every installer is
+on the host. When a sandbox runs, `agro tool install gh --host` and
+`agro tool uninstall gh` also act on the host. A host install needs Linux, because every installer is
 Debian-specific. It also needs an existing workspace: `--path <dir>`, then
 `harnessRoot` in `~/.agro/config.json`, then `~/.agro/workspaces/harness`. The
 install records the id under `hostTools` in `~/.agro/config.json`.
