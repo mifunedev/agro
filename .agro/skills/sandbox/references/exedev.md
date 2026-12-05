@@ -2,9 +2,9 @@
 
 ## Choose when
 
-Use this route for approved work on an exe.dev VM.
-The SSH account API manages the VM; `agro` manages the supported sandbox inside it.
-Provider VM ownership does not authorize continuing application work on the raw VM host.
+Use this route for approved validation work on an exe.dev VM.
+The SSH account API manages the VM. Commands run directly on the VM host through SSH.
+Provider VM ownership does not authorize other work on the VM.
 To use an exe.dev VM as a hand, use the `hands` route in [hands](hands.md).
 
 ## Prerequisites
@@ -39,18 +39,16 @@ Execute remote commands through standard SSH:
 ssh <name>.exe.xyz '<command>'
 ```
 
-Before application execution, prepare the checkout and a supported AGRO sandbox on the VM host.
-Use the public [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md)
-for persistent Docker workspaces.
-For disposable execution, inspect remote `agro run --help` and use the local route on that VM host:
+Run a command in a recorded checkout directly on the VM host:
 
 ```bash
-ssh <name>.exe.xyz 'cd <checkout> && agro run -- <command>'
+ssh <name>.exe.xyz 'cd <checkout> && <command>'
 ```
 
-Check remote help for `--sandbox` before suggesting existing-sandbox execution.
-Never assume the remote CLI matches source capabilities.
-Run interactive agents, tests, and servers in Herdr inside the supported sandbox.
+Use the public [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md)
+for persistent Docker workspaces on the VM.
+Inspect remote `agro --help` before using an `agro` verb. Never assume the remote CLI matches source capabilities.
+Run interactive agents, tests, and servers in Herdr.
 Run headless gateways and tunnels in named tmux sessions.
 Do not make persistent work depend on the attached SSH shell.
 
@@ -93,5 +91,5 @@ For account SSH failures, stop and ask the operator to repair account/key access
 Do not copy a private key or send an API token to the VM.
 The adapter supports `ssh exe.dev restart <name>`.
 Restart only within explicit authority. A restart can lose recent unsynced writes.
-For a sandbox refusal, follow the named remedy or report the block.
-Do not silently switch to raw-host application execution.
+For a guard refusal, follow the named remedy or report the block.
+Do not silently move the work to another VM or to the driver host.

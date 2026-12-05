@@ -7,8 +7,6 @@ const skill = join(root, ".agro/skills/sandbox");
 const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const reference = (name: string) => readFileSync(join(skill, "references", `${name}.md`), "utf8");
 const routes = [
-  ["local/docker", "local-docker"],
-  ["local/msb", "local-msb"],
   ["hands", "hands"],
   ["exedev", "exedev"],
 ];
@@ -29,7 +27,8 @@ describe("sandbox skill", () => {
     expect(description).toBeTruthy();
     expect(description!.length).toBeLessThanOrEqual(1024);
     expect(description).toContain("TRIGGER when:");
-    expect(description).toContain("use or configure agro run");
+    expect(description).toContain("offload work to a hand");
+    expect(description).not.toMatch(/agro run|local\/docker|local\/msb/);
     expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(120);
     expect(frontmatter).not.toMatch(/argument-hint:|context: fork/);
     for (const retired of ["hands", "remote-sandbox"]) {
@@ -44,10 +43,15 @@ describe("sandbox skill", () => {
       const headings = [...reference(name).matchAll(/^## (.+)$/gm)].map((match) => match[1]);
       expect(headings.filter((heading) => heading !== "Contents")).toEqual(sections);
     }
+    const table = entrypoint.slice(entrypoint.indexOf("| Route |"), entrypoint.indexOf("Choose the route from"));
+    expect([...table.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1])).toEqual(["host", "hands", "exedev"]);
+    const host = table.split("\n").find((line) => line.startsWith("| `host` |"));
+    expect(host).toContain("`projects/<owner>/<repo>`");
+    expect(host).toContain("worktree");
+    expect(localLinks(host!)).toContain("../worktrees/SKILL.md");
     const references = readdirSync(join(skill, "references")).filter((name) => name.endsWith(".md"));
     expect(references.sort()).toEqual([
-      "exedev.md", "hands.md", "local-docker.md", "local-msb.md",
-      "providers.md", "rationale.md", "validation.md",
+      "exedev.md", "hands.md", "providers.md", "rationale.md", "validation.md",
     ]);
     for (const name of references) expect(localLinks(entrypoint)).toContain(`references/${name}`);
     const files = ["SKILL.md", ...references.map((name) => `references/${name}`)];
@@ -64,11 +68,12 @@ describe("sandbox skill", () => {
   });
 
   it("retains capability, isolation, authority, and credential guards", () => {
-    expect(entrypoint).toMatch(/local.*means the host running `agro`/);
+    expect(entrypoint).toContain("The host is the node that runs `agro`");
+    expect(entrypoint).toContain("The host is the default place for work in `projects/<owner>/<repo>`");
+    expect(entrypoint).toContain("When work needs isolation or its own resources, use a hand");
+    expect(entrypoint).toContain("Never build nested isolation inside the brain");
     expect(entrypoint).toContain("explicit operator authority before billable create or fork");
-    expect(entrypoint).toContain("Never silently fall back to host execution or weaker isolation");
-    expect(entrypoint).toMatch(/agro run --help`[\s\S]*advertises `--sandbox`/);
-    expect(entrypoint).toContain("0.34.0 introduced it");
+    expect(entrypoint).toContain("Never silently switch to weaker isolation");
     expect(entrypoint).toContain("Installed help remains the authority");
     expect(entrypoint).toContain("/herdr");
     expect(entrypoint).toContain("/worktrees");
@@ -79,101 +84,50 @@ describe("sandbox skill", () => {
     expect(hands).toContain("BRAIN_TOKEN_TARGET_FORBIDDEN");
     expect(hands).toContain("including credentials");
     expect(hands).toContain("SSH transport, not a container or runtime boundary");
-    expect(hands).toContain("-- agro run -- <command>");
-    expect(hands).toContain("If no supported runtime is available, stop");
-    expect(reference("local-msb")).toContain("exactly 0.7.13");
+    expect(hands).toContain("agro hands exec <hand> --project <owner>/<repo> -- <command>");
+    expect(hands).toContain("The hand itself is the isolation boundary");
+    expect(hands).toContain("lacks a tool that the command needs, stop");
     for (const guard of ["ssh exe.dev tag <vm> agro-hand", "`hands.provider`", "without the tag `agro-hand`", "to the brain itself",
-      "If a guard refuses, stop", "creating n4", "`--spec` applies only to console hands", "login shell", "`agro run --help`"]) {
+      "If a guard refuses, stop", "creating n4", "`--spec` applies only to console hands", "login shell"]) {
       expect(hands).toContain(guard);
     }
     const exedev = reference("exedev");
     expect(exedev).not.toMatch(/no stop\/pause|no pause/);
     expect(exedev).toContain("`pause` and `resume`");
     expect(localLinks(exedev)).toContain("hands.md");
+    expect(exedev).toContain("ssh <name>.exe.xyz 'cd <checkout> && <command>'");
+    for (const text of [entrypoint, hands, exedev, reference("validation"), reference("providers"), reference("rationale")]) {
+      expect(text).not.toMatch(/agro run\b|local\/docker|local\/msb|microsandbox|--isolation microvm/);
+    }
   });
 
-  it("states one ordered hand default that never falls back to the raw host", () => {
+  it("states one ordered default that uses a hand only for isolation or resources", () => {
     const select = entrypoint.slice(entrypoint.indexOf("## Select a route"), entrypoint.indexOf("## Validation and supporting resources"));
     const steps = [...select.matchAll(/^(\d+)\. /gm)].map((match) => Number(match[1]));
-    expect(steps).toEqual([1, 2, 3, 4, 5, 6, 7]);
-    for (const term of ["`running`", "`git status --porcelain`", "`agro run --isolation microvm`", "`agro hands list`", "`hand-<hand>`",
-      "-- agro run -- <command>", "`local/docker`"]) {
+    expect(steps).toEqual([1, 2, 3, 4]);
+    for (const term of ["explicit location", "isolation or its own resources", "`running`", "`agro hands list`", "ask the operator",
+      "`hand-<hand>`", "agro hands exec <hand> --project <owner>/<repo> -- <command>", "Otherwise, use the host", "`/worktrees`"]) {
       expect(select).toContain(term);
     }
-    expect(select).toMatch(/Never[^.\n]*raw host/);
+    expect(select).toContain("The default never resumes or creates a hand");
     const hands = reference("hands");
     const choose = hands.slice(hands.indexOf("## Choose when"), hands.indexOf("## Prerequisites"));
     expect(localLinks(choose)).toContain("../SKILL.md");
     expect(choose).toContain("../SKILL.md#select-a-route");
   });
 
-  it("documents clone retrieval prerequisites before fetch and both run.env network triggers", () => {
+  it("documents clone retrieval prerequisites before fetch", () => {
     const hands = reference("hands");
     const clone = hands.slice(hands.indexOf("For a GitHub source"));
     expect(clone.indexOf("matching brain checkout")).toBeLessThan(clone.indexOf("Then fetch"));
     expect(clone).toContain("remote get-url hand-<index>");
     expect(clone).toContain("sandbox@<recorded-ssh-host>:projects/<owner>/<repo>");
     expect(clone).toContain("approved `/worktrees` project-clone workflow");
-    const publicDocs = readFileSync(join(root, "docs/lifecycle-commands.md"), "utf8");
-    const env = publicDocs.slice(publicDocs.indexOf("`run.env` holds"), publicDocs.indexOf("This example starts PostgreSQL"));
-    expect(env).toContain("`run.services`");
-    expect(env).toContain('`access.egress` is `allowlist`');
-    expect(env).toContain("With neither services nor an allowlist, `run.env` does not apply");
   });
 
-  it("requires checked remote isolation for public hands application examples", () => {
-    const docs = readFileSync(join(root, "docs/lifecycle-commands.md"), "utf8");
-    const hands = docs.slice(docs.indexOf("## Hands from a brain:"), docs.indexOf("## Langfuse tracing:"));
-    const examples = [...hands.matchAll(/^agro hands exec .+$/gm)].map((match) => match[0]);
-    const applications = examples.map((line) => line.slice(line.indexOf(" -- ") + 4))
-      .filter((command) => /\bnpm test\b/.test(command));
-    expect(applications).not.toHaveLength(0);
-    for (const command of applications) expect(command).toBe("agro run -- npm test");
-    expect(hands).toContain("SSH transport, not a container or runtime boundary");
-    const prerequisites = hands.slice(0, hands.indexOf("```bash"));
-    expect(prerequisites).toContain("remote `agro run --help`");
-    expect(prerequisites).toContain("runtime checks confirm support");
-    expect(prerequisites).toContain("unavailable or refuses execution, stop");
-    expect(prerequisites).toContain("Do not fall back to raw-host application execution");
-  });
-
-  it("discloses writable linked-worktree metadata and mounted credential risk publicly", () => {
-    const docs = readFileSync(join(root, "docs/lifecycle-commands.md"), "utf8");
-    const container = docs.slice(docs.indexOf("The container gets these limits:"), docs.indexOf("### Services:"));
-    expect(container).toContain("repository root writable");
-    expect(container).toContain("external Git common directory writable");
-    expect(container).toContain("shared repository metadata");
-    expect(container).toContain("credentials already inside the mounted checkout");
-    expect(container).toContain("host uid and gid");
-    expect(container).toContain("`HOME=/tmp`");
-    expect(container).toContain("no host environment variables, no home directory, and no Docker socket");
-    expect(container).not.toContain("mounts only");
-  });
-
-  it("qualifies service and proxy readiness attempts without a hard wall-clock promise", () => {
-    const docs = readFileSync(join(root, "docs/lifecycle-commands.md"), "utf8");
-    const network = docs.slice(docs.indexOf("### Services:"), docs.indexOf("### MicroVM isolation"));
-    for (const text of [reference("local-docker"), network]) {
-      expect(text).toContain("services and proxy");
-      expect(text).toContain("60 attempts");
-      expect(text).toContain("1 second between failed attempts");
-      expect(text).toContain("Probe execution time adds to the wait");
-      expect(text).toContain("Each probe has a 10-second timeout");
-      expect(text).toContain("not a hard 60-second wall-clock limit");
-      expect(text).toContain("operator");
-      expect(text).toContain("monitor");
-      expect(text).not.toMatch(/60-second budget|budget is also 60 seconds|maximum of\s+60 s|not ready after 60 s/);
-    }
-  });
-
-  it("scopes stop limitations to the retained adapter and qualifies cleanup", () => {
+  it("scopes stop limitations to the retained adapter", () => {
     expect(reference("providers")).toContain("retained exe.dev adapter exposes no stop/pause operation");
     expect(reference("providers")).not.toContain("An exe.dev VM has no stop command");
-    const cleanup = reference("local-docker").split("## Cleanup")[1].split("## Failure remedies")[0];
-    expect(cleanup).toContain("best-effort");
-    expect(cleanup).toContain("recorded services, proxy, networks, and temporary proxy configuration");
-    expect(cleanup).toContain("after success or failure");
-    expect(cleanup).toContain("Remove only resources that belong to the approved run");
   });
 
   it("uses the source-backed brain harness root for setup and the hand checkout for SSH retrieval", () => {
@@ -202,8 +156,8 @@ describe("sandbox skill", () => {
     expect(existing).toContain('GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<vm>"');
     expect(existing).toContain(`push hand-<vm> HEAD`);
     expect(existing.indexOf("If an existing remote differs, stop")).toBeLessThan(existing.indexOf("remote add"));
-    expect(hands).toContain("`agro run` on the hand owns application execution");
-    expect(hands).toContain("names both owners: `agro hands` and `agro run`");
+    expect(hands).toContain("`agro hands` owns this route");
+    expect(hands).toContain("Application work runs directly in `projects/<owner>/<repo>` on the hand");
     expect(hands).toContain(`brain checkout is \`${brainPath}\``);
     expect(hands).toContain(`hand checkout is \`~/${handPath}\``);
     expect(hands).toContain(`sandbox@<recorded-ssh-host>:${handPath}`);
@@ -217,21 +171,21 @@ describe("sandbox skill", () => {
     for (const text of [hands, worktrees]) expect(text).not.toContain("workspaces/harness");
   });
 
-  it("keeps validation contracts without teaching shell polling or the msb guest", () => {
+  it("keeps validation contracts without teaching shell polling", () => {
     const validation = reference("validation");
     expect(validation).toContain("REMOTE_SANDBOX_ADAPTERS");
     expect(validation).toContain("RESULT <id> <PASS|FAIL|SKIPPED> <detail>");
     expect(validation).toContain("MonitorCreate");
     expect(validation).toContain("onDone");
     expect(validation).not.toMatch(/until .*RUN DONE|do sleep/);
-    expect(validation).not.toMatch(/msb guest|MSB_|IMAGE_SIZE_BYTES/);
     expect(validation).toContain("SKILL=.agro/skills/sandbox");
-    expect([...validation.matchAll(/^### (?:Main|Second|Third|Fourth|Fifth) scenario:/gm)]).toHaveLength(5);
+    expect([...validation.matchAll(/^### (?:Main|Second|Third|Fourth) scenario:/gm)]).toHaveLength(4);
+    expect(validation).not.toMatch(/^### Fifth scenario/m);
     for (const fn of ["preflight", "create", "exec", "destroy", "list"]) {
       expect(validation).toContain(`<p>_${fn}`);
     }
     expect(readdirSync(join(skill, "adapters")).sort()).toEqual(["console.sh", "exedev.sh", "vercel.sh"]);
-    expect(readdirSync(join(skill, "checks"))).toHaveLength(6);
+    expect(readdirSync(join(skill, "checks")).sort()).toEqual(["agro-rows.sh", "cg-probe.sh", "docker-egress.sh", "fresh-install.sh", "hermes-home.sh"]);
     expect(readdirSync(join(skill, "scripts"))).toHaveLength(4);
     for (const dir of ["checks", "scripts"]) {
       for (const file of readdirSync(join(skill, dir))) {

@@ -10,7 +10,14 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Add `agro hands lifecycle` to read and set the auto-pause idle timeout of a console hand, and `agro hands create --idle-timeout` to set it at creation ([#1717](https://github.com/mifunedev/agro/issues/1717)).
 - `agro tool install gh --host` installs a pinned `gh` into `~/.local` on a host without a sandbox. `agro tool --help` and the docs state that the sandbox image ships `gh` ([#1719](https://github.com/mifunedev/agro/issues/1719)).
+
+### Removed
+
+- This release removes `agro run`, its `--isolation`, `--image`, and `--sandbox` flags, the `local/docker` and `local/msb` routes, and `agro tool install microsandbox`. To run a command, use the host in `projects/<owner>/<repo>`, or a hand with `agro hands exec <hand> --project <owner>/<repo> -- <command>`. `agro` ignores the `run` key in `agro.json` (`run.services`, `run.env`, `run.microvm.image`) with the warning `agro.json: key "run" is ignored: agro run is retired; remove the key`. To stop the warning, remove the `run` key from `agro.json` ([#1721](https://github.com/mifunedev/agro/issues/1721), [#1722](https://github.com/mifunedev/agro/issues/1722)).
+- Without `agro run --prune`, you remove the resources of a killed run by hand. For containers, use `docker ps -a --filter label=agro.run.id` to list them, then `docker rm -f <id>` on each. For networks, use `docker network ls --filter label=agro.run.id` to list them, then `docker network rm <id>` on each. For each microVM record `${AGRO_HOME:-~/.agro}/runs/<id>.json`, run `msb rm --force agro-run-<id>`, then delete the record ([#1721](https://github.com/mifunedev/agro/issues/1721), [#1722](https://github.com/mifunedev/agro/issues/1722)).
+- Before you remove msb, remove its microVMs as above. To remove msb, run `rm -rf "${NPM_USER_PREFIX:-$HOME/.local}/bin/msb" "${NPM_USER_PREFIX:-$HOME/.local}/microsandbox"`. A host install recorded `hostTools.microsandbox` in `${AGRO_HOME:-~/.agro}/config.json`, and `agro tool uninstall microsandbox` cannot remove the entry. Delete the entry by hand ([#1721](https://github.com/mifunedev/agro/issues/1721), [#1722](https://github.com/mifunedev/agro/issues/1722)).
 
 ## [0.43.0] - 2026-12-05
 

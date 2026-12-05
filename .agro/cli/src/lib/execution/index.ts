@@ -1,5 +1,3 @@
-import type { AgroConfig } from "../agro-config.js";
-import { AGRO_VERSION, officialImageRef } from "../version.js";
 import { runningInsideSandbox } from "./detect.js";
 import {
   DockerComposeExecutionTarget,
@@ -27,10 +25,6 @@ export function resolveExecutionTarget(
   return new DockerComposeExecutionTarget(opts);
 }
 
-export function defaultImage(config: AgroConfig): string {
-  return nonEmpty(config.image?.ref) ?? officialImageRef(AGRO_VERSION);
-}
-
 export function nonEmpty(value: string | undefined): string | undefined {
   return value === undefined || value === "" ? undefined : value;
 }
@@ -44,26 +38,10 @@ export {
   sandboxFallbackWarning,
 } from "./detect.js";
 export {
-  EPHEMERAL_HOME,
-  EphemeralExecutionTarget,
-  type EphemeralTargetOptions,
-  type HostIds,
-} from "./ephemeral-target.js";
-export {
   HostOnlyError,
   LocalExecutionTarget,
   type LocalTargetOptions,
 } from "./local-target.js";
-export {
-  KVM_DEVICE,
-  MICROVM_USER,
-  MicrovmExecutionTarget,
-  microvmImageRef,
-  MSB_VERSION,
-  MsbVmExecutionTarget,
-  type MicrovmTargetOptions,
-  type MsbVmTargetOptions,
-} from "./microvm-target.js";
 export {
   ExecutionExitError,
   ExecutionSpawnError,

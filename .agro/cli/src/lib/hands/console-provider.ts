@@ -7,6 +7,7 @@ import {
   toNode,
   toNodeList,
   waitForRunning,
+  type ApiResult,
   type ConsoleAuthority,
   type ConsoleConfig,
   type ConsoleNode,
@@ -19,6 +20,10 @@ const NO_NODE_ID = "the console response has no node id";
 const DESTROY_ADMIN_LINE = "destroy needs the admin role in agro-console";
 const SPEC_TOO_SMALL_LINE = "the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)";
 const DESKTOP_MIN_SPEC_GB = 4;
+const NO_LIFECYCLE = "the console response has no lifecycle settings";
+const OPERATOR_AUTHORITY_LINE = "lifecycle needs operator authority: rerun with --operator";
+const BRAIN_AUTHORITY_REFUSALS: readonly string[] = ["BRAIN_TOKEN_FORBIDDEN", "BRAIN_TOKEN_TARGET_FORBIDDEN"];
+const LIFECYCLE_SETTING_OUT_OF_RANGE = "LIFECYCLE_SETTING_OUT_OF_RANGE";
 const DESKTOP_ROLE_TOOLS: Record<HandProfile, string[]> = {
   agro: ["docker", "desktop"],
   sandbox: ["agro", "docker", "desktop"],
@@ -43,6 +48,28 @@ const CREATE_REFUSAL_LINES: readonly { status: number; code: string; line: strin
 
 export interface ConsoleHandRequest extends HandRequest {
   desktop?: boolean;
+  idleTimeoutMinutes?: number;
+}
+
+export type IdleTimeoutSetting = number | null;
+
+export interface IdleMinutesRange {
+  min: number;
+  max: number;
+  canDisable: boolean;
+  default: number;
+}
+
+export interface HandLifecycle {
+  id: string;
+  index: number | null;
+  alias: string | null;
+  tier: string;
+  autoPauseApplies: boolean;
+  idleTimeoutMinutes: number | null;
+  storedIdleTimeoutMinutes: number | null;
+  idleMinutes: IdleMinutesRange;
+  lastAutoPauseAt: string | null;
 }
 
 export interface DesktopState {
@@ -61,6 +88,8 @@ export interface DesktopWait {
 export interface ConsoleHandProvider extends HandProvider {
   create(request: ConsoleHandRequest, onStatus: HandStatusReport): Promise<HandOutcome<Hand>>;
   awaitDesktop(id: string, wait: DesktopWait): Promise<DesktopState>;
+  lifecycle(ref: string): Promise<HandOutcome<HandLifecycle>>;
+  setIdleTimeout(ref: string, minutes: IdleTimeoutSetting): Promise<HandOutcome<HandLifecycle>>;
 }
 
 export interface LocalSshKey {
@@ -84,6 +113,54 @@ function refusalMessage(
   return result.status === 409 && result.code === "NODE_DISPOSABLE"
     ? `hand ${ref} is disposable and cannot ${verb}: delete it with agro hands destroy ${ref}`
     : result.message;
+}
+
+function asNumber(value: unknown): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function idleTimeoutLabel(minutes: IdleTimeoutSetting): string {
+  if (minutes === null) return "default";
+  return minutes === 0 ? "off" : String(minutes);
+}
+
+function outOfRangeLine(minutes: IdleTimeoutSetting, scope: string, hand: string): string {
+  return `--idle-timeout ${idleTimeoutLabel(minutes)} is outside the allowed range for ${scope}; run agro hands lifecycle ${hand} --operator to see the range`;
+}
+
+function isOperatorRefusal(result: { status?: number; code?: string }): boolean {
+  return result.status === 403 && result.code !== undefined && BRAIN_AUTHORITY_REFUSALS.includes(result.code);
+}
+
+function isOutOfRange(result: { status?: number; code?: string }): boolean {
+  return result.status === 422 && result.code === LIFECYCLE_SETTING_OUT_OF_RANGE;
+}
+
+function toIdleMinutesRange(value: unknown): IdleMinutesRange | undefined {
+  const record = asRecord(value);
+  const min = asNumber(record?.min);
+  const max = asNumber(record?.max);
+  const fallback = asNumber(record?.default);
+  if (min === null || max === null || fallback === null) return undefined;
+  return { min, max, canDisable: record?.canDisable === true, default: fallback };
+}
+
+function toHandLifecycle(node: ConsoleNode, body: unknown): HandLifecycle | undefined {
+  const view = asRecord(body);
+  const tier = asText(view?.tier);
+  const idleMinutes = toIdleMinutesRange(asRecord(view?.caps)?.idleMinutes);
+  if (tier === null || idleMinutes === undefined) return undefined;
+  return {
+    id: node.id,
+    index: node.orgIndex === null ? null : Number(node.orgIndex),
+    alias: node.alias,
+    tier,
+    autoPauseApplies: view?.autoPauseApplies === true,
+    idleTimeoutMinutes: asNumber(asRecord(view?.effective)?.idleTimeoutMinutes),
+    storedIdleTimeoutMinutes: asNumber(asRecord(view?.stored)?.idleTimeoutMinutes),
+    idleMinutes,
+    lastAutoPauseAt: asText(view?.lastAutoPauseAt),
+  };
 }
 
 function toDesktopState(body: unknown): DesktopState {
@@ -149,9 +226,12 @@ export function createConsoleProvider(
     return found.ok ? { ok: true, value: [found.id] } : found;
   }
 
-  async function readNode(ref: string): Promise<HandOutcome<ConsoleNode>> {
+  async function readNode(
+    ref: string,
+    failure: (read: Extract<ApiResult, { ok: false }>) => string = (read) => read.message,
+  ): Promise<HandOutcome<ConsoleNode>> {
     const read = await callApi(deps, config, "GET", handPath(ref));
-    if (!read.ok) return { ok: false, error: read.message };
+    if (!read.ok) return { ok: false, error: failure(read) };
     const node = toNode(read.body);
     return node === undefined ? { ok: false, error: NO_NODE_ID } : { ok: true, value: node };
   }
@@ -179,6 +259,29 @@ export function createConsoleProvider(
     return { ok: false, error: `hand ${last.id} failed — last status ${last.status}` };
   }
 
+  async function lifecycleCall(
+    ref: string,
+    patch: { minutes: IdleTimeoutSetting } | undefined,
+  ): Promise<HandOutcome<HandLifecycle>> {
+    const read = await readNode(ref, (failed) => (isOperatorRefusal(failed) ? OPERATOR_AUTHORITY_LINE : failed.message));
+    if (!read.ok) return read;
+    const node = read.value;
+    const path = `/api/nodes/${encodeURIComponent(node.id)}/lifecycle`;
+    const result =
+      patch === undefined
+        ? await callApi(deps, config, "GET", path)
+        : await callApi(deps, config, "PATCH", path, { idleTimeoutMinutes: patch.minutes });
+    if (!result.ok) {
+      if (isOperatorRefusal(result)) return { ok: false, error: OPERATOR_AUTHORITY_LINE };
+      if (patch !== undefined && isOutOfRange(result)) {
+        return { ok: false, error: outOfRangeLine(patch.minutes, `hand ${ref}`, normalizeHandRef(ref)) };
+      }
+      return { ok: false, error: result.message };
+    }
+    const lifecycle = toHandLifecycle(node, result.body);
+    return lifecycle === undefined ? { ok: false, error: NO_LIFECYCLE } : { ok: true, value: lifecycle };
+  }
+
   async function act(ref: string, verb: "pause" | "resume"): Promise<HandOutcome<void>> {
     const result = await callApi(deps, config, "POST", `${handPath(ref)}/${verb}`);
     return result.ok ? { ok: true, value: undefined } : { ok: false, error: refusalMessage(result, ref, verb) };
@@ -199,7 +302,7 @@ export function createConsoleProvider(
     },
 
     async create(request, onStatus) {
-      const { name, spec, disposable, profile = "sandbox", docker, t3, codeServer, desktop } = request;
+      const { name, spec, disposable, profile = "sandbox", docker, t3, codeServer, desktop, idleTimeoutMinutes } = request;
       if (desktop === true && isBelowDesktopSpec(spec)) return { ok: false, error: SPEC_TOO_SMALL_LINE };
       const keys = request.sshKeyIds ?? [];
       const resolvedKeys = keys.length > 0 ? { ok: true as const, value: keys } : await defaultSshKeyIds();
@@ -218,10 +321,14 @@ export function createConsoleProvider(
           ...(t3 === true ? { t3: true } : {}),
           ...(codeServer === true ? { runtimeSettings: { codeServerEnabled: true } } : {}),
           ...(disposable === true ? { disposable: true } : {}),
+          ...(idleTimeoutMinutes === undefined ? {} : { lifecycle: { idleTimeoutMinutes } }),
         },
         notice,
       );
       if (!created.ok) {
+        if (idleTimeoutMinutes !== undefined && isOutOfRange(created)) {
+          return { ok: false, error: outOfRangeLine(idleTimeoutMinutes, "this account", "<hand>") };
+        }
         const refusal = CREATE_REFUSAL_LINES.find(({ status, code }) => created.status === status && created.code === code);
         return { ok: false, error: refusal?.line ?? created.message };
       }
@@ -268,6 +375,8 @@ export function createConsoleProvider(
       }
     },
 
+    lifecycle: (ref) => lifecycleCall(ref, undefined),
+    setIdleTimeout: (ref, minutes) => lifecycleCall(ref, { minutes }),
     pause: (ref) => act(ref, "pause"),
     resume: (ref) => act(ref, "resume"),
     async destroy(ref) {

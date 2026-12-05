@@ -1,0 +1,200 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1722-retire-agro-run",
+  "description": "Retire agro run: work runs on a hand or on the host (ADR #1721).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Move the mifunetu image reference out of the microVM module",
+      "description": "As the operator, I want the docker hands provider to keep working after the microVM module goes away. Hands stay the isolated execution place.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/version.ts` exports `MIFUNETU_IMAGE` with the value `ghcr.io/mifunedev/mifunetu` and exports `mifunetuImageRef(version)`. For a release version, `mifunetuImageRef` returns `ghcr.io/mifunedev/mifunetu:<version>`. For a version that `parseReleaseVersion` rejects, `mifunetuImageRef` throws.",
+        "`git grep -n 'microvm-target' .agro/cli/src/lib/hands` prints nothing.",
+        "`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0.",
+        "`pnpm typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "AC1 executed: version.test.ts covers release and rejected versions, pass. AC2 executed: git grep microvm-target .agro/cli/src/lib/hands exit 1 (no match). AC3 executed: vitest docker-provider, hands-docker, version tests exit 0 (198 tests). AC4 executed: pnpm typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/version.ts",
+        ".agro/cli/src/lib/__tests__/version.test.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "commit": "b2a2c994"
+    },
+    {
+      "id": "US-002",
+      "title": "Delete the run verb and its execution targets",
+      "description": "As the operator, I want agro to stop building isolation inside the brain so that work runs on a hand or on the host.",
+      "acceptanceCriteria": [
+        "These files do not exist: `.agro/cli/src/commands/run.ts`, `.agro/cli/src/lib/execution/ephemeral-target.ts`, `.agro/cli/src/lib/execution/microvm-target.ts`, `.agro/cli/src/__tests__/run.test.ts`, `.agro/cli/src/__tests__/run-interrupt.e2e.test.ts`, `.agro/cli/src/__tests__/ephemeral-target.test.ts`, `.agro/cli/src/__tests__/microvm-target.test.ts`.",
+        "A test in `.agro/cli/src/__tests__/invalid-entry.test.ts` (or the existing unknown-command test) runs `runCli([\"run\", \"--\", \"true\"])` and asserts exit 1 and stderr that contains `unknown command \"run\"`.",
+        "The top-level help text of `.agro/cli/src/cli.ts` has no line that starts with `  agro run` or `  ${bin} run`.",
+        "`git grep -nE 'EphemeralExecutionTarget|MicrovmExecutionTarget|MsbVmExecutionTarget|runRun|RUN_ISOLATIONS|EGRESS_PROXY_IMAGE|EGRESS_SQUID_CONF|MSB_VERSION|KVM_DEVICE' .agro/cli/src` prints nothing.",
+        "`run` is not a key of the verb table in `.agro/cli/src/command-table.ts`.",
+        "`pnpm typecheck` exits 0.",
+        "`pnpm exec vitest run .agro/cli/src/__tests__/invalid-entry.test.ts .agro/cli/src/lib/__tests__/egress-policy.test.ts .agro/cli/src/lib/hands` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "AC1 executed: test -e on 7 paths, none exist. AC2 executed: invalid-entry.test.ts 'retired run command' passes. AC3 executed: grep '^  (agro|${bin}) run' cli.ts exit 1. AC4 executed: git grep symbols exit 1. AC5 executed: grep run: command-table.ts exit 1. AC6 executed: pnpm typecheck exit 0. AC7 executed: vitest invalid-entry, egress-policy, hands, cli-first-help, lifecycle exit 0 (342 tests). Known: docs-reference.test.ts fails until US-006 removes docs mentions. Round 1 (review): restored egress compose digest-pin test; vitest egress-policy exit 0 (3 tests); worker confirmed it fails with ubuntu/squid:latest.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/run.ts",
+        ".agro/cli/src/lib/execution/ephemeral-target.ts",
+        ".agro/cli/src/lib/execution/microvm-target.ts",
+        ".agro/cli/src/lib/execution/index.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/lib/egress-policy.ts",
+        ".agro/cli/src/lib/__tests__/egress-policy.test.ts",
+        ".agro/cli/src/__tests__/run.test.ts",
+        ".agro/cli/src/__tests__/run-interrupt.e2e.test.ts",
+        ".agro/cli/src/__tests__/ephemeral-target.test.ts",
+        ".agro/cli/src/__tests__/microvm-target.test.ts",
+        ".agro/cli/src/__tests__/invalid-entry.test.ts",
+        ".agro/cli/README.md"
+      ],
+      "commit": "8b3254e8",
+      "rounds": 1
+    },
+    {
+      "id": "US-003",
+      "title": "Drop run config validation and warn on a leftover key",
+      "description": "As a user with an old `agro.json`, I want agro to keep working and to name the dead `run` key. Then the upgrade breaks nothing silently.",
+      "acceptanceCriteria": [
+        "`git grep -nE 'RunSettings|RunService|RunMicrovmSettings' .agro/cli/src` prints nothing.",
+        "A test loads a config that holds `run.services` and asserts no error and exactly one stderr line: `agro.json: key \"run\" is ignored: agro run is retired; remove the key`.",
+        "A test loads a config without `run` and asserts no warning.",
+        "`pnpm exec vitest run .agro/cli/src/lib/__tests__/agro-config.test.ts` exits 0.",
+        "`pnpm typecheck` exits 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "AC1 executed: git grep Run* types exit 1. AC2 executed: agro-config.test.ts 'retired run key' reads a run.services config 3 times, asserts one stderr line. AC3 executed: config without run yields empty stderr. AC4 executed: vitest agro-config.test.ts exit 0 (82 tests). AC5 executed: pnpm typecheck exit 0. Note: worker wrote the source before the tests. Round 1 (review): warning now ends with \"; remove the key\"; vitest agro-config exit 0 (82); typecheck exit 0.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/lib/agro-config.ts",
+        ".agro/cli/src/lib/__tests__/agro-config.test.ts"
+      ],
+      "commit": "93669125",
+      "rounds": 1
+    },
+    {
+      "id": "US-004",
+      "title": "Remove the microsandbox tool",
+      "description": "As the operator, I want no installable `microsandbox` entry, because its only consumer is gone. Then the catalog in `catalog.ts` stays truthful.",
+      "acceptanceCriteria": [
+        "A test asserts that `agro tool install microsandbox` exits non-zero and reports an unknown tool id.",
+        "A test asserts that `agro tool install microsandbox` exits non-zero as an unknown tool.",
+        "The `sandbox.test.ts` case that asserts `agro sandbox install microsandbox` refuses still passes.",
+        "`pnpm exec vitest run .agro/cli/src/__tests__/tool-catalog.test.ts .agro/cli/src/__tests__/tool.test.ts .agro/cli/src/__tests__/sandbox.test.ts` exits 0."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "AC1 executed: git grep id microsandbox catalog.ts exit 1. AC2 executed: tool.test.ts 'rejects the retired microsandbox tool as unknown' passes. AC3 executed: sandbox.test.ts refusal case kept and passes. AC4 executed: vitest tool-catalog, tool, sandbox exit 0. Typecheck exit 0.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts",
+        ".agro/cli/src/__tests__/tool.test.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts"
+      ],
+      "commit": "c3c33e92"
+    },
+    {
+      "id": "US-005",
+      "title": "Route skills to host, hands, or exedev",
+      "description": "As an agent, I want one routing rule so that I do not build isolation inside the brain. Isolation or resources go to a hand. Other work runs on the host in `projects/`.",
+      "acceptanceCriteria": [
+        "The route table in `.agro/skills/sandbox/SKILL.md` has exactly three routes: `host`, `hands`, `exedev`. The `host` route names `projects/<owner>/<repo>` and worktrees for parallel work.",
+        "These files do not exist: `.agro/skills/sandbox/references/local-docker.md`, `.agro/skills/sandbox/references/local-msb.md`, `.agro/skills/sandbox/checks/agro-run-matrix.sh`.",
+        "The hand route in `.agro/skills/sandbox/references/hands.md` uses `agro hands exec <hand> --project <owner>/<repo> -- <command>` with no `agro run`.",
+        "`.agro/skills/delegate/SKILL.md` § Dispatch record tells the advisor to run baseline, verification, and acceptance commands directly.",
+        "`git grep -nwE 'agro run|local/docker|local/msb|microsandbox' -- .agro/skills` prints nothing.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-skill.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts .agro/scripts/__tests__/standard-skills-link.test.ts` exits 0.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0, or the link test above covers the check when the script has no `--check` flag."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "AC1 executed: SKILL.md route table rows host, hands, exedev (lines 45-47). AC2 executed: test -e on 3 paths, none exist. AC3 executed: hands.md:118 agro hands exec <hand> --project <owner>/<repo> -- <command>. AC4 executed: delegate/SKILL.md:136 runs commands directly. AC5 executed: git grep -nwE retired terms .agro/skills exit 1. AC6 executed: vitest sandbox-skill, sandbox-routing, standard-skills-link exit 0. AC7 executed: link-providers.sh --check Providers OK. Note: decisions.json provenance hashes docs/lifecycle-commands.md; US-006 edits it, so the observed record needs a fresh re-record after US-006. Reopened round 1: US-006 changed docs/lifecycle-commands.md, so decisions.json provenance is stale; re-record fresh decisions. Round 1 accepted: fresh 17-case replay re-recorded (17/17 match); vitest sandbox-routing and sandbox-skill exit 0 (41 tests).",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/sandbox/",
+        ".agro/skills/delegate/SKILL.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/",
+        ".agro/scripts/__tests__/helpers/sandbox-routing.ts",
+        ".agro/scripts/__tests__/sandbox-skill.test.ts",
+        ".agro/scripts/__tests__/sandbox-routing.test.ts"
+      ],
+      "commit": "36dfda67",
+      "rounds": 1
+    },
+    {
+      "id": "US-006",
+      "title": "Update docs and the CHANGELOG",
+      "description": "As a user, I want the docs to describe the two execution places and the upgrade path so that I know what replaced `agro run`.",
+      "acceptanceCriteria": [
+        "`docs/runtimes/microsandbox.md` does not exist.",
+        "`git grep -nwE 'agro run|local/docker|local/msb|microsandbox' -- docs README.md .agro/cli/README.md` prints nothing.",
+        "`CHANGELOG.md` `## [Unreleased]` has a `### Removed` entry. The entry names `agro run`, the `local/docker` and `local/msb` routes, the `run.*` config keys, the `microsandbox` catalog entry, and the manual removal paths `~/.local/bin/msb` and `~/.local/microsandbox`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed doc."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "AC1 executed: test -e docs/runtimes/microsandbox.md false. AC2 executed: git grep -nwE retired terms in docs, README.md, .agro/cli/README.md exit 1. AC3 executed: CHANGELOG Unreleased Removed entry names agro run and flags, both routes, the three run keys, the microsandbox install, both msb removal paths, 1721 and 1722. AC4 executed by worker: ste-check counts not increased. Tests executed: docs-reference, docs, docs-images, sandbox-skill exit 0. Round 1 (review): CHANGELOG adds run-key remedy, cleanup by agro.run.id label and msb rm --force agro-run-<id> (verified in old run.ts:371,494,525,573), msb prefix NPM_USER_PREFIX form and hostTools receipt. ste-check count unchanged; docs-reference exit 0.",
+      "dependsOn": [
+        "US-002",
+        "US-004",
+        "US-005"
+      ],
+      "files": [
+        "docs/",
+        "README.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "b6071d63",
+      "rounds": 1
+    },
+    {
+      "id": "US-007",
+      "title": "Record the manual review transcript",
+      "description": "As the advisor, I want a command transcript through the built CLI so that the PR shows the retired behavior from a fresh state.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/retire-agro-run/evidence/manual-review.md` holds the commands and outputs below, run against the built CLI (`node .agro/cli/dist/agro.js` or the path that `pnpm build` writes).",
+        "`agro run -- true` exits 1 and prints `unknown command \"run\"`.",
+        "`agro --help` output has no `run` verb line.",
+        "`agro tool list` output has no `microsandbox` row.",
+        "In a new `mktemp -d` directory with an `agro.json` that holds `\"run\": {\"env\": {\"A\": \"1\"}}`, `agro config show` exits 0 and prints the one warning line. The story deletes the temp directory.",
+        "`agro hands --help` exits 0.",
+        "The story creates no hand, VM, container, or microVM."
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "Executed by advisor against node .agro/cli/dist/agro.js after pnpm build (exit 0); transcript in evidence/manual-review.md (gitignored). AC2: agro run -- true exit 1, 'unknown command \"run\"'. AC3: agro --help | grep -cE '^  agro run' = 0. AC4: agro tool list | grep -c microsandbox = 0. AC5: temp dir with .agro/ and agro.json run key: config show exit 0, one warning line; temp deleted. AC6: agro hands --help exit 0. AC7: no hand, VM, container or microVM created.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/retire-agro-run/evidence/manual-review.md"
+      ],
+      "commit": "2239a07c"
+    }
+  ],
+  "pr": 1723,
+  "reviewed": "476c6e5a86275eca2ad5252296476e2d92415183"
+}

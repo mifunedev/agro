@@ -23,8 +23,8 @@ any directory. See
 Host prerequisites and the CLI install are in [Installation](installation.md).
 For execution route selection, hand offload, and remote validation, use the
 [Sandbox skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/sandbox/SKILL.md).
-The routes are `local/docker`, `local/msb`, `hands`, and `exedev`.
-Here, `local` means the host running `agro`, even on a remote VM.
+The routes are `host`, `hands`, and `exedev`.
+Here, the host is the node that runs `agro`, even on a remote VM.
 
 ## The verbs
 
@@ -40,7 +40,6 @@ Here, `local` means the host running `agro`, even on a remote VM.
 | `agro ps [name]` | `docker-compose.sh ps` |
 | `agro destroy [name] [--yes]` | `docker-compose.sh down -v`, then remove the registry entry — see below |
 | `agro compose config` | `docker-compose.sh config` — the resolved compose file |
-| `agro run [--isolation container\|microvm] [--image <ref>] [--sandbox <name>] -- <command...>` | run one command in a disposable container or microVM, or in an existing sandbox, on the host — see below |
 | `agro egress log [name]` | print the last 1000 lines of the proxy access log; mark each denied line `DENIED` — needs `access.egress: "allowlist"` |
 | `agro egress reload [name]` | rewrite `egress-allow.txt` and send the proxy `squid -k reconfigure`; the sandbox container keeps running — needs `access.egress: "allowlist"` |
 | `agro self-upgrade [--dry-run]` (alias `agro update`) | upgrade the installed `agro` executable through the mechanism that installed it — see below |
@@ -87,8 +86,7 @@ agro shell <name>                # attach as the sandbox user
   `--repo <dir>` is a deprecated alias. Recipes:
   [Creating a sandbox](deployment-prebuilt-image.md).
 - `docker` is the only provisionable runtime.
-- `agro sandbox install microsandbox` refuses. Inside a sandbox,
-  `agro tool install microsandbox` installs the `msb` binary.
+- `agro sandbox install` refuses every other runtime and exits 1.
 
 `agro sandbox` with no subcommand prints help and exits non-zero.
 
@@ -188,277 +186,6 @@ It writes **nothing else** — no `agro.json`, no `.env`, no `AGENTS.md`, no
 `.gitignore` line, no `.devcontainer/`, no provider configuration. Those files
 are yours. `agro vendor` never prompts. `agro vendor` does not upgrade the CLI
 itself; `agro update` does.
-
-## Running a command in a disposable container: `agro run`
-
-Run `agro run [--image <ref>] -- <command...>` on the host. The command refuses
-inside a sandbox and exits 1. `agro run` runs the command in a `docker run --rm`
-container named `agro-run-<id>-cmd`, with a fresh ID for each invocation.
-
-The image is `--image <ref>`, else `image.ref` in `agro.json`, else the official
-image for the CLI version.
-
-The container gets these limits:
-
-- The container mounts the Git repository root writable at the same path.
-  Outside a repository, the container mounts the current directory writable at the same path.
-  For a linked worktree, Docker also mounts the external Git common directory writable.
-  This exception lets Git resolve shared repository metadata.
-  Review mounted paths for credentials before execution.
-  Isolation does not remove image environment variables or credentials already inside the mounted checkout.
-- The container runs the command in the current directory as the host uid and gid, with
-  `HOME=/tmp`.
-- The container gets no host environment variables, no home directory, and no Docker socket.
-- When `access.egress` is `open`, the container uses the default Docker network if
-  `agro.json` declares no services. The container then has open egress.
-
-### Services: `run.services` and `run.env`
-
-Declare services in `run.services` of `agro.json`. Each key is the service name. Each
-service has these fields:
-
-- `image`: the image of the service container. Each service must have an `image`.
-- `env`: environment variables for the service container. This field is optional.
-- `ready`: a shell command that `agro run` executes in the service container with
-  `sh -c`. Exit code 0 means that the service is ready. This field is optional.
-
-`run.env` holds environment variables for the command container.
-It applies when `run.services` declares at least one service or `access.egress` is `allowlist`.
-With neither services nor an allowlist, `run.env` does not apply.
-
-This example starts PostgreSQL for a test command:
-
-```json
-{
-  "run": {
-    "services": {
-      "postgres": {
-        "image": "postgres:17-alpine",
-        "env": { "POSTGRES_PASSWORD": "agro" },
-        "ready": "pg_isready -U postgres"
-      }
-    },
-    "env": {
-      "TEST_DATABASE_URL": "postgres://postgres:agro@postgres:5432/postgres"
-    }
-  }
-}
-```
-
-When services exist, each `agro run` does these steps:
-
-1. Create one Docker network with the name `agro-run-<id>`, where `<id>` is new for each invocation.
-2. Start a new container for each service on that network. The container name is
-   `agro-run-<id>-<service>` (`agro-run-<id>-svc.cmd` or `agro-run-<id>-svc.proxy`
-   for a service named `cmd` or `proxy`, respectively).
-   The network alias is the service name, so the command reaches the service at
-   the host name `postgres` in the example.
-3. Execute the `ready` command of each service with the readiness limits below.
-   If all attempts fail, `agro run` exits 1 and names the service.
-4. Run the command on the same network with the variables from `run.env`.
-5. Attempt to remove the run's containers and network when the command exits or
-   setup fails. Cleanup errors go to stderr.
-
-For services and proxy, readiness defaults to 60 attempts with 1 second between failed attempts.
-Probe execution time adds to the wait. Each probe has a 10-second timeout;
-the attempt limit is not a hard 60-second wall-clock limit. Before execution,
-set and record a deadline within the operator-approved scope and use a monitor
-with a completion notice. At the deadline, the agent stops the run and inspects
-cleanup errors and owned resources.
-
-### Interrupting a run
-
-`agro run` attempts to clean up its containers, networks, temporary proxy
-configuration, and disposable microVM on `SIGINT`, `SIGTERM`, or `SIGHUP`,
-including during setup. It forwards the first signal to the active child. One
-exception applies: while stdin is a TTY, the CLI does not forward `SIGINT`,
-because the terminal sends Ctrl-C to the child too. A `SIGINT` sent with `kill`
-while stdin is a TTY therefore reaches only the CLI, and the grace period
-applies. A second signal or a 10-second grace period forces the command to
-stop. After cleanup, the CLI exits with the code for the first
-signal: 130, 143, or 129, respectively. Cleanup errors go to stderr. Each cleanup
-call has a 30-second timeout; further signals do not shorten cleanup.
-
-With `--sandbox`, the CLI forwards signals to its local `docker exec` or
-`msb exec` client. The client does not pass them to the process inside the
-sandbox, so that process can keep running. The sandbox stays running.
-
-All containers and networks created by a run carry `agro.run.id`, `agro.run.pid`,
-`agro.run.host`, and `agro.run.started` (ISO 8601). `SIGKILL`, an OOM kill, or
-host failure can leave resources behind.
-
-Before each command, `agro run` removes the resources of dead runs on this host.
-A run is dead when `agro.run.host` (or the `host` of a microVM run record) equals
-this host and no process has the recorded PID. The sweep removes the labeled
-containers, then the labeled networks, then the microVM of each run record. The
-sweep skips a live PID, another host, and a resource with a missing or malformed
-label or record, and prints a warning for each skipped label or record. Sweep
-errors go to stderr and do not change the exit code of the command.
-
-`agro run --prune` runs only the sweep and starts no command. The prune prints
-one line for each removed resource. The prune exits 1 when a removal fails, and
-0 otherwise.
-
-To remove the resources of a run on another host, run `agro run --prune` on the
-recorded host. To remove the resources of a single run by hand, first look on
-the recorded host for a process with the recorded PID. If no such process runs,
-set the variables `run_id` and `run_host` to the exact label values, inspect the
-matches, then remove containers before networks:
-
-```bash
-docker rm -f $(docker ps -aq --filter "label=agro.run.id=$run_id" --filter "label=agro.run.host=$run_host")
-docker network rm $(docker network ls -q --filter "label=agro.run.id=$run_id" --filter "label=agro.run.host=$run_host")
-```
-
-Skip either command if its listing is empty. Remove only the failed run's own
-temporary proxy directory if it remains.
-
-### Egress allowlist: `access.egress: "allowlist"`
-
-When `agro.json` sets `access.egress` to `allowlist`, `agro run` removes the direct
-route out. This applies with or without services. Each `agro run` does these steps:
-
-1. Create the network `agro-run-<id>` with `--internal`. The network has no route to
-   the internet. The command and the services use this network.
-2. Create the network `agro-run-<id>-out` for the proxy.
-3. Start the squid proxy container `agro-run-<id>-proxy` on `agro-run-<id>-out`. The
-   proxy uses the same pinned image and `squid.conf` as the sandbox egress overlay.
-   `agro run` writes `squid.conf` and the host list to a temporary directory and mounts
-   them read-only.
-4. Connect the proxy to `agro-run-<id>` with the network alias `proxy`.
-5. Start the services as described above.
-6. Wait for the proxy to accept connections on port 3128 with the readiness limits above.
-   If all attempts fail, `agro run` exits 1.
-   Then wait for the services and run the command on `agro-run-<id>`.
-
-The proxy permits the hosts in [`.devcontainer/egress-policy.yaml`](../.devcontainer/egress-policy.yaml) plus the hosts in `access.egressAllow`.
-The command gets these environment variables in addition to `run.env`:
-
-- `HTTPS_PROXY`, `HTTP_PROXY`, `https_proxy`, and `http_proxy`: `http://proxy:3128`.
-- `NO_PROXY` and `no_proxy`: `localhost`, `127.0.0.1`, and each service name.
-- `NODE_USE_ENV_PROXY`: `1`.
-
-A client that ignores the proxy variables cannot reach the internet.
-
-Cleanup removes the proxy and service containers before the networks, then
-removes the temporary proxy configuration. Inspect cleanup errors. Remove only
-resources that belong to the approved run.
-
-`agro.json` is a tracked file. Do not put secrets in `run.services` or `run.env`.
-
-### MicroVM isolation
-
-Run `agro run --isolation microvm -- <command...>` on the host to run the command in
-an msb microVM. The microVM has its own kernel. The default is `--isolation container`.
-
-Before the run, `agro run` does these checks. If a check fails, `agro run` exits 1 and
-prints the remedy:
-
-- `msb --version` must report exactly `0.7.13`. Remedy: install msb 0.7.13 with
-  `agro tool install microsandbox` and keep it pinned at 0.7.13.
-- `/dev/kvm` must open for read and write. Remedy: add the user to the `kvm` group
-  (`sudo usermod -aG kvm $USER`) and start a new login session.
-
-The image is `--image <ref>`, else `run.microvm.image` in `agro.json`, else
-`ghcr.io/mifunedev/mifunetu:<version>` for the CLI version. The `mifunetu` image has
-Node and the general tools, but no `agro`. The `mifunetu` image has no `latest` tag.
-If the CLI version has no release tag, `agro run` exits 1 before `msb run` and tells
-you to pass `--image`.
-
-```json
-{
-  "run": {
-    "microvm": { "image": "ghcr.io/mifunedev/mifunetu:0.38.0" }
-  }
-}
-```
-
-An existing `run.microvm.image` pin to an old `ghcr.io/mifunedev/agro` image keeps
-working at that version. If a guest command needs `agro`, pass `--image` with an
-image that holds `agro`, or install `@mifune/agro` in the guest with
-`npm i -g @mifune/agro`.
-
-The microVM gets these limits:
-
-- The microVM mounts only the git repository root at the same path. Outside a
-  repository, the microVM mounts only the current directory at the same path.
-- The microVM runs the command in the current directory as the guest user `sandbox`.
-- The microVM gets no host environment variables, no host home directory, and no
-  Docker socket.
-
-Each run has the VM name `agro-run-<id>`, where `<id>` is new for each
-invocation. Before starting the VM, `agro run` writes a record to
-`${AGRO_HOME:-~/.agro}/runs/<id>.json` with the run ID, PID, host, kind, VM name,
-and start time. The CLI removes the VM with `msb rm --force` on exit and deletes
-the record only after removal succeeds. If the run was killed and the record
-remains, the next `agro run` or `agro run --prune` on the recorded host removes
-the VM and the record. A missing `msb` keeps every record.
-
-When a command finishes without interruption, `agro run` appends one JSON line to
-`${AGRO_HOME:-~/.agro}/runs/microvm.jsonl`. Each line has these fields:
-
-- `time`: the start time in ISO 8601 format.
-- `image`: the image reference.
-- `digest`: the image digest from `msb image inspect`, or `null`.
-- `bootToExitMs`: the time from the start of `msb run` to the exit of the command, in
-  milliseconds.
-- `exitCode`: the exit code of the command.
-
-If `agro run` cannot write the log, it prints a warning and keeps the exit code of the
-command.
-
-With a cached image, the boot-to-exit time on a KVM host is about 1.4 s.
-
-The microVM mode does not support `run.services` or `access.egress: "allowlist"` yet.
-With either setting, `agro run --isolation microvm` exits 1.
-
-Historical tests with msb 0.7.13 in the tested guest configuration observed host file mode 600 and directory mode 700.
-The host file lost its executable bit.
-Those tests observed guest owner/mode storage in the extended attribute `user.msb.override_stat`.
-These observations are not a new live verification or a guarantee for other configurations.
-Inspect actual host file modes after guest writes; do not infer modes from guest metadata.
-
-The exit code of `agro run` is the exit code of the command. The decision is
-[ADR #1575](https://github.com/mifunedev/agro/issues/1575).
-
-### Existing sandbox: `--sandbox`
-
-Add `--sandbox <name>` to run the command in an existing sandbox. `agro run` does not
-create a disposable target. `--isolation` selects the runtime:
-
-- `agro run --sandbox <name> -- <command...>` runs the command in the registered AGRO
-  sandbox `<name>`, as `agro shell <name>` does. `agro run` runs
-  `docker exec -u sandbox`.
-- `agro run --isolation microvm --sandbox <name> -- <command...>` runs the command in
-  the running msb microVM `<name>`. `agro run` runs `msb exec -u sandbox`. Before the
-  run, `agro run` checks that `msb --version` reports exactly `0.7.13`. `agro run`
-  does not check `/dev/kvm`.
-
-In both modes, these rules apply:
-
-- The command runs as the user `sandbox` in the default working directory of the
-  sandbox. The command uses the workspace of the sandbox, not the host checkout.
-- `agro run` mounts no host path.
-- `agro run` never starts, stops, or removes the sandbox.
-- `agro run` does not apply `run.services`, `run.env`, or `access.egress`.
-- `agro run` writes no line to `microvm.jsonl`.
-- The exit code of `agro run` is the exit code of the command.
-- `agro run` runs only on the host. Inside a sandbox, `agro run` exits 1.
-
-If the sandbox is not running, `agro run` runs no command and exits 1 with one of these
-messages:
-
-```text
-agro run: sandbox <name> is not running — start it with `agro restart <name>`
-agro run: microVM <name> is not running — start it with `msb start <name>`
-```
-
-If no registered AGRO sandbox has the name `<name>`, `agro run` prints the registry
-error and exits 1.
-
-`--image` and `--sandbox` together are a usage error, because the sandbox sets the
-image. `agro run` prints `agro run: --image cannot be combined with --sandbox` and exits
-1.
 
 ## Clipboard files: `agro clipboard`
 
@@ -716,18 +443,15 @@ hands. Run `agro config set hands.provider docker` to select docker hands. See
 [Configuration → Host config](configuration.md#host-config).
 
 Before application build/test/install workloads, inspect the hand's installed capabilities through SSH.
-After remote `agro run --help` and runtime checks confirm support, use the application example below.
 Creation and forks require operator authority.
 Teardown applies only to the recorded task-owned hand within approved scope.
 In the example, `4` means that recorded hand index, not an unrelated resource.
-`agro run` runs on the remote host and refuses nested execution inside a sandbox.
-If a supported runtime is unavailable or refuses execution, stop and report the capability gap or refusal.
-Do not fall back to raw-host application execution.
+If a required tool is unavailable on the hand, stop and report the capability gap.
 
 ```bash
 agro hands create --project <owner>/<repo>   # create a hand, push the current branch
 agro hands list                              # the hands: index, alias, status, spec, SSH host
-agro hands exec 4 --project <owner>/<repo> -- agro run -- npm test
+agro hands exec 4 --project <owner>/<repo> -- npm test
 agro hands fetch 4 --project <owner>/<repo>  # git fetch hand-4 in the brain project
 agro hands destroy 4                         # destroy one hand after a confirmation
 ```
@@ -736,18 +460,18 @@ On an exe.dev brain, `<hand>` is the VM name:
 
 ```bash
 ssh exe.dev tag agro-sbx-dev-001 agro-hand   # enroll an existing VM as a hand
-agro hands exec agro-sbx-dev-001 --project <owner>/<repo> -- agro run -- npm test
+agro hands exec agro-sbx-dev-001 --project <owner>/<repo> -- npm test
 agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agro-sbx-dev-001
 ```
 
 ### Shared behavior
 
-- The `sandbox` skill gives agents a routing policy for application runs. An
-  agent sends a run of committed work to a hand with status `running` that
-  holds the project. Otherwise, the agent uses `agro run` on the brain. An
-  explicit location in the request overrides this policy, and the policy never
-  resumes or creates a hand. `agro run` and `agro hands` do not forward runs on
-  their own.
+- The `sandbox` skill gives agents a routing policy for application runs. When
+  work needs isolation or its own resources, an agent sends a run of committed
+  work to a hand with status `running` that holds the project. Otherwise, the
+  agent runs the command on the host in `projects/<owner>/<repo>`. An explicit
+  location in the request overrides this policy, and the policy never resumes or
+  creates a hand. `agro hands` does not forward runs on its own.
 - `create --project <owner>/<repo>` needs the brain project at
   `<harness-root>/projects/<owner>/<repo>`. If the project does not exist, the
   command exits 1 before it creates a hand. The command prepares
@@ -760,7 +484,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - `agro hands exec` is SSH transport, not a container or runtime boundary.
   It runs the command after the first `--` over SSH and exits with the command's exit status.
   `--project` runs the command in the project folder of the hand.
-  The nested `agro run` in the application example supplies the runtime isolation; `exec` does not.
+  The hand itself supplies the isolation from the brain.
 - `agro hands fetch` runs `git fetch` for the brain remote in the brain project.
   Commit the result on the hand before you fetch. A fetch transfers commits only.
 - SSH uses the default brain key. The first contact accepts the host key, and
@@ -769,8 +493,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - `agro hands fork <hand>` copies the hand with its credentials. `--name` sets
   the fork name.
 - `agro hands destroy` asks for a confirmation. `--yes` skips the confirmation.
-- `agro hands` owns hand selection, SSH transport, and git movement. `agro run`
-  on the hand owns application execution: tests, builds, and installs.
+- `agro hands` owns hand selection, SSH transport, and git movement. The
+  command that `agro hands exec` runs on the hand owns application execution:
+  tests, builds, and installs.
 - `create --project` is the only verb that pushes a branch. To put a project on
   an existing hand, prepare the hand folder with `agro hands exec <hand> -- git
   init -q projects/<owner>/<repo>` and `agro hands exec <hand> -- git -C

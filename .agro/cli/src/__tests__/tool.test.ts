@@ -328,13 +328,21 @@ describe("agro tool install — the ~1 GB download gate", () => {
     expect(calls.some(isInstallCall)).toBe(false);
     expect(out.join("")).toContain("already installed");
   });
+
+  it("rejects the retired microsandbox tool as unknown", async () => {
+    const root = makeRepo();
+    const { calls, run } = liveHost();
+    const { io, err } = makeIo(true);
+    expect(await runToolInstall("microsandbox", { bin: "agro", cwd: root, run, yes: true }, io)).toBe(1);
+    expect(err.join("")).toContain('unknown tool "microsandbox"');
+    expect(calls.some(isInstallCall)).toBe(false);
+  });
 });
 
 const HOST_INSTALLERS: ReadonlyArray<readonly [string, string]> = [
   ["agent-browser", "agent-browser-linux-"],
   ["herdr", "herdr-linux-"],
   ["cloudflared", "cloudflared-linux-"],
-  ["microsandbox", "install-msb.sh"],
   ["tailscale", "pkgs.tailscale.com/stable"],
   ["code-server", "coder/code-server/releases/download/"],
   ["ffmpeg", "eugeneware/ffmpeg-static/releases/download/"],

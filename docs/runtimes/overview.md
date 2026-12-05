@@ -43,13 +43,12 @@ the sandbox. The sandbox does not mount the host Docker socket
 | Runtime | Isolation | State | Entry point |
 |---|---|---|---|
 | [Docker container](#the-docker-daemon) | shared host kernel, namespaces and cgroups | provisionable | `agro sandbox install docker` |
-| [MicroSandbox](microsandbox.md) | microVM with its own kernel, KVM-backed | planned | `agro tool install microsandbox` installs the `msb` binary only |
 
 `agro sandbox install` with any runtime other than `docker` exits 1 with this
 error:
 
 ```text
-agro sandbox install: unknown runtime "microsandbox" — the only runtime is docker
+agro sandbox install: unknown runtime "<runtime>" — the only runtime is docker
 ```
 
 A new registry entry does not record a runtime. The `runtime` field in

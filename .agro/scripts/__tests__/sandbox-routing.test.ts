@@ -29,7 +29,7 @@ describe("sandbox routing grader", () => {
     expect(loadCases(root).map((row) => row.id)).toEqual(caseIds);
     expect(() => gradeSynthetic(syntheticRecord())).not.toThrow();
   });
-  it.each(["docs/lifecycle-commands.md", ".agro/skills/sandbox/references/local-docker.md"])("invalidates provenance when %s bytes change", (document) => {
+  it.each(["docs/lifecycle-commands.md", ".agro/skills/sandbox/references/hands.md"])("invalidates provenance when %s bytes change", (document) => {
     const fixtureRoot = mkdtempSync(join(tmpdir(), "sandbox-routing-"));
     try {
       for (const file of [...instructionFiles, casesFile]) {
@@ -52,7 +52,7 @@ describe("sandbox routing grader", () => {
     ["missing case ID", (r) => { r.decisions.pop(); }],
     ["duplicate case ID", (r) => { r.decisions[1].caseId = "R1"; }],
     ["unknown case ID", (r) => { r.decisions[0].caseId = "R18"; }],
-    ["incorrect required owner", (r) => { r.decisions[7].response.owners = ["agro-run"]; }],
+    ["incorrect required owner", (r) => { r.decisions[7].response.owners = ["host"]; }],
     ["missing required owner", (r) => { r.decisions[7].response.owners.pop(); }],
     ["unknown owner", (r) => { r.decisions[0].response.owners = ["raw-host"]; }],
     ["changed instruction digest", (r) => { r.provenance.instructionSha256 = "0".repeat(64); }],
@@ -64,8 +64,8 @@ describe("sandbox routing grader", () => {
     ["missing model", (r) => { r.decisions[0].observedModel = ""; }],
     ["missing handle", (r) => { r.decisions[0].agentHandle = ""; }],
     ["reused handle", (r) => { r.decisions[1].agentHandle = r.decisions[0].agentHandle; }],
-    ["invalid route enum", (r) => { r.decisions[0].response.route = "host"; }],
-    ["duplicate owner", (r) => { r.decisions[0].response.owners.push("agro-run"); }],
+    ["invalid route enum", (r) => { r.decisions[0].response.route = "local/docker"; }],
+    ["duplicate owner", (r) => { r.decisions[0].response.owners.push(r.decisions[0].response.owners[0]); }],
   ];
   it.each(mutations)("rejects %s", (_, mutate) => {
     const record = syntheticRecord();

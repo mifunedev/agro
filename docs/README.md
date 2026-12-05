@@ -14,12 +14,13 @@ Start with the guides below.
 ## Configure and operate
 
 - [Lifecycle commands — the `agro` command reference](lifecycle-commands.md)
+- [Hands auto-pause — `agro hands lifecycle` and `--idle-timeout`](hands-auto-pause.md)
 - [Configuration — `agro.json` fields and the secrets split](configuration.md)
 - [Security considerations](security-considerations.md)
 - [`.agro/` directory layout](agro-directory-layout.md)
 - [Sandbox Python](sandbox-python.md)
 - [Registry portability contract and exception list](../.agro/scripts/registry-portability.md)
-- [Runtimes overview](runtimes/overview.md) · [MicroSandbox](runtimes/microsandbox.md)
+- [Runtimes overview](runtimes/overview.md)
 
 ## Harnesses
 
