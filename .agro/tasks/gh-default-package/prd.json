@@ -75,8 +75,8 @@
         "`pnpm vitest run` exits 0, except for failures recorded in `evidence/baseline.md`."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 75065472 (worker; advisor re-ran every gate). 1: `agro run -- pnpm -C .agro/cli build` exit 0, then `node .agro/cli/dist/agro.js tool --help` exit 0; `grep -c \"Most tools are baked into the image\"` = 0. 2: help lists docker-cli and gh under \"The sandbox image ships these tools\" (derived from TOOL_CATALOG kind baked-in) and prints \"For example, `agro tool install gh --host` installs `gh` on a host without a sandbox.\" 3-5: docs/installation.md diff read: § Tools names the image copy and `agro tool install gh --host`; § Host tools has the gh row (pinned binary in ~/.local, invoking user, refused; the image ships gh); KIND installable/system sentence present. 6: one [Unreleased] ### Added entry, 229 characters. 7: `bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exit 0, no findings. 8: `agro run -- pnpm vitest run --maxWorkers=1` 128/130 files pass; only the 2 baseline failures (invalid-entry old-box, antigravity-statusline mode). Typecheck `agro run -- pnpm -C .agro/cli typecheck` exit 0. Rerun after the VM OOM restart.",
       "dependsOn": [
         "US-002"
       ],
@@ -86,7 +86,8 @@
         "docs/installation.md",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "75065472"
     },
     {
       "id": "US-004",
