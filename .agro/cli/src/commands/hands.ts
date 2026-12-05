@@ -125,6 +125,19 @@ function brainProjectPath(deps: HandsDeps, slug: ProjectSlug): string {
   return join(brainHarnessRoot(deps.env, deps.userHome()), "projects", slug.owner, slug.repo);
 }
 
+const SSH_URL = /^ssh:\/\/(?:[^@/]+@)?([^@:/[]+)(?::\d+)?\//;
+const SCP_URL = /^(?:[^@/:]+@)?([^@/:[]+):(?!\/\/)/;
+
+function remoteUrlHost(url: string): string | undefined {
+  return (SSH_URL.exec(url) ?? SCP_URL.exec(url))?.[1];
+}
+
+function sameHost(host: string, sshHost: string): boolean {
+  const found = host.toLowerCase();
+  const expected = sshHost.toLowerCase();
+  return found === expected || found.startsWith(`${expected}.`);
+}
+
 function sshOptions(hand: Hand): string[] {
   const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
   return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
@@ -386,12 +399,19 @@ the current branch. \`create --clone\` clones
 https://github.com/<owner>/<repo>.git on the hand with the hand's own git
 credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
-runs \`git fetch hand-<index>\` in the brain project. SSH connects to
-sandbox@<sshHost> for console hands and to <vm>.exe.xyz in a login shell for
-exe.dev hands. For docker hands, it connects to sandbox@<container name> or
-sandbox@127.0.0.1 on the published port in a login shell. SSH uses the
-default brain key and pins each hand's host key by its uuid, VM name, or
-container id.
+runs \`git fetch hand-<index>\` in the brain project. For console hands, SSH
+connects to sandbox@<alias> over Tailscale. The alias is the tailnet name of
+the hand. If the hand has no alias, SSH connects to the console SSH host. The
+brain must be in the same tailnet as the hand. The first connection can ask
+for a one-time Tailscale SSH check in a browser. SSH waits until the check
+completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
+For docker hands, it connects to sandbox@<container name> or sandbox@127.0.0.1
+on the published port in a login shell. SSH uses the
+default brain key. The brain pins a console hand host key under
+<uuid>.tailscale over Tailscale and under <uuid> at the console SSH host. It
+pins an exe.dev hand host key by its VM name and a docker hand host key by
+its container id. \`fetch\` refuses a remote that points at another host and
+prints the \`git remote set-url\` command that fixes it.
 `;
 }
 
@@ -1039,6 +1059,19 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
   if (remote === null) {
     io.stderr(`${prefix}: hand ${parsed.ref} has no index\n`);
     return 1;
+  }
+  const { sshHost, sshDest } = resolved.hand;
+  if (sshHost !== null && sshDest !== null) {
+    const current = deps.run("git", ["-C", found.path, "remote", "get-url", remote], { stdio: "capture" });
+    const url = current.stdout?.trim() ?? "";
+    const host = current.status === 0 ? remoteUrlHost(url) : undefined;
+    if (host !== undefined && !sameHost(host, sshHost)) {
+      const expected = `${sshDest}:${handProjectPath(parsed.project)}`;
+      io.stderr(
+        `${prefix}: remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${found.path} remote set-url ${remote} ${expected}\n`,
+      );
+      return 1;
+    }
   }
   const fetched = deps.run("git", ["-C", found.path, "fetch", remote], {
     stdio: "inherit",

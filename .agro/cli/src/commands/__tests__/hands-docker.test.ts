@@ -350,7 +350,7 @@ describe("agro hands with hands.provider docker", () => {
     });
     expect(await runHands(["create", "--provider", "console", "--project", "acme/widget"], h.io, h.deps)).toBe(3);
     const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
-    expect(remoteCalls).toEqual([["add", "hand-7", "sandbox@hand-7.example:projects/acme/widget"]]);
+    expect(remoteCalls).toEqual([["add", "hand-7", "sandbox@calm-lynx:projects/acme/widget"]]);
     expect(r.remotes["hand-7"]).toBe("sandbox@old.example:projects/acme/widget");
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
     expect(h.stderr()).toContain("agro hands create: git remote add hand-7 failed: error: remote hand-7 already exists.\n");
@@ -435,7 +435,7 @@ describe("agro hands with hands.provider docker", () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const h = harness(r.run);
     expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
-    const fetch = r.calls.find((c) => c.cmd === "git")!;
+    const fetch = r.calls.find((c) => c.cmd === "git" && c.args.includes("fetch"))!;
     expect(fetch.args.slice(-2)).toEqual(["fetch", "hand-alpha"]);
     expect(fetch.gitSsh).toBe(`ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${ID} -o Port=49153`);
   });

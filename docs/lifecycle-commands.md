@@ -526,8 +526,19 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   No output holds the token.
 - `<hand>` is `#<index>`, `<index>`, an alias, or a uuid. Quote `#<index>` in a
   shell, or write the index without `#`.
-- The brain remote is `hand-<index>`. SSH connects to `sandbox@<sshHost>`, and
-  the brain pins the host key by the hand uuid.
+- The brain remote is `hand-<index>`. SSH, `exec`, `fetch`, and the remote
+  connect to `sandbox@<alias>` over Tailscale. The alias is the tailnet
+  (MagicDNS) name of the hand. If the hand has no alias, SSH connects to the
+  console SSH host. The brain pins the Tailscale host key under
+  `<uuid>.tailscale` and the console SSH host key under `<uuid>`.
+- `fetch` reads the URL of the remote `hand-<index>` first. If the URL points
+  at another host, `fetch` runs no `git fetch` and exits 1. It prints the
+  command that fixes the remote:
+  `git -C <project> remote set-url hand-<index> sandbox@<alias>:projects/<owner>/<repo>`.
+- The brain must be in the same tailnet as the hand. To join a tailnet, run
+  `agro tool install tailscale`, then `tailscale up`.
+- The first connection can ask for a one-time Tailscale SSH check in a browser.
+  SSH waits on the terminal until the check completes.
 - `agro hands create` requests a hand with the profile `sandbox`, waits up to
   15 minutes for the status `running`, then prints the index, the alias, and
   the SSH host. If the free tier does not offer the requested `--spec`, the
@@ -575,8 +586,9 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   exits 1 and creates no hand. With brain authority, `create` sends only the
   `--ssh-key` ids.
 - `create --json` prints one JSON line with `id`, `index`, `alias`, `name`,
-  `status`, `spec`, `sshHost`, and `ssh`. `ssh` is `ssh sandbox@<sshHost>` only
-  when the status is `running`, else `null`. After the free tier refuses the
+  `status`, `spec`, `sshHost`, and `ssh`. `sshHost` is the alias, or the
+  console SSH host when the hand has no alias. `ssh` is
+  `ssh sandbox@<sshHost>` only when the status is `running`, else `null`. After the free tier refuses the
   spec, `spec` is `n4`. If the console returns a hand id and
   the wait then fails, `create --json` prints the line with the last status and
   exits 1. `--json` excludes `--project` and `--clone`.

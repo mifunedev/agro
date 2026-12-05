@@ -1,0 +1,170 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1726-console-hands-tailscale",
+  "description": "Reach console hands over Tailscale by alias: the console hand SSH host defaults to the hand alias (its MagicDNS name).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Console hand SSH host defaults to the alias",
+      "description": "As an operator on a brain in the tailnet, I want `agro hands` to reach a console hand at its alias. Then `exec`, `fetch`, and the `hand-<index>` push remote work through Tailscale SSH without a brain key in agro-console.",
+      "acceptanceCriteria": [
+        "`toHand` in `.agro/cli/src/lib/hands/console-provider.ts` sets `sshHost` to the node alias when the node has an alias and a console `sshHost`. `sshDest` is `sandbox@<alias>`.",
+        "When the node alias is null, `sshHost` is the console `sshHost`. When the console `sshHost` is null, `sshHost` and `sshDest` are null.",
+        "`hostKeyAlias` stays the node uuid.",
+        "A test proves that `agro hands exec <hand> -- <cmd>` on a console hand runs `ssh` with `sandbox@<alias>` and `HostKeyAlias=<uuid>`, and that the SSH options do not contain `BatchMode`.",
+        "A test proves that `create --project` on a console hand points the remote `hand-<index>` at `sandbox@<alias>:projects/<owner>/<repo>`.",
+        "A test proves that `list --json` and `create --json` print the alias as `sshHost` and `ssh sandbox@<alias>` as `ssh`.",
+        "A test proves the alias-null fallback to the console `sshHost`.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/cli/src/commands/__tests__/hands-project.test.ts` exits 0.",
+        "`npm --prefix .agro/cli run typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "1-3 executed: toHand diff maps sshHost=alias when alias and console sshHost exist, fallback to console sshHost when alias null, null when console sshHost null; hostKeyAlias node.id unchanged; HostKeyAlias=<uuid> pinned in SSH_OPTIONS tests. 4 executed: hands-project exec test expects sandbox@calm-lynx and asserts no BatchMode. 5 executed: create --project remote hand-7 = sandbox@calm-lynx:projects/acme/widget. 6 executed: list --json sshHost quiet-otter; create --json sshHost calm-lynx, ssh \"ssh sandbox@calm-lynx\". 7 executed: alias-null test expects sandbox@hand-7.example. 8 executed: npx vitest run hands.test.ts hands-project.test.ts exit 0 (310 passed). 9 executed: npm --prefix .agro/cli run typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts"
+      ],
+      "commit": "8fb4734e"
+    },
+    {
+      "id": "US-002",
+      "title": "Document console hands over Tailscale",
+      "description": "As an operator, I want the help text, the docs, and the sandbox skill reference to say how console hands connect. Then I know that the brain must join the tailnet, and I expect a one-time Tailscale SSH check.",
+      "acceptanceCriteria": [
+        "The `agro hands --help` text in `.agro/cli/src/commands/hands.ts` states three facts for console hands. SSH connects to `sandbox@<alias>` over Tailscale. The brain must be in the same tailnet. The first connection can ask for a one-time Tailscale SSH check in a browser.",
+        "`docs/lifecycle-commands.md` states the same three facts in the console hands section and no longer says `sandbox@<sshHost>` for console hands.",
+        "The console column of the SSH destination row in `.agro/skills/sandbox/references/hands.md` reads `sandbox@<alias>` over Tailscale, and the console remote examples use `sandbox@<alias>`.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that links issue #1726.",
+        "`.agro/scripts/__tests__/sandbox-skill.test.ts` expects `sandbox@<alias>:projects/<owner>/<repo>` for the console remote examples.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/scripts/__tests__/sandbox-skill.test.ts` has no failure except the baseline failure \"keeps validation contracts without teaching shell polling\"."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Round 1 (b0354376): help, docs, skill ref, changelog done; hands.test exit 0. Failed: sandbox-skill.test.ts clone-retrieval assertions still expect sandbox@<recorded-ssh-host> (outside owned files); reopened with the test file added to files. Routing replay staleness moved to US-003. | Round 2 accepted (b0354376 + 1f2e2674). 1 executed: help-text diff states sandbox@<alias> over Tailscale, same tailnet, one-time browser check. 2 executed: lifecycle-commands.md console section states the three facts; grep finds sandbox@<sshHost> only in the generic ssh JSON field line, where sshHost is now the alias. 3 executed: hands.md table row and both remote examples use sandbox@<alias>. 4 executed: one ### Changed entry under [Unreleased] linking #1726. 5 executed: sandbox-skill.test.ts lines 124/163 expect sandbox@<alias>. 6 executed: npx vitest run hands.test.ts hands-project.test.ts sandbox-skill.test.ts: 317 passed, 1 failed = recorded baseline (keeps validation contracts...); typecheck exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/sandbox/references/hands.md",
+        "CHANGELOG.md",
+        ".agro/scripts/__tests__/sandbox-skill.test.ts"
+      ],
+      "rounds": 1,
+      "commit": "1f2e2674"
+    },
+    {
+      "id": "US-003",
+      "title": "Record the sandbox routing replay",
+      "description": "As a maintainer, I want the routing replay fixture recorded against the final instruction files. Then `sandbox-routing.test.ts` stays green after the docs change.",
+      "acceptanceCriteria": [
+        "`.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` holds the decisions for every case in `cases.json`. Fresh decision-only agents make the decisions against the final instruction files. The provenance equals `sourceProvenance()`.",
+        "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Round 3 after US-006 round 2 (02fea046): 17/17 match, claude-opus-5-5 only. DISCLOSED RERUN: R12 attempt 1 returned route hands (kept as evidence/replay/R12-attempt1-mismatch.json); the advisor authorized one rerun; attempt 2 returned host (oracle). R12 gave host in rounds 1-2; the docs delta between rounds is the fetch refusal only. Advisor ran npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts: exit 0 (33 passed). Earlier rounds: Re-recorded after US-006 (b436a1e2): freeze, run 1 17, build all exit 0; 17 decisions, 17/17 match oracle route and owners, observedModel claude-opus-5-5 only; diff limited to decisions.json and evidence/replay (frozen.json, R1-R17). Advisor ran npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts: exit 0 (33 passed). 1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added ",
+      "dependsOn": [
+        "US-002",
+        "US-006"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/console-hands-tailscale/evidence/replay/"
+      ],
+      "commit": "02fea046",
+      "rounds": 3
+    },
+    {
+      "id": "US-004",
+      "title": "Update the public console docs on mifune.dev",
+      "description": "As an operator who reads mifune.dev/docs, I want the console guide to say how `agro hands` reaches a console hand. Then the public docs match the CLI.",
+      "acceptanceCriteria": [
+        "In `mifunedev/website`, `content/docs/console/connect.md` has a section that states four facts. From a brain in the same tailnet, `agro hands` connects to a console hand at `sandbox@<alias>` over Tailscale SSH. The alias is the tailnet name of the hand. This path needs no SSH key in the Console. The first connection can ask for a one-time Tailscale SSH check in a browser.",
+        "The files `connect.md`, `getting-started.md`, `snapshots.md`, and `nodes.md` under `content/docs/console/` keep no unconditional claim of two kinds. One claim says that the `agro` CLI needs an SSH key. The other says that a node with no SSH key accepts no SSH connection.",
+        "In the website worktree, `npm test`, `npm run lint`, `npm run check:docs-drift`, `npm run check:ste`, and `npm run build` exit 0.",
+        "A PR against `master` of `mifunedev/website` is open, and its body names the URL of the agro PR."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Website PR https://github.com/mifunedev/website/pull/129 (commit 2d5d6a4). Advisor reran in the website worktree: npm test exit 0, lint exit 0, check:docs-drift exit 0, ste-check on connect/getting-started/snapshots/nodes exit 0, npm run build exit 0; grep for the unqualified 'no SSH key accepts no SSH connection' claims exit 1. PR #129 body begins 'Companion to https://github.com/mifunedev/agro/pull/1727'.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "projects/mifunedev/website/content/docs/console/connect.md",
+        "projects/mifunedev/website/content/docs/console/getting-started.md",
+        "projects/mifunedev/website/content/docs/console/snapshots.md",
+        "projects/mifunedev/website/content/docs/console/nodes.md"
+      ],
+      "commit": "mifunedev/website@2d5d6a4"
+    },
+    {
+      "id": "US-005",
+      "title": "Manual review transcript",
+      "description": "As the advisor, I want a command transcript from a real brain so that the PR shows the change against a live console hand.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/console-hands-tailscale/evidence/manual-review.md` records `agro hands list --json` from the built CLI of the branch, and the console hand 96 row shows `sshHost` `tranquil-grove-j2r76c`.",
+        "The transcript records `agro hands exec 96 -- hostname` from the built CLI of the branch, with its exit status. If Tailscale SSH asks for the browser check, the transcript records the prompt text and the status.",
+        "The transcript runs only read-only commands and creates no hand."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Separate-brain evidence (upstream supervisor, brain agro-sbx-local 100.69.254.65, not hand 96), recorded in evidence/manual-review.md. Run 2 at 1cfe3c8 with the old console-host uuid pin still in known_hosts: hands list --json --operator showed hand 96 sshHost tranquil-grove-j2r76c; timeout 90 node .agro/cli/dist/agro.js hands exec 96 --operator -- hostname printed \"Warning: Permanently added 'de78d3a1-2d17-4615-97c1-5cdcc47c7445.tailscale' (ED25519) to the list of known hosts.\" and tranquil-grove-j2r76c, exit 0. Run 1 at d51fe34 failed exit 255 REMOTE HOST IDENTIFICATION HAS CHANGED (fixed by US-006). Read-only commands only; no hand created. Earlier self-connection runs from hand 96 (Permission denied (publickey), exit 255) are not Tailscale evidence.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/console-hands-tailscale/evidence/manual-review.md"
+      ],
+      "commit": "d60a4854",
+      "rounds": 1
+    },
+    {
+      "id": "US-006",
+      "title": "Pin the Tailscale host key under its own alias",
+      "description": "As an operator, I want a brain with an old console host key pin to reach the hand over Tailscale. The upgrade must pass strict host key checking.",
+      "acceptanceCriteria": [
+        "`toHand` in `.agro/cli/src/lib/hands/console-provider.ts` sets `hostKeyAlias` to `<uuid>.tailscale` when `sshHost` is the alias, and to `<uuid>` when `sshHost` is the console `sshHost`.",
+        "A test proves that `agro hands exec <hand> -- <cmd>` on a console hand with an alias runs `ssh` with `StrictHostKeyChecking=accept-new` and `HostKeyAlias=<uuid>.tailscale`. It also proves that `fetch` and `create --project` put the same options in `GIT_SSH_COMMAND`.",
+        "A test proves the pre-existing pin case. A `known_hosts` file pins a key under `<uuid>` and has no entry for the alias-path `HostKeyAlias`. The alias-null fallback still uses `HostKeyAlias=<uuid>`.",
+        "`docs/lifecycle-commands.md` states that the brain pins the Tailscale host key under `<uuid>.tailscale` and the console SSH host key under `<uuid>`.",
+        "`agro hands fetch <hand> --project <owner>/<repo>` reads the URL of the remote `hand-<index>`. When the URL does not start with `<sshDest>:`, `fetch` runs no `git fetch`, exits 1, and prints the `git remote set-url` command that points the remote at `<sshDest>:projects/<owner>/<repo>`. A test proves this for a remote at the console SSH host.",
+        "The pre-existing pin test looks up the `HostKeyAlias` value from the built `ssh` arguments, not a constant.",
+        "The `agro hands --help` text states that the brain pins a console hand host key under `<uuid>.tailscale` over Tailscale and under `<uuid>` at the console SSH host.",
+        "The `CHANGELOG.md` entry states that `sshHost` in `list --json` and `create --json` is the alias for a console hand.",
+        "`docs/lifecycle-commands.md` states the `fetch` refusal for a remote at another host.",
+        "`fetch` compares the host of the remote URL with `sshHost`. It reads the host from `[user@]host:path` and from `ssh://[user@]host[:port]/path`. A remote at the same host fetches. A remote at another host gets the refusal. A URL of another form fetches as before. Tests prove the `ssh://` form at the same host and at another host.",
+        "The `fetch` host comparison ignores case and accepts a host that starts with `<sshHost>.`, such as the tailnet FQDN. A bracketed IPv6 host does not parse, so `fetch` runs as before. Tests prove the FQDN form, an uppercase host, and the IPv6 form.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Round 4 (9febe985): sameHost lowercases both names and accepts <sshHost> or <sshHost>.*; both URL patterns skip a host starting with [ (IPv6 fetches as before). Tests: FQDN, uppercase, IPv6 fetch; calm-lynx-1 refused. Advisor ran: vitest commands+lib/hands exit 0 (663 passed); typecheck exit 0. Round 3 (7f8fa6ec): fetch parses the remote host from [user@]host:path and ssh://[user@]host[:port]/path (remoteUrlHost) and refuses only when the host differs from sshHost; unparsed forms fetch as before. Tests: ssh:// same host fetches; ssh:// console host refused with no git fetch. Advisor ran: vitest commands+lib/hands exit 0 (659 passed); typecheck exit 0. Round 2 (82135b41, 2e16227a) repairs /code-review findings: fetch runs git remote get-url and, when the URL does not start with <sshDest>:, runs no fetch, exits 1, prints the set-url command (generic for every provider; advisor rejected an empty-URL skip that served only a test stub, replaced by an exedev fake-runner answer); pin test now reads HostKeyAlias from built ssh args; --help states <uuid>.tailscale / <uuid> pins and the fetch refusal; CHANGELOG #1726 entry states sshHost JSON is the alias, the separate pin, and the refusal; docs/lifecycle-commands.md states the refusal. Advisor ran: npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (657 passed); npm --prefix .agro/cli run typecheck exit 0; ste-check CHANGELOG.md no finding on the entry. Round 1: Advisor verified 64722a99: toHand uses one viaTailscale flag for sshHost and hostKeyAlias (<uuid>.tailscale on the alias path, <uuid> on the fallback); npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (655 passed); npm --prefix .agro/cli run typecheck exit 0; hands-project.test.ts 'pins the Tailscale host key apart from a console host key pinned under the uuid' makes an ed25519 key, pins it under <uuid> in a temp known_hosts: ssh-keygen -F <uuid>.tailscale exit 1, -F <uuid> exit 0; fallback keeps HostKeyAlias=<uuid>. docs/lifecycle-commands.md:532 states both pins. Exedev and docker providers unchanged. Also: 46478bde fixed the stale hands-docker remote expectation that failed CI on d51fe348.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        "CHANGELOG.md",
+        "docs/lifecycle-commands.md"
+      ],
+      "commit": "9febe985",
+      "rounds": 4
+    }
+  ],
+  "pr": 1727,
+  "reviewed": "43c3dcc9"
+}

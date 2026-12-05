@@ -195,6 +195,8 @@ function isBelowDesktopSpec(spec: string | undefined): boolean {
 }
 
 function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
+  const viaTailscale = node.sshHost !== null && node.alias !== null;
+  const sshHost = node.sshHost === null ? null : viaTailscale ? node.alias : node.sshHost;
   return {
     id: node.id,
     label: `#${node.orgIndex}`,
@@ -204,9 +206,9 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
     profile: node.profile,
     status: node.status,
     spec: node.spec ?? fallbackSpec,
-    sshHost: node.sshHost,
-    sshDest: node.sshHost === null ? null : `sandbox@${node.sshHost}`,
-    hostKeyAlias: node.id,
+    sshHost,
+    sshDest: sshHost === null ? null : `sandbox@${sshHost}`,
+    hostKeyAlias: viaTailscale ? `${node.id}.tailscale` : node.id,
     remoteName: node.orgIndex === null ? null : `hand-${node.orgIndex}`,
   };
 }

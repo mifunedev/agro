@@ -35,7 +35,7 @@ One brain uses one provider. `hands.provider` in the host config `${AGRO_HOME:-~
 | Credential | brain token | brain SSH key on the exe.dev account | Docker socket of the brain |
 | Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM | `create` only |
 | Brain remote | `hand-<index>` | `hand-<vm>` | `hand-<name>` |
-| SSH destination | `sandbox@<recorded-ssh-host>` | `<vm>.exe.xyz`, login shell | `sandbox@agro-hand-<name>` or `sandbox@127.0.0.1` on the recorded port, login shell |
+| SSH destination | `sandbox@<alias>` over Tailscale | `<vm>.exe.xyz`, login shell | `sandbox@agro-hand-<name>` or `sandbox@127.0.0.1` on the recorded port, login shell |
 | Authority fence | console token scope | tag guard and brain guard in the CLI | label guard `agro.hand=1` and brain guard in the CLI |
 
 `<harness-root>` is the brain harness root. `agro hands --help` states how the CLI resolves it.
@@ -153,7 +153,7 @@ For an existing hand, such as an enrolled exe.dev VM or an existing console or d
    git -C <harness-root>/projects/<owner>/<repo> remote add hand-<vm> <vm>.exe.xyz:projects/<owner>/<repo>
    ```
 
-   For a console hand, use `hand-<index>` and `sandbox@<recorded-ssh-host>:projects/<owner>/<repo>`.
+   For a console hand, use `hand-<index>` and `sandbox@<alias>:projects/<owner>/<repo>`.
    For a docker hand, use `hand-<name>` and `sandbox@<recorded-ssh-host>:projects/<owner>/<repo>`.
 
 3. Push the current branch. `agro hands fetch` pins the host key alias, but no `agro hands` verb pushes to an existing hand.
@@ -183,7 +183,7 @@ git -C <harness-root>/projects/<owner>/<repo> remote get-url hand-<index>
 If only the remote is missing, add it with the SSH destination recorded at creation.
 For a console hand, run:
 ```bash
-git -C <harness-root>/projects/<owner>/<repo> remote add hand-<index> sandbox@<recorded-ssh-host>:projects/<owner>/<repo>
+git -C <harness-root>/projects/<owner>/<repo> remote add hand-<index> sandbox@<alias>:projects/<owner>/<repo>
 ```
 For an exe.dev hand, use `hand-<vm>` and the destination `<vm>.exe.xyz:projects/<owner>/<repo>`.
 If an existing remote differs, stop for advisor review; do not overwrite it.
