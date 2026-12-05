@@ -205,6 +205,11 @@ When `agro tool install tailscale` installs into the sandbox, it installs the
 binaries and starts `tailscaled` through `.agro/scripts/tailscaled.sh`. Each
 container boot starts `tailscaled` again. A host install (`--host`) installs the
 binaries only and does not start `tailscaled`. Nothing runs `tailscale up` for you. Run `tailscale up` to join a tailnet.
+The install resolves the latest stable Tailscale release at install time. It
+verifies the tarball against the SHA-256 that Tailscale publishes. When the
+version or the checksum does not resolve, the install stops with an error. Run
+`agro tool install tailscale` again to update Tailscale. Then restart
+`tailscaled` to run the new version.
 See [Connecting → Mobile access over Tailscale](connecting.md#mobile-access-over-tailscale).
 
 `agro tool install ffmpeg` installs `ffmpeg` and `ffprobe`. If `ffmpeg` has no
@@ -250,7 +255,8 @@ install records the id under `hostTools` in `~/.agro/config.json`.
 
 | Tool | Host install | Level | Sandbox |
 |------|--------------|-------|---------|
-| `agent-browser`, `herdr`, `cloudflared`, `microsandbox`, `tailscale`, `ffmpeg` | pinned binary in `~/.local` | invoking user | installs into `~/.local` |
+| `agent-browser`, `herdr`, `cloudflared`, `microsandbox`, `ffmpeg` | pinned binary in `~/.local` | invoking user | installs into `~/.local` |
+| `tailscale` | latest stable binaries in `~/.local`, checked against the published SHA-256; a rerun updates them | invoking user | installs into `~/.local` |
 | `code-server` | pinned release in `~/.local/lib/code-server-<version>` | invoking user | installs into `~/.local` |
 | `aws` | pinned AWS CLI v2 bundle and launchers in the user prefix; requires `unzip` | invoking user | same layout; includes `unzip` |
 | `gws` | pinned Google Workspace CLI binary in `<prefix>/bin/gws` | invoking user | same layout |

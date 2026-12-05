@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add a default Antigravity CLI status line showing model, effort, context, quota usage, and git branch, seeded for new sandboxes without overwriting user files ([#1708](https://github.com/mifunedev/agro/issues/1708)).
 
+### Security
+
+- `agro tool install tailscale` installs the latest stable Tailscale, verified against the published SHA-256, instead of a pinned 1.102.3, and a rerun updates it ([#1714](https://github.com/mifunedev/agro/issues/1714)).
+
 ## [0.42.0] - 2026-12-01
 
 ### Added
