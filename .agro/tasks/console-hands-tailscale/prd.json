@@ -68,10 +68,11 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added under evidence/replay; build runs gradeDecisions (provenance equals sourceProvenance()). 2 executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests).",
+      "passes": false,
+      "notes": "Reopened: US-006 edits docs/lifecycle-commands.md, which the replay hashes; re-record after US-006. Prior: 1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added under evidence/replay; build runs gradeDecisions (provenance equals sourceProvenance()). 2 executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests).",
       "dependsOn": [
-        "US-002"
+        "US-002",
+        "US-006"
       ],
       "files": [
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
@@ -114,10 +115,11 @@
       ],
       "priority": 5,
       "passes": false,
-      "notes": "BLOCKED NEED (supervisor direction): a run of this branch's `agro hands exec 96 -- hostname` from a separate tailnet brain. Evidence so far does not show exec over Tailscale: from hand 96 itself, `hands exec 96 --operator -- hostname` reached sandbox@tranquil-grove-j2r76c (host key matched the uuid pin) and ended Permission denied (publickey), exit 255; the self-connection hypothesis is unconfirmed. Marked external: the run needs another brain. Prior: Round 1: brain token owns no hands (list [] ; exec 96 HTTP 403 BRAIN_TOKEN_TARGET_FORBIDDEN); advisor approved --operator for read-only commands. 1 executed: built CLI hands list --json --operator exit 0; hand 96 row sshHost tranquil-grove-j2r76c (was ssh-tranquil-grove-j2r76c.mifune.io). 2 executed: hands exec 96 --operator -- hostname recorded: ssh to sandbox@tranquil-grove-j2r76c, host key pinned under uuid de78d3a1 with no mismatch, then Permission denied (publickey), exit 255; no Tailscale check appeared. The run connects hand 96 to itself; a self-connection over the tailnet reaches local sshd, not Tailscale SSH. End-to-end Tailscale SSH from a separate brain stays unverified in this run (supervisor observed ssh sandbox@tranquil-grove-j2r76c works from a brain sandbox). 3 executed: read-only commands only; no hand created.",
+      "notes": "Separate-brain run (upstream supervisor, brain agro-sbx-local 100.69.254.65, HEAD d51fe34): hands list --json --operator showed hand 96 sshHost tranquil-grove-j2r76c (PASS); hands exec 96 --operator -- hostname FAILED exit 255: REMOTE HOST IDENTIFICATION HAS CHANGED, offending ED25519 key pinned under de78d3a1-2d17-4615-97c1-5cdcc47c7445 by an earlier released-CLI run against the console host; Tailscale presents SHA256:L1mAOMRyIfeV/au1ou9cBohrzdT7pxXU3O8Au/bCuRg. Defect fixed in US-006. BLOCKED NEED: rerun of the same commands at the US-006 SHA from the separate brain. Prior: BLOCKED NEED (supervisor direction): a run of this branch's `agro hands exec 96 -- hostname` from a separate tailnet brain. Evidence so far does not show exec over Tailscale: from hand 96 itself, `hands exec 96 --operator -- hostname` reached sandbox@tranquil-grove-j2r76c (host key matched the uuid pin) and ended Permission denied (publickey), exit 255; the self-connection hypothesis is unconfirmed. Marked external: the run needs another brain. Prior: Round 1: brain token owns no hands (list [] ; exec 96 HTTP 403 BRAIN_TOKEN_TARGET_FORBIDDEN); advisor approved --operator for read-only commands. 1 executed: built CLI hands list --json --operator exit 0; hand 96 row sshHost tranquil-grove-j2r76c (was ssh-tranquil-grove-j2r76c.mifune.io). 2 executed: hands exec 96 --operator -- hostname recorded: ssh to sandbox@tranquil-grove-j2r76c, host key pinned under uuid de78d3a1 with no mismatch, then Permission denied (publickey), exit 255; no Tailscale check appeared. The run connects hand 96 to itself; a self-connection over the tailnet reaches local sshd, not Tailscale SSH. End-to-end Tailscale SSH from a separate brain stays unverified in this run (supervisor observed ssh sandbox@tranquil-grove-j2r76c works from a brain sandbox). 3 executed: read-only commands only; no hand created.",
       "dependsOn": [
         "US-001",
-        "US-002"
+        "US-002",
+        "US-006"
       ],
       "files": [
         ".agro/tasks/console-hands-tailscale/evidence/manual-review.md"
@@ -125,6 +127,33 @@
       "commit": "d60a4854",
       "rounds": 1,
       "external": true
+    },
+    {
+      "id": "US-006",
+      "title": "Pin the Tailscale host key under its own alias",
+      "description": "As an operator, I want a brain that pinned the console SSH host key to reach the hand over Tailscale, so that the upgrade does not fail strict host key checking.",
+      "acceptanceCriteria": [
+        "`toHand` in `.agro/cli/src/lib/hands/console-provider.ts` sets `hostKeyAlias` to `<uuid>.tailscale` when `sshHost` is the alias, and to `<uuid>` when `sshHost` is the console `sshHost`.",
+        "A test proves that `agro hands exec <hand> -- <cmd>` on a console hand with an alias runs `ssh` with `StrictHostKeyChecking=accept-new` and `HostKeyAlias=<uuid>.tailscale`, and that `fetch` and `create --project` put the same options in `GIT_SSH_COMMAND`.",
+        "A test proves the pre-existing pin case: a `known_hosts` file that pins a key under `<uuid>` has no entry for the `HostKeyAlias` of the alias path, and the alias-null fallback still uses `HostKeyAlias=<uuid>`.",
+        "`docs/lifecycle-commands.md` states that the brain pins the Tailscale host key under `<uuid>.tailscale` and the console SSH host key under `<uuid>`.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        "docs/lifecycle-commands.md"
+      ],
+      "commit": null,
+      "rounds": 0
     }
   ],
   "pr": 1727
