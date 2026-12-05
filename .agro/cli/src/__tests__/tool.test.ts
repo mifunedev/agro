@@ -343,6 +343,7 @@ const HOST_INSTALLERS: ReadonlyArray<readonly [string, string]> = [
   ["agent-browser", "agent-browser-linux-"],
   ["herdr", "herdr-linux-"],
   ["cloudflared", "cloudflared-linux-"],
+  ["gh", "cli/cli/releases/download/"],
   ["tailscale", "pkgs.tailscale.com/stable"],
   ["code-server", "coder/code-server/releases/download/"],
   ["ffmpeg", "eugeneware/ffmpeg-static/releases/download/"],
@@ -1278,21 +1279,13 @@ describe("tool location reporting", () => {
       io,
     );
     const rows = JSON.parse(out.join("")) as Array<Record<string, unknown>>;
-    expect(rows.filter((r) => r.hostCapable === true).map((r) => r.id)).toEqual(
-      [
-        "agent-browser",
-        "herdr",
-        "cloudflared",
-        "gh",
-        "tailscale",
-        "code-server",
-        "ffmpeg",
-        "docker-engine",
-        "desktop",
-        "aws",
-        "gws",
-      ],
-    );
+    expect(rows.filter((r) => r.hostCapable === true).map((r) => r.id)).toEqual([
+      ...HOST_INSTALLERS.slice(0, -2).map(([id]) => id),
+      "docker-engine",
+      "desktop",
+      "aws",
+      "gws",
+    ]);
   });
 
   it("reports host facts, not image facts, when it probes the host", async () => {
@@ -1344,18 +1337,13 @@ describe("agro tool install gh", () => {
     yes: true,
   });
 
-  it("installs into the host prefix with --host and records hostTools.gh", async () => {
+  it("records hostTools.gh after a host install", async () => {
     const repo = makeRepo();
     const home = emptyStateHome();
     const user = fakeHome();
     seedWorkspace(defaultRoot(home));
-    const { calls, run } = hostRunner(absentOnHost("gh"));
-    const { io, out } = makeIo();
-    expect(await runToolInstall("gh", hostOpts(repo, home, user, run), io)).toBe(0);
-    const install = installerCalls(calls).find((c) => c.args.join(" ").includes("cli/cli/releases/download"));
-    expect(install).toBeDefined();
-    expect(install!.env?.NPM_USER_PREFIX).toBe(user.prefix);
-    expect(hostText(out)).toContain(`gh: installed at ${user.prefix}`);
+    const { run } = hostRunner(absentOnHost("gh"));
+    expect(await runToolInstall("gh", hostOpts(repo, home, user, run), makeIo().io)).toBe(0);
     expect(receiptsIn(home.dir).gh).toMatchObject({ prefix: user.prefix, binary: "gh" });
   });
 

@@ -62,7 +62,7 @@ import {
   runToolUninstall,
 } from "./commands/tool.js";
 import { runToolSetup } from "./commands/t3-mobile.js";
-import { TOOL_CATALOG, hostCapableToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
+import { bakedInToolIds, hostCapableToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
 import { sourceDocsUrl } from "./lib/docs.js";
 import { AGRO_PRODUCT, resolveProduct, stateNames, type Product } from "./lib/product.js";
 import { resolveControlDir } from "./lib/layout.js";
@@ -406,7 +406,7 @@ Usage:
   ${bin} tool setup t3-mobile <enable|pair|disable|status>  Set up T3 Code phone access on this machine
 
 The sandbox image ships these tools, and \`install\` refuses them in the sandbox:
-${TOOL_CATALOG.filter((t) => t.kind === "baked-in").map((t) => `  ${t.id}`).join("\n")}
+${bakedInToolIds().map((id) => `  ${id}`).join("\n")}
 
 In the sandbox, \`install\` works on:
 ${installableToolIds().map((t) => `  ${t}`).join("\n")}

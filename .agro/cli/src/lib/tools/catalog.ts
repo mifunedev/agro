@@ -647,6 +647,10 @@ export function hostCapableToolIds(): string[] {
   return TOOL_CATALOG.filter((t) => t.hostCapable).map((t) => t.id);
 }
 
+export function bakedInToolIds(): string[] {
+  return TOOL_CATALOG.filter((t) => t.kind === "baked-in").map((t) => t.id);
+}
+
 export function resolveToolUninstallArgv(
   entry: ToolEntry,
   prefix: string,

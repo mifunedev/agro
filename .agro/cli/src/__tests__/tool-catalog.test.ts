@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   findTool,
   installableToolIds,
+  resolveToolInstallArgv,
   resolveToolUninstallArgv,
   toolIds,
   TOOL_CATALOG,
@@ -120,6 +121,12 @@ describe("tool catalog shape", () => {
     for (const t of TOOL_CATALOG) {
       if (t.hostInstallArgv !== undefined) expect(t.hostCapable, t.id).toBe(true);
       if (t.hostUninstallArgv !== undefined) expect(t.hostCapable, t.id).toBe(true);
+    }
+  });
+
+  it("gives every host-capable tool a host installer", () => {
+    for (const t of TOOL_CATALOG) {
+      if (t.hostCapable) expect(resolveToolInstallArgv(t, true), t.id).toBeDefined();
     }
   });
 
