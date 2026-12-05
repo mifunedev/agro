@@ -10,7 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
-- Connect `agro hands` SSH, `exec`, `fetch`, and the `hand-<index>` remote to a console hand at `sandbox@<alias>` over Tailscale ([#1726](https://github.com/mifunedev/agro/issues/1726)).
+- Connect `agro hands` SSH, `exec`, `fetch`, and the `hand-<index>` remote to a console hand at `sandbox@<alias>` over Tailscale. For a console hand, `sshHost` in `list --json` and `create --json` is now the alias. The brain pins the Tailscale host key separately under `<uuid>.tailscale`. `fetch` refuses a `hand-<index>` remote that points at another host and prints the `git remote set-url` fix ([#1726](https://github.com/mifunedev/agro/issues/1726)).
 
 ## [0.45.0] - 2026-12-05
 

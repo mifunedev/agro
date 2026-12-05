@@ -245,14 +245,16 @@ describe("agro hands exec", () => {
     const viaAlias = fakeRunner(0);
     const aliased = harness(home, [{ status: 200, body: RUNNING }], viaAlias.run);
     expect(await runHands(["exec", "#7", "--", "ls"], aliased.io, aliased.deps)).toBe(0);
-    expect(hostKeyAlias(viaAlias.calls[0].args)).toBe(TAILSCALE_ALIAS);
-    expect(pinned(TAILSCALE_ALIAS)).toBe(1);
+    const tailscaleAlias = hostKeyAlias(viaAlias.calls[0].args);
+    expect(tailscaleAlias).toBe(TAILSCALE_ALIAS);
+    expect(pinned(tailscaleAlias)).toBe(1);
 
     const viaConsole = fakeRunner(0);
     const fallback = harness(home, [{ status: 200, body: { ...RUNNING, alias: null } }], viaConsole.run);
     expect(await runHands(["exec", "#7", "--", "ls"], fallback.io, fallback.deps)).toBe(0);
-    expect(hostKeyAlias(viaConsole.calls[0].args)).toBe(HAND_ID);
-    expect(pinned(HAND_ID)).toBe(0);
+    const consoleAlias = hostKeyAlias(viaConsole.calls[0].args);
+    expect(consoleAlias).toBe(HAND_ID);
+    expect(pinned(consoleAlias)).toBe(0);
   });
 
   it("runs in the project folder with --project", async () => {
@@ -312,8 +314,36 @@ describe("agro hands fetch", () => {
     const h = harness(home, [{ status: 200, body: RUNNING }], r.run);
     expect(await runHands(["fetch", "calm-lynx", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
     expect(r.calls).toEqual([
+      { cmd: "git", args: ["-C", project, "remote", "get-url", "hand-7"], stdio: "capture", cwd: undefined, gitSsh: undefined },
       { cmd: "git", args: ["-C", project, "fetch", "hand-7"], stdio: "inherit", cwd: undefined, gitSsh: GIT_SSH },
     ]);
+  });
+
+  it("fetches a remote that already points at the alias", async () => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", "sandbox@calm-lynx:projects/acme/widget");
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: RUNNING }], r.run);
+    expect(await runHands(["fetch", "#7", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(r.calls.at(-1)).toEqual({
+      cmd: "git",
+      args: ["-C", project, "fetch", "hand-7"],
+      stdio: "inherit",
+      cwd: undefined,
+      gitSsh: GIT_SSH,
+    });
+    expect(h.stderr()).toBe("");
+  });
+
+  it("refuses a remote at the console SSH host and prints the set-url command", async () => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", "sandbox@hand-7.example:projects/acme/widget");
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: RUNNING }], r.run);
+    expect(await runHands(["fetch", "#7", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(r.calls.some((c) => c.args.includes("fetch"))).toBe(false);
+    expect(h.stderr()).toContain("sandbox@hand-7.example:projects/acme/widget");
+    expect(h.stderr()).toContain(`git -C ${project} remote set-url hand-7 sandbox@calm-lynx:projects/acme/widget`);
   });
 
   it("exits with the fetch status", async () => {

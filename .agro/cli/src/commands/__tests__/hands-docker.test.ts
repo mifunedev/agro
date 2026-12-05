@@ -435,7 +435,7 @@ describe("agro hands with hands.provider docker", () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const h = harness(r.run);
     expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
-    const fetch = r.calls.find((c) => c.cmd === "git")!;
+    const fetch = r.calls.find((c) => c.cmd === "git" && c.args.includes("fetch"))!;
     expect(fetch.args.slice(-2)).toEqual(["fetch", "hand-alpha"]);
     expect(fetch.gitSsh).toBe(`ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${ID} -o Port=49153`);
   });

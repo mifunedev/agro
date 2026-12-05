@@ -394,8 +394,11 @@ for a one-time Tailscale SSH check in a browser. SSH waits until the check
 completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
 For docker hands, it connects to sandbox@<container name> or sandbox@127.0.0.1
 on the published port in a login shell. SSH uses the
-default brain key and pins each hand's host key by its uuid, VM name, or
-container id.
+default brain key. The brain pins a console hand host key under
+<uuid>.tailscale over Tailscale and under <uuid> at the console SSH host. It
+pins an exe.dev hand host key by its VM name and a docker hand host key by
+its container id. \`fetch\` refuses a remote that points at another host and
+prints the \`git remote set-url\` command that fixes it.
 `;
 }
 
@@ -1043,6 +1046,18 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
   if (remote === null) {
     io.stderr(`${prefix}: hand ${parsed.ref} has no index\n`);
     return 1;
+  }
+  const sshDest = resolved.hand.sshDest;
+  if (sshDest !== null) {
+    const current = deps.run("git", ["-C", found.path, "remote", "get-url", remote], { stdio: "capture" });
+    const url = current.stdout?.trim() ?? "";
+    if (current.status === 0 && url !== "" && !url.startsWith(`${sshDest}:`)) {
+      const expected = `${sshDest}:${handProjectPath(parsed.project)}`;
+      io.stderr(
+        `${prefix}: remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${found.path} remote set-url ${remote} ${expected}\n`,
+      );
+      return 1;
+    }
   }
   const fetched = deps.run("git", ["-C", found.path, "fetch", remote], {
     stdio: "inherit",
