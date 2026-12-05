@@ -1,7 +1,9 @@
 # Manual review: cli-node-lifecycle
 
-Each expected result below is copied from an observed run on 2026-12-05.
-Each command captures stdout and stderr with `2>&1`.
+Each expected result below copies the output of an observed run on 2026-12-05.
+Each command captures stdout and stderr with `2>&1`. The run used the built
+CLI at commit `d2621322`, after US-005 (`499da823`) moved argument validation
+before the credential lookup.
 
 ## Setup
 
@@ -15,18 +17,20 @@ has no `agro auth login` credentials.
 1. Build the CLI:
 
    ```bash
-   npm --prefix .agro/cli run build; echo "exit=$?"
+   npm --prefix .agro/cli run build 2>&1; echo "exit=$?"
    ```
 
    Expected output:
 
    ```text
+
    > @mifune/agro@0.43.0 build
    > node build.mjs
 
-     dist/agro.js  489.5kb
 
-   ⚡ Done in 85ms
+     dist/agro.js  489.9kb
+
+   ⚡ Done in 178ms
    exit=0
    ```
 
@@ -35,8 +39,7 @@ has no `agro auth login` credentials.
 ## A. Live read as operator
 
 Prerequisites: `agro auth login` credentials on the host. This host has none,
-so each step shows the credential refusal. The CLI checks credentials before
-it parses the verb arguments and sends no request.
+so each step shows the credential refusal. The CLI sends no request.
 
 1. Read the auto-pause setting of node 96:
 
@@ -69,10 +72,31 @@ it parses the verb arguments and sends no request.
    Expected exit status: 2.
 
 Result: the observed run does not show the effective idle timeout of node 96.
-To see it, run `agro auth login` on a host with operator credentials, then
-repeat steps 1 and 2. With credentials, step 1 prints five lines: `hand`,
-`tier`, `auto-pause`, `range`, and `last auto-pause`. Step 2 prints one JSON
-object with `idleTimeoutMinutes`.
+The host has no operator credentials. The operator decision (option B,
+2026-12-05) accepts tests as the evidence for the operator read. These tests
+are the evidence:
+
+- `.agro/cli/src/lib/hands/__tests__/console-provider.test.ts`, describe
+  `console provider lifecycle`:
+  - `resolves the ref, then reads the lifecycle by UUID`
+  - `reports the effective timeout apart from the stored one`
+  - `names operator authority on a brain-token refusal`
+- `.agro/cli/src/commands/__tests__/hands.test.ts`, describe
+  `agro hands lifecycle`:
+  - Operator read and five-line output:
+    `resolves the hand, reads the lifecycle by uuid, and prints five lines`
+  - Five-line content: `prints the auto-pause state for %s`,
+    `prints the range without off and the last auto-pause time`, and
+    `prints - for a missing index and alias`
+  - `--json` output: `prints one JSON line with the spec fields in order`
+- `.agro/cli/src/commands/__tests__/hands.test.ts`, describe
+  `agro hands argument validation without credentials`:
+  - Credential refusal for a valid read:
+    `exits 2 with the login message for valid %j and sends no request`
+
+With credentials, step 1 prints five lines: `hand`, `tier`, `auto-pause`,
+`range`, and `last auto-pause`. Step 2 prints one JSON object with
+`idleTimeoutMinutes`.
 
 ## B. Brain authority
 
@@ -95,24 +119,23 @@ Prerequisites: the brain token on the host. Runs on the VM host, local.
 
 ## C. Local refusals
 
-Each command exits before it sends a request.
+Each command exits before it sends a request. Each command prints its own
+message and exits 1 without operator credentials.
 
-1. Failure path. Give an idle timeout that is not a whole number:
+1. Failure path. Give a fractional idle timeout:
 
    ```bash
    node .agro/cli/dist/agro.js hands lifecycle 96 --operator --idle-timeout 1.5 2>&1; echo "exit=$?"
    ```
 
-   Expected output on this host, which has no operator credentials:
+   Expected output:
 
    ```text
-   not logged in to agro-console: run agro auth login
-   exit=2
+   agro hands lifecycle: --idle-timeout must be a whole number of minutes, off, or default
+   exit=1
    ```
 
-   Expected exit status: 2. With operator credentials, the CLI refuses the
-   value with `--idle-timeout must be a whole number of minutes, off, or
-   default` and exit status 1. The command tests cover that path.
+   Expected exit status: 1.
 
 2. Failure path. Give no hand:
 
@@ -120,15 +143,14 @@ Each command exits before it sends a request.
    node .agro/cli/dist/agro.js hands lifecycle --operator 2>&1; echo "exit=$?"
    ```
 
-   Expected output on this host, which has no operator credentials:
+   Expected output:
 
    ```text
-   not logged in to agro-console: run agro auth login
-   exit=2
+   agro hands lifecycle: no <hand> given — an unquoted #<index> starts a shell comment; write the bare index (4) or quote '#4'
+   exit=1
    ```
 
-   Expected exit status: 2. With operator credentials, the CLI refuses the
-   missing hand with exit status 1. The command tests cover that path.
+   Expected exit status: 1.
 
 3. Failure path. Give `--idle-timeout` to a docker hand:
 
@@ -144,6 +166,20 @@ Each command exits before it sends a request.
    ```
 
    Expected exit status: 1. The refusal comes before the docker preflight.
+
+These tests in `.agro/cli/src/commands/__tests__/hands.test.ts` are the
+evidence for refusals 1 and 2:
+
+- Describe `agro hands lifecycle`:
+  - `refuses --idle-timeout %j and sends no request` (includes `1.5`)
+  - `refuses %j with the same message as pause` (includes `lifecycle`
+    with no hand)
+- Describe `agro hands argument validation without credentials`:
+  - `refuses %j with exit 1 before the credential lookup` (includes
+    `--idle-timeout 1.5` and `lifecycle` with no hand)
+
+The test `refuses %j before any provider command or request` in describe
+`agro hands lifecycle` covers refusal 3.
 
 ## Not covered live
 
