@@ -67,24 +67,27 @@
       "title": "Document the verb and the flag",
       "description": "As an operator, I want the docs and the changelog to describe `agro hands lifecycle` and `create --idle-timeout` so that I can find the feature without the source.",
       "acceptanceCriteria": [
-        "`docs/lifecycle-commands.md` lists `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `--idle-timeout` in the `agro hands` row of the verb table. § Console hands has a bullet that states the read output, the three values, operator authority, the console range check, and the console-only scope.",
-        "`.agro/skills/sandbox/references/hands.md` names `agro hands lifecycle <hand> --operator --idle-timeout <minutes|off|default>` next to the `pause` guidance.",
+        "`docs/hands-auto-pause.md` (new) documents `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `agro hands create --idle-timeout <minutes|off|default>`. The page states the five-line output, the `--json` fields, the three values, operator authority with the line `lifecycle needs operator authority: rerun with --operator`, the console range check, and the console-only scope. `docs/README.md` links the page under \u00a7 Configure and operate.",
+        "`docs/lifecycle-commands.md` and `.agro/skills/sandbox/references/hands.md` do not change, because the sandbox routing replay hashes both files. `npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
         "`CHANGELOG.md` has one `### Added` entry under `## [Unreleased]`, at most 250 characters, linked to issue #1717.",
-        "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` reports no finding on the changed lines.",
-        "`npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln \"lifecycle-commands.md\\|CHANGELOG\" -- '*test*'`)."
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/hands-auto-pause.md docs/README.md` exits 0.",
+        "`npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln \"docs/README.md\\|CHANGELOG\" -- '*test*'`)."
       ],
       "priority": 3,
       "passes": false,
-      "notes": "",
+      "notes": "Round 1 (advisor revision): the first commit 3e11fde6 edited docs/lifecycle-commands.md and references/hands.md; .agro/scripts/__tests__/sandbox-routing.test.ts failed with 'stale source: instructionSha256' because both files feed the observed-decision replay fixture. Re-recording needs a live model replay (spend). Precedent cli-disposable-hands kept the hashed files unchanged. Criteria revised to a new unhashed page.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
+        "docs/hands-auto-pause.md",
+        "docs/README.md",
+        "CHANGELOG.md",
         "docs/lifecycle-commands.md",
-        ".agro/skills/sandbox/references/hands.md",
-        "CHANGELOG.md"
+        ".agro/skills/sandbox/references/hands.md"
       ],
-      "external": false
+      "external": false,
+      "rounds": 1
     },
     {
       "id": "US-004",

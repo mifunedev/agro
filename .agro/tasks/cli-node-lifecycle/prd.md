@@ -45,11 +45,11 @@ The spec artifact is [`spec/index.html`](spec/index.html) (scope, evidence, cons
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` lists `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `--idle-timeout` in the `agro hands` row of the verb table. § Console hands has a bullet that states the read output, the three values, operator authority, the console range check, and the console-only scope.
-- [ ] `.agro/skills/sandbox/references/hands.md` names `agro hands lifecycle <hand> --operator --idle-timeout <minutes|off|default>` next to the `pause` guidance.
+- [ ] `docs/hands-auto-pause.md` (new) documents `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `agro hands create --idle-timeout <minutes|off|default>`. The page states the five-line output, the `--json` fields, the three values, operator authority with the line `lifecycle needs operator authority: rerun with --operator`, the console range check, and the console-only scope. `docs/README.md` links the page under § Configure and operate.
+- [ ] `docs/lifecycle-commands.md` and `.agro/skills/sandbox/references/hands.md` do not change, because the sandbox routing replay hashes both files. `npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
 - [ ] `CHANGELOG.md` has one `### Added` entry under `## [Unreleased]`, at most 250 characters, linked to issue #1717.
-- [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` reports no finding on the changed lines.
-- [ ] `npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln "lifecycle-commands.md\|CHANGELOG" -- '*test*'`).
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/hands-auto-pause.md docs/README.md` exits 0.
+- [ ] `npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln "docs/README.md\|CHANGELOG" -- '*test*'`).
 
 ### US-004: Capture the manual review transcript
 
@@ -81,8 +81,7 @@ The selected approach adds two console provider methods and one verb. The CLI re
 | `.agro/cli/src/commands/hands.ts` | `runHands`, `handsHelp`, `parseCreate`, `CONSOLE_ONLY_CREATE_FLAGS`, `VALUE_FLAGS`, `oneHand`, `consoleOnlyFlag` | Verb dispatch, flag parsing, output |
 | `.agro/cli/src/command-table.ts` | `HANDS_VERBS` | Verb registry |
 | `.agro/cli/src/commands/__tests__/hands.test.ts` | `runHands` tests, `HANDS_VERBS` help test | Command tests |
-| `docs/lifecycle-commands.md` | `agro hands` row, § Console hands | Public docs |
-| `.agro/skills/sandbox/references/hands.md` | pause guidance | Agent reference |
+| `docs/hands-auto-pause.md`, `docs/README.md` | new page, index link | Public docs (the routing replay hashes `docs/lifecycle-commands.md`) |
 
 ## Interface Integration Points
 
@@ -134,7 +133,7 @@ None.
 
 - [ ] Each story in `prd.json` has `passes: true` with a commit.
 - [ ] `npm run typecheck` exits 0 and `npx vitest run` shows no failure outside `evidence/baseline.md`.
-- [ ] `docs/lifecycle-commands.md` and `CHANGELOG.md` describe the verb and the flag.
+- [ ] `docs/hands-auto-pause.md` and `CHANGELOG.md` describe the verb and the flag.
 - [ ] The PR body has evidence for each criterion and a `## Lessons` section.
 - [ ] CI is green on the PR head, and the PR is ready for review and not merged.
 
