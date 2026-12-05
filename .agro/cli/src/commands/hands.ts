@@ -21,9 +21,12 @@ import { readConsoleCredentials, type ConsoleCredentials } from "../lib/console-
 import { consoleCheckLines, parseCheck } from "../lib/hands/console-check.js";
 import {
   createConsoleProvider,
+  type ConsoleHandProvider,
   type ConsoleHandRequest,
   type DesktopState,
   type DesktopWait,
+  type HandLifecycle,
+  type IdleTimeoutSetting,
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
 import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
@@ -63,6 +66,7 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--ssh-key",
   "--json",
   "--count",
+  "--idle-timeout",
 ] as const;
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
 
@@ -75,8 +79,9 @@ const RDP_PORT = 3389;
 const DESKTOP_READY_TIMEOUT_MS = 120 * 1000;
 const DESKTOP_POLL_INTERVAL_MS = 5000;
 const MAX_COUNT = 10;
-const COUNT_PATTERN = /^[1-9]\d*$/;
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const COUNT_RANGE_ERROR = `--count must be an integer from 1 to ${MAX_COUNT}`;
+const IDLE_TIMEOUT_ERROR = "--idle-timeout must be a whole number of minutes, off, or default";
 
 type AwaitDesktop = (id: string, wait: DesktopWait) => Promise<DesktopState>;
 
@@ -172,7 +177,7 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} hands list [--json]
-  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]
+  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands pause <hand>
   ${bin} hands resume <hand>
@@ -180,6 +185,7 @@ Usage:
   ${bin} hands exec <hand> [--project <owner>/<repo>] -- <command...>
   ${bin} hands fetch <hand> --project <owner>/<repo>
   ${bin} hands check [--ssh-key <uuid>]...
+  ${bin} hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
 
 Providers:
   \`hands.provider\` in the host config \${AGRO_HOME:-~/.agro}/config.json
@@ -281,6 +287,23 @@ free-tier allowance.
 \`fork\` copies a hand with its credentials. The fork takes the spec of the
 source unless --spec is given. When the console names the fork, \`fork\`
 waits for it like \`create\`. Otherwise, run \`${bin} hands list\` to find it.
+
+\`lifecycle\` prints the auto-pause setting of a console hand: the effective
+idle timeout, the stored value, the range of the tier, and the last
+auto-pause. \`--idle-timeout <minutes>\` sets the idle timeout. \`off\` turns
+auto-pause off. \`default\` removes the stored value, so the console default
+applies. The console checks the range for the tier and refuses a value
+outside it. \`lifecycle\` needs operator authority.
+
+\`lifecycle\` prints five lines: hand, tier, auto-pause, range, and last
+auto-pause. With \`--json\`, it prints one JSON line with id, index, alias,
+tier, autoPauseApplies, idleTimeoutMinutes, storedIdleTimeoutMinutes,
+idleMinutes, and lastAutoPauseAt. \`create --idle-timeout\` sets the idle
+timeout of the new hand with brain or operator authority. With \`default\`,
+\`create\` sends no value. The \`create --json\` line does not change. A
+value other than a whole number of minutes greater than 0, \`off\`, or
+\`default\` exits 1 and sends no request. \`lifecycle\` and
+\`--idle-timeout\` apply only to console hands.
 
 \`check\` applies only to console hands. It sends only GET requests and
 creates nothing. \`check\` prints one line for each check and exits 0 only
@@ -510,12 +533,28 @@ interface CreateArgs {
   sshKeyIds: string[];
   json: boolean;
   count: number;
+  idleTimeoutMinutes?: number;
 }
 
-const VALUE_FLAGS = ["--name", "--spec", "--project", "--clone", "--profile", "--ssh-key", "--count"] as const;
+const VALUE_FLAGS = [
+  "--name",
+  "--spec",
+  "--project",
+  "--clone",
+  "--profile",
+  "--ssh-key",
+  "--count",
+  "--idle-timeout",
+] as const;
+
+function parseIdleTimeout(value: string | undefined): IdleTimeoutSetting | undefined {
+  if (value === "off") return 0;
+  if (value === "default") return null;
+  return value !== undefined && POSITIVE_INTEGER.test(value) ? Number(value) : undefined;
+}
 
 function parseCount(value: string | undefined): number | undefined {
-  if (value === undefined || !COUNT_PATTERN.test(value)) return undefined;
+  if (value === undefined || !POSITIVE_INTEGER.test(value)) return undefined;
   const count = Number(value);
   return count <= MAX_COUNT ? count : undefined;
 }
@@ -551,6 +590,12 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
       const count = parseCount(value);
       if (count === undefined) return { ok: false, error: COUNT_RANGE_ERROR };
       args.count = count;
+      continue;
+    }
+    if (flag === "--idle-timeout") {
+      const idle = parseIdleTimeout(value);
+      if (idle === undefined) return { ok: false, error: IDLE_TIMEOUT_ERROR };
+      args.idleTimeoutMinutes = idle ?? undefined;
       continue;
     }
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
@@ -710,7 +755,7 @@ function pushProject(
 }
 
 async function runCreate(
-  tokens: string[],
+  args: CreateArgs,
   io: HandsIO,
   deps: HandsDeps,
   providerId: HandProviderId,
@@ -718,12 +763,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const parsed = parseCreate(tokens);
-  if (!parsed.ok) {
-    io.stderr(`${prefix}: ${parsed.error}\n`);
-    return 1;
-  }
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count } = parsed.args;
+  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -750,6 +790,7 @@ async function runCreate(
     codeServer: apps.has("--code-server"),
     desktop,
     sshKeyIds,
+    ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
   };
   if (count > 1) {
     const desktopWait = desktop ? awaitDesktop : undefined;
@@ -1099,6 +1140,57 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
   return 0;
 }
 
+interface LifecycleArgs {
+  ref: string;
+  json: boolean;
+  idleTimeout?: IdleTimeoutSetting;
+}
+
+function parseLifecycle(tokens: string[]): { ok: true; args: LifecycleArgs } | { ok: false; error: string } {
+  const refs: string[] = [];
+  let json = false;
+  let idleTimeout: IdleTimeoutSetting | undefined;
+  for (let i = 0; i < tokens.length; i += 1) {
+    const token = tokens[i];
+    if (token === "--json") json = true;
+    else if (token === "--idle-timeout" || token.startsWith("--idle-timeout=")) {
+      const idle = parseIdleTimeout(token === "--idle-timeout" ? tokens[++i] : token.slice("--idle-timeout=".length));
+      if (idle === undefined) return { ok: false, error: IDLE_TIMEOUT_ERROR };
+      idleTimeout = idle;
+    } else if (token.startsWith("-")) return { ok: false, error: `unknown flag "${token}"` };
+    else refs.push(token);
+  }
+  if (refs.length === 0) return { ok: false, error: HAND_MISSING };
+  if (refs.length !== 1) return { ok: false, error: "takes exactly one hand" };
+  return { ok: true, args: { ref: refs[0], json, idleTimeout } };
+}
+
+function autoPauseState(lifecycle: HandLifecycle): string {
+  if (!lifecycle.autoPauseApplies) return "does not apply (disposable or monthly hand)";
+  const minutes = lifecycle.idleTimeoutMinutes;
+  if (minutes === null || minutes === 0) return "off";
+  return `after ${minutes} min idle${lifecycle.storedIdleTimeoutMinutes === null ? " (console default)" : ""}`;
+}
+
+function lifecycleLines(lifecycle: HandLifecycle): string {
+  const { min, max, canDisable } = lifecycle.idleMinutes;
+  return (
+    `hand: ${lifecycle.index === null ? "-" : `#${lifecycle.index}`} ${lifecycle.alias ?? "-"}\n` +
+    `tier: ${lifecycle.tier}\n` +
+    `auto-pause: ${autoPauseState(lifecycle)}\n` +
+    `range: ${min}-${max} min, ${canDisable ? "off allowed" : "off not allowed"}\n` +
+    `last auto-pause: ${lifecycle.lastAutoPauseAt ?? "-"}\n`
+  );
+}
+
+async function runLifecycle(args: LifecycleArgs, io: HandsIO, provider: ConsoleHandProvider, prefix: string): Promise<number> {
+  const { ref, json, idleTimeout } = args;
+  const result = idleTimeout === undefined ? await provider.lifecycle(ref) : await provider.setIdleTimeout(ref, idleTimeout);
+  if (!result.ok) return failed(io, prefix, result.error);
+  io.stdout(json ? `${JSON.stringify(result.value)}\n` : lifecycleLines(result.value));
+  return 0;
+}
+
 async function runCheck(
   tokens: string[],
   io: HandsIO,
@@ -1177,6 +1269,27 @@ function takeGlobalFlags(args: string[]): GlobalFlags {
   return { ok: true, provider, operator, args: [...kept, ...args.slice(end)] };
 }
 
+type ConsoleSession =
+  | { ok: false }
+  | { ok: true; io: HandsIO; config: ConsoleConfig; authority: ConsoleAuthority; keyPath: string; provider: ConsoleHandProvider };
+
+function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
+  const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, operator);
+  if (!resolved.ok) {
+    io.stderr(`${resolved.error}\n`);
+    return { ok: false };
+  }
+  const { config, authority } = resolved;
+  const hidden = hiding(io, config.token);
+  const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
+  const localKey: LocalSshKey | undefined =
+    authority === "operator"
+      ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
+      : undefined;
+  const provider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
+  return { ok: true, io: hidden, config, authority, keyPath, provider };
+}
+
 export async function runHands(
   args: string[],
   io: HandsIO,
@@ -1213,16 +1326,13 @@ export async function runHands(
     return 1;
   }
   const prefix = `${bin} hands ${verb}`;
-  let safe: HandsIO;
-  let provider: HandProvider;
-  let awaitDesktop: AwaitDesktop | undefined;
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
       return 1;
     }
-    if (verb === "check") {
-      io.stderr(`${prefix}: check applies only to console hands\n`);
+    if (verb === "check" || verb === "lifecycle") {
+      io.stderr(`${prefix}: ${verb} applies only to console hands\n`);
       return 1;
     }
     const refused = consoleOnlyFlag(providerId, verb, options);
@@ -1230,35 +1340,37 @@ export async function runHands(
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
-    const docker = providerId === "docker";
-    const preflight = docker ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
+    const preflight = providerId === "docker" ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
     if (!preflight.ok) {
       io.stderr(`${bin} hands: ${preflight.error}\n`);
       return 2;
     }
-    safe = io;
-    provider = docker ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
-  } else {
-    const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, flag.operator);
-    if (!resolved.ok) {
-      io.stderr(`${resolved.error}\n`);
-      return 2;
-    }
-    const { config, authority } = resolved;
-    const hidden = hiding(io, config.token);
-    safe = hidden;
-    const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
-    if (verb === "check") return runCheck(rest, hidden, deps, config, authority, keyPath, prefix);
-    const localKey: LocalSshKey | undefined =
-      authority === "operator"
-        ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
-        : undefined;
-    const consoleProvider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
-    provider = consoleProvider;
-    awaitDesktop = consoleProvider.awaitDesktop;
+  } else if (verb === "lifecycle") {
+    const parsed = parseLifecycle(rest);
+    if (!parsed.ok) return failed(io, prefix, parsed.error);
+    const session = openConsole(io, deps, flag.operator, prefix);
+    return session.ok ? runLifecycle(parsed.args, session.io, session.provider, prefix) : 2;
+  } else if (verb === "check") {
+    const session = openConsole(io, deps, flag.operator, prefix);
+    return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
   }
+  const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
+    if (providerId !== "console") {
+      return { io, provider: providerId === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps) };
+    }
+    const session = openConsole(io, deps, flag.operator, prefix);
+    return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
+  };
+  if (verb === "create") {
+    const create = parseCreate(rest);
+    if (!create.ok) return failed(io, prefix, create.error);
+    const opened = open();
+    return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
+  }
+  const opened = open();
+  if (opened === undefined) return 2;
+  const { io: safe, provider } = opened;
   if (verb === "list") return runList(rest, safe, providerId, provider, prefix);
-  if (verb === "create") return runCreate(rest, safe, deps, providerId, provider, prefix, awaitDesktop);
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);

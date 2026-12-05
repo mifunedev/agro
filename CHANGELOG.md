@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add `agro hands lifecycle` to read and set the auto-pause idle timeout of a console hand, and `agro hands create --idle-timeout` to set it at creation ([#1717](https://github.com/mifunedev/agro/issues/1717)).
+
 ### Removed
 
 - This release removes `agro run`, its `--isolation`, `--image`, and `--sandbox` flags, the `local/docker` and `local/msb` routes, and `agro tool install microsandbox`. To run a command, use the host in `projects/<owner>/<repo>`, or a hand with `agro hands exec <hand> --project <owner>/<repo> -- <command>`. `agro` ignores the `run` key in `agro.json` (`run.services`, `run.env`, `run.microvm.image`) with the warning `agro.json: key "run" is ignored: agro run is retired; remove the key`. To stop the warning, remove the `run` key from `agro.json` ([#1721](https://github.com/mifunedev/agro/issues/1721), [#1722](https://github.com/mifunedev/agro/issues/1722)).

@@ -1,0 +1,273 @@
+import { describe, expect, it } from "vitest";
+import type { ConsoleConfig, ConsolePollDeps } from "../../console-api.js";
+import { createConsoleProvider, type HandLifecycle } from "../console-provider.js";
+
+const URL_BASE = "https://console.test";
+const UUID = "6f1c2a9e-0d4b-4c41-9a51-3f2b8e7d1c00";
+const CONFIG: ConsoleConfig = { url: URL_BASE, token: "tok", source: "env" };
+
+interface Reply {
+  status: number;
+  body?: unknown;
+}
+
+interface RecordedRequest {
+  method: string;
+  path: string;
+  body: unknown;
+}
+
+function fakeConsole(replies: Reply[]) {
+  const requests: RecordedRequest[] = [];
+  const queue = [...replies];
+  const fetchStub = (async (input: string | URL | Request, init?: RequestInit) => {
+    const url = String(input);
+    requests.push({
+      method: init?.method ?? "GET",
+      path: url.slice(URL_BASE.length),
+      body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined,
+    });
+    const reply = queue.shift();
+    if (reply === undefined) throw new Error(`unexpected request ${init?.method} ${url}`);
+    return new Response(reply.body === undefined ? "" : JSON.stringify(reply.body), { status: reply.status });
+  }) as typeof fetch;
+  const deps: ConsolePollDeps = {
+    fetch: fetchStub,
+    sleep: async () => {},
+    now: () => 0,
+    pollDelayMs: () => 0,
+    timeoutMs: 1000,
+  };
+  const notices: string[] = [];
+  const provider = createConsoleProvider(deps, CONFIG, "operator", (message) => notices.push(message));
+  return { provider, requests, notices };
+}
+
+const NODE_REPLY: Reply = {
+  status: 200,
+  body: { node: { id: UUID, orgIndex: 7, alias: "otter", status: "running", spec: "n8" } },
+};
+
+function lifecycleBody(overrides: Record<string, unknown> = {}): Record<string, unknown> {
+  return {
+    tier: "paid",
+    stored: { idleTimeoutMinutes: 45, coldAfterHours: null, autoDeleteDays: null, ttlHours: null },
+    effective: { idleTimeoutMinutes: 45, coldAfterHours: 24, autoDeleteDays: null, ttlHours: null },
+    caps: {
+      idleMinutes: { min: 5, max: 1440, canDisable: true, default: 30 },
+      coldAfterHours: { min: 1, max: 720 },
+      autoDeleteDays: { min: 1, max: 90 },
+      ttlHours: { min: 1, max: 720 },
+    },
+    lastAutoPauseAt: "2026-12-01T10:00:00.000Z",
+    noticePending: false,
+    autoPauseApplies: true,
+    wakeOnRequest: false,
+    autoPauseStatus: null,
+    ...overrides,
+  };
+}
+
+const EXPECTED: HandLifecycle = {
+  id: UUID,
+  index: 7,
+  alias: "otter",
+  tier: "paid",
+  autoPauseApplies: true,
+  idleTimeoutMinutes: 45,
+  storedIdleTimeoutMinutes: 45,
+  idleMinutes: { min: 5, max: 1440, canDisable: true, default: 30 },
+  lastAutoPauseAt: "2026-12-01T10:00:00.000Z",
+};
+
+const FORBIDDEN: Reply = { status: 403, body: { error: { code: "BRAIN_TOKEN_FORBIDDEN", message: "forbidden" } } };
+const OUT_OF_RANGE: Reply = {
+  status: 422,
+  body: { error: { code: "LIFECYCLE_SETTING_OUT_OF_RANGE", message: "out of range" } },
+};
+type ConsoleProvider = ReturnType<typeof createConsoleProvider>;
+const OPERATOR_LINE = "lifecycle needs operator authority: rerun with --operator";
+
+describe("console provider lifecycle", () => {
+  it("resolves the ref, then reads the lifecycle by UUID", async () => {
+    const { provider, requests } = fakeConsole([NODE_REPLY, { status: 200, body: lifecycleBody() }]);
+    expect(await provider.lifecycle("#7")).toEqual({ ok: true, value: EXPECTED });
+    expect(requests).toEqual([
+      { method: "GET", path: "/api/nodes/7", body: undefined },
+      { method: "GET", path: `/api/nodes/${UUID}/lifecycle`, body: undefined },
+    ]);
+  });
+
+  it("reports the effective timeout apart from the stored one", async () => {
+    const body = lifecycleBody({
+      tier: "free",
+      stored: { idleTimeoutMinutes: null, coldAfterHours: null, autoDeleteDays: null, ttlHours: null },
+      effective: { idleTimeoutMinutes: null, coldAfterHours: null, autoDeleteDays: null, ttlHours: null },
+      autoPauseApplies: false,
+      lastAutoPauseAt: null,
+    });
+    const nodeWithoutIndex: Reply = { status: 200, body: { id: UUID, status: "running" } };
+    const { provider } = fakeConsole([nodeWithoutIndex, { status: 200, body }]);
+    expect(await provider.lifecycle(UUID)).toEqual({
+      ok: true,
+      value: {
+        ...EXPECTED,
+        index: null,
+        alias: null,
+        tier: "free",
+        autoPauseApplies: false,
+        idleTimeoutMinutes: null,
+        storedIdleTimeoutMinutes: null,
+        lastAutoPauseAt: null,
+      },
+    });
+  });
+
+  it("names operator authority on a brain-token refusal", async () => {
+    const { provider } = fakeConsole([NODE_REPLY, FORBIDDEN]);
+    expect(await provider.lifecycle("otter")).toEqual({ ok: false, error: OPERATOR_LINE });
+  });
+
+  it("names operator authority when the resolve step is refused", async () => {
+    const { provider, requests } = fakeConsole([FORBIDDEN]);
+    expect(await provider.lifecycle("otter")).toEqual({ ok: false, error: OPERATOR_LINE });
+    expect(requests).toHaveLength(1);
+  });
+
+  it.each([
+    ["lifecycle", (provider: ConsoleProvider) => provider.lifecycle("96")],
+    ["setIdleTimeout", (provider: ConsoleProvider) => provider.setIdleTimeout("96", 60)],
+  ])("names operator authority when %s targets a node outside the brain scope", async (_name, call) => {
+    const targetForbidden: Reply = {
+      status: 403,
+      body: { error: { code: "BRAIN_TOKEN_TARGET_FORBIDDEN", message: "target forbidden" } },
+    };
+    const { provider, requests } = fakeConsole([targetForbidden]);
+    expect(await call(provider)).toEqual({ ok: false, error: OPERATOR_LINE });
+    expect(requests).toEqual([{ method: "GET", path: "/api/nodes/96", body: undefined }]);
+  });
+
+  it("returns other console errors unchanged", async () => {
+    const { provider } = fakeConsole([NODE_REPLY, { status: 500, body: { code: "BOOM", message: "down" } }]);
+    expect(await provider.lifecycle("7")).toEqual({ ok: false, error: "HTTP 500 BOOM: down" });
+  });
+
+  it("stops when the resolve step fails", async () => {
+    const { provider, requests } = fakeConsole([{ status: 404, body: { code: "NOT_FOUND" } }]);
+    expect(await provider.lifecycle("9")).toEqual({ ok: false, error: "HTTP 404 NOT_FOUND" });
+    expect(requests).toHaveLength(1);
+  });
+});
+
+describe("console provider setIdleTimeout", () => {
+  it.each([
+    [90, 90],
+    [0, 0],
+    [null, null],
+  ])("patches the lifecycle with idleTimeoutMinutes %s", async (minutes, sent) => {
+    const body = lifecycleBody({
+      stored: { idleTimeoutMinutes: sent, coldAfterHours: null, autoDeleteDays: null, ttlHours: null },
+    });
+    const { provider, requests } = fakeConsole([NODE_REPLY, { status: 200, body }]);
+    expect(await provider.setIdleTimeout("otter", minutes)).toEqual({
+      ok: true,
+      value: { ...EXPECTED, storedIdleTimeoutMinutes: sent },
+    });
+    expect(requests).toEqual([
+      { method: "GET", path: "/api/nodes/otter", body: undefined },
+      { method: "PATCH", path: `/api/nodes/${UUID}/lifecycle`, body: { idleTimeoutMinutes: sent } },
+    ]);
+  });
+
+  it("names operator authority on a brain-token refusal", async () => {
+    const { provider } = fakeConsole([NODE_REPLY, FORBIDDEN]);
+    expect(await provider.setIdleTimeout("otter", 60)).toEqual({ ok: false, error: OPERATOR_LINE });
+  });
+
+  it.each([
+    [2000, "2000"],
+    [0, "off"],
+    [null, "default"],
+  ])("names the range on an out-of-range %s", async (minutes, shown) => {
+    const { provider } = fakeConsole([NODE_REPLY, OUT_OF_RANGE]);
+    expect(await provider.setIdleTimeout("#7", minutes)).toEqual({
+      ok: false,
+      error: `--idle-timeout ${shown} is outside the allowed range for hand #7; run agro hands lifecycle 7 --operator to see the range`,
+    });
+  });
+
+  it("prints a copyable hand ref in the range hint for ref #3", async () => {
+    const { provider } = fakeConsole([NODE_REPLY, OUT_OF_RANGE]);
+    expect(await provider.setIdleTimeout("#3", 2000)).toEqual({
+      ok: false,
+      error: "--idle-timeout 2000 is outside the allowed range for hand #3; run agro hands lifecycle 3 --operator to see the range",
+    });
+  });
+
+  it("returns other console errors unchanged", async () => {
+    const { provider } = fakeConsole([NODE_REPLY, { status: 409, body: { code: "CONFLICT", message: "busy" } }]);
+    expect(await provider.setIdleTimeout("otter", 60)).toEqual({ ok: false, error: "HTTP 409 CONFLICT: busy" });
+  });
+});
+
+describe("console provider create with an idle timeout", () => {
+  const CREATED: Reply = { status: 201, body: { node: { id: UUID, orgIndex: 7, status: "running" } } };
+
+  it.each([
+    [45, 45],
+    [0, 0],
+  ])("adds lifecycle.idleTimeoutMinutes %s to the create body", async (minutes, sent) => {
+    const { provider, requests } = fakeConsole([CREATED]);
+    const created = await provider.create({ spec: "n8", sshKeyIds: ["k1"], idleTimeoutMinutes: minutes }, () => {});
+    expect(created.ok).toBe(true);
+    expect(requests).toEqual([
+      {
+        method: "POST",
+        path: "/api/nodes",
+        body: { profile: "sandbox", spec: "n8", sshKeyIds: ["k1"], lifecycle: { idleTimeoutMinutes: sent } },
+      },
+    ]);
+  });
+
+  it("leaves the create body unchanged without an idle timeout", async () => {
+    const { provider, requests } = fakeConsole([CREATED]);
+    await provider.create({ spec: "n8", sshKeyIds: ["k1"] }, () => {});
+    expect(requests[0]).toEqual({
+      method: "POST",
+      path: "/api/nodes",
+      body: { profile: "sandbox", spec: "n8", sshKeyIds: ["k1"] },
+    });
+  });
+
+  it("keeps the lifecycle field in the free-tier retry", async () => {
+    const { provider, requests } = fakeConsole([
+      { status: 402, body: { code: "CREDIT_REQUIRED" } },
+      { status: 200, body: { eligible: true } },
+      CREATED,
+    ]);
+    await provider.create({ spec: "n8", sshKeyIds: ["k1"], idleTimeoutMinutes: 30 }, () => {});
+    expect(requests.map(({ method, path }) => `${method} ${path}`)).toEqual([
+      "POST /api/nodes",
+      "GET /api/free-tier",
+      "POST /api/nodes",
+    ]);
+    expect(requests[2].body).toEqual({
+      profile: "sandbox",
+      spec: "n4",
+      sshKeyIds: ["k1"],
+      lifecycle: { idleTimeoutMinutes: 30 },
+      freeTier: true,
+    });
+  });
+
+  it.each([
+    [2000, "2000"],
+    [0, "off"],
+  ])("names the account range on an out-of-range %s", async (minutes, shown) => {
+    const { provider } = fakeConsole([OUT_OF_RANGE]);
+    expect(await provider.create({ sshKeyIds: ["k1"], idleTimeoutMinutes: minutes }, () => {})).toEqual({
+      ok: false,
+      error: `--idle-timeout ${shown} is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range`,
+    });
+  });
+});

@@ -10,7 +10,7 @@ export const WORKSPACE_SUBCOMMANDS = ["create", "list"] as const;
 export const INSTALLER_SUBCOMMANDS = ["list", "install", "status", "uninstall"] as const;
 export const TOOL_SUBCOMMANDS = [...INSTALLER_SUBCOMMANDS, "setup"] as const;
 export const EGRESS_VERBS = ["log", "reload"] as const;
-export const HANDS_VERBS = ["list", "create", "fork", "pause", "resume", "destroy", "exec", "fetch", "check"] as const;
+export const HANDS_VERBS = ["list", "create", "fork", "pause", "resume", "destroy", "exec", "fetch", "check", "lifecycle"] as const;
 export const AUTH_VERBS = ["login", "status", "logout", "token"] as const;
 
 export type ConfigVerb = (typeof CONFIG_VERBS)[number];
