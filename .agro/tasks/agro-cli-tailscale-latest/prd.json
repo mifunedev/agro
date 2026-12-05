@@ -12,7 +12,7 @@
       "acceptanceCriteria": [
         "The `tailscale` entry in `.agro/cli/src/lib/tools/catalog.ts` contains no pinned version and no pinned checksum. The string `1.102.3` does not occur in `.agro/cli/src`.",
         "The install script reads `TarballsVersion` from `https://pkgs.tailscale.com/stable/?mode=json`, downloads `tailscale_<version>_<arch>.tgz` for `amd64` or `arm64`, and checks it with `sha256sum -c` against the published `<tarball>.sha256`.",
-        "When the version does not match `[0-9]+.[0-9]+.[0-9]+` on a fresh install, the script exits non-zero, names the JSON URL on stderr, and downloads no tarball. When Tailscale is already in the prefix, the script keeps it and exits 0.",
+        "When the version does not match `[0-9]+.[0-9]+.[0-9]+` on a fresh install, the script exits non-zero and names the JSON URL on stderr. The script downloads no tarball. When Tailscale is already in the prefix, the script keeps it and exits 0.",
         "When the published checksum is not 64 hex characters, the script exits non-zero. When the tarball does not match the checksum, the script exits non-zero. In both cases `$prefix/bin/tailscale` stays unchanged.",
         "When `$prefix/bin/tailscale --version` already prints the latest version, the script downloads no tarball and exits 0.",
         "A rerun of `agro tool install tailscale` runs the install script when Tailscale is already installed, in the sandbox and on the host. Other tools keep the `already installed` short-circuit.",
