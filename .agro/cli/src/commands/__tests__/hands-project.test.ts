@@ -123,11 +123,11 @@ describe("agro hands create --project", () => {
     expect(ssh[0].args).toEqual([
       ...SSH_OPTIONS,
       "--",
-      "sandbox@hand-7.example",
+      "sandbox@calm-lynx",
       "mkdir -p projects/acme && git init -q -b feature/x projects/acme/widget && git -C projects/acme/widget config receive.denyCurrentBranch updateInstead",
     ]);
     expect(ssh[0].args).not.toContain("-i");
-    expect(git(project, "remote", "get-url", "hand-7")).toBe("sandbox@hand-7.example:projects/acme/widget");
+    expect(git(project, "remote", "get-url", "hand-7")).toBe("sandbox@calm-lynx:projects/acme/widget");
     const push = r.calls.find((c) => c.cmd === "git" && c.args.includes("push"));
     expect(push).toMatchObject({ args: ["-C", project, "push", "hand-7", "feature/x"], gitSsh: GIT_SSH });
     expect(h.stdout()).toContain("remote: hand-7\n");
@@ -185,7 +185,7 @@ describe("agro hands create --clone", () => {
       args: [
         ...SSH_OPTIONS,
         "--",
-        "sandbox@hand-7.example",
+        "sandbox@calm-lynx",
         "mkdir -p projects/acme && git clone -q https://github.com/acme/widget.git projects/acme/widget",
       ],
     });
@@ -211,12 +211,21 @@ describe("agro hands exec", () => {
     expect(r.calls).toEqual([
       {
         cmd: "ssh",
-        args: [...SSH_OPTIONS, "--", "sandbox@hand-7.example", `echo 'a b' 'say "hi" it'\\''s'`],
+        args: [...SSH_OPTIONS, "--", "sandbox@calm-lynx", `echo 'a b' 'say "hi" it'\\''s'`],
         stdio: "inherit",
         cwd: undefined,
         gitSsh: undefined,
       },
     ]);
+    expect(r.calls[0].args.some((arg) => arg.includes("BatchMode"))).toBe(false);
+  });
+
+  it("falls back to the console SSH host when the hand has no alias", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: { ...RUNNING, alias: null } }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
+    expect(r.calls[0].args).toEqual([...SSH_OPTIONS, "--", "sandbox@hand-7.example", "ls"]);
   });
 
   it("runs in the project folder with --project", async () => {

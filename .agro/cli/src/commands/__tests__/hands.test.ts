@@ -429,7 +429,7 @@ describe("agro hands list", () => {
     expect(h.stdout()).toBe(
       [
         "INDEX  ALIAS        STATUS   SPEC  SSH HOST",
-        "#4     quiet-otter  running  n4    hand-4.example",
+        "#4     quiet-otter  running  n4    quiet-otter",
         "#12    bold-heron   paused   n8    -",
         "",
       ].join("\n"),
@@ -441,7 +441,7 @@ describe("agro hands list", () => {
     const h = harness([{ status: 200, body: { nodes: HANDS } }]);
     expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual([
-      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "hand-4.example" },
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter" },
       { id: "u2", index: 12, alias: "bold-heron", name: null, profile: null, status: "paused", spec: "n8", sshHost: null },
     ]);
   });
@@ -478,7 +478,7 @@ describe("agro hands create", () => {
     ]);
     expect(h.calls.every((c) => c.headers.Authorization === `Bearer ${TOKEN}`)).toBe(true);
     expect(h.sleeps).toEqual([1000, 1000]);
-    expect(h.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: hand-7.example\n");
+    expect(h.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: calm-lynx\n");
     expect(h.all()).not.toContain(TOKEN);
   });
 
@@ -499,7 +499,7 @@ describe("agro hands create", () => {
     expect(h.calls[2].body).toEqual({ profile: "sandbox", name: "worker", spec: "n4", freeTier: true });
     expect(h.stderr()).toContain("agro hands create: spec n8 is not in the free tier; creating n4\n");
     expect(h.stderr()).not.toContain("top up credit");
-    expect(h.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: hand-7.example\n");
+    expect(h.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: calm-lynx\n");
   });
 
   it("prints the top-up link when the free tier retry fails after HTTP 402 CREDIT_REQUIRED", async () => {
@@ -614,7 +614,7 @@ describe("agro hands fork, pause, resume, and destroy", () => {
       "GET https://brain-console.example/api/nodes/u9",
       "GET https://brain-console.example/api/nodes/u9",
     ]);
-    expect(h.stdout()).toBe("index: 9\nalias: ample-sparrow\nssh host: hand-9.example\n");
+    expect(h.stdout()).toBe("index: 9\nalias: ample-sparrow\nssh host: ample-sparrow\n");
     expect(h.all()).not.toContain("u4");
   });
 
@@ -632,7 +632,7 @@ describe("agro hands fork, pause, resume, and destroy", () => {
       "https://brain-console.example/api/nodes/u9",
       "https://brain-console.example/api/nodes/u9",
     ]);
-    expect(h.stdout()).toBe("index: 9\nalias: ample-sparrow\nssh host: hand-9.example\n");
+    expect(h.stdout()).toBe("index: 9\nalias: ample-sparrow\nssh host: ample-sparrow\n");
   });
 
   it("fork exits 1 with the job id when the fork never appears before the timeout", async () => {
@@ -1135,8 +1135,8 @@ const CREATED_JSON = {
   name: "worker",
   status: "running",
   spec: "n4",
-  sshHost: "hand-7.example",
-  ssh: "ssh sandbox@hand-7.example",
+  sshHost: "calm-lynx",
+  ssh: "ssh sandbox@calm-lynx",
 };
 
 describe("agro hands create --json", () => {
@@ -1487,11 +1487,11 @@ describe("agro hands create --desktop", () => {
     body: { error: "No desktop image in this region", code: "DESKTOP_IMAGE_UNAVAILABLE" },
   };
   const NEXT_LINES =
-    "next: ssh sandbox@hand-7.example\n" +
+    "next: ssh sandbox@calm-lynx\n" +
     "next: tailscale up\n" +
     "next: sudo passwd sandbox\n" +
     "next: open the Connect card of the hand in the console and download the .rdp file\n";
-  const RUNNING_LINES = "index: 7\nalias: calm-lynx\nssh host: hand-7.example\n";
+  const RUNNING_LINES = "index: 7\nalias: calm-lynx\nssh host: calm-lynx\n";
   const TIMEOUT_WARNING =
     "warning: hand u9 is running but xrdp is not listening after 120 s; check with agro hands exec u9 -- systemctl status xrdp";
 
@@ -1818,7 +1818,7 @@ describe("agro hands create --desktop", () => {
       expect(existsSync(join(home, ".ssh", "known_hosts"))).toBe(false);
       expect(runs).toHaveLength(1);
       expect(runs[0].slice(0, 5)).toEqual(["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlias=u9"]);
-      expect(runs[0]).toContain("sandbox@hand-7.example");
+      expect(runs[0]).toContain("sandbox@calm-lynx");
       expect(h.stdout()).toContain(`desktop: xrdp listening on ${TAILNET_NAME}:3389\n`);
       expect(h.stdout()).toContain("project: ~/projects/acme/widget\n");
     } finally {
@@ -1927,9 +1927,9 @@ describe("agro hands create --count", () => {
 
   const THREE_RUNNING = () => ({ u1: [node(1)], u2: [node(2)], u3: [node(3)] });
   const HAND_LINES =
-    "hand 41 alias alias-1 status running ssh sandbox@hand-1.example\n" +
-    "hand 42 alias alias-2 status running ssh sandbox@hand-2.example\n" +
-    "hand 43 alias alias-3 status running ssh sandbox@hand-3.example\n";
+    "hand 41 alias alias-1 status running ssh sandbox@alias-1\n" +
+    "hand 42 alias alias-2 status running ssh sandbox@alias-2\n" +
+    "hand 43 alias alias-3 status running ssh sandbox@alias-3\n";
 
   function jsonOf(k: number, status = "running") {
     return {
@@ -1939,8 +1939,8 @@ describe("agro hands create --count", () => {
       name: null,
       status,
       spec: "n4",
-      sshHost: `hand-${k}.example`,
-      ssh: status === "running" ? `ssh sandbox@hand-${k}.example` : null,
+      sshHost: `alias-${k}`,
+      ssh: status === "running" ? `ssh sandbox@alias-${k}` : null,
     };
   }
 
@@ -2071,7 +2071,7 @@ describe("agro hands create --count", () => {
     );
     expect(await runHands([...BASE_CREATE, "--count", "3"], h.io, h.deps)).toBe(1);
     expect(h.posts).toHaveLength(2);
-    expect(h.stdout()).toBe("hand 41 alias alias-1 status running ssh sandbox@hand-1.example\n");
+    expect(h.stdout()).toBe("hand 41 alias alias-1 status running ssh sandbox@alias-1\n");
     expect(h.stderr()).toMatch(/^agro hands create: hand 2 of 3: HTTP 500 INTERNAL: boom$/m);
     expect(h.stderr()).not.toContain("hand 3 of 3");
     expect(h.stderr().endsWith("agro hands create: hand 2 of 3: HTTP 500 INTERNAL: boom\nagro hands create: hand 3 not requested\n")).toBe(true);
@@ -2109,9 +2109,9 @@ describe("agro hands create --count", () => {
     expect(await runHands([...BASE_CREATE, "--count", "3"], h.io, h.deps)).toBe(1);
     expect(h.posts).toHaveLength(3);
     expect(h.stdout()).toBe(
-      "hand 41 alias alias-1 status running ssh sandbox@hand-1.example\n" +
+      "hand 41 alias alias-1 status running ssh sandbox@alias-1\n" +
         "hand 42 alias alias-2 status failed ssh -\n" +
-        "hand 43 alias alias-3 status running ssh sandbox@hand-3.example\n",
+        "hand 43 alias alias-3 status running ssh sandbox@alias-3\n",
     );
     expect(h.stderr()).toContain("agro hands create: hand 2 of 3: hand u2 failed — last status failed\n");
   });
@@ -2144,9 +2144,9 @@ describe("agro hands create --count", () => {
     expect(await runHands([...BASE_CREATE, "--count", "3", "--desktop"], h.io, h.deps)).toBe(0);
     expect(h.posts).toEqual(Array(3).fill({ profile: "sandbox", sshKeyIds: ["key-1"], tools: COUNT_TOOLS }));
     expect(h.stdout()).toBe(
-      "hand 41 alias alias-1 status running ssh sandbox@hand-1.example desktop alias-1.ts.net:3389\n" +
-        "hand 42 alias alias-2 status running ssh sandbox@hand-2.example desktop not listening\n" +
-        "hand 43 alias alias-3 status running ssh sandbox@hand-3.example desktop alias-3.ts.net:3389\n" +
+      "hand 41 alias alias-1 status running ssh sandbox@alias-1 desktop alias-1.ts.net:3389\n" +
+        "hand 42 alias alias-2 status running ssh sandbox@alias-2 desktop not listening\n" +
+        "hand 43 alias alias-3 status running ssh sandbox@alias-3 desktop alias-3.ts.net:3389\n" +
         COUNT_NEXT_LINES,
     );
     expect(h.stderr()).toContain("agro hands create: warning: hand u2 is running but xrdp is not listening");
@@ -2531,7 +2531,7 @@ describe("agro hands create --idle-timeout", () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(["create", "--spec", "n4", "--idle-timeout", "120", "--json"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe(
-      '{"id":"u9","index":97,"alias":"amber-ridge-x8k2pq","name":null,"status":"running","spec":"n4","sshHost":"hand-97.example","ssh":"ssh sandbox@hand-97.example"}\n',
+      '{"id":"u9","index":97,"alias":"amber-ridge-x8k2pq","name":null,"status":"running","spec":"n4","sshHost":"amber-ridge-x8k2pq","ssh":"ssh sandbox@amber-ridge-x8k2pq"}\n',
     );
   });
 
