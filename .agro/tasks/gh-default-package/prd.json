@@ -20,14 +20,15 @@
         "Typecheck passes: `pnpm typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: tool-catalog.test.ts gh block asserts kind baked-in, installArgv undefined, uninstallArgv null, hostCapable true (agro run -- pnpm vitest run .agro/cli/src/__tests__/tool-catalog.test.ts exit 0, 161/161). AC2 executed: same tests pin URL, version 2.106.1, both SHA-256 values and the exit-1 arch branch. AC3 executed: tests assert only <prefix>/bin/gh is installed and the gh version check; real run confirmed. AC4 executed: resolveToolUninstallArgv host -> rm -f <prefix>/bin/gh, sandbox -> null (test). AC5 executed: notInstallableReason(\"agro\") contains agro tool install gh --host (test). AC6 executed by advisor: NPM_USER_PREFIX=<mktemp dir> bash -lc <resolved host argv> exit 0; sha256sum OK; <tmp>/bin/gh --version -> gh version 2.106.1 (2026-12-04); sha256sum -c /usr/bin/gh OK; rm -rf tmp; test ! -e exit 0. AC7 executed: exit 0. AC8 executed: agro run -- pnpm typecheck exit 0. Known: tool.test.ts has 2 expected failures (base image wording, hostCapable id list) owned by US-002.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/tools/catalog.ts",
         ".agro/cli/src/__tests__/tool-catalog.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "8a63ad4e"
     },
     {
       "id": "US-002",
@@ -65,8 +66,8 @@
       "acceptanceCriteria": [
         "`node .agro/cli/dist/agro.js tool --help` does not contain `Most tools are baked into the image`.",
         "`node .agro/cli/dist/agro.js tool --help` states that `gh` and `docker-cli` ship in the sandbox image, and its host list contains `agro tool install gh --host`.",
-        "`docs/installation.md` \u00a7 Tools states that the image ships `gh` and that `agro tool install gh --host` installs `gh` on a host without a sandbox.",
-        "`docs/installation.md` \u00a7 Host tools has a `gh` row: pinned binary in `~/.local`, invoking user, sandbox refused because the image ships `gh`.",
+        "`docs/installation.md` § Tools states that the image ships `gh` and that `agro tool install gh --host` installs `gh` on a host without a sandbox.",
+        "`docs/installation.md` § Host tools has a `gh` row: pinned binary in `~/.local`, invoking user, sandbox refused because the image ships `gh`.",
         "`docs/installation.md` states that on the host a baked-in tool reports KIND `installable` when a host installer exists, and `system` otherwise.",
         "`CHANGELOG.md` has one entry under `## [Unreleased]` for this change, with 250 characters or fewer.",
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0, or reports no finding on a line that this story changed.",
@@ -108,5 +109,6 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1720
 }
