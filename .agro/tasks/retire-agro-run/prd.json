@@ -153,8 +153,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` reports no new finding on each changed doc."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "AC1 executed: test -e docs/runtimes/microsandbox.md false. AC2 executed: git grep -nwE retired terms in docs, README.md, .agro/cli/README.md exit 1. AC3 executed: CHANGELOG Unreleased Removed entry names agro run and flags, both routes, the three run keys, the microsandbox install, both msb removal paths, 1721 and 1722. AC4 executed by worker: ste-check counts not increased. Tests executed: docs-reference, docs, docs-images, sandbox-skill exit 0.",
+      "passes": true,
+      "notes": "AC1 executed: test -e docs/runtimes/microsandbox.md false. AC2 executed: git grep -nwE retired terms in docs, README.md, .agro/cli/README.md exit 1. AC3 executed: CHANGELOG Unreleased Removed entry names agro run and flags, both routes, the three run keys, the microsandbox install, both msb removal paths, 1721 and 1722. AC4 executed by worker: ste-check counts not increased. Tests executed: docs-reference, docs, docs-images, sandbox-skill exit 0. Round 1 (review): CHANGELOG adds run-key remedy, cleanup by agro.run.id label and msb rm --force agro-run-<id> (verified in old run.ts:371,494,525,573), msb prefix NPM_USER_PREFIX form and hostTools receipt. ste-check count unchanged; docs-reference exit 0.",
       "dependsOn": [
         "US-002",
         "US-004",
@@ -165,7 +165,7 @@
         "README.md",
         "CHANGELOG.md"
       ],
-      "commit": "31b4a9aa",
+      "commit": "b6071d63",
       "rounds": 1
     },
     {
