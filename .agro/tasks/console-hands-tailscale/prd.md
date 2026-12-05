@@ -81,7 +81,7 @@ Console hands report `sshHost` `ssh-<alias>.mifune.io`. SSH to that host needs t
 
 The change sets the console hand `sshHost` to the alias in one place, `toHand`. Every consumer reads `sshHost` or `sshDest`: `exec`, `fetch` through `GIT_SSH_COMMAND`, the `hand-<index>` remote URL, and the printed connection info of `create`, `list`, and `--json`. So one mapping changes every surface.
 
-Tailscale SSH presents the host key of `tailscaled`, not the key of the console SSH host. On 2026-12-05, a run from a separate brain (`agro-sbx-local`) failed with `REMOTE HOST IDENTIFICATION HAS CHANGED`. That brain had pinned the console SSH host key under the uuid. An earlier keyscan from hand 96 to itself reached the local sshd and showed one key on both names; that result was wrong for other peers. So each transport pins its host key under its own alias: `<uuid>.tailscale` for the alias, `<uuid>` for the console SSH host.
+Tailscale SSH presents the host key of `tailscaled`, not the key of the console SSH host. On 2026-12-05, a run from a separate brain (`agro-sbx-local`) failed with `REMOTE HOST IDENTIFICATION HAS CHANGED`. That brain had pinned the console SSH host key under the uuid. An earlier keyscan from hand 96 to itself reached the local sshd. It showed one key on both names, which is wrong for other peers. So each transport pins its host key under its own alias: `<uuid>.tailscale` for the alias, `<uuid>` for the console SSH host.
 
 ## Key Integration Points
 
