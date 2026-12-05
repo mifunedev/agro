@@ -261,7 +261,6 @@ describe("other verbs that target a registry entry", () => {
     [["secret", "set", "GH_TOKEN", "--sandbox", ENTRY], "secret set"],
     [["secret", "get", "GH_TOKEN", "--sandbox", ENTRY], "secret get"],
     [["secret", "list", "--sandbox", ENTRY], "secret list"],
-    [["run", "--sandbox", ENTRY, "--", "true"], "run"],
     [["sandbox", "install", "docker", "--name", ENTRY, "--yes"], "sandbox install"],
   ])("`agro %s` exits 1 with the error and the remedy and keeps the entry", async (argv, command) => {
     const root = invalidEntry();
@@ -297,5 +296,15 @@ describe("other verbs that target a registry entry", () => {
     expect(await runCli(["harness", "uninstall", "claude"])).toBe(1);
     expect(stderr.text()).toBe(refusal(root, "harness"));
     expect(readdirSync(root)).toEqual(["agro.json"]);
+  });
+});
+
+describe("retired run command", () => {
+  it("routes the retired run command through the unknown-command path with exit 1", async () => {
+    const stderr = captureStderr();
+    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    expect(await runCli(["run", "--", "true"])).toBe(1);
+    expect(stderr.text()).toContain('unknown command "run"');
   });
 });
