@@ -42,8 +42,8 @@
         "`pnpm exec vitest run .agro/cli/src/__tests__/invalid-entry.test.ts .agro/cli/src/lib/__tests__/egress-policy.test.ts .agro/cli/src/lib/hands` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: test -e on 7 paths, none exist. AC2 executed: invalid-entry.test.ts 'retired run command' passes. AC3 executed: grep '^  (agro|${bin}) run' cli.ts exit 1. AC4 executed: git grep symbols exit 1. AC5 executed: grep run: command-table.ts exit 1. AC6 executed: pnpm typecheck exit 0. AC7 executed: vitest invalid-entry, egress-policy, hands, cli-first-help, lifecycle exit 0 (342 tests). Known: docs-reference.test.ts fails until US-006 removes docs mentions.",
       "dependsOn": [
         "US-001"
       ],
@@ -62,7 +62,8 @@
         ".agro/cli/src/__tests__/microvm-target.test.ts",
         ".agro/cli/src/__tests__/invalid-entry.test.ts",
         ".agro/cli/README.md"
-      ]
+      ],
+      "commit": "19b06ec6"
     },
     {
       "id": "US-003",
