@@ -21,14 +21,16 @@
         "`npm run typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 reasoned: ConsoleHandProvider.lifecycle(ref) and setIdleTimeout(ref, number|null) added; HandProvider unchanged. AC2-6 executed: console-provider.test.ts asserts GET /api/nodes/<ref> then GET/PATCH /api/nodes/<uuid>/lifecycle, PATCH body {idleTimeoutMinutes: 90|0|null}, HandLifecycle fields, 403 BRAIN_TOKEN_FORBIDDEN and (round 1) BRAIN_TOKEN_TARGET_FORBIDDEN on either request -> operator line, 422 range lines (2000/off/default), create lifecycle field kept in free-tier retry, create 422 line. AC7 executed: 22 tests, red first per worker. AC8 executed by advisor: npx vitest run console-provider.test.ts hands.test.ts exit 0 (263 pass). AC9 executed by advisor: npm run typecheck exit 0. Round 1 repair: brain-profile target (node 96 is profile agro) returned BRAIN_TOKEN_TARGET_FORBIDDEN on resolve; now mapped to the operator line (09f52555).",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/console-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "09f52555",
+      "rounds": 1
     },
     {
       "id": "US-002",
