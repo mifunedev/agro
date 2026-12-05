@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>agro — gh as a default package, truthful agro tool state — Scope, Evidence, Mock, Kanban &amp; Gantt</title>
+  <style>
+    :root {
+      --bg: #0b0f0c; --card: #121713; --raised: #191f1a; --subtle: #1d251f;
+      --fg: #ebf5ee; --muted: #9ba99f; --border: #2c362f; --border-strong: #3c4a40;
+      --primary: #41e68c; --primary-fg: #0b0f0c;
+      --warning: #f4b948; --warning-bg: rgba(244,185,72,.11); --warning-border: rgba(244,185,72,.36);
+      --danger: #ff6b72; --danger-bg: rgba(255,107,114,.10); --danger-border: rgba(255,107,114,.36);
+      --info: #7aaaff; --info-bg: rgba(122,170,255,.12); --info-border: rgba(122,170,255,.36);
+      --ok-bg: rgba(65,230,140,.11); --ok-border: rgba(65,230,140,.36);
+      --e0: #9ba99f; --e1: #41e68c; --e2: #7aaaff; --e3: #c792ea; --e4: #f4b948;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: var(--sans); font-size: 14px; line-height: 1.5; color: var(--fg); background: var(--bg); -webkit-font-smoothing: antialiased; }
+    a { color: var(--primary); text-decoration: none; } a:hover { text-decoration: underline; }
+    code { font-family: var(--mono); font-size: 11.5px; background: var(--subtle); border: 1px solid var(--border); border-radius: 5px; padding: 1px 5px; overflow-wrap: anywhere; }
+    .proto-bar { position: sticky; top: 0; z-index: 40; background: rgba(11,15,12,.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); }
+    .proto-inner { max-width: 1400px; margin: 0 auto; padding: 12px 18px; }
+    .proto-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .proto-title { font-size: 15px; font-weight: 700; letter-spacing: -.01em; }
+    .badge { font-family: var(--mono); font-size: 11.5px; font-weight: 600; padding: 3px 9px; border-radius: 999px; border: 1px solid var(--warning-border); background: var(--warning-bg); color: var(--warning); }
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; }
+    .tab { font: inherit; font-size: 13px; font-weight: 600; padding: 6px 14px; border-radius: 8px; border: 1px solid var(--border); background: var(--card); color: var(--muted); cursor: pointer; }
+    .tab[aria-selected="true"] { background: var(--primary); color: var(--primary-fg); border-color: var(--primary); }
+    main { max-width: 1400px; margin: 16px auto 60px; padding: 0 18px; }
+    .summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .stat { background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+    .stat .v { font-size: 20px; font-weight: 700; font-family: var(--mono); }
+    .stat .k { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; }
+    .panel { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
+    .panel h2 { margin: 0 0 10px; font-size: 15px; }
+    .panel h3 { margin: 14px 0 6px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .panel ul { margin: 6px 0; padding-left: 20px; } .panel li { margin: 4px 0; }
+    .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(420px, 1fr)); gap: 14px; }
+    .callout { border-left: 3px solid var(--warning); padding: 6px 10px; background: var(--warning-bg); border-radius: 6px; margin: 8px 0; font-size: 12.5px; }
+    .callout.ok { border-color: var(--primary); background: var(--ok-bg); }
+    .callout.info { border-color: var(--info); background: var(--info-bg); }
+    table.t { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    table.t th, table.t td { border-bottom: 1px solid var(--border); padding: 6px 8px; text-align: left; vertical-align: top; }
+    table.t th { color: var(--muted); font-size: 11.5px; text-transform: uppercase; letter-spacing: .05em; }
+    .rec { color: var(--primary); font-weight: 700; }
+    .pill { font-family: var(--mono); font-size: 10.5px; padding: 1px 6px; border-radius: 4px; background: var(--subtle); color: var(--muted); border: 1px solid var(--border); white-space: nowrap; }
+    .pill.gate { color: var(--warning); border-color: var(--warning-border); background: var(--warning-bg); }
+    .pill.pr { color: var(--info); border-color: var(--info-border); background: var(--info-bg); }
+    .board { display: grid; grid-template-columns: repeat(4, minmax(240px, 1fr)); gap: 12px; overflow-x: auto; padding-bottom: 6px; }
+    .col { background: var(--card); border: 1px solid var(--border); border-radius: 12px; display: flex; flex-direction: column; min-height: 300px; }
+    .col-head { display: flex; align-items: center; justify-content: space-between; padding: 10px 12px; border-bottom: 1px solid var(--border); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+    .col-head .n { font-family: var(--mono); background: var(--subtle); border-radius: 6px; padding: 1px 7px; }
+    .col-body { padding: 10px; display: grid; gap: 8px; align-content: start; }
+    .card { background: var(--raised); border: 1px solid var(--border); border-left: 3px solid var(--epic); border-radius: 9px; padding: 9px 10px; cursor: pointer; text-align: left; font: inherit; color: inherit; width: 100%; }
+    .card:hover, .card:focus-visible { border-color: var(--border-strong); border-left-color: var(--epic); outline: none; }
+    .card.gated { background-image: repeating-linear-gradient(135deg, transparent 0 8px, rgba(244,185,72,.06) 8px 16px); }
+    .card-top { display: flex; justify-content: space-between; gap: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); margin-bottom: 4px; }
+    .card-title { font-size: 13px; font-weight: 600; line-height: 1.35; }
+    .card-meta { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+    .gantt-wrap { background: var(--card); border: 1px solid var(--border); border-radius: 12px; overflow: auto; }
+    .gantt { display: grid; grid-template-columns: 260px 1fr; min-width: 980px; }
+    .g-label { position: sticky; left: 0; z-index: 2; background: var(--card); border-right: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: 6px 10px; font-size: 12px; display: flex; gap: 8px; align-items: center; min-height: 32px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .g-label .id { font-family: var(--mono); color: var(--muted); font-size: 11px; min-width: 46px; }
+    .g-track { position: relative; border-bottom: 1px solid var(--border); background-image: linear-gradient(to right, var(--border) 1px, transparent 1px); background-size: var(--day) 100%; min-height: 32px; }
+    .g-head { position: sticky; top: 0; z-index: 3; background: var(--raised); border-bottom: 1px solid var(--border-strong); font-family: var(--mono); font-size: 10.5px; color: var(--muted); }
+    .g-head.label { left: 0; z-index: 4; padding: 6px 10px; display: flex; align-items: end; }
+    .g-days { display: flex; } .g-days span { flex: 0 0 var(--day); text-align: center; padding: 5px 0; border-left: 1px solid var(--border); }
+    .g-days span.today { color: var(--primary); font-weight: 700; }
+    .bar { position: absolute; top: 6px; height: 20px; border-radius: 5px; background: var(--epic); color: var(--primary-fg); font-family: var(--mono); font-size: 10.5px; font-weight: 700; padding: 2px 6px; white-space: nowrap; overflow: hidden; border: none; }
+    .bar.done { opacity: .55; }
+    .bar.gated { background-image: repeating-linear-gradient(135deg, transparent 0 6px, rgba(0,0,0,.22) 6px 12px); }
+    .bar.ms { width: 14px !important; height: 14px; top: 9px; padding: 0; border-radius: 2px; transform: rotate(45deg); background: var(--warning); }
+    .today-line { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--primary); opacity: .5; }
+    .legend { display: flex; gap: 16px; flex-wrap: wrap; margin-top: 10px; font-size: 12px; color: var(--muted); }
+    .legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; background: var(--e1); margin-right: 6px; vertical-align: middle; }
+    .legend i.gated { background-image: repeating-linear-gradient(135deg, transparent 0 3px, rgba(0,0,0,.35) 3px 6px); }
+    .legend i.ms { background: var(--warning); width: 10px; transform: rotate(45deg); }
+    dialog { background: var(--card); color: var(--fg); border: 1px solid var(--border-strong); border-radius: 12px; max-width: 720px; width: calc(100% - 32px); padding: 18px; }
+    dialog::backdrop { background: rgba(0,0,0,.6); }
+    dialog h3 { margin: 0 0 6px; } dialog ul { padding-left: 20px; }
+    dialog .close { float: right; font: inherit; background: var(--raised); color: var(--fg); border: 1px solid var(--border); border-radius: 6px; padding: 3px 10px; cursor: pointer; }
+    /* mock */
+    .mock { background: #0e1310; border: 1px solid var(--border-strong); border-radius: 12px; padding: 14px; }
+    .mock-cap { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .06em; margin-bottom: 8px; }
+    .tl { position: relative; padding-left: 22px; }
+    .tl::before { content: ""; position: absolute; left: 7px; top: 4px; bottom: 4px; width: 2px; background: var(--border-strong); }
+    .tl-step { position: relative; margin: 0 0 12px; }
+    .tl-step::before { content: ""; position: absolute; left: -19px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: var(--muted); }
+    .tl-step.new::before { background: var(--primary); box-shadow: 0 0 0 3px var(--ok-bg); }
+    .tl-step.gone { opacity: .55; text-decoration: line-through; }
+    .tl-step.gone::before { background: var(--danger); }
+    .tl-step .t { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+    .tl-step .h { font-weight: 600; font-size: 13px; }
+    .tl-step .d { font-size: 12px; color: var(--muted); }
+    .ui-card { background: #111712; border: 1px solid var(--border); border-radius: 10px; }
+    .ui-card .hd { display: flex; justify-content: space-between; align-items: baseline; padding: 12px 14px 4px; }
+    .ui-card .hd b { font-size: 15px; } .ui-card .hd span { font-size: 12px; color: var(--muted); }
+    .ui-card table { width: calc(100% - 28px); margin: 0 14px 6px; border-collapse: collapse; font-size: 13px; }
+    .ui-card th { text-align: left; font-size: 11.5px; color: var(--muted); font-weight: 500; padding: 8px 0; }
+    .ui-card td { padding: 8px 0; border-top: 1px solid var(--border); }
+    .ui-card td.v { text-align: right; font-family: var(--mono); font-size: 12.5px; }
+    .ui-card tr.new td { background: var(--ok-bg); }
+    .ui-card .ft { font-size: 12px; color: var(--muted); padding: 4px 14px 12px; }
+    .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--primary); margin-right: 6px; }
+    .dot.off { background: var(--muted); }
+    pre.diff { font-family: var(--mono); font-size: 12px; background: #0e1310; border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px; overflow: auto; margin: 0; line-height: 1.55; }
+    pre.diff .del { color: var(--danger); } pre.diff .add { color: var(--primary); } pre.diff .cm { color: var(--muted); }
+    .flow { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+    .flow div { background: var(--raised); border: 1px solid var(--border); border-radius: 8px; padding: 8px; font-size: 12px; }
+    .flow div b { display: block; font-size: 12.5px; margin-bottom: 2px; }
+    .flow div.bad { border-color: var(--danger-border); background: var(--danger-bg); }
+    .flow div.good { border-color: var(--ok-border); background: var(--ok-bg); }
+    pre.cli { font-family: var(--mono); font-size: 12px; background: #0e1310; border: 1px solid var(--border-strong); border-radius: 10px; padding: 12px; overflow: auto; margin: 0 0 10px; line-height: 1.55; white-space: pre; }
+    pre.cli .p { color: var(--primary); } pre.cli .cm { color: var(--muted); } pre.cli .add { color: var(--primary); font-weight: 700; } pre.cli .del { color: var(--danger); text-decoration: line-through; }
+  </style>
+</head>
+<body>
+  <header class="proto-bar">
+    <div class="proto-inner">
+      <div class="proto-top">
+        <div class="brand">
+          <span class="proto-title">agro — gh is a default package · <code>agro tool</code> reports gh truthfully</span>
+          <span class="badge" id="phase-badge">SPEC · task gh-default-package · base development 091d49f0</span>
+        </div>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab" role="tab" id="tab-scope" aria-selected="true" aria-controls="view-scope">Scope</button>
+          <button type="button" class="tab" role="tab" id="tab-evidence" aria-selected="false" aria-controls="view-evidence">Evidence</button>
+          <button type="button" class="tab" role="tab" id="tab-mock" aria-selected="false" aria-controls="view-mock">Mock</button>
+          <button type="button" class="tab" role="tab" id="tab-kanban" aria-selected="false" aria-controls="view-kanban">Kanban</button>
+          <button type="button" class="tab" role="tab" id="tab-gantt" aria-selected="false" aria-controls="view-gantt">Gantt</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <div class="summary" id="summary"></div>
+
+    <section id="view-scope" role="tabpanel" aria-labelledby="tab-scope">
+      <div class="grid2">
+        <div class="panel">
+          <h2>Operator request</h2>
+          <div class="callout info">Make <code>gh</code> (GitHub CLI) a default package on AGRO nodes, and make <code>agro tool</code> report its state truthfully. Decide with evidence whether gh belongs in the image or in a default install step, and explain why the listing claims it is baked in.</div>
+          <h3>Reported on node 96 (host mode, no sandbox)</h3>
+          <ul>
+            <li>Before any host install: <code>agro tool status gh</code> → <code>gh  baked-in  no</code>.</li>
+            <li><code>agro tool install gh</code> refused: gh is built into the sandbox image and the sandbox is not running.</li>
+            <li>After a manual <code>apt</code> install (<code>/usr/bin/gh</code> 2.106.1): <code>gh  baked-in  yes</code>, <code>installable: no</code>, <code>on the host: no</code>.</li>
+            <li><code>docker-cli</code> uses the same <code>baked-in</code> kind.</li>
+          </ul>
+        </div>
+        <div class="panel">
+          <h2>Why the listing says "baked-in"</h2>
+          <ol>
+            <li><code>kind</code> is a static catalog field: <code>.agro/cli/src/lib/tools/catalog.ts</code> sets <code>kind: "baked-in"</code>, <code>hostCapable: false</code>, and no installer for <code>gh</code> and <code>docker-cli</code>. The field describes the sandbox image only (<code>.devcontainer/Dockerfile</code> lines 19–24 install gh from the GitHub CLI apt repository).</li>
+            <li>When no sandbox is reachable, <code>collectProbes</code> (<code>lib/execution/status.ts</code>) probes the host instead and sets <code>location: "host"</code>. <code>rowOf</code> (<code>commands/tool.ts</code>) copies <code>entry.kind</code> unchanged. The KIND column therefore states an image fact about a machine that has no image.</li>
+            <li>INSTALLED is a host <code>command -v gh</code> probe, so it flips to <code>yes</code> after any gh appears on PATH, including <code>/usr/bin/gh</code> from apt.</li>
+            <li><code>installable</code> is <code>installArgv !== undefined</code>, a sandbox-only fact. <code>on the host</code> is <code>hostCapable</code>, which is <code>false</code> for gh. Nothing in the harness or in the node provisioning installs gh on a host.</li>
+            <li><code>agro tool --help</code> says "Most tools are baked into the image". The catalog has 14 tools and 2 are baked in.</li>
+          </ol>
+        </div>
+        <div class="panel">
+          <h2>Who installs what today</h2>
+          <table class="t">
+            <thead><tr><th>Surface</th><th>gh?</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr><td>Sandbox image</td><td class="rec">yes</td><td><code>.devcontainer/Dockerfile:19-24</code>, pinned by <code>.agro/scripts/__tests__/mifunetu-image.test.ts:36</code> and <code>verify-sandbox-image.sh:183-192</code></td></tr>
+              <tr><td>Host <code>agro tool install</code></td><td>no</td><td><code>gh</code> has no <code>hostInstallArgv</code>; <code>hostCapable: false</code></td></tr>
+              <tr><td>agro-console node image</td><td>no</td><td><code>scripts/node-image.mts</code> bakes <code>COLD_BOOT_IMAGE_PACKAGES = ["systemd-container"]</code>, Node, code-server, T3 and agro</td></tr>
+              <tr><td>agro-console cloud-init</td><td>no</td><td><code>packages/shared/src/index.ts</code> installs Docker only (<code>buildDockerInstallScript</code>)</td></tr>
+              <tr><td>agro-console setup walkthrough</td><td>manual</td><td><code>docs/design/console-mvp.md:254</code> step 4: <code>sudo apt-get install -y gh &amp;&amp; gh auth login</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="panel">
+          <h2>Decision log</h2>
+          <table class="t">
+            <thead><tr><th>#</th><th>Decision</th><th>Why</th></tr></thead>
+            <tbody>
+              <tr><td>D1</td><td class="rec">Keep gh in the sandbox image</td><td>It is there now and image tests pin it. Every agent needs gh before its first push (<code>gh auth setup-git</code> is lifecycle step 4). An install step would add a network dependency to sandbox boot for no gain.</td></tr>
+              <tr><td>D2</td><td class="rec">Add a host install step: <code>agro tool install gh --host</code></td><td>A host-mode node has no image. The harness catalog is the one source of installers. A pinned, SHA-256 checked gh 2.106.1 tarball into <code>~/.local</code> needs no sudo, records a <code>hostTools</code> receipt, and uninstalls cleanly. This is the pattern of herdr, cloudflared, aws and gws.</td></tr>
+              <tr><td>D3</td><td class="rec">Report KIND and installable for the probed location</td><td>On the host, a baked-in tool shows <code>installable</code> when a host installer exists, else <code>system</code>. In the sandbox, rows stay unchanged, so <code>verify-sandbox-image.sh</code> and <code>sandbox-boot-smoke.sh</code> keep their <code>kind</code> contracts.</td></tr>
+              <tr><td>D4</td><td class="rec">Never touch a gh outside <code>~/.local</code></td><td>When gh is on PATH outside the prefix and no receipt exists, install prints <code>already installed</code>. Uninstall removes only <code>~/.local/bin/gh</code>. <code>/usr/bin/gh</code> on this node stays as it is.</td></tr>
+              <tr><td>D5</td><td class="rec">Node default lives in agro-console; needs supervisor direction</td><td>Host-mode nodes are provisioned by <code>mifunedev/agro-console</code> (node image + cloud-init), not by this repository. The smallest change there runs <code>agro tool install gh --host</code> at bootstrap, so the installer stays in one place. That change is outside this task's repository and is recorded as an external item.</td></tr>
+              <tr><td>D6</td><td class="rec">Fix the help text from the catalog</td><td>The help lists come from <code>installableToolIds()</code> and <code>hostCapableToolIds()</code>. The false sentence goes; gh appears in the host list automatically.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Stories — click a row</h2>
+        <div style="overflow:auto"><table class="t" id="scope-table"></table></div>
+      </div>
+    </section>
+
+    <section id="view-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Catalog entry today</h2>
+<pre class="cli"><span class="cm">// .agro/cli/src/lib/tools/catalog.ts</span>
+id: "gh", kind: "baked-in", binary: "gh",
+verifyArgv: commandCheck("gh"),
+notInstallableReason: () =&gt; "The GitHub CLI is installed in the base image. ...",
+hostCapable: false,
+uninstallArgv: null,</pre>
+          <p>No <code>installArgv</code>, no <code>hostInstallArgv</code>. <code>runToolInstall</code> refuses at once because <code>hostOnly</code> is false.</p>
+        </div>
+        <div class="panel">
+          <h2>Row construction today</h2>
+<pre class="cli"><span class="cm">// .agro/cli/src/commands/tool.ts rowOf()</span>
+kind: entry.kind,                        <span class="cm">// static</span>
+installable: entry.installArgv !== undefined,  <span class="cm">// sandbox only</span>
+hostCapable: entry.hostCapable,
+location,                                <span class="cm">// "host" when the sandbox is down</span></pre>
+        </div>
+        <div class="panel">
+          <h2>This node</h2>
+<pre class="cli"><span class="p">$</span> which agro gh
+/usr/local/bin/agro   <span class="cm">→ /opt/agro/apps/agro/0.43.0/bin/agro</span>
+/usr/bin/gh           <span class="cm">← manual apt install, 2.106.1</span>
+<span class="p">$</span> jq '.hostTools | keys' ~/.agro/config.json
+["herdr", "tailscale"]  <span class="cm">← no gh receipt</span></pre>
+        </div>
+        <div class="panel">
+          <h2>Pinned upstream release</h2>
+<pre class="cli"><span class="p">$</span> gh release view -R cli/cli --json tagName
+v2.106.1  (2026-12-04)
+1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d  gh_2.106.1_linux_amd64.tar.gz
+b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024  gh_2.106.1_linux_arm64.tar.gz</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-mock" role="tabpanel" aria-labelledby="tab-mock" hidden>
+      <div class="grid2">
+        <div class="panel">
+          <h2>Host mode (no sandbox) — after this change</h2>
+          <div class="mock"><div class="mock-cap">node in host mode · gh absent</div>
+<pre class="cli"><span class="p">$</span> agro tool list
+TOOL           KIND         INSTALLED
+...
+<span class="del">docker-cli     baked-in     no</span>
+<span class="add">docker-cli     system       no</span>
+<span class="del">gh             baked-in     no</span>
+<span class="add">gh             installable  no</span>
+...
+INSTALLED reports the host prefix /home/sandbox/.local — the sandbox is not running.
+
+<span class="p">$</span> agro tool status gh
+TOOL  KIND         INSTALLED
+gh    installable  no
+...
+gh — GitHub CLI
+  version:    —
+  installable: <span class="add">yes</span>
+  on the host: <span class="add">yes</span>
+
+<span class="p">$</span> agro tool install gh --host
+host workspace /home/sandbox/.agro/workspaces/harness
+installing GitHub CLI on the host…
+gh: installed at /home/sandbox/.local — see …/docs/installation.md
+Run gh from the AGRO workspace: cd /home/sandbox/.agro/workspaces/harness</pre></div>
+        </div>
+        <div class="panel">
+          <h2>Host mode — gh already from apt (this node)</h2>
+          <div class="mock"><div class="mock-cap">/usr/bin/gh present · no receipt</div>
+<pre class="cli"><span class="p">$</span> agro tool install gh --host
+host workspace /home/sandbox/.agro/workspaces/harness
+gh: already installed (gh)          <span class="cm">← no download, /usr/bin/gh untouched</span>
+
+<span class="p">$</span> agro tool status gh
+gh    installable  yes
+gh — GitHub CLI
+  version:    gh version 2.106.1 (2026-12-04)
+  installable: yes
+  on the host: yes
+
+<span class="p">$</span> agro tool uninstall gh
+agro tool: no recorded host install of gh ...   <span class="cm">← existing receipt rule; --force removes only ~/.local/bin/gh</span></pre></div>
+        </div>
+        <div class="panel">
+          <h2>Sandbox mode — unchanged contract</h2>
+          <div class="mock"><div class="mock-cap">sandbox running · probes the container</div>
+<pre class="cli"><span class="p">$</span> agro tool list
+gh             baked-in     yes
+docker-cli     baked-in     yes
+
+<span class="p">$</span> agro tool status gh
+gh — GitHub CLI
+  installable: no
+  on the host: <span class="add">yes</span>
+
+<span class="p">$</span> agro tool install gh
+agro tool: gh cannot be installed by this command.
+
+<span class="add">The GitHub CLI ships in the sandbox image. Run `gh auth login` inside the sandbox to authenticate it. On a host without a sandbox, install it with `agro tool install gh --host`.</span></pre></div>
+        </div>
+        <div class="panel">
+          <h2>Help text</h2>
+<pre class="cli"><span class="p">$</span> agro tool --help
+<span class="del">Most tools are baked into the image and are report-only; `install` works on:</span>
+<span class="add">gh and docker-cli ship in the sandbox image and are report-only there. In the sandbox, `install` works on:</span>
+  agent-browser
+  ...
+When no sandbox is reachable, `install` and `uninstall` act on the host. ...
+  agro tool install <span class="add">gh</span> --host
+  ...</pre>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-kanban" role="tabpanel" aria-labelledby="tab-kanban" hidden>
+      <div class="board" id="board"></div>
+    </section>
+
+    <section id="view-gantt" role="tabpanel" aria-labelledby="tab-gantt" hidden>
+      <div class="gantt-wrap"><div class="gantt" id="gantt"></div></div>
+      <div class="legend"><span><i style="background:var(--e0)"></i>Plan</span><span><i style="background:var(--e1)"></i>Host install</span><span><i style="background:var(--e2)"></i>Truthful reporting</span><span><i style="background:var(--e3)"></i>Docs</span><span><i style="background:var(--e4)"></i>Ship</span><span><i class="gated"></i>external</span></div>
+    </section>
+  </main>
+
+  <dialog id="detail"><button class="close" type="button" onclick="this.closest('dialog').close()">Close</button><div id="detail-body"></div></dialog>
+  <script>
+    (function () {
+      const TODAY = "2026-12-05";
+      const EPICS = {
+        E0: { name: "Plan", color: "var(--e0)" },
+        E1: { name: "Host install", color: "var(--e1)" },
+        E2: { name: "Truthful reporting", color: "var(--e2)" },
+        E3: { name: "Docs", color: "var(--e3)" },
+        E4: { name: "Ship", color: "var(--e4)" }
+      };
+      const COLUMNS = [
+        { id: "backlog", name: "Backlog" },
+        { id: "progress", name: "In progress" },
+        { id: "review", name: "Review" },
+        { id: "done", name: "Done" }
+      ];
+      const STORIES = [
+        { id: "P0", epic: "E0", status: "done", start: "2026-12-05", end: "2026-12-05", title: "Spec, evidence and decision", files: [".agro/tasks/gh-default-package/spec.html"], story: "Ground the baked-in claim and the image-or-install decision in current source.", ac: ["Every claim cites a file", "Decision D1–D6 recorded"], deps: [] },
+        { id: "P1", epic: "E0", status: "progress", start: "2026-12-05", end: "2026-12-05", title: "/prd, issue, prd.json, draft PR", files: [".agro/tasks/gh-default-package/prd.md", ".agro/tasks/gh-default-package/prd.json"], story: "Write the plan and the tracker, then open the issue and the draft PR.", ac: ["ste-check exits 0", "prd.json verification exits 0"], deps: ["P0"] },
+        { id: "US-001", epic: "E1", status: "backlog", start: "2026-12-05", end: "2026-12-05", title: "Pinned gh host installer in the tool catalog", files: [".agro/cli/src/lib/tools/catalog.ts", ".agro/cli/src/__tests__/tool-catalog.test.ts"], story: "As an operator on a host-mode node, I want agro to install a pinned, checksum-verified gh into ~/.local so that gh is available without sudo or a sandbox.", ac: ["gh 2.106.1 amd64/arm64 SHA-256 pinned", "Installs only <prefix>/bin/gh", "kind stays baked-in; installArgv stays undefined", "A real run into a new temp prefix prints gh version 2.106.1"], deps: ["P1"] },
+        { id: "US-002", epic: "E2", status: "backlog", start: "2026-12-05", end: "2026-12-05", title: "Location-aware KIND/installable; gh host install and uninstall", files: [".agro/cli/src/commands/tool.ts", ".agro/cli/src/__tests__/tool.test.ts"], story: "As an operator, I want agro tool list/status to describe the machine it probed so that a host never claims a baked-in image.", ac: ["Host: gh kind installable, docker-cli kind system", "Sandbox rows unchanged", "install gh --host writes a hostTools receipt", "gh outside the prefix: already installed, no installer runs", "Sandbox: install and uninstall of gh refuse and run nothing"], deps: ["US-001"] },
+        { id: "US-003", epic: "E3", status: "backlog", start: "2026-12-06", end: "2026-12-06", title: "Help text, docs and changelog", files: [".agro/cli/src/cli.ts", "docs/installation.md", "CHANGELOG.md"], story: "As a reader, I want the help and docs to say where gh comes from in each mode.", ac: ["The false 'Most tools are baked into the image' sentence is gone", "Host tools table has a gh row", "CHANGELOG entry ≤ 250 chars"], deps: ["US-002"] },
+        { id: "US-004", epic: "E4", status: "backlog", start: "2026-12-06", end: "2026-12-06", title: "Manual-review transcript (host mode)", files: [".agro/tasks/gh-default-package/evidence/manual-review.md"], story: "As a reviewer, I want a transcript of the real CLI in host mode so that I can see the new rows, a temp-prefix install and an uninstall.", ac: ["Fresh temp HOME, restricted PATH without gh", "/usr/bin/gh sha256 equal before and after", "Temp dir removed"], deps: ["US-003"] },
+        { id: "S1", epic: "E4", status: "backlog", start: "2026-12-06", end: "2026-12-06", title: "/simplify, two /code-review passes, CI green, ready (no merge)", files: [], story: "Simplify, review twice, fix findings, CI green, mark ready. The operator merges.", ac: ["reviewed SHA recorded", "/ci-status PASS", "gh pr ready"], deps: ["US-004"] },
+        { id: "X1", epic: "E1", status: "backlog", gated: true, start: "2026-12-06", end: "2026-12-07", title: "agro-console: run agro tool install gh --host at node bootstrap", files: [], story: "External. mifunedev/agro-console provisions host-mode nodes. Making gh default there is a cross-repository change that needs supervisor direction.", ac: ["Supervisor decides scope and owner (external)"], deps: ["US-002"] }
+      ];
+
+      const el = (id) => document.getElementById(id);
+      const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+      const byId = Object.fromEntries(STORIES.map((s) => [s.id, s]));
+
+      function summary() {
+        const count = (st) => STORIES.filter((s) => s.status === st).length;
+        const items = [
+          ["stories", STORIES.filter((s) => /^US-/.test(s.id)).length],
+          ["backlog", count("backlog")], ["in progress", count("progress")], ["review", count("review")], ["done", count("done")],
+          ["external", STORIES.filter((s) => s.gated).length], ["PRs", "1"]
+        ];
+        el("summary").innerHTML = items.map(([k, v]) => `<div class="stat"><div class="v">${v}</div><div class="k">${k}</div></div>`).join("");
+      }
+
+      function show(id) {
+        const s = byId[id];
+        el("detail-body").innerHTML = `<h3>${esc(s.id)} · ${esc(s.title)}</h3>
+          <p><span class="pill">${esc(EPICS[s.epic].name)}</span> <span class="pill">${esc(s.status)}</span> ${s.deps.length ? `<span class="pill">after ${esc(s.deps.join(", "))}</span>` : ""}</p>
+          <p>${esc(s.story)}</p>
+          ${s.ac.length ? `<strong>Acceptance criteria</strong><ul>${s.ac.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>` : ""}
+          ${s.files.length ? `<strong>Owned files</strong><ul>${s.files.map((f) => `<li><code>${esc(f)}</code></li>`).join("")}</ul>` : ""}`;
+        el("detail").showModal();
+      }
+
+      function board() {
+        el("board").innerHTML = COLUMNS.map((c) => {
+          const cards = STORIES.filter((s) => s.status === c.id);
+          return `<div class="col"><div class="col-head">${c.name}<span class="n">${cards.length}</span></div><div class="col-body">${cards.map((s) => `
+            <button type="button" class="card${s.gated ? " gated" : ""}" style="--epic:${EPICS[s.epic].color}" data-id="${s.id}">
+              <div class="card-top"><span>${esc(s.id)}</span><span>${esc(EPICS[s.epic].name)}</span></div>
+              <div class="card-title">${esc(s.title)}</div>
+              <div class="card-meta">${s.gated ? '<span class="pill gate">external</span>' : ""}${s.files.length ? `<span class="pill">${s.files.length} files</span>` : ""}${s.ac.length ? `<span class="pill">${s.ac.length} ACs</span>` : ""}</div>
+            </button>`).join("")}</div></div>`;
+        }).join("");
+      }
+
+      function scopeTable() {
+        const rows = STORIES.filter((s) => /^(US-|X)/.test(s.id));
+        el("scope-table").innerHTML = `<thead><tr><th>ID</th><th>Story</th><th>Owned files</th><th>ACs</th><th>After</th></tr></thead><tbody>${rows.map((s) => `
+          <tr data-id="${s.id}" style="cursor:pointer"><td><code>${s.id}</code></td><td><strong>${esc(s.title)}</strong><br><span style="color:var(--muted)">${esc(s.story)}</span></td>
+          <td>${s.files.map((f) => `<code>${esc(f)}</code>`).join("<br>")}</td><td>${s.ac.length}</td><td>${esc(s.deps.join(", "))}</td></tr>`).join("")}</tbody>`;
+      }
+
+      function gantt() {
+        const day = 96;
+        const d0 = new Date("2026-12-05T00:00:00Z");
+        const days = 3;
+        const idx = (d) => Math.round((new Date(d + "T00:00:00Z") - d0) / 86400000);
+        const labels = Array.from({ length: days }, (_, i) => {
+          const d = new Date(d0.getTime() + i * 86400000);
+          const iso = d.toISOString().slice(0, 10);
+          return `<span class="${iso === TODAY ? "today" : ""}">${["Su","Mo","Tu","We","Th","Fr","Sa"][d.getUTCDay()]} ${d.getUTCDate()}</span>`;
+        }).join("");
+        const g = el("gantt");
+        g.style.setProperty("--day", day + "px");
+        g.style.gridTemplateColumns = `260px ${day * days}px`;
+        let html = `<div class="g-head label">Delivery plan · Dec 2026</div><div class="g-head"><div class="g-days">${labels}</div></div>`;
+        const todayX = idx(TODAY) * day + day / 2;
+        for (const s of STORIES) {
+          const a = idx(s.start), b = idx(s.end) + 1;
+          const cls = ["bar", s.status === "done" ? "done" : "", s.gated ? "gated" : ""].join(" ");
+          html += `<div class="g-label" data-id="${s.id}" style="cursor:pointer"><span class="id">${s.id}</span>${esc(s.title)}</div>
+            <div class="g-track"><div class="today-line" style="left:${todayX}px"></div><div class="${cls}" style="--epic:${EPICS[s.epic].color};left:${a * day + 3}px;width:${(b - a) * day - 6}px" title="${esc(s.title)}">${esc(s.id)}</div></div>`;
+        }
+        g.innerHTML = html;
+      }
+
+      document.addEventListener("click", (e) => {
+        const t = e.target.closest("[data-id]");
+        if (t && byId[t.dataset.id]) show(t.dataset.id);
+      });
+      document.querySelectorAll(".tab").forEach((tab) => tab.addEventListener("click", () => {
+        document.querySelectorAll(".tab").forEach((x) => x.setAttribute("aria-selected", String(x === tab)));
+        document.querySelectorAll("[role=tabpanel]").forEach((p) => { p.hidden = p.id !== tab.getAttribute("aria-controls"); });
+        history.replaceState(null, "", "#" + tab.id.slice(4));
+      }));
+      const fromHash = () => { const t = document.getElementById("tab-" + location.hash.slice(1)); if (t && t.getAttribute("aria-selected") !== "true") t.click(); };
+      window.addEventListener("hashchange", fromHash);
+      summary(); board(); scopeTable(); gantt();
+      fromHash();
+    })();
+  </script>
+</body>
+</html>

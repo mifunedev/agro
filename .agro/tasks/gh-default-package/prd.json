@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1719-gh-default-package",
+  "description": "gh as a default package, with truthful agro tool state: keep gh in the sandbox image, add a pinned host installer, and make agro tool list/status report the probed location.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Pinned gh host installer in the tool catalog",
+      "description": "As an operator on a host-mode node, I want `agro` to install a pinned, checked `gh` into `~/.local` so that I can use `gh` without `sudo` or a sandbox.",
+      "acceptanceCriteria": [
+        "`findTool(\"gh\")` has `kind: \"baked-in\"`, `installArgv` undefined, `uninstallArgv: null`, and `hostCapable: true`.",
+        "`findTool(\"gh\").hostInstallArgv` downloads `gh_2.106.1_linux_<arch>.tar.gz` from `https://github.com/cli/cli/releases/download/v2.106.1/` for `amd64` and `arm64`. It checks SHA-256 `1bbab1a7006c882dcfb729ea48dd592958b0a681b38da26692018f941955266d` (amd64) and `b661012cb007e5bb27ddc95946c1a4280d266f93af0c99cae7623b7480b72024` (arm64), and exits 1 on another architecture.",
+        "The host installer writes only `${NPM_USER_PREFIX:-$HOME/.local}/bin/gh` and fails when `<prefix>/bin/gh --version` does not start with `gh version 2.106.1`.",
+        "`findTool(\"gh\").hostUninstallArgv` removes only `${HARNESS_PREFIX_TOKEN}/bin/gh`.",
+        "`notInstallableReason` for `gh` names `agro tool install gh --host` for a host without a sandbox.",
+        "A real run of the resolved host argv with `NPM_USER_PREFIX=<new temp dir>` creates `<temp dir>/bin/gh`, and that binary prints `gh version 2.106.1`. The run leaves the `sha256sum` of `/usr/bin/gh` unchanged. The run deletes the temp dir.",
+        "`pnpm vitest run .agro/cli/src/__tests__/tool-catalog.test.ts` exits 0.",
+        "Typecheck passes: `pnpm typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Location-aware tool rows, and gh install and uninstall on the host",
+      "description": "As an operator, I want `agro tool list` and `agro tool status` to describe the machine that they probed so that a host never reports a sandbox image fact.",
+      "acceptanceCriteria": [
+        "When the sandbox is not reachable and `agro` probes the host, the `gh` row of `agro tool list --json` has `kind: \"installable\"`, `installable: true`, `hostCapable: true`, and `location: \"host\"`.",
+        "In the same host case, the `docker-cli` row has `kind: \"system\"` and `installable: false`.",
+        "In the same host case, the `docker-engine` row has `installable: true`.",
+        "When the sandbox is running, the `gh` and `docker-cli` rows keep `kind: \"baked-in\"`, `installable: false`, and `location: \"sandbox\"`.",
+        "When the sandbox is not running, `agro tool install gh --host` runs the host argv with `NPM_USER_PREFIX` set to the host prefix, and writes `hostTools.gh` in `~/.agro/config.json`.",
+        "When `gh` is on PATH outside the host prefix and `hostTools.gh` is absent, `agro tool install gh --host` prints `gh: already installed (gh)`, runs no installer, and writes no `hostTools.gh`.",
+        "When the sandbox is running, `agro tool install gh` and `agro tool uninstall gh` exit 1, print `base image` or `sandbox image` in stderr, and run no command in the container.",
+        "When the sandbox is not running and `hostTools.gh` exists, `agro tool uninstall gh` removes only `<prefix>/bin/gh` and drops `hostTools.gh`.",
+        "The `docker-cli` install and uninstall refusals keep their current exit codes and messages.",
+        "`pnpm vitest run .agro/cli/src/__tests__/tool.test.ts .agro/cli/src/__tests__/tool-catalog.test.ts` exits 0.",
+        "Typecheck passes: `pnpm typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/__tests__/tool.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Help text, docs, and changelog",
+      "description": "As a reader, I want `agro tool --help` and `docs/installation.md` to state where `gh` comes from in each mode so that the help and the docs match the CLI.",
+      "acceptanceCriteria": [
+        "`node .agro/cli/dist/agro.js tool --help` does not contain `Most tools are baked into the image`.",
+        "`node .agro/cli/dist/agro.js tool --help` states that `gh` and `docker-cli` ship in the sandbox image, and its host list contains `agro tool install gh --host`.",
+        "`docs/installation.md` \u00a7 Tools states that the image ships `gh` and that `agro tool install gh --host` installs `gh` on a host without a sandbox.",
+        "`docs/installation.md` \u00a7 Host tools has a `gh` row: pinned binary in `~/.local`, invoking user, sandbox refused because the image ships `gh`.",
+        "`docs/installation.md` states that on the host a baked-in tool reports KIND `installable` when a host installer exists, and `system` otherwise.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` for this change, with 250 characters or fewer.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0, or reports no finding on a line that this story changed.",
+        "`pnpm vitest run` exits 0, except for failures recorded in `evidence/baseline.md`."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        "docs/installation.md",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Manual-review transcript in host mode",
+      "description": "As a reviewer, I want a host-mode transcript of the real CLI so that I can check the rows, an install, and an uninstall.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/gh-default-package/evidence/manual-review.md` holds each command and its output, run through `node .agro/cli/dist/agro.js`.",
+        "The transcript runs `tool list`, `tool status gh`, and `tool status gh --json` on this node with the real home, read-only.",
+        "The transcript runs `tool install gh --path <worktree>`, `tool status gh`, and `tool uninstall gh`. Each command gets `HOME=<new temp dir>` and a PATH without `gh` inline.",
+        "The transcript records the `sha256sum` of `/usr/bin/gh` before and after, and the two values are equal.",
+        "The story deletes the temp dir, and `test ! -e <temp dir>` exits 0."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/gh-default-package/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
