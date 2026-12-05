@@ -79,12 +79,14 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toContain("`agro tool install gh --host`");
   });
 
-  it("tool help says --host installs gh on the host while the sandbox runs", () => {
+  it("tool help says --host installs host-only tools on the host while the sandbox runs", () => {
     const text = captureStdout(() => printToolHelp("agro"));
     expect(text).toMatch(
-      /^ {2}--host +Install on the host: always for gh, else only when no sandbox runs \(install\)$/m,
+      /^ {2}--host +Install on the host; host-only tools install there even while a sandbox runs \(install\)$/m,
     );
-    expect(text).toContain("`agro tool uninstall gh` always acts on the host.");
+    expect(text).toContain("These tools install only on the host, also while a sandbox runs: gh, docker-engine, desktop.");
+    expect(text).toContain("From the host,\n`agro tool uninstall gh` removes gh.");
+    expect(text).not.toContain("always acts on the host");
   });
 
   it("self-upgrade help covers only the installed CLI", () => {

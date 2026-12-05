@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   findTool,
+  hostOnlyToolIds,
   installableToolIds,
   resolveToolInstallArgv,
   resolveToolUninstallArgv,
@@ -378,7 +379,12 @@ describe("gh keeps the image copy and pins a host installer", () => {
 
   it("points the host at the host installer", () => {
     expect(gh.notInstallableReason?.("agro")).toContain("agro tool install gh --host");
+    expect(gh.notInstallableReason?.("agro")).toContain("agro tool uninstall gh");
     expect(gh.notInstallableReason?.("agro")).toContain("gh auth login");
+  });
+
+  it("lists the host-only tools in catalog order", () => {
+    expect(hostOnlyToolIds()).toEqual(["gh", "docker-engine", "desktop"]);
   });
 });
 

@@ -219,7 +219,7 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     verifyArgv: commandCheck("gh"),
     versionArgv: Object.freeze(["gh", "--version"]),
     notInstallableReason: (bin: string): string =>
-      `The GitHub CLI ships in the sandbox image. Run \`gh auth login\` inside the sandbox to authenticate it. To install it on the host, run \`${bin} tool install gh --host\`.`,
+      `The GitHub CLI ships in the sandbox image. Run \`gh auth login\` inside the sandbox to authenticate it. On the host, \`${bin} tool install gh --host\` installs it and \`${bin} tool uninstall gh\` removes it.`,
     hostInstallArgv: Object.freeze([
       "bash",
       "-lc",
@@ -645,6 +645,12 @@ export function installableToolIds(): string[] {
 
 export function hostCapableToolIds(): string[] {
   return TOOL_CATALOG.filter((t) => t.hostCapable).map((t) => t.id);
+}
+
+export function hostOnlyToolIds(): string[] {
+  return TOOL_CATALOG.filter((t) => t.installArgv === undefined && t.hostInstallArgv !== undefined).map(
+    (t) => t.id,
+  );
 }
 
 export function bakedInToolIds(): string[] {
