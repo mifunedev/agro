@@ -103,15 +103,16 @@
         "`npm run typecheck` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Worker commit 499da823. AC1-AC3 executed: advisor ran npx vitest run hands.test.ts -t 'without credentials' -> 10 passed (lifecycle 1.5, no hand, two hands, unknown flag, create --idle-timeout 1.5 exit 1 with no 'not logged in' and no fetch; valid lifecycle/set/create exit 2 with the credential line and no fetch). AC4 reasoned: worker red run showed the 5 refusal cases failing 'expected 2 to be 1' before the code change. AC5 executed: npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands/__tests__/ -> 8 files, 652 passed, exit 0. AC6 executed: npm run typecheck exit 0. Design: openConsole helper; create parses before the lookup on console only; docker/exedev keep preflight-first order.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts"
-      ]
+      ],
+      "commit": "499da823"
     },
     {
       "id": "US-004",
