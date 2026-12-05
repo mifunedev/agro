@@ -67,15 +67,15 @@
       "title": "Document the verb and the flag",
       "description": "As an operator, I want the docs and the changelog to describe `agro hands lifecycle` and `create --idle-timeout` so that I can find the feature without the source.",
       "acceptanceCriteria": [
-        "`docs/hands-auto-pause.md` (new) documents `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `agro hands create --idle-timeout <minutes|off|default>`. The page states the five-line output, the `--json` fields, the three values, operator authority with the line `lifecycle needs operator authority: rerun with --operator`, the console range check, and the console-only scope. `docs/README.md` links the page under \u00a7 Configure and operate.",
+        "`docs/hands-auto-pause.md` (new) documents `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `agro hands create --idle-timeout <minutes|off|default>`. The page states the five-line output, the `--json` fields, the three values, operator authority with the line `lifecycle needs operator authority: rerun with --operator`, the console range check, and the console-only scope. `docs/README.md` links the page under § Configure and operate.",
         "`docs/lifecycle-commands.md` and `.agro/skills/sandbox/references/hands.md` do not change, because the sandbox routing replay hashes both files. `npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
         "`CHANGELOG.md` has one `### Added` entry under `## [Unreleased]`, at most 250 characters, linked to issue #1717.",
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/hands-auto-pause.md docs/README.md` exits 0.",
         "`npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln \"docs/README.md\\|CHANGELOG\" -- '*test*'`)."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Round 1 (advisor revision): the first commit 3e11fde6 edited docs/lifecycle-commands.md and references/hands.md; .agro/scripts/__tests__/sandbox-routing.test.ts failed with 'stale source: instructionSha256' because both files feed the observed-decision replay fixture. Re-recording needs a live model replay (spend). Precedent cli-disposable-hands kept the hashed files unchanged. Criteria revised to a new unhashed page.",
+      "passes": true,
+      "notes": "Round 1 (advisor revision): first commit 3e11fde6 edited docs/lifecycle-commands.md and references/hands.md; sandbox-routing.test.ts failed 'stale source: instructionSha256' (observed-decision replay fixture; re-record needs live model spend). Criteria revised to an unhashed page (precedent cli-disposable-hands). AC1 reasoned by advisor reading docs/hands-auto-pause.md: synopsis, five-line output, --json fields, three values, operator line, 422 lines, console-only; docs/README.md links it under Configure and operate. AC2 executed: git diff --stat origin/development lists only CHANGELOG.md, docs/README.md, docs/hands-auto-pause.md; npx vitest run sandbox-routing.test.ts exit 0. AC3 reasoned: one Added entry, 210 chars, links #1717. AC4 executed: ste-check docs/hands-auto-pause.md docs/README.md exit 0. AC5 executed by advisor: npx vitest run docs.test.ts sandbox-skill.test.ts release-notes.test.ts sandbox-routing.test.ts version-parity-contract.test.ts exit 0 (65 pass).",
       "dependsOn": [
         "US-002"
       ],
@@ -87,7 +87,8 @@
         ".agro/skills/sandbox/references/hands.md"
       ],
       "external": false,
-      "rounds": 1
+      "rounds": 1,
+      "commit": "71e85695"
     },
     {
       "id": "US-004",
