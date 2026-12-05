@@ -1,9 +1,10 @@
 # Manual review: cli-node-lifecycle
 
 Each expected result below copies the output of an observed run on 2026-12-05.
-Each command captures stdout and stderr with `2>&1`. The run used the built
-CLI at commit `d2621322`, after US-005 (`499da823`) moved argument validation
-before the credential lookup.
+Each command captures stdout and stderr with `2>&1`. Sections B and C used the
+built CLI at commit `d2621322`, after US-005 (`499da823`) moved argument
+validation before the credential lookup. Section A used the built CLI at
+commit `5a9304c0`.
 
 ## Setup
 
@@ -12,7 +13,7 @@ The host has no AGRO Docker sandbox. The operator approved host execution.
 Commands run from the root of the `feat/1717-cli-node-lifecycle` worktree.
 
 Prerequisites: Node 22 or newer. A brain token exists on the host. The host
-has no `agro auth login` credentials.
+has `agro auth login` operator credentials with the admin role.
 
 1. Build the CLI:
 
@@ -38,8 +39,9 @@ has no `agro auth login` credentials.
 
 ## A. Live read as operator
 
-Prerequisites: `agro auth login` credentials on the host. This host has none,
-so each step shows the credential refusal. The CLI sends no request.
+Prerequisites: `agro auth login` operator credentials on the host. The
+operator logged in on this host with the admin role. Build the CLI at commit
+`5a9304c0` first. The build exits 0 and writes `dist/agro.js  489.3kb`.
 
 1. Read the auto-pause setting of node 96:
 
@@ -50,11 +52,15 @@ so each step shows the credential refusal. The CLI sends no request.
    Expected output:
 
    ```text
-   not logged in to agro-console: run agro auth login
-   exit=2
+   hand: #96 tranquil-grove-j2r76c
+   tier: paid
+   auto-pause: after 30 min idle (console default)
+   range: 5-1440 min, off allowed
+   last auto-pause: -
+   exit=0
    ```
 
-   Expected exit status: 2.
+   Expected exit status: 0.
 
 2. Read the same setting as JSON:
 
@@ -65,16 +71,20 @@ so each step shows the credential refusal. The CLI sends no request.
    Expected output:
 
    ```text
-   not logged in to agro-console: run agro auth login
-   exit=2
+   {"id":"de78d3a1-2d17-4615-97c1-5cdcc47c7445","index":96,"alias":"tranquil-grove-j2r76c","tier":"paid","autoPauseApplies":true,"idleTimeoutMinutes":30,"storedIdleTimeoutMinutes":null,"idleMinutes":{"min":5,"max":1440,"canDisable":true,"default":30},"lastAutoPauseAt":null}
+   exit=0
    ```
 
-   Expected exit status: 2.
+   Expected exit status: 0.
 
-Result: the observed run does not show the effective idle timeout of node 96.
-The host has no operator credentials. The operator decision (option B,
-2026-12-05) accepts tests as the evidence for the operator read. These tests
-are the evidence:
+Result: node 96 has an effective idle timeout of 30 minutes. This value is
+the console default, because the stored value is `null`. The paid range is
+5 to 1440 minutes, and the console permits off.
+
+An earlier run on the same day, before the operator login, printed
+`not logged in to agro-console: run agro auth login` with exit 2 for each step.
+
+These tests also cover this path:
 
 - `.agro/cli/src/lib/hands/__tests__/console-provider.test.ts`, describe
   `console provider lifecycle`:
@@ -93,10 +103,6 @@ are the evidence:
   `agro hands argument validation without credentials`:
   - Credential refusal for a valid read:
     `exits 2 with the login message for valid %j and sends no request`
-
-With credentials, step 1 prints five lines: `hand`, `tier`, `auto-pause`,
-`range`, and `last auto-pause`. Step 2 prints one JSON object with
-`idleTimeoutMinutes`.
 
 ## B. Brain authority
 
@@ -120,7 +126,7 @@ Prerequisites: the brain token on the host. Runs on the VM host, local.
 ## C. Local refusals
 
 Each command exits before it sends a request. Each command prints its own
-message and exits 1 without operator credentials.
+message and exits 1. These refusals need no credentials.
 
 1. Failure path. Give a fractional idle timeout:
 
