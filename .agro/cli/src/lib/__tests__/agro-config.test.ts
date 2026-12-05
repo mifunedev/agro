@@ -498,7 +498,7 @@ describe("retired run key", () => {
     const run = { services: { redis: { image: "redis:7" } } };
     const { configs, stderr } = await readWithFreshModule({ version: 1, name: "demo", run }, 3);
     expect(configs[0].name).toBe("demo");
-    expect(stderr).toBe('agro.json: key "run" is ignored: agro run is retired\n');
+    expect(stderr).toBe('agro.json: key "run" is ignored: agro run is retired; remove the key\n');
   });
 
   it("emits no warning for a config without run", async () => {

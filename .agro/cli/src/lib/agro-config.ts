@@ -155,7 +155,7 @@ let retiredRunKeyWarned = false;
 function warnRetiredRunKey(): void {
   if (retiredRunKeyWarned) return;
   retiredRunKeyWarned = true;
-  process.stderr.write(`${AGRO_CONFIG_FILE}: key "run" is ignored: agro run is retired\n`);
+  process.stderr.write(`${AGRO_CONFIG_FILE}: key "run" is ignored: agro run is retired; remove the key\n`);
 }
 
 export function writeAgroConfig(root: string, config: AgroConfig): void {
