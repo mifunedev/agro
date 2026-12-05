@@ -65,13 +65,13 @@ Status: DRAFT
 
 ### US-006: Pin the Tailscale host key under its own alias
 
-**Description:** As an operator, I want a brain that pinned the console SSH host key to reach the hand over Tailscale, so that the upgrade does not fail strict host key checking.
+**Description:** As an operator, I want a brain with an old console host key pin to reach the hand over Tailscale. The upgrade must pass strict host key checking.
 
 **Acceptance Criteria:**
 
 - [ ] `toHand` in `.agro/cli/src/lib/hands/console-provider.ts` sets `hostKeyAlias` to `<uuid>.tailscale` when `sshHost` is the alias, and to `<uuid>` when `sshHost` is the console `sshHost`.
-- [ ] A test proves that `agro hands exec <hand> -- <cmd>` on a console hand with an alias runs `ssh` with `StrictHostKeyChecking=accept-new` and `HostKeyAlias=<uuid>.tailscale`, and that `fetch` and `create --project` put the same options in `GIT_SSH_COMMAND`.
-- [ ] A test proves the pre-existing pin case: a `known_hosts` file that pins a key under `<uuid>` has no entry for the `HostKeyAlias` of the alias path, and the alias-null fallback still uses `HostKeyAlias=<uuid>`.
+- [ ] A test proves that `agro hands exec <hand> -- <cmd>` on a console hand with an alias runs `ssh` with `StrictHostKeyChecking=accept-new` and `HostKeyAlias=<uuid>.tailscale`. It also proves that `fetch` and `create --project` put the same options in `GIT_SSH_COMMAND`.
+- [ ] A test proves the pre-existing pin case. A `known_hosts` file pins a key under `<uuid>` and has no entry for the alias-path `HostKeyAlias`. The alias-null fallback still uses `HostKeyAlias=<uuid>`.
 - [ ] `docs/lifecycle-commands.md` states that the brain pins the Tailscale host key under `<uuid>.tailscale` and the console SSH host key under `<uuid>`.
 - [ ] `npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0.
 
@@ -81,7 +81,7 @@ Console hands report `sshHost` `ssh-<alias>.mifune.io`. SSH to that host needs t
 
 The change sets the console hand `sshHost` to the alias in one place, `toHand`. Every consumer reads `sshHost` or `sshDest`: `exec`, `fetch` through `GIT_SSH_COMMAND`, the `hand-<index>` remote URL, and the printed connection info of `create`, `list`, and `--json`. So one mapping changes every surface.
 
-Tailscale SSH presents the host key of `tailscaled`, not the key of the console SSH host. A run from a separate brain (`agro-sbx-local`) on 2026-12-05 failed with `REMOTE HOST IDENTIFICATION HAS CHANGED` because that brain had pinned the console SSH host key under the uuid. An earlier keyscan from hand 96 to itself reached the local sshd and showed one key on both names; that result was wrong for other peers. So each transport pins its host key under its own alias: `<uuid>.tailscale` for the alias, `<uuid>` for the console SSH host.
+Tailscale SSH presents the host key of `tailscaled`, not the key of the console SSH host. On 2026-12-05, a run from a separate brain (`agro-sbx-local`) failed with `REMOTE HOST IDENTIFICATION HAS CHANGED`. That brain had pinned the console SSH host key under the uuid. An earlier keyscan from hand 96 to itself reached the local sshd and showed one key on both names; that result was wrong for other peers. So each transport pins its host key under its own alias: `<uuid>.tailscale` for the alias, `<uuid>` for the console SSH host.
 
 ## Key Integration Points
 
