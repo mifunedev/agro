@@ -126,8 +126,8 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0, or the link test above covers the check when the script has no `--check` flag."
       ],
       "priority": 5,
-      "passes": true,
-      "notes": "AC1 executed: SKILL.md route table rows host, hands, exedev (lines 45-47). AC2 executed: test -e on 3 paths, none exist. AC3 executed: hands.md:118 agro hands exec <hand> --project <owner>/<repo> -- <command>. AC4 executed: delegate/SKILL.md:136 runs commands directly. AC5 executed: git grep -nwE retired terms .agro/skills exit 1. AC6 executed: vitest sandbox-skill, sandbox-routing, standard-skills-link exit 0. AC7 executed: link-providers.sh --check Providers OK. Note: decisions.json provenance hashes docs/lifecycle-commands.md; US-006 edits it, so the observed record needs a fresh re-record after US-006.",
+      "passes": false,
+      "notes": "AC1 executed: SKILL.md route table rows host, hands, exedev (lines 45-47). AC2 executed: test -e on 3 paths, none exist. AC3 executed: hands.md:118 agro hands exec <hand> --project <owner>/<repo> -- <command>. AC4 executed: delegate/SKILL.md:136 runs commands directly. AC5 executed: git grep -nwE retired terms .agro/skills exit 1. AC6 executed: vitest sandbox-skill, sandbox-routing, standard-skills-link exit 0. AC7 executed: link-providers.sh --check Providers OK. Note: decisions.json provenance hashes docs/lifecycle-commands.md; US-006 edits it, so the observed record needs a fresh re-record after US-006. Reopened round 1: US-006 changed docs/lifecycle-commands.md, so decisions.json provenance is stale; re-record fresh decisions.",
       "dependsOn": [],
       "files": [
         ".agro/skills/sandbox/",
@@ -137,7 +137,8 @@
         ".agro/scripts/__tests__/sandbox-skill.test.ts",
         ".agro/scripts/__tests__/sandbox-routing.test.ts"
       ],
-      "commit": "da2985dd"
+      "commit": "da2985dd",
+      "rounds": 1
     },
     {
       "id": "US-006",
