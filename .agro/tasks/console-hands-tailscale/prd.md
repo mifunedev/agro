@@ -30,9 +30,30 @@ Status: DRAFT
 - [ ] `docs/lifecycle-commands.md` states the same three facts in the console hands section and no longer says `sandbox@<sshHost>` for console hands.
 - [ ] The console column of the SSH destination row in `.agro/skills/sandbox/references/hands.md` reads `sandbox@<alias>` over Tailscale, and the console remote examples use `sandbox@<alias>`.
 - [ ] `CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that links issue #1726.
-- [ ] `npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts` exits 0.
+- [ ] `.agro/scripts/__tests__/sandbox-skill.test.ts` expects `sandbox@<alias>:projects/<owner>/<repo>` for the console remote examples.
+- [ ] `npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/scripts/__tests__/sandbox-skill.test.ts` has no failure except the baseline failure "keeps validation contracts without teaching shell polling".
 
-### US-003: Manual review transcript
+### US-003: Record the sandbox routing replay
+
+**Description:** As a maintainer, I want the routing replay fixture recorded against the final instruction files. Then `sandbox-routing.test.ts` stays green after the docs change.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` holds the decisions for every case in `cases.json`. Fresh decision-only agents make the decisions against the final instruction files. The provenance equals `sourceProvenance()`.
+- [ ] `npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
+
+### US-004: Update the public console docs on mifune.dev
+
+**Description:** As an operator who reads mifune.dev/docs, I want the console guide to say how `agro hands` reaches a console hand. Then the public docs match the CLI.
+
+**Acceptance Criteria:**
+
+- [ ] In `mifunedev/website`, `content/docs/console/connect.md` has a section that states four facts. From a brain in the same tailnet, `agro hands` connects to a console hand at `sandbox@<alias>` over Tailscale SSH. The alias is the tailnet name of the hand. This path needs no SSH key in the Console. The first connection can ask for a one-time Tailscale SSH check in a browser.
+- [ ] The files `connect.md`, `getting-started.md`, `snapshots.md`, and `nodes.md` under `content/docs/console/` keep no unconditional claim of two kinds. One claim says that the `agro` CLI needs an SSH key. The other says that a node with no SSH key accepts no SSH connection.
+- [ ] In the website worktree, `npm test`, `npm run lint`, `npm run check:docs-drift`, `npm run check:ste`, and `npm run build` exit 0.
+- [ ] A PR against `master` of `mifunedev/website` is open, and its body names the URL of the agro PR.
+
+### US-005: Manual review transcript
 
 **Description:** As the advisor, I want a command transcript from a real brain so that the PR shows the change against a live console hand.
 
@@ -60,6 +81,9 @@ A keyscan on 2026-12-05 showed the same ed25519 host key on `ssh-tranquil-grove-
 | `.agro/cli/src/commands/__tests__/hands-project.test.ts` | `RUNNING` fixture | Pins the remote URL and the fetch path |
 | `docs/lifecycle-commands.md` | console hands section | Public reference |
 | `.agro/skills/sandbox/references/hands.md` | provider table, remote examples | Agent reference |
+| `.agro/scripts/__tests__/sandbox-skill.test.ts` | clone retrieval assertions | Pins the console remote example text |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` | provenance `instructionSha256` | Hashes `hands.md` and `docs/lifecycle-commands.md` |
+| `mifunedev/website` `content/docs/console/connect.md` | SSH section | Public console guide |
 
 ## Interface Integration Points
 
@@ -96,6 +120,8 @@ N/A: the change adds no persisted state. An existing brain remote `hand-<index>`
 ## Out of Scope
 
 - Changes to exe.dev and docker hands.
+- The `/docs/agro/*` pages of the website. A sync script copies them from `docs/` of this repository at each release tag.
+- Blog posts under `posts/` of the website. Each post records one date.
 - Rewriting an existing `hand-<index>` remote URL on a brain.
 - Joining the brain to a tailnet. `agro tool install tailscale` owns that step.
 - Registering brain keys in agro-console.
@@ -108,5 +134,7 @@ None.
 
 - [ ] Each story passes with its evidence in the PR body under its story ID.
 - [ ] CI is green on the PR against `main`.
+- [ ] The companion PR on `mifunedev/website` is open, and CI is green on it.
+- [ ] Each PR body names the URL of the other PR.
 
 ## Lessons
