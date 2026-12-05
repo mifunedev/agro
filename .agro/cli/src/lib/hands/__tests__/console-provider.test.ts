@@ -85,6 +85,7 @@ const OUT_OF_RANGE: Reply = {
   status: 422,
   body: { error: { code: "LIFECYCLE_SETTING_OUT_OF_RANGE", message: "out of range" } },
 };
+type ConsoleProvider = ReturnType<typeof createConsoleProvider>;
 const OPERATOR_LINE = "lifecycle needs operator authority: rerun with --operator";
 
 describe("console provider lifecycle", () => {
@@ -131,6 +132,19 @@ describe("console provider lifecycle", () => {
     const { provider, requests } = fakeConsole([FORBIDDEN]);
     expect(await provider.lifecycle("otter")).toEqual({ ok: false, error: OPERATOR_LINE });
     expect(requests).toHaveLength(1);
+  });
+
+  it.each([
+    ["lifecycle", (provider: ConsoleProvider) => provider.lifecycle("96")],
+    ["setIdleTimeout", (provider: ConsoleProvider) => provider.setIdleTimeout("96", 60)],
+  ])("names operator authority when %s targets a node outside the brain scope", async (_name, call) => {
+    const targetForbidden: Reply = {
+      status: 403,
+      body: { error: { code: "BRAIN_TOKEN_TARGET_FORBIDDEN", message: "target forbidden" } },
+    };
+    const { provider, requests } = fakeConsole([targetForbidden]);
+    expect(await call(provider)).toEqual({ ok: false, error: OPERATOR_LINE });
+    expect(requests).toEqual([{ method: "GET", path: "/api/nodes/96", body: undefined }]);
   });
 
   it("returns other console errors unchanged", async () => {

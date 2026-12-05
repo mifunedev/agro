@@ -21,7 +21,7 @@ const SPEC_TOO_SMALL_LINE = "the desktop needs at least n4 (4 GB); use --spec n4
 const DESKTOP_MIN_SPEC_GB = 4;
 const NO_LIFECYCLE = "the console response has no lifecycle settings";
 const OPERATOR_AUTHORITY_LINE = "lifecycle needs operator authority: rerun with --operator";
-const BRAIN_TOKEN_FORBIDDEN = "BRAIN_TOKEN_FORBIDDEN";
+const BRAIN_AUTHORITY_REFUSALS: readonly string[] = ["BRAIN_TOKEN_FORBIDDEN", "BRAIN_TOKEN_TARGET_FORBIDDEN"];
 const LIFECYCLE_SETTING_OUT_OF_RANGE = "LIFECYCLE_SETTING_OUT_OF_RANGE";
 const DESKTOP_ROLE_TOOLS: Record<HandProfile, string[]> = {
   agro: ["docker", "desktop"],
@@ -124,7 +124,7 @@ function idleTimeoutLabel(minutes: IdleTimeoutSetting): string {
 }
 
 function isOperatorRefusal(result: { status?: number; code?: string }): boolean {
-  return result.status === 403 && result.code === BRAIN_TOKEN_FORBIDDEN;
+  return result.status === 403 && result.code !== undefined && BRAIN_AUTHORITY_REFUSALS.includes(result.code);
 }
 
 function isOutOfRange(result: { status?: number; code?: string }): boolean {
