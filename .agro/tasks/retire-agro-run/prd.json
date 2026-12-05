@@ -16,8 +16,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: version.test.ts covers release and rejected versions, pass. AC2 executed: git grep microvm-target .agro/cli/src/lib/hands exit 1 (no match). AC3 executed: vitest docker-provider, hands-docker, version tests exit 0 (198 tests). AC4 executed: pnpm typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/version.ts",
@@ -25,7 +25,8 @@
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "b2a2c994"
     },
     {
       "id": "US-002",
@@ -116,7 +117,7 @@
         "The route table in `.agro/skills/sandbox/SKILL.md` has exactly three routes: `host`, `hands`, `exedev`. The `host` route names `projects/<owner>/<repo>` and worktrees for parallel work.",
         "These files do not exist: `.agro/skills/sandbox/references/local-docker.md`, `.agro/skills/sandbox/references/local-msb.md`, `.agro/skills/sandbox/checks/agro-run-matrix.sh`.",
         "The hand route in `.agro/skills/sandbox/references/hands.md` uses `agro hands exec <hand> --project <owner>/<repo> -- <command>` with no `agro run`.",
-        "`.agro/skills/delegate/SKILL.md` \u00a7 Dispatch record tells the advisor to run baseline, verification, and acceptance commands directly.",
+        "`.agro/skills/delegate/SKILL.md` § Dispatch record tells the advisor to run baseline, verification, and acceptance commands directly.",
         "`git grep -nwE 'agro run|local/docker|local/msb|microsandbox' -- .agro/skills` prints nothing.",
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-skill.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts .agro/scripts/__tests__/standard-skills-link.test.ts` exits 0.",
         "`bash .agro/scripts/link-providers.sh --check` exits 0, or the link test above covers the check when the script has no `--check` flag."
