@@ -133,10 +133,8 @@ Write one record for each story before dispatch. Keep only these fields:
 | Execution location | `host` or `sandbox`. When `/etc/agro/sandbox` exists, or `/.dockerenv` exists and `SANDBOX_NAME` is not empty, the advisor writes `sandbox` |
 | Model and reason | The requested model, or the provider default, and the reason |
 
-When the execution location is `host` and `agro --help` lists `agro run`, run
-the baseline, the worker verification, and the acceptance commands as
-`agro run -- <command>`. Without `agro run`, or in a sandbox, run these commands
-directly.
+Run the baseline, the worker verification, and the acceptance commands directly
+in the execution directory.
 
 ## Waves
 

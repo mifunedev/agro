@@ -15,12 +15,12 @@ A brain is an AGRO node that holds the operator's projects and history.
 A hand is a node that a brain creates and manages through `agro hands`.
 The hand does heavy or parallel work. The brain keeps the history.
 Choose a hand for more CPU, memory, or disk, isolated parallel work, or potentially damaging commands.
-For application runs, follow the default order in [Select a route](../SKILL.md#select-a-route). These steps support steps 5 and 6:
+For application runs, follow the default order in [Select a route](../SKILL.md#select-a-route). These steps support steps 2 and 3:
 
 - A hand holds a project when `agro hands exec <hand> -- git -C projects/<owner>/<repo> rev-parse HEAD` exits 0.
 - To push the current branch, follow [Put a project on an existing hand](#put-a-project-on-an-existing-hand) steps 2 and 3.
 - Compare `git -C <harness-root>/projects/<owner>/<repo> rev-parse HEAD` on the brain with the hand result. If the values differ, stop and report.
-- A run on a hand keeps the isolation runtime from step 1, for example `agro run --isolation microvm -- <command>`.
+- Commit uncommitted edits before the push. The push moves commits, not workspace changes.
 - Parallel agents on the same project use separate hands, because `agro hands` has no worktree support on a hand.
 
 A console or exe.dev hand uses paid provider resources from creation until destruction.
@@ -54,12 +54,8 @@ These operator requests select this route:
 - "Fork hand sbx-dev-001; its credentials may go to the copy."
 - "Destroy hand sbx-dev-001 — it's task-owned and accepted."
 
-Two owners share this route:
-
-- `agro hands` owns hand selection, SSH transport, and git movement between the brain and the hand.
-- `agro run` on the hand owns application execution: tests, builds, and installs.
-
-A hand request that runs application work names both owners: `agro hands` and `agro run`.
+`agro hands` owns this route: hand selection, SSH transport, and git movement between the brain and the hand.
+The hand is the isolation boundary. Application work runs directly in `projects/<owner>/<repo>` on the hand.
 
 This route uses `agro hands` for project offload.
 The validation driver's `console` adapter also uses `agro hands`, with `--provider console --operator` and the `agro auth login` credentials.
@@ -71,8 +67,7 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
 - Get explicit operator authority for billable create/fork operations and the teardown scope.
 - Confirm brain context and inspect `agro hands --help` on the installed CLI.
   Check each subcommand's help before using its flags.
-- Before application build/test/install workloads, inspect the hand's runtime capabilities through SSH.
-  Select `agro run` for one-shot execution or a supported persistent sandbox before application execution.
+- Before application build, test, or install work, inspect the hand's tools through `agro hands exec`.
 - Never read, print, or copy the brain token. `agro hands` reads the token.
 - For `exedev`, the brain SSH key must be on the exe.dev account. `agro hands` checks it with `ssh exe.dev whoami`.
   Send no token, `.env` file, or private key to a hand.
@@ -117,23 +112,18 @@ Write a console hand index without `#`; an unquoted `#7` starts a shell comment.
 
    Enrollment changes no AGRO state. Tag a VM only on operator request.
 
-2. Use generic exec for bounded host/control-plane operations:
+2. Use `agro hands exec` for each command on the hand:
 
    ```bash
    agro hands exec <hand> --project <owner>/<repo> -- <command>
    ```
 
    `agro hands exec` is SSH transport, not a container or runtime boundary.
+   The hand itself is the isolation boundary.
    The command follows `--`. The exec exit status is the command exit status.
    With `--project`, the command runs in `projects/<owner>/<repo>` on the hand.
    On exe.dev and docker hands, the command runs in a login shell, so `agro` resolves on `PATH`.
-   After remote `agro run --help` and runtime checks confirm support, use this form for one-shot application work:
-
-   ```bash
-   agro hands exec <hand> --project <owner>/<repo> -- agro run -- <command>
-   ```
-
-   For persistent application work, enter the selected supported sandbox before execution.
+   Use the same form for application work, such as tests, builds, and installs.
    Keep interactive processes in Herdr and headless gateways/tunnels in named tmux sessions.
 
 3. Commit the result on the hand with `agro hands exec` before fetching.
@@ -177,7 +167,7 @@ For an existing hand, such as an enrolled exe.dev VM or an existing console or d
    GIT_SSH_COMMAND="ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<vm>" git -C <harness-root>/projects/<owner>/<repo> push hand-<vm> HEAD
    ```
 
-4. Continue with `agro hands exec <hand> --project <owner>/<repo> -- agro run -- <command>`, the commit, and `agro hands fetch`.
+4. Continue with `agro hands exec <hand> --project <owner>/<repo> -- <command>`, the commit, and `agro hands fetch`.
 
 ### Clone on the hand
 
@@ -237,5 +227,5 @@ If a guard refuses, stop and report the refusal. Do not tag a VM or rename a tar
 If `ssh exe.dev whoami` fails, `agro hands` exits 2.
 Ask the operator to register the brain SSH key with the exe.dev account.
 If installed help lacks the requested command, report the capability gap.
-If no supported runtime is available, stop and report the capability gap.
-Do not silently run application work on the raw host or use a raw provider fallback.
+If the hand lacks a tool that the command needs, stop and report the capability gap.
+Do not silently move isolated work to the host or use a raw provider fallback.
