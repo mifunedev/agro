@@ -78,8 +78,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "AC1 executed: git grep Run* types exit 1. AC2 executed: agro-config.test.ts 'retired run key' reads a run.services config 3 times, asserts one stderr line. AC3 executed: config without run yields empty stderr. AC4 executed: vitest agro-config.test.ts exit 0 (82 tests). AC5 executed: pnpm typecheck exit 0. Note: worker wrote the source before the tests.",
+      "passes": true,
+      "notes": "AC1 executed: git grep Run* types exit 1. AC2 executed: agro-config.test.ts 'retired run key' reads a run.services config 3 times, asserts one stderr line. AC3 executed: config without run yields empty stderr. AC4 executed: vitest agro-config.test.ts exit 0 (82 tests). AC5 executed: pnpm typecheck exit 0. Note: worker wrote the source before the tests. Round 1 (review): warning now ends with \"; remove the key\"; vitest agro-config exit 0 (82); typecheck exit 0.",
       "dependsOn": [
         "US-002"
       ],
@@ -87,7 +87,7 @@
         ".agro/cli/src/lib/agro-config.ts",
         ".agro/cli/src/lib/__tests__/agro-config.test.ts"
       ],
-      "commit": "008959cf",
+      "commit": "93669125",
       "rounds": 1
     },
     {
