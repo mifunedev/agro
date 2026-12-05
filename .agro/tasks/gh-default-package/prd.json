@@ -128,8 +128,8 @@
         "`pnpm type-check` exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "agro-console repo. Accepted 8d68bc11 + repair d43be22e (round 1: advisor moved the step after report brain.workspace_created so a slow gh download cannot delay that phase). Advisor re-ran: 1: rendered line `as_user agro tool install gh --host --path /home/sandbox/.agro/workspaces/harness </dev/null || echo \"agro-brain-prepare: agro tool install gh --host failed, continuing without gh\" >&2` inside `if test -e \"$marker\"`, after the report (diff read). 2-4: host `cd packages/shared && node --import tsx --test src/__tests__/cloud-init.test.ts` 466/473 pass; new tests pass: \"installs gh ... after the workspace create\" (after create, setpriv sandbox, after phase report), \"a failed gh install is logged and fails neither the unit nor the marker\" (stderr text, marker true, status 0), \"a failed workspace create does not install gh\", \"after the marker exists still installs gh\". The 7 failures equal evidence/console-baseline.md exactly (diff of sorted names). 5: pool-cloud-init-sha256.json changes only `pool` (9c0ab7f3… -> 72692207…); hostname and fromRecoveryPoint keys render no brain-prepare and are unchanged; no other digest fixture changed. 6: one [Unreleased] ### Added entry links #951 and mifunedev/agro#1720 and states the release dependency. 7: `pnpm --filter @agro-console/shared test` cannot pass in the agro image (no rsync, partial Python; baseline fails too); reasoned via the host targeted run, and the CI unit-tests job must be green before ready. 8: `agro run -- pnpm layering:test` exit 0. 9: `agro run -- pnpm type-check` exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -140,7 +140,9 @@
         "packages/shared/src/__tests__/fixtures/pool-cloud-init-sha256.json",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "d43be22e",
+      "rounds": 1
     },
     {
       "id": "US-006",
