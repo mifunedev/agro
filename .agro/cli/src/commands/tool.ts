@@ -217,14 +217,19 @@ function rowOf(
   version: string | null,
   location: ToolLocation,
 ): ToolRow {
+  const onHost = location === "host";
+  const installable = onHost
+    ? entry.hostCapable && resolveToolInstallArgv(entry, true) !== undefined
+    : entry.installArgv !== undefined;
+  const kind = onHost && entry.kind === "baked-in" ? (installable ? "installable" : "system") : entry.kind;
   return {
     id: entry.id,
     title: entry.title,
     binary: entry.binary,
-    kind: entry.kind,
+    kind,
     installed,
     version,
-    installable: entry.installArgv !== undefined,
+    installable,
     hostCapable: entry.hostCapable,
     hostRoot: entry.hostInstallUser === "root",
     location,
@@ -591,14 +596,18 @@ export async function runToolUninstall(
     return 1;
   }
 
-  if (entry.uninstallArgv === null) {
+  const refuseRemoval = (): number => {
     io.stderr(`${opts.bin} tool: ${entry.id} cannot be removed by this command.\n\n`);
     io.stderr(`${entry.notInstallableReason?.(opts.bin) ?? ""}\n`);
     return 1;
-  }
+  };
+
+  if (entry.uninstallArgv === null && entry.hostUninstallArgv === undefined) return refuseRemoval();
 
   const target = targetFor(root, run, opts.env);
-  if (!isReachable(await resolveTargetStatus(target))) {
+  const reachable = isReachable(await resolveTargetStatus(target));
+  if (entry.uninstallArgv === null && reachable) return refuseRemoval();
+  if (!reachable) {
     return await uninstallFromHost("tool", entry, opts, io, run, (hostTarget, prefix) =>
       removeTool(entry, hostTarget, prefix, undefined, opts, io, true),
     );
