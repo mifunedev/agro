@@ -1006,7 +1006,7 @@ describe("agro hands create profile and app flags", () => {
   it("shows the new flags in the help", () => {
     const help = handsHelp("agro");
     expect(help).toContain(
-      "agro hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]",
+      "agro hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]",
     );
     for (const flag of ["--profile", "--json", "--ssh-key", "--count", ...APP_FLAG_NAMES]) expect(help).toContain(`\`${flag}`);
     expect(help).toContain("--count must be an integer from 1 to 10");
@@ -2265,5 +2265,261 @@ describe("agro hands create --count", () => {
     const status = await createMany(h.io, fakeDeps(h), provider, "agro hands create", { sshKeyIds: [] }, 3, undefined, true);
     expect(status).toBe(0);
     expect(h.stdout().split("\n").map((line) => (line === "" ? "" : JSON.parse(line).id))).toEqual(["u1", "u2", "u3", ""]);
+  });
+});
+
+describe("agro hands lifecycle", () => {
+  const UUID = "6f1c2a9e-0d4b-4c41-9a51-3f2b8e7d1c00";
+  const LIFECYCLE_URL = `https://brain-console.example/api/nodes/${UUID}/lifecycle`;
+  const NODE: Reply = {
+    status: 200,
+    body: { node: { id: UUID, orgIndex: 96, alias: "tranquil-grove-j2r76c", status: "running", spec: "n4" } },
+  };
+  const IDLE_ERROR = "agro hands lifecycle: --idle-timeout must be a whole number of minutes, off, or default\n";
+  const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
+
+  function view(overrides: Record<string, unknown> = {}): Reply {
+    return {
+      status: 200,
+      body: {
+        tier: "paid",
+        stored: { idleTimeoutMinutes: null },
+        effective: { idleTimeoutMinutes: 30 },
+        caps: { idleMinutes: { min: 5, max: 1440, canDisable: true, default: 30 } },
+        lastAutoPauseAt: null,
+        autoPauseApplies: true,
+        ...overrides,
+      },
+    };
+  }
+
+  const lines = (state: string, last = "-", range = "5-1440 min, off allowed") =>
+    `hand: #96 tranquil-grove-j2r76c\ntier: paid\nauto-pause: ${state}\nrange: ${range}\nlast auto-pause: ${last}\n`;
+
+  it("lists lifecycle in HANDS_VERBS and states the verb and the create flag in the help", () => {
+    expect(HANDS_VERBS).toContain("lifecycle");
+    const help = handsHelp("agro");
+    expect(help).toContain("agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]");
+    expect(help).toMatch(/agro hands create \[.*\[--idle-timeout <minutes\|off\|default>\] \[--json\]/);
+    expect(help).toContain(
+      [
+        "`lifecycle` prints the auto-pause setting of a console hand: the effective",
+        "idle timeout, the stored value, the range of the tier, and the last",
+        "auto-pause. `--idle-timeout <minutes>` sets the idle timeout. `off` turns",
+        "auto-pause off. `default` removes the stored value, so the console default",
+        "applies. The console checks the range for the tier and refuses a value",
+        "outside it. `lifecycle` needs operator authority.",
+      ].join("\n"),
+    );
+  });
+
+  it("resolves the hand, reads the lifecycle by uuid, and prints five lines", async () => {
+    const h = harness([NODE, view()]);
+    expect(await runHands(["lifecycle", "96", "--operator"], h.io, { ...h.deps, readCredentials: credentials("cred") })).toBe(0);
+    expect(route(h.calls)).toEqual([
+      "GET https://login.example/api/nodes/96",
+      `GET https://login.example/api/nodes/${UUID}/lifecycle`,
+    ]);
+    expect(h.stdout()).toBe(lines("after 30 min idle (console default)"));
+    expect(h.stderr()).toBe("");
+  });
+
+  it.each([
+    ["a stored value", { stored: { idleTimeoutMinutes: 60 }, effective: { idleTimeoutMinutes: 60 } }, "after 60 min idle"],
+    ["off", { stored: { idleTimeoutMinutes: 0 }, effective: { idleTimeoutMinutes: null } }, "off"],
+    [
+      "a disposable or monthly hand",
+      { autoPauseApplies: false, stored: { idleTimeoutMinutes: 60 }, effective: { idleTimeoutMinutes: null } },
+      "does not apply (disposable or monthly hand)",
+    ],
+  ])("prints the auto-pause state for %s", async (_, overrides, state) => {
+    const h = harness([NODE, view(overrides)]);
+    expect(await runHands(["lifecycle", "96"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(lines(state));
+  });
+
+  it("prints the range without off and the last auto-pause time", async () => {
+    const h = harness([
+      NODE,
+      view({
+        tier: "free",
+        caps: { idleMinutes: { min: 2, max: 60, canDisable: false, default: 30 } },
+        lastAutoPauseAt: "2026-12-01T10:00:00.000Z",
+      }),
+    ]);
+    expect(await runHands(["lifecycle", "96"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      lines("after 30 min idle (console default)", "2026-12-01T10:00:00.000Z", "2-60 min, off not allowed").replace(
+        "tier: paid",
+        "tier: free",
+      ),
+    );
+  });
+
+  it("prints - for a missing index and alias", async () => {
+    const h = harness([{ status: 200, body: { id: UUID, status: "running" } }, view()]);
+    expect(await runHands(["lifecycle", UUID], h.io, h.deps)).toBe(0);
+    expect(h.stdout().split("\n")[0]).toBe("hand: - -");
+  });
+
+  it.each([
+    [["--idle-timeout", "60"], 60, "after 60 min idle"],
+    [["--idle-timeout=60"], 60, "after 60 min idle"],
+    [["--idle-timeout", "off"], 0, "off"],
+    [["--idle-timeout=default"], null, "after 30 min idle (console default)"],
+  ])("sends the PATCH for %j and prints the returned state", async (flag, sent, state) => {
+    const stored = { idleTimeoutMinutes: sent };
+    const effective = { idleTimeoutMinutes: sent === 0 ? null : (sent ?? 30) };
+    const h = harness([NODE, view({ stored, effective })]);
+    expect(await runHands(["lifecycle", "96", ...flag], h.io, h.deps)).toBe(0);
+    expect(route(h.calls)).toEqual(["GET https://brain-console.example/api/nodes/96", `PATCH ${LIFECYCLE_URL}`]);
+    expect(h.calls[1].body).toEqual({ idleTimeoutMinutes: sent });
+    expect(h.stdout()).toBe(lines(state));
+  });
+
+  it("takes the --idle-timeout value before the hand", async () => {
+    const h = harness([NODE, view({ stored: { idleTimeoutMinutes: 45 }, effective: { idleTimeoutMinutes: 45 } })]);
+    expect(await runHands(["lifecycle", "--idle-timeout", "45", "96"], h.io, h.deps)).toBe(0);
+    expect(h.calls[1].body).toEqual({ idleTimeoutMinutes: 45 });
+  });
+
+  it("keeps --provider as the --idle-timeout value", async () => {
+    const h = harness([NODE, view()]);
+    expect(await runHands(["lifecycle", "96", "--idle-timeout", "--provider"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(IDLE_ERROR);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("prints one JSON line with the spec fields in order", async () => {
+    const h = harness([NODE, view()]);
+    expect(await runHands(["lifecycle", "96", "--json"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      `{"id":"${UUID}","index":96,"alias":"tranquil-grove-j2r76c","tier":"paid","autoPauseApplies":true,"idleTimeoutMinutes":30,"storedIdleTimeoutMinutes":null,"idleMinutes":{"min":5,"max":1440,"canDisable":true,"default":30},"lastAutoPauseAt":null}\n`,
+    );
+    expect(h.stderr()).toBe("");
+  });
+
+  it("prints the JSON line for the returned state after --idle-timeout", async () => {
+    const h = harness([NODE, view({ stored: { idleTimeoutMinutes: 0 }, effective: { idleTimeoutMinutes: null } })]);
+    expect(await runHands(["lifecycle", "96", "--json", "--idle-timeout", "off"], h.io, h.deps)).toBe(0);
+    expect(h.calls[1].body).toEqual({ idleTimeoutMinutes: 0 });
+    expect(JSON.parse(h.stdout())).toMatchObject({ idleTimeoutMinutes: null, storedIdleTimeoutMinutes: 0 });
+    expect(h.stdout().split("\n")).toHaveLength(2);
+  });
+
+  it.each([
+    ["the brain-authority 403", [NODE, { status: 403, body: { code: "BRAIN_TOKEN_FORBIDDEN", error: "forbidden" } }], [], "lifecycle needs operator authority: rerun with --operator"],
+    [
+      "the 422 range refusal",
+      [NODE, { status: 422, body: { code: "LIFECYCLE_SETTING_OUT_OF_RANGE", error: "out of range" } }],
+      ["--idle-timeout", "3"],
+      "--idle-timeout 3 is outside the allowed range for hand 96; run agro hands lifecycle 96 --operator to see the range",
+    ],
+    ["an unknown hand", [{ status: 404, body: { code: "NOT_FOUND", error: "Not found" } }], [], "HTTP 404 NOT_FOUND: Not found"],
+  ] as [string, Reply[], string[], string][])("prints %s as one stderr line with --json and an empty stdout", async (_, replies, flags, line) => {
+    for (const json of [[], ["--json"]]) {
+      const h = harness([...replies]);
+      expect(await runHands(["lifecycle", "96", ...flags, ...json], h.io, h.deps)).toBe(1);
+      expect(h.stdout()).toBe("");
+      expect(h.stderr()).toBe(`agro hands lifecycle: ${line}\n`);
+    }
+  });
+
+  it.each([["1.5"], ["0"], ["-5"], ["07"], ["OFF"], [""], ["never"]])(
+    "refuses --idle-timeout %j and sends no request",
+    async (value) => {
+      for (const args of [["lifecycle", "96", "--idle-timeout", value], ["lifecycle", "96", `--idle-timeout=${value}`]]) {
+        const h = harness([NODE, view()]);
+        expect(await runHands(args, h.io, h.deps)).toBe(1);
+        expect(h.stderr()).toBe(IDLE_ERROR);
+        expect(h.stdout()).toBe("");
+        expect(h.calls).toEqual([]);
+      }
+    },
+  );
+
+  it("refuses --idle-timeout without a value and sends no request", async () => {
+    const h = harness([NODE, view()]);
+    expect(await runHands(["lifecycle", "96", "--idle-timeout"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(IDLE_ERROR);
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each([
+    [["lifecycle"], `agro hands lifecycle: ${HAND_MISSING}\n`, ["pause"]],
+    [["lifecycle", "4", "5"], "agro hands lifecycle: takes exactly one hand\n", ["pause", "4", "5"]],
+    [["lifecycle", "4", "--all"], 'agro hands lifecycle: unknown flag "--all"\n', ["pause", "4", "--all"]],
+  ])("refuses %j with the same message as pause", async (args, message, pauseArgs) => {
+    const h = harness([NODE, view()]);
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(message);
+    expect(h.calls).toEqual([]);
+    const p = harness([NODE]);
+    expect(await runHands(pauseArgs, p.io, p.deps)).toBe(1);
+    expect(p.stderr()).toBe(message.replace("lifecycle", "pause"));
+  });
+
+  it.each([
+    [["--provider", "exedev", "lifecycle", "box"], "agro hands lifecycle: lifecycle applies only to console hands\n"],
+    [["--provider", "docker", "lifecycle", "box", "--idle-timeout", "30"], "agro hands lifecycle: lifecycle applies only to console hands\n"],
+    [["--provider", "exedev", "create", "--idle-timeout", "30"], "agro hands create: --idle-timeout applies only to console hands\n"],
+    [["create", "--provider", "docker", "--idle-timeout=30"], "agro hands create: --idle-timeout applies only to console hands\n"],
+  ])("refuses %j before any provider command or request", async (args, message) => {
+    const runs: string[][] = [];
+    const h = harness([NODE], {
+      run: (command, commandArgs) => {
+        runs.push([command, ...commandArgs]);
+        return { status: 0, stdout: "{}" };
+      },
+    });
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(message);
+    expect(runs).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+});
+
+describe("agro hands create --idle-timeout", () => {
+  const QUEUED: Reply = { status: 202, body: { id: "u9", status: "queued" } };
+  const RUNNING: Reply = {
+    status: 200,
+    body: { id: "u9", status: "running", orgIndex: 97, alias: "amber-ridge-x8k2pq", spec: "n4", sshHost: "hand-97.example" },
+  };
+
+  it.each([
+    [["--idle-timeout", "120"], { lifecycle: { idleTimeoutMinutes: 120 } }],
+    [["--idle-timeout=120"], { lifecycle: { idleTimeoutMinutes: 120 } }],
+    [["--idle-timeout", "off"], { lifecycle: { idleTimeoutMinutes: 0 } }],
+    [["--idle-timeout", "default"], {}],
+  ])("sends %j as the lifecycle field", async (flag, field) => {
+    const h = harness([QUEUED, RUNNING]);
+    expect(await runHands(["create", "--spec", "n4", ...flag], h.io, h.deps)).toBe(0);
+    expect(h.calls[0]).toMatchObject({ method: "POST", url: "https://brain-console.example/api/nodes" });
+    expect(h.calls[0].body).toEqual({ profile: "sandbox", spec: "n4", ...field });
+  });
+
+  it("keeps the create --json line unchanged", async () => {
+    const h = harness([QUEUED, RUNNING]);
+    expect(await runHands(["create", "--spec", "n4", "--idle-timeout", "120", "--json"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      '{"id":"u9","index":97,"alias":"amber-ridge-x8k2pq","name":null,"status":"running","spec":"n4","sshHost":"hand-97.example","ssh":"ssh sandbox@hand-97.example"}\n',
+    );
+  });
+
+  it.each([["1.5"], ["0"], ["soon"]])("refuses --idle-timeout %j and sends no request", async (value) => {
+    const h = harness([QUEUED, RUNNING]);
+    expect(await runHands(["create", "--idle-timeout", value], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro hands create: --idle-timeout must be a whole number of minutes, off, or default\n");
+    expect(h.calls).toEqual([]);
+  });
+
+  it("prints the account range line on HTTP 422 LIFECYCLE_SETTING_OUT_OF_RANGE and creates no hand", async () => {
+    const h = harness([{ status: 422, body: { code: "LIFECYCLE_SETTING_OUT_OF_RANGE", error: "out of range" } }]);
+    expect(await runHands(["create", "--idle-timeout", "off"], h.io, h.deps)).toBe(1);
+    expect(h.calls).toHaveLength(1);
+    expect(h.stderr()).toBe(
+      "agro hands create: --idle-timeout off is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range\n",
+    );
+    expect(h.stdout()).toBe("");
   });
 });
