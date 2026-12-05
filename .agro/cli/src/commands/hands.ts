@@ -79,9 +79,8 @@ const RDP_PORT = 3389;
 const DESKTOP_READY_TIMEOUT_MS = 120 * 1000;
 const DESKTOP_POLL_INTERVAL_MS = 5000;
 const MAX_COUNT = 10;
-const COUNT_PATTERN = /^[1-9]\d*$/;
+const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const COUNT_RANGE_ERROR = `--count must be an integer from 1 to ${MAX_COUNT}`;
-const IDLE_TIMEOUT_PATTERN = /^[1-9][0-9]*$/;
 const IDLE_TIMEOUT_ERROR = "--idle-timeout must be a whole number of minutes, off, or default";
 
 type AwaitDesktop = (id: string, wait: DesktopWait) => Promise<DesktopState>;
@@ -548,16 +547,14 @@ const VALUE_FLAGS = [
   "--idle-timeout",
 ] as const;
 
-type IdleTimeoutFlag = number | "default";
-
-function parseIdleTimeout(value: string | undefined): IdleTimeoutFlag | undefined {
+function parseIdleTimeout(value: string | undefined): IdleTimeoutSetting | undefined {
   if (value === "off") return 0;
-  if (value === "default") return value;
-  return value !== undefined && IDLE_TIMEOUT_PATTERN.test(value) ? Number(value) : undefined;
+  if (value === "default") return null;
+  return value !== undefined && POSITIVE_INTEGER.test(value) ? Number(value) : undefined;
 }
 
 function parseCount(value: string | undefined): number | undefined {
-  if (value === undefined || !COUNT_PATTERN.test(value)) return undefined;
+  if (value === undefined || !POSITIVE_INTEGER.test(value)) return undefined;
   const count = Number(value);
   return count <= MAX_COUNT ? count : undefined;
 }
@@ -598,7 +595,7 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
     if (flag === "--idle-timeout") {
       const idle = parseIdleTimeout(value);
       if (idle === undefined) return { ok: false, error: IDLE_TIMEOUT_ERROR };
-      args.idleTimeoutMinutes = idle === "default" ? undefined : idle;
+      args.idleTimeoutMinutes = idle ?? undefined;
       continue;
     }
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
@@ -1159,7 +1156,7 @@ function parseLifecycle(tokens: string[]): { ok: true; args: LifecycleArgs } | {
     else if (token === "--idle-timeout" || token.startsWith("--idle-timeout=")) {
       const idle = parseIdleTimeout(token === "--idle-timeout" ? tokens[++i] : token.slice("--idle-timeout=".length));
       if (idle === undefined) return { ok: false, error: IDLE_TIMEOUT_ERROR };
-      idleTimeout = idle === "default" ? null : idle;
+      idleTimeout = idle;
     } else if (token.startsWith("-")) return { ok: false, error: `unknown flag "${token}"` };
     else refs.push(token);
   }
@@ -1186,26 +1183,11 @@ function lifecycleLines(lifecycle: HandLifecycle): string {
   );
 }
 
-function lifecycleJson(lifecycle: HandLifecycle): string {
-  const { min, max, canDisable } = lifecycle.idleMinutes;
-  return `${JSON.stringify({
-    id: lifecycle.id,
-    index: lifecycle.index,
-    alias: lifecycle.alias,
-    tier: lifecycle.tier,
-    autoPauseApplies: lifecycle.autoPauseApplies,
-    idleTimeoutMinutes: lifecycle.idleTimeoutMinutes,
-    storedIdleTimeoutMinutes: lifecycle.storedIdleTimeoutMinutes,
-    idleMinutes: { min, max, canDisable, default: lifecycle.idleMinutes.default },
-    lastAutoPauseAt: lifecycle.lastAutoPauseAt,
-  })}\n`;
-}
-
 async function runLifecycle(args: LifecycleArgs, io: HandsIO, provider: ConsoleHandProvider, prefix: string): Promise<number> {
   const { ref, json, idleTimeout } = args;
   const result = idleTimeout === undefined ? await provider.lifecycle(ref) : await provider.setIdleTimeout(ref, idleTimeout);
   if (!result.ok) return failed(io, prefix, result.error);
-  io.stdout(json ? lifecycleJson(result.value) : lifecycleLines(result.value));
+  io.stdout(json ? `${JSON.stringify(result.value)}\n` : lifecycleLines(result.value));
   return 0;
 }
 
@@ -1344,10 +1326,6 @@ export async function runHands(
     return 1;
   }
   const prefix = `${bin} hands ${verb}`;
-  let safe: HandsIO;
-  let provider: HandProvider;
-  let awaitDesktop: AwaitDesktop | undefined;
-  let create: ReturnType<typeof parseCreate> | undefined;
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -1362,36 +1340,37 @@ export async function runHands(
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
-    const docker = providerId === "docker";
-    const preflight = docker ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
+    const preflight = providerId === "docker" ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
     if (!preflight.ok) {
       io.stderr(`${bin} hands: ${preflight.error}\n`);
       return 2;
     }
-    safe = io;
-    provider = docker ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
   } else if (verb === "lifecycle") {
     const parsed = parseLifecycle(rest);
     if (!parsed.ok) return failed(io, prefix, parsed.error);
     const session = openConsole(io, deps, flag.operator, prefix);
     return session.ok ? runLifecycle(parsed.args, session.io, session.provider, prefix) : 2;
-  } else {
-    if (verb === "create") {
-      create = parseCreate(rest);
-      if (!create.ok) return failed(io, prefix, create.error);
+  } else if (verb === "check") {
+    const session = openConsole(io, deps, flag.operator, prefix);
+    return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
+  }
+  const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
+    if (providerId !== "console") {
+      return { io, provider: providerId === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps) };
     }
     const session = openConsole(io, deps, flag.operator, prefix);
-    if (!session.ok) return 2;
-    safe = session.io;
-    if (verb === "check") return runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix);
-    provider = session.provider;
-    awaitDesktop = session.provider.awaitDesktop;
-  }
-  if (verb === "list") return runList(rest, safe, providerId, provider, prefix);
+    return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
+  };
   if (verb === "create") {
-    const parsed = create ?? parseCreate(rest);
-    return parsed.ok ? runCreate(parsed.args, safe, deps, providerId, provider, prefix, awaitDesktop) : failed(safe, prefix, parsed.error);
+    const create = parseCreate(rest);
+    if (!create.ok) return failed(io, prefix, create.error);
+    const opened = open();
+    return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }
+  const opened = open();
+  if (opened === undefined) return 2;
+  const { io: safe, provider } = opened;
+  if (verb === "list") return runList(rest, safe, providerId, provider, prefix);
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);

@@ -7,6 +7,7 @@ import {
   toNode,
   toNodeList,
   waitForRunning,
+  type ApiResult,
   type ConsoleAuthority,
   type ConsoleConfig,
   type ConsoleNode,
@@ -123,6 +124,10 @@ function idleTimeoutLabel(minutes: IdleTimeoutSetting): string {
   return minutes === 0 ? "off" : String(minutes);
 }
 
+function outOfRangeLine(minutes: IdleTimeoutSetting, scope: string, hand: string): string {
+  return `--idle-timeout ${idleTimeoutLabel(minutes)} is outside the allowed range for ${scope}; run agro hands lifecycle ${hand} --operator to see the range`;
+}
+
 function isOperatorRefusal(result: { status?: number; code?: string }): boolean {
   return result.status === 403 && result.code !== undefined && BRAIN_AUTHORITY_REFUSALS.includes(result.code);
 }
@@ -221,9 +226,12 @@ export function createConsoleProvider(
     return found.ok ? { ok: true, value: [found.id] } : found;
   }
 
-  async function readNode(ref: string): Promise<HandOutcome<ConsoleNode>> {
+  async function readNode(
+    ref: string,
+    failure: (read: Extract<ApiResult, { ok: false }>) => string = (read) => read.message,
+  ): Promise<HandOutcome<ConsoleNode>> {
     const read = await callApi(deps, config, "GET", handPath(ref));
-    if (!read.ok) return { ok: false, error: read.message };
+    if (!read.ok) return { ok: false, error: failure(read) };
     const node = toNode(read.body);
     return node === undefined ? { ok: false, error: NO_NODE_ID } : { ok: true, value: node };
   }
@@ -255,10 +263,9 @@ export function createConsoleProvider(
     ref: string,
     patch: { minutes: IdleTimeoutSetting } | undefined,
   ): Promise<HandOutcome<HandLifecycle>> {
-    const read = await callApi(deps, config, "GET", handPath(ref));
-    if (!read.ok) return { ok: false, error: isOperatorRefusal(read) ? OPERATOR_AUTHORITY_LINE : read.message };
-    const node = toNode(read.body);
-    if (node === undefined) return { ok: false, error: NO_NODE_ID };
+    const read = await readNode(ref, (failed) => (isOperatorRefusal(failed) ? OPERATOR_AUTHORITY_LINE : failed.message));
+    if (!read.ok) return read;
+    const node = read.value;
     const path = `/api/nodes/${encodeURIComponent(node.id)}/lifecycle`;
     const result =
       patch === undefined
@@ -267,10 +274,7 @@ export function createConsoleProvider(
     if (!result.ok) {
       if (isOperatorRefusal(result)) return { ok: false, error: OPERATOR_AUTHORITY_LINE };
       if (patch !== undefined && isOutOfRange(result)) {
-        return {
-          ok: false,
-          error: `--idle-timeout ${idleTimeoutLabel(patch.minutes)} is outside the allowed range for hand ${ref}; run agro hands lifecycle ${ref} --operator to see the range`,
-        };
+        return { ok: false, error: outOfRangeLine(patch.minutes, `hand ${ref}`, ref) };
       }
       return { ok: false, error: result.message };
     }
@@ -323,10 +327,7 @@ export function createConsoleProvider(
       );
       if (!created.ok) {
         if (idleTimeoutMinutes !== undefined && isOutOfRange(created)) {
-          return {
-            ok: false,
-            error: `--idle-timeout ${idleTimeoutLabel(idleTimeoutMinutes)} is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range`,
-          };
+          return { ok: false, error: outOfRangeLine(idleTimeoutMinutes, "this account", "<hand>") };
         }
         const refusal = CREATE_REFUSAL_LINES.find(({ status, code }) => created.status === status && created.code === code);
         return { ok: false, error: refusal?.line ?? created.message };
