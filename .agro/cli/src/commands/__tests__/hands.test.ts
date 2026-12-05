@@ -1803,7 +1803,7 @@ describe("agro hands create --desktop", () => {
     expect(JSON.parse(h.stdout())).not.toHaveProperty("desktop");
   });
 
-  it("clones over SSH with a fresh known_hosts path and pins the host key by the hand uuid", async () => {
+  it("clones over SSH with a fresh known_hosts path and pins the Tailscale host key under the hand uuid alias", async () => {
     const home = mkdtempSync(join(tmpdir(), "agro-hands-desktop-known-hosts-"));
     try {
       const runs: string[][] = [];
@@ -1817,7 +1817,7 @@ describe("agro hands create --desktop", () => {
       expect(await runHands([...BASE_CREATE, "--desktop", "--clone", "acme/widget"], h.io, h.deps)).toBe(0);
       expect(existsSync(join(home, ".ssh", "known_hosts"))).toBe(false);
       expect(runs).toHaveLength(1);
-      expect(runs[0].slice(0, 5)).toEqual(["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlias=u9"]);
+      expect(runs[0].slice(0, 5)).toEqual(["ssh", "-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlias=u9.tailscale"]);
       expect(runs[0]).toContain("sandbox@calm-lynx");
       expect(h.stdout()).toContain(`desktop: xrdp listening on ${TAILNET_NAME}:3389\n`);
       expect(h.stdout()).toContain("project: ~/projects/acme/widget\n");

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
@@ -9,8 +9,10 @@ import { brainTokenPath } from "../../lib/console-api.js";
 
 const TOKEN = "brn_project_secret_token_77c1";
 const HAND_ID = "3f1c2d4e-0000-4000-8000-000000000007";
-const SSH_OPTIONS = ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${HAND_ID}`];
-const GIT_SSH = `ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${HAND_ID}`;
+const TAILSCALE_ALIAS = `${HAND_ID}.tailscale`;
+const SSH_OPTIONS = ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${TAILSCALE_ALIAS}`];
+const GIT_SSH = `ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=${TAILSCALE_ALIAS}`;
+const CONSOLE_SSH_OPTIONS = ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${HAND_ID}`];
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -225,7 +227,32 @@ describe("agro hands exec", () => {
     const r = fakeRunner(0);
     const h = harness(home, [{ status: 200, body: { ...RUNNING, alias: null } }], r.run);
     expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
-    expect(r.calls[0].args).toEqual([...SSH_OPTIONS, "--", "sandbox@hand-7.example", "ls"]);
+    expect(r.calls[0].args).toEqual([...CONSOLE_SSH_OPTIONS, "--", "sandbox@hand-7.example", "ls"]);
+  });
+
+  it("pins the Tailscale host key apart from a console host key pinned under the uuid", async () => {
+    const { home } = brainHome(false);
+    const keyDir = mkdtempSync(join(tmpdir(), "agro-hands-known-hosts-"));
+    cleanups.push(keyDir);
+    const keyPath = join(keyDir, "console_host_key");
+    const keygen = spawnSync("ssh-keygen", ["-q", "-t", "ed25519", "-N", "", "-f", keyPath], { encoding: "utf8" });
+    expect(keygen.status).toBe(0);
+    const knownHosts = join(keyDir, "known_hosts");
+    writeFileSync(knownHosts, `${HAND_ID} ${readFileSync(`${keyPath}.pub`, "utf8")}`);
+    const pinned = (alias: string) => spawnSync("ssh-keygen", ["-F", alias, "-f", knownHosts], { encoding: "utf8" }).status;
+    const hostKeyAlias = (args: string[]) => args.find((arg) => arg.startsWith("HostKeyAlias="))!.slice("HostKeyAlias=".length);
+
+    const viaAlias = fakeRunner(0);
+    const aliased = harness(home, [{ status: 200, body: RUNNING }], viaAlias.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], aliased.io, aliased.deps)).toBe(0);
+    expect(hostKeyAlias(viaAlias.calls[0].args)).toBe(TAILSCALE_ALIAS);
+    expect(pinned(TAILSCALE_ALIAS)).toBe(1);
+
+    const viaConsole = fakeRunner(0);
+    const fallback = harness(home, [{ status: 200, body: { ...RUNNING, alias: null } }], viaConsole.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], fallback.io, fallback.deps)).toBe(0);
+    expect(hostKeyAlias(viaConsole.calls[0].args)).toBe(HAND_ID);
+    expect(pinned(HAND_ID)).toBe(0);
   });
 
   it("runs in the project folder with --project", async () => {

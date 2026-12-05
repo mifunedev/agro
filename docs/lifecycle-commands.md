@@ -529,7 +529,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - The brain remote is `hand-<index>`. SSH, `exec`, `fetch`, and the remote
   connect to `sandbox@<alias>` over Tailscale. The alias is the tailnet
   (MagicDNS) name of the hand. If the hand has no alias, SSH connects to the
-  console SSH host. The brain pins the host key by the hand uuid.
+  console SSH host. The brain pins the Tailscale host key under
+  `<uuid>.tailscale` and the console SSH host key under `<uuid>`.
 - The brain must be in the same tailnet as the hand. To join a tailnet, run
   `agro tool install tailscale`, then `tailscale up`.
 - The first connection can ask for a one-time Tailscale SSH check in a browser.
