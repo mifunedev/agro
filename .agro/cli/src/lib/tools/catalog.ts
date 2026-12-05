@@ -219,7 +219,7 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     verifyArgv: commandCheck("gh"),
     versionArgv: Object.freeze(["gh", "--version"]),
     notInstallableReason: (bin: string): string =>
-      `The GitHub CLI ships in the sandbox image. Run \`gh auth login\` inside the sandbox to authenticate it. On a host without a sandbox, install it with \`${bin} tool install gh --host\`.`,
+      `The GitHub CLI ships in the sandbox image. Run \`gh auth login\` inside the sandbox to authenticate it. To install it on the host, run \`${bin} tool install gh --host\`.`,
     hostInstallArgv: Object.freeze([
       "bash",
       "-lc",

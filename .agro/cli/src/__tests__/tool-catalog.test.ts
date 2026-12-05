@@ -124,6 +124,12 @@ describe("tool catalog shape", () => {
     }
   });
 
+  it("gives a host uninstaller only to a tool whose sandbox uninstaller exists or that installs on the host only", () => {
+    for (const t of TOOL_CATALOG) {
+      if (t.installArgv !== undefined && t.hostUninstallArgv !== undefined) expect(t.uninstallArgv, t.id).not.toBeNull();
+    }
+  });
+
   it("gives every host-capable tool a host installer", () => {
     for (const t of TOOL_CATALOG) {
       if (t.hostCapable) expect(resolveToolInstallArgv(t, true), t.id).toBeDefined();
@@ -370,7 +376,7 @@ describe("gh keeps the image copy and pins a host installer", () => {
     expect(resolveToolUninstallArgv(gh, "/opt/prefix", false)).toBeNull();
   });
 
-  it("points a host without a sandbox at the host installer", () => {
+  it("points the host at the host installer", () => {
     expect(gh.notInstallableReason?.("agro")).toContain("agro tool install gh --host");
     expect(gh.notInstallableReason?.("agro")).toContain("gh auth login");
   });
