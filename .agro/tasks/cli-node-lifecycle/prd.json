@@ -1,0 +1,110 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1717-cli-node-lifecycle",
+  "description": "agro hands auto-pause idle timeout: add `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `agro hands create --idle-timeout` for console hands, using the existing agro-console lifecycle API with no console change.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Console provider reads and writes the idle timeout",
+      "description": "As the `agro hands` command, I want console provider methods that read and write the idle timeout of one hand. I also want a create request that carries the idle timeout. Then the CLI verb has one tested client.",
+      "acceptanceCriteria": [
+        "`ConsoleHandProvider` in `.agro/cli/src/lib/hands/console-provider.ts` has `lifecycle(ref)` and `setIdleTimeout(ref, minutes)`. `minutes` is a positive integer, `0` (off), or `null` (console default).",
+        "Each method first sends `GET /api/nodes/<ref>` to get the node UUID, then sends `GET` or `PATCH /api/nodes/<uuid>/lifecycle`. The PATCH body is exactly `{\"idleTimeoutMinutes\":<minutes>}`.",
+        "Each method returns one value built from the console `NodeLifecycleView` body. The fields are `id`, `index`, `alias`, `tier`, `autoPauseApplies`, `idleTimeoutMinutes` (effective), `storedIdleTimeoutMinutes`, `idleMinutes` (`min`, `max`, `canDisable`, `default`), and `lastAutoPauseAt`.",
+        "A 403 response with code `BRAIN_TOKEN_FORBIDDEN` gives the error `lifecycle needs operator authority: rerun with --operator`.",
+        "A 422 response with code `LIFECYCLE_SETTING_OUT_OF_RANGE` on PATCH gives the error `--idle-timeout <value> is outside the allowed range for hand <ref>; run agro hands lifecycle <ref> --operator to see the range`. `<value>` is the number, `off`, or `default`.",
+        "`create` with `idleTimeoutMinutes` set (a number or `0`) adds `\"lifecycle\":{\"idleTimeoutMinutes\":<n>}` to the `POST /api/nodes` body. Without it, the body does not change. A 422 `LIFECYCLE_SETTING_OUT_OF_RANGE` on create gives the error `--idle-timeout <value> is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range`.",
+        "The worker writes the tests before the code. A new test file `.agro/cli/src/lib/hands/__tests__/console-provider.test.ts` covers each criterion above with a fake `fetch`, and asserts the method, path, and body of each request.",
+        "`npx vitest run .agro/cli/src/lib/hands/__tests__/console-provider.test.ts .agro/cli/src/commands/__tests__/hands.test.ts` exits 0.",
+        "`npm run typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Add `agro hands lifecycle` and `create --idle-timeout`",
+      "description": "As an operator, I want `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `agro hands create --idle-timeout <minutes|off|default>` so that I can read and set auto-pause from the CLI.",
+      "acceptanceCriteria": [
+        "`HANDS_VERBS` in `.agro/cli/src/command-table.ts` includes `lifecycle`, and `handsHelp` lists `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and the `--idle-timeout` create flag, with a paragraph that matches the Help tab of the spec mock.",
+        "`--idle-timeout` accepts a whole number of minutes greater than 0 (`^[1-9][0-9]*$`), `off` (sends `0`), or `default`. On `lifecycle`, `default` sends `null`. On `create`, `default` sends no lifecycle field. Any other value exits 1 with `--idle-timeout must be a whole number of minutes, off, or default` and sends no request. The flag accepts `--idle-timeout <v>` and `--idle-timeout=<v>`.",
+        "`agro hands lifecycle <hand>` prints five lines and exits 0. The lines are `hand: #<index> <alias>`, `tier: <tier>`, `auto-pause: <state>`, `range: <min>-<max> min, off allowed|off not allowed`, and `last auto-pause: <time or ->`. `<state>` is `after <n> min idle`, `after <n> min idle (console default)` when the stored value is null, `off`, or `does not apply (disposable or monthly hand)`.",
+        "With `--idle-timeout`, `lifecycle` sends the PATCH, then prints the same five lines for the returned state.",
+        "With `--json`, `lifecycle` prints one JSON line with exactly the fields of the spec `--json shapes` table, and nothing else on stdout. On an error, stdout is empty, stderr has one line, and the exit status is 1.",
+        "`lifecycle` with no hand, with two hands, or with an unknown flag exits 1 with the same messages as `pause`.",
+        "With `--provider exedev` or `--provider docker`, `lifecycle` exits 1 with `lifecycle applies only to console hands`, and `create --idle-timeout` exits 1 with `--idle-timeout applies only to console hands`. Neither sends a request or runs a provider command.",
+        "The worker writes the tests before the code. Tests in `.agro/cli/src/commands/__tests__/hands.test.ts` cover each criterion above through `runHands` with a fake `fetch`, including the brain-authority 403 line and the 422 line.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/` exits 0.",
+        "`npm run typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Document the verb and the flag",
+      "description": "As an operator, I want the docs and the changelog to describe `agro hands lifecycle` and `create --idle-timeout` so that I can find the feature without the source.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` lists `agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]` and `--idle-timeout` in the `agro hands` row of the verb table. \u00a7 Console hands has a bullet that states the read output, the three values, operator authority, the console range check, and the console-only scope.",
+        "`.agro/skills/sandbox/references/hands.md` names `agro hands lifecycle <hand> --operator --idle-timeout <minutes|off|default>` next to the `pause` guidance.",
+        "`CHANGELOG.md` has one `### Added` entry under `## [Unreleased]`, at most 250 characters, linked to issue #1717.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` reports no finding on the changed lines.",
+        "`npx vitest run` exits 0 for each docs or changelog test that the change touches (for example `git grep -ln \"lifecycle-commands.md\\|CHANGELOG\" -- '*test*'`)."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/sandbox/references/hands.md",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a command transcript of the built CLI against the live console so that I can confirm what shipped.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/cli-node-lifecycle/evidence/manual-review.md` holds the commands and the observed output of the built CLI `node .agro/cli/dist/agro.js` after `npm --prefix .agro/cli run build` exits 0.",
+        "The transcript has one read-only live read: `node .agro/cli/dist/agro.js hands lifecycle 96 --operator` and the same command with `--json`. The output shows the effective idle timeout of node 96.",
+        "The transcript has the brain-authority read `node .agro/cli/dist/agro.js hands lifecycle 96` and its observed line and exit status.",
+        "The transcript has three local refusals that send no request: `--idle-timeout 1.5`, `lifecycle` with no hand, and `--provider docker create --idle-timeout 30`.",
+        "The story runs no PATCH, no create, no pause, and no destroy against a real node. The transcript states that only tests cover the write path.",
+        "The transcript contains no token, no credential path content, and no email address."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/cli-node-lifecycle/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
