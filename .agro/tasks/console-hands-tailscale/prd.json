@@ -146,8 +146,8 @@
         "`npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "Reopened by /code-review 1727 pass 2 at 1cfe3c8a: the fetch check matches the string prefix `${sshDest}:` and refuses an ssh:// URL at the same host. Prior: Round 2 (82135b41, 2e16227a) repairs /code-review findings: fetch runs git remote get-url and, when the URL does not start with <sshDest>:, runs no fetch, exits 1, prints the set-url command (generic for every provider; advisor rejected an empty-URL skip that served only a test stub, replaced by an exedev fake-runner answer); pin test now reads HostKeyAlias from built ssh args; --help states <uuid>.tailscale / <uuid> pins and the fetch refusal; CHANGELOG #1726 entry states sshHost JSON is the alias, the separate pin, and the refusal; docs/lifecycle-commands.md states the refusal. Advisor ran: npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (657 passed); npm --prefix .agro/cli run typecheck exit 0; ste-check CHANGELOG.md no finding on the entry. Round 1: Advisor verified 64722a99: toHand uses one viaTailscale flag for sshHost and hostKeyAlias (<uuid>.tailscale on the alias path, <uuid> on the fallback); npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (655 passed); npm --prefix .agro/cli run typecheck exit 0; hands-project.test.ts 'pins the Tailscale host key apart from a console host key pinned under the uuid' makes an ed25519 key, pins it under <uuid> in a temp known_hosts: ssh-keygen -F <uuid>.tailscale exit 1, -F <uuid> exit 0; fallback keeps HostKeyAlias=<uuid>. docs/lifecycle-commands.md:532 states both pins. Exedev and docker providers unchanged. Also: 46478bde fixed the stale hands-docker remote expectation that failed CI on d51fe348.",
+      "passes": true,
+      "notes": "Round 3 (7f8fa6ec): fetch parses the remote host from [user@]host:path and ssh://[user@]host[:port]/path (remoteUrlHost) and refuses only when the host differs from sshHost; unparsed forms fetch as before. Tests: ssh:// same host fetches; ssh:// console host refused with no git fetch. Advisor ran: vitest commands+lib/hands exit 0 (659 passed); typecheck exit 0. Round 2 (82135b41, 2e16227a) repairs /code-review findings: fetch runs git remote get-url and, when the URL does not start with <sshDest>:, runs no fetch, exits 1, prints the set-url command (generic for every provider; advisor rejected an empty-URL skip that served only a test stub, replaced by an exedev fake-runner answer); pin test now reads HostKeyAlias from built ssh args; --help states <uuid>.tailscale / <uuid> pins and the fetch refusal; CHANGELOG #1726 entry states sshHost JSON is the alias, the separate pin, and the refusal; docs/lifecycle-commands.md states the refusal. Advisor ran: npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (657 passed); npm --prefix .agro/cli run typecheck exit 0; ste-check CHANGELOG.md no finding on the entry. Round 1: Advisor verified 64722a99: toHand uses one viaTailscale flag for sshHost and hostKeyAlias (<uuid>.tailscale on the alias path, <uuid> on the fallback); npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (655 passed); npm --prefix .agro/cli run typecheck exit 0; hands-project.test.ts 'pins the Tailscale host key apart from a console host key pinned under the uuid' makes an ed25519 key, pins it under <uuid> in a temp known_hosts: ssh-keygen -F <uuid>.tailscale exit 1, -F <uuid> exit 0; fallback keeps HostKeyAlias=<uuid>. docs/lifecycle-commands.md:532 states both pins. Exedev and docker providers unchanged. Also: 46478bde fixed the stale hands-docker remote expectation that failed CI on d51fe348.",
       "dependsOn": [
         "US-001"
       ],
@@ -160,8 +160,8 @@
         "CHANGELOG.md",
         "docs/lifecycle-commands.md"
       ],
-      "commit": "2e16227a",
-      "rounds": 2
+      "commit": "7f8fa6ec",
+      "rounds": 3
     }
   ],
   "pr": 1727
