@@ -17,7 +17,7 @@ Status: DRAFT
 - [ ] When `$prefix/bin/tailscale --version` already prints the latest version, the script downloads no tarball and exits 0.
 - [ ] A rerun of `agro tool install tailscale` runs the install script when Tailscale is already installed, in the sandbox and on the host. Other tools keep the `already installed` short-circuit.
 - [ ] A test runs the rendered script under `bash` with stub `curl` and `dpkg` on `PATH`. The test covers six cases: fresh install, update from an older version, current version, checksum refusal, invalid checksum file, and unresolved version.
-- [ ] `pnpm --dir .agro/cli exec vitest run src/__tests__/tool-catalog.test.ts src/__tests__/tool.test.ts src/__tests__/t3-mobile.test.ts` exits 0.
+- [ ] `pnpm exec vitest run .agro/cli/src/__tests__/tool-catalog.test.ts .agro/cli/src/__tests__/tool.test.ts .agro/cli/src/__tests__/t3-mobile.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli exec tsc --noEmit` exits 0.
 - [ ] `docs/installation.md` states that the tailscale install resolves the latest stable release, verifies the published checksum, and that a rerun of `agro tool install tailscale` updates it.
 - [ ] `CHANGELOG.md` `## [Unreleased]` has a `### Changed` or `### Security` entry for the change.
