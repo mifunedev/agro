@@ -179,8 +179,8 @@
         "The story creates no hand, VM, container, or microVM."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by advisor against node .agro/cli/dist/agro.js after pnpm build (exit 0); transcript in evidence/manual-review.md (gitignored). AC2: agro run -- true exit 1, 'unknown command \"run\"'. AC3: agro --help | grep -cE '^  agro run' = 0. AC4: agro tool list | grep -c microsandbox = 0. AC5: temp dir with .agro/ and agro.json run key: config show exit 0, one warning line; temp deleted. AC6: agro hands --help exit 0. AC7: no hand, VM, container or microVM created.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -188,7 +188,8 @@
       ],
       "files": [
         ".agro/tasks/retire-agro-run/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "2239a07c"
     }
   ]
 }
