@@ -1143,6 +1143,30 @@ describe("agro tool uninstall", () => {
     }
   });
 
+  it("gh: refuses removal inside the sandbox and runs nothing", async () => {
+    const repo = makeRepo();
+    const { calls, run } = hostRunner();
+    const { io, err } = makeIo();
+    expect(
+      await runToolUninstall(
+        "gh",
+        {
+          bin: "agro",
+          cwd: repo,
+          run,
+          env: { ...emptyStateHome().env, AGRO_EXECUTION_TARGET: "local" },
+          homedir: fakeHome().homedir,
+          interactive: false,
+          force: true,
+        },
+        io,
+      ),
+    ).toBe(1);
+    expect(hostText(err)).toContain("agro tool: gh cannot be removed by this command.");
+    expect(hostText(err)).toContain("sandbox image");
+    expect(calls).toEqual([]);
+  });
+
   it("gh: removes only the host binary while the sandbox runs and runs nothing in the container", async () => {
     const repo = makeRepo();
     const home = emptyStateHome();

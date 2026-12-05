@@ -600,9 +600,10 @@ export async function runToolUninstall(
     return 1;
   };
 
+  const hostOnly = entry.installArgv === undefined && entry.hostInstallArgv !== undefined;
+  if (hostOnly && runningInsideSandbox(opts.env ?? process.env)) return refuseRemoval();
   if (resolveToolUninstallArgv(entry, "", true) === null) return refuseRemoval();
 
-  const hostOnly = entry.installArgv === undefined && entry.hostInstallArgv !== undefined;
   const target = targetFor(root, run, opts.env);
   if (hostOnly || !isReachable(await resolveTargetStatus(target))) {
     return await uninstallFromHost("tool", entry, opts, io, run, (hostTarget, prefix) =>
