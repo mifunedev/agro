@@ -47,14 +47,15 @@
         "The run installs nothing on the host, starts no daemon, and removes the container."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed (worker, inspected by advisor): docker run --rm ubuntu:24.04 review.sh exit 0; run a installs 1.106.4, sha256sum OK, tailscale --version 1.106.4 equals live TarballsVersion; run b prints latest stable and requests only the JSON URL; run c with shim curl exits 1 naming the JSON URL. executed: no tailscaled process; docker ps -a shows no leftover container (advisor re-checked); image removed. reasoned: nothing installed on host (all installs inside the --rm container, host prefix untouched).",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/agro-cli-tailscale-latest/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "c941c29f"
     }
   ],
   "pr": 1715
