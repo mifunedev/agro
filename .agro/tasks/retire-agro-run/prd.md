@@ -175,6 +175,17 @@ None.
 - [ ] Each story passes.
 - [ ] `pnpm typecheck` exits 0.
 - [ ] CI is green on the task PR.
-- [ ] `git grep -nwE 'agro run|local/docker|local/msb' -- . ':!CHANGELOG.md' ':!.agro/tasks'` prints nothing.
+- [ ] `git grep -nwE 'agro run|local/docker|local/msb' -- . ':!CHANGELOG.md' ':!.agro/tasks' ':!*__tests__*'` prints only the retirement warning in `.agro/cli/src/lib/agro-config.ts`.
 
 ## Lessons
+
+- The routing record `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` hashes `docs/lifecycle-commands.md`. US-006 edited that file after US-005 recorded the replay, so the record went stale. US-005 reopened and the worker ran a fresh 17-case replay (17 of 17 matched). Outcome: dropped. The cost was one extra replay. A later plan can put docs edits before the replay story.
+- The US-005 worker started 17 fresh decision-only agents for the replay. `/delegate` says workers stay flat. The replay needs fresh contexts by design. Outcome: dropped. The eval procedure requires fresh agents.
+- Code review finding: the leftover `run` key warning named no remedy. Outcome: fixed in this PR (`93669125`).
+- Code review finding: the removal of `agro run --prune` left no documented cleanup for resources of killed runs. Outcome: fixed in this PR (`b6071d63`, CHANGELOG steps by the `agro.run.id` label and `msb rm --force agro-run-<id>`).
+- Code review finding: the CHANGELOG msb removal path ignored `NPM_USER_PREFIX` and the `hostTools.microsandbox` receipt. Outcome: fixed in this PR (`b6071d63`).
+- Code review finding: US-002 deleted the test that pins the egress proxy image by digest. Outcome: fixed in this PR (`8b3254e8`).
+- The task-level grep criterion matched the retirement warning and the tests that assert absence. Outcome: fixed in this PR. The criterion now excludes tests and names the warning.
+- The secret-exposure guard denied two advisor commands because their text held a msb removal path and the string `run.env`. No command read a secret file. Outcome: dropped as tooling friction.
+- The US-003 worker wrote the source before the tests. The tests check the exact required output. Outcome: dropped as a process observation.
+- The second review pass covered only the three repair commits. The advisor read each diff and checked its sources instead of a new `/code-review` run. Outcome: dropped as a process observation.
