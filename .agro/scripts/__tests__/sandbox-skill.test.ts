@@ -121,7 +121,7 @@ describe("sandbox skill", () => {
     const clone = hands.slice(hands.indexOf("For a GitHub source"));
     expect(clone.indexOf("matching brain checkout")).toBeLessThan(clone.indexOf("Then fetch"));
     expect(clone).toContain("remote get-url hand-<index>");
-    expect(clone).toContain("sandbox@<recorded-ssh-host>:projects/<owner>/<repo>");
+    expect(clone).toContain("sandbox@<alias>:projects/<owner>/<repo>");
     expect(clone).toContain("approved `/worktrees` project-clone workflow");
   });
 
@@ -160,7 +160,7 @@ describe("sandbox skill", () => {
     expect(hands).toContain("Application work runs directly in `projects/<owner>/<repo>` on the hand");
     expect(hands).toContain(`brain checkout is \`${brainPath}\``);
     expect(hands).toContain(`hand checkout is \`~/${handPath}\``);
-    expect(hands).toContain(`sandbox@<recorded-ssh-host>:${handPath}`);
+    expect(hands).toContain(`sandbox@<alias>:${handPath}`);
     expect(hands).toContain(`<vm>.exe.xyz:${handPath}`);
     expect(hands).toContain("agro hands --help");
     expect(brainPath).not.toBe(handPath);
