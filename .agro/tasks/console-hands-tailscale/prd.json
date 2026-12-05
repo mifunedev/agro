@@ -21,14 +21,15 @@
         "`npm --prefix .agro/cli run typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1-3 executed: toHand diff maps sshHost=alias when alias and console sshHost exist, fallback to console sshHost when alias null, null when console sshHost null; hostKeyAlias node.id unchanged; HostKeyAlias=<uuid> pinned in SSH_OPTIONS tests. 4 executed: hands-project exec test expects sandbox@calm-lynx and asserts no BatchMode. 5 executed: create --project remote hand-7 = sandbox@calm-lynx:projects/acme/widget. 6 executed: list --json sshHost quiet-otter; create --json sshHost calm-lynx, ssh \"ssh sandbox@calm-lynx\". 7 executed: alias-null test expects sandbox@hand-7.example. 8 executed: npx vitest run hands.test.ts hands-project.test.ts exit 0 (310 passed). 9 executed: npm --prefix .agro/cli run typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/console-provider.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         ".agro/cli/src/commands/__tests__/hands-project.test.ts"
-      ]
+      ],
+      "commit": "8fb4734e"
     },
     {
       "id": "US-002",
@@ -74,5 +75,6 @@
         ".agro/tasks/console-hands-tailscale/evidence/manual-review.md"
       ]
     }
-  ]
+  ],
+  "pr": 1727
 }
