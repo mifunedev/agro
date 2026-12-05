@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1714-agro-cli-tailscale-latest",
+  "description": "agro tool install tailscale installs the latest stable and stays updatable",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Resolve, verify, and refresh the latest stable Tailscale",
+      "description": "As an operator, I want `agro tool install tailscale` to install the latest stable Tailscale and a rerun to update it.",
+      "acceptanceCriteria": [
+        "The `tailscale` entry in `.agro/cli/src/lib/tools/catalog.ts` contains no pinned version and no pinned checksum. The string `1.102.3` does not occur in `.agro/cli/src`.",
+        "The install script reads `TarballsVersion` from `https://pkgs.tailscale.com/stable/?mode=json`, downloads `tailscale_<version>_<arch>.tgz` for `amd64` or `arm64`, and checks it with `sha256sum -c` against the published `<tarball>.sha256`.",
+        "When the version does not match `[0-9]+.[0-9]+.[0-9]+`, the script exits non-zero, names the JSON URL on stderr, and downloads no tarball.",
+        "When the published checksum is not 64 hex characters, the script exits non-zero. When the tarball does not match the checksum, the script exits non-zero. In both cases `$prefix/bin/tailscale` stays unchanged.",
+        "When `$prefix/bin/tailscale --version` already prints the latest version, the script downloads no tarball and exits 0.",
+        "A rerun of `agro tool install tailscale` runs the install script when Tailscale is already installed, in the sandbox and on the host. Other tools keep the `already installed` short-circuit.",
+        "A test runs the rendered script under `bash` with stub `curl` and `dpkg` on `PATH`. The test covers six cases: fresh install, update from an older version, current version, checksum refusal, invalid checksum file, and unresolved version.",
+        "`pnpm --dir .agro/cli exec vitest run src/__tests__/tool-catalog.test.ts src/__tests__/tool.test.ts src/__tests__/t3-mobile.test.ts` exits 0.",
+        "`pnpm --dir .agro/cli exec tsc --noEmit` exits 0.",
+        "`docs/installation.md` states that the tailscale install resolves the latest stable release, verifies the published checksum, and that a rerun of `agro tool install tailscale` updates it.",
+        "`CHANGELOG.md` `## [Unreleased]` has a `### Changed` or `### Security` entry for the change.",
+        "The changed tracked code adds no explanatory comments."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/tools/catalog.ts",
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/__tests__/tool-catalog.test.ts",
+        ".agro/cli/src/__tests__/tool.test.ts",
+        "docs/installation.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Manual review evidence",
+      "description": "As a reviewer, I want a transcript of the real install script against the live Tailscale stable channel.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/agro-cli-tailscale-latest/evidence/manual-review.md` holds a transcript of the rendered install script in a throwaway `ubuntu` container with a fresh `HOME` and `NPM_USER_PREFIX`. In the transcript, the first run installs the latest version and `tailscale --version` prints it. A second run downloads nothing.",
+        "The transcript shows a refusal when `TarballsVersion` does not resolve.",
+        "The run installs nothing on the host, starts no daemon, and removes the container."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/agro-cli-tailscale-latest/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
