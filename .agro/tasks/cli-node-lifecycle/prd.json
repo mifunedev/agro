@@ -104,7 +104,7 @@
       ],
       "priority": 4,
       "passes": false,
-      "notes": "",
+      "notes": "Worker commit 419b397c (transcript). AC1 executed: npm --prefix .agro/cli run build exit 0. AC2 NOT MET: both operator reads exit 2 'not logged in to agro-console: run agro auth login' (no credentials on host). AC3 executed (advisor rerun): node .agro/cli/dist/agro.js hands lifecycle 96 -> 'agro hands lifecycle: lifecycle needs operator authority: rerun with --operator' exit 1 against the live console. AC4 partial: docker refusal exit 1 with no preflight; the 1.5 and no-hand refusals stop at the credential check (exit 2) because resolveHandsConsoleConfig runs before parseLifecycle; tests cover both messages. AC5 reasoned: no PATCH/create/pause/destroy ran. AC6 executed: grep for Bearer/email in the transcript finds none.",
       "dependsOn": [
         "US-002"
       ],
@@ -114,5 +114,6 @@
       "external": false
     }
   ],
-  "pr": 1718
+  "pr": 1718,
+  "blocked": "US-004 AC2 needs a live read of node 96 with operator authority, but this host has no agro auth login credentials: 'agro hands lifecycle 96 --operator' exits 2 'not logged in to agro-console: run agro auth login'. Need one of: (A) the operator runs 'agro auth login' on this host (VM tranquil-grove-j2r76c), then the advisor reruns the read-only transcript; or (B) supervisor accepts tests as evidence for AC2 and the two validation refusals of AC4 (hands.test.ts covers both), and the advisor revises AC2/AC4 to match. The advisor did not obtain or invent credentials."
 }
