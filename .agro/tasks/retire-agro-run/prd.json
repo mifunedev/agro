@@ -99,8 +99,8 @@
         "`pnpm exec vitest run .agro/cli/src/__tests__/tool-catalog.test.ts .agro/cli/src/__tests__/tool.test.ts .agro/cli/src/__tests__/sandbox.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "AC1 executed: git grep id microsandbox catalog.ts exit 1. AC2 executed: tool.test.ts 'rejects the retired microsandbox tool as unknown' passes. AC3 executed: sandbox.test.ts refusal case kept and passes. AC4 executed: vitest tool-catalog, tool, sandbox exit 0. Typecheck exit 0.",
       "dependsOn": [
         "US-002"
       ],
@@ -109,7 +109,8 @@
         ".agro/cli/src/__tests__/tool-catalog.test.ts",
         ".agro/cli/src/__tests__/tool.test.ts",
         ".agro/cli/src/__tests__/sandbox.test.ts"
-      ]
+      ],
+      "commit": "c3c33e92"
     },
     {
       "id": "US-005",
