@@ -1051,7 +1051,7 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
   if (sshDest !== null) {
     const current = deps.run("git", ["-C", found.path, "remote", "get-url", remote], { stdio: "capture" });
     const url = current.stdout?.trim() ?? "";
-    if (current.status === 0 && url !== "" && !url.startsWith(`${sshDest}:`)) {
+    if (current.status === 0 && !url.startsWith(`${sshDest}:`)) {
       const expected = `${sshDest}:${handProjectPath(parsed.project)}`;
       io.stderr(
         `${prefix}: remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${found.path} remote set-url ${remote} ${expected}\n`,

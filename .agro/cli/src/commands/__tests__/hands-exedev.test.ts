@@ -66,6 +66,7 @@ function fakeRunner(replies: Replies = {}) {
     }
     if (cmd === "ssh" && args[4] === "exe.dev") return replies.write ?? { status: 0, stdout: "" };
     if (cmd === "ssh") return { status: replies.ssh ?? 0 };
+    if (cmd === "git" && args.includes("get-url")) return { status: 0, stdout: `${DEST}:projects/acme/widget\n` };
     return { status: replies.git ?? 0 };
   };
   return { calls, run };
