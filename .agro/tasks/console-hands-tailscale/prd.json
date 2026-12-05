@@ -44,8 +44,8 @@
         "`npx vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/scripts/__tests__/sandbox-skill.test.ts` has no failure except the baseline failure \"keeps validation contracts without teaching shell polling\"."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Round 1 (b0354376): help, docs, skill ref, changelog done; hands.test exit 0. Failed: sandbox-skill.test.ts clone-retrieval assertions still expect sandbox@<recorded-ssh-host> (outside owned files); reopened with the test file added to files. Routing replay staleness moved to US-003.",
+      "passes": true,
+      "notes": "Round 1 (b0354376): help, docs, skill ref, changelog done; hands.test exit 0. Failed: sandbox-skill.test.ts clone-retrieval assertions still expect sandbox@<recorded-ssh-host> (outside owned files); reopened with the test file added to files. Routing replay staleness moved to US-003. | Round 2 accepted (b0354376 + 1f2e2674). 1 executed: help-text diff states sandbox@<alias> over Tailscale, same tailnet, one-time browser check. 2 executed: lifecycle-commands.md console section states the three facts; grep finds sandbox@<sshHost> only in the generic ssh JSON field line, where sshHost is now the alias. 3 executed: hands.md table row and both remote examples use sandbox@<alias>. 4 executed: one ### Changed entry under [Unreleased] linking #1726. 5 executed: sandbox-skill.test.ts lines 124/163 expect sandbox@<alias>. 6 executed: npx vitest run hands.test.ts hands-project.test.ts sandbox-skill.test.ts: 317 passed, 1 failed = recorded baseline (keeps validation contracts...); typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -56,7 +56,8 @@
         "CHANGELOG.md",
         ".agro/scripts/__tests__/sandbox-skill.test.ts"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "1f2e2674"
     },
     {
       "id": "US-003",
