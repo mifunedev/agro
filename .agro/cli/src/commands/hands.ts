@@ -386,10 +386,14 @@ the current branch. \`create --clone\` clones
 https://github.com/<owner>/<repo>.git on the hand with the hand's own git
 credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
-runs \`git fetch hand-<index>\` in the brain project. SSH connects to
-sandbox@<sshHost> for console hands and to <vm>.exe.xyz in a login shell for
-exe.dev hands. For docker hands, it connects to sandbox@<container name> or
-sandbox@127.0.0.1 on the published port in a login shell. SSH uses the
+runs \`git fetch hand-<index>\` in the brain project. For console hands, SSH
+connects to sandbox@<alias> over Tailscale. The alias is the tailnet name of
+the hand. If the hand has no alias, SSH connects to the console SSH host. The
+brain must be in the same tailnet as the hand. The first connection can ask
+for a one-time Tailscale SSH check in a browser. SSH waits until the check
+completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
+For docker hands, it connects to sandbox@<container name> or sandbox@127.0.0.1
+on the published port in a login shell. SSH uses the
 default brain key and pins each hand's host key by its uuid, VM name, or
 container id.
 `;

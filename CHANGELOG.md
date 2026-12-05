@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Changed
+
+- Connect `agro hands` SSH, `exec`, `fetch`, and the `hand-<index>` remote to a console hand at `sandbox@<alias>` over Tailscale ([#1726](https://github.com/mifunedev/agro/issues/1726)).
+
 ## [0.45.0] - 2026-12-05
 
 ### Added
