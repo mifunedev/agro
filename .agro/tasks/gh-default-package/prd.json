@@ -101,15 +101,16 @@
         "The story deletes the temp dir, and `test ! -e <temp dir>` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 0cb849b7 (worker transcript; advisor read evidence/manual-review.md and re-checked). 1: every command runs node .agro/cli/dist/agro.js (built from 5d6f24b3), one fenced block each with exit codes. 2: real home read-only: tool list exit 0 (gh installable yes, docker-cli system yes), tool status gh exit 0 (KIND installable, gh version 2.106.1, on the host: yes), tool status gh --json exit 0 (kind installable, installable true, location host). 3: HOME=$T/home PATH=$T/shim (shim = /usr/local/bin + /usr/bin symlinks minus gh; `PATH=$T/shim command -v gh` exit 1): tool install gh --path <worktree> exit 0 (sha256 OK, $T/home/.local/bin/gh, hostTools.gh written), tool status gh exit 0 (installable yes), tool uninstall gh exit 0 (binary removed, hostTools {}). Extra: second install prints \"gh: already installed (gh)\" exit 0 with no download; second uninstall exit 1 \"agro tool: no record of installing gh on this host.\" 4: sha256sum /usr/bin/gh before and after d7c84653fee9e492ca7da25ba8619635e9d7b6d6d7ce3f1f0e0dea67bb61675c; advisor re-ran it after acceptance: same. 5: rm -rf \"$T\"; test ! -e \"$T\" exit 0; advisor ls of gh-review.* finds nothing.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/tasks/gh-default-package/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "0cb849b7"
     },
     {
       "id": "US-005",
