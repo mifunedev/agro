@@ -64,6 +64,36 @@ Status: DRAFT
 - [ ] The transcript records the `sha256sum` of `/usr/bin/gh` before and after, and the two values are equal.
 - [ ] The story deletes the temp dir, and `test ! -e <temp dir>` exits 0.
 
+### US-005: [agro-console] Brain nodes install gh at preparation
+
+Repository: `mifunedev/agro-console`, issue mifunedev/agro-console#951, branch `feat/951-gh-host-default`, worktree `projects/agro-console/.worktrees/feat/951-gh-host-default`. Paths in this story are relative to that worktree.
+
+**Description:** As a brain node owner, I want `gh` on the node after setup so that I sign in to GitHub without an install step.
+
+**Acceptance Criteria:**
+
+- [ ] The rendered `agro-brain-prepare` script runs `agro tool install gh --host --path /home/sandbox/.agro/workspaces/harness` through `as_user`, after the marker exists, on each run.
+- [ ] A test with a fake `agro` asserts that the gh install call follows `agro workspace create harness` and runs as the ssh user.
+- [ ] A test asserts that a failed gh install writes `agro-brain-prepare: agro tool install gh --host failed` to stderr, keeps the marker, and leaves the script exit status 0.
+- [ ] A test asserts that a failed workspace create runs no gh install.
+- [ ] `packages/shared/src/__tests__/fixtures/pool-cloud-init-sha256.json` changes only the pool digest. The sandbox and cold digests do not change.
+- [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` that links mifunedev/agro-console#951 and names the agro release dependency.
+- [ ] `pnpm --filter @agro-console/shared test` exits 0.
+- [ ] `pnpm layering:test` exits 0.
+- [ ] `pnpm type-check` exits 0.
+
+### US-006: [agro-console] Walkthrough step 4 without the apt install
+
+Repository: `mifunedev/agro-console`, same worktree as US-005.
+
+**Description:** As a reader of the console design, I want walkthrough step 4 to match the node, without an apt install of `gh`.
+
+**Acceptance Criteria:**
+
+- [ ] `docs/design/console-mvp.md` does not contain `sudo apt-get install -y gh`.
+- [ ] Step (4) of the walkthrough in `docs/design/console-mvp.md` shows `gh auth login && gh auth setup-git` and states that node setup installs `gh` with `agro tool install gh --host`.
+- [ ] `git diff --stat origin/development -- docs/` lists only `docs/design/console-mvp.md`.
+
 ## Summary
 
 The listing says `baked-in` because `kind` is a static catalog field that describes the sandbox image. The catalog `.agro/cli/src/lib/tools/catalog.ts` sets `kind: "baked-in"`, `hostCapable: false`, and no installer for `gh` and `docker-cli`. Lines 19 to 24 of `.devcontainer/Dockerfile` install `gh` from the GitHub CLI apt repository. When no sandbox is reachable, `collectProbes` in `.agro/cli/src/lib/execution/status.ts` probes the host and sets `location: "host"`. The function `rowOf` in `.agro/cli/src/commands/tool.ts` copies `entry.kind`. The same function sets `installable` from `installArgv`, and `installArgv` is a sandbox fact. A host-mode node therefore reports an image fact about a machine without an image. The help of `agro tool` also states `Most tools are baked into the image`. The catalog bakes 2 of 14 tools into the image.
@@ -123,14 +153,15 @@ The spec artifact `.agro/tasks/gh-default-package/spec.html` holds the evidence,
 
 ## Out of Scope
 
-- The agro-console bootstrap change that installs `gh` by default on host-mode nodes (`mifunedev/agro-console`). This task records the proposal only.
+- A `gh` install on agro-console hands nodes (`cli` role). Those nodes have no step runner.
+- A console deploy, a migration, or a change to a running node.
 - `gh auth login` and any credential provisioning.
 - A change to the sandbox image.
 - Building or starting a sandbox on this node.
 
 ## Open Questions
 
-1. The node default for host-mode nodes needs a change in `mifunedev/agro-console`: run `agro tool install gh --host` at node bootstrap, and replace walkthrough step 4 (`sudo apt-get install -y gh`). This repository cannot make that change. The supervisor decides the owner and the scope. Label: external.
+1. Resolved. The node default for host-mode nodes needs a change in `mifunedev/agro-console`. Operator decision through the supervisor: do the change as a second draft PR in that repository. US-005 and US-006 own it. The console step needs an agro release that ships `agro tool install gh --host`. Until that release, the step fails on the node, logs the failure, and does not fail node preparation. Both PR bodies state this order.
 
 ## Acceptance Criteria
 

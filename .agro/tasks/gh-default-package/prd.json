@@ -109,6 +109,57 @@
         ".agro/tasks/gh-default-package/evidence/manual-review.md"
       ],
       "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "[agro-console] Brain nodes install gh at preparation",
+      "description": "As a brain node owner, I want `gh` on the node after setup so that I sign in to GitHub without an install step.",
+      "acceptanceCriteria": [
+        "The rendered `agro-brain-prepare` script runs `agro tool install gh --host --path /home/sandbox/.agro/workspaces/harness` through `as_user`, after the marker exists, on each run.",
+        "A test with a fake `agro` asserts that the gh install call follows `agro workspace create harness` and runs as the ssh user.",
+        "A test asserts that a failed gh install writes `agro-brain-prepare: agro tool install gh --host failed` to stderr, keeps the marker, and leaves the script exit status 0.",
+        "A test asserts that a failed workspace create runs no gh install.",
+        "`packages/shared/src/__tests__/fixtures/pool-cloud-init-sha256.json` changes only the pool digest. The sandbox and cold digests do not change.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` that links mifunedev/agro-console#951 and names the agro release dependency.",
+        "`pnpm --filter @agro-console/shared test` exits 0.",
+        "`pnpm layering:test` exits 0.",
+        "`pnpm type-check` exits 0."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "repo": "mifunedev/agro-console",
+      "files": [
+        "packages/shared/src/index.ts",
+        "packages/shared/src/__tests__/cloud-init.test.ts",
+        "packages/shared/src/__tests__/fixtures/pool-cloud-init-sha256.json",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "[agro-console] Walkthrough step 4 without the apt install",
+      "description": "As a reader of the console design, I want walkthrough step 4 to match the node, without an apt install of `gh`.",
+      "acceptanceCriteria": [
+        "`docs/design/console-mvp.md` does not contain `sudo apt-get install -y gh`.",
+        "Step (4) of the walkthrough in `docs/design/console-mvp.md` shows `gh auth login && gh auth setup-git` and states that node setup installs `gh` with `agro tool install gh --host`.",
+        "`git diff --stat origin/development -- docs/` lists only `docs/design/console-mvp.md`."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "repo": "mifunedev/agro-console",
+      "files": [
+        "docs/design/console-mvp.md"
+      ],
+      "external": false
     }
   ],
   "pr": 1720
