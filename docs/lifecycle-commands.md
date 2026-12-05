@@ -56,7 +56,7 @@ Here, `local` means the host running `agro`, even on a remote VM.
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro hands list [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>]` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro hands list [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>]` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `agro hands lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -889,9 +889,30 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   keys. Without `--ssh-key`, `check` finds `~/.ssh/id_ed25519.pub` there. The
   command prints one line for the SSH key check, the free tier eligibility, and
   the org credit. The credit line never changes the exit status.
+- `agro hands lifecycle <hand>` prints the auto-pause setting of a console hand
+  in five lines: `hand`, `tier`, `auto-pause`, `range`, and `last auto-pause`.
+  `--json` prints one JSON line with `id`, `index`, `alias`, `tier`,
+  `autoPauseApplies`, `idleTimeoutMinutes`, `storedIdleTimeoutMinutes`,
+  `idleMinutes`, and `lastAutoPauseAt`. `--idle-timeout <minutes>` sets the
+  idle timeout to a whole number of minutes greater than 0. `--idle-timeout off`
+  turns auto-pause off. `--idle-timeout default` removes the stored value, and
+  the console default applies. `lifecycle` needs operator authority. With brain
+  authority, the console refuses the request, and the command prints
+  `lifecycle needs operator authority: rerun with --operator` and exits 1. The
+  console checks the range of the tier. If the console returns HTTP 422
+  `LIFECYCLE_SETTING_OUT_OF_RANGE`, the command prints
+  `--idle-timeout <value> is outside the allowed range for hand <hand>; run agro hands lifecycle <hand> --operator to see the range`
+  and exits 1.
+- `create --idle-timeout <minutes|off|default>` sets the idle timeout of the
+  new hand with brain authority or operator authority. With `default`,
+  `create` sends no value. The `create --json` line does not change. Another
+  value makes the command print
+  `--idle-timeout must be a whole number of minutes, off, or default` and exit
+  1 before it sends a request.
 - `--profile`, `--docker`, `--t3`, `--code-server`, `--desktop`,
-  `--disposable`, `--ssh-key`, `--count`, `--json` on `create`, and the `check` verb apply only to console
-  hands. The exe.dev and docker providers refuse them and exit 1.
+  `--disposable`, `--ssh-key`, `--count`, `--idle-timeout`, `--json` on
+  `create`, and the `check` and `lifecycle` verbs apply only to console hands.
+  The exe.dev and docker providers refuse them and exit 1.
 
 ### exe.dev hands
 

@@ -221,6 +221,8 @@ agro hands destroy <hand> --yes
 If the same task needs the hand again, use `agro hands pause <hand>`.
 Use `agro hands resume <hand>` before continuing that task.
 All three providers support `pause` and `resume`.
+To change when a console hand pauses itself, run
+`agro hands lifecycle <hand> --operator --idle-timeout <minutes|off|default>`.
 Confirm the resulting state with `agro hands list`.
 Never destroy an unrelated hand or a borrowed VM.
 
