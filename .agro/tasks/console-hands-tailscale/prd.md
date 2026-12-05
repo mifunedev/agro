@@ -73,6 +73,11 @@ Status: DRAFT
 - [ ] A test proves that `agro hands exec <hand> -- <cmd>` on a console hand with an alias runs `ssh` with `StrictHostKeyChecking=accept-new` and `HostKeyAlias=<uuid>.tailscale`. It also proves that `fetch` and `create --project` put the same options in `GIT_SSH_COMMAND`.
 - [ ] A test proves the pre-existing pin case. A `known_hosts` file pins a key under `<uuid>` and has no entry for the alias-path `HostKeyAlias`. The alias-null fallback still uses `HostKeyAlias=<uuid>`.
 - [ ] `docs/lifecycle-commands.md` states that the brain pins the Tailscale host key under `<uuid>.tailscale` and the console SSH host key under `<uuid>`.
+- [ ] `agro hands fetch <hand> --project <owner>/<repo>` reads the URL of the remote `hand-<index>`. When the URL does not start with `<sshDest>:`, `fetch` runs no `git fetch`, exits 1, and prints the `git remote set-url` command that points the remote at `<sshDest>:projects/<owner>/<repo>`. A test proves this for a remote at the console SSH host.
+- [ ] The pre-existing pin test looks up the `HostKeyAlias` value from the built `ssh` arguments, not a constant.
+- [ ] The `agro hands --help` text states that the brain pins a console hand host key under `<uuid>.tailscale` over Tailscale and under `<uuid>` at the console SSH host.
+- [ ] The `CHANGELOG.md` entry states that `sshHost` in `list --json` and `create --json` is the alias for a console hand.
+- [ ] `docs/lifecycle-commands.md` states the `fetch` refusal for a remote at another host.
 - [ ] `npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0.
 
 ## Summary
@@ -152,3 +157,14 @@ None.
 - [ ] Each PR body names the URL of the other PR.
 
 ## Lessons
+
+- **Operator-approved sandbox-boundary exception.** This session ran directly on the VM `tranquil-grove-j2r76c` (hand 96), not in a sandbox. The operator approved that exception for this task. Outcome: recorded; no change to the boundary rule.
+- **A self-connection proves nothing about Tailscale SSH.** A keyscan and an `exec` from hand 96 to its own alias reached the local sshd, not `tailscaled`. The keyscan showed one host key on both names, and the PRD first concluded that the uuid pin stayed valid. A separate brain then failed with `REMOTE HOST IDENTIFICATION HAS CHANGED`. Outcome: fixed in US-006 with a per-transport `HostKeyAlias`. Run transport checks from a separate peer.
+- **Upgrade path for brains with an old pin.** A brain that reached a console hand through the console SSH host holds a pin under `<uuid>`. The Tailscale path now pins under `<uuid>.tailscale`, so the first Tailscale contact accepts a new key and the old pin stays unused. Outcome: fixed in US-006, with a test that uses a real `known_hosts` file.
+- **US-005 authority.** The brain token owns no hands: `hands list` returned `[]`, and `exec 96` returned HTTP 403 `BRAIN_TOKEN_TARGET_FORBIDDEN`. The advisor approved `--operator` for read-only commands. The CLI read its own login, and no agent read the credentials file. Outcome: recorded; no change.
+- **Owned files missed dependent tests and fixtures.** US-001 omitted `hands-docker.test.ts`, which failed CI on `d51fe348`. US-002 omitted `sandbox-skill.test.ts` and the routing replay fixture. Outcome: fixed in the change (46478bde, the reopened US-002, and US-003). When a story changes a shared mapping or a hashed instruction file, list every test that asserts on it.
+- **A doc edit invalidates the routing replay.** `decisions.json` hashes `hands.md` and `lifecycle-commands.md`. Each edit needs fresh decision-only replays. Outcome: re-recorded twice (070e3deb, b436a1e2).
+- **Path guard.** A hook denied a command that referenced `~/.config`. The advisor dropped the command and used no workaround. Outcome: recorded.
+- **Tooling.** `pnpm` is not installed on this VM, so the session used `npx -y pnpm@10.33.0`. Locally, 14 tests fail on a missing `zsh` and on umask 0077, and `sandbox-skill.test.ts` "keeps validation contracts without teaching shell polling" fails on `main` too. CI passes all of them. Outcome: environment only; no change.
+- **No override knob.** The PR adds no config field to pick the transport. The alias is the default, and the console SSH host is the fallback when a hand has no alias (YAGNI). Outcome: decision recorded.
+- **Upstream supervisor lesson (Duty 2 two-step send).** `herdr pane send-keys Enter` can arrive before Claude Code finishes ingesting a multi-line `herdr agent send`. The text then sits unsubmitted as "[Pasted text #N]" while both commands exit 0. A successful send proves nothing. After Enter, confirm submission: the agent goes to working, or the prompt line no longer shows the pasted text. If the prompt still shows "[Pasted text", press Enter again. Outcome: recorded as directed; outside the changed surface.

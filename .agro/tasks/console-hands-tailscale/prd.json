@@ -68,8 +68,8 @@
         "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "Re-recorded after US-006 (b436a1e2): freeze, run 1 17, build all exit 0; 17 decisions, 17/17 match oracle route and owners, observedModel claude-opus-5-5 only; diff limited to decisions.json and evidence/replay (frozen.json, R1-R17). Advisor ran npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts: exit 0 (33 passed). 1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added under evidence/replay; build runs gradeDecisions (provenance equals sourceProvenance()). 2 executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests).",
+      "passes": false,
+      "notes": "Reopened: the US-006 repair edits docs/lifecycle-commands.md. Prior: Re-recorded after US-006 (b436a1e2): freeze, run 1 17, build all exit 0; 17 decisions, 17/17 match oracle route and owners, observedModel claude-opus-5-5 only; diff limited to decisions.json and evidence/replay (frozen.json, R1-R17). Advisor ran npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts: exit 0 (33 passed). 1 executed: decisions.json holds 17 decisions (one per cases.json case), observedModel claude-opus-5-5, handles replay1726-R1..R17, fresh decision-only; driver diff vs docker-hand-provider round14 differs only in evidence path and handle prefix; raw outputs force-added under evidence/replay; build runs gradeDecisions (provenance equals sourceProvenance()). 2 executed by advisor: npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0 (33 tests).",
       "dependsOn": [
         "US-002",
         "US-006"
@@ -138,19 +138,26 @@
         "A test proves that `agro hands exec <hand> -- <cmd>` on a console hand with an alias runs `ssh` with `StrictHostKeyChecking=accept-new` and `HostKeyAlias=<uuid>.tailscale`. It also proves that `fetch` and `create --project` put the same options in `GIT_SSH_COMMAND`.",
         "A test proves the pre-existing pin case. A `known_hosts` file pins a key under `<uuid>` and has no entry for the alias-path `HostKeyAlias`. The alias-null fallback still uses `HostKeyAlias=<uuid>`.",
         "`docs/lifecycle-commands.md` states that the brain pins the Tailscale host key under `<uuid>.tailscale` and the console SSH host key under `<uuid>`.",
+        "`agro hands fetch <hand> --project <owner>/<repo>` reads the URL of the remote `hand-<index>`. When the URL does not start with `<sshDest>:`, `fetch` runs no `git fetch`, exits 1, and prints the `git remote set-url` command that points the remote at `<sshDest>:projects/<owner>/<repo>`. A test proves this for a remote at the console SSH host.",
+        "The pre-existing pin test looks up the `HostKeyAlias` value from the built `ssh` arguments, not a constant.",
+        "The `agro hands --help` text states that the brain pins a console hand host key under `<uuid>.tailscale` over Tailscale and under `<uuid>` at the console SSH host.",
+        "The `CHANGELOG.md` entry states that `sshHost` in `list --json` and `create --json` is the alias for a console hand.",
+        "`docs/lifecycle-commands.md` states the `fetch` refusal for a remote at another host.",
         "`npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands` exits 0, and `npm --prefix .agro/cli run typecheck` exits 0."
       ],
       "priority": 6,
-      "passes": true,
-      "notes": "Advisor verified 64722a99: toHand uses one viaTailscale flag for sshHost and hostKeyAlias (<uuid>.tailscale on the alias path, <uuid> on the fallback); npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (655 passed); npm --prefix .agro/cli run typecheck exit 0; hands-project.test.ts 'pins the Tailscale host key apart from a console host key pinned under the uuid' makes an ed25519 key, pins it under <uuid> in a temp known_hosts: ssh-keygen -F <uuid>.tailscale exit 1, -F <uuid> exit 0; fallback keeps HostKeyAlias=<uuid>. docs/lifecycle-commands.md:532 states both pins. Exedev and docker providers unchanged. Also: 46478bde fixed the stale hands-docker remote expectation that failed CI on d51fe348.",
+      "passes": false,
+      "notes": "Reopened by /code-review 1727 at c466d73c: fetch on a remote at the console SSH host sends HostKeyAlias=<uuid>.tailscale and pins the console key there; pin test used a constant; help text says pins by uuid; JSON sshHost meaning change missing from CHANGELOG. Prior: Advisor verified 64722a99: toHand uses one viaTailscale flag for sshHost and hostKeyAlias (<uuid>.tailscale on the alias path, <uuid> on the fallback); npx vitest run .agro/cli/src/commands/__tests__/ .agro/cli/src/lib/hands exit 0 (655 passed); npm --prefix .agro/cli run typecheck exit 0; hands-project.test.ts 'pins the Tailscale host key apart from a console host key pinned under the uuid' makes an ed25519 key, pins it under <uuid> in a temp known_hosts: ssh-keygen -F <uuid>.tailscale exit 1, -F <uuid> exit 0; fallback keeps HostKeyAlias=<uuid>. docs/lifecycle-commands.md:532 states both pins. Exedev and docker providers unchanged. Also: 46478bde fixed the stale hands-docker remote expectation that failed CI on d51fe348.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
-        ".agro/cli/src/lib/hands/console-provider.ts",
-        ".agro/cli/src/commands/__tests__/hands.test.ts",
-        ".agro/cli/src/commands/__tests__/hands-project.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        "CHANGELOG.md",
         "docs/lifecycle-commands.md"
       ],
       "commit": "64722a99",
