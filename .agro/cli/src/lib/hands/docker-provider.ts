@@ -1,5 +1,5 @@
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
-import { microvmImageRef } from "../execution/microvm-target.js";
+import { mifunetuImageRef } from "../version.js";
 import { join } from "node:path";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
@@ -646,7 +646,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   async function create(request: HandRequest): Promise<HandOutcome<Hand>> {
     let image: string;
     try {
-      image = microvmImageRef(deps.version);
+      image = mifunetuImageRef(deps.version);
     } catch {
       return fail(`docker hands need a released CLI version; this CLI is ${deps.version}`);
     }

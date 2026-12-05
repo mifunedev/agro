@@ -13,3 +13,12 @@ export function parseReleaseVersion(value: string): string | undefined {
 export function officialImageRef(version: string): string {
   return `${OFFICIAL_IMAGE}:${RELEASE_VERSION.test(version) ? version : "latest"}`;
 }
+
+export const MIFUNETU_IMAGE = "ghcr.io/mifunedev/mifunetu";
+
+export function mifunetuImageRef(version: string): string {
+  if (parseReleaseVersion(version) !== version) {
+    throw new Error(`${MIFUNETU_IMAGE} has no image for CLI version ${version}`);
+  }
+  return `${MIFUNETU_IMAGE}:${version}`;
+}

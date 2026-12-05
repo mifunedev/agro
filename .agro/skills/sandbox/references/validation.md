@@ -9,7 +9,6 @@
    - [Hosting matrix](#second-scenario-the-agro-hosting-matrix)
    - [Hermes generated home](#third-scenario-the-hermes-generated-home)
    - [Docker egress](#fourth-scenario-the-docker-egress-allowlist)
-   - [agro run modes](#fifth-scenario-the-agro-run-modes)
 4. [Verify](#verify)
 5. [Cleanup](#cleanup)
 6. [Failure remedies](#failure-remedies)
@@ -144,28 +143,6 @@ To test a branch, start the run detached on the driver host. Set `<branch>` to t
 
 ```bash
 AGRO_REF=<branch> setsid nohup bash "$SKILL/scripts/run.sh" exedev checks/docker-egress.sh > run.out 2>&1 < /dev/null &
-cat run.out
-```
-
-### Fifth scenario: the agro run modes
-
-`checks/agro-run-matrix.sh` tests the `agro run` modes on a new `console` node. The check uses host mode. The check installs AGRO with the curl installer at `INSTALL_URL`, runs `sudo usermod -aG kvm "$USER"`, and installs msb `0.7.13` with `agro tool install microsandbox`. When the installed AGRO installs a different msb release, the check uses the pinned upstream installer. Then the check creates a scratch git repository under `mktemp`, writes `agro.json` in it for each row, and deletes it at the end. The new `kvm` group applies only to a new login, so each microVM row runs through `sg kvm`.
-
-| Row | PASS when |
-|---|---|
-| `X01-container-exit` | `agro run -- sh -c 'exit 7'` exits 7. |
-| `X02-service-reach` | With `run.services.postgres` (`postgres:17-alpine`, ready `pg_isready`), a `node -e` command connects to the host `postgres` on port 5432. |
-| `X03-egress-allow` | With `access.egress` `allowlist` and `access.egressAllow` `["example.org"]`, `curl https://example.org` through the proxy returns 200. |
-| `X04-egress-deny` | With the same configuration, the proxy refuses the CONNECT to `https://example.com` with 403. |
-| `X05-microvm-exit` | `agro run --isolation microvm -- sh -c 'id -un; exit 7'` prints `sandbox` and exits 7. Without `/dev/kvm`, the row prints `SKIPPED`. |
-| `X06-microvm-boot` | `X05` appended a line to `${AGRO_HOME:-~/.agro}/runs/microvm.jsonl`, and that line has `bootToExitMs`. The detail holds the value. Without `/dev/kvm`, the row prints `SKIPPED`. |
-| `X07-refusals` | `--isolation microvm` with `run.services` exits 1, and `--isolation vm` exits 1. |
-| `X08-leftovers` | Cleanup leaves no `agro-run-` Docker container, Docker network, or msb sandbox. |
-
-The check needs the `console` provider, `CONSOLE_SSH_IDENTITY`, an `agro auth login` sign-in on the driver host, and the free tier node spec `n4`. Before the check creates the node, `agro hands check --provider console --operator` must pass on the driver host. Run `bash "$SKILL/scripts/run.sh" console --preflight` to run the check first. When `INSTALL_URL` has no value and the host has AGRO `0.32.0` or later, the check skips the install. Start the run detached on the driver host:
-
-```bash
-setsid nohup bash "$SKILL/scripts/run.sh" console checks/agro-run-matrix.sh > run.out 2>&1 < /dev/null &
 cat run.out
 ```
 

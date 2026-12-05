@@ -6,17 +6,16 @@ export const instructionFiles = [
   ".agro/skills/sandbox/SKILL.md",
   ".agro/skills/sandbox/references/exedev.md",
   ".agro/skills/sandbox/references/hands.md",
-  ".agro/skills/sandbox/references/local-docker.md",
-  ".agro/skills/sandbox/references/local-msb.md",
   ".agro/skills/sandbox/references/providers.md",
   ".agro/skills/sandbox/references/rationale.md",
   ".agro/skills/sandbox/references/validation.md",
+  ".agro/skills/worktrees/SKILL.md",
   "docs/lifecycle-commands.md",
 ] as const;
 export const casesFile = ".agro/scripts/__tests__/fixtures/sandbox-routing/cases.json";
 export const decisionsFile = ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json";
-export const routes = ["local/docker", "local/msb", "hands", "exedev", "validation", "lifecycle", "clarify"];
-export const owners = ["agro-run", "agro-hands", "exedev-api", "validation-driver", "lifecycle", "herdr", "worktrees"];
+export const routes = ["host", "hands", "exedev", "validation", "lifecycle", "clarify"];
+export const owners = ["host", "agro-hands", "exedev-api", "validation-driver", "lifecycle", "herdr", "worktrees"];
 export const caseIds = Array.from({ length: 17 }, (_, i) => `R${i + 1}`);
 type ObjectValue = Record<string, unknown>;
 

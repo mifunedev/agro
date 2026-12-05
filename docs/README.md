@@ -20,7 +20,7 @@ Start with the guides below.
 - [`.agro/` directory layout](agro-directory-layout.md)
 - [Sandbox Python](sandbox-python.md)
 - [Registry portability contract and exception list](../.agro/scripts/registry-portability.md)
-- [Runtimes overview](runtimes/overview.md) · [MicroSandbox](runtimes/microsandbox.md)
+- [Runtimes overview](runtimes/overview.md)
 
 ## Harnesses
 

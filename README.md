@@ -104,7 +104,6 @@ Run the remaining commands in a Herdr pane. Install only the tools you need:
 | `herdr` | Interactive terminal workspace | Install on demand |
 | `agent-browser` | Browser automation | Install on demand |
 | `cloudflared` | Public tunnels for local apps | Install on demand |
-| `microsandbox` | MicroVM runtime CLI | Install on demand |
 | `tailscale` | Private network connectivity | Install on demand |
 | `aws` | AWS CLI v2 | Install on demand |
 | `gws` | Google Workspace CLI | Install on demand |

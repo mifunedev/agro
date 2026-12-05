@@ -41,7 +41,6 @@ export const AGRO_COMMANDS: Readonly<Record<string, readonly string[] | null>> =
   harness: INSTALLER_SUBCOMMANDS,
   tool: TOOL_SUBCOMMANDS,
   gateway: null,
-  run: null,
   egress: EGRESS_VERBS,
   hands: HANDS_VERBS,
   auth: AUTH_VERBS,

@@ -17,12 +17,11 @@ const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", ".."
 const read = (p: string): string => readFileSync(join(REPO_ROOT, p), "utf8");
 
 describe("tool catalog shape", () => {
-  it("lists the thirteen known tools", () => {
+  it("lists the twelve known tools", () => {
     expect(toolIds()).toEqual([
       "agent-browser",
       "herdr",
       "cloudflared",
-      "microsandbox",
       "docker-cli",
       "gh",
       "tailscale",
@@ -40,7 +39,6 @@ describe("tool catalog shape", () => {
       "agent-browser",
       "herdr",
       "cloudflared",
-      "microsandbox",
       "tailscale",
       "code-server",
       "ffmpeg",
@@ -91,7 +89,6 @@ describe("tool catalog shape", () => {
       "agent-browser",
       "herdr",
       "cloudflared",
-      "microsandbox",
       "tailscale",
       "code-server",
       "ffmpeg",
@@ -103,16 +100,6 @@ describe("tool catalog shape", () => {
       expect(body, id).toContain("sha256sum -c -");
       expect(body, id).not.toContain("refs/heads/");
     }
-  });
-
-  it("pins the microsandbox install to msb 0.7.13", () => {
-    const body = findTool("microsandbox")?.installArgv?.join("\n") ?? "";
-    expect(body).toContain(
-      'curl -fsSL "https://raw.githubusercontent.com/superradcompany/microsandbox/v0.7.13/scripts/install.sh"',
-    );
-    expect(body).toContain("sha=800af0b3ee6343f25a8f4bb95e1b7cc300cf08812a47aaad4c9fa6e577032be7");
-    expect(body).toContain("sed -i 's/^    get_latest_version$/    VERSION=v0.7.13/'");
-    expect(body).toContain('"$prefix/bin/msb" --version | grep -qF 0.7.13');
   });
 
   it("keeps every user-level host installer clear of the operating system package manager", () => {
@@ -157,7 +144,6 @@ describe("tool catalog shape", () => {
     expect(withVersion).toEqual([
       "herdr",
       "cloudflared",
-      "microsandbox",
       "docker-cli",
       "gh",
       "tailscale",
