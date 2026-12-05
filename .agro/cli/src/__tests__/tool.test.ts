@@ -1283,7 +1283,6 @@ describe("tool location reporting", () => {
         "agent-browser",
         "herdr",
         "cloudflared",
-        "microsandbox",
         "gh",
         "tailscale",
         "code-server",
