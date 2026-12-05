@@ -274,7 +274,7 @@ export function createConsoleProvider(
     if (!result.ok) {
       if (isOperatorRefusal(result)) return { ok: false, error: OPERATOR_AUTHORITY_LINE };
       if (patch !== undefined && isOutOfRange(result)) {
-        return { ok: false, error: outOfRangeLine(patch.minutes, `hand ${ref}`, ref) };
+        return { ok: false, error: outOfRangeLine(patch.minutes, `hand ${ref}`, normalizeHandRef(ref)) };
       }
       return { ok: false, error: result.message };
     }
