@@ -231,10 +231,13 @@ Decision: stop — STOP-CONVERGED (delta 0.009 ≤ spread 0.017). This is the th
 
 Correctness channel: the three verified defects above are fixed by story US-005 and recorded below as an ungraded post-final edit, because the cap allows no further round.
 
-## Post-final edit (ungraded)
+## Post-final edits (ungraded)
 
 Revision: `fa183f5e` (story US-005). Defects: the three round 3 verified defects in `pr-body.md` — method item 7 named the advisor as the fixer (against SKILL.md Rule 6); the Self-grade Results line called round 3 both graded and ungraded; the Verification block predated the US-004 SKILL.md edit. The edit also writes the round 3 result into the Self-grade section and adds US-005 to Stories.
-Reason for no graded round: round 3 used the third and last improvement round that the `--rounds` cap (3) allows under rubric v1.
+Revision: `9ca21b72` (story US-006). Change: two bullets in the `pr-body.md` Lessons section (the outcome-precedence gap and the records disclosure).
+Revision: `8d029bd0` (story US-007). Change: the "Advisor gate run" block at the end of the `pr-body.md` Verification section.
+Revision: story US-008 (this disclosure fix). Change: this list and the matching sentence in the `pr-body.md` Self-grade section.
+Reason for no graded round for these edits: round 3 used the third and last improvement round that the `--rounds` cap (3) allows under rubric v1.
 
 Outcome note: at round 3 two stop conditions held at once: `decision: stop` (STOP-CONVERGED) and the `--rounds` cap (STOP-OPERATOR). The advisor records STOP-CONVERGED because the stop rule held at round 2 and held again at round 3; the cap did not cut the run short. SKILL.md does not state which outcome wins when both hold; the PR Lessons record this.
 

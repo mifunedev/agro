@@ -114,7 +114,7 @@ The skill grades itself. Rubric: `.agro/tasks/grade-skill/rubric.md` (version 1,
 
 Round record: `.agro/tasks/grade-skill/grades.md`. Round 0 graded head `0d7040b` (mean 0.709, SD 0.012).
 
-Results: round 0 (baseline, `0d7040b`) mean 0.709; round 1 mean 0.925 (continue); round 2 mean 0.922, delta −0.003 ≤ spread 0.017, STOP-CONVERGED; round 3 (correctness-channel round for US-004) mean 0.931, delta 0.009 ≤ spread 0.017, STOP-CONVERGED, and the `--rounds` cap of 3 is reached. Final mean 0.931; gain +0.222 over the baseline under rubric v1. US-005 is an ungraded post-final edit that `grades.md` records.
+Results: round 0 (baseline, `0d7040b`) mean 0.709; round 1 mean 0.925 (continue); round 2 mean 0.922, delta −0.003 ≤ spread 0.017, STOP-CONVERGED; round 3 (correctness-channel round for US-004) mean 0.931, delta 0.009 ≤ spread 0.017, STOP-CONVERGED, and the `--rounds` cap of 3 is reached. Final mean 0.931; gain +0.222 over the baseline under rubric v1. US-005, US-006, US-007 and US-008 are ungraded post-final edits that `grades.md` records.
 
 The live record of the source run is at `ryaneggz/pages@8918a1e` (`mifune-http-aliases/grades.md`).
 
