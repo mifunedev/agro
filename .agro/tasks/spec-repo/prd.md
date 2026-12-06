@@ -123,3 +123,11 @@ None.
 - [ ] `build-index.py` on a temporary clone of ryaneggz/pages prints a page count and writes an index that lists the pages.
 - [ ] `resolve-repo.sh` prints `use ryaneggz/pages` for the operator account.
 - [ ] Draft PR opened against `development`.
+
+## Lessons
+
+- Claim: an empty spec repository classified as `taken` would send a rerun after `create` to `<owner>/specs`. Evidence: `/code-review low 1739` finding on `resolve-repo.sh`; the new `empty` state and its tests pass (70 tests). Outcome: fixed in this PR.
+- Claim: the index linked raw directory names as `href`, so a name such as `javascript:x` or `a#b` gave an unsafe or broken link. Evidence: advisor review of US-002; the encoded-href test passes. Outcome: fixed in this PR.
+- Claim: "stop after use" in `serve.md` contradicted the long-running server that the operator asked for. Evidence: advisor review of US-004. Outcome: fixed in this PR.
+- Claim: an unlinked record without `prd.json` shows the status `page` although it has no page. Evidence: the fixture entry `delta-plan` in `evidence/index-all.png`. Outcome: dropped, because the documented status rule gives `page`, and the entry has no link, so the reader can tell it apart.
+- Claim: `gh repo clone` used SSH on this host and failed with "Host key verification failed". Evidence: the acceptance clone of ryaneggz/pages. Outcome: dropped as tooling friction; `git clone https://…` worked.
