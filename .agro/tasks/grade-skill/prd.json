@@ -143,6 +143,27 @@
       ],
       "external": false,
       "commit": "fa183f5e"
+    },
+    {
+      "id": "US-006",
+      "title": "Record two run lessons in the PR body",
+      "description": "As an operator, I want the outcome-precedence gap and the records disclosure in the PR Lessons.",
+      "acceptanceCriteria": [
+        "pr-body.md Lessons has a bullet: at round 3 the stop rule and the --rounds cap held together; SKILL.md does not say which outcome wins; the run recorded STOP-CONVERGED because the stop rule held in rounds 2 and 3. Dropped: open for operator direction.",
+        "pr-body.md Lessons has a bullet disclosing that the advisor wrote only the run records (rubric.md, grades.md, reports/, prd.md, prd.json, and the verbatim PR-body snapshot in pr-body.md at 4d1eaad); workers made every other tracked edit.",
+        "No other change."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Advisor-verified: git show 9ca21b72 adds exactly two Lessons bullets to pr-body.md with the briefed text - reasoned.",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "9ca21b72"
     }
   ],
   "pr": 1737

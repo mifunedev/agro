@@ -88,6 +88,16 @@ Status: DONE (draft PR #1737, issue #1736; self-grade STOP-CONVERGED, final mean
 - [x] pr-body.md Verification shows the gate commands re-run at the US-005 commit with their output, plus reports.mjs/stats.mjs output for round 3.
 - [x] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
 
+### US-006: Record two run lessons in the PR body
+
+**Description:** As an operator, I want the outcome-precedence gap and the records disclosure in the PR Lessons.
+
+**Acceptance Criteria:**
+
+- [x] pr-body.md Lessons has a bullet: at round 3 the stop rule and the --rounds cap held together; SKILL.md does not say which outcome wins; the run recorded STOP-CONVERGED because the stop rule held in rounds 2 and 3. Dropped: open for operator direction.
+- [x] pr-body.md Lessons has a bullet disclosing that the advisor wrote only the run records (rubric.md, grades.md, reports/, prd.md, prd.json, and the verbatim PR-body snapshot in pr-body.md at 4d1eaad); workers made every other tracked edit.
+- [x] No other change.
+
 ## Summary
 
 The Mifune HTTP aliases scope graded a spec page with a weighted completeness rubric (`mifune-http-aliases/rubric.md` on branch `page/mifune-http-aliases-scope` of `ryaneggz/pages`) and a council of independent graders. This task turns that method into one reusable canonical skill.
