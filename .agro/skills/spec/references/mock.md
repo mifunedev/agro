@@ -7,7 +7,7 @@ behavior.
 ## Inputs
 
 - The Scope part: the stories and the decisions.
-- The Design part: the stages, when the page has a Design part.
+- The Design part: the stages, the diagram nodes, and the states, when the page has a Design part.
 - The files that each story changes, from `prd.md`.
 
 ## Method
@@ -18,6 +18,7 @@ behavior.
 4. Mark each value that the operator has not decided as open. Link the open value to its decision in the Scope part.
 5. Write each screen with the styles of the target product, so that the screen looks like the product after the change.
 6. When a decision has options, show the recommended option first. Show each alternative under its own label.
+7. Name, on each mock screen, the component or the state of the Design part that the screen realizes, for example `Realizes: <component>` or `Realizes: <state>`. Use the node name of the Design diagram or the state name of the state table.
 
 ### Mock form for a change with no user interface
 
@@ -45,10 +46,12 @@ the Mock part and the reason for the omission.
 - A screen table with the ID, the route, and the files of each screen.
 - One mock screen for each story that changes visible behavior.
 - A `PROPOSAL` label and a file list on each mock screen.
+- The component or the state that each mock screen realizes.
 
 ## Completion check
 
 - Each mock screen has a `PROPOSAL` label.
 - Each mock screen names each file in its scope.
+- Each mock screen names the component or the state that the screen realizes.
 - Each open value links to its decision in the Scope part.
 - If the page has no Mock tab, the Scope part names the Mock part and the reason.
