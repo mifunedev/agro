@@ -113,8 +113,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran: description 461 chars with TRIGGER when:, SKILL.md 77 lines (executed: read, wc). Description names all 10 HANDS_VERBS (executed: compared against command-table.ts:13; test reads the list). Routes to /validate-agro, /herdr, /worktrees (executed: read). None of the 6 banned strings in description (executed: grep loop). Route table rows host and hands only; ## Select a route kept (executed: grep). sourceSha guard and ordered-default toContain strings kept except moved exedev strings (reasoned: worker diff review, test passes). hands.md Prerequisites token order line 72 and no console token remedy agro auth login (executed: grep). lifecycle documented lines 217-219 with operator authority (executed: grep). Failure remedies table header and first four rows equal Remedy table (executed: read). Remaining rows hold the 13 sourceSha sentences (worker script check; reasoned). Test asserts auth, lifecycle, header, four rows (worker report, test green). 6-file vitest 98 passed, 1 failed = declared observed replay case (executed). pnpm typecheck exit 0 (executed). ste-check SKILL.md + hands.md exit 0 (executed). Test-first: 12c652d5 failed 2/7 before content.",
       "dependsOn": [
         "US-002"
       ],
@@ -123,7 +123,8 @@
         ".agro/skills/hands/references/hands.md",
         ".agro/scripts/__tests__/hands-skill.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "a68076b3"
     },
     {
       "id": "US-004",
