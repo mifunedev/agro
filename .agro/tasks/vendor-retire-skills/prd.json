@@ -1,0 +1,134 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1733-vendor-retire-skills",
+  "description": "agro vendor removes retired skill paths: .agro/manifest.json gets a retire glob list, and runUpdate deletes each matching target file before the copy step and prints each removed path.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Manifest carries a retire list",
+      "description": "As a maintainer, I want `.agro/manifest.json` to hold a `retire` list of payload globs so that a PR that retires a skill adds one line.",
+      "acceptanceCriteria": [
+        "`Manifest` in `.agro/cli/src/lib/manifest.ts` has the field `retire?: string[]`.",
+        "The function `loadManifest` returns the parsed `retire` array for an array value, and returns `retire: []` for an absent key or a non-array value.",
+        "`.agro/manifest.json` holds `\"retire\": [\"skills/sandbox/**\", \"skills/remote-sandbox/**\"]`.",
+        "`.agro/cli/src/__tests__/manifest.test.ts` asserts the three `loadManifest` results above, and the existing `toEqual` cases include `retire: []`.",
+        "`pnpm test .agro/cli/src/__tests__/manifest.test.ts` exits 0.",
+        "`pnpm --dir .agro/cli typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "1 reasoned: Manifest has retire?: string[] (diff). 2 reasoned: loadManifest uses Array.isArray(parsed.retire) ? parsed.retire : []; tests cover array, absent, string. 3 reasoned: .agro/manifest.json retire lists skills/sandbox/** and skills/remote-sandbox/**. 4 reasoned: manifest.test.ts adds 3 retire cases; toEqual cases include retire: []. 5 executed: pnpm test .agro/cli/src/__tests__/manifest.test.ts exit 0 (16 passed). 6 executed: pnpm --dir .agro/cli typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/manifest.ts",
+        ".agro/cli/src/__tests__/manifest.test.ts",
+        ".agro/manifest.json"
+      ],
+      "commit": "055f7224"
+    },
+    {
+      "id": "US-002",
+      "title": "Vendor deletes listed paths and prints each one",
+      "description": "As an operator, I want `agro vendor` to delete each matched target file and print its path, so that a retired skill leaves the project.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/vendor.ts` exports `retireControlPayload(targetOh, manifest, opts, report)`. The function deletes each regular file under `targetOh` whose relative path matches a `retire` glob, and returns the count of deleted files.",
+        "The function calls `assertDestInTarget` for each path before it deletes the path. The function never follows a symlink and never deletes a path outside `targetOh`.",
+        "After the deletions, the function removes each directory under a matched glob that holds no file.",
+        "`runUpdate` in `.agro/cli/src/commands/update.ts` calls `retireControlPayload` before `copyControlPayload`. `runUpdate` prints one line `remove <rel>` for each deleted file, with the `[dry-run] ` prefix under `--dry-run`.",
+        "The summary line of `runUpdate` reports the count of removed files, for example `0 created, 2 overwritten, 1 removed, 0 skipped`.",
+        "Under `--dry-run`, `runUpdate` prints each `remove <rel>` line and deletes no file.",
+        "Red test first: in `.agro/cli/src/__tests__/update.test.ts`, a target that holds `.agro/skills/sandbox/SKILL.md` and a source manifest with `\"retire\": [\"skills/sandbox/**\"]` ends without `.agro/skills/sandbox/`, and stdout contains `remove skills/sandbox/SKILL.md`. The test fails before the change and passes after it.",
+        "A target skill that no `retire` glob names, for example `.agro/skills/my-skill/SKILL.md`, stays byte for byte after the run.",
+        "A source manifest with `\"retire\": []`, or with no `retire` key, leaves every target file in place.",
+        "A null manifest (whole-tree mode) deletes no file.",
+        "The retire step skips each path that a `manifest.exclude` glob matches, for example `skills/sandbox/.env` and `skills/sandbox/auth.json`.",
+        "The retire step reports `remove <rel>` and counts the file only after the deletion succeeds, or under `--dry-run`.",
+        "A `retire` entry without a `*` matches the path itself and each path under it, so `skills/remote-sandbox` acts as `skills/remote-sandbox/**`.",
+        "The `agro vendor --help` text in `.agro/cli/src/cli.ts` states that `agro vendor` deletes the files that the source `retire` list matches, and that `--dry-run` previews the deletions.",
+        "The retire step reads only the directories under the literal prefix of each `retire` entry. An unreadable directory outside those prefixes, such as `.agro/logs`, does not stop `agro vendor`.",
+        "The retire step skips each non-string `retire` element. The retire step removes a trailing `/` from each entry.",
+        "The retire step resolves each path with `realpathSync` and deletes no file whose real path lies outside `realpathSync(targetOh)`. A symlinked intermediate folder, such as `.agro/skills -> <outside dir>`, leaves each file in the outside directory in place.",
+        "Red test first: equal versions without `--force` make `runUpdate` delete each listed file and print `remove <rel>`. The run then prints `already up to date`, copies no file, and returns 0.",
+        "Under `--dry-run` with equal versions, `runUpdate` prints `[dry-run] remove <rel>` and deletes no file.",
+        "A refused downgrade deletes no file and returns 1.",
+        "Red test first: the retire step skips each path that the source payload ships. On an equal version without `--force`, a shipped file under a retired glob stays in place. The run prints no `remove` line for the file.",
+        "When a run with equal versions deletes files, `runUpdate` prints `<n> removed` before `already up to date`.",
+        "A `retire` entry with a wildcard in its first path segment, such as `**` or `*/x`, gets a refusal. `agro vendor` prints an error that names the entry and returns 1. The run deletes no file and copies no file.",
+        "A `retire` entry with a `.` or `..` segment gets the same refusal.",
+        "`pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.",
+        "`pnpm --dir .agro/cli typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "1 reasoned: retireControlPayload exported, walkFiles + globToRegExp, unlinkSync, returns count (diff). 2 reasoned+executed: assertDestInTarget before each unlink and rmdir; walkFiles skips symlinks; vendor.test.ts symlink case passes. 3 reasoned: empty dirs removed while dir/ matches a retire glob. 4 reasoned: runUpdate calls retire before copyControlPayload, after the version gate; prints remove <rel> with dryPrefix. 5-10 executed: update.test.ts runUpdate — retire cases (summary removed count, dry-run, red test, unlisted skill byte-equal, empty/absent list, null manifest, equal-version no-op). Worker showed red run: 5 failed before change. 11 executed: pnpm test vendor/update/manifest/cli.remote tests exit 0 (65 passed). 12 executed: pnpm --dir .agro/cli typecheck exit 0. Round 1 reopened by review: exclude-matched secrets deleted (important); report before unlink; bare directory entry matches nothing; vendor help text now false. Round 1 accepted at 37bf1443: exclude executed (vendor/update tests keep skills/sandbox/.env and auth.json); report-after-unlink executed (read-only dir test); bare entry executed (skills/remote-sandbox acts as /**, skills/remote-sandbox-extra untouched); help text reasoned (cli.ts diff names retire deletions and dry-run deletions). Worker red run: 4 failed before fix. Advisor: pnpm test vendor+update+cli-first-help exit 0 (69 passed); typecheck exit 0. Round 2 reopened by review pass 2: full-tree walk can hit EACCES outside retire prefixes (important); non-string entries throw; trailing slash matches nothing. Round 2 accepted at e5aca461: prefix walk executed (mode-000 .agro/logs/private test, root-guarded); non-string and trailing-slash entries executed (vendor + update tests). Worker red run: 4 failed before fix. Advisor: pnpm test .agro/cli exit 0 (56 files, 2253 passed, 3 skipped); typecheck exit 0. Round 3 reopened by review pass 3 (head a7e316b0): filesUnder lstats only the last prefix segment and assertDestInTarget compares strings, so a symlinked intermediate folder such as .agro/skills -> /shared makes unlinkSync delete outside targetOh (violates criterion 2). Pass-3 nits dropped: half-done run on EACCES (pre-existing class); node_modules/dist leftovers (exclude protects them); symlinked .agro root; dry-run create/overwrite count for a shipped retired path; retire entries never expire (operator decision 1); empty dirs under mid-glob stars. Pass-3 nit fixed by advisor: prd.md committed empty at a7e316b0, restored. Operator decision A (2026-12-06): repair round 3 authorized for the symlink escape. Round 3 accepted at ae334fad: symlink escape executed (vendor.test.ts intermediate .agro/skills link and nested .agro/skills/sandbox link, each entry alone; update.test.ts intermediate link: outside file unchanged, no remove line, exit 0). resolvesInPlace checks realpath before the prefix walk, before each unlink, and before each rmdir. Worker red run: 2 failed before fix. Advisor: pnpm test .agro/cli exit 0 (2255 passed, 3 skipped); typecheck exit 0. Round 4 authorized by the operator (2026-12-06): reverse decision 3B. The retire step runs on every agro vendor run, also with equal versions and no --force, with every existing safety check. CHANGELOG.md and docs/installation.md move to US-002 for this round, so that US-003 stays within its round cap. Round 4 accepted at aa7414d2: equal-version retire executed (update.test.ts: remove line, already up to date, no copy, exit 0); equal-version dry-run executed; refused downgrade executed (exit 1, no remove, file kept). runUpdate checks the downgrade refusal before the retire step. CHANGELOG.md and docs/installation.md state the retire step runs on each vendor run. Worker red run: 2 failed before fix. Advisor: pnpm test .agro/cli + sandbox-routing exit 0 (57 files, 2289 passed); typecheck exit 0; ste-check docs/installation.md exit 0; docs/lifecycle-commands.md diff 0 lines. Round 5 needed after review pass 5 (head ebb73dac): round 4 fixed the stale-stamp finding, but on an equal version without --force the retire step deletes a retired path that the source still ships, and no copy restores it. Pass-5 nits: abort on EACCES (dropped earlier); double count for a shipped retired path (same root cause); equal-version output prints remove lines then only already up to date, with no removed count; empty folders under mid-glob stars (dropped earlier); no guard on broad retire entries such as ** or cli/**; prd.md Status DRAFT (the /prd status vocabulary has no approved value). Operator decision (2026-12-06): option B plus a guard; US-002 repair round 5 authorized. (1) skip paths the source ships; (2) print the removed count before already up to date on an equal-version run; (3) refuse a retire entry that starts with a wildcard or names no specific folder, with an error and no deletion. Round 5 accepted at 81b340b5: shipped-path skip executed (equal-version shipped file kept, no remove line; upgrade case overwritten without remove); equal-version removed count executed (1 removed line, dry-run prefix); guard executed (** and */x refused on upgrade, equal-version and dry-run paths: exit 1, no deletion, no copy); dot segments executed (./skills, skills/../x refused). Real manifest entries pass the guard. Worker red run: 10 failed before fix. Advisor: pnpm test .agro/cli + sandbox-routing exit 0 (57 files, 2296 passed); typecheck exit 0; lifecycle-commands.md diff 0 lines.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/vendor.ts",
+        ".agro/cli/src/commands/update.ts",
+        ".agro/cli/src/__tests__/vendor.test.ts",
+        ".agro/cli/src/__tests__/update.test.ts",
+        ".agro/cli/src/cli.ts",
+        "CHANGELOG.md",
+        "docs/installation.md"
+      ],
+      "rounds": 5,
+      "commit": "81b340b5"
+    },
+    {
+      "id": "US-003",
+      "title": "Docs and changelog describe the retire list",
+      "description": "As an operator, I want the docs and the changelog to state that `agro vendor` deletes retired paths so that I need no manual `rm -rf` step.",
+      "acceptanceCriteria": [
+        "`docs/installation.md` § Equip an existing repo states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.",
+        "`git diff origin/development -- docs/lifecycle-commands.md` prints nothing, because `sandbox-routing.test.ts` hashes that file.",
+        "The `CHANGELOG.md` `[Unreleased]` section has one entry for the change that links issue #1733.",
+        "The `CHANGELOG.md` `[Unreleased]` entry that tells the operator to run `rm -rf .agro/skills/sandbox` states that `agro vendor` now deletes the folder.",
+        "`docs/installation.md` has a blank line between the retire paragraph and the line that starts with `Flags are in`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0.",
+        "`pnpm test .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Round 1 reopened by ci-red: sandbox-routing.test.ts failed 'stale source: instructionSha256' because docs/lifecycle-commands.md is a hashed instruction file of the routing replay. A re-record needs live model spend. Advisor revision per precedent cli-node-lifecycle: move the text to docs/installation.md and restore docs/lifecycle-commands.md. Round 1 accepted: 1 reasoned: docs/installation.md § Equip an existing repo adds the retire paragraph (remove <path>, --dry-run deletes nothing, only deletions). 2 executed: git diff origin/development -- docs/lifecycle-commands.md prints 0 lines. 3-4 reasoned: CHANGELOG entry from d8e355e7 links #1733 and replaces the rm -rf remedy. 5 executed: ste-check docs/installation.md exit 0. 6 executed: pnpm test sandbox-routing.test.ts + cli docs.test.ts exit 0 (43 passed). Full pnpm test: only the 7 baseline herdr-default failures. Round 2 reopened by review: blank line missing before the Flags line. Round 2 accepted at ef9cc40b: blank line executed (sed of section); exclude note reasoned (installation.md paragraph and CHANGELOG entry); ste-check docs/installation.md exit 0; lifecycle-commands.md diff 0 lines; sandbox-routing + docs + release-notes tests exit 0 (49 passed).",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "docs/installation.md",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "rounds": 2,
+      "commit": "ef9cc40b"
+    },
+    {
+      "id": "US-004",
+      "title": "Manual review transcript",
+      "description": "As the advisor, I want a command transcript of the real entry point so that the PR `## Manual review` section shows the behavior.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/vendor-retire-skills/evidence/manual-review.md` holds the transcript of the built CLI `node .agro/cli/dist/agro.js vendor --from <task worktree> --dry-run`, then the same command without `--dry-run`.",
+        "The transcript runs in a new temp directory that the story creates. The directory holds `.agro/cli/package.json` with version `0.0.1`, `.agro/skills/sandbox/SKILL.md`, and `.agro/skills/my-skill/SKILL.md`.",
+        "The transcript shows `remove skills/sandbox/SKILL.md` in both runs, no `skills/sandbox/` after the second run, and `skills/my-skill/SKILL.md` after both runs.",
+        "The story deletes the temp directory after the transcript and deletes no other data."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "1 executed: evidence/manual-review.md holds node .agro/cli/dist/agro.js vendor --from <worktree> --dry-run then without --dry-run, both exit 0. 2 executed: mktemp -d temp dir with .agro/cli/package.json 0.0.1, skills/sandbox/SKILL.md, skills/my-skill/SKILL.md. 3 executed: remove skills/sandbox/SKILL.md in both runs (evidence lines 88, 120); ls skills/sandbox fails after real run (line 150); my-skill sha256 282e95ea… unchanged across runs. 4 executed: temp dir deleted; ls -d exits 2 (line 200). Round 1 reopened by operator decision (2026-12-06): re-run the transcript on the current head e0f6b5b0 so the results match US-002 rounds 2 to 5. The operator also accepts dropping the symlinked-file and node_modules leftover finding. Round 1 accepted at ea983247: transcript re-run on head 34ae27fa (code identical to e0f6b5b0). Executed: upgrade dry-run and real run (remove skills/sandbox/SKILL.md; 464 created, 1 overwritten, 1 removed, 921 skipped; sandbox gone; my-skill digest unchanged); equal version (remove line, 1 removed, already up to date, exit 0; second run only already up to date); guard failure (retire ** refused on stderr, exit 1, no copy, file kept); missing source (exit 1); cleanup of 4 temp dirs (ls -d exit 2).",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/vendor-retire-skills/evidence/manual-review.md"
+      ],
+      "rounds": 1,
+      "commit": "ea983247"
+    }
+  ],
+  "pr": 1734,
+  "blockedCleared": "Operator decision A (2026-12-06): the operator allows US-002 repair round 3 to fix the symlink escape and clears blocked. The operator also accepts: exclude-matched files are never deleted (narrows decision 1); the docs move to docs/installation.md; a later folder with a retired name is deleted on each upgrade (recorded in Lessons). Operator decision (2026-12-06): option B plus a guard clears the round-5 block.",
+  "reviewed": "0c522f97b9ac8884b08fd7d5e70ea7f14f42e1e5"
+}

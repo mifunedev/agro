@@ -1,8 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveControlDir } from '../lib/layout.js';
-import { loadManifest, rootPayloadDirs } from '../lib/manifest.js';
-import { copyControlPayload, copyRootPayload, assertDestInTarget, type CopyReport } from '../lib/vendor.js';
+import { loadManifest, rootPayloadDirs, shouldShip } from '../lib/manifest.js';
+import {
+  copyControlPayload,
+  copyRootPayload,
+  retireControlPayload,
+  invalidRetireEntry,
+  assertDestInTarget,
+  type CopyReport,
+} from '../lib/vendor.js';
 
 export { assertDestInTarget };
 
@@ -80,32 +87,38 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
   const current = readCliVersion(targetControl);
   const cmp = compareVersions(available, current);
 
-  if (cmp > 0) {
-    io.stdout(dryPrefix + 'updating ' + targetName + ': ' + current + ' -> ' + available + '\n');
-  } else if (cmp === 0) {
-    if (!force) {
-      io.stdout(dryPrefix + bin + ' update: already up to date (v' + current + ')\n');
-      return 0;
-    }
-    io.stdout(dryPrefix + bin + ' update: re-overlay (v' + current + ', --force)\n');
-  } else {
-    if (!force) {
-      io.stderr(
-        bin + ' update: refusing downgrade (current v' +
-          current +
-          ' > source v' +
-          available +
-          '); pass --force to override\n',
-      );
-      return 1;
-    }
-    io.stdout(
-      dryPrefix + bin + ' update: downgrading ' + targetName + ': ' + current + ' -> ' + available + ' (--force)\n',
+  if (cmp < 0 && !force) {
+    io.stderr(
+      bin + ' update: refusing downgrade (current v' +
+        current +
+        ' > source v' +
+        available +
+        '); pass --force to override\n',
     );
+    return 1;
   }
 
   const manifest = loadManifest(fromControl);
-  if (manifest === null) {
+  const invalid = invalidRetireEntry(manifest);
+  if (invalid !== undefined) {
+    io.stderr(
+      bin + ' update: refusing retire entry "' + invalid + '": the entry must start with a named folder or file\n',
+    );
+    return 1;
+  }
+
+  const overlay = cmp !== 0 || force === true;
+  if (cmp > 0) {
+    io.stdout(dryPrefix + 'updating ' + targetName + ': ' + current + ' -> ' + available + '\n');
+  } else if (cmp < 0) {
+    io.stdout(
+      dryPrefix + bin + ' update: downgrading ' + targetName + ': ' + current + ' -> ' + available + ' (--force)\n',
+    );
+  } else if (overlay) {
+    io.stdout(dryPrefix + bin + ' update: re-overlay (v' + current + ', --force)\n');
+  }
+
+  if (manifest === null && overlay) {
     io.stdout(
       dryPrefix +
         bin + ' update: no ' + targetName + '/manifest.json in source; overlaying all of ' + targetName + '/ (whole-tree mode)\n',
@@ -134,8 +147,25 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
       case 'skip-exists':
         io.stdout(dryPrefix + 'skip ' + rel + ' (exists)\n');
         break;
+      case 'remove':
+        io.stdout(dryPrefix + 'remove ' + rel + '\n');
+        break;
     }
   };
+
+  const ships = (rel: string): boolean => {
+    const src = path.join(fromControl, rel);
+    return manifest !== null && shouldShip(rel, manifest) && existsSync(src) && lstatSync(src).isFile();
+  };
+  const removed = retireControlPayload(targetControl, manifest, { dryRun, ships }, report);
+
+  if (!overlay) {
+    if (removed > 0) {
+      io.stdout(dryPrefix + bin + ' update: ' + removed + ' removed\n');
+    }
+    io.stdout(dryPrefix + bin + ' update: already up to date (v' + current + ')\n');
+    return 0;
+  }
 
   const { skipped } = copyControlPayload(fromControl, targetControl, manifest, { force, dryRun }, report);
 
@@ -168,6 +198,8 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
       ' created, ' +
       overwritten +
       ' overwritten, ' +
+      removed +
+      ' removed, ' +
       (skipped + rootResult.skipped) +
       ' skipped\n',
   );

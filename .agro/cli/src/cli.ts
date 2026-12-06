@@ -276,7 +276,9 @@ Usage:
 Writes ONLY the ${stateNames(bin).controlDir}/ control plane (skills, scripts, CLI) into the
 current directory. An empty directory is equipped from scratch; everything else
 in your project is left untouched — it writes no ${stateNames(bin).configFile}, .env, AGENTS.md,
-.gitignore or .devcontainer/.
+.gitignore or .devcontainer/. It deletes the ${stateNames(bin).controlDir}/ files that the source
+manifest's retire list names, except files that its exclude list matches or
+that the source ships.
 
 Payload source precedence: --from <dir> > --from-remote > the CLI's own bundled
 ${stateNames(bin).controlDir}/ payload > a remote fetch announced on one line.
@@ -288,7 +290,8 @@ Flags:
                   the run). Conflicts with --from.
   --ref <ref>     Branch or tag for --from-remote (default: the clone's
                   default branch).
-  --dry-run       Preview the changes without writing anything.
+  --dry-run       Preview the changes, including deletions, without writing
+                  or deleting anything.
   --force         Override the up-to-date / downgrade gate.
 `);
 }

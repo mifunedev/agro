@@ -332,6 +332,391 @@ describe("runUpdate", () => {
 });
 
 
+function retireManifest(retire?: string[]): string {
+  const manifest: Record<string, unknown> = { include: ["**"], exclude: [] };
+  if (retire !== undefined) manifest.retire = retire;
+  return JSON.stringify(manifest);
+}
+
+describe("runUpdate — retire", () => {
+  it("removes files matched by a retire glob and prints each one", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: {
+        ".agro/manifest.json": retireManifest(["skills/sandbox/**"]),
+        ".agro/scripts/foo.sh": "#!/bin/sh\necho foo\n",
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/scripts/foo.sh": "#!/bin/sh\necho foo\n",
+        ".agro/skills/sandbox/SKILL.md": "old sandbox\n",
+        ".agro/skills/sandbox/refs/notes.md": "local edit\n",
+        ".agro/skills/my-skill/SKILL.md": "mine\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    const stdout = out.join("");
+
+    expect(rc).toBe(0);
+    expect(fs.existsSync(path.join(target, ".agro/skills/sandbox"))).toBe(false);
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(stdout).toContain("remove skills/sandbox/refs/notes.md\n");
+    expect(stdout).toMatch(/2 overwritten, 2 removed, \d+ skipped/);
+    expect(readFile(target, ".agro/skills/my-skill/SKILL.md")).toBe("mine\n");
+  });
+
+  it("keeps excluded secret files inside a retired folder", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: {
+        ".agro/manifest.json": JSON.stringify({
+          include: ["**"],
+          exclude: ["**/.env", "**/auth.json"],
+          retire: ["skills/sandbox/**", "skills/remote-sandbox"],
+        }),
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/skills/sandbox/.env": "SECRET=1\n",
+        ".agro/skills/sandbox/auth.json": "{}\n",
+        ".agro/skills/remote-sandbox/SKILL.md": "old\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    const stdout = out.join("");
+
+    expect(rc).toBe(0);
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(stdout).toContain("remove skills/remote-sandbox/SKILL.md\n");
+    expect(stdout).not.toContain("remove skills/sandbox/.env");
+    expect(stdout).not.toContain("remove skills/sandbox/auth.json");
+    expect(readFile(target, ".agro/skills/sandbox/.env")).toBe("SECRET=1\n");
+    expect(readFile(target, ".agro/skills/sandbox/auth.json")).toBe("{}\n");
+    expect(fs.existsSync(path.join(target, ".agro/skills/remote-sandbox"))).toBe(false);
+  });
+
+  it.skipIf(process.getuid?.() === 0)("an unreadable folder outside every retire prefix does not stop the run", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/logs/private/x.log": "x\n",
+      },
+    });
+    const locked = path.join(target, ".agro/logs/private");
+    fs.chmodSync(locked, 0o000);
+
+    let rc: number;
+    const { out, io } = mkIo();
+    try {
+      rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    } finally {
+      fs.chmodSync(locked, 0o755);
+    }
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(fs.existsSync(path.join(target, ".agro/skills/sandbox"))).toBe(false);
+  });
+
+  it("ignores non-string retire entries and strips a trailing slash", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: {
+        ".agro/manifest.json": JSON.stringify({
+          include: ["**"],
+          exclude: [],
+          retire: ["skills/sandbox/**", null, 3, "skills/remote-sandbox/"],
+        }),
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/skills/remote-sandbox/SKILL.md": "old\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(out.join("")).toContain("remove skills/remote-sandbox/SKILL.md\n");
+    expect(fs.existsSync(path.join(target, ".agro/skills/remote-sandbox"))).toBe(false);
+  });
+
+  it("leaves files behind a symlinked intermediate folder in place", async () => {
+    const outside = mkTmp();
+    writeFile(outside, "agent-skills/sandbox/SKILL.md", "outside\n");
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, { version: "0.1.0" });
+    fs.symlinkSync(path.join(outside, "agent-skills"), path.join(target, ".agro/skills"));
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).not.toContain("remove ");
+    expect(readFile(outside, "agent-skills/sandbox/SKILL.md")).toBe("outside\n");
+  });
+
+  it("keeps a retired path that the source still ships and overwrites it", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: {
+        ".agro/manifest.json": retireManifest(["skills/sandbox/**"]),
+        ".agro/skills/sandbox/SKILL.md": "new\n",
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).not.toContain("remove ");
+    expect(out.join("")).toContain("overwrite skills/sandbox/SKILL.md\n");
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("new\n");
+  });
+
+  it("dry-run prints each remove line and deletes nothing", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate(
+      { bin: "agro", targetDir: target, fromDir: from, dryRun: true },
+      io,
+    );
+
+    expect(rc).toBe(0);
+    expect(out).toContain("[dry-run] remove skills/sandbox/SKILL.md\n");
+    expect(out.every((l) => l.startsWith("[dry-run] "))).toBe(true);
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+  });
+
+  it("equal versions without --force still remove retired files and copy nothing", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/manifest.json": retireManifest(["skills/sandbox/**"]),
+        ".agro/scripts/foo.sh": "#!/bin/sh\necho from\n",
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/scripts/foo.sh": "#!/bin/sh\necho target\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    const stdout = out.join("");
+
+    expect(rc).toBe(0);
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\nagro update: 1 removed\nagro update: already up to date (v0.1.0)\n");
+    expect(stdout).not.toContain("overwrite ");
+    expect(stdout).not.toContain("create ");
+    expect(fs.existsSync(path.join(target, ".agro/skills/sandbox"))).toBe(false);
+    expect(readFile(target, ".agro/scripts/foo.sh")).toBe("#!/bin/sh\necho target\n");
+    expect(fs.existsSync(path.join(target, ".agro/manifest.json"))).toBe(false);
+  });
+
+  it("equal versions under --dry-run print each remove line and delete nothing", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.1.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate(
+      { bin: "agro", targetDir: target, fromDir: from, dryRun: true },
+      io,
+    );
+
+    expect(rc).toBe(0);
+    expect(out).toContain("[dry-run] remove skills/sandbox/SKILL.md\n");
+    expect(out).toContain("[dry-run] agro update: 1 removed\n");
+    expect(out.join("")).toContain("already up to date");
+    expect(out.every((l) => l.startsWith("[dry-run] "))).toBe(true);
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+  });
+
+  it("equal versions keep a retired path that the source ships and print only up to date", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/manifest.json": retireManifest(["skills/sandbox/**"]),
+        ".agro/skills/sandbox/SKILL.md": "new\n",
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "local\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toBe("agro update: already up to date (v0.1.0)\n");
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("local\n");
+  });
+
+  for (const bad of ["**", "*/x", "./skills", "skills/../x"]) {
+    it(`refuses retire entry ${bad} on every path, deleting and copying nothing`, async () => {
+      for (const [fromVersion, dryRun] of [
+        ["0.2.0", false],
+        ["0.1.0", false],
+        ["0.1.0", true],
+      ] as const) {
+        const from = mkTmp();
+        const target = mkTmp();
+        buildEquippedRepo(from, {
+          version: fromVersion,
+          controlPlane: {
+            ".agro/manifest.json": retireManifest(["skills/sandbox/**", bad]),
+            ".agro/scripts/brand-new.sh": "new\n",
+          },
+        });
+        buildEquippedRepo(target, {
+          version: "0.1.0",
+          controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n", ".agro/scripts/x/stale.sh": "s\n" },
+        });
+
+        const { out, err, io } = mkIo();
+        const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from, dryRun }, io);
+
+        expect(rc).toBe(1);
+        expect(err.join("")).toContain(
+          `agro update: refusing retire entry "${bad}": the entry must start with a named folder or file`,
+        );
+        expect(out.join("")).not.toContain("remove ");
+        expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+        expect(readFile(target, ".agro/scripts/x/stale.sh")).toBe("s\n");
+        expect(fs.existsSync(path.join(target, ".agro/scripts/brand-new.sh"))).toBe(false);
+      }
+    });
+  }
+
+  it("downgrade refusal deletes nothing", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.1.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, {
+      version: "0.2.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(1);
+    expect(out.join("")).not.toContain("remove ");
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+  });
+
+  for (const [label, retire] of [
+    ["an empty retire list", []],
+    ["no retire key", undefined],
+  ] as const) {
+    it(`${label} leaves every target file in place`, async () => {
+      const from = mkTmp();
+      const target = mkTmp();
+      buildEquippedRepo(from, {
+        version: "0.2.0",
+        controlPlane: { ".agro/manifest.json": retireManifest(retire ? [...retire] : undefined) },
+      });
+      buildEquippedRepo(target, {
+        version: "0.1.0",
+        controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
+      });
+
+      const { out, io } = mkIo();
+      const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+      expect(rc).toBe(0);
+      expect(out.join("")).not.toContain("remove ");
+      expect(out.join("")).toContain(" 0 removed, ");
+      expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+    });
+  }
+
+  it("a null manifest (whole-tree mode) deletes nothing", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, { version: "0.2.0" });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toContain("whole-tree mode");
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+  });
+});
+
 describe("runUpdate — preconditions", () => {
   it("8a. missing source .agro/ → rc 1, 'update source not found'", async () => {
     const from = mkTmp();

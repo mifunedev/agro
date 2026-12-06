@@ -4,9 +4,12 @@ import {
   mkdirSync,
   readdirSync,
   copyFileSync,
+  realpathSync,
+  rmdirSync,
+  unlinkSync,
 } from "node:fs";
 import path from "node:path";
-import { rootPayloadDirs, shouldShip, shouldShipFromRoot, type Manifest } from "./manifest.js";
+import { globToRegExp, rootPayloadDirs, shouldShip, shouldShipFromRoot, type Manifest } from "./manifest.js";
 import { activeBin } from "./product.js";
 
 export function assertDestInTarget(dest: string, targetOh: string, sep: string): void {
@@ -47,7 +50,8 @@ export type CopyAction =
   | "overwrite"
   | "skip-exists"
   | "skip-volatile"
-  | "skip-not-in-payload";
+  | "skip-not-in-payload"
+  | "remove";
 
 export type CopyReport = (action: CopyAction, rel: string) => void;
 
@@ -178,4 +182,127 @@ export function copyRootPayload(
   }
 
   return { written, skipped };
+}
+
+function literalPrefix(glob: string): string {
+  const segments = glob.split("/");
+  const star = segments.findIndex((segment) => segment.includes("*"));
+  return (star === -1 ? segments : segments.slice(0, star)).join("/");
+}
+
+function retirePrefixes(globs: string[]): string[] {
+  const prefixes = [...new Set(globs.map(literalPrefix))].sort();
+  return prefixes.filter(
+    (prefix) => !prefixes.some((other) => other !== prefix && (other === "" || prefix.startsWith(other + "/"))),
+  );
+}
+
+function resolvesInPlace(targetOh: string, rootReal: string, rel: string): boolean {
+  const abs = rel === "" || rel === "." ? targetOh : path.join(targetOh, rel);
+  const expected = rel === "" || rel === "." ? rootReal : path.join(rootReal, rel);
+  return realpathSync(abs) === expected;
+}
+
+function filesUnder(targetOh: string, rootReal: string, prefix: string): string[] {
+  const abs = prefix === "" ? targetOh : path.join(targetOh, prefix);
+  assertDestInTarget(abs, targetOh, path.sep);
+  if (!existsSync(abs) || !resolvesInPlace(targetOh, rootReal, prefix)) {
+    return [];
+  }
+  const st = lstatSync(abs);
+  if (st.isFile()) {
+    return [prefix];
+  }
+  if (!st.isDirectory()) {
+    return [];
+  }
+  const acc: string[] = [];
+  walkFiles(targetOh, abs, acc);
+  return acc;
+}
+
+function retireEntries(manifest: Manifest | null): string[] {
+  return ((manifest?.retire ?? []) as unknown[])
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.replace(/\/+$/, ""))
+    .filter((entry) => entry !== "");
+}
+
+export function invalidRetireEntry(manifest: Manifest | null): string | undefined {
+  return retireEntries(manifest).find((entry) => {
+    const segments = entry.split("/");
+    return (
+      segments[0].includes("*") ||
+      segments.some((segment) => segment === "" || segment === "." || segment === "..")
+    );
+  });
+}
+
+export interface RetireOptions extends CopyOptions {
+  ships?: (rel: string) => boolean;
+}
+
+export function retireControlPayload(
+  targetOh: string,
+  manifest: Manifest | null,
+  opts: RetireOptions,
+  report?: CopyReport,
+): number {
+  const invalid = invalidRetireEntry(manifest);
+  if (invalid !== undefined) {
+    throw new Error(`${activeBin()}: refusing retire entry "${invalid}": the entry must start with a named folder or file`);
+  }
+  const globs = retireEntries(manifest);
+  const ships = opts.ships ?? (() => false);
+  const patterns = globs.flatMap((glob) =>
+    glob.includes("*") ? [globToRegExp(glob)] : [globToRegExp(glob), globToRegExp(glob + "/**")],
+  );
+  if (patterns.length === 0 || !existsSync(targetOh) || !lstatSync(targetOh).isDirectory()) {
+    return 0;
+  }
+  const excludes = (manifest?.exclude ?? []).map(globToRegExp);
+  const retired = (rel: string): boolean => patterns.some((re) => re.test(rel));
+  const excluded = (rel: string): boolean => excludes.some((re) => re.test(rel));
+
+  const rootReal = realpathSync(targetOh);
+  const relpaths = [
+    ...new Set(retirePrefixes(globs).flatMap((prefix) => filesUnder(targetOh, rootReal, prefix))),
+  ].sort();
+
+  let removed = 0;
+  const parents = new Set<string>();
+  for (const rel of relpaths) {
+    if (!retired(rel) || excluded(rel) || ships(rel)) {
+      continue;
+    }
+    const dest = path.join(targetOh, rel);
+    assertDestInTarget(dest, targetOh, path.sep);
+    if (!resolvesInPlace(targetOh, rootReal, path.posix.dirname(rel))) {
+      continue;
+    }
+    if (!opts.dryRun) {
+      unlinkSync(dest);
+      parents.add(path.posix.dirname(rel));
+    }
+    report?.("remove", rel);
+    removed++;
+  }
+
+  const dirs = new Set<string>();
+  for (let dir of parents) {
+    while (dir !== "." && retired(dir + "/")) {
+      dirs.add(dir);
+      dir = path.posix.dirname(dir);
+    }
+  }
+  for (const dir of [...dirs].sort().reverse()) {
+    const abs = path.join(targetOh, dir);
+    assertDestInTarget(abs, targetOh, path.sep);
+    const st = lstatSync(abs);
+    if (st.isDirectory() && resolvesInPlace(targetOh, rootReal, dir) && readdirSync(abs).length === 0) {
+      rmdirSync(abs);
+    }
+  }
+
+  return removed;
 }
