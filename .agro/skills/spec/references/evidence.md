@@ -28,8 +28,8 @@ defect.
 
 ### Image rule
 
-Each evidence image is a separate file next to the page in `.agro/tasks/<slug>/`.
-The page refers to each image by a relative path, for example
+Each evidence image is a separate file next to `<slug>/index.html` in the spec
+repository. The page refers to each image by a relative path, for example
 `<img src="before-toast.png">`. Never embed an image as a `data:` URL. Never
 refer to an image on a remote host.
 
@@ -41,11 +41,11 @@ Evidence part and the reason for the omission.
 - One "Before" screenshot for each defect, with a caption.
 - One "After" screenshot for each defect, with a caption.
 - The root cause of each defect, with a citation for each layer.
-- Each image as a sibling file of `spec.html` in `.agro/tasks/<slug>/`.
+- Each image as a sibling file of `<slug>/index.html` in the spec repository.
 
 ## Completion check
 
 - Each "Before" screenshot has an "After" screenshot from the same steps.
-- Each image loads from a relative path when the page opens from `.agro/tasks/<slug>/`.
+- Each image loads from a relative path when `<slug>/index.html` opens.
 - The root cause cites a `file:line` or a probe result for each layer.
 - The page makes no request for an image on a remote host.

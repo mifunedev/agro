@@ -1,30 +1,80 @@
 ---
 name: spec
 description: |
-  Write one self-contained HTML spec page for a task at
-  .agro/tasks/<slug>/spec.html, with six parts in this order: Scope,
-  Evidence, Design, Mock, Kanban, Gantt. The page shows the prd.md and
-  prd.json record. Serve the page locally, or share it behind a passphrase.
+  Write one self-contained HTML spec page for a task at <slug>/index.html
+  in the operator's spec repository: <owner>/pages, or <owner>/specs when
+  <owner>/pages is taken. A generated root index.html lists each page. The
+  page has six parts in this order: Scope, Evidence, Design, Mock, Kanban,
+  Gantt. The page shows a copy of the prd.md and prd.json record. Serve the
+  page locally, or share it behind a passphrase.
   TRIGGER when: asked for a "spec page", an "HTML spec", a "kanban" or
   "gantt" view of a task, a page with Scope, Evidence, Design, and Mock
-  tabs, or to serve or share a spec page.
+  tabs, a "spec index" or a list of spec pages, or to serve or share a
+  spec page.
   Do NOT trigger when: asked only for a plain prd.md plan. /prd owns the
   plan.
 ---
 
 # Spec
 
-Write one spec page per task. The page is `.agro/tasks/<slug>/spec.html`, next
-to `prd.md`. Run inline in the active session.
+Write one spec page per task. The page is `<slug>/index.html` in the spec
+repository of the operator. Run inline in the active session.
 
 ## Rules
 
 - The page is one self-contained HTML file for any static host, with no network request. The only sibling files are the relative evidence images.
-- `prd.md` and `prd.json` stay the record for `/delegate`. The spec page shows the record and never replaces the record.
+- `prd.md` and `prd.json` in the task repository stay the record for `/delegate`. The copy in the spec repository is a snapshot that the page shows. The page never replaces the record.
 - Use the story IDs of `prd.md`, for example `US-001`.
 - Move a card to Done only when `prd.json` has `passes: true` for that story.
 - A forecast time never marks a story complete.
 - Never write a passphrase to a tracked file or an env file.
+
+## Spec repository
+
+The spec repository holds the spec pages of the operator. Each command in this
+skill runs from the harness root that holds `.agro/skills/spec/`. Each script
+path is relative to that root.
+
+### Resolve the spec repository
+
+Run [scripts/resolve-repo.sh](scripts/resolve-repo.sh):
+
+```bash
+bash .agro/skills/spec/scripts/resolve-repo.sh
+```
+
+The script reads `<owner>` from `gh api user`. The script prints one line:
+`use <owner>/<name>` or `create <owner>/<name>`. If the script exits with code 3,
+both names have the state `taken`. Stop, and report the two names.
+
+The script gives each repository name one of three states:
+
+- `spec`: the repository exists, and its default branch has `.agro/tasks/` at the root. The repository is a spec repository.
+- `taken`: the repository exists without `.agro/tasks/` at the root. An empty repository has the state `taken`.
+- `missing`: `gh api repos/<owner>/<name>` returns HTTP 404.
+
+The script checks `<owner>/pages` first. When `<owner>/pages` has the state `taken`, the script checks `<owner>/specs`.
+
+For example, ryaneggz/pages exists and holds `.agro/tasks/`, so the script prints `use ryaneggz/pages`.
+
+If the script prints `create`, create the repository with
+`gh repo create <owner>/<name> --private` only with operator authority. Without operator authority, stop, and report the repository name. The first
+commit of the procedure adds `.agro/tasks/<slug>/`. That commit makes the new
+repository a spec repository.
+
+### Clone the spec repository
+
+The local clone is `$PROJECTS_ROOT/<owner>/<name>`, as `/worktrees` § PROJECT
+CLONE shows. If the clone does not exist, clone the repository. If the clone
+exists, pull the default branch.
+
+### Layout
+
+| Path in the spec repository | Content |
+|---|---|
+| `<slug>/index.html` | The spec page, with its sibling evidence images. |
+| `.agro/tasks/<slug>/prd.md`, `prd.json`, `evidence/` | A copy of the task record from the task repository. |
+| `index.html` | The root index. [scripts/build-index.py](scripts/build-index.py) writes this file. Never edit this file by hand. |
 
 ## Parts
 
@@ -43,18 +93,29 @@ Omit the tab of each part without content. The Scope part names each omitted par
 
 ## Procedure
 
-1. If `.agro/tasks/<slug>/prd.md` does not exist, stop. The operator runs `/prd` first.
-2. Read `.agro/tasks/<slug>/prd.md` and `.agro/tasks/<slug>/prd.json`.
-3. If `.agro/tasks/<slug>/spec.html` does not exist, copy [assets/spec-template.html](assets/spec-template.html) to `.agro/tasks/<slug>/spec.html`.
-4. Write each part in the order of [Parts](#parts). Read the reference of a part before you write the part.
-5. Put each evidence image next to the page in `.agro/tasks/<slug>/`. The page refers to each image by a relative path.
-6. Remove the tab of each part without content. The Scope part names the part and the reason.
-7. To view or share the page, follow [references/serve.md](references/serve.md).
+1. If `.agro/tasks/<slug>/prd.md` does not exist in the task repository, stop. The operator runs `/prd` first.
+2. Resolve the spec repository, as [Resolve the spec repository](#resolve-the-spec-repository) shows.
+3. Clone or pull the spec repository, as [Clone the spec repository](#clone-the-spec-repository) shows.
+4. Copy `prd.md` and `prd.json` from the task repository to `.agro/tasks/<slug>/` in the spec repository. If `evidence/` exists, copy `evidence/` too.
+5. If `<slug>/index.html` does not exist, copy [assets/spec-template.html](assets/spec-template.html) to `<slug>/index.html`.
+6. Write each part in the order of [Parts](#parts). Read the reference of a part before you write the part.
+7. Put each evidence image next to `<slug>/index.html`. The page refers to each image by a relative path.
+8. Remove the tab of each part without content. The Scope part names the part and the reason.
+9. Each time you write or update a spec page, run the index script on the clone:
+
+   ```bash
+   python3 .agro/skills/spec/scripts/build-index.py <spec-repo-clone>
+   ```
+
+10. Commit `<slug>/`, `.agro/tasks/<slug>/`, and `index.html` in the spec repository. Push as `/git` shows, with the default branch and the PR rules of the spec repository.
+11. To view or share the page, follow [references/serve.md](references/serve.md).
 
 ## Completion check
 
+- The spec repository is the one that `resolve-repo.sh` printed.
 - The tabs follow the order of [Parts](#parts), less each omitted part.
 - The Scope part names each omitted part and the reason.
 - The page makes no network request when it opens.
 - The Kanban states match `prd.json`.
-- No tmux session and no tunnel from [references/serve.md](references/serve.md) runs after use.
+- The root `index.html` lists the page.
+- No tmux session `spec-<name>` and no tunnel from [references/serve.md](references/serve.md) runs after use.

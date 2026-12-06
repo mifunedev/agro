@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add the `grade` skill: grade an artifact against a frozen weighted rubric with a council of 10 graders, and improve it until the mean gain is no more than the grader spread ([#1736](https://github.com/mifunedev/agro/issues/1736)).
 
+### Changed
+
+- Write `/spec` pages to the operator's `<owner>/pages` repository (fallback `<owner>/specs`) with a generated, searchable root index served by one `serve.py` server ([#1739](https://github.com/mifunedev/agro/pull/1739)).
+
 ## [0.47.0] - 2026-12-06
 
 ### Added

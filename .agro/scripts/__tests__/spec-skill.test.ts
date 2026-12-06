@@ -66,8 +66,33 @@ describe("spec skill", () => {
       "The page is one self-contained HTML file for any static host, with no network request. The only sibling files are the relative evidence images.",
     );
     expect(text).toContain(
-      "`prd.md` and `prd.json` stay the record for `/delegate`. The spec page shows the record and never replaces the record.",
+      "`prd.md` and `prd.json` in the task repository stay the record for `/delegate`. The copy in the spec repository is a snapshot that the page shows. The page never replaces the record.",
     );
+  });
+
+  it("names the spec repository, its scripts, its layout, and the index step", () => {
+    const text = entrypoint();
+    for (const name of ["<owner>/pages", "<owner>/specs"]) expect(text).toContain(name);
+    for (const script of ["scripts/resolve-repo.sh", "scripts/build-index.py"]) {
+      expect(localLinks(text)).toContain(script);
+      expect(existsSync(join(skill, script)), script).toBe(true);
+    }
+    const repository = section(text, "Spec repository");
+    expect(repository).toContain("`gh repo create <owner>/<name> --private`");
+    expect(repository).toContain("operator authority");
+    for (const term of ["spec repository", "taken", "missing", "HTTP 404", "<slug>/index.html", ".agro/tasks/<slug>/", "$PROJECTS_ROOT/<owner>/<name>"]) {
+      expect(repository, term).toContain(term);
+    }
+    expect(section(text, "Procedure")).toContain("python3 .agro/skills/spec/scripts/build-index.py");
+    expect(text).not.toContain("spec.html");
+  });
+
+  it("serves the spec repository with serve.py only", () => {
+    const serve = readFileSync(join(skill, "references/serve.md"), "utf8");
+    expect(serve).not.toContain("http.server");
+    expect(serve).toContain("spec-<name>");
+    expect(serve).toContain("`/index.html`");
+    expect(serve).not.toContain("spec.html");
   });
 
   it("links each part reference, the serve reference, and the template", () => {
