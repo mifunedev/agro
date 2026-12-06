@@ -67,13 +67,14 @@
         "The spec skill tests pass with the new redirect target."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed) on the integrated branch; covers / -> 302 /index.html GET/HEAD, /index.html 401/200, /demo/index.html 200, /demo and /demo/ 404, /.agro/tasks/demo/prd.json and /.git/config 404, symlink and dot refusals, busy port, short passphrase; reasoned: / redirect precedes the auth check in gate(), so credentials do not change it.",
       "dependsOn": [],
       "files": [
         ".agro/skills/spec/scripts/serve.py",
         ".agro/scripts/__tests__/spec-skill.test.ts"
-      ]
+      ],
+      "commit": "b45b69d4"
     },
     {
       "id": "US-004",
