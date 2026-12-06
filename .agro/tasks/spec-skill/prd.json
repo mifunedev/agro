@@ -76,8 +76,8 @@
         "`mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state. | Design round accepted: design.md Exemplars table names pgvector (component diagram, state machines, contract table), boot-install Design (option A) (stage text), pe-incubator (PROPOSAL only); requires one inline svg diagram whose nodes name input, output, failure path, story IDs; contract table per API, config key, or schema; mock.md step 7 names the realized component or state; ste-check exit 0; spec-skill.test.ts 29 passed. | Reopened round 2 by review: design.md must state the template diagram capacity (2 lanes, 2 nodes per lane) and how to enlarge the viewBox and lanes.",
+      "passes": true,
+      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state. | Design round accepted: design.md Exemplars table names pgvector (component diagram, state machines, contract table), boot-install Design (option A) (stage text), pe-incubator (PROPOSAL only); requires one inline svg diagram whose nodes name input, output, failure path, story IDs; contract table per API, config key, or schema; mock.md step 7 names the realized component or state; ste-check exit 0; spec-skill.test.ts 29 passed. | Reopened round 2 by review: design.md must state the template diagram capacity (2 lanes, 2 nodes per lane) and how to enlarge the viewBox and lanes. | Round 2 accepted: design.md Diagram layout states 2 lanes, 2 nodes per lane, viewBox 0 0 720 220, how to enlarge, edge direction, and the check that each node is visible; ste-check exit 0; git diff --check exit 0; spec-skill.test.ts 29 passed.",
       "dependsOn": [
         "US-001"
       ],
@@ -85,7 +85,7 @@
         ".agro/skills/spec/references/design.md",
         ".agro/skills/spec/references/mock.md"
       ],
-      "commit": "75bc67b5",
+      "commit": "de3aa5efc168e5d84e1cd1c3370377efc85dcdbd",
       "rounds": 2
     },
     {
