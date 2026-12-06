@@ -221,8 +221,8 @@
         "Verify in browser using agent-browser skill."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed (worker, advisor re-checked artifacts): spec.html built from template with 4 sibling images (relative src only, no remote link); ss port checks on 8792 and 8793 empty before boot; http.server 8792 in tmux spec-spec-skill; agent-browser session us008-journey: 4 images load, tabs Scope Evidence Design Kanban Gantt with Mock omitted and named in scope-omitted, 21 requests all to 127.0.0.1:8792, 7/8 to 8/8 to 7/8 and US-003 reopen 6/8, estimate change 200 to 220 min with Done 7/8 unchanged; serve.py 8793 in tmux spec-spec-skill-share with inline generated passphrase, curl 401 none, 401 wrong, 200 correct; manual-review.md writes <passphrase> only; 8 annotated screenshots with 9 Callouts lines; advisor: tmux has-session exits 1 for both, ss shows nothing on 8792/8793, spec-skill.test.ts 9 passed. external: public tunnel journey, cloudflared not installed on host; operator steps in manual-review.md.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -235,7 +235,8 @@
       "files": [
         ".agro/tasks/spec-skill/spec.html",
         ".agro/tasks/spec-skill/evidence/"
-      ]
+      ],
+      "commit": "b3bf8742053c3bc05b9d83bc28e3cd140942ec3a"
     }
   ],
   "pr": 1732
