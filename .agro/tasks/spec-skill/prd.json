@@ -72,15 +72,16 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/skills/spec/references/design.md",
         ".agro/skills/spec/references/mock.md"
-      ]
+      ],
+      "commit": "adf626bf8feea489f42c42b836ede341d3bbca37"
     },
     {
       "id": "US-004",
