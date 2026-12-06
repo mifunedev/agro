@@ -125,8 +125,8 @@
         "Verify in browser using agent-browser skill."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it.",
       "dependsOn": [
         "US-001"
       ],
@@ -134,7 +134,8 @@
         ".agro/skills/spec/assets/spec-template.html",
         ".agro/scripts/__tests__/spec-skill.test.ts",
         ".agro/skills/spec/SKILL.md"
-      ]
+      ],
+      "commit": "b2e8759364254207fb6478deb32274654fe46b10"
     },
     {
       "id": "US-006",
