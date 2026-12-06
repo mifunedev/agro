@@ -40,7 +40,7 @@ Status: DRAFT
 - [ ] The retire step reads only the directories under the literal prefix of each `retire` entry. An unreadable directory outside those prefixes, such as `.agro/logs`, does not stop `agro vendor`.
 - [ ] The retire step skips each non-string `retire` element. The retire step removes a trailing `/` from each entry.
 - [ ] The retire step resolves each path with `realpathSync` and deletes no file whose real path lies outside `realpathSync(targetOh)`. A symlinked intermediate folder, such as `.agro/skills -> <outside dir>`, leaves each file in the outside directory in place.
-- [ ] Red test first: when the source and target versions are equal and `--force` is absent, `runUpdate` deletes each listed file, prints `remove <rel>`, prints `already up to date`, copies no file, and returns 0.
+- [ ] Red test first: equal versions without `--force` make `runUpdate` delete each listed file and print `remove <rel>`. The run then prints `already up to date`, copies no file, and returns 0.
 - [ ] Under `--dry-run` with equal versions, `runUpdate` prints `[dry-run] remove <rel>` and deletes no file.
 - [ ] A refused downgrade deletes no file and returns 1.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
@@ -122,7 +122,7 @@ N/A. The change adds one key to a tracked JSON file. The CLI writes no new state
 - The existing `--dry-run` flag covers the retire step. The plan adds no new flag.
 - `runUpdate` serves the local source and the remote source of `agro vendor`. One call site covers both.
 - Local edits (operator decision 2A): the step deletes a listed file even when the file holds local edits, and prints the path. The target holds no baseline digest, so the step cannot detect a local edit. Git history in the target project restores a deleted file.
-- Equal version (operator decision 3A, which reverses 3B on 2026-12-06): the retire step runs on each `agro vendor` run, also when the versions are equal and `--force` is absent. A project that an older CLI stamped with the new version still loses its retired files. A refused downgrade and a refused source exit 1 before any change and delete no file.
+- Equal version (operator decision 3A, which reverses 3B on 2026-12-06): the retire step runs on each `agro vendor` run. The rule includes equal versions without `--force`. A project that an older CLI stamped with the new version still loses its retired files. A refused downgrade and a refused source exit 1 before any change and delete no file.
 
 ## Test Plan (TDD)
 
@@ -130,7 +130,7 @@ N/A. The change adds one key to a tracked JSON file. The CLI writes no new state
 |---|---|---|
 | `.agro/cli/src/__tests__/manifest.test.ts` | `loadManifest` returns `retire` array; absent key gives `[]`; non-array gives `[]` | US-001 parsing |
 | `.agro/cli/src/__tests__/vendor.test.ts` | `retireControlPayload` deletes matched files and empty directories; keeps an unmatched skill; skips a symlink; deletes nothing under `dryRun`; empty list and null manifest delete nothing | US-002 unit behavior |
-| `.agro/cli/src/__tests__/update.test.ts` | Upgrade with `retire: ["skills/sandbox/**"]` deletes the folder and prints `remove skills/sandbox/SKILL.md`; dry-run prints and keeps the file; summary line counts removals; equal-version run without `--force` deletes the listed files and prints `already up to date` | US-002 integration, issue acceptance criteria |
+| `.agro/cli/src/__tests__/update.test.ts` | Upgrade with `retire: ["skills/sandbox/**"]` deletes the folder and prints `remove skills/sandbox/SKILL.md`; dry-run prints and keeps the file; summary line counts removals; equal versions without `--force` delete the listed files; the run prints `already up to date` | US-002 integration, issue acceptance criteria |
 | `.agro/tasks/vendor-retire-skills/evidence/manual-review.md` | Built CLI transcript | US-004 |
 
 Run the suite from the repository root with `pnpm test`. Run the typecheck with `pnpm --dir .agro/cli typecheck`.

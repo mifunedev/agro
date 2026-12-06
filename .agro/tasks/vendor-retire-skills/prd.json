@@ -50,7 +50,7 @@
         "The retire step reads only the directories under the literal prefix of each `retire` entry. An unreadable directory outside those prefixes, such as `.agro/logs`, does not stop `agro vendor`.",
         "The retire step skips each non-string `retire` element. The retire step removes a trailing `/` from each entry.",
         "The retire step resolves each path with `realpathSync` and deletes no file whose real path lies outside `realpathSync(targetOh)`. A symlinked intermediate folder, such as `.agro/skills -> <outside dir>`, leaves each file in the outside directory in place.",
-        "Red test first: when the source and target versions are equal and `--force` is absent, `runUpdate` deletes each listed file, prints `remove <rel>`, prints `already up to date`, copies no file, and returns 0.",
+        "Red test first: equal versions without `--force` make `runUpdate` delete each listed file and print `remove <rel>`. The run then prints `already up to date`, copies no file, and returns 0.",
         "Under `--dry-run` with equal versions, `runUpdate` prints `[dry-run] remove <rel>` and deletes no file.",
         "A refused downgrade deletes no file and returns 1.",
         "`pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.",
