@@ -176,3 +176,57 @@ Rejected findings:
 Decision: stop — STOP-CONVERGED (delta −0.003 ≤ spread 0.017, two consecutive rounds under rubric v1). Final graded mean under v1: 0.922 (baseline 0.709).
 
 Correctness channel: the verified defects above are false claims or contradictions. The `--rounds` cap (3) allows one more round, so the correctness-only fix (story US-004) is graded in round 3.
+
+## Round 3 (rubric v1) — correctness-channel round
+
+Artifact: skill files and `pr-body.md` at `934062b27553fa75eeaa514fc31c19c1d8a281f1`. Rubric: v1 at `4d1eaad`.
+Edits since the previous round: story US-004 (`bda97796`), correctness only: the E1/E6/E7 locators, the conflicts count, the stale "What remains unverified" line, Stories US-003/US-004, the Self-grade results for rounds 0–2, the Rule 6 publication sentence in SKILL.md § 4 item 7, and a Lessons bullet for the unfixed round 2 gaps.
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R3-G1 | 1 | 0.916 |
+| R3-G2 | 1 | 0.937 |
+| R3-G3 | 1 | 0.936 |
+| R3-G4 | 1 | 0.936 |
+| R3-G5 | 1 | 0.930 |
+| R3-G6 | 2 | 0.921 |
+| R3-G7 | 2 | 0.936 |
+| R3-G8 | 2 | 0.937 |
+| R3-G9 | 2 | 0.927 |
+| R3-G10 | 2 | 0.929 |
+
+```text
+$ node .agro/skills/grade/scripts/stats.mjs --prev-scores 0.918,0.941,0.917,0.879,0.927,0.914,0.934,0.933,0.929,0.927 0.916 0.937 0.936 0.936 0.930 0.921 0.936 0.937 0.927 0.929
+n: 10
+mean: 0.931
+min: 0.916
+max: 0.937
+sd: 0.007
+mean_prev: 0.922
+sd_prev: 0.017
+spread: 0.017
+delta: 0.009
+decision: stop
+```
+
+Arithmetic check: `reports.mjs rubric.md reports/r3/*.txt` exit 0, 10 ok, largest difference 0.001 (R3-G4).
+Outliers: none (median 0.930; the farthest total, R3-G1 0.916, is 0.014 away).
+Mean per criterion: C1 0.950 · C2 0.830 · C3 0.990 · C4 0.972 · C5 0.953 · C6 0.956 · C7 0.939 · C8 0.876 · C9 0.936.
+First-gap counts: C2 10/10.
+Top gaps: C2 (0.18 × 0.170 = 0.031), C8 (0.09 × 0.124 = 0.011), C7 (0.08 × 0.061 = 0.005), C4 (0.18 × 0.028 = 0.005), C1 (0.10 × 0.050 = 0.005).
+
+Verified findings:
+
+- C8 (defect: contradiction): `pr-body.md` method item 7 says "The advisor fixes each verified defect"; SKILL.md Rule 6 and § 4 Correctness channel item 2 assign the fix to a worker (R3-G1, G2, G4, G6, G10).
+- C8 (defect: contradiction): the Self-grade Results line says round 3 is graded and that its mean becomes an "ungraded post-final line" (R3-G1, G9, G6). The advisor brief for US-004 caused this wording.
+- C8 (defect: stale evidence): the Verification block ran at the US-003 commit, before the US-004 SKILL.md edit (8 graders).
+- C2 (not a defect): the same completeness gaps as round 2, which the PR Lessons already list (10/10).
+
+Rejected findings:
+
+- C1: the `/council` "distinct lenses" wording and the body-only PR tie-break (several graders). Same reason as rounds 0–2.
+- C8: "CI is green cannot be confirmed at the pinned SHA" (R3-G5, G7, G8, G9, G10). Not a defect of the artifact: CI evidence lives on GitHub, not in git; the advisor checks it with `gh pr checks` and quotes it in the PR body.
+
+Decision: stop — STOP-CONVERGED (delta 0.009 ≤ spread 0.017). This is the third improvement round under rubric v1, so the `--rounds` cap (3) is also reached. Final graded mean: **0.931** (baseline 0.709, gain +0.222 under rubric v1).
+
+Correctness channel: the three verified defects above are fixed by story US-005 and recorded below as an ungraded post-final edit, because the cap allows no further round.

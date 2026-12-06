@@ -121,6 +121,27 @@
       ],
       "external": false,
       "commit": "bda97796"
+    },
+    {
+      "id": "US-005",
+      "title": "Ungraded post-final correctness edit of the PR body",
+      "description": "As an operator, I want the three round 3 defects in the PR body fixed after the cap, so that the PR states only true claims.",
+      "acceptanceCriteria": [
+        "pr-body.md method item 7 assigns the defect fix to a correctness-only worker, in line with SKILL.md Rule 6.",
+        "pr-body.md Self-grade Results states rounds 0-3 (means 0.709, 0.925, 0.922, 0.931), STOP-CONVERGED at round 2 and again at round 3, the --rounds cap reached, and US-005 as an ungraded post-final edit.",
+        "pr-body.md Verification shows the gate commands re-run at the US-005 commit with their output, plus reports.mjs/stats.mjs output for round 3.",
+        "No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false
     }
   ],
   "pr": 1737

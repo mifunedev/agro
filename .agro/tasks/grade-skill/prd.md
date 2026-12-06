@@ -77,6 +77,17 @@ Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
 - [x] pr-body.md Lessons lists the round 2 completeness gaps that were not fixed (prd.json slug outside a task folder, Round 0-v<n> folder names, verbatim grader brief, uncommitted --rubric, --rounds reset on a non-scope version change).
 - [x] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
 
+### US-005: Ungraded post-final correctness edit of the PR body
+
+**Description:** As an operator, I want the three round 3 defects in the PR body fixed after the cap, so that the PR states only true claims.
+
+**Acceptance Criteria:**
+
+- [ ] pr-body.md method item 7 assigns the defect fix to a correctness-only worker, in line with SKILL.md Rule 6.
+- [ ] pr-body.md Self-grade Results states rounds 0-3 (means 0.709, 0.925, 0.922, 0.931), STOP-CONVERGED at round 2 and again at round 3, the --rounds cap reached, and US-005 as an ungraded post-final edit.
+- [ ] pr-body.md Verification shows the gate commands re-run at the US-005 commit with their output, plus reports.mjs/stats.mjs output for round 3.
+- [ ] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
+
 ## Summary
 
 The Mifune HTTP aliases scope graded a spec page with a weighted completeness rubric (`mifune-http-aliases/rubric.md` on branch `page/mifune-http-aliases-scope` of `ryaneggz/pages`) and a council of independent graders. This task turns that method into one reusable canonical skill.
