@@ -263,7 +263,7 @@ The skill stores no state. Each spec page holds its recorded Kanban states in it
 
 - Mock rule (operator decision after the edge round, option A): the operator approved a third repair round for US-003 and a second for US-008. The agent omits the Mock tab only when no story changes any visible output, CLI or terminal output included. The spec page of this task shows a Mock tab with the terminal output of `serve.py`.
 - Symlinks to dotfiles (operator decision): the operator approved a fourth repair round for US-006. `serve.py` refuses a symlink inside the folder whose real target is a dotfile or lies under a dot segment.
-- Dropped nits (operator decision): the operator dropped three nits. The nits are dead card links after a tab removal, the loss of focus after an estimate edit, and the colors of gates and 0-minute bars.
+- Dropped nits (operator decision): the operator dropped three nits. The first is dead card links after a tab removal. The second is the loss of focus after an estimate edit. The third is the colors of gates and 0-minute bars.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |
