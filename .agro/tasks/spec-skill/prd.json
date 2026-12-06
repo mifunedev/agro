@@ -132,11 +132,18 @@
         "The Design view has a contract table and a state table with the columns State, Transition, On failure, and Stories.",
         "The Design view keeps the PROPOSAL label and the `#stage-N` anchors that the Kanban cards link to. The template makes no `localStorage` call.",
         "`spec-skill.test.ts` asserts the three Design criteria above. The new tests fail before the template change.",
+        "The Design diagram picks the connection sides of each edge from the node positions. A backward, retry, or failure edge routes around the boxes.",
+        "The page error box names each edge that the template cannot draw.",
+        "The page error box names each duplicate story ID and each story with an estimate that is not a finite number of 0 or more.",
+        "With no stories, the progress bar shows `0/0` and `0%`.",
+        "A deep link to `#stage-N` keeps its anchor after the tab switch.",
+        "The Gantt scale changes after a window resize.",
+        "`spec-skill.test.ts` asserts the six criteria above. The new tests fail before the template change.",
         "Verify in browser using agent-browser skill."
       ],
       "priority": 5,
-      "passes": true,
-      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green. | Reopened round 3, approved by the operator (design baseline option A): Design view gets inline SVG lanes with detail panel, contract table, state/transition/on-failure/stories table; keeps PROPOSAL and #stage-N; no localStorage; failing tests first. next.sh caps at 2 rounds, so the advisor dispatches this round by hand under the operator approval. | Round 3 accepted: 8 new tests, 6 red against the old template (worker red.txt), 29 passed after; template has svg lanes from const DESIGN with esc(), detail panel on click and Enter, design-contract and design-states tables, PROPOSAL and stage-1 kept; grep localStorage/remote URL/comment count 0; worker browser check (node panel, Kanban link opens Design, 390px); advisor reviewed design-desktop.png; git diff --check exit 0.",
+      "passes": false,
+      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green. | Reopened round 3, approved by the operator (design baseline option A): Design view gets inline SVG lanes with detail panel, contract table, state/transition/on-failure/stories table; keeps PROPOSAL and #stage-N; no localStorage; failing tests first. next.sh caps at 2 rounds, so the advisor dispatches this round by hand under the operator approval. | Round 3 accepted: 8 new tests, 6 red against the old template (worker red.txt), 29 passed after; template has svg lanes from const DESIGN with esc(), detail panel on click and Enter, design-contract and design-states tables, PROPOSAL and stage-1 kept; grep localStorage/remote URL/comment count 0; worker browser check (node panel, Kanban link opens Design, 390px); advisor reviewed design-desktop.png; git diff --check exit 0. | Reopened round 4, approved by the operator: edge sides from node positions, unsupported edges in page errors, duplicate IDs, non-numeric mins, 0% with no stories, deep-link anchor, Gantt resize. next.sh caps at 2 rounds; the advisor dispatches by hand under the operator approval.",
       "dependsOn": [
         "US-001"
       ],
@@ -146,7 +153,7 @@
         ".agro/skills/spec/SKILL.md"
       ],
       "commit": "d7ea55dc",
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "US-006",
@@ -168,11 +175,14 @@
         "`spec-skill.test.ts` spawns `serve.py` on a free port and asserts HTTP 401 without credentials and HTTP 200 with credentials.",
         "`spec-skill.test.ts` asserts that `ss -ltn \"sport = :<port>\"` shows `127.0.0.1:<port>` and no other local address.",
         "`spec-skill.test.ts` asserts a non-zero exit of `serve.py` on a busy port, and the test stops each process at the end.",
-        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0."
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0.",
+        "`serve.py` returns HTTP 404 for a path whose real path is outside `--directory`.",
+        "`serve.py` returns HTTP 404 for a path with a segment that starts with `.`.",
+        "`spec-skill.test.ts` asserts the two criteria above. The new tests fail before the `serve.py` change."
       ],
       "priority": 6,
-      "passes": true,
-      "notes": "executed: pnpm test:scripts spec-skill.test.ts exit 0, 9 passed (US-001 AC5 and AC11 now pass): serve.py 401 without and with wrong credentials, 200 with passphrase, generated passphrase printed once, ss shows only 127.0.0.1:<port>, busy port exit 1, processes killed in finally and afterAll, stdlib-only import assertion, no file-write calls in source; four-heading test covers serve.md; ste-check serve.md exit 0; git diff --check exit 0; advisor ss -ltnp shows no serve.py listener after. reasoned: serve.md documents the http.server local view in tmux spec-<slug>, the ss port check that names the holder and stops no process, serve.py in spec-<slug>-share then cloudflared run.sh <port>, the five gate limits, and stop after use. Disclosure: a guard blocked the worker heredoc that wrote this test file; the worker wrote the same text with the Edit tool; recorded in Lessons for operator review. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: serve.py 302 from / to /spec.html (run.sh curl -fsS probe passes), list_directory 404, SPEC_PASSPHRASE under 16 chars exits 2 without echo; serve.md documents redirect, folder-wide exposure limit, length rule; advisor spec-skill.test.ts 18 passed, ste-check serve.md exit 0, git diff --check exit 0. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. send_head returns 404 for every directory path with or without slash and with index.html; / redirect still 302; tests red then green.",
+      "passes": false,
+      "notes": "executed: pnpm test:scripts spec-skill.test.ts exit 0, 9 passed (US-001 AC5 and AC11 now pass): serve.py 401 without and with wrong credentials, 200 with passphrase, generated passphrase printed once, ss shows only 127.0.0.1:<port>, busy port exit 1, processes killed in finally and afterAll, stdlib-only import assertion, no file-write calls in source; four-heading test covers serve.md; ste-check serve.md exit 0; git diff --check exit 0; advisor ss -ltnp shows no serve.py listener after. reasoned: serve.md documents the http.server local view in tmux spec-<slug>, the ss port check that names the holder and stops no process, serve.py in spec-<slug>-share then cloudflared run.sh <port>, the five gate limits, and stop after use. Disclosure: a guard blocked the worker heredoc that wrote this test file; the worker wrote the same text with the Edit tool; recorded in Lessons for operator review. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: serve.py 302 from / to /spec.html (run.sh curl -fsS probe passes), list_directory 404, SPEC_PASSPHRASE under 16 chars exits 2 without echo; serve.md documents redirect, folder-wide exposure limit, length rule; advisor spec-skill.test.ts 18 passed, ste-check serve.md exit 0, git diff --check exit 0. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. send_head returns 404 for every directory path with or without slash and with index.html; / redirect still 302; tests red then green. | Reopened round 3, approved by the operator: refuse symlinks outside --directory and dotfiles. macOS and the closed tmux pane error dropped by the operator (Linux only).",
       "dependsOn": [
         "US-001",
         "US-005"
@@ -183,7 +193,7 @@
         ".agro/scripts/__tests__/spec-skill.test.ts"
       ],
       "commit": "6a9d21b021ad03d9fa7cf3e5b99bda203c3d0a83",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-007",
@@ -254,6 +264,5 @@
     }
   ],
   "pr": 1732,
-  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f",
-  "blocked": "Review pass on 5b4ebca7 found one required fix: the template Design diagram (wire() in spec-template.html) draws backward and right-to-left edges through the boxes, so a state machine with a retry or failure edge renders wrongly. US-005 owns the template and used its approved third round; US-003 is at round 2. Decision needed: (A) approve US-005 round 4 to pick edge sides from node positions and list unsupported edges in page errors (recommended), or (B) accept the documented forward-only edge limit in design.md and draw retry and failure transitions only in the state table, or (C) another direction. Seven review nits (duplicate IDs, non-numeric mins, empty STORIES NaN%, deep-link hash rewrite, Gantt resize, closed tmux pane on startup error, symlinks and dotfiles in serve.py) wait for the same decision."
+  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f"
 }

@@ -88,6 +88,13 @@ Status: DRAFT
 - [ ] The Design view has a contract table and a state table with the columns State, Transition, On failure, and Stories.
 - [ ] The Design view keeps the PROPOSAL label and the `#stage-N` anchors that the Kanban cards link to. The template makes no `localStorage` call.
 - [ ] `spec-skill.test.ts` asserts the three Design criteria above. The new tests fail before the template change.
+- [ ] The Design diagram picks the connection sides of each edge from the node positions. A backward, retry, or failure edge routes around the boxes.
+- [ ] The page error box names each edge that the template cannot draw.
+- [ ] The page error box names each duplicate story ID and each story with an estimate that is not a finite number of 0 or more.
+- [ ] With no stories, the progress bar shows `0/0` and `0%`.
+- [ ] A deep link to `#stage-N` keeps its anchor after the tab switch.
+- [ ] The Gantt scale changes after a window resize.
+- [ ] `spec-skill.test.ts` asserts the six criteria above. The new tests fail before the template change.
 - [ ] Verify in browser using agent-browser skill.
 
 ### US-006: Local serving and passphrase sharing
@@ -112,6 +119,9 @@ Status: DRAFT
 - [ ] `spec-skill.test.ts` asserts that `ss -ltn "sport = :<port>"` shows `127.0.0.1:<port>` and no other local address.
 - [ ] `spec-skill.test.ts` asserts a non-zero exit of `serve.py` on a busy port, and the test stops each process at the end.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0.
+- [ ] `serve.py` returns HTTP 404 for a path whose real path is outside `--directory`.
+- [ ] `serve.py` returns HTTP 404 for a path with a segment that starts with `.`.
+- [ ] `spec-skill.test.ts` asserts the two criteria above. The new tests fail before the `serve.py` change.
 
 ### US-007: Changelog and link check
 
@@ -242,6 +252,10 @@ The skill stores no state. Each spec page holds its recorded Kanban states in it
 - Skill type: the skill is a reference skill per `.agro/skills/builder/references/skill.md`. The skill has no `context: fork`, no `model` field, and no `hooks` field.
 
 - Design baseline (operator decision after Close, option A): the Design part combines two exemplars. `build-trace-search-pgvector/index.html` owns the component diagram, the state machines, and the contract table. The "Design (option A)" section of `agro-console-agro-boot-install/index.html` owns the per-stage text. `pe-incubator/index.html` keeps only the PROPOSAL label. The page adopts the diagrams and tables of `build-trace-search-pgvector`, but not its browser-local review state. The operator approved a reopen of US-003 and a third repair round for US-005.
+
+- Diagram edges and template nits (operator decision after the design round, option A): the operator approved a fourth repair round for US-005. The diagram picks edge sides from the node positions, and the page error box names each edge that the template cannot draw. The same round catches duplicate story IDs and non-numeric estimates, shows `0%` with no stories, keeps the `#stage-N` anchor, and rescales the Gantt after a resize.
+- Share folder limits (operator decision): the operator approved a third repair round for US-006. `serve.py` refuses symlinks that leave the folder and refuses dotfiles.
+- Linux only (operator decision): the share procedure supports Linux only. The operator dropped macOS support and the lost startup error of `serve.py` in a closed tmux pane.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |
