@@ -50,12 +50,13 @@
       ],
       "priority": 2,
       "passes": false,
-      "notes": "",
+      "notes": "round 1 repair: href built from raw directory names (javascript: scheme, #/? breakage).",
       "dependsOn": [],
       "files": [
         ".agro/skills/spec/scripts/build-index.py",
         ".agro/skills/spec/scripts/__tests__/build-index.test.mjs"
-      ]
+      ],
+      "rounds": 1
     },
     {
       "id": "US-003",
