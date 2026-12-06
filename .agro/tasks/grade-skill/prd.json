@@ -22,14 +22,16 @@
         "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1 reasoned: frontmatter name: grade; description has TRIGGER when and Do NOT trigger naming /council, /rsi, /audit, /spec. 2 reasoned: SKILL.md Rules and steps 1-4 encode rubric, continuous 3-decimal scores, weighted sum, 10 graders in 2x5, baseline round 0, grades.md stats, weight x missing order, same rubric and shape, stop rule. 3 reasoned: Rules 2-5 and step 4.2. 4 reasoned: step 1 links references/rubric-template.md. 5 executed: node stats.mjs --prev 0.700 <10 scores> exit 0 (sd 0.029 hand-checked); node stats.mjs 1.5 0.2 exit 2. 6 executed: pnpm exec vitest run .agro/skills/grade exit 0, 23 passed. 7 executed: grep for comment lines in stats.mjs and test exit 1 (none). 8 executed: ste-check.sh on SKILL.md and rubric-template.md exit 0. 9 reasoned: one ### Added line under [Unreleased], links #1736. 10 executed: git diff --name-only origin/development...HEAD lists only .agro/skills/grade/*, .agro/tasks/grade-skill/*, CHANGELOG.md. Task: link-providers.sh --check exit 0; typecheck exit 0; test:scripts exit 1 with only the 7 baseline herdr-default zsh failures.",
       "dependsOn": [],
       "files": [
         ".agro/skills/grade/",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "90a9dd3730331a81554eb36b7199ea4408cdc76c"
     }
-  ]
+  ],
+  "pr": 1737
 }
