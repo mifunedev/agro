@@ -30,7 +30,8 @@ of each story on a board, and a progress bar at the top of the page.
 4. For a gate, set `gate: true` with `mins: 0`.
 5. Use the story IDs of `prd.md`. Never invent a story ID.
 6. Define the columns Backlog, In progress, Review, and Done, in this order. Each column holds the stories with the matching `status`.
-7. Put each card under the column of its recorded `status`. Each card links to the Design stage or the Mock screen that the story builds.
+7. Put each card under the column of its recorded `status`.
+8. Set the optional `link` field of a story to the ID of the Design stage or the Mock screen that the story builds, for example `"#stage-1"` or `"#mock-m1"`. The card shows the link. The page shows a link only for a local `#` ID.
 
 ### Progress rule
 

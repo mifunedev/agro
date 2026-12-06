@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
+import { runInNewContext } from "node:vm";
 import { afterAll, describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -103,6 +104,124 @@ describe("spec skill", () => {
     expect(html).not.toMatch(/url\(\s*["']?https?:|@import|<link\b|<script\b[^>]*\bsrc=/i);
     expect(html).not.toMatch(/localStorage|sessionStorage|\bfetch\(|XMLHttpRequest/);
     expect(html).not.toMatch(/<!--|\/\*|^\s*\/\/ /m);
+  });
+});
+
+type Story = { id: string; status: string; deps: string[]; mins: number; gate?: boolean; link?: string };
+type Stub = { id: string; innerHTML: string; hidden: boolean; open: boolean; [key: string]: unknown };
+
+function baseStories(): Story[] {
+  const literal = /const STORIES = (\[[\s\S]*?\n {6}\]);/.exec(template())?.[1];
+  return new Function(`return ${literal};`)() as Story[];
+}
+
+function runTemplate(stories: Story[], removeSections: string[] = []) {
+  let html = template();
+  for (const section of removeSections) html = html.replace(new RegExp(`<section id="${section}"[\\s\\S]*?</section>`), "");
+  const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]
+    .replace(/const STORIES = \[[\s\S]*?\n {6}\];/, `const STORIES = ${JSON.stringify(stories)};`);
+  const elements = new Map<string, Stub>();
+  for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
+    elements.set(id, {
+      id, innerHTML: "", hidden: false, open: false, style: { setProperty() {} },
+      setAttribute() {}, getAttribute() { return null; }, showModal() { this.open = true; }, close() { this.open = false; },
+      addEventListener() {}, scrollIntoView() {},
+    });
+  }
+  const handlers: Record<string, ((event: unknown) => void)[]> = {};
+  const context = {
+    document: {
+      getElementById: (id: string) => elements.get(id) ?? null,
+      querySelectorAll: () => [],
+      addEventListener: (type: string, handler: (event: unknown) => void) => { (handlers[type] ??= []).push(handler); },
+    },
+    window: { addEventListener() {} },
+    history: { replaceState() {} },
+    location: { hash: "", search: "" },
+    innerWidth: 1280,
+  };
+  runInNewContext(script, context);
+  const dispatch = (type: string, attribute: string, value: string, extra: Record<string, unknown> = {}) => {
+    const target = { closest: (selector: string) => (selector === `[data-${attribute}]` ? { dataset: { [attribute]: value }, ...extra } : null) };
+    for (const handler of handlers[type] ?? []) handler({ target, stopPropagation() {}, preventDefault() {} });
+  };
+  const html_ = (id: string) => elements.get(id)?.innerHTML ?? "";
+  return { html: html_, dispatch, elements };
+}
+
+describe("spec template script", () => {
+  it("renders the placeholder stories without an error", () => {
+    const page = runTemplate(baseStories());
+    expect(page.html("progress")).toContain("1/3 done");
+    expect(page.html("board")).toContain('data-col="done"');
+    expect(page.html("gantt")).toContain('data-bar="US-003"');
+    expect(page.elements.get("page-errors")?.hidden).toBe(true);
+  });
+
+  it("names the unresolved stories for an unknown dependency or a cycle and still renders", () => {
+    const unknown = baseStories();
+    unknown[1].deps = ["US-999"];
+    const page = runTemplate(unknown);
+    expect(page.elements.get("page-errors")?.hidden).toBe(false);
+    expect(page.html("page-errors")).toContain("US-002");
+    expect(page.html("page-errors")).toContain("US-003");
+    expect(page.html("board")).toContain("US-002");
+    expect(page.html("gantt")).toContain('data-bar="US-001"');
+    const cycle = baseStories();
+    cycle[0].deps = ["US-003"];
+    const looped = runTemplate(cycle);
+    for (const id of ["US-001", "US-002", "US-003"]) expect(looped.html("page-errors")).toContain(id);
+    expect(looped.html("scope-table")).toContain("US-001");
+  });
+
+  it("names a story with an unknown status and still renders", () => {
+    const stories = baseStories();
+    stories[1].status = "blocked";
+    const page = runTemplate(stories);
+    expect(page.html("page-errors")).toContain("US-002");
+    expect(page.html("page-errors")).toContain("blocked");
+    expect(page.html("scope-table")).toContain("US-002");
+    expect(page.html("gantt")).toContain('data-bar="US-002"');
+  });
+
+  it("keeps working when the agent removes a part", () => {
+    for (const section of ["view-scope", "view-evidence", "view-design", "view-mock", "view-kanban", "view-gantt"]) {
+      const page = runTemplate(baseStories(), [section]);
+      expect(page.html("progress"), section).toContain("1/3 done");
+    }
+    const page = runTemplate(baseStories(), ["view-kanban", "view-gantt"]);
+    page.dispatch("click", "reopen", "US-001");
+    expect(page.html("progress")).toContain("0/3 done");
+  });
+
+  it("restores the recorded status on reopen and clears the unsaved note", () => {
+    const stories = baseStories();
+    stories[1].status = "review";
+    const page = runTemplate(stories);
+    page.dispatch("click", "done", "US-002");
+    expect(page.html("progress")).toContain("not saved");
+    page.dispatch("click", "reopen", "US-002");
+    expect(page.html("scope-table")).toMatch(/US-002<\/td>(?:<td>[^<]*<\/td>){1}<td>Review<\/td>/);
+    expect(page.html("progress")).not.toContain("not saved");
+    page.dispatch("click", "reopen", "US-001");
+    expect(page.html("scope-table")).toMatch(/US-001<\/td>(?:<td>[^<]*<\/td>){1}<td>In progress<\/td>/);
+  });
+
+  it("rounds clock times without a 60-minute remainder", () => {
+    const stories = baseStories();
+    stories[0].mins = 59.7;
+    const page = runTemplate(stories);
+    expect(page.html("gantt")).toContain("T+1:00");
+    expect(page.html("gantt")).not.toMatch(/T\+\d+:60/);
+  });
+
+  it("links a card to a local Design stage or Mock screen only", () => {
+    const stories = baseStories();
+    stories[0].link = "#stage-1";
+    stories[1].link = "https://example.invalid/";
+    const page = runTemplate(stories);
+    expect(page.html("board")).toContain('href="#stage-1"');
+    expect(page.html("board")).not.toContain("example.invalid");
   });
 });
 
