@@ -1,0 +1,108 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1738-spec-repo",
+  "description": "Spec pages live in the operator's spec repository, with a generated index and one server.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Resolve the spec repository",
+      "description": "As the operator, I want `/spec` to choose `<owner>/pages`, or `<owner>/specs` when `<owner>/pages` is taken, so that every spec page lands in one known repository.",
+      "acceptanceCriteria": [
+        "`bash .agro/skills/spec/scripts/resolve-repo.sh` prints exactly one line on standard output: `use <owner>/<name>` or `create <owner>/<name>`.",
+        "Without `--owner <login>`, the script reads `<owner>` from `gh api user --jq .login`.",
+        "A repository is a spec repository when `gh api repos/<owner>/<name>` succeeds and `gh api repos/<owner>/<name>/contents/.agro/tasks` returns a JSON array.",
+        "A repository is taken when `gh api repos/<owner>/<name>` succeeds and the contents request for `.agro/tasks` fails with HTTP 404. An empty repository is taken.",
+        "A repository is missing when `gh api repos/<owner>/<name>` fails with HTTP 404.",
+        "Decision table, tested case by case: pages spec gives `use <owner>/pages`; pages missing gives `create <owner>/pages`; pages taken and specs spec gives `use <owner>/specs`; pages taken and specs missing gives `create <owner>/specs`; both taken exits 3 with a message on standard error and no standard output.",
+        "Each other `gh` failure exits 1 with a message on standard error.",
+        "The test runs the script against a stub `gh` on `PATH`. The ryaneggz case (pages exists and holds `.agro/tasks/`) gives `use ryaneggz/pages`.",
+        "The script has no explanatory comments."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/spec/scripts/resolve-repo.sh",
+        ".agro/skills/spec/scripts/__tests__/resolve-repo.test.mjs"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Generate the repository index",
+      "description": "As the operator, I want one generated `index.html` at the root of the spec repository so that I can find each spec page by text and by date.",
+      "acceptanceCriteria": [
+        "`python3 .agro/skills/spec/scripts/build-index.py <repo-root>` writes `<repo-root>/index.html` and prints `indexed <N> pages`.",
+        "The generator lists each `index.html` one or two directories below the root, for example `<slug>/index.html` and `docs/<slug>/index.html`. The generator skips the root `index.html` and each path with a segment that starts with `.`.",
+        "The generator lists each `.agro/tasks/<slug>/` with `prd.md` or `prd.json`. A record joins the page at `<slug>/index.html`. A record without that page is an entry without a link.",
+        "Each entry has: the link path, the slug, the title, the status, the story IDs, and the date.",
+        "Title: the first `<title>` of the page, else the first `# ` heading of `prd.md` without a `PRD: ` prefix, else the slug.",
+        "Status: `blocked` when `prd.json` has a non-empty `blocked`; `done` when each story has `passes: true`; `in progress <k>/<n>` otherwise; `page` without `prd.json`.",
+        "Date: the ISO commit date of the last commit that touched the page or the record, from `git log -1 --format=%cI`; else the file modification time.",
+        "The page has a text filter that matches, without case, across title, slug, status, story IDs, and path, and a sort control for date (newest first, oldest first) and title.",
+        "The page is self-contained: the data is inline JSON, the script and styles are inline, and the page makes no network request.",
+        "Each field that reaches the page is escaped. A title that holds `</script>` or markup does not break out of the data block.",
+        "Two runs on the same input give the same bytes.",
+        "The test builds a temporary git repository fixture and checks the count, the joins, the exclusions, the escaping, the absence of external URLs, and the repeat run."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/spec/scripts/build-index.py",
+        ".agro/skills/spec/scripts/__tests__/build-index.test.mjs"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Serve the whole spec repository from one server",
+      "description": "As the operator, I want one long-running server at the spec repository root so that the index and each page are reachable under one port.",
+      "acceptanceCriteria": [
+        "`serve.py --directory <repo-root>` redirects exactly `/` to `/index.html` with HTTP 302, with or without credentials.",
+        "`serve.py` keeps each existing guard: Basic Auth on every other path, no directory listing, HTTP 404 for each path segment that starts with `.`, HTTP 404 for a symbolic link that leaves the directory or points at a dot path, `127.0.0.1` only, exit 1 on a busy port, exit 2 on a short passphrase.",
+        "The spec skill tests pass with the new redirect target."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/spec/scripts/serve.py",
+        ".agro/scripts/__tests__/spec-skill.test.ts"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Update the /spec procedure and references",
+      "description": "As the operator, I want the `/spec` procedure to name the spec repository, its layout, the index, and the one server so that each agent writes pages to the same place.",
+      "acceptanceCriteria": [
+        "`SKILL.md` names the resolution step with `scripts/resolve-repo.sh`, the definitions of spec repository, taken, and missing, and the rule: on `create`, create the repository with `gh repo create <owner>/<name> --private` only with operator authority; without it, stop and report.",
+        "`SKILL.md` names the layout of the spec repository: `<slug>/index.html` with sibling evidence images, `.agro/tasks/<slug>/prd.md`, `prd.json`, and `evidence/` as a copy of the task record, and the generated root `index.html`.",
+        "The procedure runs `scripts/build-index.py` each time it writes or updates a spec page.",
+        "`references/serve.md` describes one `serve.py` server at the spec repository root in the tmux session `spec-<name>`, the local view through that server, and the passphrase share path through the same server and a tunnel.",
+        "`references/evidence.md` puts evidence images next to `<slug>/index.html`.",
+        "`CHANGELOG.md` has one line under `## [Unreleased]`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` passes on each changed Markdown file of the skill.",
+        "`bash .agro/scripts/link-providers.sh --check` passes."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/spec/SKILL.md",
+        ".agro/skills/spec/references/serve.md",
+        ".agro/skills/spec/references/evidence.md",
+        ".agro/scripts/__tests__/spec-skill.test.ts",
+        "CHANGELOG.md"
+      ]
+    }
+  ]
+}
