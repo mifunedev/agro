@@ -55,8 +55,8 @@
         "No explanatory comment lines in `.agro/skills/grade/scripts/`; `bash .agro/scripts/link-providers.sh --check` exits 0; no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/` changes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-verified at 423d8a2e: vitest .agro/skills/grade exit 0, 52 passed; ste-check SKILL.md + rubric-template.md exit 0; link-providers --check exit 0; comment grep exit 1 (none); reports.mjs rubric.md reports/r0/*.txt exit 0, 10 ok, means match grades.md; stats.mjs --prev 0.7 0.1 0.2 exit 2 (removed flag); SKILL.md example recomputed by hand (0.895 -> 0.908, delta 0.013 <= spread 0.015, stop). E1-E11 reasoned from SKILL.md Rules 1-4, 7, sections 0-4, Correctness channel, Outcomes; template version lines, 6-15 criteria, concision criterion. E12 reasoned from pr-body.md sections.",
       "dependsOn": [
         "US-001"
       ],
@@ -64,7 +64,8 @@
         ".agro/skills/grade/",
         ".agro/tasks/grade-skill/pr-body.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "423d8a2e"
     }
   ],
   "pr": 1737
