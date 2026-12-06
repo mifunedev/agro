@@ -5,7 +5,7 @@
 Use this route for approved validation work on an exe.dev VM.
 The SSH account API manages the VM. Commands run directly on the VM host through SSH.
 Provider VM ownership does not authorize other work on the VM.
-To use an exe.dev VM as a hand, use the `hands` route in [hands](hands.md).
+To use an exe.dev VM as a hand, use the `hands` route in [hands](../../hands/references/hands.md).
 
 ## Prerequisites
 

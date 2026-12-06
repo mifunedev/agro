@@ -4,11 +4,12 @@ import { join } from "node:path";
 
 export const instructionFiles = [
   ".agro/skills/hands/SKILL.md",
-  ".agro/skills/hands/references/exedev.md",
   ".agro/skills/hands/references/hands.md",
-  ".agro/skills/hands/references/providers.md",
-  ".agro/skills/hands/references/rationale.md",
-  ".agro/skills/hands/references/validation.md",
+  ".agro/skills/validate-agro/SKILL.md",
+  ".agro/skills/validate-agro/references/exedev.md",
+  ".agro/skills/validate-agro/references/providers.md",
+  ".agro/skills/validate-agro/references/rationale.md",
+  ".agro/skills/validate-agro/references/validation.md",
   ".agro/skills/worktrees/SKILL.md",
   "docs/lifecycle-commands.md",
 ] as const;

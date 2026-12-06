@@ -44,7 +44,6 @@ Read the selected execution reference before acting.
 |---|---|---|
 | `host` | Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
 | `hands` | Work needs isolation or its own resources, on a hand from the `console`, `exedev`, or `docker` provider. | [Hands](references/hands.md) |
-| `exedev` | Validate on an approved exe.dev VM through the SSH command API, not as a hand. | [exe.dev execution](references/exedev.md) |
 
 Choose the route from the request's intent and the execution environment.
 Ask the operator only if the required location remains unresolved.
@@ -67,31 +66,12 @@ If `agro hands exec` fails, stop and report the error. Offer the host, and switc
 One agent at a time uses a project on a hand.
 Do not infer billable authority from a route selection.
 
-## Validation and supporting resources
-
-- For fresh-install checks and every validation scenario, read
-  [Validation](references/validation.md). It holds commands, variables, result
-  grammar, and the adapter contract.
-- For validation adapter setup and owned-resource cleanup, read
-  [Validation providers](references/providers.md) directly.
-  Internal adapter IDs remain `console`, `exedev`, and `vercel`.
-  These IDs are not the execution route vocabulary.
-- For row purpose, historical baselines, and driver failure evidence, read
-  [Validation rationale](references/rationale.md).
-- Validation drivers: [run](scripts/run.sh), [restart](scripts/restart-test.sh),
-  [summarize](scripts/summarize.sh), and [shared library](scripts/lib.sh).
-  Run these only through the validation procedure.
-- Adapters: [console](adapters/console.sh), [exedev](adapters/exedev.sh), and
-  [vercel](adapters/vercel.sh).
-- Checks: [fresh install](checks/fresh-install.sh), [cgroups](checks/cg-probe.sh),
-  [hosting rows](checks/agro-rows.sh), [Hermes home](checks/hermes-home.sh), and
-  [Docker egress](checks/docker-egress.sh).
-
 ## Boundaries
 
 For persistent Docker workspaces, use the public
 [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md).
 For interactive agents, tests, or servers, use `/herdr`.
 For checkout isolation, use `/worktrees`.
+For AGRO validation, use [`/validate-agro`](../validate-agro/SKILL.md).
 Keep headless gateways and tunnels in named tmux sessions.
 Do not make persistent work depend on an attached shell.

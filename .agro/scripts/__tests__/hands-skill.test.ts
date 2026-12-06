@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -6,10 +6,7 @@ const root = resolve(import.meta.dirname, "../../..");
 const skill = join(root, ".agro/skills/hands");
 const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const reference = (name: string) => readFileSync(join(skill, "references", `${name}.md`), "utf8");
-const routes = [
-  ["hands", "hands"],
-  ["exedev", "exedev"],
-];
+const routes = [["hands", "hands"]];
 const sections = ["Choose when", "Prerequisites", "Execute", "Verify", "Cleanup", "Failure remedies"];
 
 function localLinks(text: string): string[] {
@@ -44,15 +41,14 @@ describe("hands skill", () => {
       expect(headings.filter((heading) => heading !== "Contents")).toEqual(sections);
     }
     const table = entrypoint.slice(entrypoint.indexOf("| Route |"), entrypoint.indexOf("Choose the route from"));
-    expect([...table.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1])).toEqual(["host", "hands", "exedev"]);
+    expect([...table.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1])).toEqual(["host", "hands"]);
     const host = table.split("\n").find((line) => line.startsWith("| `host` |"));
     expect(host).toContain("`projects/<owner>/<repo>`");
     expect(host).toContain("worktree");
     expect(localLinks(host!)).toContain("../worktrees/SKILL.md");
     const references = readdirSync(join(skill, "references")).filter((name) => name.endsWith(".md"));
-    expect(references.sort()).toEqual([
-      "exedev.md", "hands.md", "providers.md", "rationale.md", "validation.md",
-    ]);
+    expect(references.sort()).toEqual(["hands.md"]);
+    expect(localLinks(entrypoint)).toContain("../validate-agro/SKILL.md");
     for (const name of references) expect(localLinks(entrypoint)).toContain(`references/${name}`);
     const files = ["SKILL.md", ...references.map((name) => `references/${name}`)];
     for (const file of files) {
@@ -91,18 +87,13 @@ describe("hands skill", () => {
       "If a guard refuses, stop", "creating n4", "`--spec` applies only to console hands", "login shell"]) {
       expect(hands).toContain(guard);
     }
-    const exedev = reference("exedev");
-    expect(exedev).not.toMatch(/no stop\/pause|no pause/);
-    expect(exedev).toContain("`pause` and `resume`");
-    expect(localLinks(exedev)).toContain("hands.md");
-    expect(exedev).toContain("ssh <name>.exe.xyz 'cd <checkout> && <command>'");
-    for (const text of [entrypoint, hands, exedev, reference("validation"), reference("providers"), reference("rationale")]) {
+    for (const text of [entrypoint, hands]) {
       expect(text).not.toMatch(/agro run\b|local\/docker|local\/msb|microsandbox|--isolation microvm/);
     }
   });
 
   it("states one ordered default that uses a hand only for isolation or resources", () => {
-    const select = entrypoint.slice(entrypoint.indexOf("## Select a route"), entrypoint.indexOf("## Validation and supporting resources"));
+    const select = entrypoint.slice(entrypoint.indexOf("## Select a route"), entrypoint.indexOf("## Boundaries"));
     const steps = [...select.matchAll(/^(\d+)\. /gm)].map((match) => Number(match[1]));
     expect(steps).toEqual([1, 2, 3, 4]);
     for (const term of ["explicit location", "isolation or its own resources", "`running`", "`agro hands list`", "ask the operator",
@@ -123,11 +114,6 @@ describe("hands skill", () => {
     expect(clone).toContain("remote get-url hand-<index>");
     expect(clone).toContain("sandbox@<alias>:projects/<owner>/<repo>");
     expect(clone).toContain("approved `/worktrees` project-clone workflow");
-  });
-
-  it("scopes stop limitations to the retained adapter", () => {
-    expect(reference("providers")).toContain("retained exe.dev adapter exposes no stop/pause operation");
-    expect(reference("providers")).not.toContain("An exe.dev VM has no stop command");
   });
 
   it("uses the source-backed brain harness root for setup and the hand checkout for SSH retrieval", () => {
@@ -169,34 +155,5 @@ describe("hands skill", () => {
     expect(worktrees).toContain(brainPath);
     expect(worktrees).toContain("agro hands --help");
     for (const text of [hands, worktrees]) expect(text).not.toContain("workspaces/harness");
-  });
-
-  it("keeps validation contracts without teaching shell polling", () => {
-    const validation = reference("validation");
-    expect(validation).toContain("REMOTE_SANDBOX_ADAPTERS");
-    expect(validation).toContain("RESULT <id> <PASS|FAIL|SKIPPED> <detail>");
-    expect(validation).toContain("MonitorCreate");
-    expect(validation).toContain("onDone");
-    expect(validation).not.toMatch(/until .*RUN DONE|do sleep/);
-    expect(validation).toContain("SKILL=.agro/skills/hands");
-    expect([...validation.matchAll(/^### (?:Main|Second|Third|Fourth) scenario:/gm)]).toHaveLength(4);
-    expect(validation).not.toMatch(/^### Fifth scenario/m);
-    for (const fn of ["preflight", "create", "exec", "destroy", "list"]) {
-      expect(validation).toContain(`<p>_${fn}`);
-    }
-    expect(readdirSync(join(skill, "adapters")).sort()).toEqual(["console.sh", "exedev.sh", "vercel.sh"]);
-    expect(readdirSync(join(skill, "checks")).sort()).toEqual(["agro-rows.sh", "cg-probe.sh", "docker-egress.sh", "fresh-install.sh", "hermes-home.sh"]);
-    expect(readdirSync(join(skill, "scripts"))).toHaveLength(4);
-    for (const dir of ["checks", "scripts"]) {
-      for (const file of readdirSync(join(skill, dir))) {
-        if (file !== "lib.sh") expect(statSync(join(skill, dir, file)).mode & 0o111).toBe(0o111);
-      }
-    }
-    for (const adapter of ["console", "exedev", "vercel"]) {
-      const source = readFileSync(join(skill, "adapters", `${adapter}.sh`), "utf8");
-      for (const fn of ["preflight", "create", "exec", "destroy", "list"]) {
-        expect(source).toContain(`${adapter}_${fn}()`);
-      }
-    }
   });
 });
