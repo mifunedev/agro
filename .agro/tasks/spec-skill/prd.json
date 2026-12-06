@@ -185,8 +185,8 @@
         "`pnpm test:scripts` exits 0."
       ],
       "priority": 7,
-      "passes": true,
-      "notes": "executed: CHANGELOG.md Unreleased Added entry names Scope, Evidence, Design, Mock, Kanban, Gantt in order and the serve.py plus cloudflared share path; link-providers --check exit 0 Providers OK; ls .claude/skills/spec/SKILL.md .agents/skills/spec/SKILL.md exit 0; git diff origin/development --check exit 0; advisor pnpm test:scripts exit 1 with 4012 passed, 9 skipped, 7 failed, all 7 in herdr-default.test.ts (baseline: no zsh on host), 0 other failing files.",
+      "passes": false,
+      "notes": "executed: CHANGELOG.md Unreleased Added entry names Scope, Evidence, Design, Mock, Kanban, Gantt in order and the serve.py plus cloudflared share path; link-providers --check exit 0 Providers OK; ls .claude/skills/spec/SKILL.md .agents/skills/spec/SKILL.md exit 0; git diff origin/development --check exit 0; advisor pnpm test:scripts exit 1 with 4012 passed, 9 skipped, 7 failed, all 7 in herdr-default.test.ts (baseline: no zsh on host), 0 other failing files. | Reopened round 1: ci-status NO-RUN, PR 1732 CONFLICTING with development in CHANGELOG.md; repair = merge origin/development per /git Catching Up.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -198,7 +198,8 @@
       "files": [
         "CHANGELOG.md"
       ],
-      "commit": "21ded6b5bfe9705ff151d0813e7f12c603189fcf"
+      "commit": "21ded6b5bfe9705ff151d0813e7f12c603189fcf",
+      "rounds": 1
     },
     {
       "id": "US-008",
