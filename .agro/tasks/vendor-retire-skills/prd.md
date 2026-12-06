@@ -14,7 +14,7 @@ Status: DRAFT
 - [ ] The function `loadManifest` returns the parsed `retire` array for an array value, and returns `retire: []` for an absent key or a non-array value.
 - [ ] `.agro/manifest.json` holds `"retire": ["skills/sandbox/**", "skills/remote-sandbox/**"]`.
 - [ ] `.agro/cli/src/__tests__/manifest.test.ts` asserts the three `loadManifest` results above, and the existing `toEqual` cases include `retire: []`.
-- [ ] `pnpm test -- .agro/cli/src/__tests__/manifest.test.ts` exits 0.
+- [ ] `pnpm test .agro/cli/src/__tests__/manifest.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
 ### US-002: Vendor deletes listed paths and prints each one
@@ -33,7 +33,7 @@ Status: DRAFT
 - [ ] A target skill that no `retire` glob names, for example `.agro/skills/my-skill/SKILL.md`, stays byte for byte after the run.
 - [ ] A source manifest with `"retire": []`, or with no `retire` key, leaves every target file in place.
 - [ ] A null manifest (whole-tree mode) deletes no file.
-- [ ] `pnpm test -- .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
+- [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
 ### US-003: Docs and changelog describe the retire list

@@ -14,18 +14,19 @@
         "The function `loadManifest` returns the parsed `retire` array for an array value, and returns `retire: []` for an absent key or a non-array value.",
         "`.agro/manifest.json` holds `\"retire\": [\"skills/sandbox/**\", \"skills/remote-sandbox/**\"]`.",
         "`.agro/cli/src/__tests__/manifest.test.ts` asserts the three `loadManifest` results above, and the existing `toEqual` cases include `retire: []`.",
-        "`pnpm test -- .agro/cli/src/__tests__/manifest.test.ts` exits 0.",
+        "`pnpm test .agro/cli/src/__tests__/manifest.test.ts` exits 0.",
         "`pnpm --dir .agro/cli typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1 reasoned: Manifest has retire?: string[] (diff). 2 reasoned: loadManifest uses Array.isArray(parsed.retire) ? parsed.retire : []; tests cover array, absent, string. 3 reasoned: .agro/manifest.json retire lists skills/sandbox/** and skills/remote-sandbox/**. 4 reasoned: manifest.test.ts adds 3 retire cases; toEqual cases include retire: []. 5 executed: pnpm test .agro/cli/src/__tests__/manifest.test.ts exit 0 (16 passed). 6 executed: pnpm --dir .agro/cli typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/manifest.ts",
         ".agro/cli/src/__tests__/manifest.test.ts",
         ".agro/manifest.json"
-      ]
+      ],
+      "commit": "055f7224"
     },
     {
       "id": "US-002",
@@ -42,7 +43,7 @@
         "A target skill that no `retire` glob names, for example `.agro/skills/my-skill/SKILL.md`, stays byte for byte after the run.",
         "A source manifest with `\"retire\": []`, or with no `retire` key, leaves every target file in place.",
         "A null manifest (whole-tree mode) deletes no file.",
-        "`pnpm test -- .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.",
+        "`pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.",
         "`pnpm --dir .agro/cli typecheck` exits 0."
       ],
       "priority": 2,
@@ -63,7 +64,7 @@
       "title": "Docs and changelog describe the retire list",
       "description": "As an operator, I want the docs and the changelog to state that `agro vendor` deletes retired paths so that I need no manual `rm -rf` step.",
       "acceptanceCriteria": [
-        "`docs/lifecycle-commands.md` \u00a7 Equipping a checkout states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.",
+        "`docs/lifecycle-commands.md` § Equipping a checkout states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.",
         "The `CHANGELOG.md` `[Unreleased]` section has one entry for the change that links issue #1733.",
         "The `CHANGELOG.md` `[Unreleased]` entry that tells the operator to run `rm -rf .agro/skills/sandbox` states that `agro vendor` now deletes the folder.",
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` exits 0."
@@ -99,5 +100,6 @@
         ".agro/tasks/vendor-retire-skills/evidence/manual-review.md"
       ]
     }
-  ]
+  ],
+  "pr": 1734
 }
