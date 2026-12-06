@@ -80,8 +80,8 @@
         "`pnpm test .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Round 1 reopened by ci-red: sandbox-routing.test.ts failed 'stale source: instructionSha256' because docs/lifecycle-commands.md is a hashed instruction file of the routing replay. A re-record needs live model spend. Advisor revision per precedent cli-node-lifecycle: move the text to docs/installation.md and restore docs/lifecycle-commands.md. Round 1 accepted: 1 reasoned: docs/installation.md § Equip an existing repo adds the retire paragraph (remove <path>, --dry-run deletes nothing, only deletions). 2 executed: git diff origin/development -- docs/lifecycle-commands.md prints 0 lines. 3-4 reasoned: CHANGELOG entry from d8e355e7 links #1733 and replaces the rm -rf remedy. 5 executed: ste-check docs/installation.md exit 0. 6 executed: pnpm test sandbox-routing.test.ts + cli docs.test.ts exit 0 (43 passed). Full pnpm test: only the 7 baseline herdr-default failures. Round 2 reopened by review: blank line missing before the Flags line.",
+      "passes": true,
+      "notes": "Round 1 reopened by ci-red: sandbox-routing.test.ts failed 'stale source: instructionSha256' because docs/lifecycle-commands.md is a hashed instruction file of the routing replay. A re-record needs live model spend. Advisor revision per precedent cli-node-lifecycle: move the text to docs/installation.md and restore docs/lifecycle-commands.md. Round 1 accepted: 1 reasoned: docs/installation.md § Equip an existing repo adds the retire paragraph (remove <path>, --dry-run deletes nothing, only deletions). 2 executed: git diff origin/development -- docs/lifecycle-commands.md prints 0 lines. 3-4 reasoned: CHANGELOG entry from d8e355e7 links #1733 and replaces the rm -rf remedy. 5 executed: ste-check docs/installation.md exit 0. 6 executed: pnpm test sandbox-routing.test.ts + cli docs.test.ts exit 0 (43 passed). Full pnpm test: only the 7 baseline herdr-default failures. Round 2 reopened by review: blank line missing before the Flags line. Round 2 accepted at ef9cc40b: blank line executed (sed of section); exclude note reasoned (installation.md paragraph and CHANGELOG entry); ste-check docs/installation.md exit 0; lifecycle-commands.md diff 0 lines; sandbox-routing + docs + release-notes tests exit 0 (49 passed).",
       "dependsOn": [
         "US-002"
       ],
@@ -90,7 +90,8 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
       ],
-      "rounds": 2
+      "rounds": 2,
+      "commit": "ef9cc40b"
     },
     {
       "id": "US-004",
