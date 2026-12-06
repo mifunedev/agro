@@ -6,6 +6,7 @@ Closes #1736
 - [x] US-002: Apply the grading-run lessons E1-E12 to /grade
 - [x] US-003: Fix round 2 of the /grade self-grade
 - [x] US-004: Correctness-channel fix after STOP-CONVERGED
+- [x] US-005: Ungraded post-final correctness edit of the PR body
 
 ## What the issue asked for
 
@@ -27,7 +28,7 @@ One canonical `/grade` skill that grades any artifact (a spec page, a PRD, a doc
 4. `reports.mjs` rejects a report whose stated total differs from Σ weight × criterion score by more than 0.002, or that breaks the output format. One replacement grader runs for each rejected report.
 5. Record each round in `grades.md`: the rubric version, each grader total with its batch, and the `stats.mjs` output (mean, min, max, sample SD to 3 decimals). Also record the mean per criterion, the first-gap counts, and the verified and rejected findings. Record round 0, the baseline, before any edit.
 6. After both batches report, fix the gaps with the highest weight × (1 − criterion mean) through one bounded worker. The fix brief carries only verified findings and asks for precision edits. Grade again with the same rubric version and council shape. Stop when `delta <= spread`, where spread is the larger sample SD of the two rounds. Also stop when the remaining gaps need an operator decision, or at the `--rounds` cap (default 3 for each rubric version).
-7. The advisor fixes each verified defect (a false claim, a contradiction, or a security hole), also after `STOP-CONVERGED`. One more round grades the fix when the `--rounds` cap allows it. Otherwise `grades.md` discloses the fix as an ungraded post-final edit. A defect whose fix needs an operator choice goes to the open decisions.
+7. A correctness-only fix worker fixes each verified defect (a false claim, a contradiction, or a security hole), also after `STOP-CONVERGED` (SKILL.md Rule 6 and § 4 Correctness channel). One more round grades the fix when the `--rounds` cap allows it. Otherwise `grades.md` discloses the fix as an ungraded post-final edit. A defect whose fix needs an operator choice goes to the open decisions.
 
 The advisor never grades and never edits the artifact.
 
@@ -113,21 +114,22 @@ The skill grades itself. Rubric: `.agro/tasks/grade-skill/rubric.md` (version 1,
 
 Round record: `.agro/tasks/grade-skill/grades.md`. Round 0 graded head `0d7040b` (mean 0.709, SD 0.012).
 
-Results: round 0 (baseline, `0d7040b`) mean 0.709; round 1 mean 0.925 (continue); round 2 mean 0.922, delta −0.003 ≤ spread 0.017, STOP-CONVERGED; round 3 grades this correctness fix (US-004), and a records worker adds its mean after the round as an ungraded post-final line.
+Results: round 0 (baseline, `0d7040b`) mean 0.709; round 1 mean 0.925 (continue); round 2 mean 0.922, delta −0.003 ≤ spread 0.017, STOP-CONVERGED; round 3 (correctness-channel round for US-004) mean 0.931, delta 0.009 ≤ spread 0.017, STOP-CONVERGED, and the `--rounds` cap of 3 is reached. Final mean 0.931; gain +0.222 over the baseline under rubric v1. US-005 is an ungraded post-final edit that `grades.md` records.
 
 The live record of the source run is at `ryaneggz/pages@8918a1e` (`mifune-http-aliases/grades.md`).
 
 ## Verification
 
-Each command below ran in the task worktree at the US-003 commit:
+Each command below ran in the task worktree at the US-005 commit, after the US-004 SKILL.md edit:
 
 ```
 $ pnpm exec vitest run .agro/skills/grade
  Test Files  2 passed (2)
       Tests  55 passed (55)                                  exit 0
 $ bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md
-ste-check: no findings in 2 file(s).                         exit 0
+ste-check: no findings in 2 file(s). (plus the reminder to run the 10-question check)   exit 0
 $ bash .agro/scripts/link-providers.sh --check
+note: cc-safety-net not on PATH (enforced only where CC_SAFETY_NET_STRICT=1, i.e. inside the sandbox)
 Providers OK: .agents/.claude skills -> .agro/skills (vendored pack present)   exit 0
 $ grep -nE '^\s*(//|/\*|\*)' .agro/skills/grade/scripts/*.mjs .agro/skills/grade/scripts/__tests__/*.mjs
 (no output)                                                  exit 1
@@ -147,9 +149,15 @@ $ node .agro/skills/grade/scripts/reports.mjs .agro/tasks/grade-skill/rubric.md 
 10 lines "R1-G<n> stated <x> computed <x> diff 0.000 ok"
 mean C1 0.947 / C2 0.819 / C3 0.987 / C4 0.964 / C5 0.952 / C6 0.929 / C7 0.944 / C8 0.898 / C9 0.915
 totals 0.919 0.921 0.914 0.932 0.924 0.918 0.928 0.921 0.936 0.937   exit 0
+$ node .agro/skills/grade/scripts/reports.mjs .agro/tasks/grade-skill/rubric.md .agro/tasks/grade-skill/reports/r3/*.txt
+10 lines "R3-G<n> stated <x> computed <x> diff <d> ok"; largest diff 0.001 (R3-G4 stated 0.936 computed 0.937)
+mean C1 0.950 / C2 0.830 / C3 0.990 / C4 0.972 / C5 0.953 / C6 0.956 / C7 0.939 / C8 0.876 / C9 0.936
+totals 0.916 0.929 0.937 0.936 0.936 0.930 0.921 0.936 0.937 0.927   exit 0
+$ node .agro/skills/grade/scripts/stats.mjs --prev-scores 0.918,0.941,0.917,0.879,0.927,0.914,0.934,0.933,0.929,0.927 0.916 0.937 0.936 0.936 0.930 0.921 0.936 0.937 0.927 0.929
+n: 10 / mean: 0.931 / min: 0.916 / max: 0.937 / sd: 0.007 / mean_prev: 0.922 / sd_prev: 0.017 / spread: 0.017 / delta: 0.009 / decision: stop   exit 0
 ```
 
-The `reports.mjs` and `stats.mjs` output for rounds 0 and 1 matches the values in `grades.md` § Round 0 and § Round 1.
+The `reports.mjs` totals follow file name order (G1, G10, G2, ..., G9). The `reports.mjs` and `stats.mjs` output for rounds 0, 1, and 3 matches the values in `grades.md` § Round 0, § Round 1, and § Round 3.
 
 ## Lessons
 
