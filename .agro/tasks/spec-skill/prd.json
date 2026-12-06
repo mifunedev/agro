@@ -254,5 +254,6 @@
     }
   ],
   "pr": 1732,
-  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f"
+  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f",
+  "blocked": "Review pass on 5b4ebca7 found one required fix: the template Design diagram (wire() in spec-template.html) draws backward and right-to-left edges through the boxes, so a state machine with a retry or failure edge renders wrongly. US-005 owns the template and used its approved third round; US-003 is at round 2. Decision needed: (A) approve US-005 round 4 to pick edge sides from node positions and list unsupported edges in page errors (recommended), or (B) accept the documented forward-only edge limit in design.md and draw retry and failure transitions only in the state table, or (C) another direction. Seven review nits (duplicate IDs, non-numeric mins, empty STORIES NaN%, deep-link hash rewrite, Gantt resize, closed tmux pane on startup error, symlinks and dotfiles in serve.py) wait for the same decision."
 }
