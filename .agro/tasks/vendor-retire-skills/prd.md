@@ -130,7 +130,7 @@ N/A. The change adds one key to a tracked JSON file. The CLI writes no new state
 |---|---|---|
 | `.agro/cli/src/__tests__/manifest.test.ts` | `loadManifest` returns `retire` array; absent key gives `[]`; non-array gives `[]` | US-001 parsing |
 | `.agro/cli/src/__tests__/vendor.test.ts` | `retireControlPayload` deletes matched files and empty directories; keeps an unmatched skill; skips a symlink; deletes nothing under `dryRun`; empty list and null manifest delete nothing | US-002 unit behavior |
-| `.agro/cli/src/__tests__/update.test.ts` | Upgrade with `retire: ["skills/sandbox/**"]` deletes the folder and prints `remove skills/sandbox/SKILL.md`; dry-run prints and keeps the file; summary line counts removals; equal versions without `--force` delete the listed files; the run prints `already up to date` | US-002 integration, issue acceptance criteria |
+| `.agro/cli/src/__tests__/update.test.ts` | Upgrade with `retire: ["skills/sandbox/**"]` deletes the folder and prints `remove skills/sandbox/SKILL.md`; dry-run keeps the file. Summary counts removals. Equal versions without `--force` delete the listed files and print `already up to date` | US-002 integration, issue acceptance criteria |
 | `.agro/tasks/vendor-retire-skills/evidence/manual-review.md` | Built CLI transcript | US-004 |
 
 Run the suite from the repository root with `pnpm test`. Run the typecheck with `pnpm --dir .agro/cli typecheck`.
