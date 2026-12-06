@@ -13,6 +13,7 @@ const STUB_GH = `#!/usr/bin/env bash
 printf '%s\\n' "$*" >> "$STUB_CALLS"
 not_found() { echo "gh: Not Found (HTTP 404)" >&2; exit 1; }
 server_error() { echo "gh: Server Error (HTTP 500)" >&2; exit 1; }
+empty_repo() { echo "gh: Git Repository is empty. (HTTP 409)" >&2; exit 1; }
 state_of() {
   case "$1" in
     pages) echo "\${STUB_PAGES:-missing}" ;;
@@ -35,6 +36,14 @@ case "$path" in
       file) echo file ;;
       contents-error) server_error ;;
       *) not_found ;;
+    esac
+    ;;
+  "repos/"*/*"/commits?per_page=1")
+    rest="\${path#repos/*/}"
+    case "$(state_of "\${rest%%/*}")" in
+      empty) empty_repo ;;
+      commits-error) server_error ;;
+      *) echo '[{"sha":"abc"}]' ;;
     esac
     ;;
   repos/*/*)
@@ -70,11 +79,24 @@ describe("resolve-repo.sh decision table", () => {
     ["missing", "spec", "create acme/pages"],
     ["taken", "spec", "use acme/specs"],
     ["taken", "missing", "create acme/specs"],
+    ["empty", "taken", "use acme/pages"],
+    ["taken", "empty", "use acme/specs"],
   ])("pages %s, specs %s gives %s", (pages, specs, line) => {
     const result = resolve(["--owner", "acme"], { STUB_PAGES: pages, STUB_SPECS: specs });
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
     expect(result.stdout).toBe(`${line}\n`);
+  });
+
+  test("an empty pages repository is used, not treated as taken", () => {
+    const result = resolve(["--owner", "acme"], { STUB_PAGES: "empty", STUB_SPECS: "missing" });
+    expect(result.status).toBe(0);
+    expect(result.stdout).toBe("use acme/pages\n");
+    expect(result.calls).toEqual([
+      "api repos/acme/pages",
+      "api repos/acme/pages/contents/.agro/tasks --jq type",
+      "api repos/acme/pages/commits?per_page=1",
+    ]);
   });
 
   test("both taken exits 3 with both repos on stderr and no stdout", () => {
@@ -106,6 +128,7 @@ describe("resolve-repo.sh errors", () => {
     ["contents lookup fails with HTTP 500", { STUB_PAGES: "contents-error" }],
     ["contents is not a directory", { STUB_PAGES: "file" }],
     ["specs lookup fails after pages is taken", { STUB_PAGES: "taken", STUB_SPECS: "error" }],
+    ["commits lookup fails with HTTP 500", { STUB_PAGES: "commits-error" }],
   ])("%s exits 1", (_name, env) => {
     const result = resolve(["--owner", "acme"], env);
     expect(result.status).toBe(1);

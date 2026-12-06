@@ -28,6 +28,18 @@ if [ -z "$owner" ]; then
   [ -n "$owner" ] || fail "gh api user returned no login"
 fi
 
+commit_state() {
+  local repo="$1" output
+  if output="$(gh api "repos/$repo/commits?per_page=1" 2>&1 >/dev/null)"; then
+    echo taken
+    return
+  fi
+  case "$output" in
+    *"HTTP 409"*) echo empty ;;
+    *) fail "gh api repos/$repo/commits failed: $output" ;;
+  esac
+}
+
 repo_state() {
   local repo="$1" output
   if ! output="$(gh api "repos/$repo" 2>&1 >/dev/null)"; then
@@ -38,7 +50,7 @@ repo_state() {
   fi
   if ! output="$(gh api "repos/$repo/contents/.agro/tasks" --jq type 2>&1)"; then
     case "$output" in
-      *"HTTP 404"*) echo taken; return ;;
+      *"HTTP 404"*) commit_state "$repo"; return ;;
       *) fail "gh api repos/$repo/contents/.agro/tasks failed: $output" ;;
     esac
   fi
@@ -50,7 +62,7 @@ for name in pages specs; do
   repo="$owner/$name"
   state="$(repo_state "$repo")"
   case "$state" in
-    spec) echo "use $repo"; exit 0 ;;
+    spec | empty) echo "use $repo"; exit 0 ;;
     missing) echo "create $repo"; exit 0 ;;
   esac
 done
