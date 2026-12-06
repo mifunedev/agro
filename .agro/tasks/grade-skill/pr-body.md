@@ -3,6 +3,7 @@ Closes #1736
 ## Stories
 
 - [x] US-001: Add the canonical /grade skill
+- [x] US-002: Apply the grading-run lessons E1-E12 to /grade
 
 ## What the issue asked for
 
@@ -10,18 +11,21 @@ One canonical `/grade` skill that grades any artifact (a spec page, a PRD, a doc
 
 ## What was built
 
-- `.agro/skills/grade/SKILL.md`: the procedure, the TRIGGER / Do NOT trigger boundary, and three outcomes (`STOP-CONVERGED`, `STOP-OPERATOR`, `BLOCKED`).
-- `.agro/skills/grade/references/rubric-template.md`: construction rules, the rubric template, and the grader output format, generalized from `mifune-http-aliases/rubric.md`.
-- `.agro/skills/grade/scripts/stats.mjs` and `scripts/__tests__/stats.test.mjs` (23 tests): the round statistics and the stop decision.
+- `.agro/skills/grade/SKILL.md`: the procedure and the TRIGGER / Do NOT trigger boundary. It also holds rubric versions, the pinned-read rule, the report checks, the correctness channel, and three outcomes (`STOP-CONVERGED`, `STOP-OPERATOR`, `BLOCKED`).
+- `.agro/skills/grade/references/rubric-template.md`: construction rules (6 to 15 criteria, a version line, an optional concision criterion), the rubric template, and the grader output format.
+- `.agro/skills/grade/scripts/stats.mjs` and `scripts/__tests__/stats.test.mjs` (29 tests): the round statistics, the two-round spread, and the stop decision.
+- `.agro/skills/grade/scripts/reports.mjs` and `scripts/__tests__/reports.test.mjs` (23 tests): the arithmetic and format check of each grader report, the mean per criterion, and the accepted totals.
 - `CHANGELOG.md`: one `### Added` line.
 
 ### The method (default contract)
 
-1. Build the rubric before any grading: 6 to 12 weighted criteria, weights sum to 1.00, and each criterion has 0, 0.5, and 1 anchors. Commit and freeze the rubric. A changed rubric starts a new baseline.
+1. Build the rubric before any grading: 6 to 15 weighted criteria, weights sum to 1.00, and each criterion has 0, 0.5, and 1 anchors. Commit and freeze each rubric version. A rubric change creates a new version and re-grades the original baseline revision.
 2. A criterion score is any value from 0 to 1 with at most 3 decimals, for example 0.725. The artifact score is the weighted sum, from 0 to 1, with at most 3 decimals.
-3. A council of 10 independent graders scores the artifact in two batches of 5. `/delegate` dispatches each grader as a read-only bounded worker. Every grader gets the same brief. Each grader returns per-criterion scores, the total, and its top gaps.
-4. Record each round in `grades.md`: each grader total, and the mean, min, max, and standard deviation from `stats.mjs` to 3 decimals. Record round 0, the baseline, before any edit.
-5. Fix the gaps with the highest weight × missing score through one bounded worker, then grade again with the same rubric and council shape. Stop when `delta <= sd`, when the remaining gaps need an operator decision, or at the `--rounds` cap (default 3).
+3. A council of 10 independent graders scores the artifact in two batches of 5. Each grader is a bounded worker under the `/delegate` worker rules: read-only, and it returns only its report. A grader is not a `prd.json` story. Every grader gets the same brief and reads the artifact only through `git show <sha>:<path>`. Each grader returns per-criterion scores, the total, and its top gaps.
+4. `reports.mjs` rejects a report whose stated total differs from Σ weight × criterion score by more than 0.002, or that breaks the output format. One replacement grader runs for each rejected report.
+5. Record each round in `grades.md`: the rubric version, each grader total with its batch, and the `stats.mjs` output (mean, min, max, sample SD to 3 decimals). Also record the mean per criterion, the first-gap counts, and the verified and rejected findings. Record round 0, the baseline, before any edit.
+6. After both batches report, fix the gaps with the highest weight × (1 − criterion mean) through one bounded worker. The fix brief carries only verified findings and asks for precision edits. Grade again with the same rubric version and council shape. Stop when `delta <= spread`, where spread is the larger sample SD of the two rounds. Also stop when the remaining gaps need an operator decision, or at the `--rounds` cap (default 3 for each rubric version).
+7. A verified defect (a false claim, a contradiction, or a security hole) gets a fix also after `STOP-CONVERGED`. One more round grades the fix, or `grades.md` discloses it as an ungraded post-final edit.
 
 The advisor never grades and never edits the artifact.
 
@@ -33,57 +37,120 @@ The advisor never grades and never edits the artifact.
 | `/rsi` | Loops that keep or reject one edit against an external metric command and a holdout | `/grade` has no metric command. Its metric is a judged council, and its stop rule uses grader spread in place of a noise margin. |
 | `/audit` | Pass/fail promotability and integrity verdicts | `/grade` returns a completeness score, not a verdict. |
 | `/spec`, `/prd` | Writing the artifact | `/grade` scores the artifact and does not write the artifact. |
-| `/delegate` | Worker dispatch and acceptance | `/grade` dispatches graders and fixers with `/delegate` and does not copy its schema. |
+| `/code-review` | Correctness review of a code diff | `/grade` scores completeness against a rubric, not the correctness of a diff. |
+| `/delegate` | Worker rules, dispatch, and acceptance | Graders follow its worker rules and are not stories. The fix worker runs through `/delegate`. `/grade` does not copy its dispatch schema. |
 
 ## Where it diverged
 
-- Spread = the population standard deviation of the current round. The operator method did not name a statistic.
+Changes applied from the grading-run brief (`grade-skill-brief.md` at `ryaneggz/pages@8918a1e`):
+
+- E1 (L1): SKILL.md § 2 items 1–3. Graders read only through `git show <sha>:<path>` or the PR head SHA. A fix worker can edit while graders grade the previous revision.
+- E2 (L2): SKILL.md Rule 4 and the "Discarded dispatch" note shape in § 3.
+- E3 (L3): SKILL.md Rules 1–3, § 1 items 8–9, the round heading `(rubric v<n>)` in § 3; `rubric-template.md` has the `Rubric version` and `Change from version` lines and the re-grade rule.
+- E4 (L4): `stats.mjs --prev-scores`, sample SD (n − 1), `spread` = max(`sd_prev`, `sd`), `decision: stop` when `delta <= spread`. The script no longer accepts `--prev <mean>` and has no fallback. SKILL.md § 3 documents the rule and gives recomputed example values.
+- E5 (L5): 6 to 15 criteria in SKILL.md § 1 and in `rubric-template.md`.
+- E6 (L6): new `scripts/reports.mjs`; SKILL.md § 2 "Check each report" item 1 runs it, and item 2 keeps the one-replacement rule.
+- E7 (L7): SKILL.md § 2 item 4 and § 4 items 3, 5, and 8. The advisor verifies each finding before a fix brief. The worker reports skipped false findings. `grades.md` records rejected findings.
+- E8 (L8): SKILL.md § 4 "Correctness channel" and the `STOP-CONVERGED` row in Outcomes.
+- E9 (L9): SKILL.md § 4 items 1–2; `reports.mjs` prints `mean C<k>`; the round template records the mean per criterion and the first-gap counts.
+- E10 (L10): SKILL.md § 4 item 6; `rubric-template.md` offers an optional concision and readability criterion.
+- E11 (L11): SKILL.md § 0: `--rounds` counts improvement rounds for each rubric version, and an operator scope change resets the count only with operator consent.
+- E12: this PR body.
+
+Declined changes: none.
+
+Lesson-versus-operator-method conflicts: none. The operator method says "stop when the mean gain is no more than the spread between graders" and names no statistic. L4 names the statistic (the larger sample SD of the two rounds) and keeps the rule. The `--rounds` cap and the 15-criteria cap add limits that the operator method does not set.
+
+Other divergences:
+
 - Added the `--rounds` cap (default 3) so that an unattended run ends.
 - The PR stays in draft per the operator contract. The task skips the `/delegate` ready step.
 
+## Open operator decisions
+
+Each item gives the default in this PR and the alternative.
+
+| Decision | Default | Alternative |
+| --- | --- | --- |
+| Spread statistic | The larger sample SD (n − 1) of the two compared rounds | The population SD of the current round, or max − min of the current round |
+| Round cap | `--rounds` 3 improvement rounds for each rubric version | Another cap, or one cap for the whole run across rubric versions |
+| Outlier threshold | A total more than 0.050 from the round median | Another distance, or a multiple of the round SD |
+| Criteria cap | 15 criteria | 12 criteria, with an exception for an operator scope addition |
+| Arithmetic tolerance | Reject a report when the stated total differs from the computed total by more than 0.002 | 0.001 (rounding only), or a larger tolerance |
+
 ## Manual review
 
-1. Run `node .agro/skills/grade/scripts/stats.mjs --prev 0.700 0.71 0.72 0.73 0.74 0.75 0.76 0.77 0.68 0.69 0.70`. Expected: `mean: 0.725`, `sd: 0.029`, `delta: 0.025`, `decision: stop`.
-2. Run `node .agro/skills/grade/scripts/stats.mjs 1.5 0.2`. Expected: a `stats:` error on stderr and exit 2.
-3. Run `test -f .claude/skills/grade/SKILL.md`. Expected: exit 0.
+1. Run `node .agro/skills/grade/scripts/stats.mjs --prev-scores 0.880,0.905,0.871,0.912,0.899,0.893,0.884,0.917,0.902,0.889 0.901 0.915 0.894 0.920 0.906 0.899 0.911 0.925 0.903 0.908`. Expected: `mean: 0.908`, `sd: 0.010`, `mean_prev: 0.895`, `sd_prev: 0.015`, `spread: 0.015`, `delta: 0.013`, `decision: stop`. The spread comes from the previous round: a rule on the current SD alone would continue.
+2. Run `node .agro/skills/grade/scripts/stats.mjs 1.5 0.2`. Expected: a `stats:` error and the usage line on stderr, and exit 2.
+3. Run `node .agro/skills/grade/scripts/reports.mjs .agro/tasks/grade-skill/rubric.md .agro/tasks/grade-skill/reports/r0/*.txt`. Expected: 10 `ok` lines, `mean C1 0.932` to `mean C9 0.370`, the `totals` line, and exit 0.
+4. Run `test -f .claude/skills/grade/SKILL.md`. Expected: exit 0.
 
 ## What remains unverified
 
-- No end-to-end grading run on a real artifact. The source run had no `grades.md` yet, so the round-record shape follows the operator method and not a live record.
+- The grading rounds after round 0 run on the new head. The advisor records them in `grades.md`.
 - On this host, 7 tests in `herdr-default.test.ts` fail because zsh is absent. They also fail on `origin/development`. CI installs zsh.
+- Test-first order for `stats.mjs` and `reports.mjs`: each script and its test arrived in one commit.
+
+## Self-grade
+
+The skill grades itself. Rubric: `.agro/tasks/grade-skill/rubric.md` (version 1, committed before the baseline), 9 criteria:
+
+| ID | Criterion | Weight |
+| --- | --- | ---: |
+| C1 | Trigger and boundary clarity | 0.10 |
+| C2 | Procedure completeness and executability | 0.18 |
+| C3 | `stats.mjs` correctness against its documented rule | 0.14 |
+| C4 | Fidelity to the lessons in `grade-lessons.md` | 0.18 |
+| C5 | Fidelity to the operator method contract | 0.08 |
+| C6 | Test coverage | 0.10 |
+| C7 | STE and repository conventions | 0.08 |
+| C8 | PR body accuracy and verification evidence | 0.09 |
+| C9 | Open operator decisions | 0.05 |
+
+Round record: `.agro/tasks/grade-skill/grades.md`. Round 0 graded head `0d7040b` (mean 0.709, SD 0.012).
+
+Results: recorded in grades.md; the advisor adds the final means after the last round.
+
+The live record of the source run is at `ryaneggz/pages@8918a1e` (`mifune-http-aliases/grades.md`).
 
 ## Verification
 
-Each command below ran in the task worktree at the accepted commit:
+Each command below ran in the task worktree at the US-002 commit:
 
 ```
 $ pnpm exec vitest run .agro/skills/grade
- Test Files  1 passed (1)
-      Tests  23 passed (23)                                  exit 0
+ Test Files  2 passed (2)
+      Tests  52 passed (52)                                  exit 0
 $ bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md
 ste-check: no findings in 2 file(s).                         exit 0
 $ bash .agro/scripts/link-providers.sh --check
 Providers OK: .agents/.claude skills -> .agro/skills (vendored pack present)   exit 0
-$ readlink -f .claude/skills/grade/SKILL.md
-…/.agro/skills/grade/SKILL.md
-$ git diff --check origin/development...HEAD                 exit 0
-$ pnpm run typecheck                                         exit 0
-$ pnpm test:scripts
- Test Files  1 failed | 131 passed (132)
-      Tests  7 failed | 4110 passed | 9 skipped (4126)       exit 1
- (all 7: .agro/scripts/__tests__/herdr-default.test.ts, spawnSync zsh ENOENT; same 7 at baseline before the change)
-$ node .agro/skills/grade/scripts/stats.mjs --prev 0.700 0.71 0.72 0.73 0.74 0.75 0.76 0.77 0.68 0.69 0.70
-n: 10 / mean: 0.725 / min: 0.680 / max: 0.770 / sd: 0.029 / delta: 0.025 / decision: stop   exit 0
+$ grep -nE '^\s*(//|/\*|\*)' .agro/skills/grade/scripts/*.mjs .agro/skills/grade/scripts/__tests__/*.mjs
+(no output)                                                  exit 1
+$ git diff --check                                           exit 0
+$ node .agro/skills/grade/scripts/stats.mjs --prev-scores 0.880,0.905,0.871,0.912,0.899,0.893,0.884,0.917,0.902,0.889 0.901 0.915 0.894 0.920 0.906 0.899 0.911 0.925 0.903 0.908
+n: 10 / mean: 0.908 / min: 0.894 / max: 0.925 / sd: 0.010 / mean_prev: 0.895 / sd_prev: 0.015 / spread: 0.015 / delta: 0.013 / decision: stop   exit 0
+$ node .agro/skills/grade/scripts/stats.mjs 1.5 0.2
+stats: score must be a number from 0 to 1 with at most 3 decimals: 1.5
+usage: stats.mjs [--prev-scores <s>,<s>,...] <score> <score> [...]   exit 2
+$ node .agro/skills/grade/scripts/reports.mjs .agro/tasks/grade-skill/rubric.md .agro/tasks/grade-skill/reports/r0/*.txt
+10 lines "R0-G<n> stated <x> computed <x> diff 0.000 ok"
+mean C1 0.932 / C2 0.515 / C3 0.962 / C4 0.264 / C5 0.923 / C6 0.949 / C7 0.947 / C8 0.867 / C9 0.370
+totals 0.729 0.699 0.715 0.693 0.712 0.712 0.714 0.702 0.694 0.723   exit 0
+$ node .agro/skills/grade/scripts/stats.mjs 0.729 0.699 0.715 0.693 0.712 0.712 0.714 0.702 0.694 0.723
+n: 10 / mean: 0.709 / min: 0.693 / max: 0.729 / sd: 0.012     exit 0
 ```
+
+The `reports.mjs` and `stats.mjs` output for round 0 matches the values in `grades.md` § Round 0.
 
 ## Lessons
 
-- Spread needed a definition. The skill uses the population SD. The operator can switch to max − min with one line in `stats.mjs` and its test. Fixed in this PR.
-- An unattended loop needs a cap: `--rounds` defaults to 3 and ends with `STOP-OPERATOR`. Fixed in this PR.
+- Spread needed a definition. The first version used the population SD of the current round. The grading run showed that one tight round can then declare convergence after a noisy round. The skill now uses the larger sample SD of the two rounds. Fixed in this PR.
+- An unattended loop needs a cap: `--rounds` defaults to 3 for each rubric version and ends with `STOP-OPERATOR`. Fixed in this PR.
+- Grader arithmetic needed a check. `reports.mjs` recomputes each total; round 0 had no arithmetic error. Fixed in this PR.
 - `.gitignore` ignores new files in a task folder, so SKILL.md stages `rubric.md` and `grades.md` there with `git add -f`. Fixed in this PR.
-- There was no live `grades.md` to ground the round record. Dropped: the first real `/grade` run checks the shape.
 - The host has no zsh, which causes 7 baseline test failures. Dropped: this change did not cause them.
-- No guard blocked an action, and this task used no workaround. The advisor and the worker sent no supervisor messages.
+- No guard blocked an action in round 2, and this task used no workaround. This task sent no supervisor message and used no Slack relay.
 
 ## Checklist
 
@@ -91,8 +158,7 @@ n: 10 / mean: 0.725 / min: 0.680 / max: 0.770 / sd: 0.029 / delta: 0.025 / decis
 - [x] Base branch is the repository's integration branch
 - [x] Closing keyword links every issue this PR completes
 - [x] Every acceptance criterion in the linked issue is met
-- [ ] Tests written **before** implementation (TDD): the worker wrote the test with the script in one commit; test-first order is unverified
+- [ ] Tests written **before** implementation (TDD): each script and its test arrived in one commit; test-first order is unverified
 - [x] The repository's lint, typecheck, test, and build commands pass
 - [x] No new dependencies, or each one is justified above
 - [x] Changelog and user-facing documentation updated, or this is a pure chore
-

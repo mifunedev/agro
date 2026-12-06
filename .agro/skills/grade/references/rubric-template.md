@@ -6,7 +6,7 @@ the placeholders.
 
 ## Construction rules
 
-- Write 6 to 12 criteria.
+- Write 6 to 15 criteria.
 - Make each weight a multiple of 0.01. The weights sum to 1.00.
 - Give each criterion a 1, a 0.5, and a 0 anchor.
 - Write each anchor as a feature that a grader can observe in the artifact.
@@ -15,8 +15,12 @@ the placeholders.
 - If the artifact makes current-state claims, add one criterion for grounding
   and citations.
 - Add one criterion for open operator decisions.
-- Freeze the rubric before the baseline round. A changed rubric starts a new
-  baseline.
+- If people read the artifact, you can add the optional concision criterion
+  below. The criterion keeps fix rounds from adding length for score.
+- Freeze each rubric version before its baseline round.
+- A rubric change creates a new rubric version. Write the new version number
+  and the change from the previous version. Re-grade the original baseline
+  revision with the new version. Never compare scores across rubric versions.
 
 ## Template
 
@@ -25,6 +29,9 @@ the placeholders.
 
 Subject: `<artifact path>` in `<repository>`, or PR #<number>.
 Evidence base: `<repository>` at commit `<full commit SHA>` (<branch>).
+
+Rubric version: <n>.
+Change from version <n-1>: <criteria added, removed, or reweighted, and the reason; delete this line for version 1>.
 
 ## How to score
 
@@ -60,6 +67,12 @@ Sample every "today", "current" or "already" claim.
 - **0.5:** Most such claims cite sources, but at least one decision-bearing claim is uncited, or one citation is wrong, stale or does not support its claim.
 - **0:** Current-state claims are mostly uncited, or two or more citations are wrong.
 
+### C<j> — Concision and readability (<weight>) — optional
+
+- **1:** Each section carries information that no other section repeats. A reader finds each decision in one place.
+- **0.5:** Some sections repeat facts or pad the text, but a reader still finds each decision.
+- **0:** Repetition or length hides decisions, or two sections state one fact in conflicting ways.
+
 ### C<k> — <criterion> (<weight>)
 
 - **1:** <observable feature of a complete artifact>
@@ -81,4 +94,9 @@ citation_errors: <file:line claims checked and found wrong, or none>
 ```
 
 Delete criterion C2 and scoring rule 3 when the artifact makes no claim about
-code. Renumber the remaining criteria and rules.
+code. Delete the optional concision criterion when you do not use it. If you
+keep the concision criterion, add its row to the criteria table. Renumber the
+remaining criteria and rules.
+
+Keep one criteria table row of the form `| C<k> | <name> | <weight> |` for
+each criterion. `scripts/reports.mjs` reads the weights from these rows.
