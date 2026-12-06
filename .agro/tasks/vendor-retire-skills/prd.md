@@ -45,7 +45,7 @@ Status: DRAFT
 - [ ] A refused downgrade deletes no file and returns 1.
 - [ ] Red test first: the retire step skips each path that the source payload ships. On an equal version without `--force`, a shipped file under a retired glob stays in place. The run prints no `remove` line for the file.
 - [ ] When a run with equal versions deletes files, `runUpdate` prints `<n> removed` before `already up to date`.
-- [ ] A `retire` entry whose first path segment holds a wildcard, such as `**` or `*/x`, makes `agro vendor` print an error that names the entry and return 1. The run deletes no file and copies no file.
+- [ ] A `retire` entry with a wildcard in its first path segment, such as `**` or `*/x`, gets a refusal. `agro vendor` prints an error that names the entry and returns 1. The run deletes no file and copies no file.
 - [ ] A `retire` entry with a `.` or `..` segment gets the same refusal.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
