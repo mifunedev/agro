@@ -10,7 +10,7 @@ import secrets
 import sys
 
 HOST = "127.0.0.1"
-PAGE = "/spec.html"
+INDEX = "/index.html"
 MIN_PASSPHRASE_LENGTH = 16
 
 
@@ -38,9 +38,9 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def redirect_to_page(self):
+    def redirect_to_index(self):
         self.send_response(302)
-        self.send_header("Location", PAGE)
+        self.send_header("Location", INDEX)
         self.send_header("Content-Length", "0")
         self.end_headers()
 
@@ -63,7 +63,7 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
 
     def gate(self, serve):
         if self.path == "/":
-            self.redirect_to_page()
+            self.redirect_to_index()
         elif self.authorized():
             serve()
         else:
@@ -77,7 +77,7 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Serve a spec folder on 127.0.0.1 behind HTTP Basic Auth.")
+    parser = argparse.ArgumentParser(description="Serve a spec repository on 127.0.0.1 behind HTTP Basic Auth.")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--directory", required=True)
     args = parser.parse_args()

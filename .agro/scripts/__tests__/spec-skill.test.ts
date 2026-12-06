@@ -493,11 +493,18 @@ describe("spec template script", () => {
 describe("spec serve.py", () => {
   const children: ChildProcess[] = [];
   const site = mkdtempSync(join(tmpdir(), "spec-serve-"));
-  writeFileSync(join(site, "spec.html"), "<!DOCTYPE html><title>spec</title>");
+  writeFileSync(join(site, "index.html"), "<!DOCTYPE html><title>spec</title>");
+  mkdirSync(join(site, "demo"));
+  writeFileSync(join(site, "demo", "index.html"), "<title>demo page</title>");
+  writeFileSync(join(site, "demo", "shot.png"), "png");
   mkdirSync(join(site, "evidence"));
   writeFileSync(join(site, "evidence", "notes.md"), "notes");
   mkdirSync(join(site, "pages"));
   writeFileSync(join(site, "pages", "index.html"), "<title>index</title>");
+  mkdirSync(join(site, ".agro", "tasks", "demo"), { recursive: true });
+  writeFileSync(join(site, ".agro", "tasks", "demo", "prd.json"), "{\"hidden\": true}");
+  mkdirSync(join(site, ".git"));
+  writeFileSync(join(site, ".git", "config"), "hidden");
 
   afterAll(() => {
     for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
@@ -548,7 +555,7 @@ describe("spec serve.py", () => {
     const server = start(port, secret);
     try {
       await server.ready;
-      const url = `http://127.0.0.1:${port}/spec.html`;
+      const url = `http://127.0.0.1:${port}/index.html`;
       const anonymous = await fetch(url);
       expect(anonymous.status).toBe(401);
       expect(anonymous.headers.get("www-authenticate")).toMatch(/^Basic /);
@@ -581,7 +588,7 @@ describe("spec serve.py", () => {
       const secret = /^passphrase: (\S+)$/m.exec(stdout)?.[1];
       expect(secret).toBeTruthy();
       expect(stdout.split(secret!).length - 1).toBe(1);
-      const url = `http://127.0.0.1:${port}/spec.html`;
+      const url = `http://127.0.0.1:${port}/index.html`;
       expect((await fetch(url)).status).toBe(401);
       expect((await fetch(url, { headers: basic("any", secret!) })).status).toBe(200);
       expect(server.output().stderr).not.toContain(secret!);
@@ -590,7 +597,7 @@ describe("spec serve.py", () => {
     }
   });
 
-  it("redirects the bare root to the page so the cloudflared probe passes, and lists no directory", async () => {
+  it("redirects the bare root to the repository index so the cloudflared probe passes, and lists no directory", async () => {
     const port = await freePort();
     const secret = "test-only-passphrase";
     const server = start(port, secret);
@@ -600,16 +607,34 @@ describe("spec serve.py", () => {
       for (const method of ["GET", "HEAD"]) {
         const root = await fetch(`${base}/`, { method, redirect: "manual" });
         expect(root.status, method).toBe(302);
-        expect(root.headers.get("location"), method).toBe("/spec.html");
+        expect(root.headers.get("location"), method).toBe("/index.html");
         expect(await root.text(), method).toBe("");
       }
       expect(spawnSync("curl", ["-fsS", "-o", "/dev/null", base]).status).toBe(0);
-      expect((await fetch(`${base}/spec.html`)).status).toBe(401);
+      expect((await fetch(`${base}/index.html`)).status).toBe(401);
       expect((await fetch(`${base}/evidence/`)).status).toBe(401);
       for (const path of ["/evidence", "/evidence/", "/pages", "/pages/", "/pages/?x=1"]) {
         const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
         expect(response.status, path).toBe(404);
         expect(await response.text(), path).not.toContain("<title>index</title>");
+      }
+      for (const path of ["/demo", "/demo/"]) {
+        const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toContain("demo page");
+      }
+      const page = await fetch(`${base}/index.html`, { headers: basic("spec", secret) });
+      expect(page.status).toBe(200);
+      expect(await page.text()).toContain("<title>spec</title>");
+      expect((await fetch(`${base}/demo/index.html`)).status).toBe(401);
+      const demo = await fetch(`${base}/demo/index.html`, { headers: basic("spec", secret) });
+      expect(demo.status).toBe(200);
+      expect(await demo.text()).toContain("demo page");
+      expect((await fetch(`${base}/demo/shot.png`, { headers: basic("spec", secret) })).status).toBe(200);
+      for (const path of ["/.agro/tasks/demo/prd.json", "/.git/config"]) {
+        const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toContain("hidden");
       }
       expect((await fetch(`${base}/pages/index.html`, { headers: basic("spec", secret) })).status).toBe(200);
       expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
@@ -627,8 +652,6 @@ describe("spec serve.py", () => {
     mkdirSync(join(site, ".hidden"));
     writeFileSync(join(site, ".hidden", "x"), "hidden");
     writeFileSync(join(site, "evidence", ".notes"), "hidden");
-    mkdirSync(join(site, ".git"));
-    writeFileSync(join(site, ".git", "config"), "hidden");
     symlinkSync(".env", join(site, "env"));
     symlinkSync(".git/config", join(site, "cfg"));
     symlinkSync(".git", join(site, "gitdir"));
