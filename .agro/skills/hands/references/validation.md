@@ -37,7 +37,7 @@ The driver `scripts/run.sh` creates one VM, runs one check in the VM, and destro
 
 1. Use validation adapter setup in `providers.md`, linked directly from SKILL.md.
    Sign in to `console` with `agro auth login` on the driver host, or set `AGRO_CONSOLE_TOKEN` in the driver environment.
-2. Set `SKILL` to the canonical directory: `SKILL=.agro/skills/sandbox`.
+2. Set `SKILL` to the canonical directory: `SKILL=.agro/skills/hands`.
    Run commands from the checkout root unless the command uses `$SKILL` explicitly.
 3. Run the preflight on the driver host. The command prints `preflight ok: exedev` and exits 0:
 
@@ -70,7 +70,7 @@ Observe the detached driver with bounded harness completion monitoring.
 In Pi, use `MonitorCreate` with an `onDone` completion wake.
 Set a finite inactivity timeout that covers provider startup, the 2400-second check deadline, driver rows, and cleanup.
 The driver redirects output into its log, so monitor stdout can remain idle throughout the run.
-For monitor-owned execution, pass `setsid bash .agro/skills/sandbox/scripts/run.sh exedev` instead of the background launch above.
+For monitor-owned execution, pass `setsid bash .agro/skills/hands/scripts/run.sh exedev` instead of the background launch above.
 The monitor observes process completion without another shell polling loop.
 The detached session and direct log writes still survive terminal disconnect.
 In other harnesses, use the equivalent bounded completion monitor.

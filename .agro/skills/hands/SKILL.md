@@ -1,5 +1,5 @@
 ---
-name: sandbox
+name: hands
 description: |
   Choose where work runs: on the host, on a hand, or on an exe.dev VM for
   validation. TRIGGER when: asked where to run a command, run an isolated

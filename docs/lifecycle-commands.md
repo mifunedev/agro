@@ -22,7 +22,7 @@ any directory. See
 
 Host prerequisites and the CLI install are in [Installation](installation.md).
 For execution route selection, hand offload, and remote validation, use the
-[Sandbox skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/sandbox/SKILL.md).
+[hands skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/hands/SKILL.md).
 The routes are `host`, `hands`, and `exedev`.
 Here, the host is the node that runs `agro`, even on a remote VM.
 

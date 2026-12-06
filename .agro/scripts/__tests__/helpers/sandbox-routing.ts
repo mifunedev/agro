@@ -3,12 +3,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const instructionFiles = [
-  ".agro/skills/sandbox/SKILL.md",
-  ".agro/skills/sandbox/references/exedev.md",
-  ".agro/skills/sandbox/references/hands.md",
-  ".agro/skills/sandbox/references/providers.md",
-  ".agro/skills/sandbox/references/rationale.md",
-  ".agro/skills/sandbox/references/validation.md",
+  ".agro/skills/hands/SKILL.md",
+  ".agro/skills/hands/references/exedev.md",
+  ".agro/skills/hands/references/hands.md",
+  ".agro/skills/hands/references/providers.md",
+  ".agro/skills/hands/references/rationale.md",
+  ".agro/skills/hands/references/validation.md",
   ".agro/skills/worktrees/SKILL.md",
   "docs/lifecycle-commands.md",
 ] as const;

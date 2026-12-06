@@ -3,7 +3,7 @@ import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../../..");
-const skill = join(root, ".agro/skills/sandbox");
+const skill = join(root, ".agro/skills/hands");
 const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const reference = (name: string) => readFileSync(join(skill, "references", `${name}.md`), "utf8");
 const routes = [
@@ -18,11 +18,11 @@ function localLinks(text: string): string[] {
     .filter((target) => !/^[a-z]+:/i.test(target));
 }
 
-describe("sandbox skill", () => {
+describe("hands skill", () => {
   it("exposes one small canonical entrypoint with Pi-compatible metadata", () => {
     const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(entrypoint)?.[1];
     expect(frontmatter).toBeDefined();
-    expect(frontmatter).toMatch(/^name: sandbox$/m);
+    expect(frontmatter).toMatch(/^name: hands$/m);
     const description = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(frontmatter!)?.[1].trim();
     expect(description).toBeTruthy();
     expect(description!.length).toBeLessThanOrEqual(1024);
@@ -31,7 +31,7 @@ describe("sandbox skill", () => {
     expect(description).not.toMatch(/agro run|local\/docker|local\/msb/);
     expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(120);
     expect(frontmatter).not.toMatch(/argument-hint:|context: fork/);
-    for (const retired of ["hands", "remote-sandbox"]) {
+    for (const retired of ["sandbox", "remote-sandbox"]) {
       expect(existsSync(join(root, ".agro/skills", retired))).toBe(false);
     }
   });
@@ -178,7 +178,7 @@ describe("sandbox skill", () => {
     expect(validation).toContain("MonitorCreate");
     expect(validation).toContain("onDone");
     expect(validation).not.toMatch(/until .*RUN DONE|do sleep/);
-    expect(validation).toContain("SKILL=.agro/skills/sandbox");
+    expect(validation).toContain("SKILL=.agro/skills/hands");
     expect([...validation.matchAll(/^### (?:Main|Second|Third|Fourth) scenario:/gm)]).toHaveLength(4);
     expect(validation).not.toMatch(/^### Fifth scenario/m);
     for (const fn of ["preflight", "create", "exec", "destroy", "list"]) {
