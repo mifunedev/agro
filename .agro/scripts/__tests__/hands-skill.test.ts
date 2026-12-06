@@ -10,8 +10,8 @@ const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const hands = readFileSync(join(skill, "references/hands.md"), "utf8");
 const { frontmatter, name, description, flat: flatDescription } = skillDescription(entrypoint);
 const remedyRows = [
-  "| `no console token` | Run `agro auth login`, then run the command again. |",
-  "| A hand without status `running` | Do not resume the hand. Report the status to the operator, and offer the host. |",
+  "| `no console token` | Ask the operator to run `agro auth login`, then run the command again. |",
+  "| A hand without status `running` | Without an operator request to resume the hand, do not resume the hand. Report the status to the operator, and offer the host. |",
   "| The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |",
   "| The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |",
 ];
@@ -112,9 +112,12 @@ describe("hands skill", () => {
     const prerequisites = hands.slice(hands.indexOf("## Prerequisites"), hands.indexOf("## Execute"));
     expect(prerequisites).toContain("A console brain reads the brain token, then the `agro auth login` credentials.");
     expect(prerequisites).toContain("`no console token`");
-    expect(prerequisites).toContain("run `agro auth login`");
+    expect(prerequisites).toContain("ask the operator to run `agro auth login`");
+    expect(prerequisites).not.toMatch(/^\s*Then run `agro auth login`/m);
     expect(hands).toContain("agro hands lifecycle <hand>");
     expect(hands).toContain("The `lifecycle` subcommand needs operator authority.");
+    expect(hands).toContain("agro hands lifecycle <hand> --idle-timeout <minutes|off|default> --operator");
+    expect(hands).toContain("`--idle-timeout must be a whole number of minutes, off, or default`");
     const remedies = hands.slice(hands.indexOf("## Failure remedies"));
     const rows = remedies.split("\n").filter((line) => line.startsWith("|"));
     expect(rows[0]).toBe("| Failure | Remedy |");

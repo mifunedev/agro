@@ -71,7 +71,7 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
 - Never read, print, or copy the brain token. `agro hands` reads the token.
 - A console brain reads the brain token, then the `agro auth login` credentials.
   `AGRO_CONSOLE_TOKEN` overrides both. If neither exists, `agro hands` prints `no console token`.
-  Then run `agro auth login`.
+  Then ask the operator to run `agro auth login`. Do not sign in yourself: those credentials carry operator authority.
 - For `exedev`, the brain SSH key must be on the exe.dev account. `agro hands` checks it with `ssh exe.dev whoami`.
   Send no token, `.env` file, or private key to a hand.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, `agro hands` exits 2.
@@ -216,6 +216,10 @@ Use `agro hands resume <hand>` before continuing that task.
 All three providers support `pause` and `resume`.
 To read the auto-pause setting of a console hand, run `agro hands lifecycle <hand> --operator`.
 The `lifecycle` subcommand needs operator authority. `--operator` selects operator authority.
+To set the idle timeout, run `agro hands lifecycle <hand> --idle-timeout <minutes|off|default> --operator`.
+`<minutes>` is a whole number greater than 0. `off` turns auto-pause off. `default` removes the stored value, so the console default applies.
+Any other value exits 1 with `--idle-timeout must be a whole number of minutes, off, or default` and sends no request.
+The console refuses a value outside the range of the hand tier.
 Only console hands support `lifecycle`.
 Confirm the resulting state with `agro hands list`.
 Never destroy an unrelated hand or a borrowed VM.
@@ -224,8 +228,8 @@ Never destroy an unrelated hand or a borrowed VM.
 
 | Failure | Remedy |
 |---|---|
-| `no console token` | Run `agro auth login`, then run the command again. |
-| A hand without status `running` | Do not resume the hand. Report the status to the operator, and offer the host. |
+| `no console token` | Ask the operator to run `agro auth login`, then run the command again. |
+| A hand without status `running` | Without an operator request to resume the hand, do not resume the hand. Report the status to the operator, and offer the host. |
 | The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |
 | The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |
 | The console returns HTTP 403 | If the console returns HTTP 403, stop. Do not retry. Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator. Do not inspect the token or switch credentials to bypass the refusal. |
