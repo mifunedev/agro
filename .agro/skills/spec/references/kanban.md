@@ -35,16 +35,19 @@ of each story on a board, and a progress bar at the top of the page.
 
 ### Progress rule
 
-The top bar shows a percentage and a Done/total count from recorded Kanban
-states only. The count is the number of stories with `status: "done"` over the
-number of stories in `STORIES`. A reopened story lowers the progress. For
-example, with seven stories, one Done story shows `1/7` and `14%`. A reopen of
-that story shows `0/7` and `0%`.
+The top bar shows a percentage and a Done/total count from the states on the
+board. The count is the number of cards in the Done column over the number of
+stories in `STORIES`. When the page opens, the board holds the recorded
+`status` of each story in `STORIES`. For example, with seven stories and one
+recorded Done story, the bar shows `1/7` and `14%`.
+
+A move of a card in the browser is an in-session change. An in-session move
+changes the bar at once. The page then shows the "not saved" note until the
+agent records the change in `STORIES`. A reopened story lowers the count. For
+example, a reopen of the one Done story shows `0/7` and `0%`.
 
 The page stores the recorded state in the `STORIES` array of the HTML file in
-Git. The page writes nothing to `localStorage`. A move of a card in the browser
-is an in-session change. The page marks an in-session change as not saved until
-the agent edits `STORIES`.
+Git. The page writes nothing to `localStorage`.
 
 ### Sync rule
 
