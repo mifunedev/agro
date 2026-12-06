@@ -10,6 +10,8 @@ import secrets
 import sys
 
 HOST = "127.0.0.1"
+PAGE = "/spec.html"
+MIN_PASSPHRASE_LENGTH = 16
 
 
 class GatedHandler(http.server.SimpleHTTPRequestHandler):
@@ -36,17 +38,29 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         super().end_headers()
 
-    def do_GET(self):
-        if self.authorized():
-            super().do_GET()
+    def redirect_to_page(self):
+        self.send_response(302)
+        self.send_header("Location", PAGE)
+        self.send_header("Content-Length", "0")
+        self.end_headers()
+
+    def list_directory(self, path):
+        self.send_error(404)
+        return None
+
+    def gate(self, serve):
+        if self.path == "/":
+            self.redirect_to_page()
+        elif self.authorized():
+            serve()
         else:
             self.challenge()
 
+    def do_GET(self):
+        self.gate(super().do_GET)
+
     def do_HEAD(self):
-        if self.authorized():
-            super().do_HEAD()
-        else:
-            self.challenge()
+        self.gate(super().do_HEAD)
 
 
 def main():
@@ -64,6 +78,9 @@ def main():
     generated = not passphrase
     if generated:
         passphrase = secrets.token_urlsafe(18)
+    elif len(passphrase) < MIN_PASSPHRASE_LENGTH:
+        print(f"serve.py: SPEC_PASSPHRASE must have at least {MIN_PASSPHRASE_LENGTH} characters", file=sys.stderr)
+        return 2
     GatedHandler.passphrase = passphrase.encode("utf-8")
 
     handler = functools.partial(GatedHandler, directory=directory)

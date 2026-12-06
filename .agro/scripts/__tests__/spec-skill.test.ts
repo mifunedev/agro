@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -110,6 +110,8 @@ describe("spec serve.py", () => {
   const children: ChildProcess[] = [];
   const site = mkdtempSync(join(tmpdir(), "spec-serve-"));
   writeFileSync(join(site, "spec.html"), "<!DOCTYPE html><title>spec</title>");
+  mkdirSync(join(site, "evidence"));
+  writeFileSync(join(site, "evidence", "notes.md"), "notes");
 
   afterAll(() => {
     for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
@@ -200,6 +202,41 @@ describe("spec serve.py", () => {
     } finally {
       await stop(server.child);
     }
+  });
+
+  it("redirects the bare root to the page so the cloudflared probe passes, and lists no directory", async () => {
+    const port = await freePort();
+    const secret = "test-only-passphrase";
+    const server = start(port, secret);
+    try {
+      await server.ready;
+      const base = `http://127.0.0.1:${port}`;
+      for (const method of ["GET", "HEAD"]) {
+        const root = await fetch(`${base}/`, { method, redirect: "manual" });
+        expect(root.status, method).toBe(302);
+        expect(root.headers.get("location"), method).toBe("/spec.html");
+        expect(await root.text(), method).toBe("");
+      }
+      expect(spawnSync("curl", ["-fsS", "-o", "/dev/null", base]).status).toBe(0);
+      expect((await fetch(`${base}/spec.html`)).status).toBe(401);
+      expect((await fetch(`${base}/evidence/`)).status).toBe(401);
+      expect((await fetch(`${base}/evidence/`, { headers: basic("spec", secret) })).status).toBe(404);
+      expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("refuses a passphrase shorter than 16 characters without echoing it", async () => {
+    const port = await freePort();
+    const short = "fifteen-chars-x";
+    expect(short).toHaveLength(15);
+    const server = start(port, short);
+    server.ready.catch(() => undefined);
+    expect(await server.exited).not.toBe(0);
+    expect(server.output().stderr).toContain("SPEC_PASSPHRASE");
+    expect(server.output().stderr).not.toContain(short);
+    expect(server.output().stdout).not.toContain(short);
   });
 
   it("uses only the Python standard library and writes no file", () => {

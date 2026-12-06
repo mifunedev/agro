@@ -71,14 +71,22 @@ Never expose the port of the local server through a tunnel.
 
 `serve.py` takes `--port` and `--directory`. `serve.py` binds only to
 `127.0.0.1`. `serve.py` serves the files of `--directory` behind HTTP Basic Auth.
-`serve.py` accepts any username and checks only the passphrase. A request without
-valid credentials gets HTTP 401. A request with valid credentials gets HTTP 200.
+`serve.py` accepts any username and checks only the passphrase. Except for `/`,
+a request without valid credentials gets HTTP 401. A request for a file with
+valid credentials gets HTTP 200.
 If the port is busy, `serve.py` exits with code 1.
 
+A request for exactly `/` gets HTTP 302 to `/spec.html` with an empty body,
+with or without credentials. The `curl -fsS` probe of `run.sh` then succeeds,
+and the tunnel starts. `serve.py` lists no directory. A request for a directory
+gets HTTP 404.
+
 To set a passphrase, set `SPEC_PASSPHRASE` inline on the command in the tmux
-session. Never write the passphrase to a tracked file or an env file. An inline
-passphrase shows in the process list of the host. Use the generated passphrase
-when other users share the host.
+session. The passphrase must have at least 16 characters. If `SPEC_PASSPHRASE`
+has fewer than 16 characters, `serve.py` exits with code 2. The error message
+does not show the value. Never write the passphrase to a tracked file or an env
+file. An inline passphrase shows in the process list of the host. Use the
+generated passphrase when other users share the host.
 
 ### Limits of the passphrase gate
 
@@ -87,6 +95,7 @@ when other users share the host.
 - The local leg from `127.0.0.1` to cloudflared is plain HTTP on loopback.
 - The public leg relies on the TLS of the tunnel.
 - The quick-tunnel URL is a public bearer URL, so the passphrase is the only gate.
+- The gate serves each file in `--directory` to a reader with the passphrase, not only the page and its images. For `.agro/tasks/<slug>`, the reader can also get `prd.md`, `prd.json`, and each file in `evidence/` by its path.
 
 The gate protects the HTML and the evidence images. Page encryption leaves the
 sibling images readable, so the gate replaces page encryption.
