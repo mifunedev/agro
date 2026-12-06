@@ -1,0 +1,81 @@
+# PRD: /grade skill for rubric-based completeness grading
+
+Status: APPROVED (operator contract, issue #1736)
+
+## User Stories
+
+### US-001: Add the canonical `/grade` skill
+
+**Description:** As an operator, I want one `/grade` skill that grades any artifact (a spec page, a PRD, a doc, a PR) for completeness against a weighted rubric and drives measured improvement rounds, so that artifact quality is measured the same way every time.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/grade/SKILL.md` exists. Its frontmatter has `name: grade` and a `description` with `TRIGGER when:` and `Do NOT trigger` clauses that name `/council`, `/rsi`, `/audit`, and `/spec`.
+- [ ] `SKILL.md` encodes the method: rubric before grading (weights sum to 1.00, 0 / 0.5 / 1 anchors per criterion); continuous criterion scores in [0, 1] with at most 3 decimals; page score = weighted sum with at most 3 decimals; a council of 10 independent graders in two batches of 5, each returning per-criterion scores, the total, and top gaps; a baseline round before any edit; a round record with each grader score, mean, min, max, and standard deviation to 3 decimals; fixes ordered by weight x missing score; the same rubric and council shape each round; the stop rule (mean gain no more than the grader spread, or remaining gaps need an operator decision).
+- [ ] `SKILL.md` assigns grading to read-only bounded workers through `/delegate` mechanics and assigns each fix edit to a bounded worker. The advisor never grades or edits the artifact.
+- [ ] `.agro/skills/grade/references/rubric-template.md` holds the rubric and grader-output template, and `SKILL.md` links it.
+- [ ] `.agro/skills/grade/scripts/stats.mjs` prints `n`, `mean`, `min`, `max`, and `sd` to 3 decimals for 2 or more grader scores, rejects a score outside [0, 1] or with more than 3 decimals with a nonzero exit, and with `--prev <mean>` prints `delta` and `decision: stop` when `delta <= sd`, otherwise `decision: continue`. `SKILL.md` links it.
+- [ ] `pnpm exec vitest run .agro/skills/grade` exits 0 and covers the statistics, the input rejection, and both decisions.
+- [ ] `git diff origin/development...HEAD -- .agro/skills/grade` adds no explanatory comment line in `stats.mjs` or its test.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md` exits 0.
+- [ ] `CHANGELOG.md` `## [Unreleased]` has one new `### Added` line for the `grade` skill, 250 characters or less, with the issue #1736 link.
+- [ ] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/`.
+
+## Summary
+
+The Mifune HTTP aliases scope graded a spec page with a weighted completeness rubric (`mifune-http-aliases/rubric.md` on branch `page/mifune-http-aliases-scope` of `ryaneggz/pages`) and a council of independent graders. This task turns that method into one reusable canonical skill.
+
+## Key Integration Points
+
+| File | Role |
+| --- | --- |
+| `.agro/skills/grade/SKILL.md` | Procedure and boundary |
+| `.agro/skills/grade/references/rubric-template.md` | Rubric and grader-output template |
+| `.agro/skills/grade/scripts/stats.mjs` | Round statistics and stop decision |
+| `.agro/skills/grade/scripts/__tests__/stats.test.mjs` | Script test (matched by `vitest.config.ts` include `.agro/skills/**/__tests__/**/*.test.mjs`) |
+| `CHANGELOG.md` | `### Added` entry |
+
+## Interface Integration Points
+
+| Surface | Change Type | Description |
+| --- | --- | --- |
+| `/grade` | New | Exposed through the directory symlinks `.claude/skills` and the Pi and Codex links |
+
+## Storage
+
+- **Persistence layer**: files.
+- **Location / schema**: `rubric.md` and `grades.md` beside the graded artifact; for a PR or a task artifact, in `.agro/tasks/<slug>/`.
+
+## Architectural Decisions
+
+- **Source of truth**: `.agro/skills/grade/`.
+- **Spread**: the stop rule uses the population standard deviation of the current round as the grader spread.
+- **Boundary**: `/council` deliberates with distinct lenses and forbids scores as evidence; `/grade` measures with identical briefs. `/rsi` needs an external metric command and a holdout; `/grade` uses a judged council metric. `/audit` returns pass/fail verdicts; `/grade` returns a completeness score. `/spec` writes a spec page; `/grade` scores it.
+
+## Test Plan (TDD)
+
+| Test File | Case(s) | Validates |
+| --- | --- | --- |
+| `.agro/skills/grade/scripts/__tests__/stats.test.mjs` | statistics to 3 decimals; out-of-range, too-precise, non-numeric, and single-score input rejected; `decision: stop`; `decision: continue` | `stats.mjs` |
+
+## Design Principles
+
+- YAGNI: SKILL.md, one reference, one script with one test.
+- Compose with `/delegate` for worker mechanics. Do not copy its dispatch schema.
+
+## Out of Scope
+
+- Changes to `/council`, `/rsi`, `/audit`, `/spec`.
+- A grading run on a real artifact.
+- `docs/`: no user-facing skill list names individual skills.
+
+## Open Questions
+
+None.
+
+## Acceptance Criteria
+
+- [ ] US-001 passes.
+- [ ] `bash .agro/scripts/link-providers.sh --check` exits 0 and `.claude/skills/grade/SKILL.md` resolves.
+- [ ] `pnpm run typecheck` and `pnpm test:scripts` exit 0.
+- [ ] Draft PR `FROM skill/1736-grade-skill TO development` is open.
