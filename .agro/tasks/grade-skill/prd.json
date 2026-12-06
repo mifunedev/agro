@@ -164,6 +164,25 @@
       ],
       "external": false,
       "commit": "9ca21b72"
+    },
+    {
+      "id": "US-007",
+      "title": "Quote the advisor gate run in the PR body",
+      "description": "As an operator, I want the advisor's own gate run and CI result quoted in the PR body.",
+      "acceptanceCriteria": [
+        "pr-body.md Verification gains an 'Advisor gate run' block that quotes the advisor's gate commands and results at ab4c6882 and the CI result, verbatim from the brief.",
+        "No other change."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false
     }
   ],
   "pr": 1737
