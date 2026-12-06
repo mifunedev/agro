@@ -183,13 +183,48 @@ export function copyRootPayload(
   return { written, skipped };
 }
 
+function literalPrefix(glob: string): string {
+  const segments = glob.split("/");
+  const star = segments.findIndex((segment) => segment.includes("*"));
+  return (star === -1 ? segments : segments.slice(0, star)).join("/");
+}
+
+function retirePrefixes(globs: string[]): string[] {
+  const prefixes = [...new Set(globs.map(literalPrefix))].sort();
+  return prefixes.filter(
+    (prefix) => !prefixes.some((other) => other !== prefix && (other === "" || prefix.startsWith(other + "/"))),
+  );
+}
+
+function filesUnder(targetOh: string, prefix: string): string[] {
+  const abs = prefix === "" ? targetOh : path.join(targetOh, prefix);
+  assertDestInTarget(abs, targetOh, path.sep);
+  if (!existsSync(abs)) {
+    return [];
+  }
+  const st = lstatSync(abs);
+  if (st.isFile()) {
+    return [prefix];
+  }
+  if (!st.isDirectory()) {
+    return [];
+  }
+  const acc: string[] = [];
+  walkFiles(targetOh, abs, acc);
+  return acc;
+}
+
 export function retireControlPayload(
   targetOh: string,
   manifest: Manifest | null,
   opts: CopyOptions,
   report?: CopyReport,
 ): number {
-  const patterns = (manifest?.retire ?? []).flatMap((glob) =>
+  const globs = ((manifest?.retire ?? []) as unknown[])
+    .filter((entry): entry is string => typeof entry === "string")
+    .map((entry) => entry.replace(/\/+$/, ""))
+    .filter((entry) => entry !== "");
+  const patterns = globs.flatMap((glob) =>
     glob.includes("*") ? [globToRegExp(glob)] : [globToRegExp(glob), globToRegExp(glob + "/**")],
   );
   if (patterns.length === 0 || !existsSync(targetOh) || !lstatSync(targetOh).isDirectory()) {
@@ -199,9 +234,7 @@ export function retireControlPayload(
   const retired = (rel: string): boolean => patterns.some((re) => re.test(rel));
   const excluded = (rel: string): boolean => excludes.some((re) => re.test(rel));
 
-  const relpaths: string[] = [];
-  walkFiles(targetOh, targetOh, relpaths);
-  relpaths.sort();
+  const relpaths = [...new Set(retirePrefixes(globs).flatMap((prefix) => filesUnder(targetOh, prefix)))].sort();
 
   let removed = 0;
   const parents = new Set<string>();

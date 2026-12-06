@@ -408,6 +408,66 @@ describe("runUpdate — retire", () => {
     expect(fs.existsSync(path.join(target, ".agro/skills/remote-sandbox"))).toBe(false);
   });
 
+  it.skipIf(process.getuid?.() === 0)("an unreadable folder outside every retire prefix does not stop the run", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/logs/private/x.log": "x\n",
+      },
+    });
+    const locked = path.join(target, ".agro/logs/private");
+    fs.chmodSync(locked, 0o000);
+
+    let rc: number;
+    const { out, io } = mkIo();
+    try {
+      rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    } finally {
+      fs.chmodSync(locked, 0o755);
+    }
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(fs.existsSync(path.join(target, ".agro/skills/sandbox"))).toBe(false);
+  });
+
+  it("ignores non-string retire entries and strips a trailing slash", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: {
+        ".agro/manifest.json": JSON.stringify({
+          include: ["**"],
+          exclude: [],
+          retire: ["skills/sandbox/**", null, 3, "skills/remote-sandbox/"],
+        }),
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/skills/remote-sandbox/SKILL.md": "old\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(out.join("")).toContain("remove skills/remote-sandbox/SKILL.md\n");
+    expect(fs.existsSync(path.join(target, ".agro/skills/remote-sandbox"))).toBe(false);
+  });
+
   it("re-creates a retired path that the source still ships", async () => {
     const from = mkTmp();
     const target = mkTmp();

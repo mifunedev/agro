@@ -288,7 +288,7 @@ describe("retireControlPayload", () => {
     expect(fs.readFileSync(path.join(targetOh, "skills/sandbox/nested/auth.json"), "utf8")).toBe("{}");
   });
 
-  it("reports and counts a file only after its deletion succeeds", () => {
+  it.skipIf(process.getuid?.() === 0)("reports and counts a file only after its deletion succeeds", () => {
     const targetOh = path.join(mkTmp(), ".agro");
     write(targetOh, "skills/sandbox/SKILL.md", "a");
     const dir = path.join(targetOh, "skills/sandbox");
@@ -322,6 +322,55 @@ describe("retireControlPayload", () => {
     expect(fs.existsSync(path.join(targetOh, "skills/remote-sandbox"))).toBe(false);
     expect(fs.existsSync(path.join(targetOh, "notes.md"))).toBe(false);
     expect(fs.readFileSync(path.join(targetOh, "skills/remote-sandbox-extra/SKILL.md"), "utf8")).toBe("keep");
+  });
+
+  it.skipIf(process.getuid?.() === 0)("reads only the directories under each retire prefix", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+    write(targetOh, "logs/private/x.log", "x");
+    const locked = path.join(targetOh, "logs/private");
+    fs.chmodSync(locked, 0o000);
+
+    try {
+      expect(retireControlPayload(targetOh, retire(["skills/sandbox/**"]), {})).toBe(1);
+    } finally {
+      fs.chmodSync(locked, 0o755);
+    }
+    expect(fs.existsSync(path.join(targetOh, "skills/sandbox"))).toBe(false);
+  });
+
+  it("matches across prefixes: a mid-path star, a whole-tree glob, a file prefix, a symlink prefix", () => {
+    const outside = mkTmp();
+    write(outside, "old.md", "outside");
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/a/old.md", "a");
+    write(targetOh, "skills/b/old.md", "b");
+    write(targetOh, "skills/b/keep.md", "keep");
+    write(targetOh, "deep/x/stale.txt", "s");
+    write(targetOh, "single.md", "f");
+    fs.symlinkSync(outside, path.join(targetOh, "linked"));
+
+    const n = retireControlPayload(
+      targetOh,
+      retire(["skills/*/old.md", "skills/*/old.md", "**/stale.txt", "single.md", "linked/**"]),
+      {},
+    );
+
+    expect(n).toBe(4);
+    expect(fs.readFileSync(path.join(targetOh, "skills/b/keep.md"), "utf8")).toBe("keep");
+    expect(fs.existsSync(path.join(targetOh, "single.md"))).toBe(false);
+    expect(fs.readFileSync(path.join(outside, "old.md"), "utf8")).toBe("outside");
+  });
+
+  it("ignores non-string retire entries and strips a trailing slash", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+    write(targetOh, "skills/remote-sandbox/SKILL.md", "b");
+    const manifest = retire(["skills/sandbox/**", null, 3, "skills/remote-sandbox/"] as unknown as string[]);
+
+    expect(retireControlPayload(targetOh, manifest, {})).toBe(2);
+    expect(fs.existsSync(path.join(targetOh, "skills/sandbox"))).toBe(false);
+    expect(fs.existsSync(path.join(targetOh, "skills/remote-sandbox"))).toBe(false);
   });
 
   it("an empty retire list, a missing retire key, and a null manifest delete nothing", () => {
