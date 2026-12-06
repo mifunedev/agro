@@ -73,11 +73,12 @@
         "`design.md` names the exemplar of each element. The component diagram, the state machines, and the contract table come from `build-trace-search-pgvector/index.html`. The per-stage text comes from the \"Design (option A)\" section of `agro-console-agro-boot-install/index.html`. The PROPOSAL label comes from `pe-incubator/index.html`.",
         "`design.md` requires one diagram: a component diagram for a system, or a state machine for a lifecycle. Each node names its input, its output, its failure path, and its story IDs.",
         "`design.md` requires a contract table for each API, configuration key, or schema.",
-        "`mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes."
+        "`mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes.",
+        "`mock.md` states one omission rule in each place that names the rule. The agent omits the Mock tab only when no story changes any visible output, CLI or terminal output included."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state. | Design round accepted: design.md Exemplars table names pgvector (component diagram, state machines, contract table), boot-install Design (option A) (stage text), pe-incubator (PROPOSAL only); requires one inline svg diagram whose nodes name input, output, failure path, story IDs; contract table per API, config key, or schema; mock.md step 7 names the realized component or state; ste-check exit 0; spec-skill.test.ts 29 passed. | Reopened round 2 by review: design.md must state the template diagram capacity (2 lanes, 2 nodes per lane) and how to enlarge the viewBox and lanes. | Round 2 accepted: design.md Diagram layout states 2 lanes, 2 nodes per lane, viewBox 0 0 720 220, how to enlarge, edge direction, and the check that each node is visible; ste-check exit 0; git diff --check exit 0; spec-skill.test.ts 29 passed.",
+      "passes": false,
+      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state. | Design round accepted: design.md Exemplars table names pgvector (component diagram, state machines, contract table), boot-install Design (option A) (stage text), pe-incubator (PROPOSAL only); requires one inline svg diagram whose nodes name input, output, failure path, story IDs; contract table per API, config key, or schema; mock.md step 7 names the realized component or state; ste-check exit 0; spec-skill.test.ts 29 passed. | Reopened round 2 by review: design.md must state the template diagram capacity (2 lanes, 2 nodes per lane) and how to enlarge the viewBox and lanes. | Round 2 accepted: design.md Diagram layout states 2 lanes, 2 nodes per lane, viewBox 0 0 720 220, how to enlarge, edge direction, and the check that each node is visible; ste-check exit 0; git diff --check exit 0; spec-skill.test.ts 29 passed. | Reopened round 3, approved by the operator: one Mock omission rule, CLI or terminal output included.",
       "dependsOn": [
         "US-001"
       ],
@@ -86,7 +87,7 @@
         ".agro/skills/spec/references/mock.md"
       ],
       "commit": "de3aa5efc168e5d84e1cd1c3370377efc85dcdbd",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-004",
@@ -178,11 +179,13 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0.",
         "`serve.py` returns HTTP 404 for a path whose real path is outside `--directory`.",
         "`serve.py` returns HTTP 404 for a path with a segment that starts with `.`.",
-        "`spec-skill.test.ts` asserts the two criteria above. The new tests fail before the `serve.py` change."
+        "`spec-skill.test.ts` asserts the two criteria above. The new tests fail before the `serve.py` change.",
+        "`serve.py` returns HTTP 404 for a symlink inside `--directory` whose real target is a dotfile or lies under a dot segment.",
+        "`spec-skill.test.ts` asserts the symlink criterion above. The new test fails before the `serve.py` change."
       ],
       "priority": 6,
-      "passes": true,
-      "notes": "executed: pnpm test:scripts spec-skill.test.ts exit 0, 9 passed (US-001 AC5 and AC11 now pass): serve.py 401 without and with wrong credentials, 200 with passphrase, generated passphrase printed once, ss shows only 127.0.0.1:<port>, busy port exit 1, processes killed in finally and afterAll, stdlib-only import assertion, no file-write calls in source; four-heading test covers serve.md; ste-check serve.md exit 0; git diff --check exit 0; advisor ss -ltnp shows no serve.py listener after. reasoned: serve.md documents the http.server local view in tmux spec-<slug>, the ss port check that names the holder and stops no process, serve.py in spec-<slug>-share then cloudflared run.sh <port>, the five gate limits, and stop after use. Disclosure: a guard blocked the worker heredoc that wrote this test file; the worker wrote the same text with the Edit tool; recorded in Lessons for operator review. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: serve.py 302 from / to /spec.html (run.sh curl -fsS probe passes), list_directory 404, SPEC_PASSPHRASE under 16 chars exits 2 without echo; serve.md documents redirect, folder-wide exposure limit, length rule; advisor spec-skill.test.ts 18 passed, ste-check serve.md exit 0, git diff --check exit 0. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. send_head returns 404 for every directory path with or without slash and with index.html; / redirect still 302; tests red then green. | Reopened round 3, approved by the operator: refuse symlinks outside --directory and dotfiles. macOS and the closed tmux pane error dropped by the operator (Linux only). | Round 3 accepted: red test (escape.txt 200 not 404) then green; 404 for symlinked file and folder, /.env, /.hidden/x, /evidence/.notes, /%2Eenv on GET and HEAD; 401 without credentials kept; / still 302; serve.md one line per refusal; advisor spec-skill.test.ts 36 passed, ste-check exit 0, no serve.py listener.",
+      "passes": false,
+      "notes": "executed: pnpm test:scripts spec-skill.test.ts exit 0, 9 passed (US-001 AC5 and AC11 now pass): serve.py 401 without and with wrong credentials, 200 with passphrase, generated passphrase printed once, ss shows only 127.0.0.1:<port>, busy port exit 1, processes killed in finally and afterAll, stdlib-only import assertion, no file-write calls in source; four-heading test covers serve.md; ste-check serve.md exit 0; git diff --check exit 0; advisor ss -ltnp shows no serve.py listener after. reasoned: serve.md documents the http.server local view in tmux spec-<slug>, the ss port check that names the holder and stops no process, serve.py in spec-<slug>-share then cloudflared run.sh <port>, the five gate limits, and stop after use. Disclosure: a guard blocked the worker heredoc that wrote this test file; the worker wrote the same text with the Edit tool; recorded in Lessons for operator review. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: serve.py 302 from / to /spec.html (run.sh curl -fsS probe passes), list_directory 404, SPEC_PASSPHRASE under 16 chars exits 2 without echo; serve.md documents redirect, folder-wide exposure limit, length rule; advisor spec-skill.test.ts 18 passed, ste-check serve.md exit 0, git diff --check exit 0. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. send_head returns 404 for every directory path with or without slash and with index.html; / redirect still 302; tests red then green. | Reopened round 3, approved by the operator: refuse symlinks outside --directory and dotfiles. macOS and the closed tmux pane error dropped by the operator (Linux only). | Round 3 accepted: red test (escape.txt 200 not 404) then green; 404 for symlinked file and folder, /.env, /.hidden/x, /evidence/.notes, /%2Eenv on GET and HEAD; 401 without credentials kept; / still 302; serve.md one line per refusal; advisor spec-skill.test.ts 36 passed, ste-check exit 0, no serve.py listener. | Reopened round 4, approved by the operator: refuse a symlink whose real target is a dotfile or under a dot segment. Advisor dispatches by hand past the next.sh 2-round cap.",
       "dependsOn": [
         "US-001",
         "US-005"
@@ -193,7 +196,7 @@
         ".agro/scripts/__tests__/spec-skill.test.ts"
       ],
       "commit": "9eb5623b7e4566985a88b710d8c302da8a22ed0e",
-      "rounds": 3
+      "rounds": 4
     },
     {
       "id": "US-007",
@@ -241,11 +244,12 @@
         "`external`: the operator runs the public share journey through `bash .agro/skills/cloudflared/scripts/run.sh <port>` and checks the 401 and 200 results on the tunnel URL. Reason: `which cloudflared` prints nothing on this host, and a host tool install is outside the approved scope.",
         "Annotated screenshots for each check exist under `.agro/tasks/spec-skill/evidence/`, in the shape of `.agro/skills/agent-browser/references/annotation.md`.",
         "After the journeys, `tmux has-session -t spec-spec-skill` and `tmux has-session -t spec-spec-skill-share` each exit 1. The worker deletes each temp resource and stops each tunnel.",
+        "`spec.html` follows the Mock rule of `mock.md`. The page shows a Mock tab with the terminal output of `serve.py`, and the Scope part no longer names Mock as omitted.",
         "Verify in browser using agent-browser skill."
       ],
       "priority": 8,
-      "passes": true,
-      "notes": "executed (worker, advisor re-checked artifacts): spec.html built from template with 4 sibling images (relative src only, no remote link); ss port checks on 8792 and 8793 empty before boot; http.server 8792 in tmux spec-spec-skill; agent-browser session us008-journey: 4 images load, tabs Scope Evidence Design Kanban Gantt with Mock omitted and named in scope-omitted, 21 requests all to 127.0.0.1:8792, 7/8 to 8/8 to 7/8 and US-003 reopen 6/8, estimate change 200 to 220 min with Done 7/8 unchanged; serve.py 8793 in tmux spec-spec-skill-share with inline generated passphrase, curl 401 none, 401 wrong, 200 correct; manual-review.md writes <passphrase> only; 8 annotated screenshots with 9 Callouts lines; advisor: tmux has-session exits 1 for both, ss shows nothing on 8792/8793, spec-skill.test.ts 9 passed. external: public tunnel journey, cloudflared not installed on host; operator steps in manual-review.md. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. spec.html carries the current template script and 8 stories with status done (grep count 8); manual-review.md notes the refresh after the journey; worker file:// browser check 8/8, no page errors, no remote request.",
+      "passes": false,
+      "notes": "executed (worker, advisor re-checked artifacts): spec.html built from template with 4 sibling images (relative src only, no remote link); ss port checks on 8792 and 8793 empty before boot; http.server 8792 in tmux spec-spec-skill; agent-browser session us008-journey: 4 images load, tabs Scope Evidence Design Kanban Gantt with Mock omitted and named in scope-omitted, 21 requests all to 127.0.0.1:8792, 7/8 to 8/8 to 7/8 and US-003 reopen 6/8, estimate change 200 to 220 min with Done 7/8 unchanged; serve.py 8793 in tmux spec-spec-skill-share with inline generated passphrase, curl 401 none, 401 wrong, 200 correct; manual-review.md writes <passphrase> only; 8 annotated screenshots with 9 Callouts lines; advisor: tmux has-session exits 1 for both, ss shows nothing on 8792/8793, spec-skill.test.ts 9 passed. external: public tunnel journey, cloudflared not installed on host; operator steps in manual-review.md. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. spec.html carries the current template script and 8 stories with status done (grep count 8); manual-review.md notes the refresh after the journey; worker file:// browser check 8/8, no page errors, no remote request. | Reopened round 2, approved by the operator: spec.html gains a Mock tab with serve.py terminal output.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -260,10 +264,9 @@
         ".agro/tasks/spec-skill/evidence/"
       ],
       "commit": "75062f4e974120acacea86245f5d7d613347b90f",
-      "rounds": 1
+      "rounds": 2
     }
   ],
   "pr": 1732,
-  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f",
-  "blocked": "Review pass on 869c4106 found one required fix: references/mock.md contradicts itself. Line 25 asks for a terminal or CLI mock for a change with no user interface; line 41 says to omit the Mock tab when no story changes what the user sees. US-003 owns mock.md and used its 2 rounds. Decision needed: (A) approve US-003 round 3 to keep one rule in both places: omit Mock only when no story changes any visible output, including CLI output (recommended); (B) drop the finding. The lost tmux startup error is dropped by the earlier operator decision. Four nits are dropped at the round caps: tab-only omission leaves dead card links, a symlink to a dotfile inside the folder, estimate focus loss, gate done color and the 4-minute minimum bar."
+  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f"
 }

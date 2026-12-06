@@ -54,6 +54,7 @@ Status: DRAFT
 - [ ] `design.md` requires one diagram: a component diagram for a system, or a state machine for a lifecycle. Each node names its input, its output, its failure path, and its story IDs.
 - [ ] `design.md` requires a contract table for each API, configuration key, or schema.
 - [ ] `mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes.
+- [ ] `mock.md` states one omission rule in each place that names the rule. The agent omits the Mock tab only when no story changes any visible output, CLI or terminal output included.
 
 ### US-004: Kanban and Gantt references
 
@@ -122,6 +123,8 @@ Status: DRAFT
 - [ ] `serve.py` returns HTTP 404 for a path whose real path is outside `--directory`.
 - [ ] `serve.py` returns HTTP 404 for a path with a segment that starts with `.`.
 - [ ] `spec-skill.test.ts` asserts the two criteria above. The new tests fail before the `serve.py` change.
+- [ ] `serve.py` returns HTTP 404 for a symlink inside `--directory` whose real target is a dotfile or lies under a dot segment.
+- [ ] `spec-skill.test.ts` asserts the symlink criterion above. The new test fails before the `serve.py` change.
 
 ### US-007: Changelog and link check
 
@@ -154,6 +157,7 @@ Status: DRAFT
 - [ ] `external`: the operator runs the public share journey through `bash .agro/skills/cloudflared/scripts/run.sh <port>` and checks the 401 and 200 results on the tunnel URL. Reason: `which cloudflared` prints nothing on this host, and a host tool install is outside the approved scope.
 - [ ] Annotated screenshots for each check exist under `.agro/tasks/spec-skill/evidence/`, in the shape of `.agro/skills/agent-browser/references/annotation.md`.
 - [ ] After the journeys, `tmux has-session -t spec-spec-skill` and `tmux has-session -t spec-spec-skill-share` each exit 1. The worker deletes each temp resource and stops each tunnel.
+- [ ] `spec.html` follows the Mock rule of `mock.md`. The page shows a Mock tab with the terminal output of `serve.py`, and the Scope part no longer names Mock as omitted.
 - [ ] Verify in browser using agent-browser skill.
 
 ## Summary
@@ -256,6 +260,10 @@ The skill stores no state. Each spec page holds its recorded Kanban states in it
 - Diagram edges and template nits (operator decision after the design round, option A): the operator approved a fourth repair round for US-005. The diagram picks edge sides from the node positions, and the page error box names each edge that the template cannot draw. The same round catches duplicate story IDs and non-numeric estimates, shows `0%` with no stories, keeps the `#stage-N` anchor, and rescales the Gantt after a resize.
 - Share folder limits (operator decision): the operator approved a third repair round for US-006. `serve.py` refuses symlinks that leave the folder and refuses dotfiles.
 - Linux only (operator decision): the share procedure supports Linux only. The operator dropped macOS support and the lost startup error of `serve.py` in a closed tmux pane.
+
+- Mock rule (operator decision after the edge round, option A): the operator approved a third repair round for US-003 and a second for US-008. The agent omits the Mock tab only when no story changes any visible output, CLI or terminal output included. The spec page of this task shows a Mock tab with the terminal output of `serve.py`.
+- Symlinks to dotfiles (operator decision): the operator approved a fourth repair round for US-006. `serve.py` refuses a symlink inside the folder whose real target is a dotfile or lies under a dot segment.
+- Dropped nits (operator decision): the operator dropped three nits. The nits are dead card links after a tab removal, the loss of focus after an estimate edit, and the colors of gates and 0-minute bars.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |
