@@ -230,3 +230,21 @@ Rejected findings:
 Decision: stop — STOP-CONVERGED (delta 0.009 ≤ spread 0.017). This is the third improvement round under rubric v1, so the `--rounds` cap (3) is also reached. Final graded mean: **0.931** (baseline 0.709, gain +0.222 under rubric v1).
 
 Correctness channel: the three verified defects above are fixed by story US-005 and recorded below as an ungraded post-final edit, because the cap allows no further round.
+
+## Post-final edit (ungraded)
+
+Revision: `fa183f5e` (story US-005). Defects: the three round 3 verified defects in `pr-body.md` — method item 7 named the advisor as the fixer (against SKILL.md Rule 6); the Self-grade Results line called round 3 both graded and ungraded; the Verification block predated the US-004 SKILL.md edit. The edit also writes the round 3 result into the Self-grade section and adds US-005 to Stories.
+Reason for no graded round: round 3 used the third and last improvement round that the `--rounds` cap (3) allows under rubric v1.
+
+Outcome note: at round 3 two stop conditions held at once: `decision: stop` (STOP-CONVERGED) and the `--rounds` cap (STOP-OPERATOR). The advisor records STOP-CONVERGED because the stop rule held at round 2 and held again at round 3; the cap did not cut the run short. SKILL.md does not state which outcome wins when both hold; the PR Lessons record this.
+
+## Summary
+
+| Round | Revision | Rubric | Mean | SD | Delta | Spread | Decision |
+| --- | --- | --- | ---: | ---: | ---: | ---: | --- |
+| 0 | `0d7040b` | v1 | 0.709 | 0.012 | — | — | baseline |
+| 1 | `1c6626b` | v1 | 0.925 | 0.008 | +0.216 | 0.012 | continue |
+| 2 | `73be264` | v1 | 0.922 | 0.017 | −0.003 | 0.017 | stop (STOP-CONVERGED) |
+| 3 | `934062b` | v1 | 0.931 | 0.007 | +0.009 | 0.017 | stop (STOP-CONVERGED; cap reached) |
+
+40 graded reports, 0 rejected, 0 replacements, 0 discarded dispatches. One rubric version (v1); no delta crosses versions. Final mean 0.931 against baseline 0.709 (+0.222).

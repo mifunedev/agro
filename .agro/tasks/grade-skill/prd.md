@@ -1,6 +1,6 @@
 # PRD: /grade skill for rubric-based completeness grading
 
-Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
+Status: DONE (draft PR #1737, issue #1736; self-grade STOP-CONVERGED, final mean 0.931)
 
 ## User Stories
 
@@ -83,10 +83,10 @@ Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
 
 **Acceptance Criteria:**
 
-- [ ] pr-body.md method item 7 assigns the defect fix to a correctness-only worker, in line with SKILL.md Rule 6.
-- [ ] pr-body.md Self-grade Results states rounds 0-3 (means 0.709, 0.925, 0.922, 0.931), STOP-CONVERGED at round 2 and again at round 3, the --rounds cap reached, and US-005 as an ungraded post-final edit.
-- [ ] pr-body.md Verification shows the gate commands re-run at the US-005 commit with their output, plus reports.mjs/stats.mjs output for round 3.
-- [ ] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
+- [x] pr-body.md method item 7 assigns the defect fix to a correctness-only worker, in line with SKILL.md Rule 6.
+- [x] pr-body.md Self-grade Results states rounds 0-3 (means 0.709, 0.925, 0.922, 0.931), STOP-CONVERGED at round 2 and again at round 3, the --rounds cap reached, and US-005 as an ungraded post-final edit.
+- [x] pr-body.md Verification shows the gate commands re-run at the US-005 commit with their output, plus reports.mjs/stats.mjs output for round 3.
+- [x] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
 
 ## Summary
 

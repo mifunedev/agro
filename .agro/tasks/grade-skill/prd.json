@@ -133,15 +133,16 @@
         "No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-verified at fa183f5e: diff touches only pr-body.md (method item 7, Results rounds 0-3, Verification at US-005 with round 3 output, Stories US-005) - reasoned. Gates re-run by advisor at final head (see PR body).",
       "dependsOn": [
         "US-004"
       ],
       "files": [
         ".agro/tasks/grade-skill/pr-body.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "fa183f5e"
     }
   ],
   "pr": 1737
