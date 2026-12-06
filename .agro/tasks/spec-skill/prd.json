@@ -23,13 +23,14 @@
         "`pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0 after US-002 to US-006 add their files."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: red run before SKILL.md (worker, exit 1 ENOENT); advisor: pnpm test:scripts spec-skill.test.ts exit 1 with 3 passed, 1 failed only on missing references/assets that US-002..US-006 own (AC5 assertion present; AC11 deferred by its own wording, re-run at US-006 and US-007); ste-check SKILL.md exit 0; link-providers --check exit 0; git diff --check exit 0. reasoned: frontmatter, triggers, order, decision, page and record rules asserted by test (read SKILL.md, 60 lines).",
       "dependsOn": [],
       "files": [
         ".agro/scripts/__tests__/spec-skill.test.ts",
         ".agro/skills/spec/SKILL.md"
-      ]
+      ],
+      "commit": "7e52900366851e7a8cf35ed39e35b45a8144b99b"
     },
     {
       "id": "US-002",
