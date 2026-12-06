@@ -264,5 +264,6 @@
     }
   ],
   "pr": 1732,
-  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f"
+  "reviewed": "89f77a86e56a9f9e03e88803c10a4f77ef57be8f",
+  "blocked": "Review pass on 869c4106 found one required fix: references/mock.md contradicts itself. Line 25 asks for a terminal or CLI mock for a change with no user interface; line 41 says to omit the Mock tab when no story changes what the user sees. US-003 owns mock.md and used its 2 rounds. Decision needed: (A) approve US-003 round 3 to keep one rule in both places: omit Mock only when no story changes any visible output, including CLI output (recommended); (B) drop the finding. The lost tmux startup error is dropped by the earlier operator decision. Four nits are dropped at the round caps: tab-only omission leaves dead card links, a symlink to a dotfile inside the folder, estimate focus loss, gate done color and the 4-minute minimum bar."
 }
