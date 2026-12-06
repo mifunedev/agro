@@ -2,7 +2,7 @@
 
 The Mock part follows the Design part. The Mock part shows what the user sees
 after the change, with one mock screen for each story that changes visible
-behavior.
+output. Visible output includes a screen, a CLI output, and a terminal output.
 
 ## Inputs
 
@@ -38,13 +38,15 @@ timeline.
 
 ### Omission rule
 
-If no story changes what the user sees, omit the Mock tab. The Scope part names
-the Mock part and the reason for the omission.
+Omit the Mock tab only when no story changes any visible output, CLI or
+terminal output included. A change with no user interface that changes a CLI
+output or a terminal output gets a Mock tab. The Scope part names the omitted
+Mock part and the reason for the omission.
 
 ## Output
 
 - A screen table with the ID, the route, and the files of each screen.
-- One mock screen for each story that changes visible behavior.
+- One mock screen for each story that changes visible output, CLI or terminal output included.
 - A `PROPOSAL` label and a file list on each mock screen.
 - The component or the state that each mock screen realizes.
 
@@ -54,4 +56,4 @@ the Mock part and the reason for the omission.
 - Each mock screen names each file in its scope.
 - Each mock screen names the component or the state that the screen realizes.
 - Each open value links to its decision in the Scope part.
-- If the page has no Mock tab, the Scope part names the Mock part and the reason.
+- If the page has no Mock tab, no story changes any visible output, CLI or terminal output included. The Scope part names the Mock part and the reason.
