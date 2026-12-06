@@ -13,6 +13,8 @@ the reason. The evidence images are sibling files of the page:
 `before-no-skill.png`, `after-spec-test.png`, `template-kanban-390.png`, and
 `gate-401-200.png`.
 
+Round 2 (2026-12-06): `spec.html` now shows a Mock tab with the `serve.py` terminal output, per the Mock rule of `mock.md`. A `file://` check showed the tabs `Scope, Evidence, Design, Mock, Kanban, Gantt`, no page error, and `None` in the omitted parts.
+
 ## Setup
 
 1. Check the port of the local view:

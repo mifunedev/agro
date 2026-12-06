@@ -82,6 +82,7 @@
       <button type="button" class="tab" role="tab" id="tab-scope" aria-selected="true" aria-controls="view-scope">Scope</button>
       <button type="button" class="tab" role="tab" id="tab-evidence" aria-selected="false" aria-controls="view-evidence">Evidence</button>
       <button type="button" class="tab" role="tab" id="tab-design" aria-selected="false" aria-controls="view-design">Design</button>
+      <button type="button" class="tab" role="tab" id="tab-mock" aria-selected="false" aria-controls="view-mock">Mock</button>
       <button type="button" class="tab" role="tab" id="tab-kanban" aria-selected="false" aria-controls="view-kanban">Kanban</button>
       <button type="button" class="tab" role="tab" id="tab-gantt" aria-selected="false" aria-controls="view-gantt">Gantt</button>
     </nav>
@@ -147,7 +148,7 @@
       </div>
       <div class="panel">
         <h2>Omitted parts</h2>
-        <ul id="scope-omitted"><li>Mock: no story adds a screen other than the page template itself. The Evidence part shows the rendered template and the <code>serve.py</code> terminal output.</li></ul>
+        <ul id="scope-omitted"><li>None. The page shows all six parts.</li></ul>
       </div>
     </section>
 
@@ -184,6 +185,32 @@
       </div>
     </section>
 
+
+    <section id="view-mock" role="tabpanel" aria-labelledby="tab-mock" hidden>
+      <div class="panel">
+        <h2>Mock screens</h2>
+        <table class="t">
+          <thead><tr><th>Screen</th><th>Route</th><th>Files</th></tr></thead>
+          <tbody><tr><td>M1 Share server terminal</td><td><code>python3 .agro/skills/spec/scripts/serve.py --port 8793 --directory .agro/tasks/spec-skill</code></td><td><code>.agro/skills/spec/scripts/serve.py</code></td></tr></tbody>
+        </table>
+      </div>
+      <article class="panel screen" id="mock-m1">
+        <div class="screen-head"><span class="pill">M1</span><h3>Share server terminal</h3><span class="pill prop">PROPOSAL</span></div>
+        <p>Realizes: stage 4, View and share, the <code>serve.py</code> component in the tmux session <code>spec-spec-skill-share</code>. Stories: <span class="pill">US-006</span> <span class="pill">US-008</span></p>
+        <ul class="files"><li>NEW <code>.agro/skills/spec/scripts/serve.py</code></li></ul>
+        <p class="note">Start with <code>SPEC_PASSPHRASE</code> unset. <code>serve.py</code> prints the generated passphrase one time. This page writes the value as <code>&lt;passphrase&gt;</code>.</p>
+        <pre>$ python3 .agro/skills/spec/scripts/serve.py --port 8793 --directory .agro/tasks/spec-skill
+passphrase: &lt;passphrase&gt;
+serving &lt;worktree&gt;/.agro/tasks/spec-skill on http://127.0.0.1:8793/ (any username)</pre>
+        <p class="note">From a second shell on the host:</p>
+        <pre>$ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8793/spec.html
+401
+$ curl -s -o /dev/null -w '%{http_code}\n' -u spec:wrong http://127.0.0.1:8793/spec.html
+401
+$ curl -s -o /dev/null -w '%{http_code}\n' -u 'spec:&lt;passphrase&gt;' http://127.0.0.1:8793/spec.html
+200</pre>
+      </article>
+    </section>
 
     <section id="view-kanban" role="tabpanel" aria-labelledby="tab-kanban" hidden>
       <p class="lead">Each card is one story from the <code>STORIES</code> list, under its recorded status. A card moves to Done only when <code>prd.json</code> has <code>passes: true</code>.</p>
