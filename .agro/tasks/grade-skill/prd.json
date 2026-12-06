@@ -195,8 +195,8 @@
         "No other change. No re-grade."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-verified: git show 6780c6cd changes only grades.md (heading, three Revision lines, reason line) and pr-body.md (Results sentence) - reasoned. ste-check and grade vitest re-run by advisor.",
       "dependsOn": [
         "US-007"
       ],
@@ -204,7 +204,8 @@
         ".agro/tasks/grade-skill/grades.md",
         ".agro/tasks/grade-skill/pr-body.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "6780c6cd"
     }
   ],
   "pr": 1737

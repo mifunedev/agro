@@ -107,6 +107,16 @@ Status: DONE (draft PR #1737, issue #1736; self-grade STOP-CONVERGED, final mean
 - [x] pr-body.md Verification gains an 'Advisor gate run' block that quotes the advisor's gate commands and results at ab4c6882 and the CI result, verbatim from the brief.
 - [x] No other change.
 
+### US-008: Disclose every ungraded post-final edit
+
+**Description:** As an operator, I want grades.md and the PR body to list every edit made after round 3, so that the disclosure is complete.
+
+**Acceptance Criteria:**
+
+- [x] grades.md 'Post-final edit (ungraded)' section lists fa183f5e (US-005), 9ca21b72 (US-006) and 8d029bd0 (US-007), and this disclosure fix (US-008), each with its change.
+- [x] pr-body.md Self-grade Results names US-005, US-006 and US-007 (and US-008) as ungraded post-final edits that grades.md records.
+- [x] No other change. No re-grade.
+
 ## Summary
 
 The Mifune HTTP aliases scope graded a spec page with a weighted completeness rubric (`mifune-http-aliases/rubric.md` on branch `page/mifune-http-aliases-scope` of `ryaneggz/pages`) and a council of independent graders. This task turns that method into one reusable canonical skill.
