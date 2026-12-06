@@ -1,6 +1,6 @@
 # Manual review: split the sandbox skill
 
-The transcript ran at commit `57dd4b3b7d0fbf8c83ce37c5b5316b16b5db977f` on branch `skill/1729-split-sandbox-skill`. The working tree was clean.
+The transcript ran at commit `536c9795ee0ceb476ab04993cb303493523d99f8` on branch `skill/1729-split-sandbox-skill`. The working tree was clean.
 
 Prerequisites: a checkout of the AGRO harness, Node 22 or newer, and `pnpm install`. Each step runs on the host, local, from the repository root.
 
@@ -11,7 +11,7 @@ git rev-parse HEAD && git status --porcelain
 ```
 
 ```text
-57dd4b3b7d0fbf8c83ce37c5b5316b16b5db977f
+536c9795ee0ceb476ab04993cb303493523d99f8
 ```
 
 Exit status: 0.
@@ -45,8 +45,8 @@ Exit status: 0.
 
     Test Files  7 passed (7)
          Tests  107 passed (107)
-      Start at  04:21:07
-      Duration  4.02s (transform 172ms, setup 0ms, import 268ms, tests 2.52s, environment 1ms)
+      Start at  04:33:39
+      Duration  3.93s (transform 290ms, setup 0ms, import 432ms, tests 2.35s, environment 1ms)
    ```
 
    Exit status: 0.
