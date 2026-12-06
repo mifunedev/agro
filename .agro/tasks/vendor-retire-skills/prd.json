@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1733-vendor-retire-skills",
+  "description": "agro vendor removes retired skill paths: .agro/manifest.json gets a retire glob list, and runUpdate deletes each matching target file before the copy step and prints each removed path.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Manifest carries a retire list",
+      "description": "As a maintainer, I want `.agro/manifest.json` to hold a `retire` list of payload globs so that a PR that retires a skill adds one line.",
+      "acceptanceCriteria": [
+        "`Manifest` in `.agro/cli/src/lib/manifest.ts` has the field `retire?: string[]`.",
+        "The function `loadManifest` returns the parsed `retire` array for an array value, and returns `retire: []` for an absent key or a non-array value.",
+        "`.agro/manifest.json` holds `\"retire\": [\"skills/sandbox/**\", \"skills/remote-sandbox/**\"]`.",
+        "`.agro/cli/src/__tests__/manifest.test.ts` asserts the three `loadManifest` results above, and the existing `toEqual` cases include `retire: []`.",
+        "`pnpm test -- .agro/cli/src/__tests__/manifest.test.ts` exits 0.",
+        "`pnpm --dir .agro/cli typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/manifest.ts",
+        ".agro/cli/src/__tests__/manifest.test.ts",
+        ".agro/manifest.json"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Vendor deletes listed paths and prints each one",
+      "description": "As an operator, I want `agro vendor` to delete each matched target file and print its path, so that a retired skill leaves the project.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/vendor.ts` exports `retireControlPayload(targetOh, manifest, opts, report)`. The function deletes each regular file under `targetOh` whose relative path matches a `retire` glob, and returns the count of deleted files.",
+        "The function calls `assertDestInTarget` for each path before it deletes the path. The function never follows a symlink and never deletes a path outside `targetOh`.",
+        "After the deletions, the function removes each directory under a matched glob that holds no file.",
+        "`runUpdate` in `.agro/cli/src/commands/update.ts` calls `retireControlPayload` before `copyControlPayload`. `runUpdate` prints one line `remove <rel>` for each deleted file, with the `[dry-run] ` prefix under `--dry-run`.",
+        "The summary line of `runUpdate` reports the count of removed files, for example `0 created, 2 overwritten, 1 removed, 0 skipped`.",
+        "Under `--dry-run`, `runUpdate` prints each `remove <rel>` line and deletes no file.",
+        "Red test first: in `.agro/cli/src/__tests__/update.test.ts`, a target that holds `.agro/skills/sandbox/SKILL.md` and a source manifest with `\"retire\": [\"skills/sandbox/**\"]` ends without `.agro/skills/sandbox/`, and stdout contains `remove skills/sandbox/SKILL.md`. The test fails before the change and passes after it.",
+        "A target skill that no `retire` glob names, for example `.agro/skills/my-skill/SKILL.md`, stays byte for byte after the run.",
+        "A source manifest with `\"retire\": []`, or with no `retire` key, leaves every target file in place.",
+        "A null manifest (whole-tree mode) deletes no file.",
+        "`pnpm test -- .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.",
+        "`pnpm --dir .agro/cli typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/vendor.ts",
+        ".agro/cli/src/commands/update.ts",
+        ".agro/cli/src/__tests__/vendor.test.ts",
+        ".agro/cli/src/__tests__/update.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Docs and changelog describe the retire list",
+      "description": "As an operator, I want the docs and the changelog to state that `agro vendor` deletes retired paths so that I need no manual `rm -rf` step.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` \u00a7 Equipping a checkout states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.",
+        "The `CHANGELOG.md` `[Unreleased]` section has one entry for the change that links issue #1733.",
+        "The `CHANGELOG.md` `[Unreleased]` entry that tells the operator to run `rm -rf .agro/skills/sandbox` states that `agro vendor` now deletes the folder.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Manual review transcript",
+      "description": "As the advisor, I want a command transcript of the real entry point so that the PR `## Manual review` section shows the behavior.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/vendor-retire-skills/evidence/manual-review.md` holds the transcript of the built CLI `node .agro/cli/dist/agro.js vendor --from <task worktree> --dry-run`, then the same command without `--dry-run`.",
+        "The transcript runs in a new temp directory that the story creates. The directory holds `.agro/cli/package.json` with version `0.0.1`, `.agro/skills/sandbox/SKILL.md`, and `.agro/skills/my-skill/SKILL.md`.",
+        "The transcript shows `remove skills/sandbox/SKILL.md` in both runs, no `skills/sandbox/` after the second run, and `skills/my-skill/SKILL.md` after both runs.",
+        "The story deletes the temp directory after the transcript and deletes no other data."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/vendor-retire-skills/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
