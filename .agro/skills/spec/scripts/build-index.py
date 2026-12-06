@@ -60,12 +60,13 @@ li { display: grid; grid-template-columns: 1fr auto; gap: 0.15rem 1rem; padding:
   function haystack(entry) {
     return [entry.title, entry.slug, entry.status, entry.stories.join(" "), entry.path || ""].join("\\n").toLowerCase();
   }
+  function href(path) { return "./" + path.split("/").map(encodeURIComponent).join("/"); }
   function item(entry) {
     var row = document.createElement("li");
     var title = document.createElement(entry.path ? "a" : "span");
     title.className = "title";
     title.textContent = entry.title;
-    if (entry.path) title.href = entry.path;
+    if (entry.path) title.href = href(entry.path);
     var status = document.createElement("span");
     status.className = "status";
     status.textContent = entry.status;

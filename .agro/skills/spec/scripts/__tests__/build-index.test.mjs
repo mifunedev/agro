@@ -167,9 +167,9 @@ class FakeNode {
   }
 }
 
-function renderedPage() {
-  build();
-  const text = html();
+function renderedPage(root = repo) {
+  build(root);
+  const text = html(root);
   const script = text.match(/<script>([\s\S]*?)<\/script>/)[1];
   const data = text.match(/<script type="application\/json" id="data">([\s\S]*?)<\/script>/)[1];
   const nodes = { data: new FakeNode("script"), search: new FakeNode("input"), sort: new FakeNode("select"), list: new FakeNode("ul"), count: new FakeNode("span") };
@@ -186,8 +186,28 @@ describe("inline script", () => {
     const { nodes, titles } = renderedPage();
     expect(titles()).toEqual(["epsilon", "Delta Plan", "Alpha & Spec", "zeta", "Gamma Docs", HOSTILE_TITLE.replace("&amp;", "&")]);
     expect(nodes.count.textContent).toBe("6 of 6");
-    expect(nodes.list.children[2].children[0].href).toBe("alpha/index.html");
+    expect(nodes.list.children[2].children[0].href).toBe("./alpha/index.html");
     expect(nodes.list.children[0].children[0].tag).toBe("span");
+  });
+
+  test("links each page through a percent-encoded relative URL", () => {
+    const plain = mkdtempSync(join(tmpdir(), "build-index-href-"));
+    try {
+      for (const directory of ["javascript:alert(1)", "a#b", "docs/q?r%s"]) {
+        mkdirSync(join(plain, directory), { recursive: true });
+        writeFileSync(join(plain, directory, "index.html"), page(directory));
+      }
+      const { nodes } = renderedPage(plain);
+      const links = Object.fromEntries(nodes.list.children.map((item) => [item.children[0].textContent, item.children[0].href]));
+      expect(links).toEqual({
+        "javascript:alert(1)": "./javascript%3Aalert(1)/index.html",
+        "a#b": "./a%23b/index.html",
+        "docs/q?r%s": "./docs/q%3Fr%25s/index.html",
+      });
+      expect(entries(html(plain)).map((item) => item.path).sort()).toEqual(["a#b/index.html", "docs/q?r%s/index.html", "javascript:alert(1)/index.html"]);
+    } finally {
+      rmSync(plain, { recursive: true, force: true });
+    }
   });
 
   test("filters without case across title, slug, status, stories, and path", () => {
