@@ -37,6 +37,8 @@ Status: DRAFT
 - [ ] The retire step reports `remove <rel>` and counts the file only after the deletion succeeds, or under `--dry-run`.
 - [ ] A `retire` entry without a `*` matches the path itself and each path under it, so `skills/remote-sandbox` acts as `skills/remote-sandbox/**`.
 - [ ] The `agro vendor --help` text in `.agro/cli/src/cli.ts` states that `agro vendor` deletes the files that the source `retire` list matches, and that `--dry-run` previews the deletions.
+- [ ] The retire step reads only the directories under the literal prefix of each `retire` entry, so an unreadable directory outside those prefixes, such as `.agro/logs`, does not stop `agro vendor`.
+- [ ] The retire step ignores each `retire` element that is not a string, and strips a trailing `/` from each entry.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
