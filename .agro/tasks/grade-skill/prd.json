@@ -110,8 +110,8 @@
         "No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-verified at bda97796: diff touches only SKILL.md section 4 item 7 and pr-body.md (E1/E6/E7 locators checked against SKILL.md, conflicts count 3, stale unverified line removed, Stories US-003/US-004, Results rounds 0-2, Lessons gap bullet) - reasoned. vitest exit 0, 55 passed; ste-check exit 0; link-providers --check exit 0 - executed.",
       "dependsOn": [
         "US-003"
       ],
@@ -119,7 +119,8 @@
         ".agro/skills/grade/SKILL.md",
         ".agro/tasks/grade-skill/pr-body.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "bda97796"
     }
   ],
   "pr": 1737

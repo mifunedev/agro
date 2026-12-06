@@ -69,13 +69,13 @@ Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
 
 **Acceptance Criteria:**
 
-- [ ] pr-body.md 'Where it diverged' E1, E6 and E7 cite the SKILL.md items that hold each change at the new head.
-- [ ] pr-body.md conflicts line counts the additions it lists.
-- [ ] pr-body.md 'What remains unverified' has no stale round line; Stories lists US-003 and US-004.
-- [ ] pr-body.md Self-grade states rounds 0-2 (means 0.709, 0.925, 0.922), STOP-CONVERGED at round 2, and that round 3 grades this correctness fix.
-- [ ] SKILL.md states that publishing the fix worker's pr-body.md with gh pr edit is not an advisor edit of the artifact.
-- [ ] pr-body.md Lessons lists the round 2 completeness gaps that were not fixed (prd.json slug outside a task folder, Round 0-v<n> folder names, verbatim grader brief, uncommitted --rubric, --rounds reset on a non-scope version change).
-- [ ] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
+- [x] pr-body.md 'Where it diverged' E1, E6 and E7 cite the SKILL.md items that hold each change at the new head.
+- [x] pr-body.md conflicts line counts the additions it lists.
+- [x] pr-body.md 'What remains unverified' has no stale round line; Stories lists US-003 and US-004.
+- [x] pr-body.md Self-grade states rounds 0-2 (means 0.709, 0.925, 0.922), STOP-CONVERGED at round 2, and that round 3 grades this correctness fix.
+- [x] SKILL.md states that publishing the fix worker's pr-body.md with gh pr edit is not an advisor edit of the artifact.
+- [x] pr-body.md Lessons lists the round 2 completeness gaps that were not fixed (prd.json slug outside a task folder, Round 0-v<n> folder names, verbatim grader brief, uncommitted --rubric, --rounds reset on a non-scope version change).
+- [x] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
 
 ## Summary
 
