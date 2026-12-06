@@ -33,6 +33,10 @@ Status: DRAFT
 - [ ] A target skill that no `retire` glob names, for example `.agro/skills/my-skill/SKILL.md`, stays byte for byte after the run.
 - [ ] A source manifest with `"retire": []`, or with no `retire` key, leaves every target file in place.
 - [ ] A null manifest (whole-tree mode) deletes no file.
+- [ ] The retire step skips each path that a `manifest.exclude` glob matches, for example `skills/sandbox/.env` and `skills/sandbox/auth.json`.
+- [ ] The retire step reports `remove <rel>` and counts the file only after the deletion succeeds, or under `--dry-run`.
+- [ ] A `retire` entry without a `*` matches the path itself and each path under it, so `skills/remote-sandbox` acts as `skills/remote-sandbox/**`.
+- [ ] The `agro vendor --help` text in `.agro/cli/src/cli.ts` states that `agro vendor` deletes the files that the source `retire` list matches, and that `--dry-run` previews the deletions.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
@@ -46,6 +50,7 @@ Status: DRAFT
 - [ ] `git diff origin/development -- docs/lifecycle-commands.md` prints nothing, because `sandbox-routing.test.ts` hashes that file.
 - [ ] The `CHANGELOG.md` `[Unreleased]` section has one entry for the change that links issue #1733.
 - [ ] The `CHANGELOG.md` `[Unreleased]` entry that tells the operator to run `rm -rf .agro/skills/sandbox` states that `agro vendor` now deletes the folder.
+- [ ] `docs/installation.md` has a blank line between the retire paragraph and the line that starts with `Flags are in`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0.
 - [ ] `pnpm test .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
 
