@@ -121,6 +121,16 @@ describe("rejected reports", () => {
     ],
     ["a total with 4 decimals", report("g1", "0.7600", CRITERIA), "g1 reject: score must be a number from 0 to 1 with at most 3 decimals: 0.7600"],
     ["a missing score line", writeFile("grader: g1\nC1: 0.8\nC2: 0.6\nC3: 0.9\n"), "g1 reject: missing score line"],
+    [
+      "a duplicate grader line",
+      writeFile("grader: g1\ngrader: g1\nscore: 0.760\nC1: 0.8\nC2: 0.6\nC3: 0.9\n"),
+      "g1 reject: duplicate grader line",
+    ],
+    [
+      "a duplicate score line",
+      writeFile("grader: g1\nscore: 0.760\nscore: 0.760\nC1: 0.8\nC2: 0.6\nC3: 0.9\n"),
+      "g1 reject: duplicate score line",
+    ],
   ])("rejects %s as a format error with exit 1", (_name, path, line) => {
     const result = runReports([RUBRIC, path]);
     expect(result.status).toBe(1);

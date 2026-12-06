@@ -15,8 +15,9 @@ the placeholders.
 - If the artifact makes current-state claims, add one criterion for grounding
   and citations.
 - Add one criterion for open operator decisions.
-- If people read the artifact, you can add the optional concision criterion
-  below. The criterion keeps fix rounds from adding length for score.
+- If people read the artifact, decide whether to add the optional concision
+  criterion below. The criterion keeps fix rounds from adding length for
+  score.
 - Freeze each rubric version before its baseline round.
 - A rubric change creates a new rubric version. Write the new version number
   and the change from the previous version. Re-grade the original baseline

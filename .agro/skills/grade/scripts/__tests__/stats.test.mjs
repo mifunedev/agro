@@ -122,6 +122,21 @@ describe("decision", () => {
     ]);
   });
 
+  test("takes the spread from the current round when its sd is larger", () => {
+    expectLines(runStats(["--prev-scores", "0.49,0.51", "0.3", "0.9"]), [
+      "n: 2",
+      "mean: 0.600",
+      "min: 0.300",
+      "max: 0.900",
+      "sd: 0.424",
+      "mean_prev: 0.500",
+      "sd_prev: 0.014",
+      "spread: 0.424",
+      "delta: 0.100",
+      "decision: stop",
+    ]);
+  });
+
   test("computes delta from the rounded means", () => {
     expectLines(runStats(["--prev-scores", "0.700,0.701", "0.701", "0.702"]), [
       "n: 2",

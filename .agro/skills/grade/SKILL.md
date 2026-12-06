@@ -28,20 +28,22 @@ Arguments received: `$ARGUMENTS`
 1. Commit the rubric before the baseline round. Freeze each rubric version.
 2. A rubric change creates a new rubric version. Re-grade the original
    baseline revision with the new version before any other round under that
-   version.
+   version. Name that round `Round 0-v<n>`. Later rounds keep their numbers.
 3. Label every round in `grades.md` with its rubric version. Never compute a
    delta across rubric versions. The stop rule needs two consecutive rounds
    under one rubric version.
 4. If the score scale or the rubric changes during an open round, stop every
    grader of that round. Record the discarded dispatch in `grades.md` (§ 3).
-   Then dispatch the round again.
+   Then dispatch the round again. If the rubric changed, follow Rule 2 first.
 5. The advisor is the active session. The advisor builds the rubric,
    dispatches graders, runs the scripts, writes `grades.md`, chooses each fix,
    and decides each stop.
 6. The advisor never grades the artifact and never edits the artifact.
 7. A grader is a bounded worker under the worker rules of
    [`/delegate`](../delegate/SKILL.md). A grader reads and never writes. A
-   grader returns only its report. A grader is not a `prd.json` story.
+   grader returns only its report. A grader is not a `prd.json` story. The
+   advisor starts each grader with the harness worker tool, for example the
+   Claude Code Agent tool or a Pi subagent, in one fresh context.
 8. Never simulate graders in the advisor context. If independent worker
    contexts are unavailable, stop with `BLOCKED`.
 9. A grader report is a claim. Check each report (§ 2) and verify each
@@ -105,22 +107,25 @@ size matches the cap of 5 workers per wave in `/delegate`.
 
 1. Pin the artifact revision: a path and a full commit SHA, or a PR number
    and its head SHA. Pin the rubric at the commit SHA of its version.
-2. Tell each grader to read the artifact and the rubric only with
-   `git show <sha>:<path>`. For a PR, use the PR head SHA. A grader never
-   reads a working tree.
-3. The pinned reads let a fix worker edit the branch while graders grade the
+2. For a PR, copy the live PR body to `pr-body.md` in the grading directory
+   and commit it before the round. The PR body is not a git file until then.
+3. Tell each grader to read the artifact and the rubric only with
+   `git show <sha>:<path>`. For a PR, use the PR head SHA, and read the PR
+   body with `git show <sha>:<dir>/pr-body.md`. A grader never reads a
+   working tree.
+4. The pinned reads let a fix worker edit the branch while graders grade the
    previous revision.
-4. Give each grader the same brief: the rubric version and its SHA, the
+5. Give each grader the same brief: the rubric version and its SHA, the
    artifact paths and their SHA, the evidence base, the read rule, and the
    grader output format from the rubric.
-5. Keep these items out of the brief: lenses, personas, earlier round scores,
+6. Keep these items out of the brief: lenses, personas, earlier round scores,
    peer results, and the advisor opinion.
-6. Give each grader a fresh context in each round.
-7. Name the graders `R<k>-G1` to `R<k>-G10` for round `<k>`. Dispatch
+7. Give each grader a fresh context in each round.
+8. Name the graders `R<k>-G1` to `R<k>-G10` for round `<k>`. Dispatch
    `G1`–`G5` as batch 1, then `G6`–`G10` as batch 2.
-8. Each grader returns a score for each criterion, the total, its top gaps,
+9. Each grader returns a score for each criterion, the total, its top gaps,
    and its citation errors.
-9. Save each report byte for byte to `reports/r<k>/<grader>.txt` in the
+10. Save each report byte for byte to `reports/r<k>/<grader>.txt` in the
    directory of `grades.md`.
 
 ### Score rules
@@ -143,24 +148,35 @@ size matches the cap of 5 workers per wave in `/delegate`.
    node .agro/skills/grade/scripts/reports.mjs <rubric.md> reports/r<k>/*.txt
    ```
 
-   The script reads the weights from the criteria table of the rubric. For
-   each report, the script recomputes Σ weight × criterion score and rounds
-   the result half up to 3 decimals. The script prints one line for each
-   report: `ok`, or `reject:` with the reason. A report fails when its stated
-   total differs from the computed total by more than 0.002. A report also
-   fails on a format error: a missing, duplicate, or unknown criterion, or a
-   score outside 0–1 or with more than 3 decimals. The script then prints
-   `mean C<k>` for each criterion and a `totals` line over the accepted
-   reports. The script exits 0 when every report passes, 1 when a report
-   fails, and 2 on invalid input.
-2. For each failed report, dispatch one replacement grader with the same brief
-   and a fresh context. If the replacement report also fails, stop with
-   `BLOCKED`.
-3. Find the outliers. An outlier is a total more than 0.050 from the median
+2. Read the result. The script does these steps:
+   - It reads the weights from the criteria table of the rubric.
+   - It recomputes Σ weight × criterion score for each report and rounds the
+     result half up to 3 decimals.
+   - It prints one line for each report: `ok`, or `reject:` with the reason.
+   - It rejects a report when the stated total differs from the computed
+     total by more than 0.002.
+   - It rejects a report on a format error: a missing, duplicate, or unknown
+     criterion, a duplicate `grader:` or `score:` line, or a score outside
+     0–1 or with more than 3 decimals.
+   - It prints `mean C<k>` for each criterion and a `totals` line over the
+     accepted reports.
+   - It exits 0 when every report passes, 1 when a report fails, and 2 on
+     invalid input.
+3. For each failed report, move the report to `reports/r<k>/rejected/`.
+   Dispatch one replacement grader with the same brief and a fresh context.
+   Name the replacement `R<k>-G<j>b`. If the replacement report also fails,
+   stop with `BLOCKED`.
+4. Run `reports.mjs` again on `reports/r<k>/*.txt` after each replacement,
+   before `stats.mjs`.
+5. Find the outliers. An outlier is a total more than 0.050 from the median
    total of the round. Read the per-criterion reasons of each outlier.
    Reject the outlier only if its reasons break the rubric. Then dispatch one
-   replacement under item 2.
-4. Spot-check each citation error that a grader names, in the evidence base
+   replacement under item 3. A replacement report that passes `reports.mjs`
+   stands, also as an outlier.
+6. Reasons break the rubric when they score a feature that no anchor names,
+   give credit for unstated intent, or misread the artifact at the pinned
+   SHA.
+7. Spot-check each citation error that a grader names, in the evidence base
    at the pinned SHA. A confirmed citation error becomes a verified finding
    for the fix brief. Record a false citation error as a rejected finding.
 
@@ -233,21 +249,25 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
 
 ## 4. Improve and re-grade
 
-1. Wait until both batches and every replacement grader report. Dispatch no
-   fix before that point.
+1. Draft the fix brief from batch 1 while batch 2 runs. Amend the brief
+   with the verified findings of batch 2. Dispatch the fix only after both
+   batches and every replacement grader report.
 2. Choose the fix targets from the per-criterion means of `reports.mjs`.
    Order the criteria by weight × (1 − mean). Prefer the criteria that most
    graders name as their first gap.
 3. Verify each finding in the evidence base before the finding enters a fix
    brief. Record each rejected finding and its reason in `grades.md`.
-4. Write the fix brief. Give the rubric version, the target criteria, and the
+4. Complete the fix brief. Give the rubric version, the target criteria, and the
    verified findings with their source locations.
 5. In the fix brief, tell the worker to verify each finding at the source.
    The worker skips a false finding and reports it with the reason.
 6. In the fix brief, limit growth. Ask for precision edits. Allow a new
    section only when a gap needs it.
-7. Dispatch one bounded worker through `/delegate` for the fix round. The
-   worker edits the artifact on the owner checkout or branch of the artifact.
+7. Write the fix round as one story in `.agro/tasks/<slug>/prd.json`.
+   Dispatch the story with `/delegate`. The worker edits the artifact on the
+   owner checkout or branch of the artifact. For a PR, the worker edits
+   `pr-body.md`. After the worker commits, publish the body with
+   `gh pr edit <n> --body-file <dir>/pr-body.md`.
 8. Record each finding that the worker skips as a rejected finding in
    `grades.md`.
 9. Grade the new revision with the same rubric version and the same council
@@ -258,19 +278,24 @@ Stop when one of these conditions holds:
 
 - `stats.mjs` prints `decision: stop`. Stop with `STOP-CONVERGED`.
 - The remaining top gaps need an operator decision. Stop with
-  `STOP-OPERATOR`.
+  `STOP-OPERATOR`. A gap needs an operator decision when its fix needs a
+  choice that the operator method, the rubric, and the contract of the
+  artifact do not settle.
 - The improvement rounds under the current rubric version reach the
   `--rounds` cap. Stop with `STOP-OPERATOR`. Name the cap and the remaining
   top gaps.
 
 ### Correctness channel
 
-A verified defect gets a fix also after `STOP-CONVERGED`. A defect is a false
+Fix each verified defect, also after `STOP-CONVERGED`. A defect is a false
 claim, a contradiction, or a security hole.
 
-1. Dispatch one correctness-only fix worker with the fix brief rules above.
-2. Grade the fix in one more round under the same rubric version, or record
-   the fix in `grades.md` as an ungraded post-final edit:
+1. If the fix of a defect needs an operator choice, add the defect to the
+   operator decisions list. Do not fix it.
+2. Dispatch one correctness-only fix worker with the fix brief rules above.
+3. If the `--rounds` cap allows one more round, grade the fix in that round
+   under the same rubric version. If not, record the fix in `grades.md` as an
+   ungraded post-final edit:
 
 ```markdown
 ## Post-final edit (ungraded)
@@ -297,7 +322,7 @@ the path of `grades.md`.
 | `/grade` | A numeric completeness score from identical grader briefs against a rubric. |
 | [`/council`](../council/SKILL.md) | A decision between options with distinct lenses. Numeric scores do not replace evidence there. |
 | [`/rsi`](../rsi/SKILL.md) | Measured loops against an external metric command and a holdout. |
-| [`/audit`](../audit/SKILL.md) | Pass/fail promotability and integrity verdicts. |
+| [`/audit`](../audit/SKILL.md) | Pass/fail promotability and integrity verdicts. A request to audit or classify a PR goes to `/audit`. A request to score the completeness of a PR goes to `/grade`. |
 | [`/spec`](../spec/SKILL.md), [`/prd`](../prd/SKILL.md) | Authoring of the artifact. |
 | `/code-review` | Correctness review of a code diff. |
 | [`/delegate`](../delegate/SKILL.md) | Worker rules for graders, and dispatch and acceptance of the fix worker. |
