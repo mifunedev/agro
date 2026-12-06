@@ -159,6 +159,29 @@ n: 10 / mean: 0.931 / min: 0.916 / max: 0.937 / sd: 0.007 / mean_prev: 0.922 / s
 
 The `reports.mjs` totals follow file name order (G1, G10, G2, ..., G9). The `reports.mjs` and `stats.mjs` output for rounds 0, 1, and 3 matches the values in `grades.md` § Round 0, § Round 1, and § Round 3.
 
+### Advisor gate run
+
+The advisor re-ran each gate at `ab4c6882` (the head after US-006):
+
+```text
+$ pnpm exec vitest run .agro/skills/grade
+Test Files  2 passed (2) / Tests  55 passed (55)                  exit 0
+$ bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md
+ste-check: no findings in 2 file(s).                              exit 0
+$ bash .agro/scripts/link-providers.sh --check
+Providers OK: .agents/.claude skills -> .agro/skills (vendored pack present)   exit 0
+$ test -f .claude/skills/grade/SKILL.md                           exit 0
+$ grep -nE '^\s*(//|/\*|\*)' .agro/skills/grade/scripts/*.mjs .agro/skills/grade/scripts/__tests__/*.mjs
+(no output)                                                       exit 1
+$ git diff --check origin/development...HEAD                      exit 0
+$ pnpm run typecheck                                              exit 0
+$ git diff --name-only origin/development...HEAD | grep -E '^(\.claude|\.agents|\.codex|\.pi|docs)/'
+(no output)                                                       exit 1
+$ gh pr checks 1737   (head ab4c6882)
+Boot Path Lint (shellcheck + hadolint)   pass
+Typecheck, Build & Test                  pass
+```
+
 ## Lessons
 
 - Spread needed a definition. The first version used the population SD of the current round. L4 argues the risk: one tight round can then declare convergence after a noisy round. The skill now uses the larger sample SD of the two rounds. Fixed in this PR.
