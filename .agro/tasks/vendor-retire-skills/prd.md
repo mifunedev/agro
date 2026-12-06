@@ -39,6 +39,7 @@ Status: DRAFT
 - [ ] The `agro vendor --help` text in `.agro/cli/src/cli.ts` states that `agro vendor` deletes the files that the source `retire` list matches, and that `--dry-run` previews the deletions.
 - [ ] The retire step reads only the directories under the literal prefix of each `retire` entry. An unreadable directory outside those prefixes, such as `.agro/logs`, does not stop `agro vendor`.
 - [ ] The retire step skips each non-string `retire` element. The retire step removes a trailing `/` from each entry.
+- [ ] The retire step resolves each path with `realpathSync` and deletes no file whose real path lies outside `realpathSync(targetOh)`. A symlinked intermediate folder, such as `.agro/skills -> <outside dir>`, leaves each file in the outside directory in place.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
