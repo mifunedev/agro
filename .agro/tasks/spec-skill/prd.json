@@ -100,15 +100,16 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/kanban.md .agro/skills/spec/references/gantt.md` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: four headings in order in kanban.md and gantt.md; ste-check both exit 0; git diff --check exit 0; link test advances to assets/spec-template.html. reasoned: kanban.md defines one STORIES array with id, epic, title, story, status, priority, worker, deps, mins; prd.md IDs; columns Backlog, In progress, Review, Done; progress from recorded states with reopen example 1/7 then 0/7; Done only on prd.json passes true; no localStorage. gantt.md: T+0 minutes start/finish, total effort and elapsed in minutes and hours, gates as milestones, forecast rule at line 24.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/skills/spec/references/kanban.md",
         ".agro/skills/spec/references/gantt.md"
-      ]
+      ],
+      "commit": "29e9949cdf277f8fdd3aedc40ce6f1651a874ee3"
     },
     {
       "id": "US-005",
