@@ -1,0 +1,236 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/1729-split-sandbox-skill",
+  "description": "Split the sandbox skill into hands and validate-agro. /hands owns host-or-hand selection and the agro hands CLI. /validate-agro owns AGRO validation and the exe.dev command API.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Rename the sandbox skill to hands",
+      "description": "As an agent that runs project work, I want the skill named `hands` so that the skill name matches the `agro hands` command.",
+      "acceptanceCriteria": [
+        "`git mv .agro/skills/sandbox .agro/skills/hands` runs in its own commit before any content edit. `.agro/skills/sandbox` does not exist.",
+        "`git log --follow --oneline .agro/skills/hands/references/hands.md` prints at least one commit from before the move.",
+        "`.agro/skills/hands/SKILL.md` has `name: hands`.",
+        "`git mv .agro/scripts/__tests__/sandbox-skill.test.ts .agro/scripts/__tests__/hands-skill.test.ts` runs. The test reads `.agro/skills/hands`.",
+        "The retired-skill check in `hands-skill.test.ts` lists `sandbox` and `remote-sandbox`. The check does not list `hands`.",
+        "Each `.agro/skills/sandbox` path in the files of this story becomes `.agro/skills/hands`. This includes `SKILL=` and the `setsid bash` line in `references/validation.md`.",
+        "`git grep -n \"skills/sandbox\" -- . ':!CHANGELOG.md' ':!.agro/tasks' ':!.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json'` prints no line.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/hands-skill.test.ts .agro/scripts/__tests__/remote-sandbox.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts .agro/scripts/__tests__/remote-sandbox-suite.test.ts` exits 0 from the repository root.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0. `test -f .claude/skills/hands/SKILL.md` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/sandbox/",
+        ".agro/skills/hands/",
+        ".agro/scripts/__tests__/sandbox-skill.test.ts",
+        ".agro/scripts/__tests__/hands-skill.test.ts",
+        ".agro/scripts/__tests__/helpers/sandbox-routing.ts",
+        ".agro/scripts/__tests__/sandbox-routing.test.ts",
+        ".agro/scripts/__tests__/remote-sandbox.test.ts",
+        ".agro/scripts/__tests__/remote-sandbox-adapters.test.ts",
+        ".agro/scripts/__tests__/remote-sandbox-suite.test.ts",
+        ".github/workflows/ci-harness.yml",
+        "docs/lifecycle-commands.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Extract AGRO validation and the exedev route into validate-agro",
+      "description": "As an agent that validates an AGRO release, I want a separate validation skill so that validation terms do not load hand routing.",
+      "acceptanceCriteria": [
+        "Before the move, the advisor confirms that `validate-agro-skill.test.ts` fails on the US-001 tree.",
+        "`git mv` moves `references/validation.md`, `references/providers.md`, `references/rationale.md`, `references/exedev.md`, `scripts/`, `checks/`, and `adapters/` from `.agro/skills/hands/` to `.agro/skills/validate-agro/`. The move runs in its own commit before any content edit.",
+        "`git log --follow --oneline .agro/skills/validate-agro/references/validation.md` prints at least one commit from before US-001.",
+        "`.agro/skills/validate-agro/SKILL.md` has `name: validate-agro`, a description of 1024 characters or less with `TRIGGER when:`, and 120 lines or less.",
+        "The description names the fresh-install check, the hosting matrix, the cgroup probe, the restart test, and the Hermes generated home.",
+        "The description names the Docker egress allowlist, validation adapters, and the exe.dev command API.",
+        "The description states that the skill validates AGRO itself, not a user application, and routes application work to `/hands`.",
+        "`validate-agro/SKILL.md` has a `## Shared safety` section. The section copies each guard in \u00a7 Guard map with the destination `validate-agro`, word for word.",
+        "`validate-agro-skill.test.ts` asserts each of those guard strings with `toContain`.",
+        "`validate-agro/SKILL.md` names the `exedev` route and the validation driver. The grader labels `exedev` and `validation` in `cases.json` keep a source.",
+        "The `exedev.md` link to `hands.md` becomes `../../hands/references/hands.md`.",
+        "`hands/SKILL.md` drops the `exedev` route row and the `## Validation and supporting resources` section. One line routes validation to `../validate-agro/SKILL.md`.",
+        "The case `states one ordered default` in `hands-skill.test.ts` ends its slice at the heading that follows `## Select a route` in the new `hands/SKILL.md`. The case does not name `## Validation and supporting resources`.",
+        "In `validation.md`, the words \"in the Sandbox skill\" become \"in the `hands` skill\". `git grep -n \"Sandbox skill\" -- .agro/skills` prints no line.",
+        "The validation contract, the provider stop scope, and the exedev assertions move from `hands-skill.test.ts` to `validate-agro-skill.test.ts`. Each of the two test files checks that each local link resolves.",
+        "`instructionFiles` in `helpers/sandbox-routing.ts` names `.agro/skills/validate-agro/SKILL.md` and the four moved references under `.agro/skills/validate-agro/references/`.",
+        "Each `.agro/skills/hands/{scripts,checks,adapters}` path in the remote-sandbox tests and `ci-harness.yml` becomes `.agro/skills/validate-agro/...`. The `SKILL=` value in `validation.md` becomes `.agro/skills/validate-agro`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/hands-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/remote-sandbox.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts .agro/scripts/__tests__/remote-sandbox-suite.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/hands/SKILL.md",
+        ".agro/skills/hands/references/validation.md",
+        ".agro/skills/hands/references/providers.md",
+        ".agro/skills/hands/references/rationale.md",
+        ".agro/skills/hands/references/exedev.md",
+        ".agro/skills/hands/scripts/",
+        ".agro/skills/hands/checks/",
+        ".agro/skills/hands/adapters/",
+        ".agro/skills/validate-agro/",
+        ".agro/scripts/__tests__/hands-skill.test.ts",
+        ".agro/scripts/__tests__/validate-agro-skill.test.ts",
+        ".agro/scripts/__tests__/helpers/sandbox-routing.ts",
+        ".agro/scripts/__tests__/remote-sandbox.test.ts",
+        ".agro/scripts/__tests__/remote-sandbox-adapters.test.ts",
+        ".agro/scripts/__tests__/remote-sandbox-suite.test.ts",
+        ".github/workflows/ci-harness.yml"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Scope the hands skill to host-or-hand work",
+      "description": "As an agent that offloads work, I want host-or-hand guidance only in the hands skill so that each first error has a remedy.",
+      "acceptanceCriteria": [
+        "`hands/SKILL.md` has a description of 1024 characters or less with `TRIGGER when:`, and the file has 120 lines or less.",
+        "The description names each subcommand in `HANDS_VERBS` at `.agro/cli/src/command-table.ts:13`.",
+        "The description routes AGRO validation to `/validate-agro`, interactive processes to `/herdr`, and checkout isolation to `/worktrees`.",
+        "The description contains none of these strings: `hosting matrix`, `cgroup probe`, `restart test`, `Hermes home`, `Docker egress`, `validation adapter`.",
+        "The route table lists `host` and `hands` only. The `## Select a route` heading stays, so the `../SKILL.md#select-a-route` link in `hands.md` resolves.",
+        "Each `toContain` string of the cases `retains capability, isolation, authority, and credential guards` and `states one ordered default` at sourceSha stays asserted in `hands-skill.test.ts`, except the exedev strings that US-002 moved.",
+        "`hands.md` \u00a7 Prerequisites states that a console brain reads the brain token, then the `agro auth login` credentials. The remedy for `no console token` is `agro auth login`.",
+        "`hands.md` documents `agro hands lifecycle <hand>`. The reference states that the `lifecycle` subcommand needs operator authority.",
+        "`hands.md` \u00a7 Failure remedies is a table with the header `| Failure | Remedy |`. The first four rows hold the exact text in \u00a7 Remedy table, in that order.",
+        "The rows after the first four hold each sentence of \u00a7 Failure remedies at sourceSha. Each guard string that `hands-skill.test.ts` asserts stays word for word.",
+        "`hands-skill.test.ts` asserts the auth remedy, the `lifecycle` authority, the table header, and the four first rows of \u00a7 Remedy table.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/hands-skill.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/hands/SKILL.md",
+        ".agro/skills/hands/references/hands.md",
+        ".agro/scripts/__tests__/hands-skill.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Update the public docs and the changelog",
+      "description": "As an operator, I want the docs to link the new skills so that each link reaches the skill that owns the task.",
+      "acceptanceCriteria": [
+        "The paragraph of `docs/lifecycle-commands.md` that links the sandbox skill (lines 24 to 26 at sourceSha) links two skills. The `hands` skill owns host-or-hand selection. The `validate-agro` skill owns AGRO validation.",
+        "That paragraph names the routes `host` and `hands`, and does not name `exedev` as a route.",
+        "\u00a7 Shared behavior names the `hands` skill. The string \"The `sandbox` skill\" does not occur in the file.",
+        "\u00a7 Hands from a brain links `.agro/skills/hands/SKILL.md`.",
+        "`CHANGELOG.md` \u00a7 `[Unreleased]` has a `### Changed` entry. The entry names `hands`, `validate-agro`, the retired name `sandbox`, and the issue link.",
+        "The changelog entry states that `agro vendor` keeps a retired skill in an upgraded project. The changelog entry gives the cleanup command `rm -rf .agro/skills/sandbox`."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "Re-record the routing decisions after the last instruction edit",
+      "description": "As the advisor, I want fresh routing decisions on the final instruction files so that the observed replay proves each route after the split.",
+      "acceptanceCriteria": [
+        "US-005 starts after US-001 to US-004 pass. No later story changes a file in `instructionFiles`.",
+        "`git diff --exit-code e196871759a5846aca6291076331ea6db152b7c6 -- .agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` exits 0.",
+        "17 fresh decision-only contexts, one for each case R1 to R17, record decisions in `decisions.json`. Each context executes no command.",
+        "Each recorded route and owner set equals the oracle in `cases.json`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0, including the case `grades actual fresh decision-only records against current instructions`."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "Add and run the trigger eval for the two skills",
+      "description": "As the advisor, I want a fixed trigger eval so that a later description change has a measured baseline.",
+      "acceptanceCriteria": [
+        "`cases.json` holds exactly 20 queries for `hands` and exactly 20 queries for `validate-agro`. Each query has `id`, `query`, `skill`, `should_trigger`, and `split`.",
+        "Each skill has exactly 10 should-trigger queries and exactly 10 near-miss should-not-trigger queries.",
+        "Each skill has exactly 12 `train` queries (6 positive, 6 negative) and exactly 8 `validation` queries (4 positive, 4 negative).",
+        "The `hands` near-miss set includes \"restart my sandbox\", \"install herdr\", \"set a secret\", \"create a worktree\", and \"release v<version>\".",
+        "The `validate-agro` near-miss set includes \"run pnpm test on hand <hand>\" and \"validate my app on a remote VM\".",
+        "`skill-triggers.test.ts` checks the schema, the exact counts, the unique IDs, and the split counts. `pnpm exec vitest run .agro/scripts/__tests__/skill-triggers.test.ts` exits 0.",
+        "One fresh-context run executes each of the 40 queries 3 times with the model of the advisor session. The run makes exactly 120 model calls.",
+        "Each call runs `claude -p \"<query>\" --output-format stream-json --verbose` from the repository root at the task commit, so the skill catalog holds every skill under `.agro/skills/`.",
+        "A call counts as a trigger when its output holds a `Skill` tool call whose `skill` input equals the skill name of the query.",
+        "`trigger-eval.md` records the model ID, the commit, and the trigger rate of each query, grouped by split.",
+        "Each should-trigger query has a trigger rate above 0.5. Each should-not-trigger query has a trigger rate below 0.5. If a query fails, the record names the query, and the story does not pass.",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/skill-triggers/cases.json",
+        ".agro/scripts/__tests__/skill-triggers.test.ts",
+        ".agro/tasks/split-sandbox-skill/evidence/trigger-eval.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-007",
+      "title": "Capture the manual review evidence",
+      "description": "As the reviewer, I want one command transcript so that the PR `## Manual review` section shows the split from operator entry points.",
+      "acceptanceCriteria": [
+        "`manual-review.md` holds the command, the exit status, and the output tail of each command below.",
+        "The transcript runs `bash .agro/scripts/link-providers.sh --check`.",
+        "The transcript runs `pnpm exec vitest run .agro/scripts/__tests__/hands-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts .agro/scripts/__tests__/remote-sandbox-suite.test.ts`.",
+        "The transcript runs `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/hands/SKILL.md .agro/skills/validate-agro/SKILL.md`, and the command exits 0.",
+        "The transcript runs `git grep -n \"skills/sandbox\" -- . ':!CHANGELOG.md' ':!.agro/tasks'`, and the command prints no line.",
+        "The transcript runs `git diff --exit-code e196871759a5846aca6291076331ea6db152b7c6 -- .agro/skills.lock .agro/manifest.json`, and the command exits 0.",
+        "The transcript creates no hand, no VM, and no provider resource."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005",
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/split-sandbox-skill/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
