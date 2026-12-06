@@ -113,7 +113,7 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Advisor re-ran: description 461 chars with TRIGGER when:, SKILL.md 77 lines (executed: read, wc). Description names all 10 HANDS_VERBS (executed: compared against command-table.ts:13; test reads the list). Routes to /validate-agro, /herdr, /worktrees (executed: read). None of the 6 banned strings in description (executed: grep loop). Route table rows host and hands only; ## Select a route kept (executed: grep). sourceSha guard and ordered-default toContain strings kept except moved exedev strings (reasoned: worker diff review, test passes). hands.md Prerequisites token order line 72 and no console token remedy agro auth login (executed: grep). lifecycle documented lines 217-219 with operator authority (executed: grep). Failure remedies table header and first four rows equal Remedy table (executed: read). Remaining rows hold the 13 sourceSha sentences (worker script check; reasoned). Test asserts auth, lifecycle, header, four rows (worker report, test green). 6-file vitest 98 passed, 1 failed = declared observed replay case (executed). pnpm typecheck exit 0 (executed). ste-check SKILL.md + hands.md exit 0 (executed). Test-first: 12c652d5 failed 2/7 before content.",
       "dependsOn": [
         "US-002"
@@ -124,7 +124,8 @@
         ".agro/scripts/__tests__/hands-skill.test.ts"
       ],
       "external": false,
-      "commit": "a68076b3"
+      "commit": "a68076b3",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -163,7 +164,7 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0, including the case `grades actual fresh decision-only records against current instructions`."
       ],
       "priority": 5,
-      "passes": true,
+      "passes": false,
       "notes": "Advisor re-ran: US-005 started after US-004 accept 17bf5d1f; commit c6f42081 changes only decisions.json outside .agro/tasks (executed: git diff --name-only). git diff --exit-code sourceSha -- cases.json exit 0 (executed). 17 raw outputs R1..R17: each single model claude-opus-5-5, 0 permission denials, tools limited to Read,Glob,Grep; all decisions freshContext true, executed false (executed: jq). Routes: 7 hands, 6 host, 1 each clarify/exedev/lifecycle/validation, all equal oracle (executed: gradeDecisions via test). vitest sandbox-routing.test.ts 33/33 exit 0 incl. observed replay (executed). Each case ran once, no reruns.",
       "dependsOn": [
         "US-001",
@@ -175,7 +176,8 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
       "external": false,
-      "commit": "c6f42081"
+      "commit": "c6f42081",
+      "rounds": 1
     },
     {
       "id": "US-006",
@@ -223,7 +225,7 @@
         "The transcript creates no hand, no VM, and no provider resource."
       ],
       "priority": 7,
-      "passes": true,
+      "passes": false,
       "notes": "Advisor re-ran at a475e15f: manual-review.md holds command, exit, output tail for each step (executed: read, 129 lines). link-providers --check exit 0 (transcript). 7-file vitest 107/107 exit 0 (executed). ste-check hands + validate-agro SKILL.md exit 0 (executed). git grep skills/sandbox without decisions.json exclusion prints no line, exit 1 (executed). git diff --exit-code sourceSha -- skills.lock manifest.json exit 0 (executed). No hand, VM, or provider resource created (reasoned: every step is a local read or test).",
       "dependsOn": [
         "US-001",
@@ -237,7 +239,8 @@
         ".agro/tasks/split-sandbox-skill/evidence/manual-review.md"
       ],
       "external": false,
-      "commit": "a475e15f"
+      "commit": "a475e15f",
+      "rounds": 1
     }
   ],
   "pr": 1730

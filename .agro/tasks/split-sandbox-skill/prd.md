@@ -70,7 +70,7 @@ branch: "skill/[issue#]-split-sandbox-skill"
 - [ ] The description contains none of these strings: `hosting matrix`, `cgroup probe`, `restart test`, `Hermes home`, `Docker egress`, `validation adapter`.
 - [ ] The route table lists `host` and `hands` only. The `## Select a route` heading stays, so the `../SKILL.md#select-a-route` link in `hands.md` resolves.
 - [ ] Each `toContain` string of the cases `retains capability, isolation, authority, and credential guards` and `states one ordered default` at sourceSha stays asserted in `hands-skill.test.ts`, except the exedev strings that US-002 moved.
-- [ ] `hands.md` § Prerequisites states that a console brain reads the brain token, then the `agro auth login` credentials. The remedy for `no console token` is `agro auth login`.
+- [ ] `hands.md` § Prerequisites states that a console brain reads the brain token, then the `agro auth login` credentials. The remedy for `no console token` asks the operator to run `agro auth login`.
 - [ ] `hands.md` documents `agro hands lifecycle <hand>`. The reference states that the `lifecycle` subcommand needs operator authority.
 - [ ] `hands.md` § Failure remedies is a table with the header `| Failure | Remedy |`. The first four rows hold the exact text in § Remedy table, in that order.
 - [ ] The rows after the first four hold each sentence of § Failure remedies at sourceSha. Each guard string that `hands-skill.test.ts` asserts stays word for word.
@@ -217,8 +217,8 @@ N/A. The task moves skill files and test fixtures. No runtime state changes.
 
 | Failure | Remedy |
 |---|---|
-| `no console token` | Run `agro auth login`, then run the command again. |
-| A hand without status `running` | Do not resume the hand. Report the status to the operator, and offer the host. |
+| `no console token` | Ask the operator to run `agro auth login`, then run the command again. |
+| A hand without status `running` | Without an operator request to resume the hand, do not resume the hand. Report the status to the operator, and offer the host. |
 | The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |
 | The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |
 
