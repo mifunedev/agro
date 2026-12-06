@@ -167,32 +167,39 @@ function runTemplate(stories: Story[], removeSections: string[] = [], hash = "",
     for (const [, id] of section.matchAll(/\bid="([^"]+)"/g)) panelOf.set(id, panel);
   }
   const clicked: string[] = [];
+  const hashes: string[] = [];
   const elements = new Map<string, Stub>();
+  const listeners = new Map<string, (() => void)[]>();
   for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
     elements.set(id, {
       id, innerHTML: "", hidden: false, open: false, style: { setProperty() {} },
       setAttribute() {}, showModal() { this.open = true; }, close() { this.open = false; },
       getAttribute: (name: string) => (name === "aria-controls" && id.startsWith("tab-") ? `view-${id.slice(4)}` : null),
       closest: (selector: string) => (selector === "[role=tabpanel]" && panelOf.has(id) ? elements.get(panelOf.get(id)!) : null),
-      click: () => { clicked.push(id); },
-      addEventListener() {}, scrollIntoView() {},
+      click: () => { clicked.push(id); for (const handler of listeners.get(id) ?? []) handler(); },
+      addEventListener: (type: string, handler: () => void) => { if (type === "click") listeners.set(id, [...(listeners.get(id) ?? []), handler]); },
+      scrollIntoView() {},
     });
   }
   const handlers: Record<string, ((event: unknown) => void)[]> = {};
-  const context = {
+  const windowHandlers: Record<string, (() => void)[]> = {};
+  const all = (prefix: string) => [...elements.values()].filter((element) => element.id.startsWith(prefix) && !removeSections.includes(`view-${element.id.slice(prefix.length)}`) && parts.some((part) => element.id === `${prefix}${part.toLowerCase()}`));
+  const context: Record<string, unknown> = {
     document: {
       getElementById: (id: string) => elements.get(id) ?? null,
-      querySelectorAll: () => [],
+      querySelectorAll: (selector: string) => (selector === "[role=tab]" ? all("tab-") : selector === "[role=tabpanel]" ? all("view-") : []),
       querySelector: (selector: string) => {
         const panel = /^\[role=tab\]\[aria-controls="view-([a-z]+)"\]$/.exec(selector)?.[1];
         return panel ? elements.get(`tab-${panel}`) ?? null : null;
       },
       addEventListener: (type: string, handler: (event: unknown) => void) => { (handlers[type] ??= []).push(handler); },
     },
-    window: { addEventListener() {} },
-    history: { replaceState() {} },
+    window: { addEventListener: (type: string, handler: () => void) => { (windowHandlers[type] ??= []).push(handler); } },
+    history: { replaceState: (_state: unknown, _title: string, url: string) => { hashes.push(url); } },
     location: { hash, search: "" },
     innerWidth: 1280,
+    setTimeout: (handler: () => void) => { handler(); return 0; },
+    clearTimeout() {},
   };
   runInNewContext(script, context);
   const fire = (type: string, target: unknown, event: Record<string, unknown> = {}) => {
@@ -203,7 +210,8 @@ function runTemplate(stories: Story[], removeSections: string[] = [], hash = "",
     fire(type, { closest: (selector: string) => (selector === `[data-${attribute}]` ? match : null) }, event);
   };
   const html_ = (id: string) => elements.get(id)?.innerHTML ?? "";
-  return { html: html_, dispatch, fire, elements, clicked };
+  const resize = (width: number) => { context.innerWidth = width; for (const handler of windowHandlers.resize ?? []) handler(); };
+  return { html: html_, dispatch, fire, elements, clicked, hashes, resize };
 }
 
 describe("spec template script", () => {
@@ -366,6 +374,108 @@ describe("spec template script", () => {
     const link = { getAttribute: (name: string) => (name === "href" ? "#stage-1" : null) };
     page.fire("click", { closest: (selector: string) => (selector === "a.card-link" ? link : null) });
     expect(page.clicked).toEqual(["tab-design"]);
+  });
+
+  type Box = { x: number; y: number; w: number; h: number };
+  function boxes(svg: string): Record<string, Box> {
+    return Object.fromEntries([...svg.matchAll(/data-node="([^"]+)"[^>]*>\s*<rect x="([\d.]+)" y="([\d.]+)" width="([\d.]+)" height="([\d.]+)"/g)]
+      .map(([, id, x, y, w, h]) => [id, { x: Number(x), y: Number(y), w: Number(w), h: Number(h) }]));
+  }
+  function points(d: string): [number, number][] {
+    const result: [number, number][] = [];
+    let at: [number, number] = [0, 0];
+    for (const [, op, args] of d.matchAll(/([MHV])\s*([-\d.]+(?:[ ,]+[-\d.]+)?)/g)) {
+      const values = args.trim().split(/[ ,]+/).map(Number);
+      at = op === "M" ? [values[0], values[1]] : op === "H" ? [values[0], at[1]] : [at[0], values[0]];
+      result.push(at);
+    }
+    return result;
+  }
+  const crosses = (a: [number, number], b: [number, number], box: Box) => {
+    const [x1, x2] = [Math.min(a[0], b[0]), Math.max(a[0], b[0])];
+    const [y1, y2] = [Math.min(a[1], b[1]), Math.max(a[1], b[1])];
+    return Math.min(x2, box.x + box.w) - Math.max(x1, box.x) > (x1 === x2 ? -1 : 0) && x1 < box.x + box.w && x2 > box.x
+      && Math.min(y2, box.y + box.h) - Math.max(y1, box.y) > (y1 === y2 ? -1 : 0) && y1 < box.y + box.h && y2 > box.y;
+  };
+  const edgeDesign = () => {
+    const node = (id: string, lane: number, to: string[]) => ({ id, lane, name: id, input: "i", output: "o", failure: "f", stories: ["US-001"], to });
+    return { nodes: [node("a", 0, ["b", "c", "d", "e"]), node("b", 0, ["c", "a"]), node("c", 1, ["a", "c"]), node("d", 0, ["ghost"]), node("e", 2, [])] };
+  };
+
+  it("routes each Design edge from the node positions without crossing a node box", () => {
+    const page = runTemplate(baseStories(), [], "", edgeDesign());
+    const svg = page.html("design-nodes");
+    const box = boxes(svg);
+    const edges = Object.fromEntries([...svg.matchAll(/<path [^>]*data-edge="([^"]+)"[^>]*\bd="([^"]+)"/g)].map(([, edge, d]) => [edge.replace("&gt;", ">"), points(d)]));
+    expect(Object.keys(edges).sort()).toEqual(["a>b", "a>c", "a>d", "a>e", "b>a", "b>c", "c>a"]);
+    for (const [edge, path] of Object.entries(edges)) {
+      const [from, to] = edge.split(">");
+      for (let i = 1; i < path.length; i++) {
+        for (const [id, b] of Object.entries(box)) expect(crosses(path[i - 1], path[i], b), `${edge} crosses ${id}`).toBe(false);
+      }
+      const [start, end] = [path[0], path[path.length - 1]];
+      const onEdge = (p: [number, number], b: Box) => (p[0] === b.x || p[0] === b.x + b.w) ? p[1] >= b.y && p[1] <= b.y + b.h : (p[1] === b.y || p[1] === b.y + b.h) && p[0] >= b.x && p[0] <= b.x + b.w;
+      expect(onEdge(start, box[from]), `${edge} start`).toBe(true);
+      expect(onEdge(end, box[to]), `${edge} end`).toBe(true);
+    }
+    expect(edges["b>c"][0][0]).toBe(box.b.x + box.b.w);
+    expect(edges["b>c"].at(-1)![0]).toBe(box.c.x);
+    expect(edges["c>a"][0][0]).toBe(box.c.x);
+    expect(edges["c>a"].at(-1)![0]).toBe(box.a.x + box.a.w);
+    expect(edges["a>b"][0]).toEqual([box.a.x + box.a.w / 2, box.a.y + box.a.h]);
+    expect(edges["a>b"].at(-1)).toEqual([box.b.x + box.b.w / 2, box.b.y]);
+    expect(edges["b>a"].length).toBeGreaterThan(2);
+  });
+
+  it("names each Design edge that the page cannot draw", () => {
+    const page = runTemplate(baseStories(), [], "", edgeDesign());
+    expect(page.elements.get("page-errors")?.hidden).toBe(false);
+    expect(page.html("page-errors")).toContain("d → ghost");
+    expect(page.html("page-errors")).toContain("c → c");
+    expect(page.html("page-errors")).not.toContain("a → b");
+    expect(runTemplate(baseStories()).elements.get("page-errors")?.hidden).toBe(true);
+  });
+
+  it("names each duplicate story ID and each story with a negative or non-numeric estimate", () => {
+    const duplicate = baseStories();
+    duplicate[2].id = "US-002";
+    duplicate[2].deps = ["US-001"];
+    const page = runTemplate(duplicate);
+    expect(page.elements.get("page-errors")?.hidden).toBe(false);
+    expect(page.html("page-errors")).toContain("US-002 appears 2 times");
+    const estimates = baseStories();
+    estimates[0].mins = -5;
+    (estimates[1] as { mins: unknown }).mins = "soon";
+    const bad = runTemplate(estimates);
+    expect(bad.html("page-errors")).toMatch(/US-001[^<]*estimate/);
+    expect(bad.html("page-errors")).toMatch(/US-002[^<]*estimate/);
+    expect(bad.html("gantt")).not.toContain("NaN");
+  });
+
+  it("shows 0/0 and 0% with no stories", () => {
+    const page = runTemplate([]);
+    expect(page.html("progress")).toContain("0/0 done");
+    expect(page.html("progress")).toContain(">0%<");
+    expect(page.html("progress")).toContain('aria-valuenow="0"');
+    expect(page.html("progress")).not.toContain("NaN");
+  });
+
+  it("keeps a stage anchor in the URL after a deep link opens Design", () => {
+    const page = runTemplate(baseStories(), [], "#stage-1");
+    expect(page.clicked).toEqual(["tab-design"]);
+    expect(page.hashes.at(-1)).toBe("#stage-1");
+    const tab = runTemplate(baseStories(), [], "#gantt");
+    expect(tab.hashes.at(-1)).toBe("#gantt");
+  });
+
+  it("redraws the Gantt scale after a window resize", () => {
+    const page = runTemplate(baseStories());
+    const left = () => Number(/data-bar="US-002" style="left:([\d.]+)px/.exec(page.html("gantt"))?.[1]);
+    const wide = left();
+    page.resize(390);
+    expect(left()).toBeLessThan(wide);
+    page.resize(1280);
+    expect(left()).toBe(wide);
   });
 
   it("keeps a gate at T+0 on the chart and leaves gates out of the total effort", () => {

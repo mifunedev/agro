@@ -277,6 +277,10 @@ $ echo $?
       const colName = (id) => column(id) ? column(id).name : `unknown status "${id}"`;
       const estimateText = (s) => s.gate ? "gate" : `${esc(mins[s.id])} min`;
       const localLink = (link) => typeof link === "string" && /^#[A-Za-z][\w-]*$/.test(link);
+      const validMins = (m) => typeof m === "number" && Number.isFinite(m) && m >= 0;
+      const est = (id) => validMins(mins[id]) ? mins[id] : 0;
+      const ganttScale = () => innerWidth < 720 ? 2 : 3;
+      let drawnScale = null;
 
       function schedule() {
         const placed = {}, laneFree = {};
@@ -289,7 +293,7 @@ $ echo $?
           if (!ready.length) break;
           const s = ready.reduce((a, b) => (earliest(b) < earliest(a) ? b : a));
           const start = earliest(s);
-          const span = s.gate ? 0 : mins[s.id];
+          const span = s.gate ? 0 : est(s.id);
           placed[s.id] = { start, end: start + span };
           if (!s.gate) laneFree[s.worker] = start + span;
         }
@@ -299,9 +303,13 @@ $ echo $?
 
       function problems() {
         const found = STORIES.filter((s) => !column(status[s.id])).map((s) => `${s.id} has an unknown status "${status[s.id]}". Use backlog, progress, review, or done.`);
+        const counts = {};
+        for (const s of STORIES) counts[s.id] = (counts[s.id] || 0) + 1;
+        for (const [id, count] of Object.entries(counts)) if (count > 1) found.push(`${id} appears ${count} times in STORIES. Give each story one ID.`);
+        for (const s of STORIES) if (!validMins(mins[s.id])) found.push(`${s.id} has an invalid estimate "${mins[s.id]}". Use a number of minutes, 0 or more.`);
         const { unresolved } = schedule();
         if (unresolved.length) found.push(`The Gantt cannot schedule ${unresolved.join(", ")}: a dependency is unknown or circular.`);
-        return found;
+        return found.concat(edgeProblems());
       }
 
       function showProblems() {
@@ -315,7 +323,7 @@ $ echo $?
       function progress() {
         const total = STORIES.length;
         const done = STORIES.filter((s) => status[s.id] === "done").length;
-        const pct = Math.round((done / total) * 100);
+        const pct = total ? Math.round((done / total) * 100) : 0;
         const changed = STORIES.filter((s) => status[s.id] !== s.status || mins[s.id] !== s.mins).map((s) => s.id);
         el("progress").innerHTML = `<div class="progress-row"><span>Progress</span><b id="progress-count">${done}/${total} done</b><b id="progress-pct">${pct}%</b>
           <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="fill" style="width:${pct}%"></div></div></div>
@@ -343,7 +351,7 @@ $ echo $?
 
       function gantt() {
         const plan = schedule().placed;
-        const effort = STORIES.reduce((n, s) => n + (s.gate ? 0 : mins[s.id]), 0);
+        const effort = STORIES.reduce((n, s) => n + (s.gate ? 0 : est(s.id)), 0);
         const elapsed = Math.max(0, ...Object.values(plan).map((p) => p.end));
         el("gantt-summary").innerHTML = [
           [STORIES.length, "stories"],
@@ -351,7 +359,7 @@ $ echo $?
           [minHours(elapsed), `elapsed, T+0 to ${clock(elapsed)}`],
           [STORIES.filter((s) => s.gate).length, "gates"]
         ].map(([v, k]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
-        const minPx = innerWidth < 720 ? 2 : 3;
+        const minPx = drawnScale = ganttScale();
         const span = Math.ceil((elapsed + 15) / 15) * 15;
         let html = "";
         for (const s of STORIES.filter((s) => plan[s.id]).sort((a, b) => plan[a.id].start - plan[b.id].start)) {
@@ -360,7 +368,7 @@ $ echo $?
           if (status[s.id] === "done") cls.push("done");
           if (s.gate) cls.push("milestone");
           const left = s.gate ? Math.max(0, p.end * minPx - 7) : p.start * minPx + 1;
-          const width = s.gate ? 14 : Math.max(mins[s.id], 4) * minPx - 2;
+          const width = s.gate ? 14 : Math.max(est(s.id), 4) * minPx - 2;
           const when = s.gate ? `gate at ${clock(p.end)}` : `${clock(p.start)} → ${clock(p.end)}`;
           const estimate = s.gate ? "" : ` · <label><input type="number" min="0" step="5" value="${esc(mins[s.id])}" data-mins="${esc(s.id)}" aria-label="Estimate in minutes for ${esc(s.id)}"> min</label>`;
           html += `<div class="g-label"><div><b>${esc(s.id)}</b> ${esc(s.title)}</div><div class="g-when" data-when="${esc(s.id)}">${esc(s.worker)} · ${esc(when)}${estimate}</div></div>
@@ -377,12 +385,35 @@ $ echo $?
           return [n.id, { x: 30 + n.lane * 360, y: 54 + row * 86, w: 300, h: 60 }];
         }));
       }
+      function edgeProblems() {
+        const ids = new Set(DESIGN.nodes.map((n) => n.id));
+        return DESIGN.nodes.flatMap((n) => (n.to || []).flatMap((t) => {
+          if (t === n.id) return [`Design edge ${n.id} → ${t} cannot be drawn: a node cannot link to itself.`];
+          if (!ids.has(t)) return [`Design edge ${n.id} → ${t} cannot be drawn: no node has the ID "${t}".`];
+          return [];
+        }));
+      }
+      function wire(a, b) {
+        const channel = b.y - 13;
+        if (a.x === b.x) {
+          if (b.y === a.y + a.h + 26) return `M${a.x + a.w / 2} ${a.y + a.h} V${b.y}`;
+          const side = b.y > a.y ? a.x + a.w : a.x;
+          const gutter = b.y > a.y ? side + 10 : side - 10;
+          const y = (n) => n.y + n.h / 2 + 12;
+          return `M${side} ${y(a)} H${gutter} V${y(b)} H${side}`;
+        }
+        const forward = b.x > a.x;
+        const cy = (n) => n.y + n.h / 2 + (forward ? 0 : 12);
+        const from = forward ? a.x + a.w : a.x;
+        const to = forward ? b.x : b.x + b.w;
+        const near = forward ? from + 25 : from - 25;
+        const far = forward ? to - 35 : to + 35;
+        if (near === far) return `M${from} ${cy(a)} H${near} V${cy(b)} H${to}`;
+        return `M${from} ${cy(a)} H${near} V${channel} H${far} V${cy(b)} H${to}`;
+      }
       function designNodes() {
         const box = nodeBoxes();
-        const wire = (a, b) => a.x === b.x
-          ? `M${a.x + a.w / 2} ${a.y + a.h} V${b.y}`
-          : `M${a.x + a.w} ${a.y + a.h / 2} H${(a.x + a.w + b.x) / 2} V${b.y + b.h / 2} H${b.x}`;
-        const wires = DESIGN.nodes.flatMap((n) => (n.to || []).filter((t) => box[t]).map((t) => `<path class="wire" marker-end="url(#arrow)" d="${wire(box[n.id], box[t])}"/>`));
+        const wires = DESIGN.nodes.flatMap((n) => (n.to || []).filter((t) => t !== n.id && box[t]).map((t) => `<path class="wire" marker-end="url(#arrow)" data-edge="${esc(`${n.id}>${t}`)}" d="${wire(box[n.id], box[t])}"/>`));
         const nodes = DESIGN.nodes.map((n) => {
           const b = box[n.id];
           return `<g class="node" data-node="${esc(n.id)}" tabindex="0" role="button" aria-pressed="${n.id === selectedNode}" aria-label="Inspect ${esc(n.name)}">
@@ -439,7 +470,7 @@ $ echo $?
         if (!target) return;
         const panel = target.closest("[role=tabpanel]");
         const tab = panel && document.querySelector(`[role=tab][aria-controls="${panel.id}"]`);
-        if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
+        if (tab && tab.getAttribute("aria-selected") !== "true") { tab.click(); history.replaceState(null, "", "#" + id); }
         target.scrollIntoView({ block: "start" });
       }
 
@@ -484,6 +515,11 @@ $ echo $?
         if (tab.getAttribute("aria-selected") !== "true") tab.click();
       };
       window.addEventListener("hashchange", fromHash);
+      let resizeTimer = 0;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { if (ganttScale() !== drawnScale && el("gantt") && el("gantt-summary")) gantt(); }, 150);
+      });
       render();
       fromHash();
     })();
