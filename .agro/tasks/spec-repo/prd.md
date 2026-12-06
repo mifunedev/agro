@@ -9,7 +9,8 @@ As the operator, I want `/spec` to choose `<owner>/pages`, or `<owner>/specs` wh
 - `bash .agro/skills/spec/scripts/resolve-repo.sh` prints exactly one line on standard output: `use <owner>/<name>` or `create <owner>/<name>`.
 - Without `--owner <login>`, the script reads `<owner>` from `gh api user --jq .login`.
 - A repository is a spec repository when `gh api repos/<owner>/<name>` succeeds and `gh api repos/<owner>/<name>/contents/.agro/tasks` returns a JSON array.
-- A repository is taken when `gh api repos/<owner>/<name>` succeeds and the contents request for `.agro/tasks` fails with HTTP 404. An empty repository is taken.
+- A repository is taken when `gh api repos/<owner>/<name>` succeeds, the contents request for `.agro/tasks` fails with HTTP 404, and `gh api repos/<owner>/<name>/commits?per_page=1` succeeds.
+- A repository is empty when the contents request fails with HTTP 404 and the commits request fails with HTTP 409. The script treats an empty repository as a spec repository and prints `use`.
 - A repository is missing when `gh api repos/<owner>/<name>` fails with HTTP 404.
 - Decision table, tested case by case: pages spec gives `use <owner>/pages`; pages missing gives `create <owner>/pages`; pages taken and specs spec gives `use <owner>/specs`; pages taken and specs missing gives `create <owner>/specs`; both taken exits 3 with a message on standard error and no standard output.
 - Each other `gh` failure exits 1 with a message on standard error.

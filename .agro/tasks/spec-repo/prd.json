@@ -21,14 +21,14 @@
         "The script has no explanatory comments."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed; decision table, exit 1/2/3, default owner, ryaneggz case, no-comment check); executed: resolve-repo.sh (default owner) printed `use ryaneggz/pages` exit 0; executed: bash -n exit 0. | review round 1: an empty repository (no commits) was classified taken, so a rerun after create would fall back to <owner>/specs.",
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed; decision table, exit 1/2/3, default owner, ryaneggz case, no-comment check); executed: resolve-repo.sh (default owner) printed `use ryaneggz/pages` exit 0; executed: bash -n exit 0. | review round 1: an empty repository (no commits) was classified taken, so a rerun after create would fall back to <owner>/specs. | round 1 accepted: executed: vitest exit 0 (70 passed; pages empty -> use acme/pages, pages taken + specs empty -> use acme/specs, commits non-409 failure -> exit 1); executed: resolve-repo.sh -> use ryaneggz/pages exit 0; reasoned: GitHub answers HTTP 409 Git Repository is empty on /commits for a repository without commits.",
       "dependsOn": [],
       "files": [
         ".agro/skills/spec/scripts/resolve-repo.sh",
         ".agro/skills/spec/scripts/__tests__/resolve-repo.test.mjs"
       ],
-      "commit": "db150007",
+      "commit": "7fddf66a",
       "rounds": 1
     },
     {
