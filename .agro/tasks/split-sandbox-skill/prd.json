@@ -223,8 +223,8 @@
         "The transcript creates no hand, no VM, and no provider resource."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran at a475e15f: manual-review.md holds command, exit, output tail for each step (executed: read, 129 lines). link-providers --check exit 0 (transcript). 7-file vitest 107/107 exit 0 (executed). ste-check hands + validate-agro SKILL.md exit 0 (executed). git grep skills/sandbox without decisions.json exclusion prints no line, exit 1 (executed). git diff --exit-code sourceSha -- skills.lock manifest.json exit 0 (executed). No hand, VM, or provider resource created (reasoned: every step is a local read or test).",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -236,7 +236,8 @@
       "files": [
         ".agro/tasks/split-sandbox-skill/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "a475e15f"
     }
   ],
   "pr": 1730
