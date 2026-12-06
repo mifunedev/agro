@@ -22,8 +22,8 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran: move commit 6646718d holds 19 pure renames only (executed: git show -M --stat). test -e .agro/skills/sandbox exit 1 (executed). git log --follow hands.md shows c9c562c5, 9e150a29 (executed). name: hands (executed: grep). git mv of test file in 6646718d; test reads .agro/skills/hands (executed). Retired list [sandbox, remote-sandbox] (executed: grep). SKILL= and setsid paths updated (executed: diff). git grep skills/sandbox with exclusions exit 1, no line (executed). vitest 4 files 60 passed exit 0 (executed). link-providers --check exit 0; test -f .claude/skills/hands/SKILL.md exit 0 (executed). pnpm typecheck exit 0 (executed). Observed replay case red as declared until US-005.",
       "dependsOn": [],
       "files": [
         ".agro/skills/sandbox/",
@@ -38,7 +38,8 @@
         ".github/workflows/ci-harness.yml",
         "docs/lifecycle-commands.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "bb51f303"
     },
     {
       "id": "US-002",
