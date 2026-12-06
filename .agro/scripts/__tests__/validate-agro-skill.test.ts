@@ -1,14 +1,22 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { localLinks, referenceSections, sectionHeadings, skillDescription } from "./helpers/skill-doc.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const skill = join(root, ".agro/skills/validate-agro");
 const read = (file: string) => readFileSync(join(skill, file), "utf8");
-const entrypoint = () => read("SKILL.md");
-const reference = (name: string) => read(`references/${name}.md`);
+const entrypoint = read("SKILL.md");
 const referenceNames = ["exedev.md", "providers.md", "rationale.md", "validation.md"];
-const sections = ["Choose when", "Prerequisites", "Execute", "Verify", "Cleanup", "Failure remedies"];
+const docs: Record<string, string> = {
+  "SKILL.md": entrypoint,
+  ...Object.fromEntries(referenceNames.map((name) => [`references/${name}`, read(`references/${name}`)])),
+};
+const reference = (name: string) => docs[`references/${name}.md`];
+const { name, description, flat } = skillDescription(entrypoint);
+const adapters = readdirSync(join(skill, "adapters"));
+const checks = readdirSync(join(skill, "checks"));
+const scripts = readdirSync(join(skill, "scripts"));
 const guards = [
   "Use `agro` as the control interface, not as a provider name.",
   "Get explicit operator authority before billable create or fork operations.",
@@ -20,62 +28,45 @@ const guards = [
   "Do not infer billable authority from a route selection.",
 ];
 
-function localLinks(text: string): string[] {
-  return [...text.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)]
-    .map((match) => match[1])
-    .filter((target) => !/^[a-z]+:/i.test(target));
-}
-
-function description(): string {
-  const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(entrypoint())?.[1];
-  expect(frontmatter).toBeDefined();
-  expect(frontmatter).toMatch(/^name: validate-agro$/m);
-  const text = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(frontmatter!)?.[1].trim();
-  expect(text).toBeTruthy();
-  return text!.replace(/\s+/g, " ");
-}
-
 describe("validate-agro skill", () => {
   it("exposes one small canonical entrypoint with Pi-compatible metadata", () => {
-    const text = description();
-    expect(text.length).toBeLessThanOrEqual(1024);
-    expect(text).toContain("TRIGGER when:");
+    expect(name).toBe("validate-agro");
+    expect(description).toBeTruthy();
+    expect(flat.length).toBeLessThanOrEqual(1024);
+    expect(flat).toContain("TRIGGER when:");
     for (const term of ["fresh-install check", "hosting matrix", "cgroup probe", "restart test", "Hermes generated home",
       "Docker egress allowlist", "validation adapter", "exe.dev command API"]) {
-      expect(text).toContain(term);
+      expect(flat).toContain(term);
     }
-    expect(text).toContain("AGRO itself, not a user application");
-    expect(text).toContain("/hands");
-    expect(text).not.toMatch(/agro run|local\/docker|local\/msb/);
-    expect(entrypoint().trimEnd().split("\n").length).toBeLessThanOrEqual(120);
-    expect(entrypoint()).not.toMatch(/argument-hint:|context: fork/);
+    expect(flat).toContain("AGRO itself, not a user application");
+    expect(flat).toContain("/hands");
+    expect(flat).not.toMatch(/agro run|local\/docker|local\/msb/);
+    expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(120);
+    expect(entrypoint).not.toMatch(/argument-hint:|context: fork/);
   });
 
   it("copies each shared guard word for word", () => {
-    const text = entrypoint();
-    const start = text.indexOf("## Shared safety");
+    const start = entrypoint.indexOf("## Shared safety");
     expect(start).toBeGreaterThan(-1);
-    const end = text.indexOf("\n## ", start + 1);
-    const safety = text.slice(start, end === -1 ? undefined : end);
+    const end = entrypoint.indexOf("\n## ", start + 1);
+    const safety = entrypoint.slice(start, end === -1 ? undefined : end);
     for (const guard of guards) expect(safety).toContain(guard);
   });
 
   it("names the exedev route and the validation driver and links every bundled file", () => {
-    const text = entrypoint();
-    expect(text).toContain("`exedev`");
-    expect(text).toContain("validation driver");
-    expect(localLinks(text)).toContain("../hands/SKILL.md");
+    expect(entrypoint).toContain("`exedev`");
+    expect(entrypoint).toContain("validation driver");
+    expect(localLinks(entrypoint)).toContain("../hands/SKILL.md");
     const references = readdirSync(join(skill, "references")).filter((name) => name.endsWith(".md"));
     expect(references.sort()).toEqual(referenceNames);
-    for (const name of references) expect(localLinks(text)).toContain(`references/${name}`);
-    for (const dir of ["scripts", "adapters", "checks"]) {
-      for (const file of readdirSync(join(skill, dir))) expect(localLinks(text)).toContain(`${dir}/${file}`);
+    for (const name of references) expect(localLinks(entrypoint)).toContain(`references/${name}`);
+    for (const [dir, files] of [["scripts", scripts], ["adapters", adapters], ["checks", checks]] as const) {
+      for (const file of files) expect(localLinks(entrypoint)).toContain(`${dir}/${file}`);
     }
   });
 
   it("resolves each local link in the entrypoint and references", () => {
-    for (const file of ["SKILL.md", ...referenceNames.map((name) => `references/${name}`)]) {
-      const text = read(file);
+    for (const [file, text] of Object.entries(docs)) {
       for (const target of localLinks(text)) {
         expect(existsSync(resolve(dirname(join(skill, file)), target)), `${file}: ${target}`).toBe(true);
       }
@@ -90,8 +81,7 @@ describe("validate-agro skill", () => {
 
   it("keeps the exedev execution reference", () => {
     const exedev = reference("exedev");
-    const headings = [...exedev.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-    expect(headings.filter((heading) => heading !== "Contents")).toEqual(sections);
+    expect(sectionHeadings(exedev)).toEqual(referenceSections);
     expect(exedev).not.toMatch(/no stop\/pause|no pause/);
     expect(exedev).toContain("`pause` and `resume`");
     expect(localLinks(exedev)).toContain("../../hands/references/hands.md");
@@ -118,11 +108,11 @@ describe("validate-agro skill", () => {
     for (const fn of ["preflight", "create", "exec", "destroy", "list"]) {
       expect(validation).toContain(`<p>_${fn}`);
     }
-    expect(readdirSync(join(skill, "adapters")).sort()).toEqual(["console.sh", "exedev.sh", "vercel.sh"]);
-    expect(readdirSync(join(skill, "checks")).sort()).toEqual(["agro-rows.sh", "cg-probe.sh", "docker-egress.sh", "fresh-install.sh", "hermes-home.sh"]);
-    expect(readdirSync(join(skill, "scripts"))).toHaveLength(4);
-    for (const dir of ["checks", "scripts"]) {
-      for (const file of readdirSync(join(skill, dir))) {
+    expect([...adapters].sort()).toEqual(["console.sh", "exedev.sh", "vercel.sh"]);
+    expect([...checks].sort()).toEqual(["agro-rows.sh", "cg-probe.sh", "docker-egress.sh", "fresh-install.sh", "hermes-home.sh"]);
+    expect(scripts).toHaveLength(4);
+    for (const [dir, files] of [["checks", checks], ["scripts", scripts]] as const) {
+      for (const file of files) {
         if (file !== "lib.sh") expect(statSync(join(skill, dir, file)).mode & 0o111).toBe(0o111);
       }
     }

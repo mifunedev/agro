@@ -1,41 +1,29 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
+import { HANDS_VERBS } from "../../cli/src/command-table.js";
+import { localLinks, referenceSections, sectionHeadings, skillDescription } from "./helpers/skill-doc.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const skill = join(root, ".agro/skills/hands");
 const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
-const reference = (name: string) => readFileSync(join(skill, "references", `${name}.md`), "utf8");
-const routes = [["hands", "hands"]];
-const sections = ["Choose when", "Prerequisites", "Execute", "Verify", "Cleanup", "Failure remedies"];
-const commandTable = readFileSync(join(root, ".agro/cli/src/command-table.ts"), "utf8");
-const handsVerbs = [.../HANDS_VERBS = \[([^\]]+)\]/.exec(commandTable)![1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+const hands = readFileSync(join(skill, "references/hands.md"), "utf8");
+const { frontmatter, name, description, flat: flatDescription } = skillDescription(entrypoint);
 const remedyRows = [
   "| `no console token` | Run `agro auth login`, then run the command again. |",
   "| A hand without status `running` | Do not resume the hand. Report the status to the operator, and offer the host. |",
   "| The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |",
   "| The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |",
 ];
-const flatDescription = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(entrypoint)?.[1].replace(/\s+/g, " ").trim() ?? "";
-
-function localLinks(text: string): string[] {
-  return [...text.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)]
-    .map((match) => match[1])
-    .filter((target) => !/^[a-z]+:/i.test(target));
-}
 
 describe("hands skill", () => {
   it("exposes one small canonical entrypoint with Pi-compatible metadata", () => {
-    const frontmatter = /^---\n([\s\S]*?)\n---\n/.exec(entrypoint)?.[1];
-    expect(frontmatter).toBeDefined();
-    expect(frontmatter).toMatch(/^name: hands$/m);
-    const description = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(frontmatter!)?.[1].trim();
+    expect(name).toBe("hands");
     expect(description).toBeTruthy();
-    expect(description!.length).toBeLessThanOrEqual(1024);
+    expect(description.length).toBeLessThanOrEqual(1024);
     expect(description).toContain("TRIGGER when:");
     expect(description).toContain("offload work to a hand");
-    expect(handsVerbs).toHaveLength(10);
-    for (const verb of handsVerbs) expect(flatDescription, verb).toMatch(new RegExp(`\\b${verb}\\b`));
+    for (const verb of HANDS_VERBS) expect(flatDescription, verb).toMatch(new RegExp(`\\b${verb}\\b`));
     for (const route of ["/validate-agro", "/herdr", "/worktrees"]) expect(flatDescription).toContain(route);
     expect(flatDescription).toMatch(/AGRO validation[^.]*\/validate-agro/);
     expect(flatDescription).toMatch(/interactive process[^.]*\/herdr/);
@@ -54,12 +42,9 @@ describe("hands skill", () => {
   });
 
   it("links every route and bundled reference directly without broken local links", () => {
-    for (const [route, name] of routes) {
-      expect(entrypoint).toContain(`\`${route}\``);
-      expect(localLinks(entrypoint)).toContain(`references/${name}.md`);
-      const headings = [...reference(name).matchAll(/^## (.+)$/gm)].map((match) => match[1]);
-      expect(headings.filter((heading) => heading !== "Contents")).toEqual(sections);
-    }
+    expect(entrypoint).toContain("`hands`");
+    expect(localLinks(entrypoint)).toContain("references/hands.md");
+    expect(sectionHeadings(hands)).toEqual(referenceSections);
     const table = entrypoint.slice(entrypoint.indexOf("| Route |"), entrypoint.indexOf("Choose the route from"));
     expect([...table.matchAll(/^\| `([^`]+)` \|/gm)].map((match) => match[1])).toEqual(["host", "hands"]);
     const host = table.split("\n").find((line) => line.startsWith("| `host` |"));
@@ -70,9 +55,7 @@ describe("hands skill", () => {
     expect(references.sort()).toEqual(["hands.md"]);
     expect(localLinks(entrypoint)).toContain("../validate-agro/SKILL.md");
     for (const name of references) expect(localLinks(entrypoint)).toContain(`references/${name}`);
-    const files = ["SKILL.md", ...references.map((name) => `references/${name}`)];
-    for (const file of files) {
-      const text = readFileSync(join(skill, file), "utf8");
+    for (const [file, text] of Object.entries({ "SKILL.md": entrypoint, "references/hands.md": hands })) {
       for (const target of localLinks(text)) {
         expect(existsSync(resolve(dirname(join(skill, file)), target)), `${file}: ${target}`).toBe(true);
       }
@@ -93,7 +76,6 @@ describe("hands skill", () => {
     expect(entrypoint).toContain("Installed help remains the authority");
     expect(entrypoint).toContain("/herdr");
     expect(entrypoint).toContain("/worktrees");
-    const hands = reference("hands");
     expect(hands).toContain("Never read, print, or copy the brain token");
     expect(hands).toContain("HTTP 403, stop. Do not retry");
     expect(hands).toContain("BRAIN_TOKEN_FORBIDDEN");
@@ -121,14 +103,12 @@ describe("hands skill", () => {
       expect(select).toContain(term);
     }
     expect(select).toContain("The default never resumes or creates a hand");
-    const hands = reference("hands");
     const choose = hands.slice(hands.indexOf("## Choose when"), hands.indexOf("## Prerequisites"));
     expect(localLinks(choose)).toContain("../SKILL.md");
     expect(choose).toContain("../SKILL.md#select-a-route");
   });
 
   it("states the console token order, the lifecycle authority, and one remedy table", () => {
-    const hands = reference("hands");
     const prerequisites = hands.slice(hands.indexOf("## Prerequisites"), hands.indexOf("## Execute"));
     expect(prerequisites).toContain("A console brain reads the brain token, then the `agro auth login` credentials.");
     expect(prerequisites).toContain("`no console token`");
@@ -149,7 +129,6 @@ describe("hands skill", () => {
   });
 
   it("documents clone retrieval prerequisites before fetch", () => {
-    const hands = reference("hands");
     const clone = hands.slice(hands.indexOf("For a GitHub source"));
     expect(clone.indexOf("matching brain checkout")).toBeLessThan(clone.indexOf("Then fetch"));
     expect(clone).toContain("remote get-url hand-<index>");
@@ -173,7 +152,6 @@ describe("hands skill", () => {
     expect(handPath).toBeDefined();
     expect(source).toContain(`${brainPath} on the brain`);
     expect(source).toMatch(/harnessRoot\\?` in ~\/\.agro\/config\.json/);
-    const hands = reference("hands");
     const setupPaths = [...hands.matchAll(/^\s*(?:GIT_SSH_COMMAND="[^"]*" )?git -C (\S+)/gm)].map((match) => match[1]);
     expect(setupPaths).toEqual(Array(5).fill(brainPath));
     const existing = hands.slice(hands.indexOf("### Put a project on an existing hand"), hands.indexOf("### Clone on the hand"));
