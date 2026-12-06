@@ -196,8 +196,8 @@
         "Typecheck passes"
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran: cases.json 40 rows; per skill 20 = 10 pos/10 neg, 12 train (6 pos), 8 validation (4 pos) (executed: jq group_by). Required near-misses present; placeholders made concrete by advisor decision: 'release v0.47.0', 'run pnpm test on hand sbx-dev-001' (executed: jq). skill-triggers.test.ts 8/8 exit 0 (executed). 120 jsonl streams, run at 8106ef1e (executed: ls, record). Advisor regraded every stream independently: Skill tool_use with input.skill == query skill; 40/40 on correct side of 0.5 (all positives 3/3, all negatives 0/3 per worker; advisor check ok=40 fail=0) (executed). Only model claude-opus-5-5 in 703 assistant messages (executed). Tools seen: Skill, Read, Grep, Glob only (executed). Command divergence: safety flags --tools Skill,Read,Glob,Grep, --disallowed-tools, --max-turns 3, --no-session-persistence added to the plan's claude -p form; 56 calls ended error_max_turns after the Skill call (reasoned: grading reads the full stream). pnpm typecheck exit 0 (executed). trigger-eval.md records model, commit, CLI version, command, rates by split (executed: read).",
       "dependsOn": [
         "US-005"
       ],
@@ -206,7 +206,8 @@
         ".agro/scripts/__tests__/skill-triggers.test.ts",
         ".agro/tasks/split-sandbox-skill/evidence/trigger-eval.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "16e55803"
     },
     {
       "id": "US-007",
