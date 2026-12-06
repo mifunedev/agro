@@ -223,3 +223,11 @@ exit 0
 ```
 
 Expected: each `has-session` exits 1, and no process listens on 8792 or 8793.
+
+## Refresh after review pass 2
+
+After review pass 2, the worker refreshed `spec.html` to the current template
+script and styles, and to the recorded `8/8` state. `STORIES` marks US-008
+Done, as `prd.json` does. The page keeps its own content and `STORIES` data. Each card now
+links to its Design stage. The screenshots above show the journey as the worker
+ran it before the refresh, with the recorded state `7/8`.
