@@ -1,0 +1,16 @@
+grader: R0-G9
+score: 0.723
+C1: 0.950 — Description has TRIGGER and Do NOT trigger clauses with boundaries for /council, /rsi, /audit, /spec and /prd, and the body table matches; each broadly agrees with its own description; the /council "distinct lenses" wording interprets "independent perspectives".
+C2: 0.520 — The main path is runnable, but several steps need unstated decisions: no mid-round rubric or scale change rule, no fix-worker brief contents, no instruction to read through git show <sha>:<path>, an ambiguous "new baseline at round 0", and an undefined <slug> for a PR artifact.
+C3: 1.000 — Hand calculations match on 3 of my own inputs (mean 0.8125→0.813, population SD 0.074 / 0.272 / 0.047, delta 0.313 and 0.000, both decisions); the delta <= sd rule and population SD match SKILL.md exactly; invalid input exits 2 with a stats: message and usage.
+C4: 0.270 — Against grade-lessons.md, L2, L5, L6, L8 and L10 are silent omissions; L3 is ambiguous; L1, L7, L9 and L11 are partial; L4 differs (current-round population SD) with only the reason "operator did not name a statistic". L12 mechanics are kept.
+C5: 0.930 — All 5 contract items are in SKILL.md (rubric before grading with weights summing to 1.00 and anchors, 0–1 scores with 3 decimals, 10 graders in 2×5, a recorded baseline and stats, the fix/re-grade/stop rule); the 6–12 criteria cap and the round cap go beyond the contract without contradicting it.
+C6: 0.950 — 23 tests cover every printed value, stop and continue including delta == sd, negative and zero delta, 12 rejection paths each with exit 2 and usage, and the executable bit; the test file matches .agro/skills/**/__tests__/**/*.test.mjs; no other mode.
+C7: 0.950 — Only canonical .agro/ paths and CHANGELOG change, with no provider-mirror edit (.claude/skills is a symlink to ../.agro/skills); no code comments; the CHANGELOG line is under [Unreleased] / Added, 232 characters, links #1736; relative links resolve; STE prose.
+C8: 0.920 — All required sections exist; checked claims hold (23 tests, council line-77 numeric-score ban, manual-review values, the .claude symlink, the CHANGELOG line); ste-check and link-providers output not re-run.
+C9: 0.350 — No explicit open-decisions list; "Where it diverged" and Lessons name the spread statistic (with max − min as the alternative) and the round cap without an alternative; the 6–12 criteria cap and the default of 3 rounds are presented as settled.
+top_gaps:
+1. C4 — Most of L1–L11 are neither encoded nor declined with a reason: mid-round change (L2), re-grade the original baseline under a new rubric version (L3), two-round sample-SD spread (L4), more than 12 criteria (L5), grader arithmetic (L6), verify findings before the fix brief (L7), correctness channel after stop (L8), per-criterion means and waiting for both batches (L9), growth guard (L10), cap per rubric version (L11).
+2. C2 — No procedure for a rubric or scale change during an open round; no fix-worker brief contents; no git show <sha>:<path>-only reads; "new baseline at round 0" is ambiguous; <slug> undefined for a PR artifact.
+3. C9 — No open-operator-decisions list giving each chosen default and its alternative (spread statistic, round cap, criteria cap, report-rejection policy).
+citation_errors: none

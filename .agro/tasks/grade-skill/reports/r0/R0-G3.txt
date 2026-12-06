@@ -1,0 +1,16 @@
+grader: R0-G3
+score: 0.693
+C1: 0.950 — Description has TRIGGER and Do NOT trigger clauses; /council, /rsi, /audit, /spec, /prd and /delegate each have a boundary that matches their own descriptions, and the body table agrees. Minor paraphrase of /audit "pass/fail".
+C2: 0.550 — The main path is runnable, but several steps need unstated decisions: how graders read the pinned revision (no git show <sha>:<path>), a rubric or scale change mid-round, fix-worker brief contents, what an "outlier" is, and whether the fix waits for both batches.
+C3: 0.950 — Mean (half-up), min, max, population sd, delta and decision match hand computation on 4 inputs (for example 0.5/0.6/0.9 gives 0.667/0.170; --prev 0.6 with 0.61..0.70 gives 0.643/0.035/0.043/continue); the rule delta <= sd matches SKILL.md; invalid input exits 2 with a message. SKILL.md does not state that delta uses the rounded mean.
+C4: 0.220 — L12 mechanics are kept. L1, L3, L7, L9 and L11 are only partly encoded; L4 (population SD) and the cap are explained under "Where it diverged"; L2, L5, L6, L8 and L10 are omitted without a reason.
+C5: 0.900 — All 5 contract items are in SKILL.md; the skill adds the 6–12 criteria range and the --rounds cap; the PR body names the cap as a divergence but does not discuss any lesson-versus-contract conflict.
+C6: 0.950 — 23 tests in the vitest include pattern .agro/skills/**/__tests__/**/*.test.mjs cover every printed value, stop, continue and the delta == sd boundary, negative and zero delta, and 12 rejection paths with exit 2; the script has no other mode.
+C7: 0.950 — Only canonical .agro/ paths change (.claude/skills is a symlink to ../.agro/skills), with no comments in code; the CHANGELOG line is under [Unreleased]/Added, 232 characters, and links #1736; skill-file links resolve; STE-style prose.
+C8: 0.700 — All required sections exist, and the 23-test count, the manual-review values and the boundary claims are accurate. One claim is stale: "The source run had no grades.md yet", while the evidence base holds a full live grades.md with rubric versions and a recorded discarded run.
+C9: 0.400 — No open-decisions list; the spread statistic (alternative max − min) and the round cap appear under Divergences and Lessons, and the cap has no alternative; the 6–12 criteria range, the batch size and outlier handling are presented as settled.
+top_gaps:
+1. C4 — Most of L1–L11 are not encoded or declined (mid-round scale or rubric change, re-grade of the original baseline under a new rubric version, two-round sample SD, more than 12 criteria, arithmetic check, correctness channel, per-criterion means, length guard, cap per rubric version), and the PR body gives no reason under "Where it diverged".
+2. C2 — Unstated procedure decisions: how graders read the pinned revision, mid-round change handling, fix-worker brief contents, the outlier threshold, whether the fix waits for batch 2.
+3. C9 — No explicit open operator decisions list with defaults and alternatives (round cap, criteria range, batch size, spread statistic).
+citation_errors: PR body "What remains unverified": "The source run had no grades.md yet" is wrong against ryaneggz/pages@8918a1e (mifune-http-aliases/grades.md exists and is a live round record).

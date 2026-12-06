@@ -1,0 +1,16 @@
+grader: R0-G5
+score: 0.712
+C1: 0.900 — Description has TRIGGER and Do NOT trigger clauses naming /council, /rsi, /audit, /spec, /prd and /code-review, and the Boundaries table agrees; the /council boundary ("distinct lenses") matches council's own description ("independent perspectives on a decision") only loosely.
+C2: 0.500 — The main path is runnable, but several steps need unstated decisions: the brief does not require reads through git show <sha>:<path>, there is no mid-round rubric or scale change rule, no fix-worker brief contents, no action after a spot-check confirms a citation error or after reading an outlier's reasons, and "start a new baseline" does not say which revision to re-grade.
+C3: 0.950 — Mean, min, max, population sd, delta and decision matched hand computation to 3 decimals on 3 of my own inputs; the delta <= sd rule matches SKILL.md § 3 exactly; invalid input (0.0005) exits 2 with a stats: message; no arithmetic-check mode exists.
+C4: 0.300 — L1, L3, L7, L9 and L11 partly encoded; L2, L5, L6, L8 and L10 silent omissions; for L4, "Where it diverged" gives population SD with a thin reason that does not address both rounds or sample SD. L12 mechanics are kept (identical briefs, no personas, fresh contexts, 2×5 batches, continuous scale, citation_errors, advisor never grades).
+C5: 0.950 — All 5 contract items are in SKILL.md with no contradiction (rubric before grading, 3-decimal scores, 10 graders in 2×5, round stats plus a baseline before edits, the fix/re-grade/stop rule); the extra --rounds cap is disclosed as a divergence.
+C6: 0.970 — 23 tests cover every printed value, stop and continue including delta == sd, negative and zero delta, every InputError path with exit 2 and usage, and the executable bit; the test file matches the vitest include pattern .agro/skills/**/__tests__/**/*.test.mjs.
+C7: 0.950 — Short active prose; only canonical .agro/ paths changed (.claude/skills is a symlink); no code comments; the CHANGELOG line is under [Unreleased], 232 characters, and links #1736; relative links resolve. ste-check was not run (bash script; the brief allows only node).
+C8: 0.900 — All required sections exist; checked claims are true (23 tests, manual-review values, the .claude/skills link, .gitignore ignoring task files); "Where it diverged" is thin and does not discuss lesson-level alternatives.
+C9: 0.300 — No explicit open-decisions list; the spread statistic is mentioned with an alternative (max − min) only under Lessons; the --rounds cap has no alternative; the 6–12 criteria cap, the replacement-grader rule and the batch size are presented as settled.
+top_gaps:
+1. C4 — Most of L1–L11 are neither encoded nor declined under "Where it diverged": no mid-round scale/rubric change rule (L2), no re-grade-original-baseline/version-label rule (L3), the 12-criteria cap stays (L5), no arithmetic check (L6), no correctness channel (L8), no growth guard (L10); the two-round sample-SD rule of L4 is not addressed.
+2. C2 — The grader brief lacks git show pinning, fix-worker brief contents are unstated, no rule for a rubric change during a round, and the follow-up after report checks is undefined.
+3. C9 — No dedicated open-operator-decisions list giving the default and the alternative for each choice (spread statistic, round cap, criteria cap, batch size, rejection rule).
+citation_errors: none

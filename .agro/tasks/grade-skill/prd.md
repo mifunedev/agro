@@ -1,6 +1,6 @@
 # PRD: /grade skill for rubric-based completeness grading
 
-Status: DONE (draft PR #1737, issue #1736)
+Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
 
 ## User Stories
 
@@ -20,6 +20,31 @@ Status: DONE (draft PR #1737, issue #1736)
 - [x] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md` exits 0.
 - [x] `CHANGELOG.md` `## [Unreleased]` has one new `### Added` line for the `grade` skill, 250 characters or less, with the issue #1736 link.
 - [x] `git diff --name-only origin/development...HEAD` lists no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/`.
+
+### US-002: Apply the grading-run lessons E1-E12 to /grade
+
+**Description:** As an operator, I want /grade to encode the lessons of the 70-report Mifune grading run (grade-lessons.md L1-L11, brief E1-E12) so that pinned reads, rubric versions, a two-round spread, an arithmetic check, finding verification and a correctness channel are part of the procedure.
+
+**Acceptance Criteria:**
+
+- [ ] E1: SKILL.md step 2 tells graders to read the artifact and the rubric only at the pinned revision with `git show <sha>:<path>` (or the PR head SHA), never from a working tree, and states that a fix worker may run while the previous revision is graded.
+- [ ] E2: SKILL.md Rules: a scale or rubric change during an open round stops the round; grades.md records the discarded dispatch; the advisor re-dispatches.
+- [ ] E3: SKILL.md Rules and step 3, and rubric-template.md: a rubric change creates a new rubric version; the original baseline revision is re-graded with the new version; every round in grades.md names its rubric version; no delta across versions; the stop rule needs two consecutive rounds under one version; the template has a version line and the change from the previous version.
+- [ ] E4: stats.mjs takes `--prev-scores <s>,<s>,...`, uses the sample SD (n - 1), prints `sd_prev`, `sd`, `spread` (= max of both), `delta`, `decision`, and decides `stop` when `delta <= spread`; `--prev <mean>` is removed; SKILL.md step 3 documents this and its example values are recomputed.
+- [ ] E5: SKILL.md step 1 and rubric-template.md allow 6 to 15 criteria.
+- [ ] E6: a new `scripts/reports.mjs <rubric.md> <report>...` recomputes each total from the rubric weights and per-criterion scores, rejects a report whose stated total differs by more than 0.002 (exit 1), exits 2 on invalid input; SKILL.md step 2 'Check each report' uses it and keeps the one-replacement rule.
+- [ ] E7: SKILL.md steps 2 and 4: a finding is verified in the evidence base before it enters a fix brief; the fix brief tells the worker to verify each finding and report skipped false findings with the reason; grades.md records rejected findings.
+- [ ] E8: SKILL.md step 4 and Outcomes: a correctness channel fixes a verified defect (false claim, contradiction, security hole) even after STOP-CONVERGED, graded in one more round or disclosed in grades.md as an ungraded post-final edit.
+- [ ] E9: SKILL.md step 4: the fix is dispatched only after both batches report; reports.mjs prints the mean per criterion; grades.md records it per round and it picks fix targets with first-gap counts.
+- [ ] E10: SKILL.md step 4: the fix brief limits growth (precision edits, no new section unless a gap needs one); rubric-template.md offers an optional concision or readability criterion.
+- [ ] E11: SKILL.md steps 0 and 4: `--rounds` counts improvement rounds per rubric version; an operator scope change resets the count only with operator consent.
+- [ ] Verified baseline gaps: SKILL.md defines an outlier total, what 'beside the artifact' means, the action after a confirmed citation error, and that delta uses the rounded means.
+- [ ] E12: `.agro/tasks/grade-skill/pr-body.md` updates 'Where it diverged' (each declined change with a reason, and each lesson-versus-operator-decision conflict), 'Lessons', 'What remains unverified' (no 'No end-to-end grading run' line, no stale 'no grades.md' claim), 'Manual review' (new example values), and adds an 'Open operator decisions' section with each default and its alternative.
+- [ ] `pnpm exec vitest run .agro/skills/grade` exits 0 and covers stats stop and continue, the two-round spread, boundary equality, invalid input exit 2, and reports.mjs ok, reject (diff > 0.002), weight-sum and format errors.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md` exits 0.
+- [ ] No explanatory comment lines in `.agro/skills/grade/scripts/`; `bash .agro/scripts/link-providers.sh --check` exits 0; no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/` changes.
+
+**Final test:** run `/grade` on this skill with `.agro/tasks/grade-skill/rubric.md` (v1): baseline at `0d7040b`, then rounds after US-002 until the stop rule, an operator decision, or 3 improvement rounds. Records: `grades.md` and `reports/` in this folder.
 
 ## Summary
 

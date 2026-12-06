@@ -1,0 +1,16 @@
+grader: R0-G6
+score: 0.714
+C1: 0.950 — Description has TRIGGER and Do NOT trigger clauses covering /council, /rsi, /audit, /spec, /prd and /code-review; each agrees with the neighbour's own description, and the body table agrees; the /audit "pass/fail verdict" is slightly narrower than audit's eight-target description.
+C2: 0.500 — The main path is runnable, but several steps need unstated decisions: no git show <sha>:<path>-only read rule; no fix-worker brief contents; no rule for a mid-round rubric or scale change; no arithmetic check in report rejection; the <slug> for a PR artifact is unstated; no rubric-version labels on rounds.
+C3: 0.950 — Mean, min, max, population SD, delta and decision matched hand computation to 3 decimals on 3 inputs (for example 0.812 0.845 0.9 0.777 0.633 with prev 0.8 gives mean 0.793, sd 0.090, delta -0.007, stop); delta <= sd matches SKILL.md; invalid input exits 2 with a stats: message. SKILL.md does not define delta explicitly as mean − prev.
+C4: 0.300 — Of L1–L11 only L1, L7, L9 and L11 are partly encoded; L4 is declined in "Where it diverged" only by naming the population SD; L2, L3 (rubric versioning and re-grading the original baseline), L5, L6, L8 and L10 are silent omissions with no reasons. L12 mechanics are kept.
+C5: 0.900 — All 5 contract items appear in SKILL.md; the added --rounds cap can end a run before the contract's stop rule, which the body discloses as a divergence but does not frame as a contract conflict.
+C6: 0.950 — 23 tests cover every printed value, stop, continue, the delta = sd boundary, negative and zero delta, and 12 rejection paths with exit 2; the file matches .agro/skills/**/__tests__/**/*.test.mjs; no arithmetic-check mode exists to test; non-rounding SD edge cases untested.
+C7: 0.950 — STE prose; only canonical .agro/ paths change (.claude/skills is a symlink, no mirror edit); no code comments; the changelog line is under [Unreleased], 233 characters, and links #1736; relative skill links resolve at the pinned SHA.
+C8: 0.900 — All required sections exist; confirmed the 23-test count, the manual-review stats output, the council "numerical scores" rule, the /delegate cap of 5 workers, the .gitignore task rule and the symlink path. The divergence section does not cover the omitted lessons.
+C9: 0.350 — No open-decisions list; the spread statistic (alternative max − min) and the round cap (default 3, no alternative) appear only in divergences and Lessons as settled; the 6–12 criteria cap, batch size and outlier handling are presented as settled without operator direction.
+top_gaps:
+1. C4 — Most of L1–L11 (L2, L3, L5, L6, L8, L10, and L4's two-round sample SD) are neither encoded nor declined with a reason in "Where it diverged".
+2. C2 — Unstated procedure decisions: pinned-revision-only reads, fix-worker brief contents, mid-round rubric or scale change, arithmetic checks on reports, rubric-version labels on rounds.
+3. C9 — No open operator decisions list with a chosen default and an alternative for each advisor choice (spread statistic, round cap, criteria cap).
+citation_errors: none
