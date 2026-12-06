@@ -119,5 +119,6 @@
     }
   ],
   "pr": 1734,
-  "blockedCleared": "Operator decision A (2026-12-06): the operator allows US-002 repair round 3 to fix the symlink escape and clears blocked. The operator also accepts: exclude-matched files are never deleted (narrows decision 1); the docs move to docs/installation.md; a later folder with a retired name is deleted on each upgrade (recorded in Lessons)."
+  "blockedCleared": "Operator decision A (2026-12-06): the operator allows US-002 repair round 3 to fix the symlink escape and clears blocked. The operator also accepts: exclude-matched files are never deleted (narrows decision 1); the docs move to docs/installation.md; a later folder with a retired name is deleted on each upgrade (recorded in Lessons).",
+  "reviewed": "9e4bbd27c06b7ad1c92a9f073ad9368d50776537"
 }
