@@ -160,6 +160,13 @@ agro vendor --from <local-checkout>    # or from a local checkout, offline
 The same command equips an empty directory and upgrades an equipped one. It
 writes no `agro.json`, `.env`, `AGENTS.md`, `.gitignore`, `.devcontainer/`, or
 provider directory, and it never prompts. `--from-remote` uses public HTTPS only.
+
+The source `.agro/manifest.json` has a `retire` list of globs. Before the copy
+step, `agro vendor` deletes each target `.agro/` file that a `retire` glob
+matches, local edits included. `agro vendor` prints `remove <path>` for each
+deleted file. With `--dry-run`, `agro vendor` prints `[dry-run] remove <path>`
+and deletes no file. The `retire` matches inside `.agro/` are the only
+deletions.
 Flags are in [Lifecycle commands → `agro vendor`](lifecycle-commands.md#equipping-a-checkout-agro-vendor).
 
 ## What's installed

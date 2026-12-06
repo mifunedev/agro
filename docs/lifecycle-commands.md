@@ -184,19 +184,7 @@ equips an empty directory from scratch and upgrades an equipped directory. Paylo
 payload, then a remote fetch announced on one line. `--dry-run` previews the
 changes; `--force` overrides the up-to-date and downgrade gate.
 
-The source `.agro/manifest.json` has a `retire` list of globs. Before the copy
-step, `agro vendor` deletes each target `.agro/` file that a `retire` glob
-matches. The deletion includes files with local edits and your own files in a
-retired folder. `agro vendor` also removes each emptied folder under a matched
-glob. `agro vendor` prints `remove <path>` for each deleted file, and the
-summary line shows `<n> removed`. With `--dry-run`, `agro vendor` prints
-`[dry-run] remove <path>` and deletes no file. `agro vendor` never follows a
-symlink. When the version is equal and `--force` is absent, `agro vendor`
-prints `already up to date` and deletes no file. When the source has no
-manifest, `agro vendor` deletes no file.
-
-The `retire` deletions inside `.agro/` are the only deletions. `agro vendor`
-writes **nothing else** — no `agro.json`, no `.env`, no `AGENTS.md`, no
+It writes **nothing else** — no `agro.json`, no `.env`, no `AGENTS.md`, no
 `.gitignore` line, no `.devcontainer/`, no provider configuration. Those files
 are yours. `agro vendor` never prompts. `agro vendor` does not upgrade the CLI
 itself; `agro update` does.
@@ -588,7 +576,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   With `--project` or `--clone`, the command places the project before the
   reads. If the placement fails, the command still reads the hand and prints
   the desktop lines, then exits with the placement status. The command then prints a `desktop:`
-  line and `next:` lines: SSH to the hand when the hand has an SSH host, run `tailscale up` and `sudo passwd sandbox`,
+  line and `next:` lines: SSH to the hand when it has an SSH host, run `tailscale up` and `sudo passwd sandbox`,
   then download the `.rdp` file from the Connect card of the hand in the
   console. `create --desktop --json` adds
   `desktop: {rdpListening, tailnetName, rdpAddress}`. `rdpAddress` is
