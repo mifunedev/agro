@@ -69,11 +69,15 @@
         "`mock.md` tells the agent to label each mock screen as a proposal and to name each file in the scope of the screen.",
         "`mock.md` gives a mock form for a change with no user interface, for example a terminal transcript or a CLI output.",
         "`design.md` and `mock.md` each state the omission rule. The agent omits the tab for a part without content. The Scope part names the omitted part and the reason.",
-        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0."
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0.",
+        "`design.md` names the exemplar of each element. The component diagram, the state machines, and the contract table come from `build-trace-search-pgvector/index.html`. The per-stage text comes from the \"Design (option A)\" section of `agro-console-agro-boot-install/index.html`. The PROPOSAL label comes from `pe-incubator/index.html`.",
+        "`design.md` requires one diagram: a component diagram for a system, or a state machine for a lifecycle. Each node names its input, its output, its failure path, and its story IDs.",
+        "`design.md` requires a contract table for each API, configuration key, or schema.",
+        "`mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason.",
+      "passes": false,
+      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state.",
       "dependsOn": [
         "US-001"
       ],
@@ -81,7 +85,8 @@
         ".agro/skills/spec/references/design.md",
         ".agro/skills/spec/references/mock.md"
       ],
-      "commit": "adf626bf8feea489f42c42b836ede341d3bbca37"
+      "commit": "adf626bf8feea489f42c42b836ede341d3bbca37",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -123,11 +128,15 @@
         "The Scope view of the template has an element with `id=\"scope-omitted\"` for the omitted parts and the reason for each omission.",
         "The template has no `src` or `href` value with the prefix `http://` or `https://`.",
         "`.agro/scripts/__tests__/spec-skill.test.ts` asserts the four template criteria above, and `pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0.",
+        "The Design view of the template has an inline `<svg>` component diagram with lanes. A detail panel shows the input, the output, the failure path, and the story IDs of the selected node.",
+        "The Design view has a contract table and a state table with the columns State, Transition, On failure, and Stories.",
+        "The Design view keeps the PROPOSAL label and the `#stage-N` anchors that the Kanban cards link to. The template makes no `localStorage` call.",
+        "`spec-skill.test.ts` asserts the three Design criteria above. The new tests fail before the template change.",
         "Verify in browser using agent-browser skill."
       ],
       "priority": 5,
-      "passes": true,
-      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green.",
+      "passes": false,
+      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green. | Reopened round 3, approved by the operator (design baseline option A): Design view gets inline SVG lanes with detail panel, contract table, state/transition/on-failure/stories table; keeps PROPOSAL and #stage-N; no localStorage; failing tests first. next.sh caps at 2 rounds, so the advisor dispatches this round by hand under the operator approval.",
       "dependsOn": [
         "US-001"
       ],
@@ -137,7 +146,7 @@
         ".agro/skills/spec/SKILL.md"
       ],
       "commit": "4a4e7c5ddee524b61d3010e626a0a032565454b7",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-006",

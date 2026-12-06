@@ -50,6 +50,10 @@ Status: DRAFT
 - [ ] `mock.md` gives a mock form for a change with no user interface, for example a terminal transcript or a CLI output.
 - [ ] `design.md` and `mock.md` each state the omission rule. The agent omits the tab for a part without content. The Scope part names the omitted part and the reason.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0.
+- [ ] `design.md` names the exemplar of each element. The component diagram, the state machines, and the contract table come from `build-trace-search-pgvector/index.html`. The per-stage text comes from the "Design (option A)" section of `agro-console-agro-boot-install/index.html`. The PROPOSAL label comes from `pe-incubator/index.html`.
+- [ ] `design.md` requires one diagram: a component diagram for a system, or a state machine for a lifecycle. Each node names its input, its output, its failure path, and its story IDs.
+- [ ] `design.md` requires a contract table for each API, configuration key, or schema.
+- [ ] `mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes.
 
 ### US-004: Kanban and Gantt references
 
@@ -80,6 +84,10 @@ Status: DRAFT
 - [ ] The Scope view of the template has an element with `id="scope-omitted"` for the omitted parts and the reason for each omission.
 - [ ] The template has no `src` or `href` value with the prefix `http://` or `https://`.
 - [ ] `.agro/scripts/__tests__/spec-skill.test.ts` asserts the four template criteria above, and `pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0.
+- [ ] The Design view of the template has an inline `<svg>` component diagram with lanes. A detail panel shows the input, the output, the failure path, and the story IDs of the selected node.
+- [ ] The Design view has a contract table and a state table with the columns State, Transition, On failure, and Stories.
+- [ ] The Design view keeps the PROPOSAL label and the `#stage-N` anchors that the Kanban cards link to. The template makes no `localStorage` call.
+- [ ] `spec-skill.test.ts` asserts the three Design criteria above. The new tests fail before the template change.
 - [ ] Verify in browser using agent-browser skill.
 
 ### US-006: Local serving and passphrase sharing
@@ -232,6 +240,8 @@ The skill stores no state. Each spec page holds its recorded Kanban states in it
 - Secret handling: no tracked file and no env file holds the passphrase.
 - Evidence placement: Evidence follows Scope by operator decision. The Summary gives the reason.
 - Skill type: the skill is a reference skill per `.agro/skills/builder/references/skill.md`. The skill has no `context: fork`, no `model` field, and no `hooks` field.
+
+- Design baseline (operator decision after Close, option A): the Design part combines two exemplars. `build-trace-search-pgvector/index.html` owns the component diagram, the state machines, and the contract table. The "Design (option A)" section of `agro-console-agro-boot-install/index.html` owns the per-stage text. `pe-incubator/index.html` keeps only the PROPOSAL label. The page adopts the diagrams and tables of `build-trace-search-pgvector`, but not its browser-local review state. The operator approved a reopen of US-003 and a third repair round for US-005.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |
