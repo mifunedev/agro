@@ -373,6 +373,39 @@ describe("retireControlPayload", () => {
     expect(fs.existsSync(path.join(targetOh, "skills/remote-sandbox"))).toBe(false);
   });
 
+  it("never deletes through a symlinked intermediate or nested folder", () => {
+    for (const [linkAt, glob] of [
+      ["skills", "skills/sandbox/**"],
+      ["skills", "skills/sandbox"],
+      ["skills", "skills/sandbox/SKILL.md"],
+      ["skills", "skills/*/SKILL.md"],
+      ["skills/sandbox", "skills/sandbox/**"],
+      ["skills/sandbox", "skills/sandbox/SKILL.md"],
+    ]) {
+      const outside = mkTmp();
+      const linkedDir = linkAt === "skills" ? path.join(outside, "agent-skills") : path.join(outside, "sandbox");
+      const outsideFile = linkAt === "skills" ? "agent-skills/sandbox/SKILL.md" : "sandbox/SKILL.md";
+      write(outside, outsideFile, "outside");
+      const targetOh = path.join(mkTmp(), ".agro");
+      fs.mkdirSync(path.dirname(path.join(targetOh, linkAt)), { recursive: true });
+      fs.symlinkSync(linkedDir, path.join(targetOh, linkAt));
+
+      const actions: string[] = [];
+      const n = retireControlPayload(
+        targetOh,
+        retire([glob]),
+        {},
+        (a, rel) => {
+          actions.push(`${a} ${rel}`);
+        },
+      );
+
+      expect(n).toBe(0);
+      expect(actions).toEqual([]);
+      expect(fs.readFileSync(path.join(outside, outsideFile), "utf8")).toBe("outside");
+    }
+  });
+
   it("an empty retire list, a missing retire key, and a null manifest delete nothing", () => {
     const targetOh = path.join(mkTmp(), ".agro");
     write(targetOh, "skills/sandbox/SKILL.md", "a");

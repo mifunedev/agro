@@ -468,6 +468,26 @@ describe("runUpdate — retire", () => {
     expect(fs.existsSync(path.join(target, ".agro/skills/remote-sandbox"))).toBe(false);
   });
 
+  it("leaves files behind a symlinked intermediate folder in place", async () => {
+    const outside = mkTmp();
+    writeFile(outside, "agent-skills/sandbox/SKILL.md", "outside\n");
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: { ".agro/manifest.json": retireManifest(["skills/sandbox/**"]) },
+    });
+    buildEquippedRepo(target, { version: "0.1.0" });
+    fs.symlinkSync(path.join(outside, "agent-skills"), path.join(target, ".agro/skills"));
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).not.toContain("remove ");
+    expect(readFile(outside, "agent-skills/sandbox/SKILL.md")).toBe("outside\n");
+  });
+
   it("re-creates a retired path that the source still ships", async () => {
     const from = mkTmp();
     const target = mkTmp();

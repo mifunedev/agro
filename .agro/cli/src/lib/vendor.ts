@@ -4,6 +4,7 @@ import {
   mkdirSync,
   readdirSync,
   copyFileSync,
+  realpathSync,
   rmdirSync,
   unlinkSync,
 } from "node:fs";
@@ -196,10 +197,16 @@ function retirePrefixes(globs: string[]): string[] {
   );
 }
 
-function filesUnder(targetOh: string, prefix: string): string[] {
+function resolvesInPlace(targetOh: string, rootReal: string, rel: string): boolean {
+  const abs = rel === "" || rel === "." ? targetOh : path.join(targetOh, rel);
+  const expected = rel === "" || rel === "." ? rootReal : path.join(rootReal, rel);
+  return realpathSync(abs) === expected;
+}
+
+function filesUnder(targetOh: string, rootReal: string, prefix: string): string[] {
   const abs = prefix === "" ? targetOh : path.join(targetOh, prefix);
   assertDestInTarget(abs, targetOh, path.sep);
-  if (!existsSync(abs)) {
+  if (!existsSync(abs) || !resolvesInPlace(targetOh, rootReal, prefix)) {
     return [];
   }
   const st = lstatSync(abs);
@@ -234,7 +241,10 @@ export function retireControlPayload(
   const retired = (rel: string): boolean => patterns.some((re) => re.test(rel));
   const excluded = (rel: string): boolean => excludes.some((re) => re.test(rel));
 
-  const relpaths = [...new Set(retirePrefixes(globs).flatMap((prefix) => filesUnder(targetOh, prefix)))].sort();
+  const rootReal = realpathSync(targetOh);
+  const relpaths = [
+    ...new Set(retirePrefixes(globs).flatMap((prefix) => filesUnder(targetOh, rootReal, prefix))),
+  ].sort();
 
   let removed = 0;
   const parents = new Set<string>();
@@ -244,6 +254,9 @@ export function retireControlPayload(
     }
     const dest = path.join(targetOh, rel);
     assertDestInTarget(dest, targetOh, path.sep);
+    if (!resolvesInPlace(targetOh, rootReal, path.posix.dirname(rel))) {
+      continue;
+    }
     if (!opts.dryRun) {
       unlinkSync(dest);
       parents.add(path.posix.dirname(rel));
@@ -263,7 +276,7 @@ export function retireControlPayload(
     const abs = path.join(targetOh, dir);
     assertDestInTarget(abs, targetOh, path.sep);
     const st = lstatSync(abs);
-    if (st.isDirectory() && readdirSync(abs).length === 0) {
+    if (st.isDirectory() && resolvesInPlace(targetOh, rootReal, dir) && readdirSync(abs).length === 0) {
       rmdirSync(abs);
     }
   }
