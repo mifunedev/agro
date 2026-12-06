@@ -67,8 +67,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran: test commit 6ac953e4 alone, detached run of validate-agro-skill.test.ts at 6ac953e4 -> 7 failed (executed, pre-move confirmation). Move commit 13085701 = 16 pure R renames, 0 insertions (executed). git log --follow validation.md shows f2000be9 (#1723), 581343a5 (executed). validate-agro/SKILL.md name: validate-agro, 80 lines, description 682 chars with TRIGGER when: (executed). Description names fresh-install, hosting matrix, cgroup probe, restart test, Hermes generated home, Docker egress allowlist, validation adapter, exe.dev command API, AGRO itself not a user application, routes to /hands (executed: read). 8 Guard map validate-agro guards present verbatim (executed: grep -F loop, none missing); test asserts with toContain (worker report, read). exedev route and validation driver named; routing grader cases pass 32/33 with only observed replay red (executed). exedev.md link ../../hands/references/hands.md (executed). hands/SKILL.md: no exedev route row, no Validation and supporting resources section, line 75 routes to ../validate-agro/SKILL.md (executed). ordered-default slice ends at ## Boundaries, the heading after ## Select a route (executed). git grep Sandbox skill exit 1 (executed). instructionFiles names validate-agro SKILL.md + 4 references (executed). Paths moved in remote-sandbox tests and ci-harness.yml (worker report; tests green). 5-file vitest 65 passed exit 0 (executed). pnpm typecheck exit 0 (executed). ste-check validate-agro/SKILL.md exit 0 (executed).",
       "dependsOn": [
         "US-001"
       ],
@@ -90,7 +90,8 @@
         ".agro/scripts/__tests__/remote-sandbox-suite.test.ts",
         ".github/workflows/ci-harness.yml"
       ],
-      "external": false
+      "external": false,
+      "commit": "90424785"
     },
     {
       "id": "US-003",
