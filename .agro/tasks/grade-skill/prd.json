@@ -174,15 +174,16 @@
         "No other change."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-verified: git show 8d029bd0 adds only the Advisor gate run block to pr-body.md Verification - reasoned. Gate output quoted is the advisor's own run at ab4c6882.",
       "dependsOn": [
         "US-006"
       ],
       "files": [
         ".agro/tasks/grade-skill/pr-body.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "8d029bd0"
     }
   ],
   "pr": 1737

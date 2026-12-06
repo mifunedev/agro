@@ -98,6 +98,15 @@ Status: DONE (draft PR #1737, issue #1736; self-grade STOP-CONVERGED, final mean
 - [x] pr-body.md Lessons has a bullet disclosing that the advisor wrote only the run records (rubric.md, grades.md, reports/, prd.md, prd.json, and the verbatim PR-body snapshot in pr-body.md at 4d1eaad); workers made every other tracked edit.
 - [x] No other change.
 
+### US-007: Quote the advisor gate run in the PR body
+
+**Description:** As an operator, I want the advisor's own gate run and CI result quoted in the PR body.
+
+**Acceptance Criteria:**
+
+- [x] pr-body.md Verification gains an 'Advisor gate run' block that quotes the advisor's gate commands and results at ab4c6882 and the CI result, verbatim from the brief.
+- [x] No other change.
+
 ## Summary
 
 The Mifune HTTP aliases scope graded a spec page with a weighted completeness rubric (`mifune-http-aliases/rubric.md` on branch `page/mifune-http-aliases-scope` of `ryaneggz/pages`) and a council of independent graders. This task turns that method into one reusable canonical skill.
