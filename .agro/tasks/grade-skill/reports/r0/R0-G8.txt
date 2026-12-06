@@ -1,0 +1,16 @@
+grader: R0-G8
+score: 0.694
+C1: 0.900 — Description has TRIGGER and Do NOT trigger clauses naming /council, /rsi, /audit, /spec, /prd and /code-review, and the body Boundaries table agrees; the /council boundary leans on "distinct lenses", which is in council's body (lines 38, 77) but not its description.
+C2: 0.500 — The main path is runnable, but several steps need unstated decisions: how a grader reads the pinned revision (no git show <sha>:<path> rule), a mid-round rubric or scale change, fix-worker brief contents, what "new baseline" means (which revision is re-graded), where "beside the artifact" is for a path artifact; grader arithmetic is never checked.
+C3: 0.950 — On 3 inputs, including the PR example and the half-up mean 0.2755→0.276, mean, min, max, population sd, delta and decision matched to 3 decimals; the code matches SKILL.md § 3 (delta <= sd, population SD); bad input exits 2 with a stats: message. SKILL.md does not say that delta uses the rounded mean.
+C4: 0.250 — L12 mechanics are kept. L4 is declined in "Where it diverged", but the reason ("the operator method did not name a statistic") does not answer the two-round or sample-SD points. L1, L3, L7, L9 and L11 partial; L2, L5, L6, L8 and L10 silent omissions.
+C5: 0.850 — All 5 contract items are in SKILL.md (rubric first with weights summing to 1.00 and anchors, 3-decimal scores, 10 graders in 2×5, round stats with a baseline, fix and stop by weight × missing score); the --rounds cap and the 6–12 criteria limit are added constraints; the PR body names no lesson–contract conflict.
+C6: 0.950 — 23 tests cover every printed value, stop and continue, boundary equality, negative and zero delta, and 12 rejection paths with exit 2 and usage; they match .agro/skills/**/__tests__/**/*.test.mjs; the script has no other mode.
+C7: 0.950 — STE-like prose; only .agro/ paths and CHANGELOG change, with no mirror edits (.claude/skills is a symlink); no code comments; links resolve; the changelog line is under [Unreleased], 232 characters, and links #1736.
+C8: 0.850 — All required sections exist; every checked claim holds (23 tests, manual-review output reproduced, the .claude/skills symlink so test -f succeeds, the council "numerical scores" text); the divergence reasons are thin; ste-check and vitest outputs cannot be confirmed from the pinned files.
+C9: 0.400 — No open-operator-decisions list; the spread statistic appears in Divergences and Lessons with the max − min alternative; the round cap (default 3) has no alternative; the 6–12 criteria limit and batch size are presented as settled.
+top_gaps:
+1. C4 — Most of L1–L11 are neither encoded nor declined with a reason; silent omissions L2 (mid-round change), L5 (criteria cap), L6 (arithmetic check), L8 (correctness channel), L10 (growth guard); L4 is declined without engaging the two-round or sample-SD argument.
+2. C2 — Main-path steps need unstated decisions: the grader pinning method, a mid-round rubric or scale change, fix-worker brief contents, which revision is re-graded after a rubric change, no grader arithmetic check.
+3. C9 — No dedicated list of open operator decisions with chosen default and alternative; the round cap, criteria count and batch size are presented as settled.
+citation_errors: none

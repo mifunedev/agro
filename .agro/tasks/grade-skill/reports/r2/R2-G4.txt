@@ -1,0 +1,16 @@
+grader: R2-G4
+score: 0.879
+C1: 0.950 — TRIGGER and Do NOT trigger clauses cover /council, /rsi, /audit, /spec and /prd, each consistent with its own description, and the body table agrees; the PR-vs-/audit tie-break is only in the body table, not the description.
+C2: 0.780 — Runnable end to end (inputs, folders, pinned reads, report checks, round template, stop rules, outcomes); unstated: which prd.json slug a non-task artifact's fix story uses; whether /delegate's operator-approval trigger applies to each fix round; the grader brief is an item list, not exact text.
+C3: 1.000 — Hand computations match on 3 inputs (the SKILL.md example, 4 scores without --prev-scores, 3 scores with --prev-scores) for mean, min, max, sample sd, spread, delta and decision; half-up rounded means, delta <= spread on rounded values, and exit 2 with a message on invalid input match SKILL.md § 3.
+C4: 0.970 — L1–L11 each encoded (pinned git show reads, discarded-dispatch rule, versioned baseline re-grade, two-round sample-SD spread, 15 criteria, reports.mjs, finding verification, correctness channel, fix brief drafted from batch 1 and dispatched after both, growth limit and concision criterion, per-version cap); L12 mechanics kept.
+C5: 0.920 — All 5 contract items encoded; the PR body names the spread-statistic, round-cap and criteria-cap conflicts, but not that rubric versioning departs from the contract's "re-grade with the same rubric".
+C6: 0.970 — Tests cover every printed value, stop, continue, the equality boundary and +0.001, both spread sides, rounded-mean delta, every stats rejection path, and the reports.mjs tolerance, format and invalid-input paths, under the vitest include pattern.
+C7: 0.950 — Mostly short active prose; only canonical .agro/ paths change, no mirror edit (.claude/skills is a symlink); no code comments; the CHANGELOG line is under [Unreleased], 232 characters, links #1736; relative links resolve.
+C8: 0.400 — All required sections exist and the test counts and r0/r1 reports.mjs outputs reproduce, but two "Where it diverged" citations are false at the pinned SHA, and the self-grade Results section is a placeholder.
+C9: 0.930 — The table lists 8 decisions with default and alternative (spread, cap, outlier, criteria cap, tolerance, replacement, PR folder, fix order); a few defaults, such as the fix story via /delegate and the outlier-rejection test, are presented as settled.
+top_gaps:
+1. C8 — The E6 and E7 citations in "Where it diverged" point to the wrong SKILL.md items; Self-grade "Results" and "What remains unverified" lag behind the recorded round 1.
+2. C2 — No prd.json slug for a non-task artifact's fix story; the /delegate operator-approval gate for each fix round is not addressed; no verbatim grader brief template.
+3. C5 — The PR body does not name the rubric-version mechanism as a departure from the contract's "same rubric" re-grade.
+citation_errors: pr-body.md "E6 (L6): ... item 2 keeps the one-replacement rule": item 2 of § 2 "Check each report" only describes the script; the replacement rule is item 3. pr-body.md "E7 (L7): SKILL.md § 2 item 4": § 2 item 4 is the pinned-reads/parallel-fix sentence (L1); finding verification is Rule 9 and "Check each report" item 7.

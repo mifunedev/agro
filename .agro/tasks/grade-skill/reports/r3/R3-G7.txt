@@ -1,0 +1,16 @@
+grader: R3-G7
+score: 0.936
+C1: 0.950 — TRIGGER and Do NOT trigger clauses name /council, /rsi, /audit, /spec, /prd and /code-review, and the body Boundaries table agrees. Small drift: council's description says "independent perspectives", not "distinct lenses"; the "a PR" trigger overlaps /audit and only the body table settles the tie.
+C2: 0.850 — The main path runs end to end (inputs and defaults, grading folder, pinned reads, report checks, round template, fix story, stop conditions, outcomes). Unstated: no verbatim grader-brief template; reports folder and grader names for a Round 0-v<n> re-grade can collide with r0; no prd.json slug for a fix outside a task folder; no commit-and-pin rule for an uncommitted --rubric.
+C3: 0.985 — Hand-checked 3 inputs (the SKILL example; prev 0.5/0.62/0.71 against 0.6/0.7/0.85/0.9: delta 0.153 > spread 0.138, continue; 0.1/0.2/0.4: sd 0.153); every value matched to 3 decimals; sample SD, spread = max of two SDs, delta from rounded means and <= match SKILL.md; invalid input exits 2 with a message.
+C4: 0.970 — E1–E11 map L1–L11 to SKILL.md, rubric-template.md and scripts, each checked locator correct at the pinned SHA; L12 mechanics kept (identical briefs, no personas, fresh contexts, 2×5, continuous scale, citation_errors, advisor never grades/edits).
+C5: 0.960 — All 5 contract items encoded; the PR body names the conflicts (L4 statistic, --rounds cap, 15-criteria cap); the first-gap preference adds to "highest weight × missing score" but is listed as an open decision.
+C6: 0.950 — 30 stats and 25 reports tests inside the include pattern cover every printed value, stop/continue, equality and +0.001, spread from either round, the 0.002 vs 0.003 tolerance. Small gaps: no non-numeric criterion score case in reports; no non-exact half-up case for per-criterion means.
+C7: 0.940 — Only canonical .agro/ files change, .claude/skills symlink unchanged; no code comments; relative links resolve; the CHANGELOG line is 232 characters under ## [Unreleased] and links #1736. A few noun-stack passages (the Rule 6 publication sentence in § 4 item 7).
+C8: 0.900 — All required sections exist; checked claims true (30/25 test counts, E locators, US-001–US-004 passing in prd.json, round 0 mean 0.709 / sd 0.012, manual-review values). But the Verification block ran at the US-003 commit and not at the pinned US-004 SHA, shows no round 2 checks, and "CI is green" has no evidence in the body.
+C9: 0.950 — An 8-row table gives each default and alternative, including the spread statistic and round cap; settled smaller choices: delta from rounded means, half-up rounding, resetting --rounds with operator consent.
+top_gaps:
+1. C2 — No verbatim grader-brief template; Round 0-v<n> folder and grader naming undefined (collides with r0); no prd.json slug for a fix outside a task folder; no commit-and-pin step for an uncommitted --rubric.
+2. C8 — Verification output is from the US-003 commit, not the pinned US-004 SHA, with no round 2 reports or stats run; the "CI is green" checklist claim has no evidence in the body.
+3. C4 — Small gap: the L8 rule sending a post-stop defect needing an operator choice to the PR is stated only briefly.
+citation_errors: none

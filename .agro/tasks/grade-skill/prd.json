@@ -1,0 +1,212 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/1736-grade-skill",
+  "description": "/grade skill for rubric-based completeness grading",
+  "review": false,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the canonical /grade skill",
+      "description": "As an operator, I want one /grade skill that grades any artifact for completeness against a weighted rubric and drives measured improvement rounds, so that artifact quality is measured the same way every time.",
+      "acceptanceCriteria": [
+        "`.agro/skills/grade/SKILL.md` exists. Its frontmatter has `name: grade` and a `description` with `TRIGGER when:` and `Do NOT trigger` clauses that name `/council`, `/rsi`, `/audit`, and `/spec`.",
+        "`SKILL.md` encodes the method: rubric before grading (weights sum to 1.00, 0 / 0.5 / 1 anchors per criterion); continuous criterion scores in [0, 1] with at most 3 decimals; page score = weighted sum with at most 3 decimals; a council of 10 independent graders in two batches of 5, each returning per-criterion scores, the total, and top gaps; a baseline round before any edit; a round record with each grader score, mean, min, max, and standard deviation to 3 decimals; fixes ordered by weight x missing score; the same rubric and council shape each round; the stop rule (mean gain no more than the grader spread, or remaining gaps need an operator decision).",
+        "`SKILL.md` assigns grading to read-only bounded workers through `/delegate` mechanics and assigns each fix edit to a bounded worker. The advisor never grades or edits the artifact.",
+        "`.agro/skills/grade/references/rubric-template.md` holds the rubric and grader-output template, and `SKILL.md` links it.",
+        "`.agro/skills/grade/scripts/stats.mjs` prints `n`, `mean`, `min`, `max`, and `sd` to 3 decimals for 2 or more grader scores, rejects a score outside [0, 1] or with more than 3 decimals with a nonzero exit, and with `--prev <mean>` prints `delta` and `decision: stop` when `delta <= sd`, otherwise `decision: continue`. `SKILL.md` links it.",
+        "`pnpm exec vitest run .agro/skills/grade` exits 0 and covers the statistics, the input rejection, and both decisions.",
+        "`git diff origin/development...HEAD -- .agro/skills/grade` adds no explanatory comment line in `stats.mjs` or its test.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md` exits 0.",
+        "`CHANGELOG.md` `## [Unreleased]` has one new `### Added` line for the `grade` skill, 250 characters or less, with the issue #1736 link.",
+        "`git diff --name-only origin/development...HEAD` lists no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/`."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "1 reasoned: frontmatter name: grade; description has TRIGGER when and Do NOT trigger naming /council, /rsi, /audit, /spec. 2 reasoned: SKILL.md Rules and steps 1-4 encode rubric, continuous 3-decimal scores, weighted sum, 10 graders in 2x5, baseline round 0, grades.md stats, weight x missing order, same rubric and shape, stop rule. 3 reasoned: Rules 2-5 and step 4.2. 4 reasoned: step 1 links references/rubric-template.md. 5 executed: node stats.mjs --prev 0.700 <10 scores> exit 0 (sd 0.029 hand-checked); node stats.mjs 1.5 0.2 exit 2. 6 executed: pnpm exec vitest run .agro/skills/grade exit 0, 23 passed. 7 executed: grep for comment lines in stats.mjs and test exit 1 (none). 8 executed: ste-check.sh on SKILL.md and rubric-template.md exit 0. 9 reasoned: one ### Added line under [Unreleased], links #1736. 10 executed: git diff --name-only origin/development...HEAD lists only .agro/skills/grade/*, .agro/tasks/grade-skill/*, CHANGELOG.md. Task: link-providers.sh --check exit 0; typecheck exit 0; test:scripts exit 1 with only the 7 baseline herdr-default zsh failures.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/grade/",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "90a9dd3730331a81554eb36b7199ea4408cdc76c"
+    },
+    {
+      "id": "US-002",
+      "title": "Apply the grading-run lessons E1-E12 to /grade",
+      "description": "As an operator, I want /grade to encode the lessons of the 70-report Mifune grading run (grade-lessons.md L1-L11, brief E1-E12) so that pinned reads, rubric versions, a two-round spread, an arithmetic check, finding verification and a correctness channel are part of the procedure.",
+      "acceptanceCriteria": [
+        "E1: SKILL.md step 2 tells graders to read the artifact and the rubric only at the pinned revision with `git show <sha>:<path>` (or the PR head SHA), never from a working tree, and states that a fix worker may run while the previous revision is graded.",
+        "E2: SKILL.md Rules: a scale or rubric change during an open round stops the round; grades.md records the discarded dispatch; the advisor re-dispatches.",
+        "E3: SKILL.md Rules and step 3, and rubric-template.md: a rubric change creates a new rubric version; the original baseline revision is re-graded with the new version; every round in grades.md names its rubric version; no delta across versions; the stop rule needs two consecutive rounds under one version; the template has a version line and the change from the previous version.",
+        "E4: stats.mjs takes `--prev-scores <s>,<s>,...`, uses the sample SD (n - 1), prints `sd_prev`, `sd`, `spread` (= max of both), `delta`, `decision`, and decides `stop` when `delta <= spread`; `--prev <mean>` is removed; SKILL.md step 3 documents this and its example values are recomputed.",
+        "E5: SKILL.md step 1 and rubric-template.md allow 6 to 15 criteria.",
+        "E6: a new `scripts/reports.mjs <rubric.md> <report>...` recomputes each total from the rubric weights and per-criterion scores, rejects a report whose stated total differs by more than 0.002 (exit 1), exits 2 on invalid input; SKILL.md step 2 'Check each report' uses it and keeps the one-replacement rule.",
+        "E7: SKILL.md steps 2 and 4: a finding is verified in the evidence base before it enters a fix brief; the fix brief tells the worker to verify each finding and report skipped false findings with the reason; grades.md records rejected findings.",
+        "E8: SKILL.md step 4 and Outcomes: a correctness channel fixes a verified defect (false claim, contradiction, security hole) even after STOP-CONVERGED, graded in one more round or disclosed in grades.md as an ungraded post-final edit.",
+        "E9: SKILL.md step 4: the fix is dispatched only after both batches report; reports.mjs prints the mean per criterion; grades.md records it per round and it picks fix targets with first-gap counts.",
+        "E10: SKILL.md step 4: the fix brief limits growth (precision edits, no new section unless a gap needs one); rubric-template.md offers an optional concision or readability criterion.",
+        "E11: SKILL.md steps 0 and 4: `--rounds` counts improvement rounds per rubric version; an operator scope change resets the count only with operator consent.",
+        "Verified baseline gaps: SKILL.md defines an outlier total, what 'beside the artifact' means, the action after a confirmed citation error, and that delta uses the rounded means.",
+        "E12: `.agro/tasks/grade-skill/pr-body.md` updates 'Where it diverged' (each declined change with a reason, and each lesson-versus-operator-decision conflict), 'Lessons', 'What remains unverified' (no 'No end-to-end grading run' line, no stale 'no grades.md' claim), 'Manual review' (new example values), and adds an 'Open operator decisions' section with each default and its alternative.",
+        "`pnpm exec vitest run .agro/skills/grade` exits 0 and covers stats stop and continue, the two-round spread, boundary equality, invalid input exit 2, and reports.mjs ok, reject (diff > 0.002), weight-sum and format errors.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md .agro/skills/grade/references/rubric-template.md` exits 0.",
+        "No explanatory comment lines in `.agro/skills/grade/scripts/`; `bash .agro/scripts/link-providers.sh --check` exits 0; no path under `.claude/`, `.agents/`, `.codex/`, `.pi/`, or `docs/` changes."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Advisor-verified at 423d8a2e: vitest .agro/skills/grade exit 0, 52 passed; ste-check SKILL.md + rubric-template.md exit 0; link-providers --check exit 0; comment grep exit 1 (none); reports.mjs rubric.md reports/r0/*.txt exit 0, 10 ok, means match grades.md; stats.mjs --prev 0.7 0.1 0.2 exit 2 (removed flag); SKILL.md example recomputed by hand (0.895 -> 0.908, delta 0.013 <= spread 0.015, stop). E1-E11 reasoned from SKILL.md Rules 1-4, 7, sections 0-4, Correctness channel, Outcomes; template version lines, 6-15 criteria, concision criterion. E12 reasoned from pr-body.md sections.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/grade/",
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "423d8a2e"
+    },
+    {
+      "id": "US-003",
+      "title": "Fix round 2 of the /grade self-grade",
+      "description": "As an operator, I want the round 1 verified findings fixed with precision edits so that the self-grade can converge.",
+      "acceptanceCriteria": [
+        "C2: SKILL.md states the dispatch: graders run as read-only workers through the harness worker tool and are not prd.json stories; each fix round is one story that the advisor writes in .agro/tasks/<slug>/prd.json and dispatches with /delegate.",
+        "C2: SKILL.md pins a PR body: the advisor copies it to pr-body.md in the grading directory and commits it; graders read it with git show; the fix worker edits pr-body.md; the advisor publishes it with gh pr edit --body-file.",
+        "C2: SKILL.md moves a rejected report to reports/r<k>/rejected/, names the replacement R<k>-G<j>b, and re-runs reports.mjs before stats.mjs.",
+        "C2: Rule 4 defers to Rule 2 after a rubric change; the baseline re-grade under version n is named Round 0-v<n>.",
+        "C2: SKILL.md defines when outlier reasons break the rubric, when a gap needs an operator decision, and when a correctness fix gets a graded round versus an ungraded post-final edit.",
+        "C4: SKILL.md step 4 drafts the fix brief from batch 1 while batch 2 runs and dispatches only after both (L9); the correctness channel routes a defect that needs an operator choice to the operator decisions list (L8).",
+        "C6: reports.test.mjs covers the duplicate grader line and duplicate score line rejections; stats.test.mjs covers a spread taken from the current round.",
+        "C7: no 'you can add' hedge in rubric-template.md; the Correctness channel opening is plain STE; \u00a7 2 'Check each report' item 1 is split into short items.",
+        "C8/C9/C1: pr-body.md fixes the 'round 2' wording, the 'showed' claim, the conflicts line (the --rounds cap adds a stop condition), the checklist test line (7 local herdr failures, CI green), updates Verification, and adds open decisions for the replacement rule, the pr-<number> folder and the first-gap preference; SKILL.md Boundaries states the /audit tie-break for a PR.",
+        "vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0; no comment lines in scripts."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Advisor-verified at b68eb733: vitest .agro/skills/grade exit 0, 55 passed; ste-check exit 0; link-providers --check exit 0; comment grep exit 1. C2/C4/C7/C1 reasoned from the SKILL.md diff (Rules 2, 4, 7; section 2 items 2-3, report checks 2-7; section 4 items 1, 7; Correctness channel; Boundaries). C6 executed via vitest (duplicate grader/score lines, current-sd spread). C8/C9 reasoned from pr-body.md diff.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/grade/",
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "b68eb733"
+    },
+    {
+      "id": "US-004",
+      "title": "Correctness-channel fix after STOP-CONVERGED",
+      "description": "As an operator, I want the verified false claims in the PR body and the Rule 6 contradiction fixed after the stop, so that the PR states only true claims.",
+      "acceptanceCriteria": [
+        "pr-body.md 'Where it diverged' E1, E6 and E7 cite the SKILL.md items that hold each change at the new head.",
+        "pr-body.md conflicts line counts the additions it lists.",
+        "pr-body.md 'What remains unverified' has no stale round line; Stories lists US-003 and US-004.",
+        "pr-body.md Self-grade states rounds 0-2 (means 0.709, 0.925, 0.922), STOP-CONVERGED at round 2, and that round 3 grades this correctness fix.",
+        "SKILL.md states that publishing the fix worker's pr-body.md with gh pr edit is not an advisor edit of the artifact.",
+        "pr-body.md Lessons lists the round 2 completeness gaps that were not fixed (prd.json slug outside a task folder, Round 0-v<n> folder names, verbatim grader brief, uncommitted --rubric, --rounds reset on a non-scope version change).",
+        "No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Advisor-verified at bda97796: diff touches only SKILL.md section 4 item 7 and pr-body.md (E1/E6/E7 locators checked against SKILL.md, conflicts count 3, stale unverified line removed, Stories US-003/US-004, Results rounds 0-2, Lessons gap bullet) - reasoned. vitest exit 0, 55 passed; ste-check exit 0; link-providers --check exit 0 - executed.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/grade/SKILL.md",
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "bda97796"
+    },
+    {
+      "id": "US-005",
+      "title": "Ungraded post-final correctness edit of the PR body",
+      "description": "As an operator, I want the three round 3 defects in the PR body fixed after the cap, so that the PR states only true claims.",
+      "acceptanceCriteria": [
+        "pr-body.md method item 7 assigns the defect fix to a correctness-only worker, in line with SKILL.md Rule 6.",
+        "pr-body.md Self-grade Results states rounds 0-3 (means 0.709, 0.925, 0.922, 0.931), STOP-CONVERGED at round 2 and again at round 3, the --rounds cap reached, and US-005 as an ungraded post-final edit.",
+        "pr-body.md Verification shows the gate commands re-run at the US-005 commit with their output, plus reports.mjs/stats.mjs output for round 3.",
+        "No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Advisor-verified at fa183f5e: diff touches only pr-body.md (method item 7, Results rounds 0-3, Verification at US-005 with round 3 output, Stories US-005) - reasoned. Gates re-run by advisor at final head (see PR body).",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "fa183f5e"
+    },
+    {
+      "id": "US-006",
+      "title": "Record two run lessons in the PR body",
+      "description": "As an operator, I want the outcome-precedence gap and the records disclosure in the PR Lessons.",
+      "acceptanceCriteria": [
+        "pr-body.md Lessons has a bullet: at round 3 the stop rule and the --rounds cap held together; SKILL.md does not say which outcome wins; the run recorded STOP-CONVERGED because the stop rule held in rounds 2 and 3. Dropped: open for operator direction.",
+        "pr-body.md Lessons has a bullet disclosing that the advisor wrote only the run records (rubric.md, grades.md, reports/, prd.md, prd.json, and the verbatim PR-body snapshot in pr-body.md at 4d1eaad); workers made every other tracked edit.",
+        "No other change."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Advisor-verified: git show 9ca21b72 adds exactly two Lessons bullets to pr-body.md with the briefed text - reasoned.",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "9ca21b72"
+    },
+    {
+      "id": "US-007",
+      "title": "Quote the advisor gate run in the PR body",
+      "description": "As an operator, I want the advisor's own gate run and CI result quoted in the PR body.",
+      "acceptanceCriteria": [
+        "pr-body.md Verification gains an 'Advisor gate run' block that quotes the advisor's gate commands and results at ab4c6882 and the CI result, verbatim from the brief.",
+        "No other change."
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "Advisor-verified: git show 8d029bd0 adds only the Advisor gate run block to pr-body.md Verification - reasoned. Gate output quoted is the advisor's own run at ab4c6882.",
+      "dependsOn": [
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "8d029bd0"
+    },
+    {
+      "id": "US-008",
+      "title": "Disclose every ungraded post-final edit",
+      "description": "As an operator, I want grades.md and the PR body to list every edit made after round 3, so that the disclosure is complete.",
+      "acceptanceCriteria": [
+        "grades.md 'Post-final edit (ungraded)' section lists fa183f5e (US-005), 9ca21b72 (US-006) and 8d029bd0 (US-007), and this disclosure fix (US-008), each with its change.",
+        "pr-body.md Self-grade Results names US-005, US-006 and US-007 (and US-008) as ungraded post-final edits that grades.md records.",
+        "No other change. No re-grade."
+      ],
+      "priority": 8,
+      "passes": true,
+      "notes": "Advisor-verified: git show 6780c6cd changes only grades.md (heading, three Revision lines, reason line) and pr-body.md (Results sentence) - reasoned. ste-check and grade vitest re-run by advisor.",
+      "dependsOn": [
+        "US-007"
+      ],
+      "files": [
+        ".agro/tasks/grade-skill/grades.md",
+        ".agro/tasks/grade-skill/pr-body.md"
+      ],
+      "external": false,
+      "commit": "6780c6cd"
+    }
+  ],
+  "pr": 1737
+}
