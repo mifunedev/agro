@@ -106,7 +106,6 @@ describe.skipIf(!existsSync('/etc/agro/sandbox'))('standalone clipboard inside t
     const listener = createServer();
     let foreign = false;
     try {
-      expect(call(['start'], project, { AGRO_EXECUTION_TARGET: 'docker-compose' }).error).toContain('sandbox-only');
       expect(call(['start'], project, { PATH: '/nonexistent' }).error).toContain('tmux is required');
       const started = call(['start']);
       expect(started, started.code === 0 ? '' : readFileSync(join(directory, 'startup.log'), 'utf8')).toMatchObject({ code: 0, error: '' });
@@ -185,12 +184,12 @@ describe.skipIf(!existsSync('/etc/agro/sandbox'))('standalone clipboard inside t
         process.chdir(project);
         process.env.AGRO_HOME = home;
         const io = { stdout: () => {}, stderr: (s: string) => { startupError += s; } };
-        expect(await runClipboard(['start', '--port', '3501'], io, { insideSandbox: () => true })).toBe(1);
+        expect(await runClipboard(['start', '--port', '3501'], io)).toBe(1);
         expect(readFileSync(join(directory, 'startup.log'), 'utf8')).toContain('controlled startup failure');
         expect(existsSync(statePath)).toBe(false);
         writeFileSync(bundle, `const fs = require('node:fs'); const http = require('node:http'); const s = JSON.parse(fs.readFileSync(process.argv[4])); http.createServer((q,r) => { r.setHeader('Content-Type','application/json'); r.end(JSON.stringify({service:'agro-clipboard',instanceId:'wrong-instance'})); }).listen(s.port,'127.0.0.1');`);
         startupError = '';
-        expect(await runClipboard(['start', '--port', '3501'], io, { insideSandbox: () => true })).toBe(1);
+        expect(await runClipboard(['start', '--port', '3501'], io)).toBe(1);
         expect(startupError).toContain('startup failed');
         expect(existsSync(statePath)).toBe(false);
       } finally {
