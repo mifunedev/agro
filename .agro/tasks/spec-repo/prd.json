@@ -21,14 +21,15 @@
         "The script has no explanatory comments."
       ],
       "priority": 1,
-      "passes": true,
-      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed; decision table, exit 1/2/3, default owner, ryaneggz case, no-comment check); executed: resolve-repo.sh (default owner) printed `use ryaneggz/pages` exit 0; executed: bash -n exit 0.",
+      "passes": false,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed; decision table, exit 1/2/3, default owner, ryaneggz case, no-comment check); executed: resolve-repo.sh (default owner) printed `use ryaneggz/pages` exit 0; executed: bash -n exit 0. | review round 1: an empty repository (no commits) was classified taken, so a rerun after create would fall back to <owner>/specs.",
       "dependsOn": [],
       "files": [
         ".agro/skills/spec/scripts/resolve-repo.sh",
         ".agro/skills/spec/scripts/__tests__/resolve-repo.test.mjs"
       ],
-      "commit": "db150007"
+      "commit": "db150007",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -93,8 +94,8 @@
         "`bash .agro/scripts/link-providers.sh --check` passes."
       ],
       "priority": 4,
-      "passes": true,
-      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (66 passed); executed: ste-check.sh on SKILL.md, references/serve.md, references/evidence.md exit 0 each, no findings; executed: link-providers.sh --check exit 0 Providers OK; executed: git diff --check origin/development...HEAD exit 0; executed: grep spec.html in .agro/skills/spec no hits; executed: serve.py smoke on ryaneggz/pages clone: / 302 /index.html, /index.html 401/200, /pe-incubator/index.html 200, /pe-incubator/ 404, /.agro/tasks/pe-incubator/prd.json 404, /.git/config 404; reasoned: CHANGELOG line under [Unreleased] ### Changed links #1739. Round 1 repaired the stop-after-use text to keep one long-running server (d624da07 -> d641a1c7).",
+      "passes": false,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (66 passed); executed: ste-check.sh on SKILL.md, references/serve.md, references/evidence.md exit 0 each, no findings; executed: link-providers.sh --check exit 0 Providers OK; executed: git diff --check origin/development...HEAD exit 0; executed: grep spec.html in .agro/skills/spec no hits; executed: serve.py smoke on ryaneggz/pages clone: / 302 /index.html, /index.html 401/200, /pe-incubator/index.html 200, /pe-incubator/ 404, /.agro/tasks/pe-incubator/prd.json 404, /.git/config 404; reasoned: CHANGELOG line under [Unreleased] ### Changed links #1739. Round 1 repaired the stop-after-use text to keep one long-running server (d624da07 -> d641a1c7). | review: definitions must name the empty state.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -108,7 +109,7 @@
         "CHANGELOG.md"
       ],
       "commit": "d641a1c7",
-      "rounds": 1
+      "rounds": 2
     }
   ],
   "pr": 1739
