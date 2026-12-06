@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.47.0] - 2026-12-06
+
 ### Added
 
 - Add the `spec` skill: one self-contained HTML spec page with Scope, Evidence, Design, Mock, Kanban, and Gantt tabs, shared behind a `serve.py` Basic Auth passphrase through `/cloudflared` ([#1732](https://github.com/mifunedev/agro/pull/1732)).
