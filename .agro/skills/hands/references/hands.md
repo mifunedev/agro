@@ -69,6 +69,9 @@ A console node from `agro hands create --operator` is not a hand unless a brain 
   Check each subcommand's help before using its flags.
 - Before application build, test, or install work, inspect the hand's tools through `agro hands exec`.
 - Never read, print, or copy the brain token. `agro hands` reads the token.
+- A console brain reads the brain token, then the `agro auth login` credentials.
+  `AGRO_CONSOLE_TOKEN` overrides both. If neither exists, `agro hands` prints `no console token`.
+  Then run `agro auth login`.
 - For `exedev`, the brain SSH key must be on the exe.dev account. `agro hands` checks it with `ssh exe.dev whoami`.
   Send no token, `.env` file, or private key to a hand.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, `agro hands` exits 2.
@@ -211,21 +214,23 @@ agro hands destroy <hand> --yes
 If the same task needs the hand again, use `agro hands pause <hand>`.
 Use `agro hands resume <hand>` before continuing that task.
 All three providers support `pause` and `resume`.
+To read the auto-pause setting of a console hand, run `agro hands lifecycle <hand> --operator`.
+The `lifecycle` subcommand needs operator authority. `--operator` selects operator authority.
+Only console hands support `lifecycle`.
 Confirm the resulting state with `agro hands list`.
 Never destroy an unrelated hand or a borrowed VM.
 
 ## Failure remedies
 
-If the console returns HTTP 403, stop. Do not retry.
-Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator.
-Do not inspect the token or switch credentials to bypass the refusal.
-The `exedev` provider refuses a write to a VM without the tag `agro-hand` and to the brain itself.
-The `docker` provider refuses a write to a container without the label `agro.hand=1` and to the brain container.
-The operator allows two brain container changes: `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`.
-The provider runs only `docker network connect agro-hands <brain>`. `agro-hands` stays after the last hand is gone.
-If a guard refuses, stop and report the refusal. Do not tag a VM or rename a target to pass the guard.
-If `ssh exe.dev whoami` fails, `agro hands` exits 2.
-Ask the operator to register the brain SSH key with the exe.dev account.
-If installed help lacks the requested command, report the capability gap.
-If the hand lacks a tool that the command needs, stop and report the capability gap.
-Do not silently move isolated work to the host or use a raw provider fallback.
+| Failure | Remedy |
+|---|---|
+| `no console token` | Run `agro auth login`, then run the command again. |
+| A hand without status `running` | Do not resume the hand. Report the status to the operator, and offer the host. |
+| The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |
+| The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |
+| The console returns HTTP 403 | If the console returns HTTP 403, stop. Do not retry. Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator. Do not inspect the token or switch credentials to bypass the refusal. |
+| A provider guard refuses a write | The `exedev` provider refuses a write to a VM without the tag `agro-hand` and to the brain itself. The `docker` provider refuses a write to a container without the label `agro.hand=1` and to the brain container. If a guard refuses, stop and report the refusal. Do not tag a VM or rename a target to pass the guard. |
+| A docker hand needs the brain container on `agro-hands` | The operator allows two brain container changes: `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`. The provider runs only `docker network connect agro-hands <brain>`. `agro-hands` stays after the last hand is gone. |
+| `ssh exe.dev whoami` fails | If `ssh exe.dev whoami` fails, `agro hands` exits 2. Ask the operator to register the brain SSH key with the exe.dev account. |
+| Installed help lacks the requested command | If installed help lacks the requested command, report the capability gap. |
+| The hand lacks a tool | If the hand lacks a tool that the command needs, stop and report the capability gap. Do not silently move isolated work to the host or use a raw provider fallback. |

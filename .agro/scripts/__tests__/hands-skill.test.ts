@@ -16,7 +16,7 @@ const remedyRows = [
   "| The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |",
   "| The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |",
 ];
-const description = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(entrypoint)?.[1].replace(/\s+/g, " ").trim() ?? "";
+const flatDescription = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(entrypoint)?.[1].replace(/\s+/g, " ").trim() ?? "";
 
 function localLinks(text: string): string[] {
   return [...text.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)]
@@ -35,13 +35,13 @@ describe("hands skill", () => {
     expect(description).toContain("TRIGGER when:");
     expect(description).toContain("offload work to a hand");
     expect(handsVerbs).toHaveLength(10);
-    for (const verb of handsVerbs) expect(description, verb).toMatch(new RegExp(`\\b${verb}\\b`));
-    for (const route of ["/validate-agro", "/herdr", "/worktrees"]) expect(description).toContain(route);
-    expect(description).toMatch(/AGRO validation[^.]*\/validate-agro/);
-    expect(description).toMatch(/interactive process[^.]*\/herdr/);
-    expect(description).toMatch(/checkout isolation[^.]*\/worktrees/);
+    for (const verb of handsVerbs) expect(flatDescription, verb).toMatch(new RegExp(`\\b${verb}\\b`));
+    for (const route of ["/validate-agro", "/herdr", "/worktrees"]) expect(flatDescription).toContain(route);
+    expect(flatDescription).toMatch(/AGRO validation[^.]*\/validate-agro/);
+    expect(flatDescription).toMatch(/interactive process[^.]*\/herdr/);
+    expect(flatDescription).toMatch(/checkout isolation[^.]*\/worktrees/);
     for (const moved of ["hosting matrix", "cgroup probe", "restart test", "Hermes home", "Docker egress", "validation adapter"]) {
-      expect(description).not.toContain(moved);
+      expect(flatDescription).not.toContain(moved);
     }
     expect(entrypoint).toMatch(/^# Hands$/m);
     expect(entrypoint).not.toMatch(/^# Sandbox$/m);

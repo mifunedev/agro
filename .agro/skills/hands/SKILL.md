@@ -1,17 +1,17 @@
 ---
 name: hands
 description: |
-  Choose where work runs: on the host, on a hand, or on an exe.dev VM for
-  validation. TRIGGER when: asked where to run a command, run an isolated
-  command, offload work to a hand, fork a hand, use agro hands, create an
-  exe.dev VM, validate a fresh AGRO install or release, run a hosting matrix,
-  cgroup probe, restart test, Hermes home, Docker egress, or add a validation
-  adapter. Does not own persistent workspace lifecycle, interactive process
-  management, or checkout isolation.
+  Choose where work runs: on the host or on a hand. Operate hands with
+  agro hands. TRIGGER when: asked where to run a command, run an isolated
+  command, offload work to a hand, use agro hands, or list, create, fork,
+  pause, resume, destroy, check, exec on, fetch from, or set the lifecycle of
+  a hand. For AGRO validation, use /validate-agro. For interactive
+  processes, use /herdr. For checkout isolation, use /worktrees. Does not own
+  persistent workspace lifecycle.
 license: MIT
 ---
 
-# Sandbox
+# Hands
 
 ## Shared safety
 
