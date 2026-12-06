@@ -76,8 +76,8 @@
         "`mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state.",
+      "passes": true,
+      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state. | Design round accepted: design.md Exemplars table names pgvector (component diagram, state machines, contract table), boot-install Design (option A) (stage text), pe-incubator (PROPOSAL only); requires one inline svg diagram whose nodes name input, output, failure path, story IDs; contract table per API, config key, or schema; mock.md step 7 names the realized component or state; ste-check exit 0; spec-skill.test.ts 29 passed.",
       "dependsOn": [
         "US-001"
       ],
@@ -85,7 +85,7 @@
         ".agro/skills/spec/references/design.md",
         ".agro/skills/spec/references/mock.md"
       ],
-      "commit": "adf626bf8feea489f42c42b836ede341d3bbca37",
+      "commit": "75bc67b5",
       "rounds": 1
     },
     {
@@ -135,8 +135,8 @@
         "Verify in browser using agent-browser skill."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green. | Reopened round 3, approved by the operator (design baseline option A): Design view gets inline SVG lanes with detail panel, contract table, state/transition/on-failure/stories table; keeps PROPOSAL and #stage-N; no localStorage; failing tests first. next.sh caps at 2 rounds, so the advisor dispatches this round by hand under the operator approval.",
+      "passes": true,
+      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green. | Reopened round 3, approved by the operator (design baseline option A): Design view gets inline SVG lanes with detail panel, contract table, state/transition/on-failure/stories table; keeps PROPOSAL and #stage-N; no localStorage; failing tests first. next.sh caps at 2 rounds, so the advisor dispatches this round by hand under the operator approval. | Round 3 accepted: 8 new tests, 6 red against the old template (worker red.txt), 29 passed after; template has svg lanes from const DESIGN with esc(), detail panel on click and Enter, design-contract and design-states tables, PROPOSAL and stage-1 kept; grep localStorage/remote URL/comment count 0; worker browser check (node panel, Kanban link opens Design, 390px); advisor reviewed design-desktop.png; git diff --check exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -145,7 +145,7 @@
         ".agro/scripts/__tests__/spec-skill.test.ts",
         ".agro/skills/spec/SKILL.md"
       ],
-      "commit": "4a4e7c5ddee524b61d3010e626a0a032565454b7",
+      "commit": "d7ea55dc",
       "rounds": 3
     },
     {
