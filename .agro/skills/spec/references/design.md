@@ -26,6 +26,22 @@ each stage. The Design part maps each story to a node and to a stage.
 12. Write each failure path. State what each stage does when the stage fails.
 13. Label each name or split that the operator has not approved as a proposal. Put a `PROPOSAL` label in the head of the stage.
 
+### Diagram layout
+
+The template diagram holds 2 lanes, with at most 2 nodes in each lane. The
+`viewBox` of the template is `0 0 720 220`. The template script places each node
+from its `lane` value and from its order in `DESIGN.nodes`.
+
+1. If the diagram needs more than 2 lanes, widen the `viewBox`. Add one lane `<rect>` and one `lane-label` for each new lane.
+2. If a lane needs more than 2 nodes, heighten the `viewBox`. Make each lane `<rect>` taller, so that each node stays inside its lane.
+3. Open the page in a browser.
+4. Confirm that each node is visible inside the SVG.
+
+The script draws an edge from left to right across lanes, and from top to
+bottom in a lane. Give each lane the index of its position from left to right.
+In `DESIGN.nodes`, list the nodes of a lane in the order of the flow, from top
+to bottom.
+
 ### Exemplars
 
 The exemplars are in ryaneggz/pages at commit
@@ -63,6 +79,7 @@ reason for the omission.
 ## Completion check
 
 - The page has one diagram. Each node names its input, its output, its failure path, and its story IDs.
+- Each node is visible inside the SVG.
 - Each API, configuration key, or schema in the change has a contract table.
 - The state table has the columns State, Transition, On failure, and Stories.
 - Each story of `prd.md` maps to one stage.
