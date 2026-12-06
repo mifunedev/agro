@@ -93,8 +93,8 @@
         "`bash .agro/scripts/link-providers.sh --check` passes."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (66 passed); executed: ste-check.sh on SKILL.md, references/serve.md, references/evidence.md exit 0 each, no findings; executed: link-providers.sh --check exit 0 Providers OK; executed: git diff --check origin/development...HEAD exit 0; executed: grep spec.html in .agro/skills/spec no hits; executed: serve.py smoke on ryaneggz/pages clone: / 302 /index.html, /index.html 401/200, /pe-incubator/index.html 200, /pe-incubator/ 404, /.agro/tasks/pe-incubator/prd.json 404, /.git/config 404; reasoned: CHANGELOG line under [Unreleased] ### Changed links #1739. Round 1 repaired the stop-after-use text to keep one long-running server (d624da07 -> d641a1c7).",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -106,7 +106,9 @@
         ".agro/skills/spec/references/evidence.md",
         ".agro/scripts/__tests__/spec-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "d641a1c7",
+      "rounds": 1
     }
   ],
   "pr": 1739
