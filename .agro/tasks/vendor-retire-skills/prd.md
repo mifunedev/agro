@@ -43,6 +43,10 @@ Status: DRAFT
 - [ ] Red test first: equal versions without `--force` make `runUpdate` delete each listed file and print `remove <rel>`. The run then prints `already up to date`, copies no file, and returns 0.
 - [ ] Under `--dry-run` with equal versions, `runUpdate` prints `[dry-run] remove <rel>` and deletes no file.
 - [ ] A refused downgrade deletes no file and returns 1.
+- [ ] Red test first: the retire step skips each path that the source payload ships. On an equal version without `--force`, a shipped file under a retired glob stays in place. The run prints no `remove` line for the file.
+- [ ] When a run with equal versions deletes files, `runUpdate` prints `<n> removed` before `already up to date`.
+- [ ] A `retire` entry whose first path segment holds a wildcard, such as `**` or `*/x`, makes `agro vendor` print an error that names the entry and return 1. The run deletes no file and copies no file.
+- [ ] A `retire` entry with a `.` or `..` segment gets the same refusal.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
@@ -117,7 +121,8 @@ N/A. The change adds one key to a tracked JSON file. The CLI writes no new state
 
 - The source manifest is the source of truth for the `retire` list. The target manifest plays no part, because an old target cannot name a skill that a later release retires.
 - The retire step deletes only files that a listed glob matches. The step never infers a retired path from the difference between the source tree and the target tree. That rule keeps each user-authored skill outside the list in place.
-- The retire step runs before the copy step. When a glob matches a path that the source still ships, the copy step writes the file again, so the source payload wins.
+- The retire step runs before the copy step. The retire step skips each path that the source payload ships (operator decision of 2026-12-06, US-002 round 5). An equal-version run therefore keeps a shipped file.
+- The retire step refuses an entry whose first path segment holds a wildcard, such as `**` or `*/x`, and an entry with a `.` or `..` segment. `agro vendor` then prints an error that names the entry, deletes no file, copies no file, and returns 1 (operator decision of 2026-12-06).
 - The retire step reuses `assertDestInTarget` and skips symlinks, as `copyControlPayload` does.
 - The existing `--dry-run` flag covers the retire step. The plan adds no new flag.
 - `runUpdate` serves the local source and the remote source of `agro vendor`. One call site covers both.
