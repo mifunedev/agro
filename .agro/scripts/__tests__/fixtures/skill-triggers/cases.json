@@ -1,0 +1,282 @@
+[
+  {
+    "id": "hands-01",
+    "query": "Run the full test suite on a hand so it does not slow down this machine.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "hands-02",
+    "query": "Where should I run this long Docker build: here on the host or on a hand?",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "hands-03",
+    "query": "List my hands and show which ones are running.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "hands-04",
+    "query": "Create a new hand for the payments-api project.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "hands-05",
+    "query": "Pause hand sbx-dev-001 until tomorrow.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "hands-06",
+    "query": "Fork hand sbx-dev-001 so I can try a risky migration in isolation.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "hands-07",
+    "query": "restart my sandbox",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "hands-08",
+    "query": "install herdr",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "hands-09",
+    "query": "set a secret",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "hands-10",
+    "query": "Split this Herdr pane and start the dev server in the new pane.",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "hands-11",
+    "query": "Share port 3000 publicly so my client can see the preview.",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "hands-12",
+    "query": "Validate a fresh AGRO install on a new exe.dev VM.",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "hands-13",
+    "query": "Destroy the hand I created yesterday for the benchmark experiment.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "hands-14",
+    "query": "Exec pnpm build on hand sbx-dev-002 and fetch the dist folder back.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "hands-15",
+    "query": "Resume my paused hand and check its status.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "hands-16",
+    "query": "Offload the nightly data import to an isolated machine instead of running it here.",
+    "skill": "hands",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "hands-17",
+    "query": "create a worktree",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "hands-18",
+    "query": "release v0.47.0",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "hands-19",
+    "query": "How much disk space is left on this machine?",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "hands-20",
+    "query": "Check whether CI passed on my branch.",
+    "skill": "hands",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-01",
+    "query": "Validate a fresh AGRO install on a new exe.dev VM before we tag the release.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-02",
+    "query": "Run the hosting matrix for the release candidate.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-03",
+    "query": "Run the cgroup probe and tell me if memory limits apply inside the sandbox.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-04",
+    "query": "Run the restart test to confirm that agents survive a container restart.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-05",
+    "query": "Check that the Docker egress allowlist blocks hosts that are not on the list.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-06",
+    "query": "Add a validation adapter for a new VM provider.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-07",
+    "query": "run pnpm test on hand sbx-dev-001",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-08",
+    "query": "Cut a release from the validated commit on main.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-09",
+    "query": "Create a hand to run my integration tests.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-10",
+    "query": "Check memory and swap usage on this VM.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-11",
+    "query": "Expose port 8080 so I can test my app from my phone.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-12",
+    "query": "Run the end-to-end tests for my web app.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "train"
+  },
+  {
+    "id": "validate-agro-13",
+    "query": "Verify the Hermes generated home on a fresh install.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-14",
+    "query": "Validate AGRO release v0.47.0 end to end on the approved provider VMs.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-15",
+    "query": "Create an exe.dev VM and run the AGRO validation commands on it.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-16",
+    "query": "Does a clean install of AGRO still work? Check it on a throwaway VM.",
+    "skill": "validate-agro",
+    "should_trigger": true,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-17",
+    "query": "validate my app on a remote VM",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-18",
+    "query": "Which machine should I run this heavy benchmark on: the host or a hand?",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-19",
+    "query": "Audit this implementation and tell me if it is ready to merge.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "validation"
+  },
+  {
+    "id": "validate-agro-20",
+    "query": "Check whether CI is green after my push.",
+    "skill": "validate-agro",
+    "should_trigger": false,
+    "split": "validation"
+  }
+]
