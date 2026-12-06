@@ -164,8 +164,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0, including the case `grades actual fresh decision-only records against current instructions`."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Advisor re-ran: US-005 started after US-004 accept 17bf5d1f; commit c6f42081 changes only decisions.json outside .agro/tasks (executed: git diff --name-only). git diff --exit-code sourceSha -- cases.json exit 0 (executed). 17 raw outputs R1..R17: each single model claude-opus-5-5, 0 permission denials, tools limited to Read,Glob,Grep; all decisions freshContext true, executed false (executed: jq). Routes: 7 hands, 6 host, 1 each clarify/exedev/lifecycle/validation, all equal oracle (executed: gradeDecisions via test). vitest sandbox-routing.test.ts 33/33 exit 0 incl. observed replay (executed). Each case ran once, no reruns.",
+      "passes": true,
+      "notes": "Round 1 re-record caf1edfe after c2f1d44b. Advisor re-ran: only decisions.json changed outside .agro/tasks (executed). cases.json unchanged vs sourceSha exit 0 (executed). 17 raw outputs in evidence/replay-r1: single model claude-opus-5-5, 0 permission denials (executed: jq). sandbox-routing.test.ts 33/33 exit 0 (executed). R14 recorded an extra owner herdr; the grader allows extra owners by design (reasoned). Advisor re-ran: US-005 started after US-004 accept 17bf5d1f; commit c6f42081 changes only decisions.json outside .agro/tasks (executed: git diff --name-only). git diff --exit-code sourceSha -- cases.json exit 0 (executed). 17 raw outputs R1..R17: each single model claude-opus-5-5, 0 permission denials, tools limited to Read,Glob,Grep; all decisions freshContext true, executed false (executed: jq). Routes: 7 hands, 6 host, 1 each clarify/exedev/lifecycle/validation, all equal oracle (executed: gradeDecisions via test). vitest sandbox-routing.test.ts 33/33 exit 0 incl. observed replay (executed). Each case ran once, no reruns.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -176,7 +176,7 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
       "external": false,
-      "commit": "c6f42081",
+      "commit": "caf1edfe",
       "rounds": 1
     },
     {
