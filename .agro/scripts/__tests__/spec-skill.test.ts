@@ -7,6 +7,8 @@ const skill = join(root, ".agro/skills/spec");
 const entrypoint = () => readFileSync(join(skill, "SKILL.md"), "utf8");
 const parts = ["Scope", "Evidence", "Design", "Mock", "Kanban", "Gantt"];
 const references = ["scope", "evidence", "design", "mock", "kanban", "gantt", "serve"];
+const referenceSections = ["Inputs", "Method", "Output", "Completion check"];
+const template = () => readFileSync(join(skill, "assets/spec-template.html"), "utf8");
 
 function localLinks(text: string): string[] {
   return [...text.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)]
@@ -70,5 +72,31 @@ describe("spec skill", () => {
     for (const target of links) {
       expect(existsSync(resolve(skill, target)), target).toBe(true);
     }
+  });
+
+  it("gives each reference the four headings in order", () => {
+    for (const name of references) {
+      const text = readFileSync(join(skill, "references", `${name}.md`), "utf8");
+      const headings = [...text.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+      expect(headings.filter((heading) => heading !== "Contents"), name).toEqual(referenceSections);
+    }
+  });
+
+  it("ships a self-contained template with the six tabs in order", () => {
+    const html = template();
+    const tabs = [...html.matchAll(/<[^>]*\brole="tab"[^>]*>/g)].map((match) => /\bid="([^"]+)"/.exec(match[0])?.[1]);
+    expect(tabs).toEqual(parts.map((part) => `tab-${part.toLowerCase()}`));
+    expect(html.match(/\bconst STORIES\b/g)).toHaveLength(1);
+    expect(html.match(/id="scope-table"/g)).toHaveLength(1);
+    const scopeView = html.slice(html.indexOf('id="view-scope"'), html.indexOf('id="view-evidence"'));
+    expect(scopeView).toContain('id="scope-table"');
+    expect(scopeView).toContain('id="scope-omitted"');
+    const columns = /const COLUMNS = \[([\s\S]*?)\];/.exec(html)?.[1];
+    expect(columns).toBeDefined();
+    expect([...columns!.matchAll(/name: "([^"]+)"/g)].map((match) => match[1])).toEqual(["Backlog", "In progress", "Review", "Done"]);
+    expect(html).not.toMatch(/\b(?:src|href)\s*=\s*["']?\s*https?:\/\//i);
+    expect(html).not.toMatch(/url\(\s*["']?https?:|@import|<link\b|<script\b[^>]*\bsrc=/i);
+    expect(html).not.toMatch(/localStorage|sessionStorage|\bfetch\(|XMLHttpRequest/);
+    expect(html).not.toMatch(/<!--|\/\*|^\s*\/\/ /m);
   });
 });
