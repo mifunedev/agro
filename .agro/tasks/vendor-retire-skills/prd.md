@@ -40,6 +40,9 @@ Status: DRAFT
 - [ ] The retire step reads only the directories under the literal prefix of each `retire` entry. An unreadable directory outside those prefixes, such as `.agro/logs`, does not stop `agro vendor`.
 - [ ] The retire step skips each non-string `retire` element. The retire step removes a trailing `/` from each entry.
 - [ ] The retire step resolves each path with `realpathSync` and deletes no file whose real path lies outside `realpathSync(targetOh)`. A symlinked intermediate folder, such as `.agro/skills -> <outside dir>`, leaves each file in the outside directory in place.
+- [ ] Red test first: when the source and target versions are equal and `--force` is absent, `runUpdate` deletes each listed file, prints `remove <rel>`, prints `already up to date`, copies no file, and returns 0.
+- [ ] Under `--dry-run` with equal versions, `runUpdate` prints `[dry-run] remove <rel>` and deletes no file.
+- [ ] A refused downgrade deletes no file and returns 1.
 - [ ] `pnpm test .agro/cli/src/__tests__/vendor.test.ts .agro/cli/src/__tests__/update.test.ts` exits 0.
 - [ ] `pnpm --dir .agro/cli typecheck` exits 0.
 
@@ -119,7 +122,7 @@ N/A. The change adds one key to a tracked JSON file. The CLI writes no new state
 - The existing `--dry-run` flag covers the retire step. The plan adds no new flag.
 - `runUpdate` serves the local source and the remote source of `agro vendor`. One call site covers both.
 - Local edits (operator decision 2A): the step deletes a listed file even when the file holds local edits, and prints the path. The target holds no baseline digest, so the step cannot detect a local edit. Git history in the target project restores a deleted file.
-- Equal version (operator decision 3B): the retire step runs only when the overlay runs. An equal version without `--force` keeps the `already up to date` result and deletes no file.
+- Equal version (operator decision 3A, which reverses 3B on 2026-12-06): the retire step runs on each `agro vendor` run, also when the versions are equal and `--force` is absent. A project that an older CLI stamped with the new version still loses its retired files. A refused downgrade and a refused source exit 1 before any change and delete no file.
 
 ## Test Plan (TDD)
 
@@ -127,7 +130,7 @@ N/A. The change adds one key to a tracked JSON file. The CLI writes no new state
 |---|---|---|
 | `.agro/cli/src/__tests__/manifest.test.ts` | `loadManifest` returns `retire` array; absent key gives `[]`; non-array gives `[]` | US-001 parsing |
 | `.agro/cli/src/__tests__/vendor.test.ts` | `retireControlPayload` deletes matched files and empty directories; keeps an unmatched skill; skips a symlink; deletes nothing under `dryRun`; empty list and null manifest delete nothing | US-002 unit behavior |
-| `.agro/cli/src/__tests__/update.test.ts` | Upgrade with `retire: ["skills/sandbox/**"]` deletes the folder and prints `remove skills/sandbox/SKILL.md`; dry-run prints and keeps the file; summary line counts removals; equal-version no-op deletes nothing | US-002 integration, issue acceptance criteria |
+| `.agro/cli/src/__tests__/update.test.ts` | Upgrade with `retire: ["skills/sandbox/**"]` deletes the folder and prints `remove skills/sandbox/SKILL.md`; dry-run prints and keeps the file; summary line counts removals; equal-version run without `--force` deletes the listed files and prints `already up to date` | US-002 integration, issue acceptance criteria |
 | `.agro/tasks/vendor-retire-skills/evidence/manual-review.md` | Built CLI transcript | US-004 |
 
 Run the suite from the repository root with `pnpm test`. Run the typecheck with `pnpm --dir .agro/cli typecheck`.
@@ -154,7 +157,7 @@ None. On 2026-12-06 the operator approved the plan and answered each question:
 
 1. Scope of deletion: accepted. The step deletes every file that a listed glob matches, including a user-authored file inside a listed folder.
 2. Local edits: option A. The step deletes a listed file with local edits and prints the path.
-3. Equal version: option B. `already up to date` stays a no-op and deletes no file.
+3. Equal version: option A. On 2026-12-06 the operator reversed the first answer (option B). The retire step runs when the versions are equal and `--force` is absent.
 4. Dry-run: the existing `--dry-run` flag covers the retire step. The plan adds no new flag.
 5. Commands: the list applies only through `runUpdate`, which serves every `agro vendor` source.
 
@@ -170,7 +173,7 @@ None. On 2026-12-06 the operator approved the plan and answered each question:
 ## Lessons
 
 1. A later folder with a retired name loses its files on each upgrade. Evidence: the `retire` list applies on every run, and operator decision 1 deletes each matched file. Outcome: dropped; the operator accepted this behavior on 2026-12-06.
-2. An older host CLI can vendor the new payload, skip the `retire` step, and stamp the new version. Each later `agro vendor` then prints `already up to date` and keeps the retired folder. Evidence: review pass 4 on `9e4bbd27`; `runUpdate` returns before the retire step on an equal version. Outcome: dropped; operator decision 3B keeps the equal-version run as a no-op. `agro vendor --force` runs the retire step.
+2. An older host CLI can vendor the new payload, skip the `retire` step, and stamp the new version. Each later `agro vendor` then prints `already up to date` and keeps the retired folder. Evidence: review pass 4 on `9e4bbd27`; `runUpdate` returns before the retire step on an equal version. Outcome: fixed in this PR; the operator reversed decision 3B, and US-002 round 4 runs the retire step on an equal version.
 3. A retire glob matched excluded secret files such as `.env` and `auth.json`. Evidence: review pass 1; US-002 round 1 tests. Outcome: fixed in this PR; the operator accepted the narrower deletion.
 4. The retire step followed a symlinked intermediate folder and deleted files outside the target `.agro/`. Evidence: review pass 3; US-002 round 3 red test. Outcome: fixed in this PR at `ae334fad`.
 5. The retire step walked the whole target `.agro/` tree and stopped on an unreadable folder outside the listed paths. Evidence: review pass 2. Outcome: fixed in this PR at `e5aca461`.
