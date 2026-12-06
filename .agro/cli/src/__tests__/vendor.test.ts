@@ -8,6 +8,7 @@ import {
   copyControlPayload,
   copyRootPayload,
   retireControlPayload,
+  invalidRetireEntry,
   assertDestInTarget,
   assertDestInRoot,
   type CopyAction,
@@ -346,13 +347,13 @@ describe("retireControlPayload", () => {
     write(targetOh, "skills/a/old.md", "a");
     write(targetOh, "skills/b/old.md", "b");
     write(targetOh, "skills/b/keep.md", "keep");
-    write(targetOh, "deep/x/stale.txt", "s");
+    write(targetOh, "deep/x/y/stale.txt", "s");
     write(targetOh, "single.md", "f");
     fs.symlinkSync(outside, path.join(targetOh, "linked"));
 
     const n = retireControlPayload(
       targetOh,
-      retire(["skills/*/old.md", "skills/*/old.md", "**/stale.txt", "single.md", "linked/**"]),
+      retire(["skills/*/old.md", "skills/*/old.md", "deep/**/stale.txt", "single.md", "linked/**"]),
       {},
     );
 
@@ -404,6 +405,38 @@ describe("retireControlPayload", () => {
       expect(actions).toEqual([]);
       expect(fs.readFileSync(path.join(outside, outsideFile), "utf8")).toBe("outside");
     }
+  });
+
+  it("keeps each path that the ships predicate names", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "shipped");
+    write(targetOh, "skills/sandbox/old.md", "stale");
+
+    const actions: string[] = [];
+    const n = retireControlPayload(
+      targetOh,
+      retire(["skills/sandbox/**"]),
+      { ships: (rel) => rel === "skills/sandbox/SKILL.md" },
+      (a, rel) => {
+        actions.push(`${a} ${rel}`);
+      },
+    );
+
+    expect(n).toBe(1);
+    expect(actions).toEqual(["remove skills/sandbox/old.md"]);
+    expect(fs.readFileSync(path.join(targetOh, "skills/sandbox/SKILL.md"), "utf8")).toBe("shipped");
+  });
+
+  it("refuses an entry that starts with a wildcard or holds a dot segment, and deletes nothing", () => {
+    for (const bad of ["**", "*/x", "**/stale.txt", "./skills", "skills/../x", "skills/./x", "/skills"]) {
+      const targetOh = path.join(mkTmp(), ".agro");
+      write(targetOh, "skills/x/stale.txt", "s");
+      expect(invalidRetireEntry(retire(["skills/sandbox/**", bad]))).toBe(bad);
+      expect(() => retireControlPayload(targetOh, retire(["skills/sandbox/**", bad]), {})).toThrow(bad);
+      expect(fs.existsSync(path.join(targetOh, "skills/x/stale.txt"))).toBe(true);
+    }
+    expect(invalidRetireEntry(retire(["skills/sandbox/**", "skills/remote-sandbox/", "skills/*/old.md"]))).toBeUndefined();
+    expect(invalidRetireEntry(null)).toBeUndefined();
   });
 
   it("an empty retire list, a missing retire key, and a null manifest delete nothing", () => {

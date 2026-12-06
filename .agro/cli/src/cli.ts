@@ -277,7 +277,8 @@ Writes ONLY the ${stateNames(bin).controlDir}/ control plane (skills, scripts, C
 current directory. An empty directory is equipped from scratch; everything else
 in your project is left untouched — it writes no ${stateNames(bin).configFile}, .env, AGENTS.md,
 .gitignore or .devcontainer/. It deletes the ${stateNames(bin).controlDir}/ files that the source
-manifest's retire list names, except files that its exclude list matches.
+manifest's retire list names, except files that its exclude list matches or
+that the source ships.
 
 Payload source precedence: --from <dir> > --from-remote > the CLI's own bundled
 ${stateNames(bin).controlDir}/ payload > a remote fetch announced on one line.

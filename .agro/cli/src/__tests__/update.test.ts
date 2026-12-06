@@ -488,7 +488,7 @@ describe("runUpdate — retire", () => {
     expect(readFile(outside, "agent-skills/sandbox/SKILL.md")).toBe("outside\n");
   });
 
-  it("re-creates a retired path that the source still ships", async () => {
+  it("keeps a retired path that the source still ships and overwrites it", async () => {
     const from = mkTmp();
     const target = mkTmp();
     buildEquippedRepo(from, {
@@ -507,7 +507,8 @@ describe("runUpdate — retire", () => {
     const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
 
     expect(rc).toBe(0);
-    expect(out.join("")).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(out.join("")).not.toContain("remove ");
+    expect(out.join("")).toContain("overwrite skills/sandbox/SKILL.md\n");
     expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("new\n");
   });
 
@@ -559,7 +560,7 @@ describe("runUpdate — retire", () => {
 
     expect(rc).toBe(0);
     expect(stdout).toContain("remove skills/sandbox/SKILL.md\n");
-    expect(stdout.indexOf("remove skills/sandbox/SKILL.md")).toBeLessThan(stdout.indexOf("already up to date"));
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\nagro update: 1 removed\nagro update: already up to date (v0.1.0)\n");
     expect(stdout).not.toContain("overwrite ");
     expect(stdout).not.toContain("create ");
     expect(fs.existsSync(path.join(target, ".agro/skills/sandbox"))).toBe(false);
@@ -587,10 +588,70 @@ describe("runUpdate — retire", () => {
 
     expect(rc).toBe(0);
     expect(out).toContain("[dry-run] remove skills/sandbox/SKILL.md\n");
+    expect(out).toContain("[dry-run] agro update: 1 removed\n");
     expect(out.join("")).toContain("already up to date");
     expect(out.every((l) => l.startsWith("[dry-run] "))).toBe(true);
     expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
   });
+
+  it("equal versions keep a retired path that the source ships and print only up to date", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/manifest.json": retireManifest(["skills/sandbox/**"]),
+        ".agro/skills/sandbox/SKILL.md": "new\n",
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: { ".agro/skills/sandbox/SKILL.md": "local\n" },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+
+    expect(rc).toBe(0);
+    expect(out.join("")).toBe("agro update: already up to date (v0.1.0)\n");
+    expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("local\n");
+  });
+
+  for (const bad of ["**", "*/x", "./skills", "skills/../x"]) {
+    it(`refuses retire entry ${bad} on every path, deleting and copying nothing`, async () => {
+      for (const [fromVersion, dryRun] of [
+        ["0.2.0", false],
+        ["0.1.0", false],
+        ["0.1.0", true],
+      ] as const) {
+        const from = mkTmp();
+        const target = mkTmp();
+        buildEquippedRepo(from, {
+          version: fromVersion,
+          controlPlane: {
+            ".agro/manifest.json": retireManifest(["skills/sandbox/**", bad]),
+            ".agro/scripts/brand-new.sh": "new\n",
+          },
+        });
+        buildEquippedRepo(target, {
+          version: "0.1.0",
+          controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n", ".agro/scripts/x/stale.sh": "s\n" },
+        });
+
+        const { out, err, io } = mkIo();
+        const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from, dryRun }, io);
+
+        expect(rc).toBe(1);
+        expect(err.join("")).toContain(
+          `agro update: refusing retire entry "${bad}": the entry must start with a named folder or file`,
+        );
+        expect(out.join("")).not.toContain("remove ");
+        expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
+        expect(readFile(target, ".agro/scripts/x/stale.sh")).toBe("s\n");
+        expect(fs.existsSync(path.join(target, ".agro/scripts/brand-new.sh"))).toBe(false);
+      }
+    });
+  }
 
   it("downgrade refusal deletes nothing", async () => {
     const from = mkTmp();

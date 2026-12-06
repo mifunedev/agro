@@ -1,8 +1,15 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveControlDir } from '../lib/layout.js';
-import { loadManifest, rootPayloadDirs } from '../lib/manifest.js';
-import { copyControlPayload, copyRootPayload, retireControlPayload, assertDestInTarget, type CopyReport } from '../lib/vendor.js';
+import { loadManifest, rootPayloadDirs, shouldShip } from '../lib/manifest.js';
+import {
+  copyControlPayload,
+  copyRootPayload,
+  retireControlPayload,
+  invalidRetireEntry,
+  assertDestInTarget,
+  type CopyReport,
+} from '../lib/vendor.js';
 
 export { assertDestInTarget };
 
@@ -91,6 +98,15 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
     return 1;
   }
 
+  const manifest = loadManifest(fromControl);
+  const invalid = invalidRetireEntry(manifest);
+  if (invalid !== undefined) {
+    io.stderr(
+      bin + ' update: refusing retire entry "' + invalid + '": the entry must start with a named folder or file\n',
+    );
+    return 1;
+  }
+
   const overlay = cmp !== 0 || force === true;
   if (cmp > 0) {
     io.stdout(dryPrefix + 'updating ' + targetName + ': ' + current + ' -> ' + available + '\n');
@@ -102,7 +118,6 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
     io.stdout(dryPrefix + bin + ' update: re-overlay (v' + current + ', --force)\n');
   }
 
-  const manifest = loadManifest(fromControl);
   if (manifest === null && overlay) {
     io.stdout(
       dryPrefix +
@@ -138,9 +153,16 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
     }
   };
 
-  const removed = retireControlPayload(targetControl, manifest, { dryRun }, report);
+  const ships = (rel: string): boolean => {
+    const src = path.join(fromControl, rel);
+    return manifest !== null && shouldShip(rel, manifest) && existsSync(src) && lstatSync(src).isFile();
+  };
+  const removed = retireControlPayload(targetControl, manifest, { dryRun, ships }, report);
 
   if (!overlay) {
+    if (removed > 0) {
+      io.stdout(dryPrefix + bin + ' update: ' + removed + ' removed\n');
+    }
     io.stdout(dryPrefix + bin + ' update: already up to date (v' + current + ')\n');
     return 0;
   }

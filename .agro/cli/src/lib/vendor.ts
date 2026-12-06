@@ -221,16 +221,39 @@ function filesUnder(targetOh: string, rootReal: string, prefix: string): string[
   return acc;
 }
 
-export function retireControlPayload(
-  targetOh: string,
-  manifest: Manifest | null,
-  opts: CopyOptions,
-  report?: CopyReport,
-): number {
-  const globs = ((manifest?.retire ?? []) as unknown[])
+function retireEntries(manifest: Manifest | null): string[] {
+  return ((manifest?.retire ?? []) as unknown[])
     .filter((entry): entry is string => typeof entry === "string")
     .map((entry) => entry.replace(/\/+$/, ""))
     .filter((entry) => entry !== "");
+}
+
+export function invalidRetireEntry(manifest: Manifest | null): string | undefined {
+  return retireEntries(manifest).find((entry) => {
+    const segments = entry.split("/");
+    return (
+      segments[0].includes("*") ||
+      segments.some((segment) => segment === "" || segment === "." || segment === "..")
+    );
+  });
+}
+
+export interface RetireOptions extends CopyOptions {
+  ships?: (rel: string) => boolean;
+}
+
+export function retireControlPayload(
+  targetOh: string,
+  manifest: Manifest | null,
+  opts: RetireOptions,
+  report?: CopyReport,
+): number {
+  const invalid = invalidRetireEntry(manifest);
+  if (invalid !== undefined) {
+    throw new Error(`${activeBin()}: refusing retire entry "${invalid}": the entry must start with a named folder or file`);
+  }
+  const globs = retireEntries(manifest);
+  const ships = opts.ships ?? (() => false);
   const patterns = globs.flatMap((glob) =>
     glob.includes("*") ? [globToRegExp(glob)] : [globToRegExp(glob), globToRegExp(glob + "/**")],
   );
@@ -249,7 +272,7 @@ export function retireControlPayload(
   let removed = 0;
   const parents = new Set<string>();
   for (const rel of relpaths) {
-    if (!retired(rel) || excluded(rel)) {
+    if (!retired(rel) || excluded(rel) || ships(rel)) {
       continue;
     }
     const dest = path.join(targetOh, rel);
