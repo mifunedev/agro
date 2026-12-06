@@ -21,10 +21,12 @@ any directory. See
 [Configuration → the two `agro.json` files](configuration.md#the-two-agrojson-files).
 
 Host prerequisites and the CLI install are in [Installation](installation.md).
-For execution route selection, hand offload, and remote validation, use the
+For host-or-hand selection and hand offload, use the
 [hands skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/hands/SKILL.md).
-The routes are `host`, `hands`, and `exedev`.
+The routes are `host` and `hands`.
 Here, the host is the node that runs `agro`, even on a remote VM.
+For AGRO validation on provider VMs, use the
+[validate-agro skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/validate-agro/SKILL.md).
 
 ## The verbs
 
@@ -466,7 +468,8 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 
 ### Shared behavior
 
-- The `sandbox` skill gives agents a routing policy for application runs. When
+- The [`hands` skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/hands/SKILL.md)
+  gives agents a routing policy for application runs. When
   work needs isolation or its own resources, an agent sends a run of committed
   work to a hand with status `running` that holds the project. Otherwise, the
   agent runs the command on the host in `projects/<owner>/<repo>`. An explicit

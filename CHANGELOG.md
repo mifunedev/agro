@@ -8,6 +8,11 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Changed
+
+- Replace the `sandbox` skill with the `hands` skill for host-or-hand selection and the `validate-agro` skill for AGRO validation ([#1729](https://github.com/mifunedev/agro/issues/1729)).
+- `agro vendor` keeps the retired `sandbox` skill in an upgraded project. To remove it, run `rm -rf .agro/skills/sandbox` in the project ([#1729](https://github.com/mifunedev/agro/issues/1729)).
+
 ## [0.46.0] - 2026-12-05
 
 ### Changed
