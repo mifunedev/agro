@@ -1,0 +1,287 @@
+# PRD: Spec skill for six-part HTML spec pages
+
+Status: DRAFT
+
+## User Stories
+
+### US-001: Contract test and skill entrypoint
+
+**Description:** As the advisor, I want one canonical `/spec` entrypoint with a contract test so that each coding harness loads the same procedure.
+
+**Acceptance Criteria:**
+
+- [ ] A new test file `.agro/scripts/__tests__/spec-skill.test.ts` follows the shape of `.agro/scripts/__tests__/sandbox-skill.test.ts`. The test fails before `.agro/skills/spec/SKILL.md` exists.
+- [ ] The test asserts these frontmatter values in `.agro/skills/spec/SKILL.md`: `name: spec`, and a `description: |` block of 1024 characters or less with the text `TRIGGER when:`.
+- [ ] The description names the triggers "spec page", "kanban", "gantt", and "HTML spec". The description names a `Do NOT trigger` case for a plain `prd.md` plan, which `/prd` owns.
+- [ ] The test asserts the order of the six parts in `SKILL.md`: Scope, Evidence, Design, Mock, Kanban, Gantt.
+- [ ] The test asserts seven links in `SKILL.md`, one for each file `scope.md`, `evidence.md`, `design.md`, `mock.md`, `kanban.md`, `gantt.md`, and `serve.md` under `.agro/skills/spec/references/`. The test asserts that each linked file exists.
+- [ ] The test asserts a line count below 500 for `SKILL.md`.
+- [ ] `SKILL.md` records the operator decision to put Evidence right after Scope. `SKILL.md` gives the reason: the evidence comes from a reproduction, and the reproduction runs after the agent sets the scope.
+- [ ] `SKILL.md` states the page rule: the page is one self-contained HTML file for any static host, with no network request. The only sibling files are the relative evidence images.
+- [ ] `SKILL.md` states the record rule: `prd.md` and `prd.json` stay the record for `/delegate`. The spec page shows the record and never replaces the record.
+- [ ] The test asserts the text of the page rule and the record rule in `SKILL.md`.
+- [ ] `pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0 after US-002 to US-006 add their files.
+
+### US-002: Scope and Evidence references
+
+**Description:** As a spec author, I want Scope and Evidence references so that I record the request and the reproduction before design.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/spec/references/scope.md` and `.agro/skills/spec/references/evidence.md` exist.
+- [ ] Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.
+- [ ] `scope.md` names the Scope sections of the exemplars. The sections are Operator request, What changes at a glance, Findings pinned to a commit SHA, and Decisions with a recommendation each. The sections also include a Stories table with `id="scope-table"` and Risks.
+- [ ] `scope.md` tells the agent to omit each part without content. The Scope part then names each omitted part and the reason for the omission.
+- [ ] `evidence.md` tells the agent to capture before and after reproduction screenshots and the root cause, as in `agro-console-herdr-clipboard/index.html` of ryaneggz/pages at commit `f61359451389f15a9b9ff7fcc90a44aa57a64fbe`.
+- [ ] `evidence.md` names the `/agent-browser` skill for screenshots and points to `.agro/skills/agent-browser/references/annotation.md`.
+- [ ] `evidence.md` states the image rule. Each evidence image is a separate file next to the page in `.agro/tasks/<slug>/`. The page refers to each image by a relative path.
+- [ ] Each file has fewer than 100 lines, or the file has a contents list.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/scope.md .agro/skills/spec/references/evidence.md` exits 0.
+
+### US-003: Design and Mock references
+
+**Description:** As a spec author, I want Design and Mock references so that each story maps to a design stage or a mock screen.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/spec/references/design.md` and `.agro/skills/spec/references/mock.md` exist.
+- [ ] Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.
+- [ ] `mock.md` tells the agent to label each mock screen as a proposal and to name each file in the scope of the screen.
+- [ ] `mock.md` gives a mock form for a change with no user interface, for example a terminal transcript or a CLI output.
+- [ ] `design.md` and `mock.md` each state the omission rule. The agent omits the tab for a part without content. The Scope part names the omitted part and the reason.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0.
+
+### US-004: Kanban and Gantt references
+
+**Description:** As the operator, I want progress rules in the Kanban and Gantt references so that forecast work never counts as done.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/spec/references/kanban.md` and `.agro/skills/spec/references/gantt.md` exist.
+- [ ] Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.
+- [ ] `kanban.md` defines one `STORIES` array. Each story has a stable ID, epic, title, story sentence, status, priority, worker, dependencies, and an estimate in minutes.
+- [ ] `kanban.md` tells the agent to use the story IDs of `prd.md`, for example `US-001`.
+- [ ] `kanban.md` defines the columns Backlog, In progress, Review, and Done.
+- [ ] `kanban.md` states the progress rule: the top bar shows a percentage and a Done/total count from recorded Kanban states only. A reopened story lowers the progress.
+- [ ] `kanban.md` states the sync rule: the advisor moves a card to Done only when `prd.json` has `passes: true` for that story.
+- [ ] `gantt.md` tells the agent to show estimated start and finish from T+0 in minutes, total effort, and elapsed time in minutes and hours. Gates show as milestones.
+- [ ] `gantt.md` states the forecast rule: a forecast time never marks a story complete.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/kanban.md .agro/skills/spec/references/gantt.md` exits 0.
+
+### US-005: Self-contained page template
+
+**Description:** As a spec author, I want one tested HTML template with the six tabs so that each page starts from the same shape.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/spec/assets/spec-template.html` exists. `SKILL.md` links the template and says when to copy the template.
+- [ ] The template has the tab IDs `tab-scope`, `tab-evidence`, `tab-design`, `tab-mock`, `tab-kanban`, and `tab-gantt`, in that order.
+- [ ] The template has one `const STORIES` array, an element with `id="scope-table"`, and the four Kanban columns.
+- [ ] The Scope view of the template has an element with `id="scope-omitted"` for the omitted parts and the reason for each omission.
+- [ ] The template has no `src` or `href` value with the prefix `http://` or `https://`.
+- [ ] `.agro/scripts/__tests__/spec-skill.test.ts` asserts the four template criteria above, and `pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0.
+- [ ] Verify in browser using agent-browser skill.
+
+### US-006: Local serving and passphrase sharing
+
+**Description:** As the operator, I want a local server and a passphrase gate so that I can view and share a page with its images.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/spec/references/serve.md` exists and has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.
+- [ ] `serve.md` documents the local view: `python3 -m http.server <port> --bind 127.0.0.1 --directory .agro/tasks/<slug>` on a named port, in the tmux session `spec-<slug>`.
+- [ ] `serve.md` tells the agent to run `ss -ltnp "sport = :<port>"` before each bind. For a busy port, the agent names the process on the port, stops no process, and stops the procedure.
+- [ ] `serve.md` documents the share path: `scripts/serve.py` in the tmux session `spec-<slug>-share`, then `bash .agro/skills/cloudflared/scripts/run.sh <port>` from `.agro/skills/cloudflared/SKILL.md`.
+- [ ] `serve.md` records the limits of the passphrase gate from Architectural Decisions.
+- [ ] `serve.md` tells the agent to stop each tmux session and each tunnel after use.
+- [ ] `.agro/skills/spec/scripts/serve.py` imports only the Python standard library and takes `--port` and `--directory`.
+- [ ] `serve.py` binds only to `127.0.0.1` and serves the files of `--directory`.
+- [ ] If `SPEC_PASSPHRASE` is unset, `serve.py` generates a random passphrase at start and prints the passphrase one time to standard output.
+- [ ] `serve.py` returns HTTP 401 for a request without valid Basic credentials and HTTP 200 for a request with valid credentials.
+- [ ] `serve.py` exits with a non-zero code when the port is busy.
+- [ ] `serve.md` and `serve.py` never write the passphrase to a tracked file or an env file.
+- [ ] `spec-skill.test.ts` spawns `serve.py` on a free port and asserts HTTP 401 without credentials and HTTP 200 with credentials.
+- [ ] `spec-skill.test.ts` asserts that `ss -ltn "sport = :<port>"` shows `127.0.0.1:<port>` and no other local address.
+- [ ] `spec-skill.test.ts` asserts a non-zero exit of `serve.py` on a busy port, and the test stops each process at the end.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0.
+
+### US-007: Changelog and link check
+
+**Description:** As the operator, I want the new skill in the changelog and in every provider surface so that each coding harness lists `/spec`.
+
+**Acceptance Criteria:**
+
+- [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` for the `spec` skill. The entry names the six parts in order and the passphrase share path.
+- [ ] `bash .agro/scripts/link-providers.sh --check` exits 0.
+- [ ] `ls .claude/skills/spec/SKILL.md .agents/skills/spec/SKILL.md` exits 0.
+- [ ] `git diff --check` exits 0.
+- [ ] `pnpm test:scripts` exits 0.
+
+### US-008: Manual review evidence
+
+**Description:** As the operator, I want local and share journeys on a real spec page as proof of the page and the gate.
+
+**Acceptance Criteria:**
+
+- [ ] The worker runs `/spec` for this task and writes the page to `.agro/tasks/spec-skill/spec.html`, with each evidence image as a sibling file.
+- [ ] Before each boot, the worker runs `ss -ltnp "sport = :<port>"`. For a busy port, the worker sets `blocked`, names the process on the port, and stops no process.
+- [ ] The worker starts `python3 -m http.server <port> --bind 127.0.0.1 --directory .agro/tasks/spec-skill` in the tmux session `spec-spec-skill`.
+- [ ] agent-browser opens `http://127.0.0.1:<port>/spec.html` in a named session, and each relative evidence image loads.
+- [ ] The journey shows the tabs in the order Scope, Evidence, Design, Mock, Kanban, Gantt, less each omitted part. The Scope part names each omitted part and the reason.
+- [ ] `agent-browser --session <session> network requests` lists only requests to `127.0.0.1:<port>`.
+- [ ] The journey moves one story to Done and the bar shows 1/N. The journey reopens the story and the bar shows 0/N.
+- [ ] The journey changes one estimate. The Gantt bars move and the Done count stays the same.
+- [ ] The worker starts `serve.py` on a free port in the tmux session `spec-spec-skill-share`, with `SPEC_PASSPHRASE` set inline on the command.
+- [ ] `.agro/tasks/spec-skill/evidence/manual-review.md` records `curl` status 401 without credentials and status 200 with credentials. No file holds the passphrase.
+- [ ] `external`: the operator runs the public share journey through `bash .agro/skills/cloudflared/scripts/run.sh <port>` and checks the 401 and 200 results on the tunnel URL. Reason: `which cloudflared` prints nothing on this host, and a host tool install is outside the approved scope.
+- [ ] Annotated screenshots for each check exist under `.agro/tasks/spec-skill/evidence/`, in the shape of `.agro/skills/agent-browser/references/annotation.md`.
+- [ ] After the journeys, `tmux has-session -t spec-spec-skill` and `tmux has-session -t spec-spec-skill-share` each exit 1. The worker deletes each temp resource and stops each tunnel.
+- [ ] Verify in browser using agent-browser skill.
+
+## Summary
+
+The operator wants a `spec` skill for the AGRO harness. The skill writes one self-contained HTML spec page with six parts, in this order: Scope, Evidence, Design, Mock, Kanban, Gantt.
+
+The operator approved the plan with the answers 1A, 2A, 3B, 4A, 5A, 6A, and 7B. Architectural Decisions records each answer. The conversion uses `--prefix skill`, so the branch is `skill/<N>-spec-skill`.
+
+The source is the set of kanban pages in ryaneggz/pages, branch `main`, commit `f61359451389f15a9b9ff7fcc90a44aa57a64fbe`. A read-only copy sits at `/tmp/claude-1000/s/177517109935/scratchpad/pages/`. The pages use these tab orders:
+
+| Exemplar | Tabs |
+|---|---|
+| `pe-incubator/index.html` | Scope, Design, Mock, Kanban, Gantt |
+| `agro-console-herdr-clipboard/index.html` | Scope, Evidence, Mock, Kanban, Gantt |
+| `agro-console-agro-boot-install`, `agro-retire-agro-run` | Scope, Mock, Kanban, Gantt. Design is a section inside Scope. |
+| `agro-console-926-payg-launch` | Scope, Kanban, Gantt |
+| `agro-console-page-tours`, `agro-local-docker-lifecycle/plan.html` | Kanban, Gantt |
+
+The merge of these orders gives Scope, Evidence, Design, Mock, Kanban, Gantt.
+
+Operator decision: the operator added Evidence as a part of its own. The evidence comes from a reproduction. The reproduction needs the scope, and the design needs the evidence. For this reason Evidence comes right after Scope and before Design.
+
+Verified facts from the exemplars:
+
+- Each page holds one `const STORIES` array. The tabs use `role="tab"` and the IDs `tab-<part>`.
+- The Kanban columns are Backlog, In progress, Review, and Done.
+- `pe-incubator/index.html` holds no `http://` or `https://` string. No exemplar uses `localStorage`, so the recorded state lives in the HTML file.
+- `grok-bot-spec-workshop/README.md` defines the progress rules and the skill shape: `SKILL.md` links one focused reference per step, and each reference gives inputs, method, output, and completion check.
+- `.agro/tasks/pe-incubator/prd.md` in the copy requires one `STORIES` array, mocks with their file names, a T+0 Gantt in minutes, and a browser check with agent-browser.
+- `agro-console-herdr-clipboard/index.html` loads its evidence images from sibling files such as `before-toast.png`.
+- `pe-incubator/build.py` encrypts the page with AES-256-GCM and needs the `cryptography` package.
+
+Verified facts from the harness:
+
+- No `.agro/skills/spec/` directory exists. `.claude/skills` links to `../.agro/skills`. `.agents/skills` also links to the canonical pack through `.agro/scripts/link-providers.sh`.
+- `.agro/skills.lock` lists only the skills from the `mifunedev/skills` registry. A harness-local skill needs no entry there.
+- No file under `docs/` lists the skills by name. `vitest.config.ts` runs `.agro/scripts/__tests__/**/*.test.{ts,mjs}`. CI runs `pnpm test:scripts`.
+- `.agro/skills/prd/SKILL.md` triggers on "spec out". `/prd` comes from the registry, so this plan does not edit `/prd`.
+- `.agro/skills/cloudflared/scripts/run.sh` exists and starts a quick tunnel in tmux. `which cloudflared` prints nothing on this host.
+- `ss`, `python3`, `tmux`, and `curl` exist on this host.
+
+Selected approach: write a reference skill at `.agro/skills/spec/` with one `SKILL.md`, seven references, one HTML template, and one stdlib serve script. A contract test pins the order, the links, the template structure, and the serve behavior.
+
+The next phase is out of scope: a console sign-in gate in the style of the exe.dev proxy. Close carries this item into `## Lessons`.
+
+## Key Integration Points
+| File | Function(s) / Symbol(s) | Role |
+|---|---|---|
+| `.agro/skills/spec/SKILL.md` | frontmatter `name`, `description` | New canonical entrypoint. |
+| `.agro/skills/spec/references/{scope,evidence,design,mock,kanban,gantt}.md` | headings `Inputs`, `Method`, `Output`, `Completion check` | One reference per part. |
+| `.agro/skills/spec/references/serve.md` | same four headings | Local view and passphrase share procedure. |
+| `.agro/skills/spec/assets/spec-template.html` | `const STORIES`, `tab-<part>`, `scope-table`, `scope-omitted` | Page template. |
+| `.agro/skills/spec/scripts/serve.py` | `--port`, `--directory`, `SPEC_PASSPHRASE` | Stdlib server with HTTP Basic Auth on `127.0.0.1`. |
+| `.agro/scripts/__tests__/spec-skill.test.ts` | `describe("spec skill")` | New contract and serve test. |
+| `.agro/scripts/__tests__/sandbox-skill.test.ts` | frontmatter and link assertions | Pattern to follow. Read only. |
+| `.agro/skills/cloudflared/scripts/run.sh` | `run.sh <port>` | Public tunnel for the share path. Read only. |
+| `.agro/scripts/link-providers.sh` | `--check` | Provider link check. Read only. |
+| `.agro/skills/agent-browser/SKILL.md` | `network requests`, annotated screenshots | Evidence and browser checks. Read only. |
+| `CHANGELOG.md` | `## [Unreleased]` | Release note. |
+
+## Interface Integration Points
+| Surface | Change Type | Description |
+|---|---|---|
+| `/spec` skill | New | Each coding harness lists the skill through `.claude/skills` and `.agents/skills`. |
+| Spec page | New output | `.agro/tasks/<slug>/spec.html`, with evidence images as sibling files. |
+| `python3 .agro/skills/spec/scripts/serve.py --port <port> --directory .agro/tasks/<slug>` | New command | Serves the task folder on `127.0.0.1` behind HTTP Basic Auth. |
+| `SPEC_PASSPHRASE` | New environment variable | Sets the passphrase. When unset, `serve.py` generates one passphrase. |
+| tmux sessions `spec-<slug>` and `spec-<slug>-share` | New convention | Local view and share server. |
+| `/prd` | None | `/prd` keeps its triggers. The `spec` description routes plain plan requests to `/prd`. |
+
+## Storage
+
+The skill stores no state. Each spec page holds its recorded Kanban states in its own `STORIES` array. Git tracks the page and its evidence images in `.agro/tasks/<slug>/`. The page writes nothing to `localStorage`. `serve.py` keeps the passphrase in process memory only.
+
+## Architectural Decisions
+
+- Source of truth: `.agro/skills/spec/` is the canonical source. Provider directories are links. Nobody edits a mirror.
+- 1A, page location: each page lives at `.agro/tasks/<slug>/spec.html`, next to `prd.md`.
+- 2A, record and sync: `prd.md` and `prd.json` stay the record for `/delegate`. The page uses the `prd.md` story IDs and shows the record. The page never replaces the record. A card moves to Done only when `prd.json` has `passes: true`.
+- 3B, omitted parts: the agent omits the tab of each part without content. The Scope part names each omitted part and the reason.
+- 4A, template: the skill ships `.agro/skills/spec/assets/spec-template.html`.
+- 5A, encryption and publish: page encryption and publish to ryaneggz/pages stay out of scope.
+- 6A, triggers: `/prd` stays unchanged. The `spec` description triggers on "spec page", "kanban", "gantt", and "HTML spec".
+- 7B, images: each evidence image is a separate file next to the page. The page refers to each image by a relative path.
+- Page rule: the page is one self-contained HTML file for any static host, with no network request. The relative evidence images are the only sibling files.
+- Local serving: the local view uses `python3 -m http.server` on `127.0.0.1` in the tmux session `spec-<slug>`. A port check with `ss -ltnp` runs before each bind.
+- Share gate: `serve.py` adds HTTP Basic Auth with one passphrase, and `/cloudflared` gives the public URL. The gate protects the images and the HTML. Client-side encryption leaves the sibling images readable. The gate needs no `cryptography` package, and the gate is smaller than the `pe-incubator/build.py` build.
+- Share gate limits:
+  - The gate has one shared secret. The gate has no per-user identity and no revocation. A restart rotates a generated passphrase.
+  - Browsers cache Basic credentials for the browser session.
+  - The local leg from `127.0.0.1` to cloudflared is plain HTTP on loopback.
+  - The public leg relies on the TLS of the tunnel.
+  - The quick-tunnel URL is a public bearer URL, so the passphrase is the only gate.
+- Secret handling: no tracked file and no env file holds the passphrase.
+- Evidence placement: Evidence follows Scope by operator decision. The Summary gives the reason.
+- Skill type: the skill is a reference skill per `.agro/skills/builder/references/skill.md`. The skill has no `context: fork`, no `model` field, and no `hooks` field.
+
+## Test Plan (TDD)
+| Test File | Case(s) | Validates |
+|---|---|---|
+| `.agro/scripts/__tests__/spec-skill.test.ts` | frontmatter has `name: spec`, `TRIGGER when:`, length 1024 or less | US-001 |
+| `.agro/scripts/__tests__/spec-skill.test.ts` | six parts in order; seven reference links resolve; fewer than 500 lines; page rule and record rule text | US-001 to US-004, US-006 |
+| `.agro/scripts/__tests__/spec-skill.test.ts` | each reference has the four headings in order | US-002 to US-004, US-006 |
+| `.agro/scripts/__tests__/spec-skill.test.ts` | template tab order, `const STORIES`, `scope-table`, `scope-omitted`, four columns, no remote `src` or `href` | US-005 |
+| `.agro/scripts/__tests__/spec-skill.test.ts` | `serve.py` on a free port: 401 without credentials, 200 with credentials, bind on `127.0.0.1` only, non-zero exit on a busy port | US-006 |
+| `bash .agro/skills/ste/scripts/ste-check.sh <file>` | prose checks on each new Markdown file | US-001 to US-004, US-006 |
+| `bash .agro/scripts/link-providers.sh --check` | provider links resolve | US-007 |
+| agent-browser journey and `curl` transcript | tab order, images, requests, Done and reopen, estimate change, 401 and 200 | US-008 |
+
+## Design Principles
+
+- Keep one source of truth per policy. `/spec` owns the page shape. `/prd` owns the plan. `/delegate` owns acceptance.
+- Keep `SKILL.md` short. Put each part in its own reference, one level deep.
+- Make the page open from any static host with no network request.
+- Never mark work complete from a forecast.
+- Keep `serve.py` on the Python standard library and on `127.0.0.1`.
+- Run each server in a named tmux session, never in an attached shell.
+- Follow `/ste` in each Markdown file. Add no comments to tracked code.
+
+## Out of Scope
+
+- Page encryption, as in `pe-incubator/build.py`, and any publish to ryaneggz/pages.
+- Any write to ryaneggz/pages.
+- Any change to `/prd`, `/delegate`, `/cloudflared`, or `.agro/skills.lock`.
+- A script that syncs `prd.json` to the page.
+- An install of `cloudflared` on this host.
+- An entry in `.claude/protected-paths.txt`. The `spec` skill is not orchestrator-load-bearing.
+- A page for an existing task other than this task.
+- Next phase: an HTTP gate in the style of the exe.dev proxy. The gate opens a page only for a user with a console sign-in.
+
+## Open Questions
+
+None.
+
+## Acceptance Criteria
+- [ ] `.agro/skills/spec/SKILL.md` exists, and its frontmatter has `name: spec`.
+- [ ] `SKILL.md` lists the parts in the order Scope, Evidence, Design, Mock, Kanban, Gantt.
+- [ ] `SKILL.md` states the page rule and the record rule.
+- [ ] `.agro/skills/spec/scripts/serve.py` returns 401 without credentials and 200 with credentials in `spec-skill.test.ts`.
+- [ ] No tracked file and no env file holds a passphrase.
+- [ ] `pnpm test:scripts` exits 0.
+- [ ] `bash .agro/scripts/link-providers.sh --check` exits 0.
+- [ ] `git diff --check` exits 0.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each new Markdown file under `.agro/skills/spec/`.
+- [ ] `CHANGELOG.md` has one `## [Unreleased]` entry for the `spec` skill.
+- [ ] The US-008 evidence exists under `.agro/tasks/spec-skill/evidence/`.
+- [ ] No tmux session `spec-spec-skill` or `spec-spec-skill-share` runs after US-008.
+
+## Lessons
