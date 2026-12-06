@@ -219,6 +219,7 @@ $ echo $?
       const minHours = (m) => `${m} min (${(m / 60).toFixed(1)} h)`;
       const column = (id) => COLUMNS.find((c) => c.id === id);
       const colName = (id) => column(id) ? column(id).name : `unknown status "${id}"`;
+      const estimateText = (s) => s.gate ? "gate" : `${esc(mins[s.id])} min`;
       const localLink = (link) => typeof link === "string" && /^#[A-Za-z][\w-]*$/.test(link);
 
       function schedule() {
@@ -267,26 +268,26 @@ $ echo $?
 
       function scopeTable() {
         el("scope-table").innerHTML = `<thead><tr><th>ID</th><th>Story</th><th>Status</th><th>Worker</th><th>Estimate</th><th>Depends on</th></tr></thead><tbody>${STORIES.map((s) => `
-          <tr data-story="${s.id}"><td>${s.id}</td><td>${esc(s.title)}</td><td>${colName(status[s.id])}</td><td>${esc(s.worker)}</td><td>${s.gate ? "gate" : mins[s.id] + " min"}</td><td>${s.deps.join(", ") || "none"}</td></tr>`).join("")}</tbody>`;
+          <tr data-story="${esc(s.id)}"><td>${esc(s.id)}</td><td>${esc(s.title)}</td><td>${esc(colName(status[s.id]))}</td><td>${esc(s.worker)}</td><td>${estimateText(s)}</td><td>${esc(s.deps.join(", ") || "none")}</td></tr>`).join("")}</tbody>`;
       }
 
       function board() {
         el("board").innerHTML = COLUMNS.map((c) => {
           const cards = STORIES.filter((s) => status[s.id] === c.id);
           return `<div class="col" data-col="${c.id}"><div class="col-head">${c.name}<span>${cards.length}</span></div><div class="col-body">${cards.map((s) => `
-            <div class="card" tabindex="0" role="button" data-story="${s.id}">
-              <div class="card-top"><span>${s.id}</span><span>${esc(s.epic)}</span></div>
+            <div class="card" tabindex="0" role="button" data-story="${esc(s.id)}">
+              <div class="card-top"><span>${esc(s.id)}</span><span>${esc(s.epic)}</span></div>
               <div>${esc(s.title)}</div>
-              <div class="card-meta"><span class="pill">${esc(s.worker)}</span><span class="pill">${s.gate ? "gate" : mins[s.id] + " min"}</span><span class="pill">${s.priority}</span>
+              <div class="card-meta"><span class="pill">${esc(s.worker)}</span><span class="pill">${estimateText(s)}</span><span class="pill">${esc(s.priority)}</span>
                 ${localLink(s.link) ? `<a class="card-link" href="${esc(s.link)}">${esc(s.link.slice(1))}</a>` : ""}
-                ${c.id === "done" ? `<button type="button" class="act" data-reopen="${s.id}">Reopen</button>` : `<button type="button" class="act" data-done="${s.id}">Mark done</button>`}</div>
+                ${c.id === "done" ? `<button type="button" class="act" data-reopen="${esc(s.id)}">Reopen</button>` : `<button type="button" class="act" data-done="${esc(s.id)}">Mark done</button>`}</div>
             </div>`).join("")}</div></div>`;
         }).join("");
       }
 
       function gantt() {
         const plan = schedule().placed;
-        const effort = STORIES.reduce((n, s) => n + mins[s.id], 0);
+        const effort = STORIES.reduce((n, s) => n + (s.gate ? 0 : mins[s.id]), 0);
         const elapsed = Math.max(0, ...Object.values(plan).map((p) => p.end));
         el("gantt-summary").innerHTML = [
           [STORIES.length, "stories"],
@@ -302,12 +303,12 @@ $ echo $?
           const cls = ["gbar"];
           if (status[s.id] === "done") cls.push("done");
           if (s.gate) cls.push("milestone");
-          const left = s.gate ? p.end * minPx - 7 : p.start * minPx + 1;
+          const left = s.gate ? Math.max(0, p.end * minPx - 7) : p.start * minPx + 1;
           const width = s.gate ? 14 : Math.max(mins[s.id], 4) * minPx - 2;
           const when = s.gate ? `gate at ${clock(p.end)}` : `${clock(p.start)} → ${clock(p.end)}`;
-          const estimate = s.gate ? "" : ` · <label><input type="number" min="0" step="5" value="${mins[s.id]}" data-mins="${s.id}" aria-label="Estimate in minutes for ${s.id}"> min</label>`;
-          html += `<div class="g-label"><div><b>${s.id}</b> ${esc(s.title)}</div><div class="g-when" data-when="${s.id}">${esc(s.worker)} · ${when}${estimate}</div></div>
-            <div class="g-track" style="width:${span * minPx}px"><div class="${cls.join(" ")}" data-bar="${s.id}" style="left:${left}px;width:${width}px" title="${esc(`${s.id} ${when}`)}"></div></div>`;
+          const estimate = s.gate ? "" : ` · <label><input type="number" min="0" step="5" value="${esc(mins[s.id])}" data-mins="${esc(s.id)}" aria-label="Estimate in minutes for ${esc(s.id)}"> min</label>`;
+          html += `<div class="g-label"><div><b>${esc(s.id)}</b> ${esc(s.title)}</div><div class="g-when" data-when="${esc(s.id)}">${esc(s.worker)} · ${esc(when)}${estimate}</div></div>
+            <div class="g-track" style="width:${span * minPx}px"><div class="${cls.join(" ")}" data-bar="${esc(s.id)}" style="left:${left}px;width:${width}px" title="${esc(`${s.id} ${when}`)}"></div></div>`;
         }
         el("gantt").innerHTML = html;
       }
@@ -316,11 +317,11 @@ $ echo $?
         const s = byId[id];
         if (!s || !el("detail") || !el("detail-body")) return;
         el("detail-body").innerHTML = `<h3>${esc(s.id)} · ${esc(s.title)}</h3>
-          <p><span class="pill">${esc(colName(status[id]))}</span> <span class="pill">${esc(s.worker)}</span> <span class="pill">${s.gate ? "gate" : mins[id] + " min"}</span> <span class="pill">${s.priority}</span></p>
+          <p><span class="pill">${esc(colName(status[id]))}</span> <span class="pill">${esc(s.worker)}</span> <span class="pill">${estimateText(s)}</span> <span class="pill">${esc(s.priority)}</span></p>
           <p>${esc(s.story)}</p>
           <strong>Acceptance</strong><ul>${s.ac.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
           <strong>Files</strong><ul>${s.files.map((f) => `<li><code>${esc(f)}</code></li>`).join("") || "<li>none</li>"}</ul>
-          <strong>Depends on</strong> ${s.deps.join(", ") || "nothing"}`;
+          <strong>Depends on</strong> ${esc(s.deps.join(", ") || "nothing")}`;
         if (!el("detail").open) el("detail").showModal();
       }
 
@@ -377,7 +378,13 @@ $ echo $?
         document.querySelectorAll("[role=tabpanel]").forEach((p) => { p.hidden = p.id !== tab.getAttribute("aria-controls"); });
         history.replaceState(null, "", "#" + tab.id.slice(4));
       }));
-      const fromHash = () => { const t = el("tab-" + location.hash.slice(1)); if (t && t.getAttribute("aria-selected") !== "true") t.click(); };
+      const fromHash = () => {
+        const target = location.hash.slice(1);
+        if (!target) return;
+        const tab = el("tab-" + target);
+        if (!tab) { goto(target); return; }
+        if (tab.getAttribute("aria-selected") !== "true") tab.click();
+      };
       window.addEventListener("hashchange", fromHash);
       render();
       fromHash();

@@ -107,7 +107,7 @@ describe("spec skill", () => {
   });
 });
 
-type Story = { id: string; status: string; deps: string[]; mins: number; gate?: boolean; link?: string };
+type Story = { id: string; status: string; deps: string[]; mins: number; gate?: boolean; link?: string; [field: string]: unknown };
 type Stub = { id: string; innerHTML: string; hidden: boolean; open: boolean; [key: string]: unknown };
 
 function baseStories(): Story[] {
@@ -115,16 +115,24 @@ function baseStories(): Story[] {
   return new Function(`return ${literal};`)() as Story[];
 }
 
-function runTemplate(stories: Story[], removeSections: string[] = []) {
+function runTemplate(stories: Story[], removeSections: string[] = [], hash = "") {
   let html = template();
   for (const section of removeSections) html = html.replace(new RegExp(`<section id="${section}"[\\s\\S]*?</section>`), "");
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]
     .replace(/const STORIES = \[[\s\S]*?\n {6}\];/, `const STORIES = ${JSON.stringify(stories)};`);
+  const panelOf = new Map<string, string>();
+  for (const [section, panel] of html.matchAll(/<section id="(view-[a-z]+)"[\s\S]*?<\/section>/g)) {
+    for (const [, id] of section.matchAll(/\bid="([^"]+)"/g)) panelOf.set(id, panel);
+  }
+  const clicked: string[] = [];
   const elements = new Map<string, Stub>();
   for (const [, id] of html.matchAll(/\bid="([^"]+)"/g)) {
     elements.set(id, {
       id, innerHTML: "", hidden: false, open: false, style: { setProperty() {} },
-      setAttribute() {}, getAttribute() { return null; }, showModal() { this.open = true; }, close() { this.open = false; },
+      setAttribute() {}, showModal() { this.open = true; }, close() { this.open = false; },
+      getAttribute: (name: string) => (name === "aria-controls" && id.startsWith("tab-") ? `view-${id.slice(4)}` : null),
+      closest: (selector: string) => (selector === "[role=tabpanel]" && panelOf.has(id) ? elements.get(panelOf.get(id)!) : null),
+      click: () => { clicked.push(id); },
       addEventListener() {}, scrollIntoView() {},
     });
   }
@@ -133,11 +141,15 @@ function runTemplate(stories: Story[], removeSections: string[] = []) {
     document: {
       getElementById: (id: string) => elements.get(id) ?? null,
       querySelectorAll: () => [],
+      querySelector: (selector: string) => {
+        const panel = /^\[role=tab\]\[aria-controls="view-([a-z]+)"\]$/.exec(selector)?.[1];
+        return panel ? elements.get(`tab-${panel}`) ?? null : null;
+      },
       addEventListener: (type: string, handler: (event: unknown) => void) => { (handlers[type] ??= []).push(handler); },
     },
     window: { addEventListener() {} },
     history: { replaceState() {} },
-    location: { hash: "", search: "" },
+    location: { hash, search: "" },
     innerWidth: 1280,
   };
   runInNewContext(script, context);
@@ -146,7 +158,7 @@ function runTemplate(stories: Story[], removeSections: string[] = []) {
     for (const handler of handlers[type] ?? []) handler({ target, stopPropagation() {}, preventDefault() {} });
   };
   const html_ = (id: string) => elements.get(id)?.innerHTML ?? "";
-  return { html: html_, dispatch, elements };
+  return { html: html_, dispatch, elements, clicked };
 }
 
 describe("spec template script", () => {
@@ -222,6 +234,49 @@ describe("spec template script", () => {
     const page = runTemplate(stories);
     expect(page.html("board")).toContain('href="#stage-1"');
     expect(page.html("board")).not.toContain("example.invalid");
+  });
+
+  it("escapes each story field that reaches the page", () => {
+    const hostile = '<b>"x';
+    const stories = baseStories();
+    stories[0].priority = hostile;
+    stories[0].worker = hostile;
+    stories[0].epic = hostile;
+    stories[1].status = hostile;
+    stories[1].priority = hostile;
+    const page = runTemplate(stories);
+    page.dispatch("click", "story", "US-002");
+    for (const id of ["scope-table", "board", "gantt", "page-errors", "detail-body"]) {
+      expect(page.html(id), id).not.toContain(hostile);
+      expect(page.html(id), id).toContain("&lt;b&gt;&quot;x");
+    }
+    const deps = baseStories();
+    deps[1].deps = [hostile];
+    const unresolved = runTemplate(deps);
+    unresolved.dispatch("click", "story", "US-002");
+    expect(unresolved.html("page-errors")).toContain("US-002");
+    for (const id of ["scope-table", "detail-body"]) {
+      expect(unresolved.html(id), id).not.toContain(hostile);
+      expect(unresolved.html(id), id).toContain("&lt;b&gt;&quot;x");
+    }
+  });
+
+  it("opens the panel that holds a Design stage or Mock screen from the URL hash", () => {
+    expect(runTemplate(baseStories(), [], "#stage-1").clicked).toEqual(["tab-design"]);
+    expect(runTemplate(baseStories(), [], "#mock-m1").clicked).toEqual(["tab-mock"]);
+    expect(runTemplate(baseStories(), [], "#gantt").clicked).toEqual(["tab-gantt"]);
+    expect(runTemplate(baseStories(), [], "#nothing-here").clicked).toEqual([]);
+  });
+
+  it("keeps a gate at T+0 on the chart and leaves gates out of the total effort", () => {
+    const stories = baseStories();
+    const gate = stories.find((story) => story.gate)!;
+    gate.deps = [];
+    gate.mins = 30;
+    const page = runTemplate(stories);
+    const left = Number(/data-bar="US-003" style="left:(-?[\d.]+)px/.exec(page.html("gantt"))?.[1]);
+    expect(left).toBeGreaterThanOrEqual(0);
+    expect(page.html("gantt-summary")).toContain("75 min (1.3 h)");
   });
 });
 
