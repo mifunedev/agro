@@ -535,7 +535,39 @@ describe("runUpdate — retire", () => {
     expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
   });
 
-  it("equal-version no-op deletes nothing", async () => {
+  it("equal versions without --force still remove retired files and copy nothing", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/manifest.json": retireManifest(["skills/sandbox/**"]),
+        ".agro/scripts/foo.sh": "#!/bin/sh\necho from\n",
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/scripts/foo.sh": "#!/bin/sh\necho target\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    const stdout = out.join("");
+
+    expect(rc).toBe(0);
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(stdout.indexOf("remove skills/sandbox/SKILL.md")).toBeLessThan(stdout.indexOf("already up to date"));
+    expect(stdout).not.toContain("overwrite ");
+    expect(stdout).not.toContain("create ");
+    expect(fs.existsSync(path.join(target, ".agro/skills/sandbox"))).toBe(false);
+    expect(readFile(target, ".agro/scripts/foo.sh")).toBe("#!/bin/sh\necho target\n");
+    expect(fs.existsSync(path.join(target, ".agro/manifest.json"))).toBe(false);
+  });
+
+  it("equal versions under --dry-run print each remove line and delete nothing", async () => {
     const from = mkTmp();
     const target = mkTmp();
     buildEquippedRepo(from, {
@@ -548,11 +580,15 @@ describe("runUpdate — retire", () => {
     });
 
     const { out, io } = mkIo();
-    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    const rc = await runUpdate(
+      { bin: "agro", targetDir: target, fromDir: from, dryRun: true },
+      io,
+    );
 
     expect(rc).toBe(0);
+    expect(out).toContain("[dry-run] remove skills/sandbox/SKILL.md\n");
     expect(out.join("")).toContain("already up to date");
-    expect(out.join("")).not.toContain("remove ");
+    expect(out.every((l) => l.startsWith("[dry-run] "))).toBe(true);
     expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
   });
 
@@ -568,10 +604,11 @@ describe("runUpdate — retire", () => {
       controlPlane: { ".agro/skills/sandbox/SKILL.md": "old\n" },
     });
 
-    const { io } = mkIo();
+    const { out, io } = mkIo();
     const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
 
     expect(rc).toBe(1);
+    expect(out.join("")).not.toContain("remove ");
     expect(readFile(target, ".agro/skills/sandbox/SKILL.md")).toBe("old\n");
   });
 

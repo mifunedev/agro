@@ -166,7 +166,9 @@ step, `agro vendor` deletes each target `.agro/` file that a `retire` glob
 matches, local edits included. The deletion skips each file that the manifest
 `exclude` list matches. `agro vendor` prints `remove <path>` for each deleted
 file. With `--dry-run`, `agro vendor` prints `[dry-run] remove <path>` and
-deletes no file. The `retire` matches inside `.agro/` are the only deletions.
+deletes no file. The `retire` step runs on each `agro vendor` run. When the
+version is equal, `agro vendor` runs only the `retire` step and copies no file.
+The `retire` matches inside `.agro/` are the only deletions.
 
 Flags are in [Lifecycle commands → `agro vendor`](lifecycle-commands.md#equipping-a-checkout-agro-vendor).
 

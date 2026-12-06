@@ -80,32 +80,30 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
   const current = readCliVersion(targetControl);
   const cmp = compareVersions(available, current);
 
+  if (cmp < 0 && !force) {
+    io.stderr(
+      bin + ' update: refusing downgrade (current v' +
+        current +
+        ' > source v' +
+        available +
+        '); pass --force to override\n',
+    );
+    return 1;
+  }
+
+  const overlay = cmp !== 0 || force === true;
   if (cmp > 0) {
     io.stdout(dryPrefix + 'updating ' + targetName + ': ' + current + ' -> ' + available + '\n');
-  } else if (cmp === 0) {
-    if (!force) {
-      io.stdout(dryPrefix + bin + ' update: already up to date (v' + current + ')\n');
-      return 0;
-    }
-    io.stdout(dryPrefix + bin + ' update: re-overlay (v' + current + ', --force)\n');
-  } else {
-    if (!force) {
-      io.stderr(
-        bin + ' update: refusing downgrade (current v' +
-          current +
-          ' > source v' +
-          available +
-          '); pass --force to override\n',
-      );
-      return 1;
-    }
+  } else if (cmp < 0) {
     io.stdout(
       dryPrefix + bin + ' update: downgrading ' + targetName + ': ' + current + ' -> ' + available + ' (--force)\n',
     );
+  } else if (overlay) {
+    io.stdout(dryPrefix + bin + ' update: re-overlay (v' + current + ', --force)\n');
   }
 
   const manifest = loadManifest(fromControl);
-  if (manifest === null) {
+  if (manifest === null && overlay) {
     io.stdout(
       dryPrefix +
         bin + ' update: no ' + targetName + '/manifest.json in source; overlaying all of ' + targetName + '/ (whole-tree mode)\n',
@@ -141,6 +139,11 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
   };
 
   const removed = retireControlPayload(targetControl, manifest, { dryRun }, report);
+
+  if (!overlay) {
+    io.stdout(dryPrefix + bin + ' update: already up to date (v' + current + ')\n');
+    return 0;
+  }
 
   const { skipped } = copyControlPayload(fromControl, targetControl, manifest, { force, dryRun }, report);
 
