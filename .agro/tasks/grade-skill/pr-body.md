@@ -167,6 +167,8 @@ The `reports.mjs` totals follow file name order (G1, G10, G2, ..., G9). The `rep
 - `.gitignore` ignores new files in a task folder, so SKILL.md stages `rubric.md` and `grades.md` there with `git add -f`. Fixed in this PR.
 - Round 2 completeness gaps left unfixed after the stop: the `prd.json` slug for a fix story on an artifact outside a task folder, the folder and grader names for `Round 0-v<n>`, a verbatim grader-brief template, commit-and-pin of an uncommitted `--rubric`, and the `--rounds` reset on a rubric version change that is not a scope change. Dropped: the run stopped with `STOP-CONVERGED`, and these gaps are not defects.
 - The host has no zsh, which causes 7 baseline test failures. Dropped: this change did not cause them.
+- At round 3, the stop rule (`decision: stop`) and the `--rounds` cap held at the same time. SKILL.md does not say which outcome wins. The run records `STOP-CONVERGED`, because the stop rule held in round 2 and again in round 3. Dropped: open for operator direction.
+- The advisor wrote only the run records: `rubric.md`, `grades.md`, `reports/`, `prd.md`, `prd.json`, and the verbatim snapshot of the live PR body in `pr-body.md` at `4d1eaad`. Bounded workers made every other tracked edit.
 - No guard blocked an action during this task's second supervisor brief (US-002, US-003 and the self-grade), and this task used no workaround. This task sent no supervisor message and used no Slack relay.
 
 ## Checklist
