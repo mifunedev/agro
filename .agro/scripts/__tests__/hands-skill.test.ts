@@ -8,6 +8,15 @@ const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const reference = (name: string) => readFileSync(join(skill, "references", `${name}.md`), "utf8");
 const routes = [["hands", "hands"]];
 const sections = ["Choose when", "Prerequisites", "Execute", "Verify", "Cleanup", "Failure remedies"];
+const commandTable = readFileSync(join(root, ".agro/cli/src/command-table.ts"), "utf8");
+const handsVerbs = [.../HANDS_VERBS = \[([^\]]+)\]/.exec(commandTable)![1].matchAll(/"([^"]+)"/g)].map((match) => match[1]);
+const remedyRows = [
+  "| `no console token` | Run `agro auth login`, then run the command again. |",
+  "| A hand without status `running` | Do not resume the hand. Report the status to the operator, and offer the host. |",
+  "| The brain HEAD and the hand HEAD differ | Stop. Report both HEAD values to the operator. |",
+  "| The `docker` provider refuses a write | Stop. Do not add the label `agro.hand=1` or change the brain container. Report the refusal to the operator. |",
+];
+const description = /^description: \|\n((?:  .*(?:\n|$))+)/m.exec(entrypoint)?.[1].replace(/\s+/g, " ").trim() ?? "";
 
 function localLinks(text: string): string[] {
   return [...text.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)]
@@ -25,6 +34,17 @@ describe("hands skill", () => {
     expect(description!.length).toBeLessThanOrEqual(1024);
     expect(description).toContain("TRIGGER when:");
     expect(description).toContain("offload work to a hand");
+    expect(handsVerbs).toHaveLength(10);
+    for (const verb of handsVerbs) expect(description, verb).toMatch(new RegExp(`\\b${verb}\\b`));
+    for (const route of ["/validate-agro", "/herdr", "/worktrees"]) expect(description).toContain(route);
+    expect(description).toMatch(/AGRO validation[^.]*\/validate-agro/);
+    expect(description).toMatch(/interactive process[^.]*\/herdr/);
+    expect(description).toMatch(/checkout isolation[^.]*\/worktrees/);
+    for (const moved of ["hosting matrix", "cgroup probe", "restart test", "Hermes home", "Docker egress", "validation adapter"]) {
+      expect(description).not.toContain(moved);
+    }
+    expect(entrypoint).toMatch(/^# Hands$/m);
+    expect(entrypoint).not.toMatch(/^# Sandbox$/m);
     expect(description).not.toMatch(/agro run|local\/docker|local\/msb/);
     expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(120);
     expect(frontmatter).not.toMatch(/argument-hint:|context: fork/);
@@ -105,6 +125,27 @@ describe("hands skill", () => {
     const choose = hands.slice(hands.indexOf("## Choose when"), hands.indexOf("## Prerequisites"));
     expect(localLinks(choose)).toContain("../SKILL.md");
     expect(choose).toContain("../SKILL.md#select-a-route");
+  });
+
+  it("states the console token order, the lifecycle authority, and one remedy table", () => {
+    const hands = reference("hands");
+    const prerequisites = hands.slice(hands.indexOf("## Prerequisites"), hands.indexOf("## Execute"));
+    expect(prerequisites).toContain("A console brain reads the brain token, then the `agro auth login` credentials.");
+    expect(prerequisites).toContain("`no console token`");
+    expect(prerequisites).toContain("run `agro auth login`");
+    expect(hands).toContain("agro hands lifecycle <hand>");
+    expect(hands).toContain("The `lifecycle` subcommand needs operator authority.");
+    const remedies = hands.slice(hands.indexOf("## Failure remedies"));
+    const rows = remedies.split("\n").filter((line) => line.startsWith("|"));
+    expect(rows[0]).toBe("| Failure | Remedy |");
+    expect(rows[1]).toMatch(/^\|-+\|-+\|$/);
+    expect(rows.slice(2, 6)).toEqual(remedyRows);
+    const later = rows.slice(6).join("\n");
+    for (const guard of ["HTTP 403, stop. Do not retry", "BRAIN_TOKEN_FORBIDDEN", "BRAIN_TOKEN_TARGET_FORBIDDEN", "without the tag `agro-hand`",
+      "to the brain itself", "If a guard refuses, stop", "lacks a tool that the command needs, stop"]) {
+      expect(later, guard).toContain(guard);
+    }
+    expect(remedies.split("\n").filter((line) => line.trim() && !line.startsWith("|") && !line.startsWith("#"))).toEqual([]);
   });
 
   it("documents clone retrieval prerequisites before fetch", () => {
