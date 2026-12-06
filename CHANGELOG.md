@@ -11,7 +11,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Changed
 
 - Replace the `sandbox` skill with the `hands` skill for host-or-hand selection and the `validate-agro` skill for AGRO validation ([#1729](https://github.com/mifunedev/agro/issues/1729)).
-- `agro vendor` now deletes each `.agro/` file that the source `retire` list matches, so an upgrade deletes the `.agro/skills/sandbox` folder without a manual `rm -rf` ([#1729](https://github.com/mifunedev/agro/issues/1729), [#1733](https://github.com/mifunedev/agro/issues/1733)).
+- `agro vendor` deletes each `.agro/` file that the source `retire` list matches and skips each file that the manifest `exclude` list matches. An upgrade now deletes the `.agro/skills/sandbox` folder ([#1729](https://github.com/mifunedev/agro/issues/1729), [#1733](https://github.com/mifunedev/agro/issues/1733)).
 
 ## [0.46.0] - 2026-12-05
 
