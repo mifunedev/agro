@@ -5,6 +5,7 @@ export interface Manifest {
   include: string[];
   exclude: string[];
   rootInclude?: string[];
+  retire?: string[];
 }
 
 const REGEX_SPECIAL = new Set(['.', '+', '?', '^', '$', '{', '}', '(', ')', '|', '[', ']', '\\']);
@@ -70,6 +71,7 @@ export function loadManifest(fromOh: string): Manifest | null {
       include: parsed.include,
       exclude: Array.isArray(parsed.exclude) ? parsed.exclude : [],
       rootInclude: Array.isArray(parsed.rootInclude) ? parsed.rootInclude : [],
+      retire: Array.isArray(parsed.retire) ? parsed.retire : [],
     };
   } catch {
     return null;

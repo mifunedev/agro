@@ -15,5 +15,9 @@
     "**/dist/**",
     "**/.env",
     "**/auth.json"
+  ],
+  "retire": [
+    "skills/sandbox/**",
+    "skills/remote-sandbox/**"
   ]
 }

@@ -117,7 +117,7 @@ describe("shouldShip", () => {
 
 
 describe("loadManifest", () => {
-  it("present + valid → returns parsed {include, exclude, rootInclude}", () => {
+  it("present + valid → returns parsed {include, exclude, rootInclude, retire}", () => {
     const dir = mkTmp();
     fs.writeFileSync(
       path.join(dir, "manifest.json"),
@@ -131,7 +131,41 @@ describe("loadManifest", () => {
       include: ["cli/**"],
       exclude: ["**/dist/**"],
       rootInclude: ["assets/**"],
+      retire: [],
     });
+  });
+
+  it("`retire` array → returned as parsed", () => {
+    const dir = mkTmp();
+    fs.writeFileSync(
+      path.join(dir, "manifest.json"),
+      JSON.stringify({
+        include: ["skills/**"],
+        retire: ["skills/sandbox/**", "skills/remote-sandbox/**"],
+      }),
+    );
+    expect(loadManifest(dir)?.retire).toEqual([
+      "skills/sandbox/**",
+      "skills/remote-sandbox/**",
+    ]);
+  });
+
+  it("absent `retire` → []", () => {
+    const dir = mkTmp();
+    fs.writeFileSync(
+      path.join(dir, "manifest.json"),
+      JSON.stringify({ include: ["skills/**"] }),
+    );
+    expect(loadManifest(dir)?.retire).toEqual([]);
+  });
+
+  it("non-array `retire` → []", () => {
+    const dir = mkTmp();
+    fs.writeFileSync(
+      path.join(dir, "manifest.json"),
+      JSON.stringify({ include: ["skills/**"], retire: "skills/sandbox/**" }),
+    );
+    expect(loadManifest(dir)?.retire).toEqual([]);
   });
 
   it("absent manifest.json → null", () => {
@@ -163,7 +197,7 @@ describe("loadManifest", () => {
     expect(loadManifest(dir)).toBeNull();
   });
 
-  it("`include` present but no `exclude`/`rootInclude` → both default to []", () => {
+  it("`include` present but no `exclude`/`rootInclude`/`retire` → all default to []", () => {
     const dir = mkTmp();
     fs.writeFileSync(
       path.join(dir, "manifest.json"),
@@ -173,6 +207,7 @@ describe("loadManifest", () => {
       include: ["cli/**", "README.md"],
       exclude: [],
       rootInclude: [],
+      retire: [],
     });
   });
 });
