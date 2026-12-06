@@ -39,6 +39,22 @@
     figure { margin: 0; }
     figure img { width: 100%; min-height: 120px; border: 1px solid var(--line); border-radius: 6px; background: #0b0d11; color: var(--muted); }
     figcaption { color: var(--muted); font-size: 13px; }
+    .arch { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; }
+    .arch-diagram { overflow-x: auto; }
+    .arch-diagram svg { width: 100%; min-width: 520px; display: block; }
+    .lane { fill: #12151b; stroke: var(--line); }
+    .lane-label { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--muted); letter-spacing: 1px; }
+    .wire { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+    .node { cursor: pointer; outline: none; }
+    .node rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .node text { fill: var(--text); font-size: 13px; }
+    .node .sub { fill: var(--muted); font-size: 11px; }
+    .node:hover rect, .node:focus-visible rect { stroke: var(--accent); }
+    .node[aria-pressed=true] rect { stroke: var(--accent); stroke-width: 2.5; }
+    .node-detail { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+    .node-detail dl { margin: 0; }
+    .node-detail dt { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .node-detail dd { margin: 0; }
     .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
     .stage, .screen { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
     .screen-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
@@ -69,6 +85,7 @@
     @media (max-width: 720px) {
       main { padding: 10px; }
       #board { grid-template-columns: 1fr; }
+      .arch { grid-template-columns: 1fr; }
       #gantt { grid-template-columns: 130px auto; }
     }
   </style>
@@ -147,9 +164,41 @@
 
     <section id="view-design" role="tabpanel" aria-labelledby="tab-design" hidden>
       <div class="panel">
-        <h2>Design (option A)</h2>
+        <h2>Design (option A) <span class="pill prop">PROPOSAL</span></h2>
+        <p class="lead">Select a component to see its input, output, failure path, and stories.</p>
+        <div class="arch">
+          <div class="arch-diagram">
+            <svg viewBox="0 0 720 220" role="group" aria-label="Component diagram: &lt;system&gt;">
+              <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#9aa3b2"/></marker></defs>
+              <rect class="lane" x="10" y="10" width="340" height="200" rx="10"/><text class="lane-label" x="26" y="34">&lt;HOST OR BOUNDARY A&gt;</text>
+              <rect class="lane" x="370" y="10" width="340" height="200" rx="10"/><text class="lane-label" x="386" y="34">&lt;HOST OR BOUNDARY B&gt;</text>
+              <g id="design-nodes"></g>
+            </svg>
+          </div>
+          <div class="node-detail" id="design-detail" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Contract</h2>
+        <table class="t" id="design-contract">
+          <thead><tr><th>Endpoint, key, or field</th><th>Purpose</th><th>Contract</th><th>Stories</th></tr></thead>
+          <tbody><tr><td><code>&lt;POST /v1/resource or config.key&gt;</code></td><td>&lt;purpose&gt;</td><td>&lt;exact contract: type, valid range, error&gt;</td><td>US-001</td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>States</h2>
+        <table class="t" id="design-states">
+          <thead><tr><th>State</th><th>Transition</th><th>On failure</th><th>Stories</th></tr></thead>
+          <tbody>
+            <tr><td><code>&lt;state&gt;</code></td><td>&lt;event&gt; → <code>&lt;next state&gt;</code></td><td>&lt;failure path&gt;</td><td>US-001</td></tr>
+            <tr><td><code>&lt;next state&gt;</code></td><td>&lt;event&gt; → <code>&lt;final state&gt;</code></td><td>&lt;failure path&gt;</td><td>US-002</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Stages</h2>
         <div class="stages">
-          <article class="stage" id="stage-1"><h3>1. &lt;stage&gt; <span class="pill prop">PROPOSAL</span></h3><p>Actor: &lt;actor&gt;. Input: &lt;input&gt;. Output: &lt;output&gt;.</p><p>On failure: &lt;failure path&gt;.</p><p><span class="pill">US-001</span></p></article>
+          <article class="stage" id="stage-1"><h3>1. &lt;stage&gt; <span class="pill prop">PROPOSAL</span></h3><p>Actor: &lt;actor&gt;. Input: &lt;input&gt;. Output: &lt;output&gt;.</p><p>Policy: <code>&lt;key&gt;: &lt;literal value&gt;</code>.</p><ol><li>&lt;step&gt;</li><li>&lt;step&gt;</li></ol><p>On failure: &lt;failure path&gt;. Rollback: &lt;rollback&gt;.</p><p><span class="pill">US-001</span></p></article>
           <article class="stage" id="stage-2"><h3>2. &lt;stage&gt; <span class="pill prop">PROPOSAL</span></h3><p>Actor: &lt;actor&gt;. Input: &lt;input&gt;. Output: &lt;output&gt;.</p><p>On failure: &lt;failure path&gt;.</p><p><span class="pill">US-002</span></p></article>
         </div>
       </div>
@@ -203,6 +252,13 @@ $ echo $?
         { id: "US-003", epic: "E1", title: "Operator approves <decision>", story: "As the operator, I approve <decision> before <story> starts.", status: "backlog", priority: "P1", worker: "operator", deps: ["US-002"], mins: 0, gate: true,
           ac: ["<approval recorded>"], files: [] }
       ];
+      const DESIGN = {
+        nodes: [
+          { id: "n1", lane: 0, name: "<component 1>", input: "<input of component 1>", output: "<output of component 1>", failure: "<failure path>", stories: ["US-001"], to: ["n2"] },
+          { id: "n2", lane: 0, name: "<component 2>", input: "<input of component 2>", output: "<output of component 2>", failure: "<failure path>", stories: ["US-001", "US-002"], to: ["n3"] },
+          { id: "n3", lane: 1, name: "<component 3>", input: "<input of component 3>", output: "<output of component 3>", failure: "<failure path>", stories: ["US-002"], to: [] }
+        ]
+      };
       const COLUMNS = [
         { id: "backlog", name: "Backlog" },
         { id: "progress", name: "In progress" },
@@ -313,6 +369,42 @@ $ echo $?
         el("gantt").innerHTML = html;
       }
 
+      let selectedNode = DESIGN.nodes.length ? DESIGN.nodes[0].id : null;
+      function nodeBoxes() {
+        const rows = {};
+        return Object.fromEntries(DESIGN.nodes.map((n) => {
+          const row = rows[n.lane] = (rows[n.lane] ?? -1) + 1;
+          return [n.id, { x: 30 + n.lane * 360, y: 54 + row * 86, w: 300, h: 60 }];
+        }));
+      }
+      function designNodes() {
+        const box = nodeBoxes();
+        const wire = (a, b) => a.x === b.x
+          ? `M${a.x + a.w / 2} ${a.y + a.h} V${b.y}`
+          : `M${a.x + a.w} ${a.y + a.h / 2} H${(a.x + a.w + b.x) / 2} V${b.y + b.h / 2} H${b.x}`;
+        const wires = DESIGN.nodes.flatMap((n) => (n.to || []).filter((t) => box[t]).map((t) => `<path class="wire" marker-end="url(#arrow)" d="${wire(box[n.id], box[t])}"/>`));
+        const nodes = DESIGN.nodes.map((n) => {
+          const b = box[n.id];
+          return `<g class="node" data-node="${esc(n.id)}" tabindex="0" role="button" aria-pressed="${n.id === selectedNode}" aria-label="Inspect ${esc(n.name)}">
+            <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"/><text x="${b.x + 14}" y="${b.y + 25}">${esc(n.name)}</text><text class="sub" x="${b.x + 14}" y="${b.y + 45}">${esc(n.stories.join(" · "))}</text></g>`;
+        });
+        el("design-nodes").innerHTML = wires.join("") + nodes.join("");
+      }
+      function designDetail() {
+        const n = DESIGN.nodes.find((d) => d.id === selectedNode);
+        el("design-detail").innerHTML = n ? `<h3>${esc(n.name)}</h3><dl>
+          <dt>Input</dt><dd>${esc(n.input)}</dd>
+          <dt>Output</dt><dd>${esc(n.output)}</dd>
+          <dt>On failure</dt><dd>${esc(n.failure)}</dd>
+          <dt>Stories</dt><dd>${n.stories.map((id) => `<span class="pill">${esc(id)}</span>`).join(" ")}</dd></dl>` : "";
+      }
+      function selectNode(id) {
+        if (!DESIGN.nodes.some((n) => n.id === id)) return;
+        selectedNode = id;
+        document.querySelectorAll("[data-node]").forEach((g) => g.setAttribute("aria-pressed", String(g.dataset.node === id)));
+        if (el("design-detail")) designDetail();
+      }
+
       function show(id) {
         const s = byId[id];
         if (!s || !el("detail") || !el("detail-body")) return;
@@ -329,7 +421,9 @@ $ echo $?
         [["progress"], progress],
         [["scope-table"], scopeTable],
         [["board"], board],
-        [["gantt", "gantt-summary"], gantt]
+        [["gantt", "gantt-summary"], gantt],
+        [["design-nodes"], designNodes],
+        [["design-detail"], designDetail]
       ];
       function render() {
         for (const [ids, draw] of renderers) if (ids.every((id) => el(id))) draw();
@@ -358,6 +452,8 @@ $ echo $?
         const link = e.target.closest("a.card-link");
         if (link) { e.preventDefault(); goto(link.getAttribute("href").slice(1)); return; }
         if (e.target.closest("input, label")) return;
+        const node = e.target.closest("[data-node]");
+        if (node) { selectNode(node.dataset.node); return; }
         const story = e.target.closest("[data-story]");
         if (story) show(story.dataset.story);
       });
@@ -370,7 +466,9 @@ $ echo $?
       });
       document.addEventListener("keydown", (e) => {
         const card = e.target.closest && e.target.closest(".card[data-story]");
-        if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); show(card.dataset.story); }
+        if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); show(card.dataset.story); return; }
+        const node = e.target.closest && e.target.closest("[data-node]");
+        if (node && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectNode(node.dataset.node); }
       });
       const tabs = [...document.querySelectorAll("[role=tab]")];
       tabs.forEach((tab) => tab.addEventListener("click", () => {

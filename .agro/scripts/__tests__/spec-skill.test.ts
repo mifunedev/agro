@@ -105,8 +105,44 @@ describe("spec skill", () => {
     expect(html).not.toMatch(/localStorage|sessionStorage|\bfetch\(|XMLHttpRequest/);
     expect(html).not.toMatch(/<!--|\/\*|^\s*\/\/ /m);
   });
+
+  const designView = () => template().slice(template().indexOf('id="view-design"'), template().indexOf('id="view-mock"'));
+
+  it("gives the Design view an inline svg component diagram with lanes and a node detail panel", () => {
+    const view = designView();
+    const svg = /<svg\b[\s\S]*?<\/svg>/.exec(view)?.[0];
+    expect(svg).toBeDefined();
+    expect(svg!.match(/<rect class="lane"/g)!.length).toBeGreaterThanOrEqual(2);
+    expect(svg!.match(/class="lane-label"/g)!.length).toBe(svg!.match(/<rect class="lane"/g)!.length);
+    expect(svg).toContain('id="design-nodes"');
+    expect(view).toContain('id="design-detail"');
+    expect(template().match(/\bconst DESIGN\b/g)).toHaveLength(1);
+  });
+
+  it("gives the Design view a contract table and a state table", () => {
+    const view = designView();
+    const headers = (id: string) => {
+      const table = new RegExp(`<table[^>]*id="${id}"[\\s\\S]*?</table>`).exec(view)?.[0];
+      expect(table, id).toBeDefined();
+      return [.../<th>([^<]+)<\/th>/g[Symbol.matchAll](/<thead>[\s\S]*?<\/thead>/.exec(table!)![0])].map((match) => match[1]);
+    };
+    expect(headers("design-contract").length).toBeGreaterThanOrEqual(3);
+    expect(headers("design-states")).toEqual(["State", "Transition", "On failure", "Stories"]);
+  });
+
+  it("keeps the PROPOSAL label and the stage anchors that the Kanban cards link to", () => {
+    const view = designView();
+    expect(view).toContain('class="pill prop">PROPOSAL<');
+    const anchors = [...view.matchAll(/\bid="(stage-\d+)"/g)].map((match) => match[1]);
+    expect(anchors).toContain("stage-1");
+    for (const story of baseStories()) {
+      if (story.link?.startsWith("#stage-")) expect(anchors, story.id).toContain(story.link.slice(1));
+    }
+    expect(template()).not.toMatch(/localStorage|sessionStorage/);
+  });
 });
 
+type DesignNode = { id: string; lane: number; name: string; input: string; output: string; failure: string; stories: string[]; to?: string[] };
 type Story = { id: string; status: string; deps: string[]; mins: number; gate?: boolean; link?: string; [field: string]: unknown };
 type Stub = { id: string; innerHTML: string; hidden: boolean; open: boolean; [key: string]: unknown };
 
@@ -115,11 +151,17 @@ function baseStories(): Story[] {
   return new Function(`return ${literal};`)() as Story[];
 }
 
-function runTemplate(stories: Story[], removeSections: string[] = [], hash = "") {
+function baseDesign(): { nodes: DesignNode[] } {
+  const literal = /const DESIGN = (\{[\s\S]*?\n {6}\});/.exec(template())?.[1];
+  return new Function(`return ${literal};`)() as { nodes: DesignNode[] };
+}
+
+function runTemplate(stories: Story[], removeSections: string[] = [], hash = "", design?: { nodes: DesignNode[] }) {
   let html = template();
   for (const section of removeSections) html = html.replace(new RegExp(`<section id="${section}"[\\s\\S]*?</section>`), "");
   const script = /<script>([\s\S]*?)<\/script>/.exec(html)![1]
-    .replace(/const STORIES = \[[\s\S]*?\n {6}\];/, `const STORIES = ${JSON.stringify(stories)};`);
+    .replace(/const STORIES = \[[\s\S]*?\n {6}\];/, `const STORIES = ${JSON.stringify(stories)};`)
+    .replace(/const DESIGN = \{[\s\S]*?\n {6}\};/, (literal) => (design ? `const DESIGN = ${JSON.stringify(design)};` : literal));
   const panelOf = new Map<string, string>();
   for (const [section, panel] of html.matchAll(/<section id="(view-[a-z]+)"[\s\S]*?<\/section>/g)) {
     for (const [, id] of section.matchAll(/\bid="([^"]+)"/g)) panelOf.set(id, panel);
@@ -153,12 +195,15 @@ function runTemplate(stories: Story[], removeSections: string[] = [], hash = "")
     innerWidth: 1280,
   };
   runInNewContext(script, context);
-  const dispatch = (type: string, attribute: string, value: string, extra: Record<string, unknown> = {}) => {
-    const target = { closest: (selector: string) => (selector === `[data-${attribute}]` ? { dataset: { [attribute]: value }, ...extra } : null) };
-    for (const handler of handlers[type] ?? []) handler({ target, stopPropagation() {}, preventDefault() {} });
+  const fire = (type: string, target: unknown, event: Record<string, unknown> = {}) => {
+    for (const handler of handlers[type] ?? []) handler({ target, stopPropagation() {}, preventDefault() {}, ...event });
+  };
+  const dispatch = (type: string, attribute: string, value: string, extra: Record<string, unknown> = {}, event: Record<string, unknown> = {}) => {
+    const match = { dataset: { [attribute]: value }, ...extra };
+    fire(type, { closest: (selector: string) => (selector === `[data-${attribute}]` ? match : null) }, event);
   };
   const html_ = (id: string) => elements.get(id)?.innerHTML ?? "";
-  return { html: html_, dispatch, elements, clicked };
+  return { html: html_, dispatch, fire, elements, clicked };
 }
 
 describe("spec template script", () => {
@@ -266,6 +311,61 @@ describe("spec template script", () => {
     expect(runTemplate(baseStories(), [], "#mock-m1").clicked).toEqual(["tab-mock"]);
     expect(runTemplate(baseStories(), [], "#gantt").clicked).toEqual(["tab-gantt"]);
     expect(runTemplate(baseStories(), [], "#nothing-here").clicked).toEqual([]);
+  });
+
+  it("draws each Design node as a focusable button tied to a placeholder story", () => {
+    const design = baseDesign();
+    const ids = new Set(baseStories().map((story) => story.id));
+    expect(design.nodes.length).toBeGreaterThanOrEqual(2);
+    const page = runTemplate(baseStories());
+    for (const node of design.nodes) {
+      const drawn = new RegExp(`<g [^>]*data-node="${node.id}"[^>]*>`).exec(page.html("design-nodes"))?.[0];
+      expect(drawn, node.id).toBeDefined();
+      expect(drawn).toContain('tabindex="0"');
+      expect(drawn).toContain('role="button"');
+      expect(node.stories.length, node.id).toBeGreaterThan(0);
+      for (const story of node.stories) expect(ids.has(story), story).toBe(true);
+    }
+  });
+
+  it("fills the Design detail panel with the input, output, failure path, and stories of the selected node", () => {
+    const design = baseDesign();
+    design.nodes[0] = { ...design.nodes[0], input: "input-one", output: "output-one", failure: "failure-one", stories: ["US-001"] };
+    design.nodes[1] = { ...design.nodes[1], input: "input-two", output: "output-two", failure: "failure-two", stories: ["US-002"] };
+    const page = runTemplate(baseStories(), [], "", design);
+    expect(page.html("design-detail")).toContain("input-one");
+    page.dispatch("click", "node", design.nodes[1].id);
+    for (const text of ["Input", "Output", "On failure", "Stories", "input-two", "output-two", "failure-two", "US-002"]) {
+      expect(page.html("design-detail"), text).toContain(text);
+    }
+    expect(page.html("design-detail")).not.toContain("input-one");
+    expect(page.elements.get("detail")?.open).toBe(false);
+    page.dispatch("keydown", "node", design.nodes[0].id, {}, { key: "Enter" });
+    expect(page.html("design-detail")).toContain("input-one");
+  });
+
+  it("escapes each Design field that reaches the page", () => {
+    const hostile = '<b>"x';
+    const design = baseDesign();
+    design.nodes[0] = { ...design.nodes[0], name: hostile, input: hostile, output: hostile, failure: hostile, stories: [hostile] };
+    const page = runTemplate(baseStories(), [], "", design);
+    for (const id of ["design-nodes", "design-detail"]) {
+      expect(page.html(id), id).not.toContain(hostile);
+      expect(page.html(id), id).toContain("&lt;b&gt;&quot;x");
+    }
+  });
+
+  it("skips the Design renderer when the agent removes the Design part", () => {
+    const page = runTemplate(baseStories(), ["view-design"]);
+    expect(page.html("progress")).toContain("1/3 done");
+    expect(() => page.dispatch("click", "node", baseDesign().nodes[0].id)).not.toThrow();
+  });
+
+  it("opens the Design view from a Kanban card link to a stage", () => {
+    const page = runTemplate(baseStories());
+    const link = { getAttribute: (name: string) => (name === "href" ? "#stage-1" : null) };
+    page.fire("click", { closest: (selector: string) => (selector === "a.card-link" ? link : null) });
+    expect(page.clicked).toEqual(["tab-design"]);
   });
 
   it("keeps a gate at T+0 on the chart and leaves gates out of the total effort", () => {
