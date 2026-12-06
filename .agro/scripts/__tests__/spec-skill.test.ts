@@ -627,13 +627,18 @@ describe("spec serve.py", () => {
     mkdirSync(join(site, ".hidden"));
     writeFileSync(join(site, ".hidden", "x"), "hidden");
     writeFileSync(join(site, "evidence", ".notes"), "hidden");
+    mkdirSync(join(site, ".git"));
+    writeFileSync(join(site, ".git", "config"), "hidden");
+    symlinkSync(".env", join(site, "env"));
+    symlinkSync(".git/config", join(site, "cfg"));
+    symlinkSync(".git", join(site, "gitdir"));
     const port = await freePort();
     const secret = "test-only-passphrase";
     const server = start(port, secret);
     try {
       await server.ready;
       const base = `http://127.0.0.1:${port}`;
-      for (const path of ["/escape.txt", "/escape-dir/secret.txt", "/.env", "/.hidden/x", "/evidence/.notes", "/%2Eenv", "/evidence/../.env"]) {
+      for (const path of ["/escape.txt", "/escape-dir/secret.txt", "/.env", "/.hidden/x", "/evidence/.notes", "/%2Eenv", "/evidence/../.env", "/env", "/cfg", "/gitdir/config"]) {
         for (const method of ["GET", "HEAD"]) {
           const response = await fetch(`${base}${path}`, { method, headers: basic("spec", secret), redirect: "manual" });
           expect(response.status, `${method} ${path}`).toBe(404);

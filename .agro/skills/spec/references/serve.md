@@ -84,6 +84,7 @@ slash, also when the directory holds an `index.html` file.
 
 - With valid credentials, a request for a path whose real path is outside `--directory` gets HTTP 404. A symbolic link cannot expose a file outside `--directory`.
 - With valid credentials, a request for a path with a segment that starts with `.` gets HTTP 404, for example `/.env` or `/.git/config`.
+- `serve.py` also checks the real path for a segment that starts with `.`. A symbolic link with a plain name that points at a dotfile or into a dot folder, for example `env -> .env` or `cfg -> .git/config`, gets HTTP 404.
 
 To set a passphrase, set `SPEC_PASSPHRASE` inline on the command in the tmux
 session. The passphrase must have at least 16 characters. If `SPEC_PASSPHRASE`
