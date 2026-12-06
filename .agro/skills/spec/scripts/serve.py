@@ -44,8 +44,16 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
+    def refused(self, path):
+        relative = os.path.relpath(path, self.directory)
+        if any(segment.startswith(".") for segment in relative.split(os.sep) if segment):
+            return True
+        root = os.path.realpath(self.directory)
+        return os.path.commonpath([os.path.realpath(path), root]) != root
+
     def send_head(self):
-        if os.path.isdir(self.translate_path(self.path)):
+        path = self.translate_path(self.path)
+        if self.refused(path) or os.path.isdir(path):
             self.send_error(404)
             return None
         return super().send_head()

@@ -82,6 +82,9 @@ and the tunnel starts. `serve.py` lists no directory. With valid credentials, a
 request for a directory other than `/` gets HTTP 404, with or without a trailing
 slash, also when the directory holds an `index.html` file.
 
+- With valid credentials, a request for a path whose real path is outside `--directory` gets HTTP 404. A symbolic link cannot expose a file outside `--directory`.
+- With valid credentials, a request for a path with a segment that starts with `.` gets HTTP 404, for example `/.env` or `/.git/config`.
+
 To set a passphrase, set `SPEC_PASSPHRASE` inline on the command in the tmux
 session. The passphrase must have at least 16 characters. If `SPEC_PASSPHRASE`
 has fewer than 16 characters, `serve.py` exits with code 2. The error message

@@ -1,5 +1,5 @@
 import { spawn, spawnSync, type ChildProcess } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -505,6 +505,36 @@ describe("spec serve.py", () => {
       expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
     } finally {
       await stop(server.child);
+    }
+  });
+
+  it("refuses a symlink that leaves the directory and each dot segment, with credentials", async () => {
+    const outside = mkdtempSync(join(tmpdir(), "spec-outside-"));
+    writeFileSync(join(outside, "secret.txt"), "outside");
+    symlinkSync(join(outside, "secret.txt"), join(site, "escape.txt"));
+    symlinkSync(outside, join(site, "escape-dir"));
+    writeFileSync(join(site, ".env"), "TOKEN=x");
+    mkdirSync(join(site, ".hidden"));
+    writeFileSync(join(site, ".hidden", "x"), "hidden");
+    writeFileSync(join(site, "evidence", ".notes"), "hidden");
+    const port = await freePort();
+    const secret = "test-only-passphrase";
+    const server = start(port, secret);
+    try {
+      await server.ready;
+      const base = `http://127.0.0.1:${port}`;
+      for (const path of ["/escape.txt", "/escape-dir/secret.txt", "/.env", "/.hidden/x", "/evidence/.notes", "/%2Eenv", "/evidence/../.env"]) {
+        for (const method of ["GET", "HEAD"]) {
+          const response = await fetch(`${base}${path}`, { method, headers: basic("spec", secret), redirect: "manual" });
+          expect(response.status, `${method} ${path}`).toBe(404);
+          expect(await response.text(), path).not.toMatch(/outside|hidden|TOKEN/);
+        }
+      }
+      expect((await fetch(`${base}/.env`)).status).toBe(401);
+      expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
+    } finally {
+      await stop(server.child);
+      rmSync(outside, { recursive: true, force: true });
     }
   });
 
