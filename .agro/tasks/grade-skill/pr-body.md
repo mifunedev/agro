@@ -4,6 +4,8 @@ Closes #1736
 
 - [x] US-001: Add the canonical /grade skill
 - [x] US-002: Apply the grading-run lessons E1-E12 to /grade
+- [x] US-003: Fix round 2 of the /grade self-grade
+- [x] US-004: Correctness-channel fix after STOP-CONVERGED
 
 ## What the issue asked for
 
@@ -44,13 +46,13 @@ The advisor never grades and never edits the artifact.
 
 Changes applied from the grading-run brief (`grade-skill-brief.md` at `ryaneggz/pages@8918a1e`):
 
-- E1 (L1): SKILL.md § 2 items 1–3. Graders read only through `git show <sha>:<path>` or the PR head SHA. A fix worker can edit while graders grade the previous revision.
+- E1 (L1): SKILL.md § 2 items 1–3: graders read only through `git show <sha>:<path>` or the PR head SHA. SKILL.md § 2 item 4: a fix worker can edit while graders grade the previous revision.
 - E2 (L2): SKILL.md Rule 4 and the "Discarded dispatch" note shape in § 3.
 - E3 (L3): SKILL.md Rules 1–3, § 1 items 8–9, the round heading `(rubric v<n>)` in § 3; `rubric-template.md` has the `Rubric version` and `Change from version` lines and the re-grade rule.
 - E4 (L4): `stats.mjs --prev-scores`, sample SD (n − 1), `spread` = max(`sd_prev`, `sd`), `decision: stop` when `delta <= spread`. The script no longer accepts `--prev <mean>` and has no fallback. SKILL.md § 3 documents the rule and gives recomputed example values.
 - E5 (L5): 6 to 15 criteria in SKILL.md § 1 and in `rubric-template.md`.
-- E6 (L6): new `scripts/reports.mjs`; SKILL.md § 2 "Check each report" item 1 runs it, and item 2 keeps the one-replacement rule.
-- E7 (L7): SKILL.md § 2 item 4 and § 4 items 3, 5, and 8. The advisor verifies each finding before a fix brief. The worker reports skipped false findings. `grades.md` records rejected findings.
+- E6 (L6): new `scripts/reports.mjs`; SKILL.md § 2 "Check each report" item 1 runs it, item 3 keeps the one-replacement rule, and item 4 runs it again after each replacement.
+- E7 (L7): SKILL.md Rule 9, § 2 "Check each report" item 7, and § 4 items 3, 5, and 8. The advisor verifies each finding before a fix brief. The worker reports skipped false findings. `grades.md` records rejected findings.
 - E8 (L8): SKILL.md § 4 "Correctness channel" and the `STOP-CONVERGED` row in Outcomes.
 - E9 (L9): SKILL.md § 4 items 1–2; `reports.mjs` prints `mean C<k>`; the round template records the mean per criterion and the first-gap counts.
 - E10 (L10): SKILL.md § 4 item 6; `rubric-template.md` offers an optional concision and readability criterion.
@@ -59,7 +61,7 @@ Changes applied from the grading-run brief (`grade-skill-brief.md` at `ryaneggz/
 
 Declined changes: none.
 
-Lesson-versus-operator-method conflicts: one addition. The operator method says "stop when the mean gain is no more than the spread between graders" and names no statistic. L4 names the statistic (the larger sample SD of the two rounds) and keeps the rule. The `--rounds` cap adds a stop condition that the operator method does not have. The cap is listed as an open decision ("Round cap"). The 15-criteria cap adds a construction limit.
+Lesson-versus-operator-method conflicts: three additions. The operator method says "stop when the mean gain is no more than the spread between graders" and names no statistic. L4 names the statistic (the larger sample SD of the two rounds) and keeps the rule. The `--rounds` cap adds a stop condition that the operator method does not have. The cap is listed as an open decision ("Round cap"). The 15-criteria cap adds a construction limit.
 
 Other divergences:
 
@@ -90,7 +92,6 @@ Each item gives the default in this PR and the alternative.
 
 ## What remains unverified
 
-- The grading rounds after round 0 run on the new head. The advisor records them in `grades.md`.
 - On this host, 7 tests in `herdr-default.test.ts` fail because zsh is absent. They also fail on `origin/development`. CI installs zsh.
 - Test-first order for `stats.mjs` and `reports.mjs`: each script and its test arrived in one commit.
 
@@ -112,7 +113,7 @@ The skill grades itself. Rubric: `.agro/tasks/grade-skill/rubric.md` (version 1,
 
 Round record: `.agro/tasks/grade-skill/grades.md`. Round 0 graded head `0d7040b` (mean 0.709, SD 0.012).
 
-Results: recorded in grades.md; the advisor adds the final means after the last round.
+Results: round 0 (baseline, `0d7040b`) mean 0.709; round 1 mean 0.925 (continue); round 2 mean 0.922, delta −0.003 ≤ spread 0.017, STOP-CONVERGED; round 3 grades this correctness fix (US-004), and a records worker adds its mean after the round as an ungraded post-final line.
 
 The live record of the source run is at `ryaneggz/pages@8918a1e` (`mifune-http-aliases/grades.md`).
 
@@ -156,6 +157,7 @@ The `reports.mjs` and `stats.mjs` output for rounds 0 and 1 matches the values i
 - An unattended loop needs a cap: `--rounds` defaults to 3 for each rubric version and ends with `STOP-OPERATOR`. Fixed in this PR.
 - Grader arithmetic needed a check. `reports.mjs` recomputes each total; round 0 had no arithmetic error. Fixed in this PR.
 - `.gitignore` ignores new files in a task folder, so SKILL.md stages `rubric.md` and `grades.md` there with `git add -f`. Fixed in this PR.
+- Round 2 completeness gaps left unfixed after the stop: the `prd.json` slug for a fix story on an artifact outside a task folder, the folder and grader names for `Round 0-v<n>`, a verbatim grader-brief template, commit-and-pin of an uncommitted `--rubric`, and the `--rounds` reset on a rubric version change that is not a scope change. Dropped: the run stopped with `STOP-CONVERGED`, and these gaps are not defects.
 - The host has no zsh, which causes 7 baseline test failures. Dropped: this change did not cause them.
 - No guard blocked an action during this task's second supervisor brief (US-002, US-003 and the self-grade), and this task used no workaround. This task sent no supervisor message and used no Slack relay.
 

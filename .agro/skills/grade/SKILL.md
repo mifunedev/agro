@@ -267,7 +267,9 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
    Dispatch the story with `/delegate`. The worker edits the artifact on the
    owner checkout or branch of the artifact. For a PR, the worker edits
    `pr-body.md`. After the worker commits, publish the body with
-   `gh pr edit <n> --body-file <dir>/pr-body.md`.
+   `gh pr edit <n> --body-file <dir>/pr-body.md`. Publication of the
+   `pr-body.md` of the fix worker with `gh pr edit` is not an advisor edit of
+   the artifact (Rule 6).
 8. Record each finding that the worker skips as a rejected finding in
    `grades.md`.
 9. Grade the new revision with the same rubric version and the same council
