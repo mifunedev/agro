@@ -78,8 +78,9 @@ If the port is busy, `serve.py` exits with code 1.
 
 A request for exactly `/` gets HTTP 302 to `/spec.html` with an empty body,
 with or without credentials. The `curl -fsS` probe of `run.sh` then succeeds,
-and the tunnel starts. `serve.py` lists no directory. A request for a directory
-gets HTTP 404.
+and the tunnel starts. `serve.py` lists no directory. With valid credentials, a
+request for a directory other than `/` gets HTTP 404, with or without a trailing
+slash, also when the directory holds an `index.html` file.
 
 To set a passphrase, set `SPEC_PASSPHRASE` inline on the command in the tmux
 session. The passphrase must have at least 16 characters. If `SPEC_PASSPHRASE`

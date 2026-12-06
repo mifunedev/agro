@@ -286,6 +286,8 @@ describe("spec serve.py", () => {
   writeFileSync(join(site, "spec.html"), "<!DOCTYPE html><title>spec</title>");
   mkdirSync(join(site, "evidence"));
   writeFileSync(join(site, "evidence", "notes.md"), "notes");
+  mkdirSync(join(site, "pages"));
+  writeFileSync(join(site, "pages", "index.html"), "<title>index</title>");
 
   afterAll(() => {
     for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
@@ -394,7 +396,12 @@ describe("spec serve.py", () => {
       expect(spawnSync("curl", ["-fsS", "-o", "/dev/null", base]).status).toBe(0);
       expect((await fetch(`${base}/spec.html`)).status).toBe(401);
       expect((await fetch(`${base}/evidence/`)).status).toBe(401);
-      expect((await fetch(`${base}/evidence/`, { headers: basic("spec", secret) })).status).toBe(404);
+      for (const path of ["/evidence", "/evidence/", "/pages", "/pages/", "/pages/?x=1"]) {
+        const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toContain("<title>index</title>");
+      }
+      expect((await fetch(`${base}/pages/index.html`, { headers: basic("spec", secret) })).status).toBe(200);
       expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
     } finally {
       await stop(server.child);

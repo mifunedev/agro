@@ -44,9 +44,11 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
         self.send_header("Content-Length", "0")
         self.end_headers()
 
-    def list_directory(self, path):
-        self.send_error(404)
-        return None
+    def send_head(self):
+        if os.path.isdir(self.translate_path(self.path)):
+            self.send_error(404)
+            return None
+        return super().send_head()
 
     def gate(self, serve):
         if self.path == "/":
