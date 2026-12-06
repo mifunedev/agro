@@ -52,7 +52,7 @@
         "The description names the fresh-install check, the hosting matrix, the cgroup probe, the restart test, and the Hermes generated home.",
         "The description names the Docker egress allowlist, validation adapters, and the exe.dev command API.",
         "The description states that the skill validates AGRO itself, not a user application, and routes application work to `/hands`.",
-        "`validate-agro/SKILL.md` has a `## Shared safety` section. The section copies each guard in \u00a7 Guard map with the destination `validate-agro`, word for word.",
+        "`validate-agro/SKILL.md` has a `## Shared safety` section. The section copies each guard in § Guard map with the destination `validate-agro`, word for word.",
         "`validate-agro-skill.test.ts` asserts each of those guard strings with `toContain`.",
         "`validate-agro/SKILL.md` names the `exedev` route and the validation driver. The grader labels `exedev` and `validation` in `cases.json` keep a source.",
         "The `exedev.md` link to `hands.md` becomes `../../hands/references/hands.md`.",
@@ -102,11 +102,11 @@
         "The description contains none of these strings: `hosting matrix`, `cgroup probe`, `restart test`, `Hermes home`, `Docker egress`, `validation adapter`.",
         "The route table lists `host` and `hands` only. The `## Select a route` heading stays, so the `../SKILL.md#select-a-route` link in `hands.md` resolves.",
         "Each `toContain` string of the cases `retains capability, isolation, authority, and credential guards` and `states one ordered default` at sourceSha stays asserted in `hands-skill.test.ts`, except the exedev strings that US-002 moved.",
-        "`hands.md` \u00a7 Prerequisites states that a console brain reads the brain token, then the `agro auth login` credentials. The remedy for `no console token` is `agro auth login`.",
+        "`hands.md` § Prerequisites states that a console brain reads the brain token, then the `agro auth login` credentials. The remedy for `no console token` is `agro auth login`.",
         "`hands.md` documents `agro hands lifecycle <hand>`. The reference states that the `lifecycle` subcommand needs operator authority.",
-        "`hands.md` \u00a7 Failure remedies is a table with the header `| Failure | Remedy |`. The first four rows hold the exact text in \u00a7 Remedy table, in that order.",
-        "The rows after the first four hold each sentence of \u00a7 Failure remedies at sourceSha. Each guard string that `hands-skill.test.ts` asserts stays word for word.",
-        "`hands-skill.test.ts` asserts the auth remedy, the `lifecycle` authority, the table header, and the four first rows of \u00a7 Remedy table.",
+        "`hands.md` § Failure remedies is a table with the header `| Failure | Remedy |`. The first four rows hold the exact text in § Remedy table, in that order.",
+        "The rows after the first four hold each sentence of § Failure remedies at sourceSha. Each guard string that `hands-skill.test.ts` asserts stays word for word.",
+        "`hands-skill.test.ts` asserts the auth remedy, the `lifecycle` authority, the table header, and the four first rows of § Remedy table.",
         "`pnpm exec vitest run .agro/scripts/__tests__/hands-skill.test.ts` exits 0.",
         "Typecheck passes"
       ],
@@ -130,9 +130,9 @@
       "acceptanceCriteria": [
         "The paragraph of `docs/lifecycle-commands.md` that links the sandbox skill (lines 24 to 26 at sourceSha) links two skills. The `hands` skill owns host-or-hand selection. The `validate-agro` skill owns AGRO validation.",
         "That paragraph names the routes `host` and `hands`, and does not name `exedev` as a route.",
-        "\u00a7 Shared behavior names the `hands` skill. The string \"The `sandbox` skill\" does not occur in the file.",
-        "\u00a7 Hands from a brain links `.agro/skills/hands/SKILL.md`.",
-        "`CHANGELOG.md` \u00a7 `[Unreleased]` has a `### Changed` entry. The entry names `hands`, `validate-agro`, the retired name `sandbox`, and the issue link.",
+        "§ Shared behavior names the `hands` skill. The string \"The `sandbox` skill\" does not occur in the file.",
+        "§ Hands from a brain links `.agro/skills/hands/SKILL.md`.",
+        "`CHANGELOG.md` § `[Unreleased]` has a `### Changed` entry. The entry names `hands`, `validate-agro`, the retired name `sandbox`, and the issue link.",
         "The changelog entry states that `agro vendor` keeps a retired skill in an upgraded project. The changelog entry gives the cleanup command `rm -rf .agro/skills/sandbox`."
       ],
       "priority": 4,
@@ -232,5 +232,6 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1730
 }
