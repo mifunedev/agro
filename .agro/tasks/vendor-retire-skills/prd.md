@@ -168,3 +168,13 @@ None. On 2026-12-06 the operator approved the plan and answered each question:
 - [ ] `pnpm test` and `pnpm --dir .agro/cli typecheck` exit 0 on the task branch.
 
 ## Lessons
+
+1. A later folder with a retired name loses its files on each upgrade. Evidence: the `retire` list applies on every run, and operator decision 1 deletes each matched file. Outcome: dropped; the operator accepted this behavior on 2026-12-06.
+2. An older host CLI can vendor the new payload, skip the `retire` step, and stamp the new version. Each later `agro vendor` then prints `already up to date` and keeps the retired folder. Evidence: review pass 4 on `9e4bbd27`; `runUpdate` returns before the retire step on an equal version. Outcome: dropped; operator decision 3B keeps the equal-version run as a no-op. `agro vendor --force` runs the retire step.
+3. A retire glob matched excluded secret files such as `.env` and `auth.json`. Evidence: review pass 1; US-002 round 1 tests. Outcome: fixed in this PR; the operator accepted the narrower deletion.
+4. The retire step followed a symlinked intermediate folder and deleted files outside the target `.agro/`. Evidence: review pass 3; US-002 round 3 red test. Outcome: fixed in this PR at `ae334fad`.
+5. The retire step walked the whole target `.agro/` tree and stopped on an unreadable folder outside the listed paths. Evidence: review pass 2. Outcome: fixed in this PR at `e5aca461`.
+6. An edit to `docs/lifecycle-commands.md` breaks `sandbox-routing.test.ts`, because the routing replay hashes that file. Evidence: CI run 47613012855 failed with `stale source: instructionSha256`. Outcome: fixed in this PR; the docs moved to `docs/installation.md`, with operator approval.
+7. The plan command `pnpm test -- <file>` runs the whole suite. Evidence: the baseline run. Outcome: fixed in this PR; the plan uses `pnpm test <file>`.
+8. The advisor committed an empty `prd.md` at `a7e316b0`, because a one-line Python edit opened the file for write before the read. Evidence: review pass 3. Outcome: fixed in this PR at `fa4dc53e`.
+9. Review passes 1 to 4 raised nits that this PR drops. The nits name emptied folders that keep `node_modules`, `dist`, or empty subfolders. The nits name dry-run counts for a retired path that the source still ships. The nits name a stop on an undeletable file, a symlinked `.agro` root, and a non-string `exclude` entry. Outcome: dropped; each is an edge case, an `exclude` protection, or a pre-existing behavior of `runUpdate`.
