@@ -1,6 +1,9 @@
-import { existsSync, readFileSync } from "node:fs";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
+import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 
 const root = resolve(import.meta.dirname, "../../..");
 const skill = join(root, ".agro/skills/spec");
@@ -9,6 +12,8 @@ const parts = ["Scope", "Evidence", "Design", "Mock", "Kanban", "Gantt"];
 const references = ["scope", "evidence", "design", "mock", "kanban", "gantt", "serve"];
 const referenceSections = ["Inputs", "Method", "Output", "Completion check"];
 const template = () => readFileSync(join(skill, "assets/spec-template.html"), "utf8");
+const serveScript = join(skill, "scripts/serve.py");
+const hasSs = spawnSync("ss", ["-V"]).status === 0;
 
 function localLinks(text: string): string[] {
   return [...text.matchAll(/\[[^\]]+\]\(([^)#]+)(?:#[^)]*)?\)/g)]
@@ -98,5 +103,112 @@ describe("spec skill", () => {
     expect(html).not.toMatch(/url\(\s*["']?https?:|@import|<link\b|<script\b[^>]*\bsrc=/i);
     expect(html).not.toMatch(/localStorage|sessionStorage|\bfetch\(|XMLHttpRequest/);
     expect(html).not.toMatch(/<!--|\/\*|^\s*\/\/ /m);
+  });
+});
+
+describe("spec serve.py", () => {
+  const children: ChildProcess[] = [];
+  const site = mkdtempSync(join(tmpdir(), "spec-serve-"));
+  writeFileSync(join(site, "spec.html"), "<!DOCTYPE html><title>spec</title>");
+
+  afterAll(() => {
+    for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+    rmSync(site, { recursive: true, force: true });
+  });
+
+  function freePort(): Promise<number> {
+    return new Promise((done, fail) => {
+      const probe = createServer();
+      probe.once("error", fail);
+      probe.listen(0, "127.0.0.1", () => {
+        const address = probe.address();
+        const port = typeof address === "object" && address ? address.port : 0;
+        probe.close(() => done(port));
+      });
+    });
+  }
+
+  function start(port: number, passphrase: string) {
+    const child = spawn("python3", [serveScript, "--port", String(port), "--directory", site], {
+      env: { ...process.env, SPEC_PASSPHRASE: passphrase },
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    children.push(child);
+    let stdout = "";
+    let stderr = "";
+    child.stdout!.on("data", (chunk) => { stdout += chunk; });
+    child.stderr!.on("data", (chunk) => { stderr += chunk; });
+    const exited = new Promise<number | null>((done) => child.once("exit", (code) => done(code)));
+    const ready = new Promise<void>((done, fail) => {
+      const timer = setTimeout(() => fail(new Error(`serve.py not ready: ${stderr}`)), 10000);
+      child.stdout!.on("data", () => { if (stdout.includes("serving ")) { clearTimeout(timer); done(); } });
+      void exited.then((code) => { clearTimeout(timer); fail(new Error(`serve.py exited ${code}: ${stderr}`)); });
+    });
+    return { child, ready, exited, output: () => ({ stdout, stderr }) };
+  }
+
+  function stop(child: ChildProcess): Promise<void> {
+    if (child.exitCode !== null || child.signalCode !== null) return Promise.resolve();
+    return new Promise((done) => { child.once("exit", () => done()); child.kill("SIGTERM"); });
+  }
+
+  const basic = (user: string, secret: string) => ({ Authorization: `Basic ${Buffer.from(`${user}:${secret}`).toString("base64")}` });
+
+  it("gates the folder behind a set passphrase, binds only 127.0.0.1, and refuses a busy port", async () => {
+    const port = await freePort();
+    const secret = "test-only-passphrase";
+    const server = start(port, secret);
+    try {
+      await server.ready;
+      const url = `http://127.0.0.1:${port}/spec.html`;
+      const anonymous = await fetch(url);
+      expect(anonymous.status).toBe(401);
+      expect(anonymous.headers.get("www-authenticate")).toMatch(/^Basic /);
+      expect((await fetch(url, { headers: basic("spec", "wrong") })).status).toBe(401);
+      const granted = await fetch(url, { headers: basic("spec", secret) });
+      expect(granted.status).toBe(200);
+      expect(await granted.text()).toContain("<title>spec</title>");
+      if (hasSs) {
+        const listeners = spawnSync("ss", ["-ltnH", `sport = :${port}`], { encoding: "utf8" }).stdout
+          .trim().split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[3]);
+        expect(listeners).toEqual([`127.0.0.1:${port}`]);
+      }
+      const busy = start(port, secret);
+      busy.ready.catch(() => undefined);
+      expect(await busy.exited).not.toBe(0);
+      expect(busy.output().stderr).toContain(`cannot bind 127.0.0.1:${port}`);
+      expect(server.output().stdout).not.toContain(secret);
+      expect(server.output().stderr).not.toContain(secret);
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("prints a generated passphrase once when SPEC_PASSPHRASE is unset", async () => {
+    const port = await freePort();
+    const server = start(port, "");
+    try {
+      await server.ready;
+      const { stdout } = server.output();
+      const secret = /^passphrase: (\S+)$/m.exec(stdout)?.[1];
+      expect(secret).toBeTruthy();
+      expect(stdout.split(secret!).length - 1).toBe(1);
+      const url = `http://127.0.0.1:${port}/spec.html`;
+      expect((await fetch(url)).status).toBe(401);
+      expect((await fetch(url, { headers: basic("any", secret!) })).status).toBe(200);
+      expect(server.output().stderr).not.toContain(secret!);
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("uses only the Python standard library and writes no file", () => {
+    const source = readFileSync(serveScript, "utf8");
+    const imports = [...source.matchAll(/^(?:import|from) (\w+)/gm)].map((match) => match[1]);
+    expect(imports.sort()).toEqual(["argparse", "base64", "binascii", "functools", "hmac", "http", "os", "secrets", "sys"]);
+    expect(source).not.toMatch(/open\(|write_text|write_bytes|\.env\b/);
+    expect(source).toContain("hmac.compare_digest");
+    expect(source).toContain('HOST = "127.0.0.1"');
+    expect(source.split("\n").slice(1).some((line) => /^\s*#/.test(line))).toBe(false);
   });
 });
