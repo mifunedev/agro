@@ -49,14 +49,15 @@
         "The test builds a temporary git repository fixture and checks the count, the joins, the exclusions, the escaping, the absence of external URLs, and the repeat run."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "round 1 repair: href built from raw directory names (javascript: scheme, #/? breakage).",
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (64 passed; discovery, joins, exclusions, status, git and mtime dates, vm-run filter and sort, escaping, no external URL, determinism, encoded relative hrefs); executed: build-index.py on a fresh clone of ryaneggz/pages printed `indexed 26 pages`, 26 linked entries, 0 http(s) URLs; round 1 repaired href encoding (08ca6eae -> ffb31635).",
       "dependsOn": [],
       "files": [
         ".agro/skills/spec/scripts/build-index.py",
         ".agro/skills/spec/scripts/__tests__/build-index.test.mjs"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "ffb31635"
     },
     {
       "id": "US-003",
