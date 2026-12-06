@@ -53,8 +53,8 @@
         "`pnpm --dir .agro/cli typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": true,
-      "notes": "1 reasoned: retireControlPayload exported, walkFiles + globToRegExp, unlinkSync, returns count (diff). 2 reasoned+executed: assertDestInTarget before each unlink and rmdir; walkFiles skips symlinks; vendor.test.ts symlink case passes. 3 reasoned: empty dirs removed while dir/ matches a retire glob. 4 reasoned: runUpdate calls retire before copyControlPayload, after the version gate; prints remove <rel> with dryPrefix. 5-10 executed: update.test.ts runUpdate — retire cases (summary removed count, dry-run, red test, unlisted skill byte-equal, empty/absent list, null manifest, equal-version no-op). Worker showed red run: 5 failed before change. 11 executed: pnpm test vendor/update/manifest/cli.remote tests exit 0 (65 passed). 12 executed: pnpm --dir .agro/cli typecheck exit 0. Round 1 reopened by review: exclude-matched secrets deleted (important); report before unlink; bare directory entry matches nothing; vendor help text now false. Round 1 accepted at 37bf1443: exclude executed (vendor/update tests keep skills/sandbox/.env and auth.json); report-after-unlink executed (read-only dir test); bare entry executed (skills/remote-sandbox acts as /**, skills/remote-sandbox-extra untouched); help text reasoned (cli.ts diff names retire deletions and dry-run deletions). Worker red run: 4 failed before fix. Advisor: pnpm test vendor+update+cli-first-help exit 0 (69 passed); typecheck exit 0. Round 2 reopened by review pass 2: full-tree walk can hit EACCES outside retire prefixes (important); non-string entries throw; trailing slash matches nothing. Round 2 accepted at e5aca461: prefix walk executed (mode-000 .agro/logs/private test, root-guarded); non-string and trailing-slash entries executed (vendor + update tests). Worker red run: 4 failed before fix. Advisor: pnpm test .agro/cli exit 0 (56 files, 2253 passed, 3 skipped); typecheck exit 0.",
+      "passes": false,
+      "notes": "1 reasoned: retireControlPayload exported, walkFiles + globToRegExp, unlinkSync, returns count (diff). 2 reasoned+executed: assertDestInTarget before each unlink and rmdir; walkFiles skips symlinks; vendor.test.ts symlink case passes. 3 reasoned: empty dirs removed while dir/ matches a retire glob. 4 reasoned: runUpdate calls retire before copyControlPayload, after the version gate; prints remove <rel> with dryPrefix. 5-10 executed: update.test.ts runUpdate — retire cases (summary removed count, dry-run, red test, unlisted skill byte-equal, empty/absent list, null manifest, equal-version no-op). Worker showed red run: 5 failed before change. 11 executed: pnpm test vendor/update/manifest/cli.remote tests exit 0 (65 passed). 12 executed: pnpm --dir .agro/cli typecheck exit 0. Round 1 reopened by review: exclude-matched secrets deleted (important); report before unlink; bare directory entry matches nothing; vendor help text now false. Round 1 accepted at 37bf1443: exclude executed (vendor/update tests keep skills/sandbox/.env and auth.json); report-after-unlink executed (read-only dir test); bare entry executed (skills/remote-sandbox acts as /**, skills/remote-sandbox-extra untouched); help text reasoned (cli.ts diff names retire deletions and dry-run deletions). Worker red run: 4 failed before fix. Advisor: pnpm test vendor+update+cli-first-help exit 0 (69 passed); typecheck exit 0. Round 2 reopened by review pass 2: full-tree walk can hit EACCES outside retire prefixes (important); non-string entries throw; trailing slash matches nothing. Round 2 accepted at e5aca461: prefix walk executed (mode-000 .agro/logs/private test, root-guarded); non-string and trailing-slash entries executed (vendor + update tests). Worker red run: 4 failed before fix. Advisor: pnpm test .agro/cli exit 0 (56 files, 2253 passed, 3 skipped); typecheck exit 0. Round 3 reopened by review pass 3 (head a7e316b0): filesUnder lstats only the last prefix segment and assertDestInTarget compares strings, so a symlinked intermediate folder such as .agro/skills -> /shared makes unlinkSync delete outside targetOh (violates criterion 2). Pass-3 nits dropped: half-done run on EACCES (pre-existing class); node_modules/dist leftovers (exclude protects them); symlinked .agro root; dry-run create/overwrite count for a shipped retired path; retire entries never expire (operator decision 1); empty dirs under mid-glob stars. Pass-3 nit fixed by advisor: prd.md committed empty at a7e316b0, restored.",
       "dependsOn": [
         "US-001"
       ],
@@ -65,8 +65,7 @@
         ".agro/cli/src/__tests__/update.test.ts",
         ".agro/cli/src/cli.ts"
       ],
-      "rounds": 2,
-      "commit": "e5aca461"
+      "rounds": 3
     },
     {
       "id": "US-003",
@@ -117,5 +116,6 @@
       "commit": "6b30f6cd"
     }
   ],
-  "pr": 1734
+  "pr": 1734,
+  "blocked": "US-002 needs repair round 3 and rounds would exceed 2. Review pass 3 found that the retire step follows a symlinked intermediate folder (for example .agro/skills -> /shared/agent-skills) and deletes files outside the target .agro/. Proposed fix: resolve each path with realpathSync and refuse any path outside realpathSync(targetOh), or lstat each prefix segment and skip a prefix that crosses a symlink. Question for the operator: authorize US-002 repair round 3 for this fix (A), or stop the task here (B)?"
 }
