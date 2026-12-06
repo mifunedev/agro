@@ -1,0 +1,16 @@
+grader: R1-G5
+score: 0.918
+C1: 0.950 — TRIGGER and Do NOT trigger clauses name /council, /rsi, /audit, /spec, /prd and /code-review, and the body table agrees; the /audit "pass/fail verdict" wording only loosely covers its eight-target description.
+C2: 0.750 — The main path is runnable (inputs, directory and slug rules, pinned reads, brief items, report checks, round template, fix brief, stop conditions, outcomes), but the fix worker goes "through /delegate", which runs prd.json stories, and no story exists for a non-task path or a PR without a task; how graders read a PR description that is not a git file is unstated; outlier rejection is a judgment call.
+C3: 1.000 — The pinned stats.mjs reproduces the documented example exactly (0.908/0.010/0.895/0.015/0.015/0.013/stop) and matched hand computation on a mixed input (mean 0.688, sd 0.165, spread 0.165, delta 0.088, stop); invalid input exits 2 with a message; sample SD, rounded-mean delta and <= match SKILL.md § 3.
+C4: 0.970 — L1–L11 each encoded in the named file (§ 2 items 1–3, Rule 4, Rules 1–3 plus template versioning, stats.mjs, 15-criteria cap, reports.mjs, finding verification, correctness channel, per-criterion means, concision criterion, per-version cap); L12 mechanics kept. L9's batch-1 pipelining is replaced by "wait for both batches" without saying so.
+C5: 0.950 — All 5 contract items are in SKILL.md; the added --rounds and 15-criteria caps are named in the PR body, which explains why L4 does not conflict with the contract.
+C6: 0.950 — 29 + 23 tests cover every printed value, stop/continue, boundary equality, spread from the previous round, rounded-mean delta, every exit-2 path of both scripts, and the reports.mjs modes; inside the vitest include glob. Duplicate grader and duplicate score lines in reports.mjs are untested.
+C7: 0.950 — Short active declarative prose; only .agro/ paths and CHANGELOG.md change, no provider-mirror edit; no script comments; the changelog line is under [Unreleased], 232 characters, links #1736; every relative link resolves at the pinned SHA. ste-check not run.
+C8: 0.900 — All required sections exist; the test counts, the r0 reports.mjs output, the stats example, the population-SD history and the council quote check out at the pinned SHA. "Results" holds no final values; "No guard blocked an action in round 2" uses an undefined round number; the ticked "lint/test pass" item sits next to 7 known local test failures.
+C9: 0.900 — The open-decisions table lists 5 choices with default and alternative; other choices appear as settled: one replacement then BLOCKED, a negative delta counting as STOP-CONVERGED, the pr-<number> folder rule.
+top_gaps:
+1. C2 — The fix worker is sent "through /delegate", which needs a prd.json story that does not exist for non-task artifacts; reading a PR description via git show is unspecified; outlier rejection depends on unstated judgment.
+2. C8 — "Results" holds no final means; the guard statement refers to an undefined "round 2"; the ticked "tests pass" item has a caveat that is only partly disclosed.
+3. C4 — L9 records that the fix brief was drafted from batch 1 and amended with batch 2; SKILL.md replaces this with "wait for both batches", and the PR body does not mark this as a divergence.
+citation_errors: none

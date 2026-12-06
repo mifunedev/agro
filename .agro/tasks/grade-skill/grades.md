@@ -55,3 +55,65 @@ Rejected findings:
 - C1: "the `/audit` 'pass/fail verdict' is narrower than audit's eight-target description" (R0-G6). Not a defect: each audit target returns a verdict; the boundary names the verdict type, not the targets.
 
 Decision: continue (baseline). The fix goes to story US-002 (E1–E12 plus the verified findings above).
+
+## Round 1 (rubric v1)
+
+Artifact: skill files and `pr-body.md` at `1c6626b4df8573799db97ce34012eea7d3f504a8`. Rubric: v1 at `4d1eaad`.
+Edits since the previous round: story US-002 (`423d8a2e`): E1–E12 and the round 0 verified findings. New `scripts/reports.mjs`; `stats.mjs` uses the two-round sample-SD spread.
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R1-G1 | 1 | 0.919 |
+| R1-G2 | 1 | 0.914 |
+| R1-G3 | 1 | 0.932 |
+| R1-G4 | 1 | 0.924 |
+| R1-G5 | 1 | 0.918 |
+| R1-G6 | 2 | 0.928 |
+| R1-G7 | 2 | 0.921 |
+| R1-G8 | 2 | 0.936 |
+| R1-G9 | 2 | 0.937 |
+| R1-G10 | 2 | 0.921 |
+
+```text
+$ node .agro/skills/grade/scripts/stats.mjs --prev-scores 0.729,0.715,0.693,0.712,0.712,0.714,0.702,0.694,0.723,0.699 0.919 0.914 0.932 0.924 0.918 0.928 0.921 0.936 0.937 0.921
+n: 10
+mean: 0.925
+min: 0.914
+max: 0.937
+sd: 0.008
+mean_prev: 0.709
+sd_prev: 0.012
+spread: 0.012
+delta: 0.216
+decision: continue
+```
+
+Arithmetic check: `reports.mjs rubric.md reports/r1/*.txt` exit 0, 10 ok, largest difference 0.000.
+Mean per criterion: C1 0.947 · C2 0.819 · C3 0.987 · C4 0.964 · C5 0.952 · C6 0.929 · C7 0.944 · C8 0.898 · C9 0.915.
+First-gap counts: C2 10/10.
+Top gaps: C2 (0.18 × 0.181 = 0.033), C8 (0.09 × 0.102 = 0.009), C6 (0.10 × 0.071 = 0.007), C4 (0.18 × 0.036 = 0.006), C1 (0.10 × 0.053 = 0.005), C7 (0.08 × 0.056 = 0.004), C9 (0.05 × 0.085 = 0.004).
+
+Verified findings:
+
+- C2: `§ 4` item 7 sends the fix worker "through `/delegate`", but `/delegate` runs `prd.json` stories, and the skill does not say to write one; the grader dispatch tool is unstated (R1-G4, G5, G6, G7, G10; `delegate/SKILL.md` § Dispatch record).
+- C2: a PR body is not a git file, so `git show` cannot pin it (R1-G2, G3, G5, G8, G10).
+- C2: no rule for a rejected report file left in `reports/r<k>/`, for replacement naming, or for re-running `reports.mjs` after a replacement (R1-G1, G2, G3, G6, G7).
+- C2: Rule 4 "dispatch the round again" conflicts with Rule 2 after a rubric change (R1-G1, G10); no round name for a baseline re-grade under a new version (R1-G4, G7, G9, G10).
+- C2: "reasons break the rubric" (outlier) and "needs an operator decision" are undefined; no rule for choosing a graded round or an ungraded post-final edit (R1-G2, G3, G5, G6, G8).
+- C8: "No guard blocked an action in round 2" (`pr-body.md:153`) names a round that `grades.md` does not have (8 graders).
+- C8: "The grading run showed" (`pr-body.md:148`) overstates L4, which argues a risk (R1-G1, G2; confirmed in `grade-lessons.md` L4).
+- C8: "Lesson-versus-operator-method conflicts: none" (`pr-body.md:62`) understates that the `--rounds` cap adds a stop condition (R1-G5, G6, G9, G10).
+- C8: the checklist ticks "lint, typecheck, test, and build pass" with 7 local herdr failures listed elsewhere (R1-G1, G5, G9).
+- C6: no test for the `duplicate grader line` and `duplicate score line` rejections (`reports.mjs:65,68`; 9 graders), and no explicit case where the current sd is the larger (R1-G1, G2, G3).
+- C4: L9's practice (draft the fix brief from batch 1, dispatch after batch 2) and L8's operator route for a post-stop defect are not stated (R1-G1, G3, G4, G5, G9).
+- C7: the hedge "you can add" (`rubric-template.md:18`), the phrase "gets a fix also after" (SKILL.md § Correctness channel), and the long § 2 "Check each report" item 1 (R1-G1, G2, G6, G7, G10).
+- C9: choices that are not listed as open decisions: one replacement then `BLOCKED`, the `pr-<number>` folder, the first-gap preference (R1-G6, G7, G9, G10).
+- C1: "a PR" in the trigger overlaps `/audit`'s "audit PR N", with no tie-break (R1-G10).
+
+Rejected findings:
+
+- C1: the `/council` "distinct lenses" and `/audit` "pass/fail" wordings (R1-G1, G2, G3, G4, G5, G6, G7, G8, G9). Rejected in round 0 for the same reason: no contradiction with the neighbour's description.
+- C8: "Results is a placeholder" (8 graders). Not a defect of the fix round: the final means exist only after the last round. The final results go into `pr-body.md` through a worker after the last round, recorded below as an ungraded post-final edit.
+- C7: "ste-check not confirmed" (R1-G10). The grader brief allows only `node`; the advisor ran ste-check (exit 0) at `1c6626b4`.
+
+Decision: continue (delta 0.216 > spread 0.012). Fix round 2 goes to story US-003.

@@ -1,0 +1,16 @@
+grader: R1-G3
+score: 0.932
+C1: 0.950 — Both TRIGGER and Do NOT trigger clauses exist; /council, /rsi, /audit, /spec and /prd each have a boundary that agrees with the Boundaries table and the neighbour's own description. Nit: "distinct lenses" comes from the council body (line 38), not its description.
+C2: 0.850 — The main path is runnable from SKILL.md (inputs/defaults, directory rules, pinned git-show reads, brief contents, reports.mjs checks, outlier rule, round template, fix brief, stops and outcomes). Remaining unstated decisions: how a grader reads a PR description via git show (not in git); replacement-grader naming and placement in the 10-row table; how to decide a gap "needs an operator decision".
+C3: 0.980 — Every printed value matched hand computation on 4 inputs (the documented example; 0.5,0.6,0.7 → 0.65–0.80: mean 0.725, sd 0.065, spread 0.100, delta 0.125, continue; 5 scores mean 0.474 sd 0.425; round 0 totals 0.709/0.012). Half-up rounding, delta from rounded means, <= at the boundary, and exit 2 with a message match SKILL.md § 3.
+C4: 0.960 — L1–L11 each appear in the named file (E1–E11 mapping in the PR body checked); L12 mechanics are kept (identical briefs, no personas, fresh contexts, 2×5, continuous scale, citation_errors, advisor never grades/edits). The L9 practice of drafting from batch 1 and amending with batch 2 is not stated.
+C5: 0.950 — All 5 contract items are encoded without contradiction (rubric first with anchors/weights 1.00, 3-decimal scores, 10 graders in 2×5, round stats plus baseline, weight × missing fix order and spread stop); the added --rounds cap is disclosed as an addition, though not framed as a conflict.
+C6: 0.920 — Tests cover every printed value, stop/continue, equality and +0.001 boundaries, all stats exit-2 paths, and the reports.mjs arithmetic and format modes; both files are in the vitest include; counts 29 + 23 verified. Missing: a case where the current-round sd exceeds the previous sd; reports.mjs duplicate grader/score line rejections untested.
+C7: 0.950 — STE-style prose with no hedges found; only .agro/ and CHANGELOG change, no mirror edits; no comments in tracked code; CHANGELOG line under [Unreleased], 235 characters, links #1736; relative links resolve. ste-check not re-run.
+C8: 0.920 — Required sections are present; checked claims true (test counts, round 0 reports and stats output, rubric committed before round 0, the .claude/skills symlink, council's numeric-score ban). "No guard blocked an action in round 2" is ambiguous; self-grade results are a placeholder.
+C9: 0.950 — The open decisions table lists 5 (spread statistic, round cap, outlier threshold, criteria cap, tolerance), each with a default and an alternative. Minor choices are presented as settled without listing: one replacement then BLOCKED, the outlier rejection test, the scope-change reset rule.
+top_gaps:
+1. C2 — PR artifacts: git show cannot read a PR description, an unstated decision; replacement-grader naming/table placement and the "needs an operator decision" test are unspecified.
+2. C6 — No test for spread from the current round's larger sd; reports.mjs duplicate grader-line and score-line rejections untested.
+3. C4 — The L9 practice (draft the fix brief from batch 1, amend with batch 2 before dispatch) is not encoded or declined.
+citation_errors: none
