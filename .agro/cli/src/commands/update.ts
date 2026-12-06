@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { resolveControlDir } from '../lib/layout.js';
 import { loadManifest, rootPayloadDirs } from '../lib/manifest.js';
-import { copyControlPayload, copyRootPayload, assertDestInTarget, type CopyReport } from '../lib/vendor.js';
+import { copyControlPayload, copyRootPayload, retireControlPayload, assertDestInTarget, type CopyReport } from '../lib/vendor.js';
 
 export { assertDestInTarget };
 
@@ -134,8 +134,13 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
       case 'skip-exists':
         io.stdout(dryPrefix + 'skip ' + rel + ' (exists)\n');
         break;
+      case 'remove':
+        io.stdout(dryPrefix + 'remove ' + rel + '\n');
+        break;
     }
   };
+
+  const removed = retireControlPayload(targetControl, manifest, { dryRun }, report);
 
   const { skipped } = copyControlPayload(fromControl, targetControl, manifest, { force, dryRun }, report);
 
@@ -168,6 +173,8 @@ export async function runUpdate(opts: UpdateOptions, io: UpdateIO): Promise<numb
       ' created, ' +
       overwritten +
       ' overwritten, ' +
+      removed +
+      ' removed, ' +
       (skipped + rootResult.skipped) +
       ' skipped\n',
   );

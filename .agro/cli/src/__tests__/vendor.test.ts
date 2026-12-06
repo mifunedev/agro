@@ -7,11 +7,12 @@ import { withInvokedBin } from "./invoked-bin.js";
 import {
   copyControlPayload,
   copyRootPayload,
+  retireControlPayload,
   assertDestInTarget,
   assertDestInRoot,
   type CopyAction,
 } from "../lib/vendor.js";
-import { loadManifest } from "../lib/manifest.js";
+import { loadManifest, type Manifest } from "../lib/manifest.js";
 
 let tmpdirs: string[] = [];
 
@@ -210,5 +211,68 @@ describe("copyRootPayload", () => {
       skipped: 0,
     });
     expect(copyRootPayload(from, target, null, {})).toEqual({ written: 0, skipped: 0 });
+  });
+});
+
+describe("retireControlPayload", () => {
+  const retire = (globs: string[]): Manifest => ({ include: ["**"], exclude: [], retire: globs });
+
+  it("deletes matched files and their emptied directories, keeps unmatched skills", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+    write(targetOh, "skills/sandbox/refs/notes.md", "b");
+    write(targetOh, "skills/my-skill/SKILL.md", "mine");
+
+    const actions: string[] = [];
+    const n = retireControlPayload(targetOh, retire(["skills/sandbox/**"]), {}, (a, rel) => {
+      actions.push(`${a} ${rel}`);
+    });
+
+    expect(n).toBe(2);
+    expect(actions).toEqual(["remove skills/sandbox/SKILL.md", "remove skills/sandbox/refs/notes.md"]);
+    expect(fs.existsSync(path.join(targetOh, "skills/sandbox"))).toBe(false);
+    expect(fs.readFileSync(path.join(targetOh, "skills/my-skill/SKILL.md"), "utf8")).toBe("mine");
+  });
+
+  it("never follows or deletes a symlink, even one a glob matches", () => {
+    const outside = mkTmp();
+    write(outside, "secret.md", "secret");
+    write(outside, "dir/inner.md", "inner");
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+    fs.symlinkSync(path.join(outside, "secret.md"), path.join(targetOh, "skills/sandbox/link.md"));
+    fs.symlinkSync(path.join(outside, "dir"), path.join(targetOh, "skills/sandbox/linkdir"));
+
+    const n = retireControlPayload(targetOh, retire(["skills/sandbox/**"]), {});
+
+    expect(n).toBe(1);
+    expect(fs.lstatSync(path.join(targetOh, "skills/sandbox/link.md")).isSymbolicLink()).toBe(true);
+    expect(fs.lstatSync(path.join(targetOh, "skills/sandbox/linkdir")).isSymbolicLink()).toBe(true);
+    expect(fs.readFileSync(path.join(outside, "secret.md"), "utf8")).toBe("secret");
+    expect(fs.readFileSync(path.join(outside, "dir/inner.md"), "utf8")).toBe("inner");
+  });
+
+  it("dryRun reports each match and deletes nothing", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+
+    const actions: string[] = [];
+    const n = retireControlPayload(targetOh, retire(["skills/sandbox/**"]), { dryRun: true }, (a, rel) => {
+      actions.push(`${a} ${rel}`);
+    });
+
+    expect(n).toBe(1);
+    expect(actions).toEqual(["remove skills/sandbox/SKILL.md"]);
+    expect(fs.existsSync(path.join(targetOh, "skills/sandbox/SKILL.md"))).toBe(true);
+  });
+
+  it("an empty retire list, a missing retire key, and a null manifest delete nothing", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+
+    expect(retireControlPayload(targetOh, retire([]), {})).toBe(0);
+    expect(retireControlPayload(targetOh, { include: ["**"], exclude: [] }, {})).toBe(0);
+    expect(retireControlPayload(targetOh, null, {})).toBe(0);
+    expect(fs.existsSync(path.join(targetOh, "skills/sandbox/SKILL.md"))).toBe(true);
   });
 });

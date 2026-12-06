@@ -4,9 +4,11 @@ import {
   mkdirSync,
   readdirSync,
   copyFileSync,
+  rmdirSync,
+  unlinkSync,
 } from "node:fs";
 import path from "node:path";
-import { rootPayloadDirs, shouldShip, shouldShipFromRoot, type Manifest } from "./manifest.js";
+import { globToRegExp, rootPayloadDirs, shouldShip, shouldShipFromRoot, type Manifest } from "./manifest.js";
 import { activeBin } from "./product.js";
 
 export function assertDestInTarget(dest: string, targetOh: string, sep: string): void {
@@ -47,7 +49,8 @@ export type CopyAction =
   | "overwrite"
   | "skip-exists"
   | "skip-volatile"
-  | "skip-not-in-payload";
+  | "skip-not-in-payload"
+  | "remove";
 
 export type CopyReport = (action: CopyAction, rel: string) => void;
 
@@ -178,4 +181,55 @@ export function copyRootPayload(
   }
 
   return { written, skipped };
+}
+
+export function retireControlPayload(
+  targetOh: string,
+  manifest: Manifest | null,
+  opts: CopyOptions,
+  report?: CopyReport,
+): number {
+  const patterns = (manifest?.retire ?? []).map(globToRegExp);
+  if (patterns.length === 0 || !existsSync(targetOh) || !lstatSync(targetOh).isDirectory()) {
+    return 0;
+  }
+  const retired = (rel: string): boolean => patterns.some((re) => re.test(rel));
+
+  const relpaths: string[] = [];
+  walkFiles(targetOh, targetOh, relpaths);
+  relpaths.sort();
+
+  let removed = 0;
+  const parents = new Set<string>();
+  for (const rel of relpaths) {
+    if (!retired(rel)) {
+      continue;
+    }
+    const dest = path.join(targetOh, rel);
+    assertDestInTarget(dest, targetOh, path.sep);
+    report?.("remove", rel);
+    removed++;
+    if (!opts.dryRun) {
+      unlinkSync(dest);
+      parents.add(path.posix.dirname(rel));
+    }
+  }
+
+  const dirs = new Set<string>();
+  for (let dir of parents) {
+    while (dir !== "." && retired(dir + "/")) {
+      dirs.add(dir);
+      dir = path.posix.dirname(dir);
+    }
+  }
+  for (const dir of [...dirs].sort().reverse()) {
+    const abs = path.join(targetOh, dir);
+    assertDestInTarget(abs, targetOh, path.sep);
+    const st = lstatSync(abs);
+    if (st.isDirectory() && readdirSync(abs).length === 0) {
+      rmdirSync(abs);
+    }
+  }
+
+  return removed;
 }
