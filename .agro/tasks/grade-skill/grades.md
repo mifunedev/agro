@@ -117,3 +117,62 @@ Rejected findings:
 - C7: "ste-check not confirmed" (R1-G10). The grader brief allows only `node`; the advisor ran ste-check (exit 0) at `1c6626b4`.
 
 Decision: continue (delta 0.216 > spread 0.012). Fix round 2 goes to story US-003.
+
+## Round 2 (rubric v1)
+
+Artifact: skill files and `pr-body.md` at `73be264901af20a40dbdf8a18b95d57f2fb99ef5`. Rubric: v1 at `4d1eaad`.
+Edits since the previous round: story US-003 (`b68eb733`): the round 1 verified findings (dispatch and PR-body pinning, rejected-report handling, Rule 4 versus Rule 2, definitions, L8/L9 details, two tests, STE fixes, PR body fixes, three open decisions).
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R2-G1 | 1 | 0.918 |
+| R2-G2 | 1 | 0.941 |
+| R2-G3 | 1 | 0.917 |
+| R2-G4 | 1 | 0.879 |
+| R2-G5 | 1 | 0.927 |
+| R2-G6 | 2 | 0.914 |
+| R2-G7 | 2 | 0.934 |
+| R2-G8 | 2 | 0.933 |
+| R2-G9 | 2 | 0.929 |
+| R2-G10 | 2 | 0.927 |
+
+```text
+$ node .agro/skills/grade/scripts/stats.mjs --prev-scores 0.919,0.914,0.932,0.924,0.918,0.928,0.921,0.936,0.937,0.921 0.918 0.941 0.917 0.879 0.927 0.914 0.934 0.933 0.929 0.927
+n: 10
+mean: 0.922
+min: 0.879
+max: 0.941
+sd: 0.017
+mean_prev: 0.925
+sd_prev: 0.008
+spread: 0.017
+delta: -0.003
+decision: stop
+```
+
+Arithmetic check: `reports.mjs rubric.md reports/r2/*.txt` exit 0, 10 ok, largest difference 0.000.
+Outliers: none. The median total is 0.927; R2-G4 (0.879) is 0.048 from it, inside the 0.050 threshold.
+Mean per criterion: C1 0.952 · C2 0.854 · C3 0.988 · C4 0.968 · C5 0.950 · C6 0.954 · C7 0.937 · C8 0.750 · C9 0.932.
+First-gap counts: C2 8/10, C8 2/10.
+Top gaps: C2 (0.18 × 0.146 = 0.026), C8 (0.09 × 0.250 = 0.023), C7 (0.08 × 0.063 = 0.005), C4 (0.18 × 0.032 = 0.006), C6 (0.10 × 0.046 = 0.005).
+
+Verified findings:
+
+- C8 (defect: false claim): `pr-body.md:52` puts the one-replacement rule at "Check each report" item 2; at `73be264` it is item 3 (10/10). US-003 renumbered the items and left the locator.
+- C8 (defect: false claim): `pr-body.md:53` cites "§ 2 item 4" for finding verification; that item is the pinned-read note, and verification is "Check each report" item 7, Rule 9 and § 4 (10/10).
+- C8 (defect: false claim): E1 cites "§ 2 items 1–3" for the fix-worker sentence, which is item 4 (R2-G9).
+- C8 (defect: contradiction): `pr-body.md:62` "conflicts: one addition" lists three additions (R2-G5, G6, G7, G8, G10).
+- C8 (defect: stale claim): "What remains unverified" says the rounds after round 0 are still to run; `grades.md` at `73be264` records round 1 (R2-G1, G4, G6).
+- C8 (defect: false claim): Stories lists US-001 and US-002, but `prd.json` has US-003 with `passes: true`, and Verification cites the US-003 commit (R2-G7, G8).
+- C2 (defect: apparent contradiction): Rule 6 says the advisor never edits the artifact, while § 4 item 7 has the advisor publish `pr-body.md` with `gh pr edit` (R2-G3).
+- C2 (not a defect): the `prd.json` slug for a fix story on an artifact outside a task folder, the round-folder names for `Round 0-v<n>`, a verbatim grader-brief template, commit-and-pin of an uncommitted `--rubric`, and the `--rounds` reset on a non-scope version change (several graders). These are completeness gaps, not false claims; the run stopped, so they go to the PR Lessons.
+
+Rejected findings:
+
+- C1: the `/council` "distinct lenses" and `/audit` wordings (several graders). Same reason as rounds 0 and 1.
+- C1: "the PR tie-break is only in the body table, not the description" (R2-G2, G4, G6, G10). Not a defect: the description already sends a pass/fail promotability verdict to `/audit`; the table adds the PR wording.
+- C8: "Results is a placeholder" (several graders). Same reason as round 1; the correctness fix below adds the rounds 0–2 results.
+
+Decision: stop — STOP-CONVERGED (delta −0.003 ≤ spread 0.017, two consecutive rounds under rubric v1). Final graded mean under v1: 0.922 (baseline 0.709).
+
+Correctness channel: the verified defects above are false claims or contradictions. The `--rounds` cap (3) allows one more round, so the correctness-only fix (story US-004) is graded in round 3.

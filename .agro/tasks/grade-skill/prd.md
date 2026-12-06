@@ -63,6 +63,20 @@ Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
 - [x] C8/C9/C1: pr-body.md fixes the 'round 2' wording, the 'showed' claim, the conflicts line (the --rounds cap adds a stop condition), the checklist test line (7 local herdr failures, CI green), updates Verification, and adds open decisions for the replacement rule, the pr-<number> folder and the first-gap preference; SKILL.md Boundaries states the /audit tie-break for a PR.
 - [x] vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0; no comment lines in scripts.
 
+### US-004: Correctness-channel fix after STOP-CONVERGED
+
+**Description:** As an operator, I want the verified false claims in the PR body and the Rule 6 contradiction fixed after the stop, so that the PR states only true claims.
+
+**Acceptance Criteria:**
+
+- [ ] pr-body.md 'Where it diverged' E1, E6 and E7 cite the SKILL.md items that hold each change at the new head.
+- [ ] pr-body.md conflicts line counts the additions it lists.
+- [ ] pr-body.md 'What remains unverified' has no stale round line; Stories lists US-003 and US-004.
+- [ ] pr-body.md Self-grade states rounds 0-2 (means 0.709, 0.925, 0.922), STOP-CONVERGED at round 2, and that round 3 grades this correctness fix.
+- [ ] SKILL.md states that publishing the fix worker's pr-body.md with gh pr edit is not an advisor edit of the artifact.
+- [ ] pr-body.md Lessons lists the round 2 completeness gaps that were not fixed (prd.json slug outside a task folder, Round 0-v<n> folder names, verbatim grader brief, uncommitted --rubric, --rounds reset on a non-scope version change).
+- [ ] No other change. vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0.
+
 ## Summary
 
 The Mifune HTTP aliases scope graded a spec page with a weighted completeness rubric (`mifune-http-aliases/rubric.md` on branch `page/mifune-http-aliases-scope` of `ryaneggz/pages`) and a council of independent graders. This task turns that method into one reusable canonical skill.
