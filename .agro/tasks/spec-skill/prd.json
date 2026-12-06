@@ -48,15 +48,16 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/scope.md .agro/skills/spec/references/evidence.md` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: grep \"^## \" shows Inputs|Method|Output|Completion check in order for both files; wc -l 47 and 51; ste-check both exit 0; git diff --check exit 0; spec-skill.test.ts link test now passes scope.md and evidence.md. reasoned: scope.md lists Operator request, What changes, Findings at SHA, Decisions with recommendation, scope-table, Risks, scope-omitted omission rule; evidence.md cites herdr-clipboard at f6135945, names /agent-browser and annotation.md, states relative sibling image rule.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/skills/spec/references/scope.md",
         ".agro/skills/spec/references/evidence.md"
-      ]
+      ],
+      "commit": "f7d3749c438d2ecd4f964789de7221571988248a"
     },
     {
       "id": "US-003",
