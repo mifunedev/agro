@@ -134,7 +134,7 @@
         "`spec-skill.test.ts` asserts the three Design criteria above. The new tests fail before the template change.",
         "The Design diagram picks the connection sides of each edge from the node positions. A backward, retry, or failure edge routes around the boxes.",
         "The page error box names each edge that the template cannot draw.",
-        "The page error box names each duplicate story ID and each story with an estimate that is not a finite number of 0 or more.",
+        "The page error box names each duplicate story ID. The page error box also names each story with a negative or non-numeric estimate.",
         "With no stories, the progress bar shows `0/0` and `0%`.",
         "A deep link to `#stage-N` keeps its anchor after the tab switch.",
         "The Gantt scale changes after a window resize.",
