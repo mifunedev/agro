@@ -92,6 +92,10 @@ describe("spec skill", () => {
     expect(serve).not.toContain("http.server");
     expect(serve).toContain("spec-<name>");
     expect(serve).toContain("`/index.html`");
+    expect(serve).toContain("tmux has-session -t spec-<name>");
+    expect(serve).toContain("### Stop the tunnel after sharing");
+    expect(serve).not.toContain("`tmux has-session -t spec-<name>` exits 1");
+    expect(section(serve, "Completion check")).toContain("Each spec page and the root index use the one server in `spec-<name>`.");
     expect(serve).not.toContain("spec.html");
   });
 

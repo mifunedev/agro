@@ -36,18 +36,32 @@ listener, the port is busy. For a busy port, name the process on the port from t
 
 ### Start the server
 
-1. Run the port check.
-2. Start `scripts/serve.py` in the tmux session `spec-<name>`:
+The server is long-running. Start the server one time, and reuse the server for
+each spec page.
+
+1. Run the session check:
+
+   ```bash
+   tmux has-session -t spec-<name>
+   ```
+
+   If the session check exits with code 0, the server runs. Reuse the server, and bind no port. Go to step 4.
+
+2. Run the port check.
+3. Start `scripts/serve.py` in the tmux session `spec-<name>`:
 
    ```bash
    tmux new-session -d -s spec-<name> "python3 .agro/skills/spec/scripts/serve.py --port <port> --directory <spec-repo-clone>"
    ```
 
-3. Read the passphrase from the tmux pane. If `SPEC_PASSPHRASE` is unset, `serve.py` generates a random passphrase and prints the passphrase one time to standard output:
+4. Read the passphrase from the tmux pane. If `SPEC_PASSPHRASE` is unset, `serve.py` generates a random passphrase and prints the passphrase one time to standard output:
 
    ```bash
-   tmux capture-pane -p -t spec-<name>
+   tmux capture-pane -p -S - -t spec-<name>
    ```
+
+The server reads each file at each request. A new page, an updated page, and the
+regenerated root index need no restart.
 
 ### View the pages locally
 
@@ -105,16 +119,19 @@ generated passphrase when other users share the host.
 The gate protects the HTML and the evidence images. Page encryption leaves the
 sibling images readable, so the gate replaces page encryption.
 
-### Stop after use
+### Stop the tunnel after sharing
 
-1. Stop the tunnel with the stop command that `run.sh` prints.
-2. Stop the server:
+Stop the tunnel with the stop command that `run.sh` prints.
+
+Stop the server only when the operator asks:
+
+1. Stop the server:
 
    ```bash
    tmux kill-session -t spec-<name>
    ```
 
-3. Run the port check again. The output shows only the header line.
+2. Run the port check again. The output shows only the header line.
 
 ## Output
 
@@ -124,8 +141,8 @@ sibling images readable, so the gate replaces page encryption.
 
 ## Completion check
 
-- Each bind followed a port check with `ss -ltnp`.
+- Each spec page and the root index use the one server in `spec-<name>`.
+- Each bind followed a session check and a port check with `ss -ltnp`.
 - A request to the server without credentials gets HTTP 401. A request with the passphrase gets HTTP 200.
 - No tracked file and no env file holds the passphrase.
-- After use, `tmux has-session -t spec-<name>` exits 1.
-- After use, no tunnel from `run.sh` runs.
+- After sharing, no tunnel from `run.sh` runs.

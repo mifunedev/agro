@@ -118,4 +118,4 @@ Omit the tab of each part without content. The Scope part names each omitted par
 - The page makes no network request when it opens.
 - The Kanban states match `prd.json`.
 - The root `index.html` lists the page.
-- No tmux session `spec-<name>` and no tunnel from [references/serve.md](references/serve.md) runs after use.
+- No tunnel from [references/serve.md](references/serve.md) runs after sharing.
