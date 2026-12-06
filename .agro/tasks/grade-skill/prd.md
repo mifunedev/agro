@@ -52,16 +52,16 @@ Status: IN PROGRESS, round 2 (draft PR #1737, issue #1736)
 
 **Acceptance Criteria:**
 
-- [ ] C2: SKILL.md states the dispatch: graders run as read-only workers through the harness worker tool and are not prd.json stories; each fix round is one story that the advisor writes in .agro/tasks/<slug>/prd.json and dispatches with /delegate.
-- [ ] C2: SKILL.md pins a PR body: the advisor copies it to pr-body.md in the grading directory and commits it; graders read it with git show; the fix worker edits pr-body.md; the advisor publishes it with gh pr edit --body-file.
-- [ ] C2: SKILL.md moves a rejected report to reports/r<k>/rejected/, names the replacement R<k>-G<j>b, and re-runs reports.mjs before stats.mjs.
-- [ ] C2: Rule 4 defers to Rule 2 after a rubric change; the baseline re-grade under version n is named Round 0-v<n>.
-- [ ] C2: SKILL.md defines when outlier reasons break the rubric, when a gap needs an operator decision, and when a correctness fix gets a graded round versus an ungraded post-final edit.
-- [ ] C4: SKILL.md step 4 drafts the fix brief from batch 1 while batch 2 runs and dispatches only after both (L9); the correctness channel routes a defect that needs an operator choice to the operator decisions list (L8).
-- [ ] C6: reports.test.mjs covers the duplicate grader line and duplicate score line rejections; stats.test.mjs covers a spread taken from the current round.
-- [ ] C7: no 'you can add' hedge in rubric-template.md; the Correctness channel opening is plain STE; § 2 'Check each report' item 1 is split into short items.
-- [ ] C8/C9/C1: pr-body.md fixes the 'round 2' wording, the 'showed' claim, the conflicts line (the --rounds cap adds a stop condition), the checklist test line (7 local herdr failures, CI green), updates Verification, and adds open decisions for the replacement rule, the pr-<number> folder and the first-gap preference; SKILL.md Boundaries states the /audit tie-break for a PR.
-- [ ] vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0; no comment lines in scripts.
+- [x] C2: SKILL.md states the dispatch: graders run as read-only workers through the harness worker tool and are not prd.json stories; each fix round is one story that the advisor writes in .agro/tasks/<slug>/prd.json and dispatches with /delegate.
+- [x] C2: SKILL.md pins a PR body: the advisor copies it to pr-body.md in the grading directory and commits it; graders read it with git show; the fix worker edits pr-body.md; the advisor publishes it with gh pr edit --body-file.
+- [x] C2: SKILL.md moves a rejected report to reports/r<k>/rejected/, names the replacement R<k>-G<j>b, and re-runs reports.mjs before stats.mjs.
+- [x] C2: Rule 4 defers to Rule 2 after a rubric change; the baseline re-grade under version n is named Round 0-v<n>.
+- [x] C2: SKILL.md defines when outlier reasons break the rubric, when a gap needs an operator decision, and when a correctness fix gets a graded round versus an ungraded post-final edit.
+- [x] C4: SKILL.md step 4 drafts the fix brief from batch 1 while batch 2 runs and dispatches only after both (L9); the correctness channel routes a defect that needs an operator choice to the operator decisions list (L8).
+- [x] C6: reports.test.mjs covers the duplicate grader line and duplicate score line rejections; stats.test.mjs covers a spread taken from the current round.
+- [x] C7: no 'you can add' hedge in rubric-template.md; the Correctness channel opening is plain STE; § 2 'Check each report' item 1 is split into short items.
+- [x] C8/C9/C1: pr-body.md fixes the 'round 2' wording, the 'showed' claim, the conflicts line (the --rounds cap adds a stop condition), the checklist test line (7 local herdr failures, CI green), updates Verification, and adds open decisions for the replacement rule, the pr-<number> folder and the first-gap preference; SKILL.md Boundaries states the /audit tie-break for a PR.
+- [x] vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0; no comment lines in scripts.
 
 ## Summary
 

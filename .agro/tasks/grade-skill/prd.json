@@ -84,8 +84,8 @@
         "vitest .agro/skills/grade exits 0; ste-check on SKILL.md and rubric-template.md exits 0; link-providers --check exits 0; no comment lines in scripts."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor-verified at b68eb733: vitest .agro/skills/grade exit 0, 55 passed; ste-check exit 0; link-providers --check exit 0; comment grep exit 1. C2/C4/C7/C1 reasoned from the SKILL.md diff (Rules 2, 4, 7; section 2 items 2-3, report checks 2-7; section 4 items 1, 7; Correctness channel; Boundaries). C6 executed via vitest (duplicate grader/score lines, current-sd spread). C8/C9 reasoned from pr-body.md diff.",
       "dependsOn": [
         "US-002"
       ],
@@ -93,7 +93,8 @@
         ".agro/skills/grade/",
         ".agro/tasks/grade-skill/pr-body.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "b68eb733"
     }
   ],
   "pr": 1737
