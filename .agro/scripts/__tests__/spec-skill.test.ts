@@ -80,6 +80,10 @@ describe("spec skill", () => {
     const repository = section(text, "Spec repository");
     expect(repository).toContain("`gh repo create <owner>/<name> --private`");
     expect(repository).toContain("operator authority");
+    const states = [...repository.matchAll(/^- `([a-z]+)`: /gm)].map((match) => match[1]);
+    expect(states).toEqual(["spec", "empty", "taken", "missing"]);
+    expect(repository).toContain("The script prints `use` for the state `spec` and for the state `empty`.");
+    expect(repository).not.toContain("An empty repository has the state `taken`.");
     for (const term of ["spec repository", "taken", "missing", "HTTP 404", "<slug>/index.html", ".agro/tasks/<slug>/", "$PROJECTS_ROOT/<owner>/<name>"]) {
       expect(repository, term).toContain(term);
     }

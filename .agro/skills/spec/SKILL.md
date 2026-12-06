@@ -47,11 +47,14 @@ The script reads `<owner>` from `gh api user`. The script prints one line:
 `use <owner>/<name>` or `create <owner>/<name>`. If the script exits with code 3,
 both names have the state `taken`. Stop, and report the two names.
 
-The script gives each repository name one of three states:
+The script gives each repository name one of four states:
 
 - `spec`: the repository exists, and its default branch has `.agro/tasks/` at the root. The repository is a spec repository.
-- `taken`: the repository exists without `.agro/tasks/` at the root. An empty repository has the state `taken`.
+- `empty`: the repository exists and has no commits. The contents request for `.agro/tasks` returns HTTP 404, and `gh api repos/<owner>/<name>/commits?per_page=1` returns HTTP 409.
+- `taken`: the repository exists, has commits, and has no `.agro/tasks/` at the root.
 - `missing`: `gh api repos/<owner>/<name>` returns HTTP 404.
+
+The script prints `use` for the state `spec` and for the state `empty`. The script prints `create` for the state `missing`. A rerun after `create` prints `use` for the new repository.
 
 The script checks `<owner>/pages` first. When `<owner>/pages` has the state `taken`, the script checks `<owner>/specs`.
 
@@ -66,7 +69,7 @@ repository a spec repository.
 
 The local clone is `$PROJECTS_ROOT/<owner>/<name>`, as `/worktrees` § PROJECT
 CLONE shows. If the clone does not exist, clone the repository. If the clone
-exists, pull the default branch.
+exists and the repository has commits, pull the default branch.
 
 ### Layout
 
