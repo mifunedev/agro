@@ -71,15 +71,16 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1 reasoned: docs/lifecycle-commands.md vendor section states retire deletions, remove <path> lines, --dry-run deletes nothing; nothing-else sentence kept true (diff). 2 reasoned: [Unreleased] entry links #1733. 3 reasoned: rm -rf remedy entry replaced; it states agro vendor deletes the folder. 4 executed: ste-check docs/lifecycle-commands.md exit 0 (worker fixed one pre-existing finding at the hands section line).",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "d8e355e7"
     },
     {
       "id": "US-004",
