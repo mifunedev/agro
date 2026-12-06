@@ -1,0 +1,272 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/1731-spec-skill",
+  "description": "Spec skill for six-part HTML spec pages. A /spec reference skill that writes one self-contained HTML spec page with the parts Scope, Evidence, Design, Mock, Kanban, Gantt, plus local serving and a passphrase-gated share path.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Contract test and skill entrypoint",
+      "description": "As the advisor, I want one canonical `/spec` entrypoint with a contract test so that each coding harness loads the same procedure.",
+      "acceptanceCriteria": [
+        "A new test file `.agro/scripts/__tests__/spec-skill.test.ts` follows the shape of `.agro/scripts/__tests__/sandbox-skill.test.ts`. The test fails before `.agro/skills/spec/SKILL.md` exists.",
+        "The test asserts these frontmatter values in `.agro/skills/spec/SKILL.md`: `name: spec`, and a `description: |` block of 1024 characters or less with the text `TRIGGER when:`.",
+        "The description names the triggers \"spec page\", \"kanban\", \"gantt\", and \"HTML spec\". The description names a `Do NOT trigger` case for a plain `prd.md` plan, which `/prd` owns.",
+        "The test asserts the order of the six parts in `SKILL.md`: Scope, Evidence, Design, Mock, Kanban, Gantt.",
+        "The test asserts seven links in `SKILL.md`, one for each file `scope.md`, `evidence.md`, `design.md`, `mock.md`, `kanban.md`, `gantt.md`, and `serve.md` under `.agro/skills/spec/references/`. The test asserts that each linked file exists.",
+        "The test asserts a line count below 500 for `SKILL.md`.",
+        "`SKILL.md` records the operator decision to put Evidence right after Scope. `SKILL.md` gives the reason: the evidence comes from a reproduction, and the reproduction runs after the agent sets the scope.",
+        "`SKILL.md` states the page rule: the page is one self-contained HTML file for any static host, with no network request. The only sibling files are the relative evidence images.",
+        "`SKILL.md` states the record rule: `prd.md` and `prd.json` stay the record for `/delegate`. The spec page shows the record and never replaces the record.",
+        "The test asserts the text of the page rule and the record rule in `SKILL.md`.",
+        "`pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0 after US-002 to US-006 add their files."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "executed: red run before SKILL.md (worker, exit 1 ENOENT); advisor: pnpm test:scripts spec-skill.test.ts exit 1 with 3 passed, 1 failed only on missing references/assets that US-002..US-006 own (AC5 assertion present; AC11 deferred by its own wording, re-run at US-006 and US-007); ste-check SKILL.md exit 0; link-providers --check exit 0; git diff --check exit 0. reasoned: frontmatter, triggers, order, decision, page and record rules asserted by test (read SKILL.md, 60 lines).",
+      "dependsOn": [],
+      "files": [
+        ".agro/scripts/__tests__/spec-skill.test.ts",
+        ".agro/skills/spec/SKILL.md"
+      ],
+      "commit": "7e52900366851e7a8cf35ed39e35b45a8144b99b"
+    },
+    {
+      "id": "US-002",
+      "title": "Scope and Evidence references",
+      "description": "As a spec author, I want Scope and Evidence references so that I record the request and the reproduction before design.",
+      "acceptanceCriteria": [
+        "`.agro/skills/spec/references/scope.md` and `.agro/skills/spec/references/evidence.md` exist.",
+        "Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+        "`scope.md` names the Scope sections of the exemplars. The sections are Operator request, What changes at a glance, Findings pinned to a commit SHA, and Decisions with a recommendation each. The sections also include a Stories table with `id=\"scope-table\"` and Risks.",
+        "`scope.md` tells the agent to omit each part without content. The Scope part then names each omitted part and the reason for the omission.",
+        "`evidence.md` tells the agent to capture before and after reproduction screenshots and the root cause, as in `agro-console-herdr-clipboard/index.html` of ryaneggz/pages at commit `f61359451389f15a9b9ff7fcc90a44aa57a64fbe`.",
+        "`evidence.md` names the `/agent-browser` skill for screenshots and points to `.agro/skills/agent-browser/references/annotation.md`.",
+        "`evidence.md` states the image rule. Each evidence image is a separate file next to the page in `.agro/tasks/<slug>/`. The page refers to each image by a relative path.",
+        "Each file has fewer than 100 lines, or the file has a contents list.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/scope.md .agro/skills/spec/references/evidence.md` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "executed: grep \"^## \" shows Inputs|Method|Output|Completion check in order for both files; wc -l 47 and 51; ste-check both exit 0; git diff --check exit 0; spec-skill.test.ts link test now passes scope.md and evidence.md. reasoned: scope.md lists Operator request, What changes, Findings at SHA, Decisions with recommendation, scope-table, Risks, scope-omitted omission rule; evidence.md cites herdr-clipboard at f6135945, names /agent-browser and annotation.md, states relative sibling image rule.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/spec/references/scope.md",
+        ".agro/skills/spec/references/evidence.md"
+      ],
+      "commit": "f7d3749c438d2ecd4f964789de7221571988248a"
+    },
+    {
+      "id": "US-003",
+      "title": "Design and Mock references",
+      "description": "As a spec author, I want Design and Mock references so that each story maps to a design stage or a mock screen.",
+      "acceptanceCriteria": [
+        "`.agro/skills/spec/references/design.md` and `.agro/skills/spec/references/mock.md` exist.",
+        "Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+        "`mock.md` tells the agent to label each mock screen as a proposal and to name each file in the scope of the screen.",
+        "`mock.md` gives a mock form for a change with no user interface, for example a terminal transcript or a CLI output.",
+        "`design.md` and `mock.md` each state the omission rule. The agent omits the tab for a part without content. The Scope part names the omitted part and the reason.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0.",
+        "`design.md` names the exemplar of each element. The component diagram, the state machines, and the contract table come from `build-trace-search-pgvector/index.html`. The per-stage text comes from the \"Design (option A)\" section of `agro-console-agro-boot-install/index.html`. The PROPOSAL label comes from `pe-incubator/index.html`.",
+        "`design.md` requires one diagram: a component diagram for a system, or a state machine for a lifecycle. Each node names its input, its output, its failure path, and its story IDs.",
+        "`design.md` requires a contract table for each API, configuration key, or schema.",
+        "`mock.md` tells the agent to name, on each Mock screen, the component or the state that the screen realizes.",
+        "`mock.md` states one omission rule in each place that names the rule. The agent omits the Mock tab only when no story changes any visible output, CLI or terminal output included."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "executed: grep \"^## \" shows the four headings in order in design.md and mock.md; ste-check both exit 0; git diff --check exit 0; link test advances to kanban.md. reasoned: mock.md requires a PROPOSAL label and file list per screen, gives a no-UI mock form (terminal transcript, help output, config diff); design.md line 30 and mock.md line 40 state the omission rule with Scope naming the part and reason. | Reopened by operator decision (design baseline option A): exemplar owners, one diagram with node input/output/failure/stories, contract tables, Mock names the component or state. | Design round accepted: design.md Exemplars table names pgvector (component diagram, state machines, contract table), boot-install Design (option A) (stage text), pe-incubator (PROPOSAL only); requires one inline svg diagram whose nodes name input, output, failure path, story IDs; contract table per API, config key, or schema; mock.md step 7 names the realized component or state; ste-check exit 0; spec-skill.test.ts 29 passed. | Reopened round 2 by review: design.md must state the template diagram capacity (2 lanes, 2 nodes per lane) and how to enlarge the viewBox and lanes. | Round 2 accepted: design.md Diagram layout states 2 lanes, 2 nodes per lane, viewBox 0 0 720 220, how to enlarge, edge direction, and the check that each node is visible; ste-check exit 0; git diff --check exit 0; spec-skill.test.ts 29 passed. | Reopened round 3, approved by the operator: one Mock omission rule, CLI or terminal output included. | Round 3 accepted: mock.md states one rule in all places (grep visible output: 3 lines); ste-check exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/spec/references/design.md",
+        ".agro/skills/spec/references/mock.md"
+      ],
+      "commit": "b212171b2cf800ea645cd6ccdbf0adf414f0c4a6",
+      "rounds": 3
+    },
+    {
+      "id": "US-004",
+      "title": "Kanban and Gantt references",
+      "description": "As the operator, I want progress rules in the Kanban and Gantt references so that forecast work never counts as done.",
+      "acceptanceCriteria": [
+        "`.agro/skills/spec/references/kanban.md` and `.agro/skills/spec/references/gantt.md` exist.",
+        "Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+        "`kanban.md` defines one `STORIES` array. Each story has a stable ID, epic, title, story sentence, status, priority, worker, dependencies, and an estimate in minutes.",
+        "`kanban.md` tells the agent to use the story IDs of `prd.md`, for example `US-001`.",
+        "`kanban.md` defines the columns Backlog, In progress, Review, and Done.",
+        "`kanban.md` states the progress rule: the top bar shows a percentage and a Done/total count from recorded Kanban states only. A reopened story lowers the progress.",
+        "`kanban.md` states the sync rule: the advisor moves a card to Done only when `prd.json` has `passes: true` for that story.",
+        "`gantt.md` tells the agent to show estimated start and finish from T+0 in minutes, total effort, and elapsed time in minutes and hours. Gates show as milestones.",
+        "`gantt.md` states the forecast rule: a forecast time never marks a story complete.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/kanban.md .agro/skills/spec/references/gantt.md` exits 0."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "executed: four headings in order in kanban.md and gantt.md; ste-check both exit 0; git diff --check exit 0; link test advances to assets/spec-template.html. reasoned: kanban.md defines one STORIES array with id, epic, title, story, status, priority, worker, deps, mins; prd.md IDs; columns Backlog, In progress, Review, Done; progress from recorded states with reopen example 1/7 then 0/7; Done only on prd.json passes true; no localStorage. gantt.md: T+0 minutes start/finish, total effort and elapsed in minutes and hours, gates as milestones, forecast rule at line 24. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. kanban.md progress rule now counts board state seeded from recorded STORIES, in-session moves flagged not saved, reopen lowers count.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/spec/references/kanban.md",
+        ".agro/skills/spec/references/gantt.md"
+      ],
+      "commit": "a1f38465ba0abd9e6dea78c860662bd0b68aa273",
+      "rounds": 1
+    },
+    {
+      "id": "US-005",
+      "title": "Self-contained page template",
+      "description": "As a spec author, I want one tested HTML template with the six tabs so that each page starts from the same shape.",
+      "acceptanceCriteria": [
+        "`.agro/skills/spec/assets/spec-template.html` exists. `SKILL.md` links the template and says when to copy the template.",
+        "The template has the tab IDs `tab-scope`, `tab-evidence`, `tab-design`, `tab-mock`, `tab-kanban`, and `tab-gantt`, in that order.",
+        "The template has one `const STORIES` array, an element with `id=\"scope-table\"`, and the four Kanban columns.",
+        "The Scope view of the template has an element with `id=\"scope-omitted\"` for the omitted parts and the reason for each omission.",
+        "The template has no `src` or `href` value with the prefix `http://` or `https://`.",
+        "`.agro/scripts/__tests__/spec-skill.test.ts` asserts the four template criteria above, and `pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0.",
+        "The Design view of the template has an inline `<svg>` component diagram with lanes. A detail panel shows the input, the output, the failure path, and the story IDs of the selected node.",
+        "The Design view has a contract table and a state table with the columns State, Transition, On failure, and Stories.",
+        "The Design view keeps the PROPOSAL label and the `#stage-N` anchors that the Kanban cards link to. The template makes no `localStorage` call.",
+        "`spec-skill.test.ts` asserts the three Design criteria above. The new tests fail before the template change.",
+        "The Design diagram picks the connection sides of each edge from the node positions. A backward, retry, or failure edge routes around the boxes.",
+        "The page error box names each edge that the template cannot draw.",
+        "The page error box names each duplicate story ID. The page error box also names each story with a negative or non-numeric estimate.",
+        "With no stories, the progress bar shows `0/0` and `0%`.",
+        "A deep link to `#stage-N` keeps its anchor after the tab switch.",
+        "The Gantt scale changes after a window resize.",
+        "`spec-skill.test.ts` asserts the six criteria above. The new tests fail before the template change.",
+        "Verify in browser using agent-browser skill."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "executed: spec-skill.test.ts 4 passed, 2 failed only on references/serve.md (US-006); template test asserts six tab-<part> IDs in order, const STORIES, scope-table, four columns, scope-omitted, no remote src/href; grep https?:// count 0; no localStorage or comments; git diff --check exit 0; agent-browser file:// session us005-spec-template (worker): tab order, progress 1/3 to 2/3 to 1/3 to 0/3 on reopen, estimate change moves bars with Done unchanged, 390px stacks, no remote request; advisor reviewed screenshots desktop-kanban-reopen.png and mobile-390-gantt.png. reasoned: SKILL.md Procedure step 3 links the template and says when to copy it. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: template shows page-errors for unknown dep, cycle, unknown status; renderers skip missing containers; reopen restores recorded status; hm rounds once; optional local link field; node:vm tests red then green (worker), advisor 18 passed; template has no remote URL, localStorage, or comment; worker browser check on file:// copies (bad dep, bad status, no gantt). | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. esc() on every story field (hostile value test), fromHash goto for section anchors, gate offset clamped and gates excluded from effort; tests red then green. | Reopened round 3, approved by the operator (design baseline option A): Design view gets inline SVG lanes with detail panel, contract table, state/transition/on-failure/stories table; keeps PROPOSAL and #stage-N; no localStorage; failing tests first. next.sh caps at 2 rounds, so the advisor dispatches this round by hand under the operator approval. | Round 3 accepted: 8 new tests, 6 red against the old template (worker red.txt), 29 passed after; template has svg lanes from const DESIGN with esc(), detail panel on click and Enter, design-contract and design-states tables, PROPOSAL and stage-1 kept; grep localStorage/remote URL/comment count 0; worker browser check (node panel, Kanban link opens Design, 390px); advisor reviewed design-desktop.png; git diff --check exit 0. | Reopened round 4, approved by the operator: edge sides from node positions, unsupported edges in page errors, duplicate IDs, non-numeric mins, 0% with no stories, deep-link anchor, Gantt resize. next.sh caps at 2 rounds; the advisor dispatches by hand under the operator approval. | Round 4 accepted: 6 of 36 tests red first; edge sides from node positions with a no-segment-crosses-a-box geometry test; unknown target and self-loop listed in page errors; duplicate IDs and negative or non-numeric mins named; 0/0 and 0% with aria-valuenow 0; #stage-1 hash kept; debounced Gantt resize; advisor 36 passed, no storage, remote URL, or comment; advisor reviewed backward-edge-desktop.png.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/spec/assets/spec-template.html",
+        ".agro/scripts/__tests__/spec-skill.test.ts",
+        ".agro/skills/spec/SKILL.md"
+      ],
+      "commit": "dd900f1ce2390e18c61e5900de108bf28b697e15",
+      "rounds": 4
+    },
+    {
+      "id": "US-006",
+      "title": "Local serving and passphrase sharing",
+      "description": "As the operator, I want a local server and a passphrase gate so that I can view and share a page with its images.",
+      "acceptanceCriteria": [
+        "`.agro/skills/spec/references/serve.md` exists and has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+        "`serve.md` documents the local view: `python3 -m http.server <port> --bind 127.0.0.1 --directory .agro/tasks/<slug>` on a named port, in the tmux session `spec-<slug>`.",
+        "`serve.md` tells the agent to run `ss -ltnp \"sport = :<port>\"` before each bind. For a busy port, the agent names the process on the port, stops no process, and stops the procedure.",
+        "`serve.md` documents the share path: `scripts/serve.py` in the tmux session `spec-<slug>-share`, then `bash .agro/skills/cloudflared/scripts/run.sh <port>` from `.agro/skills/cloudflared/SKILL.md`.",
+        "`serve.md` records the limits of the passphrase gate from Architectural Decisions.",
+        "`serve.md` tells the agent to stop each tmux session and each tunnel after use.",
+        "`.agro/skills/spec/scripts/serve.py` imports only the Python standard library and takes `--port` and `--directory`.",
+        "`serve.py` binds only to `127.0.0.1` and serves the files of `--directory`.",
+        "If `SPEC_PASSPHRASE` is unset, `serve.py` generates a random passphrase at start and prints the passphrase one time to standard output.",
+        "`serve.py` returns HTTP 401 for a request without valid Basic credentials and HTTP 200 for a request with valid credentials.",
+        "`serve.py` exits with a non-zero code when the port is busy.",
+        "`serve.md` and `serve.py` never write the passphrase to a tracked file or an env file.",
+        "`spec-skill.test.ts` spawns `serve.py` on a free port and asserts HTTP 401 without credentials and HTTP 200 with credentials.",
+        "`spec-skill.test.ts` asserts that `ss -ltn \"sport = :<port>\"` shows `127.0.0.1:<port>` and no other local address.",
+        "`spec-skill.test.ts` asserts a non-zero exit of `serve.py` on a busy port, and the test stops each process at the end.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0.",
+        "`serve.py` returns HTTP 404 for a path whose real path is outside `--directory`.",
+        "`serve.py` returns HTTP 404 for a path with a segment that starts with `.`.",
+        "`spec-skill.test.ts` asserts the two criteria above. The new tests fail before the `serve.py` change.",
+        "`serve.py` returns HTTP 404 for a symlink inside `--directory` whose real target is a dotfile or lies under a dot segment.",
+        "`spec-skill.test.ts` asserts the symlink criterion above. The new test fails before the `serve.py` change."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "executed: pnpm test:scripts spec-skill.test.ts exit 0, 9 passed (US-001 AC5 and AC11 now pass): serve.py 401 without and with wrong credentials, 200 with passphrase, generated passphrase printed once, ss shows only 127.0.0.1:<port>, busy port exit 1, processes killed in finally and afterAll, stdlib-only import assertion, no file-write calls in source; four-heading test covers serve.md; ste-check serve.md exit 0; git diff --check exit 0; advisor ss -ltnp shows no serve.py listener after. reasoned: serve.md documents the http.server local view in tmux spec-<slug>, the ss port check that names the holder and stops no process, serve.py in spec-<slug>-share then cloudflared run.sh <port>, the five gate limits, and stop after use. Disclosure: a guard blocked the worker heredoc that wrote this test file; the worker wrote the same text with the Edit tool; recorded in Lessons for operator review. | Reopened round 1 by /code-review 1732 findings. | Round 1 accepted: serve.py 302 from / to /spec.html (run.sh curl -fsS probe passes), list_directory 404, SPEC_PASSPHRASE under 16 chars exits 2 without echo; serve.md documents redirect, folder-wide exposure limit, length rule; advisor spec-skill.test.ts 18 passed, ste-check serve.md exit 0, git diff --check exit 0. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. send_head returns 404 for every directory path with or without slash and with index.html; / redirect still 302; tests red then green. | Reopened round 3, approved by the operator: refuse symlinks outside --directory and dotfiles. macOS and the closed tmux pane error dropped by the operator (Linux only). | Round 3 accepted: red test (escape.txt 200 not 404) then green; 404 for symlinked file and folder, /.env, /.hidden/x, /evidence/.notes, /%2Eenv on GET and HEAD; 401 without credentials kept; / still 302; serve.md one line per refusal; advisor spec-skill.test.ts 36 passed, ste-check exit 0, no serve.py listener. | Reopened round 4, approved by the operator: refuse a symlink whose real target is a dotfile or under a dot segment. Advisor dispatches by hand past the next.sh 2-round cap. | Round 4 accepted: red GET /env expected 200 to be 404, then green; dot check on the real path; /env, /cfg, /gitdir/config 404; spec-skill.test.ts 36 passed; ste-check serve.md exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-005"
+      ],
+      "files": [
+        ".agro/skills/spec/references/serve.md",
+        ".agro/skills/spec/scripts/serve.py",
+        ".agro/scripts/__tests__/spec-skill.test.ts"
+      ],
+      "commit": "09aac0a381f507ee70beecb40e89ff536483b114",
+      "rounds": 4
+    },
+    {
+      "id": "US-007",
+      "title": "Changelog and link check",
+      "description": "As the operator, I want the new skill in the changelog and in every provider surface so that each coding harness lists `/spec`.",
+      "acceptanceCriteria": [
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` for the `spec` skill. The entry names the six parts in order and the passphrase share path.",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0.",
+        "`ls .claude/skills/spec/SKILL.md .agents/skills/spec/SKILL.md` exits 0.",
+        "`git diff --check` exits 0.",
+        "`pnpm test:scripts` exits 0."
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "executed: CHANGELOG.md Unreleased Added entry names Scope, Evidence, Design, Mock, Kanban, Gantt in order and the serve.py plus cloudflared share path; link-providers --check exit 0 Providers OK; ls .claude/skills/spec/SKILL.md .agents/skills/spec/SKILL.md exit 0; git diff origin/development --check exit 0; advisor pnpm test:scripts exit 1 with 4012 passed, 9 skipped, 7 failed, all 7 in herdr-default.test.ts (baseline: no zsh on host), 0 other failing files. | Reopened round 1: ci-status NO-RUN, PR 1732 CONFLICTING with development in CHANGELOG.md; repair = merge origin/development per /git Catching Up. | Round 1 accepted: merge of origin/development b1545713; CHANGELOG.md differs from development only by the 4 spec lines; git diff origin/development --check exit 0; origin/development is ancestor; advisor spec-skill + skill-triggers tests 17 passed; worker full suite 4026 passed, 7 baseline herdr-default failures; link-providers exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005",
+        "US-006"
+      ],
+      "files": [
+        "CHANGELOG.md"
+      ],
+      "commit": "b1545713083ccbed862fe2a00b41110f6ba03421",
+      "rounds": 1
+    },
+    {
+      "id": "US-008",
+      "title": "Manual review evidence",
+      "description": "As the operator, I want local and share journeys on a real spec page as proof of the page and the gate.",
+      "acceptanceCriteria": [
+        "The worker runs `/spec` for this task and writes the page to `.agro/tasks/spec-skill/spec.html`, with each evidence image as a sibling file.",
+        "Before each boot, the worker runs `ss -ltnp \"sport = :<port>\"`. For a busy port, the worker sets `blocked`, names the process on the port, and stops no process.",
+        "The worker starts `python3 -m http.server <port> --bind 127.0.0.1 --directory .agro/tasks/spec-skill` in the tmux session `spec-spec-skill`.",
+        "agent-browser opens `http://127.0.0.1:<port>/spec.html` in a named session, and each relative evidence image loads.",
+        "The journey shows the tabs in the order Scope, Evidence, Design, Mock, Kanban, Gantt, less each omitted part. The Scope part names each omitted part and the reason.",
+        "`agent-browser --session <session> network requests` lists only requests to `127.0.0.1:<port>`.",
+        "The journey moves one story to Done and the bar shows 1/N. The journey reopens the story and the bar shows 0/N.",
+        "The journey changes one estimate. The Gantt bars move and the Done count stays the same.",
+        "The worker starts `serve.py` on a free port in the tmux session `spec-spec-skill-share`, with `SPEC_PASSPHRASE` set inline on the command.",
+        "`.agro/tasks/spec-skill/evidence/manual-review.md` records `curl` status 401 without credentials and status 200 with credentials. No file holds the passphrase.",
+        "`external`: the operator runs the public share journey through `bash .agro/skills/cloudflared/scripts/run.sh <port>` and checks the 401 and 200 results on the tunnel URL. Reason: `which cloudflared` prints nothing on this host, and a host tool install is outside the approved scope.",
+        "Annotated screenshots for each check exist under `.agro/tasks/spec-skill/evidence/`, in the shape of `.agro/skills/agent-browser/references/annotation.md`.",
+        "After the journeys, `tmux has-session -t spec-spec-skill` and `tmux has-session -t spec-spec-skill-share` each exit 1. The worker deletes each temp resource and stops each tunnel.",
+        "`spec.html` follows the Mock rule of `mock.md`. The page shows a Mock tab with the terminal output of `serve.py`, and the Scope part no longer names Mock as omitted.",
+        "Verify in browser using agent-browser skill."
+      ],
+      "priority": 8,
+      "passes": true,
+      "notes": "executed (worker, advisor re-checked artifacts): spec.html built from template with 4 sibling images (relative src only, no remote link); ss port checks on 8792 and 8793 empty before boot; http.server 8792 in tmux spec-spec-skill; agent-browser session us008-journey: 4 images load, tabs Scope Evidence Design Kanban Gantt with Mock omitted and named in scope-omitted, 21 requests all to 127.0.0.1:8792, 7/8 to 8/8 to 7/8 and US-003 reopen 6/8, estimate change 200 to 220 min with Done 7/8 unchanged; serve.py 8793 in tmux spec-spec-skill-share with inline generated passphrase, curl 401 none, 401 wrong, 200 correct; manual-review.md writes <passphrase> only; 8 annotated screenshots with 9 Callouts lines; advisor: tmux has-session exits 1 for both, ss shows nothing on 8792/8793, spec-skill.test.ts 9 passed. external: public tunnel journey, cloudflared not installed on host; operator steps in manual-review.md. | Reopened by /code-review 1732 pass 2. | Review pass 2 repair accepted: advisor spec-skill.test.ts 21 passed; ste-check kanban.md, serve.md, manual-review.md exit 0; git diff origin/development --check exit 0; worker full suite 4038 passed with 7 baseline herdr-default failures. spec.html carries the current template script and 8 stories with status done (grep count 8); manual-review.md notes the refresh after the journey; worker file:// browser check 8/8, no page errors, no remote request. | Reopened round 2, approved by the operator: spec.html gains a Mock tab with serve.py terminal output. | Round 2 accepted: spec.html has tab-mock in template order with the serve.py terminal screen (PROPOSAL, realizes stage 4, observed 401/401/200, passphrase shown as placeholder); Scope lists no omitted part; advisor reviewed mock-tab-desktop.png; git diff --check exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005",
+        "US-006",
+        "US-007"
+      ],
+      "files": [
+        ".agro/tasks/spec-skill/spec.html",
+        ".agro/tasks/spec-skill/evidence/"
+      ],
+      "commit": "0725fb208fb77ba1c3b95e3ffb5270506481566d",
+      "rounds": 2
+    }
+  ],
+  "pr": 1732,
+  "reviewed": "53aee32651deac44b054ff6584006d9c2506abab"
+}

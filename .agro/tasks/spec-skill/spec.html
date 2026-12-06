@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>spec-skill · Spec</title>
+  <style>
+    :root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #e6e8ee; --muted: #9aa3b2; --accent: #6ea8fe; --done: #3fb950; --warn: #d29922; --prop: #a371f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 16px 0; }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    h2 { margin: 0 0 8px; font-size: 17px; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    pre { background: #0b0d11; border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; }
+    main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+    .progress-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .track { flex: 1 1 160px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+    .fill { height: 100%; background: var(--done); transition: width .2s; }
+    .progress-note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .progress-note.unsaved { color: var(--warn); }
+    .page-errors { margin: 8px 0 0; padding: 8px 12px; border: 1px solid #f85149; border-radius: 6px; color: #f85149; font-size: 13px; }
+    .page-errors ul { margin: 0; padding-left: 18px; }
+    .card-link { color: var(--accent); font-size: 12px; }
+    [role=tablist] { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
+    .tab { flex: 0 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 8px 12px; font: inherit; cursor: pointer; }
+    .tab[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; overflow-x: auto; }
+    .lead { color: var(--muted); margin-top: 0; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.t th, table.t td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+    table.t th { color: var(--muted); font-weight: 600; }
+    table.t tr[data-story] { cursor: pointer; }
+    .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .pill.prop { color: var(--prop); border-color: var(--prop); }
+    .pill.open { color: var(--warn); border-color: var(--warn); }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    figure { margin: 0; }
+    figure img { width: 100%; min-height: 120px; border: 1px solid var(--line); border-radius: 6px; background: #0b0d11; color: var(--muted); }
+    figcaption { color: var(--muted); font-size: 13px; }
+    .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .stage, .screen { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+    .screen-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .files { margin: 0 0 8px; padding-left: 18px; color: var(--muted); font-size: 13px; }
+    #board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .col { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 120px; }
+    .col-head { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+    .col-body { padding: 8px; display: grid; gap: 8px; }
+    .card { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; cursor: pointer; }
+    .card-top { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .card-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .act { background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+    .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+    .stat { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+    .stat .v { font-size: 18px; font-weight: 600; }
+    .stat .k { color: var(--muted); font-size: 12px; }
+    #gantt { display: grid; grid-template-columns: minmax(150px, 280px) auto; row-gap: 4px; overflow-x: auto; }
+    .g-label { padding-right: 8px; font-size: 13px; }
+    .g-label input { width: 64px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: inherit; }
+    .g-when { color: var(--muted); font-size: 12px; }
+    .g-track { position: relative; height: 38px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 45px); }
+    .gbar { position: absolute; top: 10px; height: 18px; border-radius: 4px; background: var(--accent); opacity: .8; }
+    .gbar.done { background: var(--done); }
+    .gbar.milestone { width: 14px; height: 14px; top: 12px; border-radius: 2px; transform: rotate(45deg); background: var(--warn); }
+    .note { color: var(--muted); font-size: 13px; }
+    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; max-width: min(560px, 92vw); }
+    dialog::backdrop { background: rgba(0, 0, 0, .6); }
+    @media (max-width: 720px) {
+      main { padding: 10px; }
+      #board { grid-template-columns: 1fr; }
+      #gantt { grid-template-columns: 130px auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>spec-skill: the /spec skill</h1>
+    <div id="progress"></div>
+    <div id="page-errors" class="page-errors" role="alert" hidden></div>
+    <nav role="tablist" aria-label="Spec parts">
+      <button type="button" class="tab" role="tab" id="tab-scope" aria-selected="true" aria-controls="view-scope">Scope</button>
+      <button type="button" class="tab" role="tab" id="tab-evidence" aria-selected="false" aria-controls="view-evidence">Evidence</button>
+      <button type="button" class="tab" role="tab" id="tab-design" aria-selected="false" aria-controls="view-design">Design</button>
+      <button type="button" class="tab" role="tab" id="tab-mock" aria-selected="false" aria-controls="view-mock">Mock</button>
+      <button type="button" class="tab" role="tab" id="tab-kanban" aria-selected="false" aria-controls="view-kanban">Kanban</button>
+      <button type="button" class="tab" role="tab" id="tab-gantt" aria-selected="false" aria-controls="view-gantt">Gantt</button>
+    </nav>
+  </header>
+  <main>
+    <section id="view-scope" role="tabpanel" aria-labelledby="tab-scope">
+      <div class="panel">
+        <h2>Operator request</h2>
+        <blockquote>A <code>spec</code> skill for the AGRO harness. The skill writes one self-contained HTML spec page with six parts, in this order: Scope, Evidence, Design, Mock, Kanban, Gantt.</blockquote>
+        <h3>Recommendation (one line)</h3>
+        <p>Ship <code>/spec</code> as a reference skill: one <code>SKILL.md</code>, seven references, one template, and one stdlib <code>serve.py</code>, pinned by <code>spec-skill.test.ts</code>.</p>
+      </div>
+      <div class="panel">
+        <h2>What changes at a glance</h2>
+        <ul>
+          <li>Each coding harness lists <code>/spec</code> through <code>.claude/skills</code> and <code>.agents/skills</code>.</li>
+          <li>A task can have <code>.agro/tasks/&lt;slug&gt;/spec.html</code> next to <code>prd.md</code>, with evidence images as sibling files.</li>
+          <li><code>python3 .agro/skills/spec/scripts/serve.py</code> serves a task folder on <code>127.0.0.1</code> behind HTTP Basic Auth for a <code>/cloudflared</code> share.</li>
+        </ul>
+      </div>
+      <div class="panel">
+        <h2>Findings (skill/1731-spec-skill @ 1e1bced9)</h2>
+        <table class="t">
+          <thead><tr><th>#</th><th>Finding</th><th>Evidence</th></tr></thead>
+          <tbody>
+            <tr><td>F1</td><td>No <code>.agro/skills/spec/</code> directory exists.</td><td><code>git ls-tree 1e1bced9 .agro/skills/spec</code> prints nothing</td></tr>
+            <tr><td>F2</td><td><code>/prd</code> triggers on "spec out", so <code>/spec</code> must route plain plans to <code>/prd</code>.</td><td><code>.agro/skills/prd/SKILL.md:9</code></td></tr>
+            <tr><td>F3</td><td>Vitest runs each <code>.agro/scripts/__tests__/**/*.test.{ts,mjs}</code>, and CI runs <code>pnpm test:scripts</code>.</td><td><code>vitest.config.ts:27</code>; <code>.github/workflows/ci-harness.yml:108</code></td></tr>
+            <tr><td>F4</td><td>Provider skill directories are symlinks to the canonical pack.</td><td><code>.agro/scripts/link-providers.sh:124</code>, <code>:130</code></td></tr>
+            <tr><td>F5</td><td>The cloudflared skill starts a quick tunnel in tmux. <code>which cloudflared</code> prints nothing on this host.</td><td><code>.agro/skills/cloudflared/scripts/run.sh:88-89</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Decisions (each with a recommendation)</h2>
+        <table class="t">
+          <thead><tr><th>#</th><th>Question</th><th>Options</th><th>Recommendation</th></tr></thead>
+          <tbody>
+            <tr><td>D1</td><td>Where does the page live?</td><td>A. <code>.agro/tasks/&lt;slug&gt;/spec.html</code> B. A separate pages repository</td><td>A. Next to <code>prd.md</code>, tracked with the task.</td></tr>
+            <tr><td>D2</td><td>What is the record?</td><td>A. <code>prd.md</code> and <code>prd.json</code> B. The page</td><td>A. The page shows the record. A card moves to Done only when <code>prd.json</code> has <code>passes: true</code>.</td></tr>
+            <tr><td>D3</td><td>What happens to a part without content?</td><td>A. Empty tab B. Omit the tab</td><td>B. Scope names each omitted part and the reason.</td></tr>
+            <tr><td>D4</td><td>Does the skill ship a template?</td><td>A. Yes B. No</td><td>A. <code>assets/spec-template.html</code>.</td></tr>
+            <tr><td>D5</td><td>Encrypt or publish the page?</td><td>A. Out of scope B. In scope</td><td>A. The passphrase gate protects HTML and images.</td></tr>
+            <tr><td>D6</td><td>Change <code>/prd</code> triggers?</td><td>A. No B. Yes</td><td>A. <code>/spec</code> triggers on "spec page", "kanban", "gantt", and "HTML spec".</td></tr>
+            <tr><td>D7</td><td>How are images stored?</td><td>A. Inline <code>data:</code> URLs B. Sibling files</td><td>B. Relative paths next to the page.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Stories (click a row)</h2>
+        <table class="t" id="scope-table"></table>
+      </div>
+      <div class="panel">
+        <h2>Risks</h2>
+        <table class="t">
+          <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+          <tbody>
+            <tr><td>The share gate has one shared secret, no per-user identity, and no revocation.</td><td>A restart rotates a generated passphrase. <code>serve.md</code> records the limits.</td></tr>
+            <tr><td>A quick-tunnel URL is a public bearer URL.</td><td>The passphrase is the only gate. Stop each tunnel after use.</td></tr>
+            <tr><td>A forecast reads as progress.</td><td>The progress bar counts recorded Kanban states only.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Omitted parts</h2>
+        <ul id="scope-omitted"><li>None. The page shows all six parts.</li></ul>
+      </div>
+    </section>
+
+    <section id="view-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+      <div class="panel">
+        <h2>Reproduction</h2>
+        <p class="lead">Harness: host checkout of <code>skill/1731-spec-skill</code>, git, vitest through <code>pnpm test:scripts</code>, Python 3.12.3, curl, and agent-browser 0.38.1.</p>
+        <div class="shots">
+          <figure><h3>Before: no /spec skill at 1e1bced9</h3><img src="before-no-skill.png" alt="Terminal: git shows no .agro/skills/spec at 1e1bced9"><figcaption><code>git show 1e1bced9:.agro/skills/spec/SKILL.md</code> exits 128.</figcaption></figure>
+          <figure><h3>After: the contract test passes</h3><img src="after-spec-test.png" alt="Terminal: spec-skill.test.ts 9 passed"><figcaption><code>spec-skill.test.ts</code>: 9 passed, exit 0.</figcaption></figure>
+          <figure><h3>After: template at 390 px</h3><img src="template-kanban-390.png" alt="The template Kanban at a 390 px viewport"><figcaption>The US-005 template check: the four columns stack at 390 px.</figcaption></figure>
+          <figure><h3>After: the passphrase gate</h3><img src="gate-401-200.png" alt="Terminal: curl 401 without credentials and 200 with credentials"><figcaption>No credentials: 401. Wrong passphrase: 401. Passphrase: 200.</figcaption></figure>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Root cause</h2>
+        <ol>
+          <li>Skill pack: no <code>spec</code> skill existed, so no harness could list <code>/spec</code> (F1).</li>
+          <li>Pages: each exemplar page in ryaneggz/pages repeated its own tab order and its own <code>STORIES</code> code, with no shared template.</li>
+          <li>Share: page encryption in <code>pe-incubator/build.py</code> leaves sibling images readable, so the images had no gate.</li>
+        </ol>
+      </div>
+    </section>
+
+    <section id="view-design" role="tabpanel" aria-labelledby="tab-design" hidden>
+      <div class="panel">
+        <h2>Design (reference skill)</h2>
+        <div class="stages">
+          <article class="stage" id="stage-1"><h3>1. Entry and contract</h3><p>Actor: the agent. Input: <code>prd.md</code>, <code>prd.json</code>. Output: the procedure from <code>SKILL.md</code>.</p><p>On failure: if <code>prd.md</code> does not exist, stop and run <code>/prd</code>.</p><p><span class="pill">US-001</span> <span class="pill">US-007</span></p></article>
+          <article class="stage" id="stage-2"><h3>2. Part references</h3><p>Actor: the agent. Input: one reference per part. Output: each part, in the order Scope, Evidence, Design, Mock, Kanban, Gantt.</p><p>On failure: omit the tab, and name the part and the reason in Scope.</p><p><span class="pill">US-002</span> <span class="pill">US-003</span> <span class="pill">US-004</span></p></article>
+          <article class="stage" id="stage-3"><h3>3. Page from the template</h3><p>Actor: the agent. Input: <code>assets/spec-template.html</code>. Output: <code>.agro/tasks/&lt;slug&gt;/spec.html</code> and sibling images.</p><p>On failure: the contract test names the missing tab, table, or column.</p><p><span class="pill">US-005</span></p></article>
+          <article class="stage" id="stage-4"><h3>4. View and share</h3><p>Actor: the agent, then the operator. Input: a free port. Output: <code>http.server</code> in <code>spec-&lt;slug&gt;</code>, or <code>serve.py</code> in <code>spec-&lt;slug&gt;-share</code> plus a tunnel.</p><p>On failure: a busy port stops the procedure; <code>serve.py</code> exits 1.</p><p><span class="pill">US-006</span> <span class="pill">US-008</span></p></article>
+        </div>
+      </div>
+    </section>
+
+
+    <section id="view-mock" role="tabpanel" aria-labelledby="tab-mock" hidden>
+      <div class="panel">
+        <h2>Mock screens</h2>
+        <table class="t">
+          <thead><tr><th>Screen</th><th>Route</th><th>Files</th></tr></thead>
+          <tbody><tr><td>M1 Share server terminal</td><td><code>python3 .agro/skills/spec/scripts/serve.py --port 8793 --directory .agro/tasks/spec-skill</code></td><td><code>.agro/skills/spec/scripts/serve.py</code></td></tr></tbody>
+        </table>
+      </div>
+      <article class="panel screen" id="mock-m1">
+        <div class="screen-head"><span class="pill">M1</span><h3>Share server terminal</h3><span class="pill prop">PROPOSAL</span></div>
+        <p>Realizes: stage 4, View and share, the <code>serve.py</code> component in the tmux session <code>spec-spec-skill-share</code>. Stories: <span class="pill">US-006</span> <span class="pill">US-008</span></p>
+        <ul class="files"><li>NEW <code>.agro/skills/spec/scripts/serve.py</code></li></ul>
+        <p class="note">Start with <code>SPEC_PASSPHRASE</code> unset. <code>serve.py</code> prints the generated passphrase one time. This page writes the value as <code>&lt;passphrase&gt;</code>.</p>
+        <pre>$ python3 .agro/skills/spec/scripts/serve.py --port 8793 --directory .agro/tasks/spec-skill
+passphrase: &lt;passphrase&gt;
+serving &lt;worktree&gt;/.agro/tasks/spec-skill on http://127.0.0.1:8793/ (any username)</pre>
+        <p class="note">From a second shell on the host:</p>
+        <pre>$ curl -s -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8793/spec.html
+401
+$ curl -s -o /dev/null -w '%{http_code}\n' -u spec:wrong http://127.0.0.1:8793/spec.html
+401
+$ curl -s -o /dev/null -w '%{http_code}\n' -u 'spec:&lt;passphrase&gt;' http://127.0.0.1:8793/spec.html
+200</pre>
+      </article>
+    </section>
+
+    <section id="view-kanban" role="tabpanel" aria-labelledby="tab-kanban" hidden>
+      <p class="lead">Each card is one story from the <code>STORIES</code> list, under its recorded status. A card moves to Done only when <code>prd.json</code> has <code>passes: true</code>.</p>
+      <div id="board"></div>
+    </section>
+
+    <section id="view-gantt" role="tabpanel" aria-labelledby="tab-gantt" hidden>
+      <div class="panel">
+        <h2>Gantt (forecast)</h2>
+        <div class="stats" id="gantt-summary"></div>
+        <p class="note">T+0 is the moment the advisor starts the run with <code>/delegate</code>. Durations are estimates in minutes. Gates are milestones. A forecast time never marks a story complete. Only the recorded status on the Kanban does.</p>
+        <div id="gantt"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detail">
+    <div id="detail-body"></div>
+    <p><button type="button" class="act" data-close>Close</button></p>
+  </dialog>
+
+  <script>
+    (() => {
+      const STORIES = [
+        {
+          "id": "US-001",
+          "epic": "E1",
+          "title": "Contract test and skill entrypoint",
+          "story": "As the advisor, I want one canonical `/spec` entrypoint with a contract test so that each coding harness loads the same procedure.",
+          "status": "done",
+          "priority": "P1",
+          "worker": "worker-1",
+          "deps": [],
+          "mins": 20,
+          "ac": [
+            "A new test file `.agro/scripts/__tests__/spec-skill.test.ts` follows the shape of `.agro/scripts/__tests__/sandbox-skill.test.ts`. The test fails before `.agro/skills/spec/SKILL.md` exists.",
+            "The test asserts these frontmatter values in `.agro/skills/spec/SKILL.md`: `name: spec`, and a `description: |` block of 1024 characters or less with the text `TRIGGER when:`.",
+            "The description names the triggers \"spec page\", \"kanban\", \"gantt\", and \"HTML spec\". The description names a `Do NOT trigger` case for a plain `prd.md` plan, which `/prd` owns.",
+            "The test asserts the order of the six parts in `SKILL.md`: Scope, Evidence, Design, Mock, Kanban, Gantt.",
+            "The test asserts seven links in `SKILL.md`, one for each file `scope.md`, `evidence.md`, `design.md`, `mock.md`, `kanban.md`, `gantt.md`, and `serve.md` under `.agro/skills/spec/references/`. The test asserts that each linked file exists.",
+            "The test asserts a line count below 500 for `SKILL.md`.",
+            "`SKILL.md` records the operator decision to put Evidence right after Scope. `SKILL.md` gives the reason: the evidence comes from a reproduction, and the reproduction runs after the agent sets the scope.",
+            "`SKILL.md` states the page rule: the page is one self-contained HTML file for any static host, with no network request. The only sibling files are the relative evidence images.",
+            "`SKILL.md` states the record rule: `prd.md` and `prd.json` stay the record for `/delegate`. The spec page shows the record and never replaces the record.",
+            "The test asserts the text of the page rule and the record rule in `SKILL.md`.",
+            "`pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0 after US-002 to US-006 add their files."
+          ],
+          "files": [
+            ".agro/scripts/__tests__/spec-skill.test.ts",
+            ".agro/skills/spec/SKILL.md"
+          ],
+          "link": "#stage-1"
+        },
+        {
+          "id": "US-002",
+          "epic": "E1",
+          "title": "Scope and Evidence references",
+          "story": "As a spec author, I want Scope and Evidence references so that I record the request and the reproduction before design.",
+          "status": "done",
+          "priority": "P2",
+          "worker": "worker-1",
+          "deps": [
+            "US-001"
+          ],
+          "mins": 15,
+          "ac": [
+            "`.agro/skills/spec/references/scope.md` and `.agro/skills/spec/references/evidence.md` exist.",
+            "Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+            "`scope.md` names the Scope sections of the exemplars. The sections are Operator request, What changes at a glance, Findings pinned to a commit SHA, and Decisions with a recommendation each. The sections also include a Stories table with `id=\"scope-table\"` and Risks.",
+            "`scope.md` tells the agent to omit each part without content. The Scope part then names each omitted part and the reason for the omission.",
+            "`evidence.md` tells the agent to capture before and after reproduction screenshots and the root cause, as in `agro-console-herdr-clipboard/index.html` of ryaneggz/pages at commit `f61359451389f15a9b9ff7fcc90a44aa57a64fbe`.",
+            "`evidence.md` names the `/agent-browser` skill for screenshots and points to `.agro/skills/agent-browser/references/annotation.md`.",
+            "`evidence.md` states the image rule. Each evidence image is a separate file next to the page in `.agro/tasks/<slug>/`. The page refers to each image by a relative path.",
+            "Each file has fewer than 100 lines, or the file has a contents list.",
+            "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/scope.md .agro/skills/spec/references/evidence.md` exits 0."
+          ],
+          "files": [
+            ".agro/skills/spec/references/scope.md",
+            ".agro/skills/spec/references/evidence.md"
+          ],
+          "link": "#stage-2"
+        },
+        {
+          "id": "US-003",
+          "epic": "E1",
+          "title": "Design and Mock references",
+          "story": "As a spec author, I want Design and Mock references so that each story maps to a design stage or a mock screen.",
+          "status": "done",
+          "priority": "P3",
+          "worker": "worker-1",
+          "deps": [
+            "US-001"
+          ],
+          "mins": 15,
+          "ac": [
+            "`.agro/skills/spec/references/design.md` and `.agro/skills/spec/references/mock.md` exist.",
+            "Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+            "`mock.md` tells the agent to label each mock screen as a proposal and to name each file in the scope of the screen.",
+            "`mock.md` gives a mock form for a change with no user interface, for example a terminal transcript or a CLI output.",
+            "`design.md` and `mock.md` each state the omission rule. The agent omits the tab for a part without content. The Scope part names the omitted part and the reason.",
+            "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/design.md .agro/skills/spec/references/mock.md` exits 0."
+          ],
+          "files": [
+            ".agro/skills/spec/references/design.md",
+            ".agro/skills/spec/references/mock.md"
+          ],
+          "link": "#stage-2"
+        },
+        {
+          "id": "US-004",
+          "epic": "E1",
+          "title": "Kanban and Gantt references",
+          "story": "As the operator, I want progress rules in the Kanban and Gantt references so that forecast work never counts as done.",
+          "status": "done",
+          "priority": "P3",
+          "worker": "worker-1",
+          "deps": [
+            "US-001"
+          ],
+          "mins": 15,
+          "ac": [
+            "`.agro/skills/spec/references/kanban.md` and `.agro/skills/spec/references/gantt.md` exist.",
+            "Each file has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+            "`kanban.md` defines one `STORIES` array. Each story has a stable ID, epic, title, story sentence, status, priority, worker, dependencies, and an estimate in minutes.",
+            "`kanban.md` tells the agent to use the story IDs of `prd.md`, for example `US-001`.",
+            "`kanban.md` defines the columns Backlog, In progress, Review, and Done.",
+            "`kanban.md` states the progress rule: the top bar shows a percentage and a Done/total count from recorded Kanban states only. A reopened story lowers the progress.",
+            "`kanban.md` states the sync rule: the advisor moves a card to Done only when `prd.json` has `passes: true` for that story.",
+            "`gantt.md` tells the agent to show estimated start and finish from T+0 in minutes, total effort, and elapsed time in minutes and hours. Gates show as milestones.",
+            "`gantt.md` states the forecast rule: a forecast time never marks a story complete.",
+            "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/kanban.md .agro/skills/spec/references/gantt.md` exits 0."
+          ],
+          "files": [
+            ".agro/skills/spec/references/kanban.md",
+            ".agro/skills/spec/references/gantt.md"
+          ],
+          "link": "#stage-2"
+        },
+        {
+          "id": "US-005",
+          "epic": "E2",
+          "title": "Self-contained page template",
+          "story": "As a spec author, I want one tested HTML template with the six tabs so that each page starts from the same shape.",
+          "status": "done",
+          "priority": "P3",
+          "worker": "worker-1",
+          "deps": [
+            "US-001"
+          ],
+          "mins": 40,
+          "ac": [
+            "`.agro/skills/spec/assets/spec-template.html` exists. `SKILL.md` links the template and says when to copy the template.",
+            "The template has the tab IDs `tab-scope`, `tab-evidence`, `tab-design`, `tab-mock`, `tab-kanban`, and `tab-gantt`, in that order.",
+            "The template has one `const STORIES` array, an element with `id=\"scope-table\"`, and the four Kanban columns.",
+            "The Scope view of the template has an element with `id=\"scope-omitted\"` for the omitted parts and the reason for each omission.",
+            "The template has no `src` or `href` value with the prefix `http://` or `https://`.",
+            "`.agro/scripts/__tests__/spec-skill.test.ts` asserts the four template criteria above, and `pnpm test:scripts .agro/scripts/__tests__/spec-skill.test.ts` exits 0.",
+            "Verify in browser using agent-browser skill."
+          ],
+          "files": [
+            ".agro/skills/spec/assets/spec-template.html",
+            ".agro/scripts/__tests__/spec-skill.test.ts",
+            ".agro/skills/spec/SKILL.md"
+          ],
+          "link": "#stage-3"
+        },
+        {
+          "id": "US-006",
+          "epic": "E2",
+          "title": "Local serving and passphrase sharing",
+          "story": "As the operator, I want a local server and a passphrase gate so that I can view and share a page with its images.",
+          "status": "done",
+          "priority": "P3",
+          "worker": "worker-1",
+          "deps": [
+            "US-001",
+            "US-005"
+          ],
+          "mins": 35,
+          "ac": [
+            "`.agro/skills/spec/references/serve.md` exists and has the four headings `Inputs`, `Method`, `Output`, and `Completion check`, in that order.",
+            "`serve.md` documents the local view: `python3 -m http.server <port> --bind 127.0.0.1 --directory .agro/tasks/<slug>` on a named port, in the tmux session `spec-<slug>`.",
+            "`serve.md` tells the agent to run `ss -ltnp \"sport = :<port>\"` before each bind. For a busy port, the agent names the process on the port, stops no process, and stops the procedure.",
+            "`serve.md` documents the share path: `scripts/serve.py` in the tmux session `spec-<slug>-share`, then `bash .agro/skills/cloudflared/scripts/run.sh <port>` from `.agro/skills/cloudflared/SKILL.md`.",
+            "`serve.md` records the limits of the passphrase gate from Architectural Decisions.",
+            "`serve.md` tells the agent to stop each tmux session and each tunnel after use.",
+            "`.agro/skills/spec/scripts/serve.py` imports only the Python standard library and takes `--port` and `--directory`.",
+            "`serve.py` binds only to `127.0.0.1` and serves the files of `--directory`.",
+            "If `SPEC_PASSPHRASE` is unset, `serve.py` generates a random passphrase at start and prints the passphrase one time to standard output.",
+            "`serve.py` returns HTTP 401 for a request without valid Basic credentials and HTTP 200 for a request with valid credentials.",
+            "`serve.py` exits with a non-zero code when the port is busy.",
+            "`serve.md` and `serve.py` never write the passphrase to a tracked file or an env file.",
+            "`spec-skill.test.ts` spawns `serve.py` on a free port and asserts HTTP 401 without credentials and HTTP 200 with credentials.",
+            "`spec-skill.test.ts` asserts that `ss -ltn \"sport = :<port>\"` shows `127.0.0.1:<port>` and no other local address.",
+            "`spec-skill.test.ts` asserts a non-zero exit of `serve.py` on a busy port, and the test stops each process at the end.",
+            "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/spec/references/serve.md` exits 0."
+          ],
+          "files": [
+            ".agro/skills/spec/references/serve.md",
+            ".agro/skills/spec/scripts/serve.py",
+            ".agro/scripts/__tests__/spec-skill.test.ts"
+          ],
+          "link": "#stage-4"
+        },
+        {
+          "id": "US-007",
+          "epic": "E3",
+          "title": "Changelog and link check",
+          "story": "As the operator, I want the new skill in the changelog and in every provider surface so that each coding harness lists `/spec`.",
+          "status": "done",
+          "priority": "P3",
+          "worker": "worker-1",
+          "deps": [
+            "US-001",
+            "US-002",
+            "US-003",
+            "US-004",
+            "US-005",
+            "US-006"
+          ],
+          "mins": 15,
+          "ac": [
+            "`CHANGELOG.md` has one entry under `## [Unreleased]` for the `spec` skill. The entry names the six parts in order and the passphrase share path.",
+            "`bash .agro/scripts/link-providers.sh --check` exits 0.",
+            "`ls .claude/skills/spec/SKILL.md .agents/skills/spec/SKILL.md` exits 0.",
+            "`git diff --check` exits 0.",
+            "`pnpm test:scripts` exits 0."
+          ],
+          "files": [
+            "CHANGELOG.md"
+          ],
+          "link": "#stage-1"
+        },
+        {
+          "id": "US-008",
+          "epic": "E3",
+          "title": "Manual review evidence",
+          "story": "As the operator, I want local and share journeys on a real spec page as proof of the page and the gate.",
+          "status": "done",
+          "priority": "P3",
+          "worker": "worker-1",
+          "deps": [
+            "US-001",
+            "US-002",
+            "US-003",
+            "US-004",
+            "US-005",
+            "US-006",
+            "US-007"
+          ],
+          "mins": 45,
+          "ac": [
+            "The worker runs `/spec` for this task and writes the page to `.agro/tasks/spec-skill/spec.html`, with each evidence image as a sibling file.",
+            "Before each boot, the worker runs `ss -ltnp \"sport = :<port>\"`. For a busy port, the worker sets `blocked`, names the process on the port, and stops no process.",
+            "The worker starts `python3 -m http.server <port> --bind 127.0.0.1 --directory .agro/tasks/spec-skill` in the tmux session `spec-spec-skill`.",
+            "agent-browser opens `http://127.0.0.1:<port>/spec.html` in a named session, and each relative evidence image loads.",
+            "The journey shows the tabs in the order Scope, Evidence, Design, Mock, Kanban, Gantt, less each omitted part. The Scope part names each omitted part and the reason.",
+            "`agent-browser --session <session> network requests` lists only requests to `127.0.0.1:<port>`.",
+            "The journey moves one story to Done and the bar shows 1/N. The journey reopens the story and the bar shows 0/N.",
+            "The journey changes one estimate. The Gantt bars move and the Done count stays the same.",
+            "The worker starts `serve.py` on a free port in the tmux session `spec-spec-skill-share`, with `SPEC_PASSPHRASE` set inline on the command.",
+            "`.agro/tasks/spec-skill/evidence/manual-review.md` records `curl` status 401 without credentials and status 200 with credentials. No file holds the passphrase.",
+            "`external`: the operator runs the public share journey through `bash .agro/skills/cloudflared/scripts/run.sh <port>` and checks the 401 and 200 results on the tunnel URL. Reason: `which cloudflared` prints nothing on this host, and a host tool install is outside the approved scope.",
+            "Annotated screenshots for each check exist under `.agro/tasks/spec-skill/evidence/`, in the shape of `.agro/skills/agent-browser/references/annotation.md`.",
+            "After the journeys, `tmux has-session -t spec-spec-skill` and `tmux has-session -t spec-spec-skill-share` each exit 1. The worker deletes each temp resource and stops each tunnel.",
+            "Verify in browser using agent-browser skill."
+          ],
+          "files": [
+            ".agro/tasks/spec-skill/spec.html",
+            ".agro/tasks/spec-skill/evidence/"
+          ],
+          "link": "#stage-4"
+        }
+      ];
+      const COLUMNS = [
+        { id: "backlog", name: "Backlog" },
+        { id: "progress", name: "In progress" },
+        { id: "review", name: "Review" },
+        { id: "done", name: "Done" }
+      ];
+      const el = (id) => document.getElementById(id);
+      const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const byId = Object.fromEntries(STORIES.map((s) => [s.id, s]));
+      const status = Object.fromEntries(STORIES.map((s) => [s.id, s.status]));
+      const mins = Object.fromEntries(STORIES.map((s) => [s.id, s.mins]));
+      const hm = (m) => { const total = Math.round(m); return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`; };
+      const clock = (m) => `T+${hm(m)}`;
+      const minHours = (m) => `${m} min (${(m / 60).toFixed(1)} h)`;
+      const column = (id) => COLUMNS.find((c) => c.id === id);
+      const colName = (id) => column(id) ? column(id).name : `unknown status "${id}"`;
+      const estimateText = (s) => s.gate ? "gate" : `${esc(mins[s.id])} min`;
+      const localLink = (link) => typeof link === "string" && /^#[A-Za-z][\w-]*$/.test(link);
+
+      function schedule() {
+        const placed = {}, laneFree = {};
+        const earliest = (s) => {
+          const depEnd = Math.max(0, ...s.deps.map((d) => placed[d].end));
+          return s.gate ? depEnd : Math.max(depEnd, laneFree[s.worker] || 0);
+        };
+        while (Object.keys(placed).length < STORIES.length) {
+          const ready = STORIES.filter((s) => !placed[s.id] && s.deps.every((d) => placed[d]));
+          if (!ready.length) break;
+          const s = ready.reduce((a, b) => (earliest(b) < earliest(a) ? b : a));
+          const start = earliest(s);
+          const span = s.gate ? 0 : mins[s.id];
+          placed[s.id] = { start, end: start + span };
+          if (!s.gate) laneFree[s.worker] = start + span;
+        }
+        const unresolved = STORIES.filter((s) => !placed[s.id]).map((s) => s.id);
+        return { placed, unresolved };
+      }
+
+      function problems() {
+        const found = STORIES.filter((s) => !column(status[s.id])).map((s) => `${s.id} has an unknown status "${status[s.id]}". Use backlog, progress, review, or done.`);
+        const { unresolved } = schedule();
+        if (unresolved.length) found.push(`The Gantt cannot schedule ${unresolved.join(", ")}: a dependency is unknown or circular.`);
+        return found;
+      }
+
+      function showProblems() {
+        const box = el("page-errors");
+        if (!box) return;
+        const found = problems();
+        box.hidden = !found.length;
+        box.innerHTML = found.length ? `<ul>${found.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : "";
+      }
+
+      function progress() {
+        const total = STORIES.length;
+        const done = STORIES.filter((s) => status[s.id] === "done").length;
+        const pct = Math.round((done / total) * 100);
+        const changed = STORIES.filter((s) => status[s.id] !== s.status || mins[s.id] !== s.mins).map((s) => s.id);
+        el("progress").innerHTML = `<div class="progress-row"><span>Progress</span><b id="progress-count">${done}/${total} done</b><b id="progress-pct">${pct}%</b>
+          <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="fill" style="width:${pct}%"></div></div></div>
+          <div class="progress-note${changed.length ? " unsaved" : ""}">${changed.length ? `In-session change to ${esc(changed.join(", "))}: not saved. Edit STORIES to record.` : "From recorded Kanban states only. A forecast time never marks a story complete."}</div>`;
+      }
+
+      function scopeTable() {
+        el("scope-table").innerHTML = `<thead><tr><th>ID</th><th>Story</th><th>Status</th><th>Worker</th><th>Estimate</th><th>Depends on</th></tr></thead><tbody>${STORIES.map((s) => `
+          <tr data-story="${esc(s.id)}"><td>${esc(s.id)}</td><td>${esc(s.title)}</td><td>${esc(colName(status[s.id]))}</td><td>${esc(s.worker)}</td><td>${estimateText(s)}</td><td>${esc(s.deps.join(", ") || "none")}</td></tr>`).join("")}</tbody>`;
+      }
+
+      function board() {
+        el("board").innerHTML = COLUMNS.map((c) => {
+          const cards = STORIES.filter((s) => status[s.id] === c.id);
+          return `<div class="col" data-col="${c.id}"><div class="col-head">${c.name}<span>${cards.length}</span></div><div class="col-body">${cards.map((s) => `
+            <div class="card" tabindex="0" role="button" data-story="${esc(s.id)}">
+              <div class="card-top"><span>${esc(s.id)}</span><span>${esc(s.epic)}</span></div>
+              <div>${esc(s.title)}</div>
+              <div class="card-meta"><span class="pill">${esc(s.worker)}</span><span class="pill">${estimateText(s)}</span><span class="pill">${esc(s.priority)}</span>
+                ${localLink(s.link) ? `<a class="card-link" href="${esc(s.link)}">${esc(s.link.slice(1))}</a>` : ""}
+                ${c.id === "done" ? `<button type="button" class="act" data-reopen="${esc(s.id)}">Reopen</button>` : `<button type="button" class="act" data-done="${esc(s.id)}">Mark done</button>`}</div>
+            </div>`).join("")}</div></div>`;
+        }).join("");
+      }
+
+      function gantt() {
+        const plan = schedule().placed;
+        const effort = STORIES.reduce((n, s) => n + (s.gate ? 0 : mins[s.id]), 0);
+        const elapsed = Math.max(0, ...Object.values(plan).map((p) => p.end));
+        el("gantt-summary").innerHTML = [
+          [STORIES.length, "stories"],
+          [minHours(effort), "total effort (sum of estimates)"],
+          [minHours(elapsed), `elapsed, T+0 to ${clock(elapsed)}`],
+          [STORIES.filter((s) => s.gate).length, "gates"]
+        ].map(([v, k]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
+        const minPx = innerWidth < 720 ? 2 : 3;
+        const span = Math.ceil((elapsed + 15) / 15) * 15;
+        let html = "";
+        for (const s of STORIES.filter((s) => plan[s.id]).sort((a, b) => plan[a.id].start - plan[b.id].start)) {
+          const p = plan[s.id];
+          const cls = ["gbar"];
+          if (status[s.id] === "done") cls.push("done");
+          if (s.gate) cls.push("milestone");
+          const left = s.gate ? Math.max(0, p.end * minPx - 7) : p.start * minPx + 1;
+          const width = s.gate ? 14 : Math.max(mins[s.id], 4) * minPx - 2;
+          const when = s.gate ? `gate at ${clock(p.end)}` : `${clock(p.start)} → ${clock(p.end)}`;
+          const estimate = s.gate ? "" : ` · <label><input type="number" min="0" step="5" value="${esc(mins[s.id])}" data-mins="${esc(s.id)}" aria-label="Estimate in minutes for ${esc(s.id)}"> min</label>`;
+          html += `<div class="g-label"><div><b>${esc(s.id)}</b> ${esc(s.title)}</div><div class="g-when" data-when="${esc(s.id)}">${esc(s.worker)} · ${esc(when)}${estimate}</div></div>
+            <div class="g-track" style="width:${span * minPx}px"><div class="${cls.join(" ")}" data-bar="${esc(s.id)}" style="left:${left}px;width:${width}px" title="${esc(`${s.id} ${when}`)}"></div></div>`;
+        }
+        el("gantt").innerHTML = html;
+      }
+
+      function show(id) {
+        const s = byId[id];
+        if (!s || !el("detail") || !el("detail-body")) return;
+        el("detail-body").innerHTML = `<h3>${esc(s.id)} · ${esc(s.title)}</h3>
+          <p><span class="pill">${esc(colName(status[id]))}</span> <span class="pill">${esc(s.worker)}</span> <span class="pill">${estimateText(s)}</span> <span class="pill">${esc(s.priority)}</span></p>
+          <p>${esc(s.story)}</p>
+          <strong>Acceptance</strong><ul>${s.ac.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
+          <strong>Files</strong><ul>${s.files.map((f) => `<li><code>${esc(f)}</code></li>`).join("") || "<li>none</li>"}</ul>
+          <strong>Depends on</strong> ${esc(s.deps.join(", ") || "nothing")}`;
+        if (!el("detail").open) el("detail").showModal();
+      }
+
+      const renderers = [
+        [["progress"], progress],
+        [["scope-table"], scopeTable],
+        [["board"], board],
+        [["gantt", "gantt-summary"], gantt]
+      ];
+      function render() {
+        for (const [ids, draw] of renderers) if (ids.every((id) => el(id))) draw();
+        showProblems();
+      }
+      function reopenStory(id) {
+        const recorded = byId[id].status;
+        status[id] = recorded === "done" ? "progress" : recorded;
+        render();
+      }
+      function goto(id) {
+        const target = el(id);
+        if (!target) return;
+        const panel = target.closest("[role=tabpanel]");
+        const tab = panel && document.querySelector(`[role=tab][aria-controls="${panel.id}"]`);
+        if (tab && tab.getAttribute("aria-selected") !== "true") tab.click();
+        target.scrollIntoView({ block: "start" });
+      }
+
+      document.addEventListener("click", (e) => {
+        const done = e.target.closest("[data-done]");
+        if (done) { e.stopPropagation(); status[done.dataset.done] = "done"; render(); return; }
+        const reopen = e.target.closest("[data-reopen]");
+        if (reopen) { e.stopPropagation(); reopenStory(reopen.dataset.reopen); return; }
+        if (e.target.closest("[data-close]")) { if (el("detail")) el("detail").close(); return; }
+        const link = e.target.closest("a.card-link");
+        if (link) { e.preventDefault(); goto(link.getAttribute("href").slice(1)); return; }
+        if (e.target.closest("input, label")) return;
+        const story = e.target.closest("[data-story]");
+        if (story) show(story.dataset.story);
+      });
+      document.addEventListener("change", (e) => {
+        const input = e.target.closest("[data-mins]");
+        if (!input) return;
+        const value = Math.max(0, Number(input.value) || 0);
+        mins[input.dataset.mins] = value;
+        render();
+      });
+      document.addEventListener("keydown", (e) => {
+        const card = e.target.closest && e.target.closest(".card[data-story]");
+        if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); show(card.dataset.story); }
+      });
+      const tabs = [...document.querySelectorAll("[role=tab]")];
+      tabs.forEach((tab) => tab.addEventListener("click", () => {
+        tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+        document.querySelectorAll("[role=tabpanel]").forEach((p) => { p.hidden = p.id !== tab.getAttribute("aria-controls"); });
+        history.replaceState(null, "", "#" + tab.id.slice(4));
+      }));
+      const fromHash = () => {
+        const target = location.hash.slice(1);
+        if (!target) return;
+        const tab = el("tab-" + target);
+        if (!tab) { goto(target); return; }
+        if (tab.getAttribute("aria-selected") !== "true") tab.click();
+      };
+      window.addEventListener("hashchange", fromHash);
+      render();
+      fromHash();
+    })();
+  </script>
+</body>
+</html>

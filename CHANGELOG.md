@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add the `spec` skill: one self-contained HTML spec page with Scope, Evidence, Design, Mock, Kanban, and Gantt tabs, shared behind a `serve.py` Basic Auth passphrase through `/cloudflared` ([#1732](https://github.com/mifunedev/agro/pull/1732)).
+
 ### Changed
 
 - Replace the `sandbox` skill with the `hands` skill for host-or-hand selection and the `validate-agro` skill for AGRO validation ([#1729](https://github.com/mifunedev/agro/issues/1729)).

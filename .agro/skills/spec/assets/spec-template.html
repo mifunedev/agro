@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>&lt;task title&gt; · Spec</title>
+  <style>
+    :root { --bg: #0f1115; --panel: #171a21; --line: #2a2f3a; --text: #e6e8ee; --muted: #9aa3b2; --accent: #6ea8fe; --done: #3fb950; --warn: #d29922; --prop: #a371f7; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+    header { position: sticky; top: 0; z-index: 2; background: var(--bg); border-bottom: 1px solid var(--line); padding: 12px 16px 0; }
+    h1 { margin: 0 0 8px; font-size: 20px; }
+    h2 { margin: 0 0 8px; font-size: 17px; }
+    h3 { margin: 0 0 6px; font-size: 15px; }
+    code, pre { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 13px; }
+    pre { background: #0b0d11; border: 1px solid var(--line); border-radius: 6px; padding: 10px; overflow-x: auto; }
+    main { padding: 16px; max-width: 1200px; margin: 0 auto; }
+    .progress-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+    .track { flex: 1 1 160px; height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+    .fill { height: 100%; background: var(--done); transition: width .2s; }
+    .progress-note { color: var(--muted); font-size: 12px; margin-top: 4px; }
+    .progress-note.unsaved { color: var(--warn); }
+    .page-errors { margin: 8px 0 0; padding: 8px 12px; border: 1px solid #f85149; border-radius: 6px; color: #f85149; font-size: 13px; }
+    .page-errors ul { margin: 0; padding-left: 18px; }
+    .card-link { color: var(--accent); font-size: 12px; }
+    [role=tablist] { display: flex; gap: 4px; overflow-x: auto; margin-top: 10px; }
+    .tab { flex: 0 0 auto; background: none; border: 0; border-bottom: 2px solid transparent; color: var(--muted); padding: 8px 12px; font: inherit; cursor: pointer; }
+    .tab[aria-selected=true] { color: var(--text); border-bottom-color: var(--accent); }
+    .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 14px; margin-bottom: 14px; overflow-x: auto; }
+    .lead { color: var(--muted); margin-top: 0; }
+    table.t { width: 100%; border-collapse: collapse; font-size: 14px; }
+    table.t th, table.t td { text-align: left; vertical-align: top; border-bottom: 1px solid var(--line); padding: 6px 8px; }
+    table.t th { color: var(--muted); font-weight: 600; }
+    table.t tr[data-story] { cursor: pointer; }
+    .pill { display: inline-block; border: 1px solid var(--line); border-radius: 999px; padding: 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+    .pill.prop { color: var(--prop); border-color: var(--prop); }
+    .pill.open { color: var(--warn); border-color: var(--warn); }
+    .shots { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+    figure { margin: 0; }
+    figure img { width: 100%; min-height: 120px; border: 1px solid var(--line); border-radius: 6px; background: #0b0d11; color: var(--muted); }
+    figcaption { color: var(--muted); font-size: 13px; }
+    .arch { display: grid; grid-template-columns: minmax(0, 1fr) 280px; gap: 12px; }
+    .arch-diagram { overflow-x: auto; }
+    .arch-diagram svg { width: 100%; min-width: 520px; display: block; }
+    .lane { fill: #12151b; stroke: var(--line); }
+    .lane-label { font: 11px ui-monospace, SFMono-Regular, Menlo, monospace; fill: var(--muted); letter-spacing: 1px; }
+    .wire { fill: none; stroke: var(--muted); stroke-width: 1.5; }
+    .node { cursor: pointer; outline: none; }
+    .node rect { fill: var(--bg); stroke: var(--line); stroke-width: 1.5; }
+    .node text { fill: var(--text); font-size: 13px; }
+    .node .sub { fill: var(--muted); font-size: 11px; }
+    .node:hover rect, .node:focus-visible rect { stroke: var(--accent); }
+    .node[aria-pressed=true] rect { stroke: var(--accent); stroke-width: 2.5; }
+    .node-detail { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+    .node-detail dl { margin: 0; }
+    .node-detail dt { color: var(--muted); font-size: 12px; margin-top: 8px; }
+    .node-detail dd { margin: 0; }
+    .stages { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .stage, .screen { border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+    .screen-head { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .files { margin: 0 0 8px; padding-left: 18px; color: var(--muted); font-size: 13px; }
+    #board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+    .col { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; min-height: 120px; }
+    .col-head { display: flex; justify-content: space-between; padding: 8px 10px; border-bottom: 1px solid var(--line); font-weight: 600; }
+    .col-body { padding: 8px; display: grid; gap: 8px; }
+    .card { background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 8px; cursor: pointer; }
+    .card-top { display: flex; justify-content: space-between; color: var(--muted); font-size: 12px; }
+    .card-meta { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+    .act { background: none; border: 1px solid var(--accent); color: var(--accent); border-radius: 4px; padding: 2px 8px; font: inherit; font-size: 12px; cursor: pointer; }
+    .stats { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 10px; }
+    .stat { border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+    .stat .v { font-size: 18px; font-weight: 600; }
+    .stat .k { color: var(--muted); font-size: 12px; }
+    #gantt { display: grid; grid-template-columns: minmax(150px, 280px) auto; row-gap: 4px; overflow-x: auto; }
+    .g-label { padding-right: 8px; font-size: 13px; }
+    .g-label input { width: 64px; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font: inherit; }
+    .g-when { color: var(--muted); font-size: 12px; }
+    .g-track { position: relative; height: 38px; background: repeating-linear-gradient(90deg, var(--line) 0 1px, transparent 1px 45px); }
+    .gbar { position: absolute; top: 10px; height: 18px; border-radius: 4px; background: var(--accent); opacity: .8; }
+    .gbar.done { background: var(--done); }
+    .gbar.milestone { width: 14px; height: 14px; top: 12px; border-radius: 2px; transform: rotate(45deg); background: var(--warn); }
+    .note { color: var(--muted); font-size: 13px; }
+    dialog { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; max-width: min(560px, 92vw); }
+    dialog::backdrop { background: rgba(0, 0, 0, .6); }
+    @media (max-width: 720px) {
+      main { padding: 10px; }
+      #board { grid-template-columns: 1fr; }
+      .arch { grid-template-columns: 1fr; }
+      #gantt { grid-template-columns: 130px auto; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>&lt;task title&gt;</h1>
+    <div id="progress"></div>
+    <div id="page-errors" class="page-errors" role="alert" hidden></div>
+    <nav role="tablist" aria-label="Spec parts">
+      <button type="button" class="tab" role="tab" id="tab-scope" aria-selected="true" aria-controls="view-scope">Scope</button>
+      <button type="button" class="tab" role="tab" id="tab-evidence" aria-selected="false" aria-controls="view-evidence">Evidence</button>
+      <button type="button" class="tab" role="tab" id="tab-design" aria-selected="false" aria-controls="view-design">Design</button>
+      <button type="button" class="tab" role="tab" id="tab-mock" aria-selected="false" aria-controls="view-mock">Mock</button>
+      <button type="button" class="tab" role="tab" id="tab-kanban" aria-selected="false" aria-controls="view-kanban">Kanban</button>
+      <button type="button" class="tab" role="tab" id="tab-gantt" aria-selected="false" aria-controls="view-gantt">Gantt</button>
+    </nav>
+  </header>
+  <main>
+    <section id="view-scope" role="tabpanel" aria-labelledby="tab-scope">
+      <div class="panel">
+        <h2>Operator request</h2>
+        <blockquote>&lt;operator request, in the words of the operator&gt;</blockquote>
+        <h3>Recommendation (one line)</h3>
+        <p>&lt;recommendation&gt;</p>
+      </div>
+      <div class="panel">
+        <h2>What changes at a glance</h2>
+        <ul><li>&lt;behavior that changes&gt;</li></ul>
+      </div>
+      <div class="panel">
+        <h2>Findings (&lt;branch&gt; @ &lt;commit SHA&gt;)</h2>
+        <table class="t">
+          <thead><tr><th>#</th><th>Finding</th><th>Evidence</th></tr></thead>
+          <tbody><tr><td>F1</td><td>&lt;finding&gt;</td><td><code>&lt;file&gt;:&lt;line&gt;</code></td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Decisions (each with a recommendation)</h2>
+        <table class="t">
+          <thead><tr><th>#</th><th>Question</th><th>Options</th><th>Recommendation</th></tr></thead>
+          <tbody><tr><td>D1</td><td>&lt;question&gt;</td><td>A. &lt;option&gt; B. &lt;option&gt;</td><td>A. &lt;reason&gt;</td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Stories (click a row)</h2>
+        <table class="t" id="scope-table"></table>
+      </div>
+      <div class="panel">
+        <h2>Risks</h2>
+        <table class="t">
+          <thead><tr><th>Risk</th><th>Mitigation</th></tr></thead>
+          <tbody><tr><td>&lt;risk&gt;</td><td>&lt;mitigation&gt;</td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Omitted parts</h2>
+        <ul id="scope-omitted"><li>&lt;part&gt;: &lt;reason for the omission&gt;</li></ul>
+      </div>
+    </section>
+
+    <section id="view-evidence" role="tabpanel" aria-labelledby="tab-evidence" hidden>
+      <div class="panel">
+        <h2>Reproduction</h2>
+        <p class="lead">Harness: &lt;components, versions, and driver&gt;.</p>
+        <div class="shots">
+          <figure><h3>Before: &lt;defect&gt;</h3><img src="before.png" alt="Before: &lt;defect&gt;"><figcaption>&lt;observed value before the change&gt;</figcaption></figure>
+          <figure><h3>After: &lt;defect&gt;</h3><img src="after.png" alt="After: &lt;defect&gt;"><figcaption>&lt;observed value after the change&gt;</figcaption></figure>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Root cause</h2>
+        <ol><li>&lt;layer&gt;: &lt;behavior&gt; (<code>&lt;file&gt;:&lt;line&gt;</code>)</li></ol>
+      </div>
+    </section>
+
+    <section id="view-design" role="tabpanel" aria-labelledby="tab-design" hidden>
+      <div class="panel">
+        <h2>Design (option A) <span class="pill prop">PROPOSAL</span></h2>
+        <p class="lead">Select a component to see its input, output, failure path, and stories.</p>
+        <div class="arch">
+          <div class="arch-diagram">
+            <svg viewBox="0 0 720 220" role="group" aria-label="Component diagram: &lt;system&gt;">
+              <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#9aa3b2"/></marker></defs>
+              <rect class="lane" x="10" y="10" width="340" height="200" rx="10"/><text class="lane-label" x="26" y="34">&lt;HOST OR BOUNDARY A&gt;</text>
+              <rect class="lane" x="370" y="10" width="340" height="200" rx="10"/><text class="lane-label" x="386" y="34">&lt;HOST OR BOUNDARY B&gt;</text>
+              <g id="design-nodes"></g>
+            </svg>
+          </div>
+          <div class="node-detail" id="design-detail" aria-live="polite"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>Contract</h2>
+        <table class="t" id="design-contract">
+          <thead><tr><th>Endpoint, key, or field</th><th>Purpose</th><th>Contract</th><th>Stories</th></tr></thead>
+          <tbody><tr><td><code>&lt;POST /v1/resource or config.key&gt;</code></td><td>&lt;purpose&gt;</td><td>&lt;exact contract: type, valid range, error&gt;</td><td>US-001</td></tr></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>States</h2>
+        <table class="t" id="design-states">
+          <thead><tr><th>State</th><th>Transition</th><th>On failure</th><th>Stories</th></tr></thead>
+          <tbody>
+            <tr><td><code>&lt;state&gt;</code></td><td>&lt;event&gt; → <code>&lt;next state&gt;</code></td><td>&lt;failure path&gt;</td><td>US-001</td></tr>
+            <tr><td><code>&lt;next state&gt;</code></td><td>&lt;event&gt; → <code>&lt;final state&gt;</code></td><td>&lt;failure path&gt;</td><td>US-002</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>Stages</h2>
+        <div class="stages">
+          <article class="stage" id="stage-1"><h3>1. &lt;stage&gt; <span class="pill prop">PROPOSAL</span></h3><p>Actor: &lt;actor&gt;. Input: &lt;input&gt;. Output: &lt;output&gt;.</p><p>Policy: <code>&lt;key&gt;: &lt;literal value&gt;</code>.</p><ol><li>&lt;step&gt;</li><li>&lt;step&gt;</li></ol><p>On failure: &lt;failure path&gt;. Rollback: &lt;rollback&gt;.</p><p><span class="pill">US-001</span></p></article>
+          <article class="stage" id="stage-2"><h3>2. &lt;stage&gt; <span class="pill prop">PROPOSAL</span></h3><p>Actor: &lt;actor&gt;. Input: &lt;input&gt;. Output: &lt;output&gt;.</p><p>On failure: &lt;failure path&gt;.</p><p><span class="pill">US-002</span></p></article>
+        </div>
+      </div>
+    </section>
+
+    <section id="view-mock" role="tabpanel" aria-labelledby="tab-mock" hidden>
+      <div class="panel">
+        <h2>Mock screens</h2>
+        <table class="t">
+          <thead><tr><th>Screen</th><th>Route</th><th>Files</th></tr></thead>
+          <tbody><tr><td>M1 &lt;screen&gt;</td><td><code>&lt;route or command&gt;</code></td><td><code>&lt;file&gt;</code></td></tr></tbody>
+        </table>
+      </div>
+      <article class="panel screen" id="mock-m1">
+        <div class="screen-head"><span class="pill">M1</span><h3>&lt;screen&gt;</h3><span class="pill prop">PROPOSAL</span></div>
+        <ul class="files"><li>EDIT <code>&lt;file&gt;</code></li></ul>
+        <pre>$ &lt;command&gt;
+&lt;output&gt;
+$ echo $?
+0</pre>
+      </article>
+    </section>
+
+    <section id="view-kanban" role="tabpanel" aria-labelledby="tab-kanban" hidden>
+      <p class="lead">Each card is one story from the <code>STORIES</code> list, under its recorded status. A card moves to Done only when <code>prd.json</code> has <code>passes: true</code>.</p>
+      <div id="board"></div>
+    </section>
+
+    <section id="view-gantt" role="tabpanel" aria-labelledby="tab-gantt" hidden>
+      <div class="panel">
+        <h2>Gantt (forecast)</h2>
+        <div class="stats" id="gantt-summary"></div>
+        <p class="note">T+0 is the moment the advisor starts the run with <code>/delegate</code>. Durations are estimates in minutes. Gates are milestones. A forecast time never marks a story complete. Only the recorded status on the Kanban does.</p>
+        <div id="gantt"></div>
+      </div>
+    </section>
+  </main>
+
+  <dialog id="detail">
+    <div id="detail-body"></div>
+    <p><button type="button" class="act" data-close>Close</button></p>
+  </dialog>
+
+  <script>
+    (() => {
+      const STORIES = [
+        { id: "US-001", epic: "E1", title: "<story title>", story: "As <actor>, I want <capability> so that <benefit>.", status: "done", priority: "P1", worker: "advisor", deps: [], mins: 30, link: "#stage-1",
+          ac: ["<acceptance criterion>"], files: ["<file>"] },
+        { id: "US-002", epic: "E1", title: "<story title>", story: "As <actor>, I want <capability> so that <benefit>.", status: "progress", priority: "P1", worker: "worker-1", deps: ["US-001"], mins: 45, link: "#mock-m1",
+          ac: ["<acceptance criterion>"], files: ["<file>"] },
+        { id: "US-003", epic: "E1", title: "Operator approves <decision>", story: "As the operator, I approve <decision> before <story> starts.", status: "backlog", priority: "P1", worker: "operator", deps: ["US-002"], mins: 0, gate: true,
+          ac: ["<approval recorded>"], files: [] }
+      ];
+      const DESIGN = {
+        nodes: [
+          { id: "n1", lane: 0, name: "<component 1>", input: "<input of component 1>", output: "<output of component 1>", failure: "<failure path>", stories: ["US-001"], to: ["n2"] },
+          { id: "n2", lane: 0, name: "<component 2>", input: "<input of component 2>", output: "<output of component 2>", failure: "<failure path>", stories: ["US-001", "US-002"], to: ["n3"] },
+          { id: "n3", lane: 1, name: "<component 3>", input: "<input of component 3>", output: "<output of component 3>", failure: "<failure path>", stories: ["US-002"], to: [] }
+        ]
+      };
+      const COLUMNS = [
+        { id: "backlog", name: "Backlog" },
+        { id: "progress", name: "In progress" },
+        { id: "review", name: "Review" },
+        { id: "done", name: "Done" }
+      ];
+      const el = (id) => document.getElementById(id);
+      const esc = (v) => String(v).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
+      const byId = Object.fromEntries(STORIES.map((s) => [s.id, s]));
+      const status = Object.fromEntries(STORIES.map((s) => [s.id, s.status]));
+      const mins = Object.fromEntries(STORIES.map((s) => [s.id, s.mins]));
+      const hm = (m) => { const total = Math.round(m); return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`; };
+      const clock = (m) => `T+${hm(m)}`;
+      const minHours = (m) => `${m} min (${(m / 60).toFixed(1)} h)`;
+      const column = (id) => COLUMNS.find((c) => c.id === id);
+      const colName = (id) => column(id) ? column(id).name : `unknown status "${id}"`;
+      const estimateText = (s) => s.gate ? "gate" : `${esc(mins[s.id])} min`;
+      const localLink = (link) => typeof link === "string" && /^#[A-Za-z][\w-]*$/.test(link);
+      const validMins = (m) => typeof m === "number" && Number.isFinite(m) && m >= 0;
+      const est = (id) => validMins(mins[id]) ? mins[id] : 0;
+      const ganttScale = () => innerWidth < 720 ? 2 : 3;
+      let drawnScale = null;
+
+      function schedule() {
+        const placed = {}, laneFree = {};
+        const earliest = (s) => {
+          const depEnd = Math.max(0, ...s.deps.map((d) => placed[d].end));
+          return s.gate ? depEnd : Math.max(depEnd, laneFree[s.worker] || 0);
+        };
+        while (Object.keys(placed).length < STORIES.length) {
+          const ready = STORIES.filter((s) => !placed[s.id] && s.deps.every((d) => placed[d]));
+          if (!ready.length) break;
+          const s = ready.reduce((a, b) => (earliest(b) < earliest(a) ? b : a));
+          const start = earliest(s);
+          const span = s.gate ? 0 : est(s.id);
+          placed[s.id] = { start, end: start + span };
+          if (!s.gate) laneFree[s.worker] = start + span;
+        }
+        const unresolved = STORIES.filter((s) => !placed[s.id]).map((s) => s.id);
+        return { placed, unresolved };
+      }
+
+      function problems() {
+        const found = STORIES.filter((s) => !column(status[s.id])).map((s) => `${s.id} has an unknown status "${status[s.id]}". Use backlog, progress, review, or done.`);
+        const counts = {};
+        for (const s of STORIES) counts[s.id] = (counts[s.id] || 0) + 1;
+        for (const [id, count] of Object.entries(counts)) if (count > 1) found.push(`${id} appears ${count} times in STORIES. Give each story one ID.`);
+        for (const s of STORIES) if (!validMins(mins[s.id])) found.push(`${s.id} has an invalid estimate "${mins[s.id]}". Use a number of minutes, 0 or more.`);
+        const { unresolved } = schedule();
+        if (unresolved.length) found.push(`The Gantt cannot schedule ${unresolved.join(", ")}: a dependency is unknown or circular.`);
+        return found.concat(edgeProblems());
+      }
+
+      function showProblems() {
+        const box = el("page-errors");
+        if (!box) return;
+        const found = problems();
+        box.hidden = !found.length;
+        box.innerHTML = found.length ? `<ul>${found.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : "";
+      }
+
+      function progress() {
+        const total = STORIES.length;
+        const done = STORIES.filter((s) => status[s.id] === "done").length;
+        const pct = total ? Math.round((done / total) * 100) : 0;
+        const changed = STORIES.filter((s) => status[s.id] !== s.status || mins[s.id] !== s.mins).map((s) => s.id);
+        el("progress").innerHTML = `<div class="progress-row"><span>Progress</span><b id="progress-count">${done}/${total} done</b><b id="progress-pct">${pct}%</b>
+          <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"><div class="fill" style="width:${pct}%"></div></div></div>
+          <div class="progress-note${changed.length ? " unsaved" : ""}">${changed.length ? `In-session change to ${esc(changed.join(", "))}: not saved. Edit STORIES to record.` : "From recorded Kanban states only. A forecast time never marks a story complete."}</div>`;
+      }
+
+      function scopeTable() {
+        el("scope-table").innerHTML = `<thead><tr><th>ID</th><th>Story</th><th>Status</th><th>Worker</th><th>Estimate</th><th>Depends on</th></tr></thead><tbody>${STORIES.map((s) => `
+          <tr data-story="${esc(s.id)}"><td>${esc(s.id)}</td><td>${esc(s.title)}</td><td>${esc(colName(status[s.id]))}</td><td>${esc(s.worker)}</td><td>${estimateText(s)}</td><td>${esc(s.deps.join(", ") || "none")}</td></tr>`).join("")}</tbody>`;
+      }
+
+      function board() {
+        el("board").innerHTML = COLUMNS.map((c) => {
+          const cards = STORIES.filter((s) => status[s.id] === c.id);
+          return `<div class="col" data-col="${c.id}"><div class="col-head">${c.name}<span>${cards.length}</span></div><div class="col-body">${cards.map((s) => `
+            <div class="card" tabindex="0" role="button" data-story="${esc(s.id)}">
+              <div class="card-top"><span>${esc(s.id)}</span><span>${esc(s.epic)}</span></div>
+              <div>${esc(s.title)}</div>
+              <div class="card-meta"><span class="pill">${esc(s.worker)}</span><span class="pill">${estimateText(s)}</span><span class="pill">${esc(s.priority)}</span>
+                ${localLink(s.link) ? `<a class="card-link" href="${esc(s.link)}">${esc(s.link.slice(1))}</a>` : ""}
+                ${c.id === "done" ? `<button type="button" class="act" data-reopen="${esc(s.id)}">Reopen</button>` : `<button type="button" class="act" data-done="${esc(s.id)}">Mark done</button>`}</div>
+            </div>`).join("")}</div></div>`;
+        }).join("");
+      }
+
+      function gantt() {
+        const plan = schedule().placed;
+        const effort = STORIES.reduce((n, s) => n + (s.gate ? 0 : est(s.id)), 0);
+        const elapsed = Math.max(0, ...Object.values(plan).map((p) => p.end));
+        el("gantt-summary").innerHTML = [
+          [STORIES.length, "stories"],
+          [minHours(effort), "total effort (sum of estimates)"],
+          [minHours(elapsed), `elapsed, T+0 to ${clock(elapsed)}`],
+          [STORIES.filter((s) => s.gate).length, "gates"]
+        ].map(([v, k]) => `<div class="stat"><div class="v">${esc(v)}</div><div class="k">${esc(k)}</div></div>`).join("");
+        const minPx = drawnScale = ganttScale();
+        const span = Math.ceil((elapsed + 15) / 15) * 15;
+        let html = "";
+        for (const s of STORIES.filter((s) => plan[s.id]).sort((a, b) => plan[a.id].start - plan[b.id].start)) {
+          const p = plan[s.id];
+          const cls = ["gbar"];
+          if (status[s.id] === "done") cls.push("done");
+          if (s.gate) cls.push("milestone");
+          const left = s.gate ? Math.max(0, p.end * minPx - 7) : p.start * minPx + 1;
+          const width = s.gate ? 14 : Math.max(est(s.id), 4) * minPx - 2;
+          const when = s.gate ? `gate at ${clock(p.end)}` : `${clock(p.start)} → ${clock(p.end)}`;
+          const estimate = s.gate ? "" : ` · <label><input type="number" min="0" step="5" value="${esc(mins[s.id])}" data-mins="${esc(s.id)}" aria-label="Estimate in minutes for ${esc(s.id)}"> min</label>`;
+          html += `<div class="g-label"><div><b>${esc(s.id)}</b> ${esc(s.title)}</div><div class="g-when" data-when="${esc(s.id)}">${esc(s.worker)} · ${esc(when)}${estimate}</div></div>
+            <div class="g-track" style="width:${span * minPx}px"><div class="${cls.join(" ")}" data-bar="${esc(s.id)}" style="left:${left}px;width:${width}px" title="${esc(`${s.id} ${when}`)}"></div></div>`;
+        }
+        el("gantt").innerHTML = html;
+      }
+
+      let selectedNode = DESIGN.nodes.length ? DESIGN.nodes[0].id : null;
+      function nodeBoxes() {
+        const rows = {};
+        return Object.fromEntries(DESIGN.nodes.map((n) => {
+          const row = rows[n.lane] = (rows[n.lane] ?? -1) + 1;
+          return [n.id, { x: 30 + n.lane * 360, y: 54 + row * 86, w: 300, h: 60 }];
+        }));
+      }
+      function edgeProblems() {
+        const ids = new Set(DESIGN.nodes.map((n) => n.id));
+        return DESIGN.nodes.flatMap((n) => (n.to || []).flatMap((t) => {
+          if (t === n.id) return [`Design edge ${n.id} → ${t} cannot be drawn: a node cannot link to itself.`];
+          if (!ids.has(t)) return [`Design edge ${n.id} → ${t} cannot be drawn: no node has the ID "${t}".`];
+          return [];
+        }));
+      }
+      function wire(a, b) {
+        const channel = b.y - 13;
+        if (a.x === b.x) {
+          if (b.y === a.y + a.h + 26) return `M${a.x + a.w / 2} ${a.y + a.h} V${b.y}`;
+          const side = b.y > a.y ? a.x + a.w : a.x;
+          const gutter = b.y > a.y ? side + 10 : side - 10;
+          const y = (n) => n.y + n.h / 2 + 12;
+          return `M${side} ${y(a)} H${gutter} V${y(b)} H${side}`;
+        }
+        const forward = b.x > a.x;
+        const cy = (n) => n.y + n.h / 2 + (forward ? 0 : 12);
+        const from = forward ? a.x + a.w : a.x;
+        const to = forward ? b.x : b.x + b.w;
+        const near = forward ? from + 25 : from - 25;
+        const far = forward ? to - 35 : to + 35;
+        if (near === far) return `M${from} ${cy(a)} H${near} V${cy(b)} H${to}`;
+        return `M${from} ${cy(a)} H${near} V${channel} H${far} V${cy(b)} H${to}`;
+      }
+      function designNodes() {
+        const box = nodeBoxes();
+        const wires = DESIGN.nodes.flatMap((n) => (n.to || []).filter((t) => t !== n.id && box[t]).map((t) => `<path class="wire" marker-end="url(#arrow)" data-edge="${esc(`${n.id}>${t}`)}" d="${wire(box[n.id], box[t])}"/>`));
+        const nodes = DESIGN.nodes.map((n) => {
+          const b = box[n.id];
+          return `<g class="node" data-node="${esc(n.id)}" tabindex="0" role="button" aria-pressed="${n.id === selectedNode}" aria-label="Inspect ${esc(n.name)}">
+            <rect x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="8"/><text x="${b.x + 14}" y="${b.y + 25}">${esc(n.name)}</text><text class="sub" x="${b.x + 14}" y="${b.y + 45}">${esc(n.stories.join(" · "))}</text></g>`;
+        });
+        el("design-nodes").innerHTML = wires.join("") + nodes.join("");
+      }
+      function designDetail() {
+        const n = DESIGN.nodes.find((d) => d.id === selectedNode);
+        el("design-detail").innerHTML = n ? `<h3>${esc(n.name)}</h3><dl>
+          <dt>Input</dt><dd>${esc(n.input)}</dd>
+          <dt>Output</dt><dd>${esc(n.output)}</dd>
+          <dt>On failure</dt><dd>${esc(n.failure)}</dd>
+          <dt>Stories</dt><dd>${n.stories.map((id) => `<span class="pill">${esc(id)}</span>`).join(" ")}</dd></dl>` : "";
+      }
+      function selectNode(id) {
+        if (!DESIGN.nodes.some((n) => n.id === id)) return;
+        selectedNode = id;
+        document.querySelectorAll("[data-node]").forEach((g) => g.setAttribute("aria-pressed", String(g.dataset.node === id)));
+        if (el("design-detail")) designDetail();
+      }
+
+      function show(id) {
+        const s = byId[id];
+        if (!s || !el("detail") || !el("detail-body")) return;
+        el("detail-body").innerHTML = `<h3>${esc(s.id)} · ${esc(s.title)}</h3>
+          <p><span class="pill">${esc(colName(status[id]))}</span> <span class="pill">${esc(s.worker)}</span> <span class="pill">${estimateText(s)}</span> <span class="pill">${esc(s.priority)}</span></p>
+          <p>${esc(s.story)}</p>
+          <strong>Acceptance</strong><ul>${s.ac.map((a) => `<li>${esc(a)}</li>`).join("")}</ul>
+          <strong>Files</strong><ul>${s.files.map((f) => `<li><code>${esc(f)}</code></li>`).join("") || "<li>none</li>"}</ul>
+          <strong>Depends on</strong> ${esc(s.deps.join(", ") || "nothing")}`;
+        if (!el("detail").open) el("detail").showModal();
+      }
+
+      const renderers = [
+        [["progress"], progress],
+        [["scope-table"], scopeTable],
+        [["board"], board],
+        [["gantt", "gantt-summary"], gantt],
+        [["design-nodes"], designNodes],
+        [["design-detail"], designDetail]
+      ];
+      function render() {
+        for (const [ids, draw] of renderers) if (ids.every((id) => el(id))) draw();
+        showProblems();
+      }
+      function reopenStory(id) {
+        const recorded = byId[id].status;
+        status[id] = recorded === "done" ? "progress" : recorded;
+        render();
+      }
+      function goto(id) {
+        const target = el(id);
+        if (!target) return;
+        const panel = target.closest("[role=tabpanel]");
+        const tab = panel && document.querySelector(`[role=tab][aria-controls="${panel.id}"]`);
+        if (tab && tab.getAttribute("aria-selected") !== "true") { tab.click(); history.replaceState(null, "", "#" + id); }
+        target.scrollIntoView({ block: "start" });
+      }
+
+      document.addEventListener("click", (e) => {
+        const done = e.target.closest("[data-done]");
+        if (done) { e.stopPropagation(); status[done.dataset.done] = "done"; render(); return; }
+        const reopen = e.target.closest("[data-reopen]");
+        if (reopen) { e.stopPropagation(); reopenStory(reopen.dataset.reopen); return; }
+        if (e.target.closest("[data-close]")) { if (el("detail")) el("detail").close(); return; }
+        const link = e.target.closest("a.card-link");
+        if (link) { e.preventDefault(); goto(link.getAttribute("href").slice(1)); return; }
+        if (e.target.closest("input, label")) return;
+        const node = e.target.closest("[data-node]");
+        if (node) { selectNode(node.dataset.node); return; }
+        const story = e.target.closest("[data-story]");
+        if (story) show(story.dataset.story);
+      });
+      document.addEventListener("change", (e) => {
+        const input = e.target.closest("[data-mins]");
+        if (!input) return;
+        const value = Math.max(0, Number(input.value) || 0);
+        mins[input.dataset.mins] = value;
+        render();
+      });
+      document.addEventListener("keydown", (e) => {
+        const card = e.target.closest && e.target.closest(".card[data-story]");
+        if (card && e.target === card && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); show(card.dataset.story); return; }
+        const node = e.target.closest && e.target.closest("[data-node]");
+        if (node && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); selectNode(node.dataset.node); }
+      });
+      const tabs = [...document.querySelectorAll("[role=tab]")];
+      tabs.forEach((tab) => tab.addEventListener("click", () => {
+        tabs.forEach((t) => t.setAttribute("aria-selected", String(t === tab)));
+        document.querySelectorAll("[role=tabpanel]").forEach((p) => { p.hidden = p.id !== tab.getAttribute("aria-controls"); });
+        history.replaceState(null, "", "#" + tab.id.slice(4));
+      }));
+      const fromHash = () => {
+        const target = location.hash.slice(1);
+        if (!target) return;
+        const tab = el("tab-" + target);
+        if (!tab) { goto(target); return; }
+        if (tab.getAttribute("aria-selected") !== "true") tab.click();
+      };
+      window.addEventListener("hashchange", fromHash);
+      let resizeTimer = 0;
+      window.addEventListener("resize", () => {
+        clearTimeout(resizeTimer);
+        resizeTimer = setTimeout(() => { if (ganttScale() !== drawnScale && el("gantt") && el("gantt-summary")) gantt(); }, 150);
+      });
+      render();
+      fromHash();
+    })();
+  </script>
+</body>
+</html>
