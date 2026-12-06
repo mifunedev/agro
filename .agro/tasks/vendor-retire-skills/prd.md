@@ -42,10 +42,12 @@ Status: DRAFT
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` § Equipping a checkout states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.
+- [ ] `docs/installation.md` § Equip an existing repo states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.
+- [ ] `git diff origin/development -- docs/lifecycle-commands.md` prints nothing, because `sandbox-routing.test.ts` hashes that file.
 - [ ] The `CHANGELOG.md` `[Unreleased]` section has one entry for the change that links issue #1733.
 - [ ] The `CHANGELOG.md` `[Unreleased]` entry that tells the operator to run `rm -rf .agro/skills/sandbox` states that `agro vendor` now deletes the folder.
-- [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` exits 0.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0.
+- [ ] `pnpm test .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
 
 ### US-004: Manual review transcript
 
@@ -84,7 +86,7 @@ Selected approach: add a `retire` glob list to the manifest. `runUpdate` reads t
 | `.agro/cli/src/lib/vendor.ts` | `retireControlPayload` (new), `walkFiles`, `assertDestInTarget`, `CopyAction`, `CopyReport` | Delete matched target files inside the target `.agro`. |
 | `.agro/cli/src/commands/update.ts` | `runUpdate` | Call the retire step before `copyControlPayload`; print `remove <rel>`; extend the summary line. |
 | `.agro/cli/src/cli.ts` | `first === "vendor"` branch | Entry point; no change. |
-| `docs/lifecycle-commands.md` | § Equipping a checkout: `agro vendor` | User-facing description. |
+| `docs/installation.md` | § Equip an existing repo | User-facing description. `docs/lifecycle-commands.md` stays unchanged, because the sandbox routing replay hashes it. |
 | `CHANGELOG.md` | `## [Unreleased]` | Record the change; replace the manual `rm -rf` remedy. |
 
 ## Interface Integration Points

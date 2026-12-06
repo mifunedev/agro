@@ -48,7 +48,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "1 reasoned: retireControlPayload exported, walkFiles + globToRegExp, unlinkSync, returns count (diff). 2 reasoned+executed: assertDestInTarget before each unlink and rmdir; walkFiles skips symlinks; vendor.test.ts symlink case passes. 3 reasoned: empty dirs removed while dir/ matches a retire glob. 4 reasoned: runUpdate calls retire before copyControlPayload, after the version gate; prints remove <rel> with dryPrefix. 5-10 executed: update.test.ts runUpdate — retire cases (summary removed count, dry-run, red test, unlisted skill byte-equal, empty/absent list, null manifest, equal-version no-op). Worker showed red run: 5 failed before change. 11 executed: pnpm test vendor/update/manifest/cli.remote tests exit 0 (65 passed). 12 executed: pnpm --dir .agro/cli typecheck exit 0.",
+      "notes": "1 reasoned: retireControlPayload exported, walkFiles + globToRegExp, unlinkSync, returns count (diff). 2 reasoned+executed: assertDestInTarget before each unlink and rmdir; walkFiles skips symlinks; vendor.test.ts symlink case passes. 3 reasoned: empty dirs removed while dir/ matches a retire glob. 4 reasoned: runUpdate calls retire before copyControlPayload, after the version gate; prints remove <rel> with dryPrefix. 5-10 executed: update.test.ts runUpdate \u2014 retire cases (summary removed count, dry-run, red test, unlisted skill byte-equal, empty/absent list, null manifest, equal-version no-op). Worker showed red run: 5 failed before change. 11 executed: pnpm test vendor/update/manifest/cli.remote tests exit 0 (65 passed). 12 executed: pnpm --dir .agro/cli typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -65,22 +65,25 @@
       "title": "Docs and changelog describe the retire list",
       "description": "As an operator, I want the docs and the changelog to state that `agro vendor` deletes retired paths so that I need no manual `rm -rf` step.",
       "acceptanceCriteria": [
-        "`docs/lifecycle-commands.md` § Equipping a checkout states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.",
+        "`docs/installation.md` \u00a7 Equip an existing repo states that `agro vendor` deletes each file that the source `retire` list matches, prints each removed path, and honors `--dry-run`.",
+        "`git diff origin/development -- docs/lifecycle-commands.md` prints nothing, because `sandbox-routing.test.ts` hashes that file.",
         "The `CHANGELOG.md` `[Unreleased]` section has one entry for the change that links issue #1733.",
         "The `CHANGELOG.md` `[Unreleased]` entry that tells the operator to run `rm -rf .agro/skills/sandbox` states that `agro vendor` now deletes the folder.",
-        "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` exits 0."
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/installation.md` exits 0.",
+        "`pnpm test .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "1 reasoned: docs/lifecycle-commands.md vendor section states retire deletions, remove <path> lines, --dry-run deletes nothing; nothing-else sentence kept true (diff). 2 reasoned: [Unreleased] entry links #1733. 3 reasoned: rm -rf remedy entry replaced; it states agro vendor deletes the folder. 4 executed: ste-check docs/lifecycle-commands.md exit 0 (worker fixed one pre-existing finding at the hands section line).",
+      "passes": false,
+      "notes": "Round 1 reopened by ci-red: sandbox-routing.test.ts failed 'stale source: instructionSha256' because docs/lifecycle-commands.md is a hashed instruction file of the routing replay. A re-record needs live model spend. Advisor revision per precedent cli-node-lifecycle: move the text to docs/installation.md and restore docs/lifecycle-commands.md.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
+        "docs/installation.md",
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
       ],
-      "commit": "d8e355e7"
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -94,7 +97,7 @@
       ],
       "priority": 4,
       "passes": true,
-      "notes": "1 executed: evidence/manual-review.md holds node .agro/cli/dist/agro.js vendor --from <worktree> --dry-run then without --dry-run, both exit 0. 2 executed: mktemp -d temp dir with .agro/cli/package.json 0.0.1, skills/sandbox/SKILL.md, skills/my-skill/SKILL.md. 3 executed: remove skills/sandbox/SKILL.md in both runs (evidence lines 88, 120); ls skills/sandbox fails after real run (line 150); my-skill sha256 282e95ea… unchanged across runs. 4 executed: temp dir deleted; ls -d exits 2 (line 200).",
+      "notes": "1 executed: evidence/manual-review.md holds node .agro/cli/dist/agro.js vendor --from <worktree> --dry-run then without --dry-run, both exit 0. 2 executed: mktemp -d temp dir with .agro/cli/package.json 0.0.1, skills/sandbox/SKILL.md, skills/my-skill/SKILL.md. 3 executed: remove skills/sandbox/SKILL.md in both runs (evidence lines 88, 120); ls skills/sandbox fails after real run (line 150); my-skill sha256 282e95ea\u2026 unchanged across runs. 4 executed: temp dir deleted; ls -d exits 2 (line 200).",
       "dependsOn": [
         "US-002"
       ],
