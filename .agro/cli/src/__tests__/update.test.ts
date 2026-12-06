@@ -371,6 +371,43 @@ describe("runUpdate — retire", () => {
     expect(readFile(target, ".agro/skills/my-skill/SKILL.md")).toBe("mine\n");
   });
 
+  it("keeps excluded secret files inside a retired folder", async () => {
+    const from = mkTmp();
+    const target = mkTmp();
+    buildEquippedRepo(from, {
+      version: "0.2.0",
+      controlPlane: {
+        ".agro/manifest.json": JSON.stringify({
+          include: ["**"],
+          exclude: ["**/.env", "**/auth.json"],
+          retire: ["skills/sandbox/**", "skills/remote-sandbox"],
+        }),
+      },
+    });
+    buildEquippedRepo(target, {
+      version: "0.1.0",
+      controlPlane: {
+        ".agro/skills/sandbox/SKILL.md": "old\n",
+        ".agro/skills/sandbox/.env": "SECRET=1\n",
+        ".agro/skills/sandbox/auth.json": "{}\n",
+        ".agro/skills/remote-sandbox/SKILL.md": "old\n",
+      },
+    });
+
+    const { out, io } = mkIo();
+    const rc = await runUpdate({ bin: "agro", targetDir: target, fromDir: from }, io);
+    const stdout = out.join("");
+
+    expect(rc).toBe(0);
+    expect(stdout).toContain("remove skills/sandbox/SKILL.md\n");
+    expect(stdout).toContain("remove skills/remote-sandbox/SKILL.md\n");
+    expect(stdout).not.toContain("remove skills/sandbox/.env");
+    expect(stdout).not.toContain("remove skills/sandbox/auth.json");
+    expect(readFile(target, ".agro/skills/sandbox/.env")).toBe("SECRET=1\n");
+    expect(readFile(target, ".agro/skills/sandbox/auth.json")).toBe("{}\n");
+    expect(fs.existsSync(path.join(target, ".agro/skills/remote-sandbox"))).toBe(false);
+  });
+
   it("re-creates a retired path that the source still ships", async () => {
     const from = mkTmp();
     const target = mkTmp();

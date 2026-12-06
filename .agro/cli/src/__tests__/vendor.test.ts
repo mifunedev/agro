@@ -266,6 +266,64 @@ describe("retireControlPayload", () => {
     expect(fs.existsSync(path.join(targetOh, "skills/sandbox/SKILL.md"))).toBe(true);
   });
 
+  it("skips paths that a manifest exclude glob matches and keeps their folder", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+    write(targetOh, "skills/sandbox/.env", "SECRET=1");
+    write(targetOh, "skills/sandbox/nested/auth.json", "{}");
+    const manifest: Manifest = {
+      include: ["**"],
+      exclude: ["**/.env", "**/auth.json"],
+      retire: ["skills/sandbox/**"],
+    };
+
+    const actions: string[] = [];
+    const n = retireControlPayload(targetOh, manifest, {}, (a, rel) => {
+      actions.push(`${a} ${rel}`);
+    });
+
+    expect(n).toBe(1);
+    expect(actions).toEqual(["remove skills/sandbox/SKILL.md"]);
+    expect(fs.readFileSync(path.join(targetOh, "skills/sandbox/.env"), "utf8")).toBe("SECRET=1");
+    expect(fs.readFileSync(path.join(targetOh, "skills/sandbox/nested/auth.json"), "utf8")).toBe("{}");
+  });
+
+  it("reports and counts a file only after its deletion succeeds", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/sandbox/SKILL.md", "a");
+    const dir = path.join(targetOh, "skills/sandbox");
+    fs.chmodSync(dir, 0o555);
+
+    const actions: string[] = [];
+    try {
+      expect(() =>
+        retireControlPayload(targetOh, retire(["skills/sandbox/**"]), {}, (a, rel) => {
+          actions.push(`${a} ${rel}`);
+        }),
+      ).toThrow();
+    } finally {
+      fs.chmodSync(dir, 0o755);
+    }
+
+    expect(actions).toEqual([]);
+    expect(fs.existsSync(path.join(dir, "SKILL.md"))).toBe(true);
+  });
+
+  it("an entry without a star matches the path itself and every path under it", () => {
+    const targetOh = path.join(mkTmp(), ".agro");
+    write(targetOh, "skills/remote-sandbox/SKILL.md", "a");
+    write(targetOh, "skills/remote-sandbox/refs/x.md", "b");
+    write(targetOh, "skills/remote-sandbox-extra/SKILL.md", "keep");
+    write(targetOh, "notes.md", "c");
+
+    const n = retireControlPayload(targetOh, retire(["skills/remote-sandbox", "notes.md"]), {});
+
+    expect(n).toBe(3);
+    expect(fs.existsSync(path.join(targetOh, "skills/remote-sandbox"))).toBe(false);
+    expect(fs.existsSync(path.join(targetOh, "notes.md"))).toBe(false);
+    expect(fs.readFileSync(path.join(targetOh, "skills/remote-sandbox-extra/SKILL.md"), "utf8")).toBe("keep");
+  });
+
   it("an empty retire list, a missing retire key, and a null manifest delete nothing", () => {
     const targetOh = path.join(mkTmp(), ".agro");
     write(targetOh, "skills/sandbox/SKILL.md", "a");

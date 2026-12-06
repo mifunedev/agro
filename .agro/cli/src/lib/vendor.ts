@@ -189,11 +189,15 @@ export function retireControlPayload(
   opts: CopyOptions,
   report?: CopyReport,
 ): number {
-  const patterns = (manifest?.retire ?? []).map(globToRegExp);
+  const patterns = (manifest?.retire ?? []).flatMap((glob) =>
+    glob.includes("*") ? [globToRegExp(glob)] : [globToRegExp(glob), globToRegExp(glob + "/**")],
+  );
   if (patterns.length === 0 || !existsSync(targetOh) || !lstatSync(targetOh).isDirectory()) {
     return 0;
   }
+  const excludes = (manifest?.exclude ?? []).map(globToRegExp);
   const retired = (rel: string): boolean => patterns.some((re) => re.test(rel));
+  const excluded = (rel: string): boolean => excludes.some((re) => re.test(rel));
 
   const relpaths: string[] = [];
   walkFiles(targetOh, targetOh, relpaths);
@@ -202,17 +206,17 @@ export function retireControlPayload(
   let removed = 0;
   const parents = new Set<string>();
   for (const rel of relpaths) {
-    if (!retired(rel)) {
+    if (!retired(rel) || excluded(rel)) {
       continue;
     }
     const dest = path.join(targetOh, rel);
     assertDestInTarget(dest, targetOh, path.sep);
-    report?.("remove", rel);
-    removed++;
     if (!opts.dryRun) {
       unlinkSync(dest);
       parents.add(path.posix.dirname(rel));
     }
+    report?.("remove", rel);
+    removed++;
   }
 
   const dirs = new Set<string>();
