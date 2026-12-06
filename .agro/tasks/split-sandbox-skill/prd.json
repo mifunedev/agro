@@ -139,8 +139,8 @@
         "The changelog entry states that `agro vendor` keeps a retired skill in an upgraded project. The changelog entry gives the cleanup command `rm -rf .agro/skills/sandbox`."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran: lifecycle-commands.md lines 23-28 link hands (host-or-hand selection) and validate-agro (AGRO validation) (executed: sed). Routes line names host and hands only, no exedev route (executed: read). Shared behavior names the hands skill; grep -c 'The `sandbox` skill' = 0 (executed). Hands from a brain section links .agro/skills/hands/SKILL.md, count 1 (executed: awk+grep). CHANGELOG [Unreleased] ### Changed names sandbox, hands, validate-agro, #1729 link (executed: sed). Second bullet states agro vendor keeps the retired skill and gives rm -rf .agro/skills/sandbox (executed: sed). ste-check docs file: one pre-existing VAGUE finding outside touched lines, same before and after (worker report).",
       "dependsOn": [
         "US-003"
       ],
@@ -148,7 +148,8 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "21ecd3c5"
     },
     {
       "id": "US-005",
