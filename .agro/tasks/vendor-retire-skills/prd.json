@@ -93,14 +93,15 @@
         "The story deletes the temp directory after the transcript and deletes no other data."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1 executed: evidence/manual-review.md holds node .agro/cli/dist/agro.js vendor --from <worktree> --dry-run then without --dry-run, both exit 0. 2 executed: mktemp -d temp dir with .agro/cli/package.json 0.0.1, skills/sandbox/SKILL.md, skills/my-skill/SKILL.md. 3 executed: remove skills/sandbox/SKILL.md in both runs (evidence lines 88, 120); ls skills/sandbox fails after real run (line 150); my-skill sha256 282e95ea… unchanged across runs. 4 executed: temp dir deleted; ls -d exits 2 (line 200).",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         ".agro/tasks/vendor-retire-skills/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "6b30f6cd"
     }
   ],
   "pr": 1734
