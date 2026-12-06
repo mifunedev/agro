@@ -47,8 +47,8 @@
         "`pnpm --dir .agro/cli typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1 reasoned: retireControlPayload exported, walkFiles + globToRegExp, unlinkSync, returns count (diff). 2 reasoned+executed: assertDestInTarget before each unlink and rmdir; walkFiles skips symlinks; vendor.test.ts symlink case passes. 3 reasoned: empty dirs removed while dir/ matches a retire glob. 4 reasoned: runUpdate calls retire before copyControlPayload, after the version gate; prints remove <rel> with dryPrefix. 5-10 executed: update.test.ts runUpdate — retire cases (summary removed count, dry-run, red test, unlisted skill byte-equal, empty/absent list, null manifest, equal-version no-op). Worker showed red run: 5 failed before change. 11 executed: pnpm test vendor/update/manifest/cli.remote tests exit 0 (65 passed). 12 executed: pnpm --dir .agro/cli typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -57,7 +57,8 @@
         ".agro/cli/src/commands/update.ts",
         ".agro/cli/src/__tests__/vendor.test.ts",
         ".agro/cli/src/__tests__/update.test.ts"
-      ]
+      ],
+      "commit": "2740a5b0"
     },
     {
       "id": "US-003",
