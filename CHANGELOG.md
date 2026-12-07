@@ -14,7 +14,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
-- Write `/spec` pages to the operator's `<owner>/pages` repository (fallback `<owner>/specs`) with a generated, searchable root index served by one `serve.py` server ([#1739](https://github.com/mifunedev/agro/pull/1739)).
+- Write `/spec` pages to the operator's `<owner>/pages` repo (fallback `<owner>/specs`) with a generated, searchable root index, served open by `serve.py` or behind a passphrase with `--share` ([#1739](https://github.com/mifunedev/agro/pull/1739)).
 
 ## [0.47.0] - 2026-12-06
 

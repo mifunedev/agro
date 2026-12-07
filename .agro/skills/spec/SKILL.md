@@ -6,7 +6,7 @@ description: |
   <owner>/pages is taken. A generated root index.html lists each page. The
   page has six parts in this order: Scope, Evidence, Design, Mock, Kanban,
   Gantt. The page shows a copy of the prd.md and prd.json record. Serve the
-  page locally, or share it behind a passphrase.
+  page locally without a passphrase, or share it behind a passphrase.
   TRIGGER when: asked for a "spec page", an "HTML spec", a "kanban" or
   "gantt" view of a task, a page with Scope, Evidence, Design, and Mock
   tabs, a "spec index" or a list of spec pages, or to serve or share a
@@ -28,6 +28,7 @@ repository of the operator. Run inline in the active session.
 - Move a card to Done only when `prd.json` has `passes: true` for that story.
 - A forecast time never marks a story complete.
 - Never write a passphrase to a tracked file or an env file.
+- Point a public tunnel only at a `serve.py --share` server.
 
 ## Spec repository
 
@@ -111,7 +112,7 @@ Omit the tab of each part without content. The Scope part names each omitted par
    ```
 
 10. Commit `<slug>/`, `.agro/tasks/<slug>/`, and `index.html` in the spec repository. Push as `/git` shows, with the default branch and the PR rules of the spec repository.
-11. To view or share the page, follow [references/serve.md](references/serve.md).
+11. To view the page, start the open server. To share the page, start the share server and a tunnel. Follow [references/serve.md](references/serve.md).
 
 ## Completion check
 
@@ -121,4 +122,5 @@ Omit the tab of each part without content. The Scope part names each omitted par
 - The page makes no network request when it opens.
 - The Kanban states match `prd.json`.
 - The root `index.html` lists the page.
+- Each tunnel from [references/serve.md](references/serve.md) points at a `--share` server.
 - No tunnel from [references/serve.md](references/serve.md) runs after sharing.

@@ -99,7 +99,23 @@ describe("spec skill", () => {
     expect(serve).toContain("tmux has-session -t spec-<name>");
     expect(serve).toContain("### Stop the tunnel after sharing");
     expect(serve).not.toContain("`tmux has-session -t spec-<name>` exits 1");
-    expect(section(serve, "Completion check")).toContain("Each spec page and the root index use the one server in `spec-<name>`.");
+    expect(section(serve, "Completion check")).toContain("Each spec page and the root index use the one open server in `dev-spec-<name>` or `spec-<name>`.");
+  });
+
+  it("names the open mode, the share mode, and where each process runs", () => {
+    const serve = readFileSync(join(skill, "references/serve.md"), "utf8");
+    expect(serve).toContain("Open mode is the default. Open mode has no passphrase.");
+    expect(serve).toContain("Share mode starts with `--share`. Share mode requires a passphrase.");
+    expect(serve).toContain("Never point a cloudflared tunnel at an open-mode server.");
+    expect(serve).toContain("serve.py --share --port <share-port>");
+    expect(serve).toContain("`dev-*`");
+    expect(serve).toContain("herdr tab create --cwd <harness-root> --label dev-spec-<name> --no-focus");
+    expect(serve).toContain("tmux new-session -d -s spec-<name>-share");
+    expect(serve).toContain("`--host <address>`");
+    expect(serve).toContain("Never write a passphrase to a tracked file or an env file.");
+    expect(serve).toContain("The gate applies only in share mode.");
+    expect(entrypoint()).toContain("Never write a passphrase to a tracked file or an env file.");
+    expect(entrypoint()).toContain("Point a public tunnel only at a `serve.py --share` server.");
     expect(serve).not.toContain("spec.html");
   });
 
