@@ -14,10 +14,12 @@ INDEX = "/index.html"
 MIN_PASSPHRASE_LENGTH = 16
 
 
-class GatedHandler(http.server.SimpleHTTPRequestHandler):
-    passphrase = b""
+class SpecHandler(http.server.SimpleHTTPRequestHandler):
+    passphrase = None
 
     def authorized(self):
+        if self.passphrase is None:
+            return True
         scheme, _, value = self.headers.get("Authorization", "").partition(" ")
         if scheme.lower() != "basic":
             return False
@@ -77,9 +79,11 @@ class GatedHandler(http.server.SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Serve a spec repository on 127.0.0.1 behind HTTP Basic Auth.")
+    parser = argparse.ArgumentParser(description="Serve a spec repository on one address, open by default or behind HTTP Basic Auth with --share.")
     parser.add_argument("--port", type=int, required=True)
     parser.add_argument("--directory", required=True)
+    parser.add_argument("--host", default=HOST)
+    parser.add_argument("--share", action="store_true")
     args = parser.parse_args()
 
     directory = os.path.abspath(args.directory)
@@ -88,24 +92,29 @@ def main():
         return 2
 
     passphrase = os.environ.get("SPEC_PASSPHRASE", "")
-    generated = not passphrase
-    if generated:
+    generated = args.share and not passphrase
+    if not args.share:
+        if passphrase:
+            print("serve.py: SPEC_PASSPHRASE is set but --share is not; pass --share to require it, or unset it", file=sys.stderr)
+            return 2
+    elif generated:
         passphrase = secrets.token_urlsafe(18)
     elif len(passphrase) < MIN_PASSPHRASE_LENGTH:
         print(f"serve.py: SPEC_PASSPHRASE must have at least {MIN_PASSPHRASE_LENGTH} characters", file=sys.stderr)
         return 2
-    GatedHandler.passphrase = passphrase.encode("utf-8")
+    SpecHandler.passphrase = passphrase.encode("utf-8") if args.share else None
 
-    handler = functools.partial(GatedHandler, directory=directory)
+    handler = functools.partial(SpecHandler, directory=directory)
     try:
-        server = http.server.ThreadingHTTPServer((HOST, args.port), handler)
+        server = http.server.ThreadingHTTPServer((args.host, args.port), handler)
     except OSError as error:
-        print(f"serve.py: cannot bind {HOST}:{args.port}: {error.strerror}", file=sys.stderr)
+        print(f"serve.py: cannot bind {args.host}:{args.port}: {error.strerror}", file=sys.stderr)
         return 1
 
     if generated:
         print(f"passphrase: {passphrase}", flush=True)
-    print(f"serving {directory} on http://{HOST}:{args.port}/ (any username)", flush=True)
+    access = "(any username)" if args.share else "without a passphrase"
+    print(f"serving {directory} on http://{args.host}:{args.port}/ {access}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

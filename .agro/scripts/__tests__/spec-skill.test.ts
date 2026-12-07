@@ -556,8 +556,8 @@ describe("spec serve.py", () => {
     });
   }
 
-  function start(port: number, passphrase: string) {
-    const child = spawn("python3", [serveScript, "--port", String(port), "--directory", site], {
+  function start(port: number, passphrase: string, options: string[] = ["--share"]) {
+    const child = spawn("python3", [serveScript, "--port", String(port), "--directory", site, ...options], {
       env: { ...process.env, SPEC_PASSPHRASE: passphrase },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -582,7 +582,7 @@ describe("spec serve.py", () => {
 
   const basic = (user: string, secret: string) => ({ Authorization: `Basic ${Buffer.from(`${user}:${secret}`).toString("base64")}` });
 
-  it("gates the folder behind a set passphrase, binds only 127.0.0.1, and refuses a busy port", async () => {
+  it("gates the folder behind a set passphrase with --share, binds only 127.0.0.1, and refuses a busy port", async () => {
     const port = await freePort();
     const secret = "test-only-passphrase";
     const server = start(port, secret);
@@ -604,6 +604,7 @@ describe("spec serve.py", () => {
       const busy = start(port, secret);
       busy.ready.catch(() => undefined);
       expect(await busy.exited).not.toBe(0);
+      expect(await busy.exited).toBe(1);
       expect(busy.output().stderr).toContain(`cannot bind 127.0.0.1:${port}`);
       expect(server.output().stdout).not.toContain(secret);
       expect(server.output().stderr).not.toContain(secret);
@@ -612,7 +613,7 @@ describe("spec serve.py", () => {
     }
   });
 
-  it("prints a generated passphrase once when SPEC_PASSPHRASE is unset", async () => {
+  it("prints a generated passphrase once with --share when SPEC_PASSPHRASE is unset", async () => {
     const port = await freePort();
     const server = start(port, "");
     try {
@@ -705,8 +706,94 @@ describe("spec serve.py", () => {
       expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
     } finally {
       await stop(server.child);
+    }
+    const openPort = await freePort();
+    const open = start(openPort, "", []);
+    try {
+      await open.ready;
+      const base = `http://127.0.0.1:${openPort}`;
+      for (const path of ["/escape.txt", "/escape-dir/secret.txt", "/.env", "/.hidden/x", "/evidence/.notes", "/%2Eenv", "/evidence/../.env", "/env", "/cfg", "/gitdir/config"]) {
+        for (const method of ["GET", "HEAD"]) {
+          const response = await fetch(`${base}${path}`, { method, redirect: "manual" });
+          expect(response.status, `open ${method} ${path}`).toBe(404);
+          expect(await response.text(), path).not.toMatch(/outside|hidden|TOKEN/);
+        }
+      }
+      expect((await fetch(`${base}/evidence/notes.md`)).status).toBe(200);
+    } finally {
+      await stop(open.child);
       rmSync(outside, { recursive: true, force: true });
     }
+  });
+
+  it("serves without a passphrase by default and keeps every other guard", async () => {
+    const port = await freePort();
+    const server = start(port, "", []);
+    try {
+      await server.ready;
+      const { stdout } = server.output();
+      expect(stdout).toContain(`on http://127.0.0.1:${port}/ without a passphrase`);
+      expect(stdout).not.toMatch(/^passphrase:/m);
+      const base = `http://127.0.0.1:${port}`;
+      for (const method of ["GET", "HEAD"]) {
+        const root = await fetch(`${base}/`, { method, redirect: "manual" });
+        expect(root.status, method).toBe(302);
+        expect(root.headers.get("location"), method).toBe("/index.html");
+        expect(await root.text(), method).toBe("");
+      }
+      const index = await fetch(`${base}/index.html`);
+      expect(index.status).toBe(200);
+      expect(index.headers.get("www-authenticate")).toBeNull();
+      expect(await index.text()).toContain("<title>spec</title>");
+      const demo = await fetch(`${base}/demo/index.html`);
+      expect(demo.status).toBe(200);
+      expect(await demo.text()).toContain("demo page");
+      expect((await fetch(`${base}/demo/shot.png`)).status).toBe(200);
+      for (const path of ["/demo", "/demo/", "/pages/", "/evidence/", "/.agro/tasks/demo/prd.json", "/.git/config"]) {
+        const response = await fetch(`${base}${path}`, { redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toMatch(/demo page|<title>index<\/title>|hidden/);
+      }
+      if (hasSs) {
+        const listeners = spawnSync("ss", ["-ltnH", `sport = :${port}`], { encoding: "utf8" }).stdout
+          .trim().split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[3]);
+        expect(listeners).toEqual([`127.0.0.1:${port}`]);
+      }
+      const busy = start(port, "", []);
+      busy.ready.catch(() => undefined);
+      expect(await busy.exited).toBe(1);
+      expect(busy.output().stderr).toContain(`cannot bind 127.0.0.1:${port}`);
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("binds exactly the address that --host names", async () => {
+    const port = await freePort();
+    const server = start(port, "", ["--host", "127.0.0.2"]);
+    try {
+      await server.ready;
+      expect(server.output().stdout).toContain(`on http://127.0.0.2:${port}/`);
+      expect((await fetch(`http://127.0.0.2:${port}/index.html`)).status).toBe(200);
+      if (hasSs) {
+        const listeners = spawnSync("ss", ["-ltnH", `sport = :${port}`], { encoding: "utf8" }).stdout
+          .trim().split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[3]);
+        expect(listeners).toEqual([`127.0.0.2:${port}`]);
+      }
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("refuses SPEC_PASSPHRASE without --share and names --share without echoing the value", async () => {
+    const port = await freePort();
+    const secret = "test-only-passphrase";
+    const server = start(port, secret, []);
+    server.ready.catch(() => undefined);
+    expect(await server.exited).toBe(2);
+    expect(server.output().stderr).toContain("--share");
+    expect(server.output().stderr).not.toContain(secret);
+    expect(server.output().stdout).not.toContain(secret);
   });
 
   it("refuses a passphrase shorter than 16 characters without echoing it", async () => {
@@ -715,7 +802,7 @@ describe("spec serve.py", () => {
     expect(short).toHaveLength(15);
     const server = start(port, short);
     server.ready.catch(() => undefined);
-    expect(await server.exited).not.toBe(0);
+    expect(await server.exited).toBe(2);
     expect(server.output().stderr).toContain("SPEC_PASSPHRASE");
     expect(server.output().stderr).not.toContain(short);
     expect(server.output().stdout).not.toContain(short);
