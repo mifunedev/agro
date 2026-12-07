@@ -123,15 +123,16 @@
         "Tests cover the open mode, the share mode, the `SPEC_PASSPHRASE` without `--share` refusal, and the default bind address."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (73 passed): open mode 200 without credentials and keeps / 302, directory/dot/symlink 404, busy port exit 1; --share 401/200, generated passphrase once, short passphrase exit 2; SPEC_PASSPHRASE without --share exit 2 without echo; default bind only 127.0.0.1; --host 127.0.0.2 binds only there. Inspected diff: passphrase None means open; share path unchanged.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/skills/spec/scripts/serve.py",
         ".agro/scripts/__tests__/spec-skill.test.ts"
-      ]
+      ],
+      "commit": "b0bdc8ef"
     },
     {
       "id": "US-006",
