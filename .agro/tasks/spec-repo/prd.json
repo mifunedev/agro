@@ -146,8 +146,8 @@
         "`ste-check.sh` passes on each changed Markdown file, and `link-providers.sh --check` passes."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: vitest exit 0 (74 passed; modes, dev-spec-<name>, spec-<name>-share, passphrase rule assertions); executed: ste-check.sh SKILL.md, serve.md, evidence.md exit 0 each; executed: link-providers.sh --check Providers OK; executed: git diff --check origin/development...HEAD exit 0; executed: live smoke on ryaneggz/pages clone: open mode / 302, /index.html 200 without credentials, dir and /.git/config 404; share mode 401 without, 200 with; SPEC_PASSPHRASE without --share exit 2; reasoned: Herdr tab and pane list field names verified by the worker against read-only herdr output, no tab created.",
       "dependsOn": [
         "US-004",
         "US-005"
@@ -157,7 +157,8 @@
         ".agro/skills/spec/SKILL.md",
         ".agro/scripts/__tests__/spec-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "f12387a7"
     }
   ],
   "pr": 1739,
