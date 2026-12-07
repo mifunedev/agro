@@ -55,6 +55,26 @@ As the operator, I want the `/spec` procedure to name the spec repository, its l
 - `bash .agro/skills/ste/scripts/ste-check.sh` passes on each changed Markdown file of the skill.
 - `bash .agro/scripts/link-providers.sh --check` passes.
 
+### US-005: Make the passphrase optional for local viewing
+
+As the operator, I want no passphrase for local viewing or viewing behind an authenticating proxy, and a required passphrase for a public tunnel, so that local viewing is simple and public sharing stays gated.
+
+- Without `--share`, `serve.py` serves without Basic Auth and prints that it runs without a passphrase. Each other guard stays: no directory listing, HTTP 404 for dot segments and symbolic link escapes, `/` redirects to `/index.html`.
+- With `--share`, `serve.py` requires the passphrase as today: `SPEC_PASSPHRASE` of at least 16 characters, or a generated passphrase printed one time.
+- `SPEC_PASSPHRASE` set without `--share` exits 2 without echoing the value, so a passphrase never silently goes unused.
+- `--host <address>` sets the bind address. The default is `127.0.0.1`.
+- Tests cover the open mode, the share mode, the `SPEC_PASSPHRASE` without `--share` refusal, and the default bind address.
+
+### US-006: Name the passphrase modes and the process placement in /spec
+
+As the operator, I want `references/serve.md` and `SKILL.md` to name the two modes and where each process runs so that each agent starts the right server in the right place.
+
+- `references/serve.md` names the open mode for local viewing and for an authenticating proxy, and the share mode with a required passphrase for each public tunnel.
+- The open server runs in a Herdr `dev-*` tab for interactive viewing, or in the named tmux session `spec-<name>` when headless.
+- The share server runs in the named tmux session `spec-<name>-share`. The tunnel runs in named tmux, as `run.sh` does.
+- The rule "never write a passphrase to a tracked file or an env file" stays.
+- `ste-check.sh` passes on each changed Markdown file, and `link-providers.sh --check` passes.
+
 ## Summary
 
 Today `/spec` writes `.agro/tasks/<slug>/spec.html` in the task repository. The operator decided that spec pages default to `<owner>/pages`, with `<owner>/specs` as the fallback when `<owner>/pages` is taken. The operator added a generated repository index and one server for the whole spec repository.
