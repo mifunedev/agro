@@ -1,0 +1,166 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1738-spec-repo",
+  "description": "Spec pages live in the operator's spec repository, with a generated index and one server.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Resolve the spec repository",
+      "description": "As the operator, I want `/spec` to choose `<owner>/pages`, or `<owner>/specs` when `<owner>/pages` is taken, so that every spec page lands in one known repository.",
+      "acceptanceCriteria": [
+        "`bash .agro/skills/spec/scripts/resolve-repo.sh` prints exactly one line on standard output: `use <owner>/<name>` or `create <owner>/<name>`.",
+        "Without `--owner <login>`, the script reads `<owner>` from `gh api user --jq .login`.",
+        "A repository is a spec repository when `gh api repos/<owner>/<name>` succeeds and `gh api repos/<owner>/<name>/contents/.agro/tasks` returns a JSON array.",
+        "A repository is taken when `gh api repos/<owner>/<name>` succeeds and the contents request for `.agro/tasks` fails with HTTP 404. An empty repository is taken.",
+        "A repository is missing when `gh api repos/<owner>/<name>` fails with HTTP 404.",
+        "Decision table, tested case by case: pages spec gives `use <owner>/pages`; pages missing gives `create <owner>/pages`; pages taken and specs spec gives `use <owner>/specs`; pages taken and specs missing gives `create <owner>/specs`; both taken exits 3 with a message on standard error and no standard output.",
+        "Each other `gh` failure exits 1 with a message on standard error.",
+        "The test runs the script against a stub `gh` on `PATH`. The ryaneggz case (pages exists and holds `.agro/tasks/`) gives `use ryaneggz/pages`.",
+        "The script has no explanatory comments."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed; decision table, exit 1/2/3, default owner, ryaneggz case, no-comment check); executed: resolve-repo.sh (default owner) printed `use ryaneggz/pages` exit 0; executed: bash -n exit 0. | review round 1: an empty repository (no commits) was classified taken, so a rerun after create would fall back to <owner>/specs. | round 1 accepted: executed: vitest exit 0 (70 passed; pages empty -> use acme/pages, pages taken + specs empty -> use acme/specs, commits non-409 failure -> exit 1); executed: resolve-repo.sh -> use ryaneggz/pages exit 0; reasoned: GitHub answers HTTP 409 Git Repository is empty on /commits for a repository without commits.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/spec/scripts/resolve-repo.sh",
+        ".agro/skills/spec/scripts/__tests__/resolve-repo.test.mjs"
+      ],
+      "commit": "7fddf66a",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Generate the repository index",
+      "description": "As the operator, I want one generated `index.html` at the root of the spec repository so that I can find each spec page by text and by date.",
+      "acceptanceCriteria": [
+        "`python3 .agro/skills/spec/scripts/build-index.py <repo-root>` writes `<repo-root>/index.html` and prints `indexed <N> pages`.",
+        "The generator lists each `index.html` one or two directories below the root, for example `<slug>/index.html` and `docs/<slug>/index.html`. The generator skips the root `index.html` and each path with a segment that starts with `.`.",
+        "The generator lists each `.agro/tasks/<slug>/` with `prd.md` or `prd.json`. A record joins the page at `<slug>/index.html`. A record without that page is an entry without a link.",
+        "Each entry has: the link path, the slug, the title, the status, the story IDs, and the date.",
+        "Title: the first `<title>` of the page, else the first `# ` heading of `prd.md` without a `PRD: ` prefix, else the slug.",
+        "Status: `blocked` when `prd.json` has a non-empty `blocked`; `done` when each story has `passes: true`; `in progress <k>/<n>` otherwise; `page` without `prd.json`.",
+        "Date: the ISO commit date of the last commit that touched the page or the record, from `git log -1 --format=%cI`; else the file modification time.",
+        "The page has a text filter that matches, without case, across title, slug, status, story IDs, and path, and a sort control for date (newest first, oldest first) and title.",
+        "The page is self-contained: the data is inline JSON, the script and styles are inline, and the page makes no network request.",
+        "Each field that reaches the page is escaped. A title that holds `</script>` or markup does not break out of the data block.",
+        "Two runs on the same input give the same bytes.",
+        "The test builds a temporary git repository fixture and checks the count, the joins, the exclusions, the escaping, the absence of external URLs, and the repeat run."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (64 passed; discovery, joins, exclusions, status, git and mtime dates, vm-run filter and sort, escaping, no external URL, determinism, encoded relative hrefs); executed: build-index.py on a fresh clone of ryaneggz/pages printed `indexed 26 pages`, 26 linked entries, 0 http(s) URLs; round 1 repaired href encoding (08ca6eae -> ffb31635).",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/spec/scripts/build-index.py",
+        ".agro/skills/spec/scripts/__tests__/build-index.test.mjs"
+      ],
+      "rounds": 1,
+      "commit": "ffb31635"
+    },
+    {
+      "id": "US-003",
+      "title": "Serve the whole spec repository from one server",
+      "description": "As the operator, I want one long-running server at the spec repository root so that the index and each page are reachable under one port.",
+      "acceptanceCriteria": [
+        "`serve.py --directory <repo-root>` redirects exactly `/` to `/index.html` with HTTP 302, with or without credentials.",
+        "`serve.py` keeps each existing guard: Basic Auth on every other path, no directory listing, HTTP 404 for each path segment that starts with `.`, HTTP 404 for a symbolic link that leaves the directory or points at a dot path, `127.0.0.1` only, exit 1 on a busy port, exit 2 on a short passphrase.",
+        "The spec skill tests pass with the new redirect target."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (54 passed) on the integrated branch; covers / -> 302 /index.html GET/HEAD, /index.html 401/200, /demo/index.html 200, /demo and /demo/ 404, /.agro/tasks/demo/prd.json and /.git/config 404, symlink and dot refusals, busy port, short passphrase; reasoned: / redirect precedes the auth check in gate(), so credentials do not change it.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/spec/scripts/serve.py",
+        ".agro/scripts/__tests__/spec-skill.test.ts"
+      ],
+      "commit": "b45b69d4"
+    },
+    {
+      "id": "US-004",
+      "title": "Update the /spec procedure and references",
+      "description": "As the operator, I want the `/spec` procedure to name the spec repository, its layout, the index, and the one server so that each agent writes pages to the same place.",
+      "acceptanceCriteria": [
+        "`SKILL.md` names the resolution step with `scripts/resolve-repo.sh`, the definitions of spec repository, taken, and missing, and the rule: on `create`, create the repository with `gh repo create <owner>/<name> --private` only with operator authority; without it, stop and report.",
+        "`SKILL.md` names the layout of the spec repository: `<slug>/index.html` with sibling evidence images, `.agro/tasks/<slug>/prd.md`, `prd.json`, and `evidence/` as a copy of the task record, and the generated root `index.html`.",
+        "The procedure runs `scripts/build-index.py` each time it writes or updates a spec page.",
+        "`references/serve.md` describes one `serve.py` server at the spec repository root in the tmux session `spec-<name>`, the local view through that server, and the passphrase share path through the same server and a tunnel.",
+        "`references/evidence.md` puts evidence images next to `<slug>/index.html`.",
+        "`CHANGELOG.md` has one line under `## [Unreleased]`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` passes on each changed Markdown file of the skill.",
+        "`bash .agro/scripts/link-providers.sh --check` passes."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (66 passed); executed: ste-check.sh on SKILL.md, references/serve.md, references/evidence.md exit 0 each, no findings; executed: link-providers.sh --check exit 0 Providers OK; executed: git diff --check origin/development...HEAD exit 0; executed: grep spec.html in .agro/skills/spec no hits; executed: serve.py smoke on ryaneggz/pages clone: / 302 /index.html, /index.html 401/200, /pe-incubator/index.html 200, /pe-incubator/ 404, /.agro/tasks/pe-incubator/prd.json 404, /.git/config 404; reasoned: CHANGELOG line under [Unreleased] ### Changed links #1739. Round 1 repaired the stop-after-use text to keep one long-running server (d624da07 -> d641a1c7). | review: definitions must name the empty state. | round 2 accepted: executed: vitest exit 0 (70 passed, four-state list assertion); executed: ste-check.sh SKILL.md, serve.md, evidence.md exit 0 each; executed: link-providers.sh --check exit 0; executed: git diff --check origin/development...HEAD exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/spec/SKILL.md",
+        ".agro/skills/spec/references/serve.md",
+        ".agro/skills/spec/references/evidence.md",
+        ".agro/scripts/__tests__/spec-skill.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "791a3798",
+      "rounds": 2
+    },
+    {
+      "id": "US-005",
+      "title": "Make the passphrase optional for local viewing",
+      "description": "As the operator, I want no passphrase for local viewing or viewing behind an authenticating proxy, and a required passphrase for a public tunnel, so that local viewing is simple and public sharing stays gated.",
+      "acceptanceCriteria": [
+        "Without `--share`, `serve.py` serves without Basic Auth and prints that it runs without a passphrase. Each other guard stays: no directory listing, HTTP 404 for dot segments and symbolic link escapes, `/` redirects to `/index.html`.",
+        "With `--share`, `serve.py` requires the passphrase as today: `SPEC_PASSPHRASE` of at least 16 characters, or a generated passphrase printed one time.",
+        "`SPEC_PASSPHRASE` set without `--share` exits 2 without echoing the value, so a passphrase never silently goes unused.",
+        "`--host <address>` sets the bind address. The default is `127.0.0.1`.",
+        "Tests cover the open mode, the share mode, the `SPEC_PASSPHRASE` without `--share` refusal, and the default bind address."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "executed: npx vitest run .agro/scripts/__tests__/spec-skill.test.ts .agro/skills/spec exit 0 (73 passed): open mode 200 without credentials and keeps / 302, directory/dot/symlink 404, busy port exit 1; --share 401/200, generated passphrase once, short passphrase exit 2; SPEC_PASSPHRASE without --share exit 2 without echo; default bind only 127.0.0.1; --host 127.0.0.2 binds only there. Inspected diff: passphrase None means open; share path unchanged.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/skills/spec/scripts/serve.py",
+        ".agro/scripts/__tests__/spec-skill.test.ts"
+      ],
+      "commit": "b0bdc8ef"
+    },
+    {
+      "id": "US-006",
+      "title": "Name the passphrase modes and the process placement in /spec",
+      "description": "As the operator, I want `references/serve.md` and `SKILL.md` to name the two modes and where each process runs so that each agent starts the right server in the right place.",
+      "acceptanceCriteria": [
+        "`references/serve.md` names the open mode for local viewing and for an authenticating proxy, and the share mode with a required passphrase for each public tunnel.",
+        "The open server runs in a Herdr `dev-*` tab for interactive viewing, or in the named tmux session `spec-<name>` when headless.",
+        "The share server runs in the named tmux session `spec-<name>-share`. The tunnel runs in named tmux, as `run.sh` does.",
+        "The rule \"never write a passphrase to a tracked file or an env file\" stays.",
+        "`ste-check.sh` passes on each changed Markdown file, and `link-providers.sh --check` passes."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "executed: vitest exit 0 (74 passed; modes, dev-spec-<name>, spec-<name>-share, passphrase rule assertions); executed: ste-check.sh SKILL.md, serve.md, evidence.md exit 0 each; executed: link-providers.sh --check Providers OK; executed: git diff --check origin/development...HEAD exit 0; executed: live smoke on ryaneggz/pages clone: open mode / 302, /index.html 200 without credentials, dir and /.git/config 404; share mode 401 without, 200 with; SPEC_PASSPHRASE without --share exit 2; reasoned: Herdr tab and pane list field names verified by the worker against read-only herdr output, no tab created.",
+      "dependsOn": [
+        "US-004",
+        "US-005"
+      ],
+      "files": [
+        ".agro/skills/spec/references/serve.md",
+        ".agro/skills/spec/SKILL.md",
+        ".agro/scripts/__tests__/spec-skill.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "f12387a7"
+    }
+  ],
+  "pr": 1739,
+  "reviewed": "f550af1f"
+}

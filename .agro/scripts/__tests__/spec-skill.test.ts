@@ -66,8 +66,57 @@ describe("spec skill", () => {
       "The page is one self-contained HTML file for any static host, with no network request. The only sibling files are the relative evidence images.",
     );
     expect(text).toContain(
-      "`prd.md` and `prd.json` stay the record for `/delegate`. The spec page shows the record and never replaces the record.",
+      "`prd.md` and `prd.json` in the task repository stay the record for `/delegate`. The copy in the spec repository is a snapshot that the page shows. The page never replaces the record.",
     );
+  });
+
+  it("names the spec repository, its scripts, its layout, and the index step", () => {
+    const text = entrypoint();
+    for (const name of ["<owner>/pages", "<owner>/specs"]) expect(text).toContain(name);
+    for (const script of ["scripts/resolve-repo.sh", "scripts/build-index.py"]) {
+      expect(localLinks(text)).toContain(script);
+      expect(existsSync(join(skill, script)), script).toBe(true);
+    }
+    const repository = section(text, "Spec repository");
+    expect(repository).toContain("`gh repo create <owner>/<name> --private`");
+    expect(repository).toContain("operator authority");
+    const states = [...repository.matchAll(/^- `([a-z]+)`: /gm)].map((match) => match[1]);
+    expect(states).toEqual(["spec", "empty", "taken", "missing"]);
+    expect(repository).toContain("The script prints `use` for the state `spec` and for the state `empty`.");
+    expect(repository).not.toContain("An empty repository has the state `taken`.");
+    for (const term of ["spec repository", "taken", "missing", "HTTP 404", "<slug>/index.html", ".agro/tasks/<slug>/", "$PROJECTS_ROOT/<owner>/<name>"]) {
+      expect(repository, term).toContain(term);
+    }
+    expect(section(text, "Procedure")).toContain("python3 .agro/skills/spec/scripts/build-index.py");
+    expect(text).not.toContain("spec.html");
+  });
+
+  it("serves the spec repository with serve.py only", () => {
+    const serve = readFileSync(join(skill, "references/serve.md"), "utf8");
+    expect(serve).not.toContain("http.server");
+    expect(serve).toContain("spec-<name>");
+    expect(serve).toContain("`/index.html`");
+    expect(serve).toContain("tmux has-session -t spec-<name>");
+    expect(serve).toContain("### Stop the tunnel after sharing");
+    expect(serve).not.toContain("`tmux has-session -t spec-<name>` exits 1");
+    expect(section(serve, "Completion check")).toContain("Each spec page and the root index use the one open server in `dev-spec-<name>` or `spec-<name>`.");
+  });
+
+  it("names the open mode, the share mode, and where each process runs", () => {
+    const serve = readFileSync(join(skill, "references/serve.md"), "utf8");
+    expect(serve).toContain("Open mode is the default. Open mode has no passphrase.");
+    expect(serve).toContain("Share mode starts with `--share`. Share mode requires a passphrase.");
+    expect(serve).toContain("Never point a cloudflared tunnel at an open-mode server.");
+    expect(serve).toContain("serve.py --share --port <share-port>");
+    expect(serve).toContain("`dev-*`");
+    expect(serve).toContain("herdr tab create --cwd <harness-root> --label dev-spec-<name> --no-focus");
+    expect(serve).toContain("tmux new-session -d -s spec-<name>-share");
+    expect(serve).toContain("`--host <address>`");
+    expect(serve).toContain("Never write a passphrase to a tracked file or an env file.");
+    expect(serve).toContain("The gate applies only in share mode.");
+    expect(entrypoint()).toContain("Never write a passphrase to a tracked file or an env file.");
+    expect(entrypoint()).toContain("Point a public tunnel only at a `serve.py --share` server.");
+    expect(serve).not.toContain("spec.html");
   });
 
   it("links each part reference, the serve reference, and the template", () => {
@@ -493,11 +542,18 @@ describe("spec template script", () => {
 describe("spec serve.py", () => {
   const children: ChildProcess[] = [];
   const site = mkdtempSync(join(tmpdir(), "spec-serve-"));
-  writeFileSync(join(site, "spec.html"), "<!DOCTYPE html><title>spec</title>");
+  writeFileSync(join(site, "index.html"), "<!DOCTYPE html><title>spec</title>");
+  mkdirSync(join(site, "demo"));
+  writeFileSync(join(site, "demo", "index.html"), "<title>demo page</title>");
+  writeFileSync(join(site, "demo", "shot.png"), "png");
   mkdirSync(join(site, "evidence"));
   writeFileSync(join(site, "evidence", "notes.md"), "notes");
   mkdirSync(join(site, "pages"));
   writeFileSync(join(site, "pages", "index.html"), "<title>index</title>");
+  mkdirSync(join(site, ".agro", "tasks", "demo"), { recursive: true });
+  writeFileSync(join(site, ".agro", "tasks", "demo", "prd.json"), "{\"hidden\": true}");
+  mkdirSync(join(site, ".git"));
+  writeFileSync(join(site, ".git", "config"), "hidden");
 
   afterAll(() => {
     for (const child of children) if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
@@ -516,8 +572,8 @@ describe("spec serve.py", () => {
     });
   }
 
-  function start(port: number, passphrase: string) {
-    const child = spawn("python3", [serveScript, "--port", String(port), "--directory", site], {
+  function start(port: number, passphrase: string, options: string[] = ["--share"]) {
+    const child = spawn("python3", [serveScript, "--port", String(port), "--directory", site, ...options], {
       env: { ...process.env, SPEC_PASSPHRASE: passphrase },
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -542,13 +598,13 @@ describe("spec serve.py", () => {
 
   const basic = (user: string, secret: string) => ({ Authorization: `Basic ${Buffer.from(`${user}:${secret}`).toString("base64")}` });
 
-  it("gates the folder behind a set passphrase, binds only 127.0.0.1, and refuses a busy port", async () => {
+  it("gates the folder behind a set passphrase with --share, binds only 127.0.0.1, and refuses a busy port", async () => {
     const port = await freePort();
     const secret = "test-only-passphrase";
     const server = start(port, secret);
     try {
       await server.ready;
-      const url = `http://127.0.0.1:${port}/spec.html`;
+      const url = `http://127.0.0.1:${port}/index.html`;
       const anonymous = await fetch(url);
       expect(anonymous.status).toBe(401);
       expect(anonymous.headers.get("www-authenticate")).toMatch(/^Basic /);
@@ -564,6 +620,7 @@ describe("spec serve.py", () => {
       const busy = start(port, secret);
       busy.ready.catch(() => undefined);
       expect(await busy.exited).not.toBe(0);
+      expect(await busy.exited).toBe(1);
       expect(busy.output().stderr).toContain(`cannot bind 127.0.0.1:${port}`);
       expect(server.output().stdout).not.toContain(secret);
       expect(server.output().stderr).not.toContain(secret);
@@ -572,7 +629,7 @@ describe("spec serve.py", () => {
     }
   });
 
-  it("prints a generated passphrase once when SPEC_PASSPHRASE is unset", async () => {
+  it("prints a generated passphrase once with --share when SPEC_PASSPHRASE is unset", async () => {
     const port = await freePort();
     const server = start(port, "");
     try {
@@ -581,7 +638,7 @@ describe("spec serve.py", () => {
       const secret = /^passphrase: (\S+)$/m.exec(stdout)?.[1];
       expect(secret).toBeTruthy();
       expect(stdout.split(secret!).length - 1).toBe(1);
-      const url = `http://127.0.0.1:${port}/spec.html`;
+      const url = `http://127.0.0.1:${port}/index.html`;
       expect((await fetch(url)).status).toBe(401);
       expect((await fetch(url, { headers: basic("any", secret!) })).status).toBe(200);
       expect(server.output().stderr).not.toContain(secret!);
@@ -590,7 +647,7 @@ describe("spec serve.py", () => {
     }
   });
 
-  it("redirects the bare root to the page so the cloudflared probe passes, and lists no directory", async () => {
+  it("redirects the bare root to the repository index so the cloudflared probe passes, and lists no directory", async () => {
     const port = await freePort();
     const secret = "test-only-passphrase";
     const server = start(port, secret);
@@ -600,16 +657,34 @@ describe("spec serve.py", () => {
       for (const method of ["GET", "HEAD"]) {
         const root = await fetch(`${base}/`, { method, redirect: "manual" });
         expect(root.status, method).toBe(302);
-        expect(root.headers.get("location"), method).toBe("/spec.html");
+        expect(root.headers.get("location"), method).toBe("/index.html");
         expect(await root.text(), method).toBe("");
       }
       expect(spawnSync("curl", ["-fsS", "-o", "/dev/null", base]).status).toBe(0);
-      expect((await fetch(`${base}/spec.html`)).status).toBe(401);
+      expect((await fetch(`${base}/index.html`)).status).toBe(401);
       expect((await fetch(`${base}/evidence/`)).status).toBe(401);
       for (const path of ["/evidence", "/evidence/", "/pages", "/pages/", "/pages/?x=1"]) {
         const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
         expect(response.status, path).toBe(404);
         expect(await response.text(), path).not.toContain("<title>index</title>");
+      }
+      for (const path of ["/demo", "/demo/"]) {
+        const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toContain("demo page");
+      }
+      const page = await fetch(`${base}/index.html`, { headers: basic("spec", secret) });
+      expect(page.status).toBe(200);
+      expect(await page.text()).toContain("<title>spec</title>");
+      expect((await fetch(`${base}/demo/index.html`)).status).toBe(401);
+      const demo = await fetch(`${base}/demo/index.html`, { headers: basic("spec", secret) });
+      expect(demo.status).toBe(200);
+      expect(await demo.text()).toContain("demo page");
+      expect((await fetch(`${base}/demo/shot.png`, { headers: basic("spec", secret) })).status).toBe(200);
+      for (const path of ["/.agro/tasks/demo/prd.json", "/.git/config"]) {
+        const response = await fetch(`${base}${path}`, { headers: basic("spec", secret), redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toContain("hidden");
       }
       expect((await fetch(`${base}/pages/index.html`, { headers: basic("spec", secret) })).status).toBe(200);
       expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
@@ -627,8 +702,6 @@ describe("spec serve.py", () => {
     mkdirSync(join(site, ".hidden"));
     writeFileSync(join(site, ".hidden", "x"), "hidden");
     writeFileSync(join(site, "evidence", ".notes"), "hidden");
-    mkdirSync(join(site, ".git"));
-    writeFileSync(join(site, ".git", "config"), "hidden");
     symlinkSync(".env", join(site, "env"));
     symlinkSync(".git/config", join(site, "cfg"));
     symlinkSync(".git", join(site, "gitdir"));
@@ -649,8 +722,94 @@ describe("spec serve.py", () => {
       expect((await fetch(`${base}/evidence/notes.md`, { headers: basic("spec", secret) })).status).toBe(200);
     } finally {
       await stop(server.child);
+    }
+    const openPort = await freePort();
+    const open = start(openPort, "", []);
+    try {
+      await open.ready;
+      const base = `http://127.0.0.1:${openPort}`;
+      for (const path of ["/escape.txt", "/escape-dir/secret.txt", "/.env", "/.hidden/x", "/evidence/.notes", "/%2Eenv", "/evidence/../.env", "/env", "/cfg", "/gitdir/config"]) {
+        for (const method of ["GET", "HEAD"]) {
+          const response = await fetch(`${base}${path}`, { method, redirect: "manual" });
+          expect(response.status, `open ${method} ${path}`).toBe(404);
+          expect(await response.text(), path).not.toMatch(/outside|hidden|TOKEN/);
+        }
+      }
+      expect((await fetch(`${base}/evidence/notes.md`)).status).toBe(200);
+    } finally {
+      await stop(open.child);
       rmSync(outside, { recursive: true, force: true });
     }
+  });
+
+  it("serves without a passphrase by default and keeps every other guard", async () => {
+    const port = await freePort();
+    const server = start(port, "", []);
+    try {
+      await server.ready;
+      const { stdout } = server.output();
+      expect(stdout).toContain(`on http://127.0.0.1:${port}/ without a passphrase`);
+      expect(stdout).not.toMatch(/^passphrase:/m);
+      const base = `http://127.0.0.1:${port}`;
+      for (const method of ["GET", "HEAD"]) {
+        const root = await fetch(`${base}/`, { method, redirect: "manual" });
+        expect(root.status, method).toBe(302);
+        expect(root.headers.get("location"), method).toBe("/index.html");
+        expect(await root.text(), method).toBe("");
+      }
+      const index = await fetch(`${base}/index.html`);
+      expect(index.status).toBe(200);
+      expect(index.headers.get("www-authenticate")).toBeNull();
+      expect(await index.text()).toContain("<title>spec</title>");
+      const demo = await fetch(`${base}/demo/index.html`);
+      expect(demo.status).toBe(200);
+      expect(await demo.text()).toContain("demo page");
+      expect((await fetch(`${base}/demo/shot.png`)).status).toBe(200);
+      for (const path of ["/demo", "/demo/", "/pages/", "/evidence/", "/.agro/tasks/demo/prd.json", "/.git/config"]) {
+        const response = await fetch(`${base}${path}`, { redirect: "manual" });
+        expect(response.status, path).toBe(404);
+        expect(await response.text(), path).not.toMatch(/demo page|<title>index<\/title>|hidden/);
+      }
+      if (hasSs) {
+        const listeners = spawnSync("ss", ["-ltnH", `sport = :${port}`], { encoding: "utf8" }).stdout
+          .trim().split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[3]);
+        expect(listeners).toEqual([`127.0.0.1:${port}`]);
+      }
+      const busy = start(port, "", []);
+      busy.ready.catch(() => undefined);
+      expect(await busy.exited).toBe(1);
+      expect(busy.output().stderr).toContain(`cannot bind 127.0.0.1:${port}`);
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("binds exactly the address that --host names", async () => {
+    const port = await freePort();
+    const server = start(port, "", ["--host", "127.0.0.2"]);
+    try {
+      await server.ready;
+      expect(server.output().stdout).toContain(`on http://127.0.0.2:${port}/`);
+      expect((await fetch(`http://127.0.0.2:${port}/index.html`)).status).toBe(200);
+      if (hasSs) {
+        const listeners = spawnSync("ss", ["-ltnH", `sport = :${port}`], { encoding: "utf8" }).stdout
+          .trim().split("\n").filter(Boolean).map((line) => line.trim().split(/\s+/)[3]);
+        expect(listeners).toEqual([`127.0.0.2:${port}`]);
+      }
+    } finally {
+      await stop(server.child);
+    }
+  });
+
+  it("refuses SPEC_PASSPHRASE without --share and names --share without echoing the value", async () => {
+    const port = await freePort();
+    const secret = "test-only-passphrase";
+    const server = start(port, secret, []);
+    server.ready.catch(() => undefined);
+    expect(await server.exited).toBe(2);
+    expect(server.output().stderr).toContain("--share");
+    expect(server.output().stderr).not.toContain(secret);
+    expect(server.output().stdout).not.toContain(secret);
   });
 
   it("refuses a passphrase shorter than 16 characters without echoing it", async () => {
@@ -659,7 +818,7 @@ describe("spec serve.py", () => {
     expect(short).toHaveLength(15);
     const server = start(port, short);
     server.ready.catch(() => undefined);
-    expect(await server.exited).not.toBe(0);
+    expect(await server.exited).toBe(2);
     expect(server.output().stderr).toContain("SPEC_PASSPHRASE");
     expect(server.output().stderr).not.toContain(short);
     expect(server.output().stdout).not.toContain(short);
