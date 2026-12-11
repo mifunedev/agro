@@ -121,6 +121,13 @@ and a completion instruction. In Pi, pass the completion instruction as the
 `onDone` value. In Claude Code, when the completion notice arrives, apply the
 completion instruction.
 
+A watch monitor uses a timeout of 600000 milliseconds (10 minutes) by default.
+In Pi, set `timeout` to the same duration. Each expiry is an inspection
+checkpoint. Read fresh output and judge progress. While unfinished, unblocked
+work remains, re-arm another 10-minute watch monitor. After acceptance,
+cancellation, or an operator blocker, stop. Short bounded waits, such as readiness
+waits, keep their own timeouts.
+
 If the harness has no bounded monitor with a completion notice, do not launch
 or claim supervision. Stop and report the blocker.
 
@@ -333,11 +340,11 @@ For a working advisor, submit this command through the bounded monitor.
 Substitute the owned pane and contract before submission.
 
 ```bash
-bash -c 'set +e; herdr agent wait w6:p7 --status idle --timeout 900000; wait_rc=$?; herdr agent list; list_rc=$?; herdr pane read w6:p7 --source recent --lines 120; read_rc=$?; printf "\nwait_rc=%s\nlist_rc=%s\nread_rc=%s\n" "$wait_rc" "$list_rc" "$read_rc"; exit "$wait_rc"'
+bash -c 'set +e; herdr agent wait w6:p7 --status idle --timeout 570000; wait_rc=$?; herdr agent list; list_rc=$?; herdr pane read w6:p7 --source recent --lines 120; read_rc=$?; printf "\nwait_rc=%s\nlist_rc=%s\nread_rc=%s\n" "$wait_rc" "$list_rc" "$read_rc"; exit "$wait_rc"'
 ```
 
 - Description: `advisor at w6:p7: bounded idle wait`.
-- Timeout: 930000 milliseconds.
+- Timeout: 600000 milliseconds.
 - Completion instruction:
 
 ```text
@@ -350,7 +357,7 @@ if unfinished and unblocked; otherwise stop. Never infer Definition of Done
 from idle or the wait exit.
 ```
 
-The Herdr wait blocks server-side for at most 900000 milliseconds. The monitor
+The Herdr wait blocks server-side for at most 570000 milliseconds. The monitor
 allows 30000 additional milliseconds for snapshots. The command attempts both
 snapshots even after a nonzero wait exit and preserves the real wait exit.
 Both readiness and working commands print `wait_rc`, `list_rc`, and `read_rc`
@@ -379,8 +386,8 @@ contract.
 5. On snapshot failure, missing required output, connection errors, malformed
    output, unknown state, or a missing pane, report a blocker.
    Do not brief, steer, or re-arm. Do not relaunch automatically.
-6. Re-arm only after judging fresh evidence and finding unfinished, unblocked
-   work. Stop monitoring after acceptance, cancellation, or an operator blocker.
+6. Re-arm another 10-minute watch monitor only after judging fresh evidence
+   and finding unfinished, unblocked work. Stop monitoring after acceptance, cancellation, or an operator blocker.
 
 An idle state, a successful wait, or a timeout proves no Definition of Done.
 Review three signals from monitor output together:
