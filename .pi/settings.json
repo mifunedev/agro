@@ -1,6 +1,6 @@
 {
   "defaultProvider": "openai-codex",
-  "defaultModel": "gpt-6.1-sol",
+  "defaultModel": "gpt-6.3-astra",
   "defaultThinkingLevel": "medium",
   "theme": "dark",
   "retry": {

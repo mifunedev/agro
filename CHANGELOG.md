@@ -14,6 +14,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
+- Set `openai-codex/gpt-6.3-astra` as the default Pi model ([#1742](https://github.com/mifunedev/agro/issues/1742)).
 - Make 10 minutes the default supervisor watch monitor timeout, and re-arm another 10-minute watch after each inspection while unfinished, unblocked work remains ([#1740](https://github.com/mifunedev/agro/issues/1740)).
 - Write `/spec` pages to the operator's `<owner>/pages` repo (fallback `<owner>/specs`) with a generated, searchable root index, served open by `serve.py` or behind a passphrase with `--share` ([#1739](https://github.com/mifunedev/agro/pull/1739)).
 

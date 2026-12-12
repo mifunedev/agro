@@ -24,11 +24,11 @@ function packageIdentity(spec: string): string {
 }
 
 describe("project Pi settings", () => {
-  it("defaults Pi to openai-codex/gpt-6.1-sol at medium thinking", () => {
+  it("defaults Pi to openai-codex/gpt-6.3-astra at medium thinking", () => {
     const settings = readPiSettings();
 
     expect(settings.defaultProvider).toBe("openai-codex");
-    expect(settings.defaultModel).toBe("gpt-6.1-sol");
+    expect(settings.defaultModel).toBe("gpt-6.3-astra");
     expect(settings.defaultThinkingLevel).toBe("medium");
   });
 
