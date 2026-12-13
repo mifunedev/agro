@@ -176,6 +176,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     "agro.hand.owner=c0ffee",
     "--label",
     network[0] === "--network" ? "agro.hand.mode=container" : "agro.hand.mode=host",
+    "--label",
+    'devcontainer.metadata=[{"remoteUser":"sandbox"}]',
     "--restart",
     "unless-stopped",
     "--init",

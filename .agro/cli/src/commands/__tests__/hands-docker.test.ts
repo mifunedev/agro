@@ -149,6 +149,10 @@ function dockerCalls(calls: RunCall[]): string[][] {
   return calls.filter((c) => c.cmd === "docker").map((c) => c.args);
 }
 
+function labelValues(args: string[]): string[] {
+  return args.filter((_, i) => args[i - 1] === "--label");
+}
+
 function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}, markers: string[] = []) {
   const home = tempDir();
   const root = join(home, ".agro", "workspaces", "harness");
@@ -250,6 +254,8 @@ describe("agro hands with hands.provider docker", () => {
     expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev", "--memory", "8g", "--cpus", "4"]));
     expect(run).toContain(`AGRO_HAND_PUBKEY=${KEY}`);
     expect(run).toEqual(expect.arrayContaining(["-e", "SANDBOX_NAME=dev"]));
+    expect(labelValues(run)).toContain('devcontainer.metadata=[{"remoteUser":"sandbox"}]');
+    expect(run[run.indexOf("--user") + 1]).toBe("root");
     expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", expect.stringContaining(`@mifune/agro@${VERSION}`)]);
     expect(dockerCalls(r.calls)).toContainEqual([
       "exec",
@@ -492,6 +498,8 @@ describe("agro hands with hands.provider docker", () => {
     expect(calls[copyAt]).toEqual(expect.arrayContaining(["--network", "none", image]));
     expect(calls[runAt]).toContain(image);
     expect(calls[runAt]).toEqual(expect.arrayContaining(["-e", "SANDBOX_NAME=copy"]));
+    expect(labelValues(calls[runAt])).toContain('devcontainer.metadata=[{"remoteUser":"sandbox"}]');
+    expect(calls[runAt][calls[runAt].indexOf("--user") + 1]).toBe("root");
     const seedAt = calls.findIndex((args) => args[0] === "exec" && args[4]?.startsWith("AGRO_ZSHRC="));
     expect(seedAt).toBeGreaterThan(runAt);
     expect(calls[seedAt]).toEqual(expect.arrayContaining(["--user", "sandbox", "agro-hand-copy"]));

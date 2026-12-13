@@ -6,6 +6,7 @@ import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandPro
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
+export const VSCODE_ATTACH_LABEL = 'devcontainer.metadata=[{"remoteUser":"sandbox"}]';
 const DEFAULT_SPEC = "n2";
 const ADMISSION_RATIO = 0.75;
 const PUBLIC_KEY_PATH = "~/.ssh/id_ed25519.pub";
@@ -607,6 +608,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       `agro.hand.owner=${owner}`,
       "--label",
       `agro.hand.mode=${mode}`,
+      "--label",
+      VSCODE_ATTACH_LABEL,
       "--restart",
       "unless-stopped",
       "--init",
