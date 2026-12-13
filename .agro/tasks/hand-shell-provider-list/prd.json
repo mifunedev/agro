@@ -190,8 +190,8 @@
         "The story deletes hand `vfy` and its `hands.json` key."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 8f388e3c (no tracked change; evidence/manual-review.md is local by .gitignore policy, transcript goes to the PR Manual review). Branch build via PATH shim to .agro/cli/dist/agro.js after `pnpm run build` exit 0, on brain agro-sbx-local with /var/run/docker.sock. 1 executed: evidence file written (224 lines). 2 executed: `agro hands list --provider docker` exit 0 before create. 3 executed: create --desc, list, list --json, `agro shell vfy` under script(1) with id -un and pwd, destroy --yes, list; each exit 0. 4 [A1][A2][B1][B4] executed: advisor checked 03-shell.clean: prompt shows [vfy], id -un prints sandbox, pwd prints /home/sandbox; list row `vfy docker running verification hand`; 05-list-after.log has no vfy. 5 executed: `docker ps -a --filter name=agro-hand-vfy -q` empty and ~/.agro/hands.json is {} (advisor re-ran). Not exercised live: the skipped-provider path, because console and exedev both answered.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -203,7 +203,8 @@
       "files": [
         ".agro/tasks/hand-shell-provider-list/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "8f388e3c"
     },
     {
       "id": "US-009",
