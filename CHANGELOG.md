@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.49.0] - 2026-12-13
+
 ### Added
 
 - Add `agro shell <hand>` to open an SSH login shell on a hand of any provider when the name is not a registered sandbox, and refuse a name that matches a sandbox and a hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
