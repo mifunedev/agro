@@ -48,6 +48,7 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toContain("Upload file batches");
     expect(text).not.toContain("Upload image batches");
     expect(text).toContain("(start|stop)");
+    expect(text).not.toMatch(/Upload file batches[^\n]*sandbox/);
     expect(text).not.toContain("__serve");
   });
 
@@ -58,6 +59,7 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).not.toContain("Upload image batches");
     expect(text).toContain("Default port: 3500");
     expect(text).toContain("Stop preserves all uploaded batches");
+    expect(text).not.toMatch(/inside the sandbox/);
   });
 
   it("top-level help lists agro auth", () => {

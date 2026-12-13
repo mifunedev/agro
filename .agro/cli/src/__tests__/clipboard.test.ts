@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest';
-import { parseClipboardArgs, clipboardProjectId, clipboardShellQuote, clipboardHealthMatches, runClipboard } from '../commands/clipboard.js';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { parseClipboardArgs, clipboardProjectId, clipboardShellQuote, clipboardHealthMatches } from '../commands/clipboard.js';
+
+const AGRO_JS = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'dist', 'agro.js');
 
 describe('clipboard lifecycle contract', () => {
   it('defaults to port 3500 and parses strict ports', () => {
@@ -24,9 +32,27 @@ describe('clipboard lifecycle contract', () => {
     expect(clipboardHealthMatches({ service: 'other', instanceId: 'a' }, 'a')).toBe(false);
     expect(clipboardHealthMatches(null, 'a')).toBe(false);
   });
-  it('refuses the host before accessing project state', async () => {
-    let error = '';
-    expect(await runClipboard(['start'], { stdout: () => {}, stderr: (s) => { error += s; } }, { insideSandbox: () => false })).toBe(1);
-    expect(error).toContain('agro shell');
-  });
+  it('starts and stops on a node with no sandbox marker', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'clipboard-host-'));
+    const project = join(root, 'project');
+    mkdirSync(join(project, '.agro'), { recursive: true });
+    const env: NodeJS.ProcessEnv = { ...process.env, AGRO_HOME: join(root, 'home') };
+    for (const key of Object.keys(env)) if (key.endsWith('EXECUTION_TARGET') || key === 'SANDBOX_NAME') delete env[key];
+    const session = `agro-clipboard-${clipboardProjectId(project)}`;
+    try {
+      for (const target of [undefined, 'docker-compose']) {
+        const call = (...args: string[]) => execFileSync(process.execPath, [AGRO_JS, 'clipboard', ...args], { cwd: project, env: target ? { ...env, AGRO_EXECUTION_TARGET: target } : env, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+        const listener = createServer();
+        await new Promise<void>(done => listener.listen(0, '127.0.0.1', done));
+        const port = (listener.address() as { port: number }).port;
+        await new Promise<void>((done, fail) => listener.close(e => e ? fail(e) : done()));
+        expect(call('start', '--port', String(port))).toMatch(new RegExp(`^http://127\\.0\\.0\\.1:${port}/#token=[a-f0-9]{64}\\n$`));
+        expect(call('stop')).toContain('Clipboard stopped');
+        expect(() => execFileSync('tmux', ['has-session', '-t', `=${session}`], { stdio: 'pipe' })).toThrow();
+      }
+    } finally {
+      spawnSync('tmux', ['kill-session', '-t', `=${session}`]);
+      rmSync(root, { recursive: true, force: true });
+    }
+  }, 30000);
 });
