@@ -211,6 +211,23 @@ Status: DRAFT
 - [ ] `npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.
 - [ ] Live, after the branch build: `agro hands describe mifune "<text>"` without `--provider` exits 0, where `<text>` is the current description of `mifune` from `agro hands list --json`, so the operator's text stays the same. `agro hands list` then shows that description on the `mifune` row. The transcript goes in `evidence/manual-review.md` and the PR Manual review.
 
+### US-017: Attach to a hand that has no zsh
+
+**Description:** As the operator, I want `agro shell <hand>` to start a login shell on a hand without zsh so that the attach to an exe.dev VM does not end in `zsh: command not found`.
+
+**Acceptance Criteria:**
+
+- [ ] The worker writes the tests first. At the head before US-017, each new test case fails.
+- [ ] `agro shell <hand>` still runs `ssh -t <ssh options> -- <ssh destination> <remote command>`. A unit test asserts `-t` and the remote command in the argv.
+- [ ] The remote command is one POSIX `sh` command line. It runs `exec zsh -l` when `command -v zsh` finds zsh. Otherwise it runs the login shell of the user (`"${SHELL:-/bin/sh}" -l`).
+- [ ] A unit test runs the remote command with `/bin/sh -c` and a `PATH` that has a stub `zsh`, and proves that the stub `zsh` runs with `-l`. A docker hand has zsh, so the attach keeps zsh and the agro theme.
+- [ ] A unit test runs the remote command with `/bin/sh -c`, a `PATH` without `zsh`, and `SHELL` set to a stub shell. It proves that the stub shell runs with `-l`, that the exit status is the status of the stub shell, and that stderr does not contain `command not found`.
+- [ ] `agro hands --help` or `agro --help` (where `agro shell <hand>` is described) names the fallback to the login shell, if it names `zsh -l` today.
+- [ ] `## [Unreleased]` in `CHANGELOG.md` names the fallback.
+- [ ] No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
+- [ ] `npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.
+- [ ] Live, after the branch build: `agro shell mifune` still shows the `[mifune]` prompt, and `echo $0` prints a zsh login shell. The exe.dev attach needs a real terminal, so the operator runs it (the command is in the PR Manual review).
+
 ### US-008: Re-record the sandbox routing decisions
 
 **Description:** As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.
@@ -303,6 +320,8 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - Operator decision, 2026-12-13, through the supervisor (US-015 block): the live recreate of `mifune` may also discard `/tmp/sandbox-code-zsh` and its `.zlogin`, `.zprofile`, `.zshenv`, and `.zshrc`. These are the zsh shell-integration files that VS Code writes when it attaches as `sandbox`. Any other new path still blocks.
 - Operator report, 2026-12-13, through the supervisor (US-013): the VS Code reattach to `mifune` worked. `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, and the prompt showed `[mifune]`. The attach happened before the US-015 recreate of `mifune`.
 - Operator decision, 2026-12-13, through the supervisor (scope change, US-016): the operator's branch-build run found that `agro hands describe mifune "..."` without `--provider` failed with HTTP 404 NOT_FOUND, because `describe` used the default provider console. `describe` is new in this PR, so the fix lands here: without `--provider` it resolves the hand across providers as `agro shell` does. Only code, help, and `CHANGELOG.md` change. No file in `instructionFiles` changes, and US-008 does not run again. `docs/lifecycle-commands.md` stays correct (its examples pass `--provider`) but does not name the lookup.
+- Operator report, 2026-12-13, through the supervisor (US-013): the VS Code attach to the recreated `mifune` container worked too, so the US-013 evidence covers the new container.
+- Operator decision, 2026-12-13, through the supervisor (scope change, US-017): `agro shell agro-sbx-dev-001` (branch build) connected and then failed with `/bin/bash: line 1: zsh: command not found`. The exe.dev VM has no zsh, and the attach always ran `zsh -l`. The fix lands in this PR: the remote command runs `zsh -l` when zsh exists, else the login shell of the user, and keeps `ssh -t`. Only code, help, and `CHANGELOG.md` change. No file in `instructionFiles` changes, and US-008 does not run again. `docs/lifecycle-commands.md` still names `zsh -l` in the attach table; that row is now incomplete, and the PR records it.
 - US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)
@@ -358,6 +377,7 @@ None
 - **Each VS Code attach user leaves its own `/tmp` files.** The US-012 list came from a root attach. The operator's attach as `sandbox` with zsh added `/tmp/sandbox-code-zsh` and its four zsh files, so the US-015 recreate refused and the story set `blocked` until the operator approved them. Outcome: approved; the refusal worked as designed. An approved list for `--discard-container-changes` is only valid for the attach history it was taken from.
 - **The hostname is now stable across recreate.** Before US-015 the hostname was the container id, so every recreate changed it, and the prompt read `sandbox@<id>`. Now it reads `sandbox@agro-hand-mifune`. `known_hosts` still uses the container id as the alias, so the existing Lesson on piled-up entries still holds.
 - **A new verb kept an old default.** `describe` inherited the default provider of the single-provider verbs, while `list` and `agro shell` search every provider. The operator's branch-build run hit HTTP 404 on a docker hand. Outcome: fixed in US-016. A verb that names a hand by name should look it up the way `agro shell` does.
-- **ssh to the exe.dev hand failed host key verification.** From the brain, ssh to `agro-sbx-dev-001.exe.xyz` failed host key verification in the operator's session. No one bypassed it. Outcome: an operator check (confirm the fingerprint with exe.dev, then remove the stale entry); not fixed in this PR.
+- **ssh to the exe.dev hand failed host key verification.** From the brain, ssh to `agro-sbx-dev-001.exe.xyz` failed host key verification in the operator's session. The cause was a missing `known_hosts` entry, not a changed key: with `BatchMode` ssh cannot accept a new key. The operator checked the ED25519 fingerprint `SHA256:hKl7ytOK/C1HkneM+C3Y7F571sKpuXdNvvQ+C1WDi6I` and accepted it with `StrictHostKeyChecking=accept-new`. No one bypassed the check. Outcome: an operator step; not changed in this PR.
+- **The attach assumed zsh on every hand.** `agro shell <hand>` ran `zsh -l` on the remote side, which holds for docker hands but not for the exe.dev VM. Unit tests asserted the argv string, not that the remote command runs on a host without zsh. Outcome: fixed in US-017, with tests that run the remote command under `/bin/sh`. `docs/lifecycle-commands.md` still says `zsh -l`, because it is a hashed instruction file.
 - **Guard blocks in US-015, each with the named remedy.** CC Safety Net blocked a heredoc of the worker (the Edit tool was used) and one advisor command that built a `node -e` path from a shell variable (the rule `analysis.dynamic-shell-source`; the advisor reran it with a literal path). Nothing ran in either case.
 - **`evidence/` is gitignored.** The manual review and probe files stay local, and their transcripts go into the PR body. Only the US-008 replay outputs are force-added, as the `split-sandbox-skill` precedent did.

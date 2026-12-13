@@ -330,7 +330,7 @@
       ],
       "priority": 12,
       "passes": true,
-      "notes": "Operator report, 2026-12-13, through the supervisor: the operator closed VS Code and ran \"Dev Containers: Attach to Running Container\" on agro-hand-mifune. In the VS Code terminal, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, and the prompt showed `[mifune]`. Evidence is the operator report, recorded in evidence/manual-review.md and the PR Manual review. The attach happened before the US-015 recreate of mifune (container 3b165924dc12); the `/tmp/sandbox-code-zsh` files in the US-015 refusal are from that attach.",
+      "notes": "Operator report, 2026-12-13, through the supervisor: the operator closed VS Code and ran \"Dev Containers: Attach to Running Container\" on agro-hand-mifune. In the VS Code terminal, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, and the prompt showed `[mifune]`. Evidence is the operator report, recorded in evidence/manual-review.md and the PR Manual review. The attach happened before the US-015 recreate of mifune (container 3b165924dc12); the `/tmp/sandbox-code-zsh` files in the US-015 refusal are from that attach. Second operator report, 2026-12-13, through the supervisor: the VS Code attach to the recreated container (d31e2354, after US-015) worked too, so the evidence covers the new container.",
       "dependsOn": [
         "US-012"
       ],
@@ -462,6 +462,35 @@
       "external": false,
       "commit": "ceced098",
       "rounds": 1
+    },
+    {
+      "id": "US-017",
+      "title": "Attach to a hand that has no zsh",
+      "description": "As the operator, I want `agro shell <hand>` to start a login shell on a hand without zsh so that the attach to an exe.dev VM does not end in `zsh: command not found`.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-017, each new test case fails.",
+        "`agro shell <hand>` still runs `ssh -t <ssh options> -- <ssh destination> <remote command>`. A unit test asserts `-t` and the remote command in the argv.",
+        "The remote command is one POSIX `sh` command line. It runs `exec zsh -l` when `command -v zsh` finds zsh. Otherwise it runs the login shell of the user (`\"${SHELL:-/bin/sh}\" -l`).",
+        "A unit test runs the remote command with `/bin/sh -c` and a `PATH` that has a stub `zsh`, and proves that the stub `zsh` runs with `-l`. A docker hand has zsh, so the attach keeps zsh and the agro theme.",
+        "A unit test runs the remote command with `/bin/sh -c`, a `PATH` without `zsh`, and `SHELL` set to a stub shell. It proves that the stub shell runs with `-l`, that the exit status is the status of the stub shell, and that stderr does not contain `command not found`.",
+        "`agro hands --help` or `agro --help` (where `agro shell <hand>` is described) names the fallback to the login shell, if it names `zsh -l` today.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the fallback.",
+        "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.",
+        "Live, after the branch build: `agro shell mifune` still shows the `[mifune]` prompt, and `echo $0` prints a zsh login shell. The exe.dev attach needs a real terminal, so the operator runs it (the command is in the PR Manual review)."
+      ],
+      "priority": 17,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false
     }
   ],
   "pr": 1748,
