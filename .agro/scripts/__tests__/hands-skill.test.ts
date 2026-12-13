@@ -108,6 +108,18 @@ describe("hands skill", () => {
     expect(choose).toContain("../SKILL.md#select-a-route");
   });
 
+  it("selects a hand from the cross-provider list by DESC and passes its PROVIDER", () => {
+    const select = entrypoint.slice(entrypoint.indexOf("## Select a route"), entrypoint.indexOf("## Boundaries"));
+    expect(entrypoint).toContain("agro hands list");
+    expect(entrypoint).toContain("PROVIDER");
+    expect(select).toContain("`agro hands list`");
+    expect(select).toMatch(/`NAME`, `PROVIDER`, `STATUS`, and `DESC`/);
+    expect(select).toMatch(/Choose the hand whose `DESC`/);
+    expect(select).toMatch(/`--provider <provider>`[^.]*`PROVIDER` column/);
+    expect(select).toContain('agro hands describe <hand> "<text>"');
+    expect(select).toContain('--desc "<text>"');
+  });
+
   it("states the console token order, the lifecycle authority, and one remedy table", () => {
     const prerequisites = hands.slice(hands.indexOf("## Prerequisites"), hands.indexOf("## Execute"));
     expect(prerequisites).toContain("A console brain reads the brain token, then the `agro auth login` credentials.");

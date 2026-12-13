@@ -19,7 +19,17 @@ import { renderComposeEnv } from "../lib/config-render.js";
 import { getAgroConfigValue, agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
-import { materialize, registryRoot, resolveSandboxEntry, type SandboxEntry } from "../lib/registry.js";
+import {
+  SANDBOX_NAME_PATTERN,
+  entryRoot,
+  listEntries,
+  materialize,
+  registryRoot,
+  resolveSandboxEntry,
+  type SandboxEntry,
+} from "../lib/registry.js";
+import type { HandSource, ListedHand } from "./hands.js";
+import { handName } from "../lib/hands/provider.js";
 import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
@@ -269,6 +279,72 @@ export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
     io.stderr(`container \`${name}\` not running? start it with \`${opts.bin} restart ${name}\`\n`);
   }
   return code;
+}
+
+export interface ShellCommandOptions extends SandboxTargetOptions {
+  handSources?: () => HandSource[];
+}
+
+function registeredSandbox(name: string): boolean {
+  return SANDBOX_NAME_PATTERN.test(name) && existsSync(entryRoot(name));
+}
+
+export const HAND_LOGIN_SHELL = 'command -v zsh >/dev/null 2>&1 && exec zsh -l; exec "${SHELL:-/bin/sh}" -l';
+
+function sshToHand(
+  opts: ShellCommandOptions,
+  row: ListedHand,
+  sshOptions: (hand: ListedHand["hand"]) => string[],
+  io: LifecycleIO,
+): number {
+  const name = handName(row.hand);
+  const dest = row.hand.sshDest;
+  if (dest === null) {
+    io.stderr(
+      `hand \`${name}\` on ${row.provider} has no ssh destination; start it with \`${opts.bin} hands resume ${name} --provider ${row.provider}\`\n`,
+    );
+    return 1;
+  }
+  const run = opts.run ?? spawnRunner;
+  const r = run("ssh", ["-t", ...sshOptions(row.hand), "--", dest, HAND_LOGIN_SHELL], { stdio: "inherit" });
+  if (r.error?.code === "ENOENT") {
+    throw new Error(`ssh is required for \`${opts.bin} shell\` but was not found on PATH`);
+  }
+  assertSpawned(r, `ssh ${dest}`);
+  return r.status ?? 255;
+}
+
+export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO): Promise<number> {
+  const name = opts.name;
+  if (name === undefined) return runShell(opts, io);
+  const sandbox = registeredSandbox(name);
+  if (sandbox) resolveSandboxTarget(opts, `${opts.bin} shell`);
+  const { allHandSources, handsNamed, listAllHands, providersOf, sshOptions } = await import("./hands.js");
+  const sources = opts.handSources?.() ?? allHandSources(io, {}, opts.bin);
+  const fanOut = await listAllHands({ sources, stderr: io.stderr });
+  const matches = handsNamed(fanOut, name);
+  if (sandbox && matches.length > 0) {
+    io.stderr(
+      `\`${name}\` is ambiguous: it names a registered sandbox and a hand on ${providersOf(matches)}; rename one of them\n`,
+    );
+    return 1;
+  }
+  if (sandbox) return runShell(opts, io);
+  if (matches.length > 1) {
+    io.stderr(`\`${name}\` is ambiguous: hands with this name exist on ${providersOf(matches)}\n`);
+    return 1;
+  }
+  if (matches.length === 1) return sshToHand(opts, matches[0], sshOptions, io);
+  const sandboxes = listEntries();
+  const hands = fanOut.rows.map((row) => handName(row.hand));
+  const failed = fanOut.failures.map((failure) => failure.provider);
+  io.stderr(
+    `no sandbox or hand named \`${name}\`\n` +
+      `  sandboxes: ${sandboxes.length > 0 ? sandboxes.join(", ") : "(none)"}\n` +
+      `  hands: ${hands.length > 0 ? hands.join(", ") : "(none)"}\n` +
+      (failed.length > 0 ? `  not checked: ${failed.join(", ")} failed, so the hand list can be incomplete\n` : ""),
+  );
+  return 1;
 }
 
 const COMPOSE_VERBS = Object.freeze({

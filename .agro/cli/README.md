@@ -89,7 +89,7 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 | `agro sandbox install docker` | Create a sandbox: run the wizard, write the registry entry under `${AGRO_HOME:-~/.agro}/sandboxes/<name>/`, materialise the compose files and wrapper into it, and boot the container. Flags: `--name`, `--checkout <dir>` (alias `--repo <dir>`), `--home-mount <dir>`, `--yes`, `--image[=<ref>]`, `--no-build`, `--print-argv`. Any runtime other than `docker` exits 1 as an unknown runtime. |
 | `agro sandbox list [--json]` | List the registry entries with name, container status, and bound checkout. |
 | `agro sandbox upgrade <name> --version <X.Y.Z>` | Recreate one image-mode sandbox immediately with the specified official release image. Keep the home mount, named volumes, checkout, `.env`, and unrelated settings. |
-| `agro shell [name]` | Open a `zsh` shell in the running sandbox container. |
+| `agro shell [name]` | Open a `zsh` shell in the running sandbox container. When `name` is not a registered sandbox, open an SSH login shell on the hand with that name from `agro hands list`. |
 | `agro stop [name]` | Stop the sandbox, preserving volumes. |
 | `agro restart [name]` | Restart the sandbox service. |
 | `agro logs [name]` | Tail the sandbox compose logs. |
