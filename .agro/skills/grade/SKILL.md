@@ -14,7 +14,7 @@ description: |
   /rsi), for a pass/fail promotability or integrity verdict (use /audit), for
   writing the artifact itself (use /spec or /prd), or for code correctness
   review (use /code-review).
-argument-hint: "<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>]"
+argument-hint: "<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>] [--persona]"
 ---
 
 # Grade
@@ -27,7 +27,8 @@ Arguments received: `$ARGUMENTS`
 ## Rules
 
 1. Commit the rubric before the baseline round. Freeze each rubric version.
-2. A rubric change creates a new rubric version. Re-grade the original
+2. A rubric change creates a new rubric version. A change of the
+   `--persona` mapping is a rubric change. Re-grade the original
    baseline revision with the new version before any other round under that
    version. Name that round `Round 0-v<n>`. Later rounds keep their numbers.
 3. Label every round in `grades.md` with its rubric version. Never compute a
@@ -62,13 +63,14 @@ Arguments received: `$ARGUMENTS`
 | `--workers <n>` | Optional. The number of graders in each batch, an integer from 1 to 5. A batch is one `/delegate` wave, and 5 is the wave cap of `/delegate`. Default: 3. |
 | `--batches <n>` | Optional. The number of batches in each round. Default: 1. |
 | `--rounds <n>` | Optional. A hard cap on improvement rounds after the baseline, counted for each rubric version. No default. |
+| `--persona` | Optional. Takes no value. Off by default. Gives each grader slot one persona (§ 2). |
 
 The council size N is `--workers` × `--batches`. `stats.mjs` needs 2 scores
 or more. If `$ARGUMENTS` is empty, or if N is less than 2, print this line and
 stop:
 
 ```text
-Usage: /grade <artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>]
+Usage: /grade <artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>] [--persona]
 ```
 
 If `--rounds` is absent, the run loops until `STOP-CONVERGED`,
@@ -134,20 +136,30 @@ A council is N graders. Dispatch the council in `--batches` batches of
    previous revision.
 5. Give each grader the same brief: the rubric version and its SHA, the
    artifact paths and their SHA, the evidence base, the read rule, and the
-   grader output format from the rubric.
+   grader output format from the rubric. With `--persona`, the brief also
+   has one persona line.
 6. Keep these items out of the brief: lenses, personas, earlier round scores,
-   peer results, and the advisor opinion.
-7. Give each grader a fresh context in each round.
-8. Name the graders `R<k>-G1` to `R<k>-G<N>` for round `<k>`. Let w be the
+   peer results, and the advisor opinion. `--persona` is the one exception,
+   and only for personas.
+7. With `--persona`, map each grader slot `G1` to `G<N>` to one persona.
+   Choose each persona to get the best scoring evidence for the artifact and
+   the rubric, for example a skeptical implementer, an operator who must
+   decide, or a citation auditor. A persona changes only what the grader
+   examines. Every persona scores with the same frozen rubric, the same
+   anchors, and the same output format. The score rules apply. Record the
+   mapping in `grades.md` and keep it for all rounds of one rubric version.
+   A replacement grader `R<k>-G<j>b` keeps the persona of slot `G<j>`.
+8. Give each grader a fresh context in each round.
+9. Name the graders `R<k>-G1` to `R<k>-G<N>` for round `<k>`. Let w be the
    value of `--workers`. Batch 1 holds `G1` to `G<w>`. Batch b holds
    `G((b−1)×w+1)` to `G(b×w)`. Dispatch the batches in order.
-9. Each grader returns a score for each criterion, the total, its top gaps,
-   and its citation errors.
-10. Save each report byte for byte to `reports/r<k>/<grader>.txt` in the
-   directory of `grades.md`. One exception applies: the advisor restores the
-   harness escapes `&lt;`, `&gt;`, and `&amp;` to `<`, `>`, and `&`.
-   `reports.mjs` reads only the numbers after `grader:`, `score:`, and
-   `C<n>:`, so `reports.mjs` accepts either form.
+10. Each grader returns a score for each criterion, the total, its top gaps,
+    and its citation errors.
+11. Save each report byte for byte to `reports/r<k>/<grader>.txt` in the
+    directory of `grades.md`. One exception applies: the advisor restores the
+    harness escapes `&lt;`, `&gt;`, and `&amp;` to `<`, `>`, and `&`.
+    `reports.mjs` reads only the numbers after `grader:`, `score:`, and
+    `C<n>:`, so `reports.mjs` accepts either form.
 
 ### Score rules
 
@@ -193,7 +205,8 @@ A council is N graders. Dispatch the council in `--batches` batches of
    total of the round. Read the per-criterion reasons of each outlier.
    Reject the outlier only if its reasons break the rubric. Then dispatch one
    replacement under item 3. A replacement report that passes `reports.mjs`
-   stands, also as an outlier.
+   stands, also as an outlier. The outlier rule applies with `--persona`.
+   A persona focus alone does not break the rubric.
 6. Reasons break the rubric when they score a feature that no anchor names,
    give credit for unstated intent, or misread the artifact at the pinned
    SHA.
@@ -233,7 +246,8 @@ Example: previous totals 0.880, 0.905, 0.871; current totals 0.901, 0.915,
 0.894. The script prints `mean: 0.903`, `sd: 0.011`, `mean_prev: 0.885`,
 `sd_prev: 0.018`, `spread: 0.018`, `delta: 0.018`, and `decision: stop`. The
 delta equals the spread, so the run stops. A small council gives a small
-`sd`, so the stop rule is strict.
+`sd`, so the stop rule is strict. Personas widen the spread between graders.
+A wider spread loosens the stop rule, so `delta <= spread` holds sooner.
 
 Record round 0, the baseline round, before any edit. Append one section to
 `grades.md` for each round:
@@ -242,6 +256,7 @@ Record round 0, the baseline round, before any edit. Append one section to
 ## Round <k> (rubric v<n>)
 
 Artifact: <path@sha, or PR #<n>@<head-sha>>. Rubric: v<n> at `<sha>`.
+Personas: <G1 <persona> · ... · G<N> <persona>, or "none">
 Edits since the previous round: <summary, or "none (baseline)", or "none (baseline re-grade under v<n>)">
 
 | Grader | Batch | Total |
@@ -364,8 +379,8 @@ the path of `grades.md`.
 
 | Owner | Responsibility |
 | --- | --- |
-| `/grade` | A numeric completeness score from identical grader briefs against a rubric. |
-| [`/council`](../council/SKILL.md) | A decision between options with distinct lenses. Numeric scores do not replace evidence there. |
+| `/grade` | A numeric completeness score against one rubric, from identical grader briefs by default, or from fixed personas with `--persona`. |
+| [`/council`](../council/SKILL.md) | A decision between options with distinct lenses. Numeric scores do not replace evidence there. Personas in `/grade` score one artifact and do not choose between options. |
 | [`/rsi`](../rsi/SKILL.md) | Measured loops against an external metric command and a holdout. |
 | [`/audit`](../audit/SKILL.md) | Pass/fail promotability and integrity verdicts. A request to audit or classify a PR goes to `/audit`. A request to score the completeness of a PR goes to `/grade`. |
 | [`/spec`](../spec/SKILL.md), [`/prd`](../prd/SKILL.md) | Authoring of the artifact. |

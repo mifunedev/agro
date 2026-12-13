@@ -10,7 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
-- Make `/grade` default to a council of 3 graders in 1 batch, set by `--workers` and `--batches`, and make `--rounds` an optional cap with no default ([#1750](https://github.com/mifunedev/agro/issues/1750)).
+- Make `/grade` default to 3 graders in 1 batch, set by `--workers` and `--batches`, make `--rounds` an optional cap, and add an opt-in `--persona` flag ([#1750](https://github.com/mifunedev/agro/issues/1750)).
 
 ## [0.49.0] - 2026-12-13
 
