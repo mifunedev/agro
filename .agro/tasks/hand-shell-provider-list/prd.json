@@ -135,8 +135,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted in main checkout at 923f7f8b. `pnpm vitest run .agro/cli/src/commands/__tests__/shell-hand.test.ts .agro/cli/src/commands/__tests__/lifecycle.test.ts` exit 0. 1 executed: \"execs into a sandbox that matches no hand with the unchanged docker argv\"; runShell body identical to e049fc78:lifecycle.ts:255-262. 2 executed: \"runs ssh -t to the sshDest of the one matching hand as sandbox with a login zsh\" (argv -t, sshOptions, --, sshDest, zsh -l). 3 [A1] executed (unit): same test asserts sandbox@127.0.0.1; runtime sandbox and /home/sandbox proven by US-007. 4 [A4] executed: \"refuses a name that matches a sandbox and a hand as ambiguous\". 5 [A4] executed: \"refuses a name that matches hands of two providers and names each provider\". 6 [A4] executed: \"lists the registered sandboxes and the hand names when nothing matches\". 7 executed: \"skips a failed provider, keeps looking up, and still finds the hand\" through the real listAllHands. 8 executed: \"names the failed provider in the no-match error\". 9 executed: \"refuses a hand without an ssh destination and names agro hands resume\". 10 executed: `npm --prefix .agro/cli run typecheck` exit 0. Known: `pnpm test` 1 failed (sandbox-routing stale, US-008), 4276 passed. lifecycle.ts imports hands.js dynamically to avoid a hands -> command-table -> lifecycle import cycle.",
       "dependsOn": [
         "US-002",
         "US-003"
@@ -146,7 +146,8 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "923f7f8b"
     },
     {
       "id": "US-006",
