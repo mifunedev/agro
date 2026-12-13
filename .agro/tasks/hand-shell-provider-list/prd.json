@@ -429,6 +429,37 @@
       "external": false,
       "commit": "03887027",
       "rounds": 1
+    },
+    {
+      "id": "US-016",
+      "title": "Describe a hand without naming its provider",
+      "description": "As the operator, I want `agro hands describe <hand> \"<text>\"` without `--provider` to find the hand on any provider so that I do not get a raw HTTP 404 from console for a docker or exe.dev hand.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-016, each new test case fails.",
+        "Without `--provider`, `describe` ignores `hands.provider` and runs the same fan-out as `agro shell <name>` (`listAllHands` over the console, exedev, and docker sources; `--operator` passes through to console). It matches rows by `handName`. When the matching rows are on exactly one provider, it stores `<text>` under that provider, prints `described <hand>`, and exits 0. A unit test proves this for a docker hand and an exedev hand while `hands.provider` is unset or `console`.",
+        "When the matching rows are on two or more providers, `describe` exits 1, names each provider in stderr, and writes nothing. A unit test proves this.",
+        "When no row matches, `describe` exits 1 with a message that names the hand as not found, lists the hand names it saw, and names each provider that failed (as `agro shell` does). The output contains no `HTTP` and no `404`, and nothing is written. A unit test proves this.",
+        "With `--provider <p>`, `describe` behaves as before: it resolves the hand with `<p>` only. The existing `--provider` describe tests pass unchanged.",
+        "`agro hands --help` says that `describe` without `--provider` finds the hand on any provider.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the cross-provider lookup of `agro hands describe`.",
+        "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.",
+        "Live, after the branch build: `agro hands describe mifune \"<text>\"` without `--provider` exits 0, where `<text>` is the current description of `mifune` from `agro hands list --json`, so the operator's text stays the same. `agro hands list` then shows that description on the `mifune` row. The transcript goes in `evidence/manual-review.md` and the PR Manual review."
+      ],
+      "priority": 16,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003",
+        "US-014"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false
     }
   ],
   "pr": 1748,

@@ -194,6 +194,23 @@ Status: DRAFT
 - [ ] Live, the story runs `agro hands recreate mifune --provider docker` from the branch build without the flag. When the refusal lists only paths that the operator approved for discard (the US-012 list, `/run/motd.dynamic`, `/var/log/wtmp.db`, and `/tmp/sandbox-code-zsh` with its `.zlogin`, `.zprofile`, `.zshenv`, and `.zshrc`), the story runs it again with `--discard-container-changes`. When it lists another path outside `/home/sandbox`, the story sets `blocked`, lists each path, and stops. The volume of `mifune` stays the same.
 - [ ] `docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` prints `agro-hand-mifune`. `hostname` inside `agro shell mifune` prints `agro-hand-mifune`, and the prompt still shows `[mifune]`. The transcript goes in `evidence/manual-review.md`.
 
+### US-016: Describe a hand without naming its provider
+
+**Description:** As the operator, I want `agro hands describe <hand> "<text>"` without `--provider` to find the hand on any provider so that I do not get a raw HTTP 404 from console for a docker or exe.dev hand.
+
+**Acceptance Criteria:**
+
+- [ ] The worker writes the tests first. At the head before US-016, each new test case fails.
+- [ ] Without `--provider`, `describe` ignores `hands.provider` and runs the same fan-out as `agro shell <name>` (`listAllHands` over the console, exedev, and docker sources; `--operator` passes through to console). It matches rows by `handName`. When the matching rows are on exactly one provider, it stores `<text>` under that provider, prints `described <hand>`, and exits 0. A unit test proves this for a docker hand and an exedev hand while `hands.provider` is unset or `console`.
+- [ ] When the matching rows are on two or more providers, `describe` exits 1, names each provider in stderr, and writes nothing. A unit test proves this.
+- [ ] When no row matches, `describe` exits 1 with a message that names the hand as not found, lists the hand names it saw, and names each provider that failed (as `agro shell` does). The output contains no `HTTP` and no `404`, and nothing is written. A unit test proves this.
+- [ ] With `--provider <p>`, `describe` behaves as before: it resolves the hand with `<p>` only. The existing `--provider` describe tests pass unchanged.
+- [ ] `agro hands --help` says that `describe` without `--provider` finds the hand on any provider.
+- [ ] `## [Unreleased]` in `CHANGELOG.md` names the cross-provider lookup of `agro hands describe`.
+- [ ] No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
+- [ ] `npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.
+- [ ] Live, after the branch build: `agro hands describe mifune "<text>"` without `--provider` exits 0, where `<text>` is the current description of `mifune` from `agro hands list --json`, so the operator's text stays the same. `agro hands list` then shows that description on the `mifune` row. The transcript goes in `evidence/manual-review.md` and the PR Manual review.
+
 ### US-008: Re-record the sandbox routing decisions
 
 **Description:** As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.
@@ -285,6 +302,7 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - Operator decision, 2026-12-13, through the supervisor (scope change, US-015): the internal hostname of a docker hand equals its container name `agro-hand-<name>`, through `docker run --hostname`. The container name, the volume name, `SANDBOX_NAME`, and the `[<name>]` prompt stay as they are. No file in `instructionFiles` changes, and US-008 does not run again. The live recreate of `mifune` may discard only the paths already approved (the US-012 list, `/run/motd.dynamic`, `/var/log/wtmp.db`).
 - Operator decision, 2026-12-13, through the supervisor (US-015 block): the live recreate of `mifune` may also discard `/tmp/sandbox-code-zsh` and its `.zlogin`, `.zprofile`, `.zshenv`, and `.zshrc`. These are the zsh shell-integration files that VS Code writes when it attaches as `sandbox`. Any other new path still blocks.
 - Operator report, 2026-12-13, through the supervisor (US-013): the VS Code reattach to `mifune` worked. `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, and the prompt showed `[mifune]`. The attach happened before the US-015 recreate of `mifune`.
+- Operator decision, 2026-12-13, through the supervisor (scope change, US-016): the operator's branch-build run found that `agro hands describe mifune "..."` without `--provider` failed with HTTP 404 NOT_FOUND, because `describe` used the default provider console. `describe` is new in this PR, so the fix lands here: without `--provider` it resolves the hand across providers as `agro shell` does. Only code, help, and `CHANGELOG.md` change. No file in `instructionFiles` changes, and US-008 does not run again. `docs/lifecycle-commands.md` stays correct (its examples pass `--provider`) but does not name the lookup.
 - US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)
@@ -339,5 +357,7 @@ None
 - **More guard blocks in US-014, each with the named remedy.** CC Safety Net blocked a stray `python3 -` heredoc of the advisor (nothing ran; the Edit tool was used) and a heredoc of the worker (the Edit tool was used). It also blocked `git checkout <ref> -- <path>` for the tests-first check. The brief forbids a bare `git stash`, so the advisor ran the check in a temporary detached worktree, which overwrites no working-tree file. No workaround reached a blocked effect.
 - **Each VS Code attach user leaves its own `/tmp` files.** The US-012 list came from a root attach. The operator's attach as `sandbox` with zsh added `/tmp/sandbox-code-zsh` and its four zsh files, so the US-015 recreate refused and the story set `blocked` until the operator approved them. Outcome: approved; the refusal worked as designed. An approved list for `--discard-container-changes` is only valid for the attach history it was taken from.
 - **The hostname is now stable across recreate.** Before US-015 the hostname was the container id, so every recreate changed it, and the prompt read `sandbox@<id>`. Now it reads `sandbox@agro-hand-mifune`. `known_hosts` still uses the container id as the alias, so the existing Lesson on piled-up entries still holds.
+- **A new verb kept an old default.** `describe` inherited the default provider of the single-provider verbs, while `list` and `agro shell` search every provider. The operator's branch-build run hit HTTP 404 on a docker hand. Outcome: fixed in US-016. A verb that names a hand by name should look it up the way `agro shell` does.
+- **ssh to the exe.dev hand failed host key verification.** From the brain, ssh to `agro-sbx-dev-001.exe.xyz` failed host key verification in the operator's session. No one bypassed it. Outcome: an operator check (confirm the fingerprint with exe.dev, then remove the stale entry); not fixed in this PR.
 - **Guard blocks in US-015, each with the named remedy.** CC Safety Net blocked a heredoc of the worker (the Edit tool was used) and one advisor command that built a `node -e` path from a shell variable (the rule `analysis.dynamic-shell-source`; the advisor reran it with a literal path). Nothing ran in either case.
 - **`evidence/` is gitignored.** The manual review and probe files stay local, and their transcripts go into the PR body. Only the US-008 replay outputs are force-added, as the `split-sandbox-skill` precedent did.
