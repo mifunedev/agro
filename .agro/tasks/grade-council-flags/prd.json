@@ -22,7 +22,7 @@
         "§ 2 says to save each report byte for byte except for the harness escapes `&lt;`, `&gt;`, and `&amp;`, which the advisor restores to `<`, `>`, and `&`, and says that `reports.mjs` accepts either form.",
         "§ 2 says that the advisor verifies the findings of a rejected report (a failed report or a rejected outlier) and keeps each verified finding. Only the score of a rejected report is discarded.",
         "§ 4 records each fix brief in `grades.md` in a `Fix brief, round <k>` block after the round section, and dispatches one bounded fix worker under the worker rules of `/delegate`. The skill no longer writes a fix round as a `prd.json` story.",
-        "§ 4 measures growth: the fix worker reports `wc -w` of the artifact before and after the fix, `grades.md` records `Words: <before> → <after>`, and the word count after the fix is not more than before unless the brief names a new section for a gap.",
+        "§ 4 measures growth: the fix worker reports `wc -w` of the artifact before and after the fix, `grades.md` records `Words: <before> → <after>`, and the word count after the fix is not more than before unless the brief allows growth for a named gap, for example a new section or added citations.",
         "The § 3 stats example uses 3 graders: previous totals 0.880, 0.905, 0.871; current totals 0.901, 0.915, 0.894; output `mean: 0.903`, `sd: 0.011`, `mean_prev: 0.885`, `sd_prev: 0.018`, `spread: 0.018`, `delta: 0.018`, `decision: stop`.",
         "§ 4 keeps the correctness channel and the `## Post-final edit (ungraded)` record, and the correctness channel grades the fix in one more round when `--rounds` is absent or allows that round.",
         "The Outcomes table states that `STOP-OPERATOR` covers the `--rounds` cap only when `--rounds` is set.",
@@ -30,8 +30,8 @@
         "`CHANGELOG.md` has one entry under `## [Unreleased]` › `### Changed` of 250 characters or less that names the new `/grade` defaults and flags and links the task issue."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Executed in task checkout after integration: git grep council-size pattern -- .agro/skills/grade exit 1 (no line); ste-check SKILL.md exit 0; stats.mjs 3-grader example prints mean 0.903 sd 0.011 mean_prev 0.885 sd_prev 0.018 spread 0.018 delta 0.018 decision stop; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned by reading SKILL.md: description, argument-hint and usage line, § 0 flag rows, N and cost, inline/forked BLOCKED (Rules 5, 8, Outcomes), pinning copy, grader names and batches, escape restore, rejected-report findings (Check item 8), Fix brief block in grades.md with no prd.json story, word-count rule (§ 4 items 6, 9), correctness channel with absent --rounds, STOP-OPERATOR cap only when set. CHANGELOG Unreleased Changed entry 210 chars links #1750. Words SKILL.md 2543 -> 3047.",
+      "passes": true,
+      "notes": "Executed in task checkout after integration: git grep council-size pattern -- .agro/skills/grade exit 1 (no line); ste-check SKILL.md exit 0; stats.mjs 3-grader example prints mean 0.903 sd 0.011 mean_prev 0.885 sd_prev 0.018 spread 0.018 delta 0.018 decision stop; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned by reading SKILL.md: description, argument-hint and usage line, § 0 flag rows, N and cost, inline/forked BLOCKED (Rules 5, 8, Outcomes), pinning copy, grader names and batches, escape restore, rejected-report findings (Check item 8), Fix brief block in grades.md with no prd.json story, word-count rule (§ 4 items 6, 9), correctness channel with absent --rounds, STOP-OPERATOR cap only when set. CHANGELOG Unreleased Changed entry 210 chars links #1750. Words SKILL.md 2543 -> 3047. Review repair 8e3d755d (round 1): R1 flag validation, R2 growth allowed for named gaps, R3 advisor acceptance of the fix commit, R4 persona mapping in rubric.md Grader personas line, R5 checkable command citations plus read-only git at pinned SHA. Executed after repair: ste-check SKILL.md and rubric-template.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0; council-size git grep exit 1. US-001 growth criterion reworded to the reviewed rule (growth only for a gap the brief names).",
       "dependsOn": [],
       "files": [
         ".agro/skills/grade/SKILL.md",
@@ -54,8 +54,8 @@
         "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Executed: ste-check rubric-template.md exit 0; vitest grade tests exit 0 (57, +2). Reasoned: rule 3 and C2 1-anchor accept a reproducible command for a measured claim; code-behavior claims still need file:line. stats test stops on the 3-grader example with the exact 10 lines. 2-score pass and 1-score exit 2 already covered by existing tests (uses n - 1 in the sd; input rejection one score), so no duplicate test. reports test: escaped reasons give ok, exit 0, identical stdout to unescaped.",
+      "passes": true,
+      "notes": "Executed: ste-check rubric-template.md exit 0; vitest grade tests exit 0 (57, +2). Reasoned: rule 3 and C2 1-anchor accept a reproducible command for a measured claim; code-behavior claims still need file:line. stats test stops on the 3-grader example with the exact 10 lines. 2-score pass and 1-score exit 2 already covered by existing tests (uses n - 1 in the sd; input rejection one score), so no duplicate test. reports test: escaped reasons give ok, exit 0, identical stdout to unescaped. Review repair 8e3d755d (round 1): R1 flag validation, R2 growth allowed for named gaps, R3 advisor acceptance of the fix commit, R4 persona mapping in rubric.md Grader personas line, R5 checkable command citations plus read-only git at pinned SHA. Executed after repair: ste-check SKILL.md and rubric-template.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0; council-size git grep exit 1. US-001 growth criterion reworded to the reviewed rule (growth only for a gap the brief names).",
       "dependsOn": [],
       "files": [
         ".agro/skills/grade/references/rubric-template.md",
@@ -83,8 +83,8 @@
         "The `CHANGELOG.md` `## [Unreleased]` entry of US-001 names the `--persona` flag and stays at 250 characters or less."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Executed: ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0; council-size git grep exit 1 (no line). Reasoned from diff: argument-hint and usage line end [--persona]; § 0 --persona row (no value, off by default); § 2 item 6 neutral default with --persona as the only exception; item 7 maps G1..G<N> to one persona each, examples given, same rubric/anchors/format, mapping recorded in grades.md and fixed per rubric version, replacement keeps slot persona; Rule 2: mapping change is a rubric change; § 3 spread-widening note; outlier rule applies and persona focus alone does not break the rubric; Boundaries /grade and /council rows updated. CHANGELOG entry 210 chars names --persona. Words 3047 -> 3255.",
+      "passes": true,
+      "notes": "Executed: ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0; council-size git grep exit 1 (no line). Reasoned from diff: argument-hint and usage line end [--persona]; § 0 --persona row (no value, off by default); § 2 item 6 neutral default with --persona as the only exception; item 7 maps G1..G<N> to one persona each, examples given, same rubric/anchors/format, mapping recorded in grades.md and fixed per rubric version, replacement keeps slot persona; Rule 2: mapping change is a rubric change; § 3 spread-widening note; outlier rule applies and persona focus alone does not break the rubric; Boundaries /grade and /council rows updated. CHANGELOG entry 210 chars names --persona. Words 3047 -> 3255. Review repair 8e3d755d (round 1): R1 flag validation, R2 growth allowed for named gaps, R3 advisor acceptance of the fix commit, R4 persona mapping in rubric.md Grader personas line, R5 checkable command citations plus read-only git at pinned SHA. Executed after repair: ste-check SKILL.md and rubric-template.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0; council-size git grep exit 1. US-001 growth criterion reworded to the reviewed rule (growth only for a gap the brief names).",
       "dependsOn": [
         "US-001"
       ],
@@ -93,7 +93,7 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": "e7d6110c",
+      "commit": "8e3d755d",
       "rounds": 1
     }
   ],

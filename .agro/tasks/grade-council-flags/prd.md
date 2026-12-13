@@ -21,7 +21,7 @@ Status: DRAFT
 - [ ] § 2 says to save each report byte for byte except for the harness escapes `&lt;`, `&gt;`, and `&amp;`, which the advisor restores to `<`, `>`, and `&`, and says that `reports.mjs` accepts either form.
 - [ ] § 2 says that the advisor verifies the findings of a rejected report (a failed report or a rejected outlier) and keeps each verified finding. Only the score of a rejected report is discarded.
 - [ ] § 4 records each fix brief in `grades.md` in a `Fix brief, round <k>` block after the round section, and dispatches one bounded fix worker under the worker rules of `/delegate`. The skill no longer writes a fix round as a `prd.json` story.
-- [ ] § 4 measures growth: the fix worker reports `wc -w` of the artifact before and after the fix, `grades.md` records `Words: <before> → <after>`, and the word count after the fix is not more than before unless the brief names a new section for a gap.
+- [ ] § 4 measures growth: the fix worker reports `wc -w` of the artifact before and after the fix, `grades.md` records `Words: <before> → <after>`, and the word count after the fix is not more than before unless the brief allows growth for a named gap, for example a new section or added citations.
 - [ ] The § 3 stats example uses 3 graders: previous totals 0.880, 0.905, 0.871; current totals 0.901, 0.915, 0.894; output `mean: 0.903`, `sd: 0.011`, `mean_prev: 0.885`, `sd_prev: 0.018`, `spread: 0.018`, `delta: 0.018`, `decision: stop`.
 - [ ] § 4 keeps the correctness channel and the `## Post-final edit (ungraded)` record, and the correctness channel grades the fix in one more round when `--rounds` is absent or allows that round.
 - [ ] The Outcomes table states that `STOP-OPERATOR` covers the `--rounds` cap only when `--rounds` is set.
