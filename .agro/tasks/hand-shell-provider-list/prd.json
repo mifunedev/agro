@@ -354,8 +354,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 13,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at f0dca5c9 (merged in 4a8ae1b1). Order: ran after US-006, US-011 round 3, US-012, and the review; no later commit changes a file in instructionFiles (reasoned: later commits touch only .agro/tasks). Merge of origin/main just before: `git fetch origin main development` then origin/main = origin/development = e049fc78 = merge base, 0 incoming commits, so no merge commit was needed. Method: `.agro/tasks/hand-shell-provider-list/evidence/replay/replay.mts` copies the split-sandbox-skill driver (only the evidence path and the replay1747- handle prefix differ) in isolated worktree .worktrees/feat/1747-us-008 at 30f42918: `node replay.mts freeze`, `run 1 17`, `build`, all with the wx no-rerun guard and --json-schema. Round 1: R4 returned route hands instead of clarify (same refusal reasoning; label differs); the one allowed single-case rerun was used: R4.json renamed R4.mismatch-1.json (committed, disclosed), `run 4 4` exit 0 matched clarify/agro-hands, `run 8 17` exit 0. One round, total_cost_usd sum 9.9374 over 18 outputs (cap 2 rounds ~20 USD). Advisor checks: `git diff --exit-code e049fc78 -- cases.json helpers/sandbox-routing.ts` exit 0; jq: provenance.kind observed, 17 decisions, each freshContext true, decisionOnly true, executed false, observedModel claude-opus-5-5; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (33 passed; gradeDecisions compares provenance with sourceProvenance() at head); `pnpm test` exit 0 (137 files, 4314 passed, 2 skipped); typecheck exit 0. Raw outputs R1..R17.json, R4.mismatch-1.json, frozen.json committed (force-added, as the precedent).",
       "dependsOn": [
         "US-003",
         "US-006",
@@ -366,10 +366,12 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/hand-shell-provider-list/evidence/replay"
       ],
-      "external": false
+      "external": false,
+      "commit": "f0dca5c9",
+      "rounds": 1
     }
   ],
   "pr": 1748,
   "blocked": null,
-  "reviewed": "72b3a2c9"
+  "reviewed": "4a8ae1b1"
 }
