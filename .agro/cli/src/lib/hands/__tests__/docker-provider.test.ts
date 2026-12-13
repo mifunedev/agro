@@ -1,4 +1,9 @@
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
+import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import type { LifecycleRunner, RunResult } from "../../execution/runner.js";
 import {
   createDockerProvider,
@@ -7,6 +12,7 @@ import {
   NETWORKS_FORMAT,
   PS_FORMAT,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
+  ZSHRC_SEED_SCRIPT,
   type DockerDeps,
 } from "../docker-provider.js";
 import type { Hand, HandProvider } from "../provider.js";
@@ -22,7 +28,7 @@ const ID2 = "c2".repeat(32);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
-  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\n" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
+  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
 const INSTALL_SCRIPT = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${VERSION} && agro --version`;
 
 interface Call {
@@ -94,6 +100,9 @@ const volumeLabels = (name: string) =>
 const install = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "bash", "-lc", INSTALL_SCRIPT);
 const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+const SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
+const seed = (name: string) =>
+  key("exec", "--user", "sandbox", "-e", `AGRO_ZSHRC=${agroZshrc}`, `agro-hand-${name}`, "sh", "-c", SEED_SCRIPT);
 const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
 const probeId = key("exec", "--user", "root", ID, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
@@ -186,6 +195,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     `agro-hand-${name}:/home/sandbox`,
     "-e",
     `AGRO_HAND_PUBKEY=${KEY}`,
+    "-e",
+    `SANDBOX_NAME=${name}`,
     ...network,
     "--entrypoint",
     "sh",
@@ -205,6 +216,7 @@ function createScript(name: string, extra: Script = {}): Script {
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
     [owner(name)]: ok("c0ffee\n"),
     [probe(name)]: ok(),
+    [seed(name)]: ok(),
     [install(name)]: ok(`added 1 package in 516ms\n${VERSION}\n`),
     [port(name)]: ok("127.0.0.1:49153\n"),
     ...extra,
@@ -264,6 +276,7 @@ function forkScript(extra: Script = {}, source: { state?: string; spec?: string 
     [key(...COPY_ARGV)]: ok(),
     [key(...runArgv("copy", Number(spec.slice(1)), ["-p", "127.0.0.1::22"], FORK_IMAGE))]: ok(`${ID2}\n`),
     [probe("copy")]: ok(),
+    [seed("copy")]: ok(),
     [port("copy")]: ok("127.0.0.1:49300\n"),
     ...extra,
   };
@@ -509,7 +522,7 @@ describe("docker provider create", () => {
         remoteName: "hand-alpha",
       },
     });
-    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "context", "image", "volume", "volume", "run", "ps", "exec", "exec", "port"]);
+    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "context", "image", "volume", "volume", "run", "ps", "exec", "exec", "exec", "port"]);
   });
 
   it("runs the exact capped container for n4 on the agro-hands network inside a container", async () => {
@@ -755,7 +768,7 @@ describe("docker provider lifecycle verbs", () => {
     if (!result.ok) return;
     expect(result.value.job).toBeNull();
     expect(result.value.hand).toMatchObject({ id: ID2, name: "copy", spec: "n4", sshPort: 49300, hostKeyAlias: ID2 });
-    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy")]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy"), seed("copy")]);
   });
 
   it("fork refuses when admission fails and commits nothing", async () => {
@@ -1021,7 +1034,7 @@ describe("docker provider sshd readiness", () => {
     const { provider, calls } = setup(createScript(name, { [hostRun(name)]: ok(`${ID}\n`) }));
     expect((await provider.create({ name }, silent)).ok).toBe(true);
     const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
-    expect(execs).toEqual([probe(name), install(name)]);
+    expect(execs).toEqual([probe(name), seed(name), install(name)]);
   });
 
   it("removes the container and volume when sshd never listens in create", async () => {
@@ -1122,6 +1135,79 @@ describe("docker provider sshd readiness", () => {
       "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf \"%s\\n\" \"$AGRO_HAND_PUBKEY\" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox",
     );
     expect(START_SCRIPT_UNDER_TEST).toContain("AuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys");
+  });
+});
+
+describe("docker provider shell theme and name", () => {
+  function seedAt(path: string, content: string) {
+    const script = ZSHRC_SEED_SCRIPT.replaceAll("/home/sandbox/.zshrc", path);
+    execFileSync("sh", ["-c", script], { env: { PATH: process.env.PATH, AGRO_ZSHRC: content } });
+  }
+
+  function inTemp(body: (path: string) => void) {
+    const dir = mkdtempSync(join(tmpdir(), "agro-zshrc-seed-"));
+    try {
+      body(join(dir, ".zshrc"));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it("seeds the agro zshrc as sandbox in create before the agro install", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(createScript(name, { [hostRun(name)]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    const execs = calls.filter((c) => c.args[0] === "exec").map((c) => c.args);
+    expect(execs[1]).toEqual(["exec", "--user", "sandbox", "-e", `AGRO_ZSHRC=${agroZshrc}`, "agro-hand-alpha", "sh", "-c", SEED_SCRIPT]);
+    expect(agroZshrc).toContain("$SANDBOX_NAME");
+  });
+
+  it("seeds the agro zshrc as sandbox in fork", async () => {
+    const { provider, calls } = setup(forkScript());
+    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
+    expect(calls.some((c) => ["docker", ...c.args].join(" ") === seed("copy"))).toBe(true);
+  });
+
+  it("removes a new hand when the seed fails", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        ...CLEANUP_OK,
+        [hostRun(name)]: ok(`${ID}\n`),
+        [seed(name)]: { status: 1, stdout: "", stderr: "sh: permission denied\n" },
+      }),
+    );
+    expect(await provider.create({ name }, silent)).toEqual({
+      ok: false,
+      error: "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: permission denied",
+    });
+    expect(calls.some((c) => c.args.join(" ") === install(name).slice(7))).toBe(false);
+    expect(calls.slice(-2).map((c) => c.args.join(" "))).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+  });
+
+  it("writes the zshrc when the file is missing or empty", () => {
+    inTemp((path) => {
+      seedAt(path, agroZshrc);
+      expect(readFileSync(path, "utf8")).toBe(agroZshrc);
+    });
+    inTemp((path) => {
+      writeFileSync(path, "");
+      seedAt(path, agroZshrc);
+      expect(readFileSync(path, "utf8")).toBe(agroZshrc);
+    });
+  });
+
+  it("leaves a non-empty zshrc unchanged", () => {
+    inTemp((path) => {
+      writeFileSync(path, "export MINE=1\n");
+      seedAt(path, agroZshrc);
+      expect(readFileSync(path, "utf8")).toBe("export MINE=1\n");
+    });
+  });
+
+  it("passes the hand name to sshd from the SANDBOX_NAME environment", () => {
+    expect(START_SCRIPT_UNDER_TEST).toContain('SetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf');
+    expect(START_SCRIPT_UNDER_TEST).toContain('"$AGRO_HAND_PUBKEY"');
   });
 });
 

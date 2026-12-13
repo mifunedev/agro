@@ -1,3 +1,4 @@
+import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { mifunetuImageRef } from "../version.js";
 import { join } from "node:path";
@@ -32,12 +33,13 @@ export const START_SCRIPT = [
   'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
   "chmod 644 /etc/ssh/agro_authorized_keys/sandbox",
   "mkdir -p /etc/ssh/sshd_config.d",
-  'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\n" > /etc/ssh/sshd_config.d/agro.conf',
+  'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf',
   "mkdir -p /run/sshd",
   'if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi',
   "ssh-keygen -A",
   "exec /usr/sbin/sshd -D -e",
 ].join(" && ");
+export const ZSHRC_SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
 
 const SSHD_PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
@@ -575,7 +577,15 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (!admitted.ok) return abandon(planned.name, created, admitted.error);
     const sshd = waitForSshd(containerName(planned.name), planned.name);
     if (!sshd.ok) return abandon(planned.name, created, sshd.error);
+    const seeded = seedZshrc(planned.name);
+    if (!seeded.ok) return abandon(planned.name, created, seeded.error);
     return started;
+  }
+
+  function seedZshrc(name: string): HandOutcome<void> {
+    const args = ["exec", "--user", "sandbox", "-e", `AGRO_ZSHRC=${agroZshrc}`, containerName(name), "sh", "-c", ZSHRC_SEED_SCRIPT];
+    const result = docker(run, args);
+    return succeeded(result) ? OK : fail(`zshrc seed on hand ${name} failed: ${failure("exec", result)}`);
   }
 
   function start(planned: Plan, image: string, created: Created): HandOutcome<HandContainer> {
@@ -616,6 +626,8 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       `${container}:/home/sandbox`,
       "-e",
       `AGRO_HAND_PUBKEY=${publicKey}`,
+      "-e",
+      `SANDBOX_NAME=${name}`,
       ...(mode === "host" ? ["-p", "127.0.0.1::22"] : ["--network", HANDS_NETWORK]),
       "--entrypoint",
       "sh",
