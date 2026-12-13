@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { closeSync, mkdirSync, openSync, readFileSync, statSync, unlinkSync } from "node:fs";
-import { readFile, rename, writeFile } from "node:fs/promises";
+import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
+import { readFile, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { hostStateHome } from "../host-config.js";
@@ -138,7 +138,7 @@ async function update(
     const next = change(await readForUpdate(path));
     const temp = join(dir, `.${DESCRIPTIONS_FILE}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
     await writeFile(temp, `${JSON.stringify(next, null, 2)}\n`);
-    await rename(temp, path);
+    renameSync(temp, path);
     return next;
   } finally {
     removeLock(lock);
