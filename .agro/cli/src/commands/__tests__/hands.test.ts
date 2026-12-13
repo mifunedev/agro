@@ -3209,7 +3209,7 @@ describe("agro hands describe", () => {
 
   it("resolves the hand through the console and stores the description under its list name", async () => {
     const f = fleet([{ status: 200, body: OTTER }]);
-    expect(await runHands(["describe", "4", "api work"], f.io, f.deps)).toBe(0);
+    expect(await runHands(["describe", "--provider", "console", "4", "api work"], f.io, f.deps)).toBe(0);
     expect(f.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET https://brain-console.example/api/nodes/4"]);
     expect(f.stdout()).toBe("described quiet-otter\n");
     expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:quiet-otter": "api work" });
@@ -3261,7 +3261,7 @@ describe("agro hands describe", () => {
     const f = fleet([{ status: 200, body: OTTER }]);
     mkdirSync(join(f.home, ".agro"), { recursive: true });
     writeFileSync(descriptionsPath({}, f.home), "[]", "utf8");
-    expect(await runHands(["describe", "4", "api work"], f.io, f.deps)).toBe(1);
+    expect(await runHands(["describe", "--provider", "console", "4", "api work"], f.io, f.deps)).toBe(1);
     expect(f.stderr()).toBe(`agro hands describe: ${descriptionsPath({}, f.home)}: expected a JSON object of descriptions\n`);
     expect(f.stdout()).toBe("");
   });
@@ -3270,5 +3270,50 @@ describe("agro hands describe", () => {
     const help = handsHelp("agro");
     expect(help).toContain('agro hands describe <hand> "<text>"');
     expect(help).toContain('[--desc "<text>"]');
+  });
+});
+
+describe("agro hands describe without --provider", () => {
+  function configured(home: string, provider: string | undefined): void {
+    if (provider === undefined) return;
+    mkdirSync(join(home, ".agro"), { recursive: true });
+    writeFileSync(join(home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider } })}\n`, "utf8");
+  }
+
+  it.each([
+    ["alpha", "docker", undefined],
+    ["alpha", "docker", "console"],
+    ["vm-a", "exedev", undefined],
+    ["vm-a", "exedev", "console"],
+  ])("finds %s on %s while hands.provider is %s", async (hand, provider, setting) => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    configured(f.home, setting);
+    expect(await runHands(["describe", hand, "local tests"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe(`described ${hand}\n`);
+    expect(f.stderr()).toBe("");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ [`${provider}:${hand}`]: "local tests" });
+  });
+
+  it("exits 1, names each provider, and writes nothing when the name is on two providers", async () => {
+    const f = fleet([{ status: 200, body: [...HANDS, { id: "u3", orgIndex: 7, alias: "alpha", status: "running", spec: "n2", sshHost: null }] }]);
+    expect(await runHands(["describe", "alpha", "x"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("`alpha` is ambiguous: hands with this name exist on console, docker");
+    expect(f.stdout()).toBe("");
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("exits 1 with a not-found message, the seen hands, and the failed providers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { docker: true });
+    expect(await runHands(["describe", "ghost", "x"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("agro hands describe: no hand named `ghost`\n");
+    expect(f.stderr()).toContain("  hands: quiet-otter, bold-heron, vm-a\n");
+    expect(f.stderr()).toContain("  not checked: docker failed");
+    expect(f.all()).not.toMatch(/HTTP|404/);
+    expect(f.stdout()).toBe("");
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("says in the help that describe without --provider finds the hand on any provider", () => {
+    expect(handsHelp("agro")).toMatch(/`describe` without\s+`--provider` finds <hand> on any provider/);
   });
 });

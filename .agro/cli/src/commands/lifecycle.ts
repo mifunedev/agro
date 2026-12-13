@@ -289,10 +289,6 @@ function registeredSandbox(name: string): boolean {
   return SANDBOX_NAME_PATTERN.test(name) && existsSync(entryRoot(name));
 }
 
-function providersOf(rows: ListedHand[]): string {
-  return [...new Set(rows.map((row) => row.provider))].join(", ");
-}
-
 function sshToHand(
   opts: ShellCommandOptions,
   row: ListedHand,
@@ -321,10 +317,10 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   if (name === undefined) return runShell(opts, io);
   const sandbox = registeredSandbox(name);
   if (sandbox) resolveSandboxTarget(opts, `${opts.bin} shell`);
-  const { allHandSources, listAllHands, sshOptions } = await import("./hands.js");
+  const { allHandSources, handsNamed, listAllHands, providersOf, sshOptions } = await import("./hands.js");
   const sources = opts.handSources?.() ?? allHandSources(io, {}, opts.bin);
   const fanOut = await listAllHands({ sources, stderr: io.stderr });
-  const matches = fanOut.rows.filter((row) => handName(row.hand) === name);
+  const matches = handsNamed(fanOut, name);
   if (sandbox && matches.length > 0) {
     io.stderr(
       `\`${name}\` is ambiguous: it names a registered sandbox and a hand on ${providersOf(matches)}; rename one of them\n`,

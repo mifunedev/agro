@@ -246,10 +246,12 @@ Listing:
 
 Descriptions:
   \`create --desc "<text>"\` stores <text> as the description of each created
-  hand. \`describe <hand> "<text>"\` finds <hand> with the selected provider
-  and stores <text> as its description. Both write
-  \${AGRO_HOME:-~/.agro}/hands.json. \`describe\` exits 1 and writes nothing
-  when the provider does not find <hand>. When the write fails, \`create\`
+  hand. \`describe <hand> "<text>"\` finds <hand> and stores <text> as its
+  description. \`describe\` without \`--provider\` finds <hand> on any provider,
+  like \`list\`. With \`--provider <p>\`, it finds <hand> with provider <p>
+  only. Both verbs write \${AGRO_HOME:-~/.agro}/hands.json. \`describe\` exits
+  1 and writes nothing when it does not find <hand> or when hands with the
+  name exist on two or more providers. When the write fails, \`create\`
   still prints the created hands, and both verbs exit 1.
 
 Authority:
@@ -554,6 +556,14 @@ function withinLimit<T>(step: string, ms: number, work: () => Promise<HandOutcom
     .then(work)
     .catch((error: unknown): HandOutcome<T> => ({ ok: false, error: messageOf(error) }));
   return Promise.race([settled, expired]).finally(() => clearTimeout(timer));
+}
+
+export function handsNamed(fanOut: HandFanOut, name: string): ListedHand[] {
+  return fanOut.rows.filter((row) => handName(row.hand) === name);
+}
+
+export function providersOf(rows: ListedHand[]): string {
+  return [...new Set(rows.map((row) => row.provider))].join(", ");
 }
 
 export async function listAllHands(request: FanOutRequest): Promise<HandFanOut> {
@@ -1416,6 +1426,21 @@ async function runAction(
 
 const DESCRIBE_USAGE = "describe takes <hand> and <text>";
 
+function describeArgs(tokens: string[]): HandOutcome<{ ref: string; text: string }> {
+  const flag = tokens.find((token) => token.startsWith("-"));
+  if (flag !== undefined) return { ok: false, error: `unknown flag "${flag}"` };
+  if (tokens.length === 0) return { ok: false, error: HAND_MISSING };
+  const [ref, text] = tokens;
+  if (tokens.length !== 2 || text === "") return { ok: false, error: DESCRIBE_USAGE };
+  return { ok: true, value: { ref, text } };
+}
+
+async function describeHand(io: HandsIO, deps: HandsDeps, prefix: string, providerId: HandProviderId, hand: Hand, text: string) {
+  const stored = await storeDescriptions(io, deps, prefix, providerId, [hand], text);
+  if (stored === 0) io.stdout(`described ${handName(hand)}\n`);
+  return stored;
+}
+
 async function runDescribe(
   tokens: string[],
   io: HandsIO,
@@ -1424,16 +1449,32 @@ async function runDescribe(
   provider: HandProvider,
   prefix: string,
 ) {
-  const flag = tokens.find((token) => token.startsWith("-"));
-  if (flag !== undefined) return failed(io, prefix, `unknown flag "${flag}"`);
-  if (tokens.length === 0) return failed(io, prefix, HAND_MISSING);
-  const [ref, text] = tokens;
-  if (tokens.length !== 2 || text === "") return failed(io, prefix, DESCRIBE_USAGE);
-  const resolved = await provider.resolve(ref);
+  const args = describeArgs(tokens);
+  if (!args.ok) return failed(io, prefix, args.error);
+  const resolved = await provider.resolve(args.value.ref);
   if (!resolved.ok) return failed(io, prefix, resolved.error);
-  const stored = await storeDescriptions(io, deps, prefix, providerId, [resolved.value], text);
-  if (stored === 0) io.stdout(`described ${handName(resolved.value)}\n`);
-  return stored;
+  return describeHand(io, deps, prefix, providerId, resolved.value, args.value.text);
+}
+
+async function runDescribeAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
+  const args = describeArgs(tokens);
+  if (!args.ok) return failed(io, prefix, args.error);
+  const { ref, text } = args.value;
+  const fanOut = await listAllHands({ sources: handSources(io, deps, operator, prefix), stderr: io.stderr });
+  const matches = handsNamed(fanOut, ref);
+  const providers = new Set(matches.map((row) => row.provider));
+  if (providers.size > 1) {
+    return failed(io, prefix, `\`${ref}\` is ambiguous: hands with this name exist on ${providersOf(matches)}; use --provider <p>`);
+  }
+  if (matches.length > 0) return describeHand(io, deps, prefix, matches[0].provider, matches[0].hand, text);
+  const hands = fanOut.rows.map((row) => handName(row.hand));
+  const failures = fanOut.failures.map((failure) => failure.provider);
+  io.stderr(
+    `${prefix}: no hand named \`${ref}\`\n` +
+      `  hands: ${hands.length > 0 ? hands.join(", ") : "(none)"}\n` +
+      (failures.length > 0 ? `  not checked: ${failures.join(", ")} failed, so the hand list can be incomplete\n` : ""),
+  );
+  return 1;
 }
 
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -1643,6 +1684,7 @@ export async function runHands(
   const notice = retiredHandsNotice(brainHarnessRoot(deps.env, deps.userHome()), deps.env, deps.userHome(), bin);
   if (notice !== undefined) io.stderr(`${bin} hands: ${notice}\n`);
   if (verb === "list" && flag.provider === undefined) return runListAll(rest, io, deps, flag.operator, `${bin} hands list`);
+  if (verb === "describe" && flag.provider === undefined) return runDescribeAll(rest, io, deps, flag.operator, `${bin} hands describe`);
   let providerId: HandProviderId;
   try {
     providerId = resolveHandProviderId(deps.env, deps.userHome(), flag.provider);

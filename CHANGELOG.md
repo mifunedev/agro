@@ -20,6 +20,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Make `agro hands list` without `--provider` list every provider in one `NAME PROVIDER STATUS DESC` table and skip a failed provider; scripts that parse the text output must change ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Set the internal hostname of a docker hand to its container name `agro-hand-<name>` in create, fork, and recreate ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Make `agro hands list` hide hands with status `destroyed` in the table and in `--json`; add `--all` to show every hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Make `agro hands describe <hand> "<text>"` without `--provider` find the hand on any provider, like `agro shell <hand>`, instead of only on `hands.provider`; it refuses a name that exists on two or more providers ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 
 ## [0.48.0] - 2026-12-13
 
