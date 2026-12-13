@@ -29,7 +29,7 @@ import {
   runComposeVerb,
   runDestroy,
   runGateway,
-  runShell,
+  runShellCommand,
   composeVerbs,
   DEFAULT_CONTAINER_NAME,
   type ComposeVerb,
@@ -307,6 +307,11 @@ from \`${bin} sandbox list\`; with exactly one registered sandbox, or from insid
 checkout a sandbox was created for, it can be omitted. The container is the
 entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits with docker's
 exit code.
+
+When [name] is not a registered sandbox, \`${bin} shell\` looks up the hands of
+every provider, as \`${bin} hands list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
+on the one hand with that name. A name that matches a sandbox and a hand, or
+hands of two providers, is ambiguous and exits 1.
 `);
 }
 
@@ -1293,7 +1298,7 @@ async function main(argv: string[]): Promise<number> {
   if (first === "shell") {
     const a = parsedArgs(parseShellArgs(argv.slice(1), bin), () => printShellHelp(bin));
     if (typeof a === "number") return a;
-    return runShell(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
+    return await runShellCommand(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
   }
 
   if (first === "destroy") {

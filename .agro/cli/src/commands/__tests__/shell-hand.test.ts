@@ -1,0 +1,174 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
+import { sshOptions, type HandSource } from "../hands.js";
+import { agroConfigPath } from "../../lib/agro-config.js";
+import type { Hand } from "../../lib/hands/provider.js";
+import type { HandProviderId } from "../../lib/host-config.js";
+
+const cleanups: string[] = [];
+
+afterEach(() => {
+  while (cleanups.length > 0) rmSync(cleanups.pop()!, { recursive: true, force: true });
+  vi.unstubAllEnvs();
+});
+
+function registry(...names: string[]): void {
+  const home = mkdtempSync(join(tmpdir(), "agro-shell-hand-"));
+  cleanups.push(home);
+  vi.stubEnv("AGRO_HOME", home);
+  vi.stubEnv("SANDBOX_NAME", "");
+  vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+  for (const name of names) {
+    const root = join(home, "sandboxes", name);
+    mkdirSync(join(root, ".agro", "scripts"), { recursive: true });
+    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name })}\n`);
+  }
+}
+
+function hand(name: string, sshDest: string | null = `sandbox@${name}.example.test`): Hand {
+  return {
+    id: `id-${name}`,
+    label: name,
+    index: null,
+    alias: name,
+    name,
+    profile: "sandbox",
+    status: sshDest === null ? "stopped" : "running",
+    spec: null,
+    sshHost: sshDest === null ? null : sshDest.slice("sandbox@".length),
+    sshDest,
+    sshPort: 2222,
+    hostKeyAlias: `${name}.alias`,
+    remoteName: null,
+  };
+}
+
+function source(provider: HandProviderId, hands: Hand[] | string): HandSource {
+  return {
+    provider,
+    preflight: async () => ({ ok: true, value: undefined }),
+    list: async () => (typeof hands === "string" ? { ok: false, error: hands } : { ok: true, value: hands }),
+  };
+}
+
+function recorder(result: RunResult = { status: 0 }): { calls: Array<{ cmd: string; args: string[]; stdio: string }>; run: LifecycleRunner } {
+  const calls: Array<{ cmd: string; args: string[]; stdio: string }> = [];
+  return {
+    calls,
+    run: (cmd, args, opts) => {
+      calls.push({ cmd, args: [...args], stdio: opts.stdio });
+      return result;
+    },
+  };
+}
+
+function io(): { err: () => string; io: LifecycleIO } {
+  const err: string[] = [];
+  return { err: () => err.join(""), io: { stdout: () => {}, stderr: (s) => err.push(s) } };
+}
+
+describe("agro shell <name> across sandboxes and hands", () => {
+  it("execs into a sandbox that matches no hand with the unchanged docker argv", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const sources = [source("console", [hand("other")]), source("docker", [])];
+
+    expect(await runShellCommand({ bin: "agro", name: "box", run, handSources: () => sources }, io().io)).toBe(0);
+    expect(calls).toEqual([{ cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "box", "zsh"], stdio: "inherit" }]);
+  });
+
+  it("runs ssh -t to the sshDest of the one matching hand as sandbox with a login zsh", async () => {
+    registry("box");
+    const { calls, run } = recorder({ status: 7 });
+    const vfy = hand("vfy", "sandbox@127.0.0.1");
+
+    expect(
+      await runShellCommand({ bin: "agro", name: "vfy", run, handSources: () => [source("console", []), source("docker", [vfy])] }, io().io),
+    ).toBe(7);
+    expect(calls).toEqual([
+      { cmd: "ssh", args: ["-t", ...sshOptions(vfy), "--", "sandbox@127.0.0.1", "zsh -l"], stdio: "inherit" },
+    ]);
+    expect(calls[0].args).toContain("sandbox@127.0.0.1");
+  });
+
+  it("refuses a name that matches a sandbox and a hand as ambiguous", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "box", run, handSources: () => [source("docker", [hand("box")])] }, out.io)).toBe(1);
+    expect(out.err()).toContain("ambiguous");
+    expect(out.err()).toContain("docker");
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses a name that matches hands of two providers and names each provider", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const out = io();
+    const sources = [source("console", [hand("twin")]), source("exedev", []), source("docker", [hand("twin")])];
+
+    expect(await runShellCommand({ bin: "agro", name: "twin", run, handSources: () => sources }, out.io)).toBe(1);
+    expect(out.err()).toContain("ambiguous");
+    expect(out.err()).toContain("console");
+    expect(out.err()).toContain("docker");
+    expect(calls).toEqual([]);
+  });
+
+  it("lists the registered sandboxes and the hand names when nothing matches", async () => {
+    registry("alpha", "beta");
+    const { calls, run } = recorder();
+    const out = io();
+    const sources = [source("console", [hand("h1")]), source("docker", [hand("h2")])];
+
+    expect(await runShellCommand({ bin: "agro", name: "nope", run, handSources: () => sources }, out.io)).toBe(1);
+    for (const name of ["nope", "alpha", "beta", "h1", "h2"]) expect(out.err()).toContain(name);
+    expect(calls).toEqual([]);
+  });
+
+  it("skips a failed provider, keeps looking up, and still finds the hand", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const out = io();
+    const sources = [source("console", "no console token"), source("docker", [hand("vfy")])];
+
+    expect(await runShellCommand({ bin: "agro", name: "vfy", run, handSources: () => sources }, out.io)).toBe(0);
+    expect(out.err()).toContain("skipped console: no console token\n");
+    expect(calls.map((call) => call.cmd)).toEqual(["ssh"]);
+  });
+
+  it("names the failed provider in the no-match error", async () => {
+    registry("alpha");
+    const { run } = recorder();
+    const out = io();
+    const sources = [source("console", []), source("exedev", "exe.dev unreachable"), source("docker", [])];
+
+    expect(await runShellCommand({ bin: "agro", name: "nope", run, handSources: () => sources }, out.io)).toBe(1);
+    const lines = out.err().split("\n");
+    expect(lines[0]).toBe("skipped exedev: exe.dev unreachable");
+    expect(lines.slice(1).join("\n")).toContain("exedev");
+  });
+
+  it("refuses a hand without an ssh destination and names agro hands resume", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "zz", run, handSources: () => [source("docker", [hand("zz", null)])] }, out.io)).toBe(1);
+    expect(out.err()).toContain("agro hands resume zz");
+    expect(calls).toEqual([]);
+  });
+
+  it("keeps the sandbox-only path without a name and without a hand lookup", async () => {
+    registry("solo");
+    const { calls, run } = recorder();
+    const handSources = vi.fn(() => [] as HandSource[]);
+
+    expect(await runShellCommand({ bin: "agro", run, handSources }, io().io)).toBe(0);
+    expect(handSources).not.toHaveBeenCalled();
+    expect(calls).toEqual([{ cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "solo", "zsh"], stdio: "inherit" }]);
+  });
+});
