@@ -101,6 +101,23 @@ Status: DRAFT
 - [ ] [A1] [A2] [B1] [B4] The transcript shows `sandbox`, `/home/sandbox`, the `[vfy]` prompt, the `vfy` row with `docker` and `verification hand`, and no `vfy` row after destroy.
 - [ ] The story deletes hand `vfy` and its `hands.json` key.
 
+### US-008: Re-record the sandbox routing decisions
+
+**Description:** As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.
+
+**Acceptance Criteria:**
+
+- [ ] US-008 starts after US-006, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.
+- [ ] Just before US-008, the task branch merges the current `origin/main`. If `origin/main` changes a file in `instructionFiles` later, the branch merges it again, and US-008 runs again one time within the cap.
+- [ ] The run follows the replay pattern of `split-sandbox-skill` in an isolated worktree at the final head: frozen provenance, 17 fresh decision-only `claude -p` cases, a `--json-schema` driver, and a no-rerun guard.
+- [ ] `git diff --exit-code` against the start of the task shows no change to `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` or `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. The run adds no case.
+- [ ] No hand edit sets `instructionSha256`. The provenance in `decisions.json` equals `sourceProvenance()` at the final head, and `kind` is `observed`.
+- [ ] `decisions.json` holds 17 records. Each record has `freshContext: true`, `decisionOnly: true`, `executed: false`, and a real `observedModel`. All 17 match the oracle in `cases.json`.
+- [ ] One rerun of a single flaky case is allowed, and the PR body discloses it. A second mismatch on the same case sets `blocked`.
+- [ ] The live spend is about 9 USD per round, with a hard cap of 2 rounds. Past the cap, the story sets `blocked`.
+- [ ] The raw JSON outputs of each round are committed as evidence.
+- [ ] `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
+
 ## Summary
 
 Goal: one command attaches to a sandbox or a hand, and one list shows every hand of the brain with a description.
@@ -160,6 +177,7 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - When at least one provider answers and other providers fail, `agro hands list` exits 0.
 - The `[A1]` user and home check applies to docker and console hands. An exe.dev hand attaches as the user in its `ssh_dest` (`lib/hands/exedev-provider.ts:76`).
 - Console and exe.dev hands get no theme seed and no `SANDBOX_NAME`.
+- Operator decision, 2026-12-13, through the supervisor: the edits to `.agro/skills/hands/SKILL.md` and `docs/lifecycle-commands.md` make the routing fixture stale. US-008 re-records `decisions.json` with live spend, at about 9 USD per round and at most 2 rounds. CI stays red on `sandbox-routing.test.ts` from US-003 until US-008. The direction says to rebase onto `origin/main`. The branch is published, so the advisor merges `origin/main` instead (`/git` § Catching Up Feature Branches). At the decision, `origin/main` and `origin/development` point at the same commit.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |

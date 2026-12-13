@@ -202,6 +202,35 @@
         ".agro/tasks/hand-shell-provider-list/evidence/manual-review.md"
       ],
       "external": false
+    },
+    {
+      "id": "US-008",
+      "title": "Re-record the sandbox routing decisions",
+      "description": "As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.",
+      "acceptanceCriteria": [
+        "US-008 starts after US-006, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.",
+        "Just before US-008, the task branch merges the current `origin/main`. If `origin/main` changes a file in `instructionFiles` later, the branch merges it again, and US-008 runs again one time within the cap.",
+        "The run follows the replay pattern of `split-sandbox-skill` in an isolated worktree at the final head: frozen provenance, 17 fresh decision-only `claude -p` cases, a `--json-schema` driver, and a no-rerun guard.",
+        "`git diff --exit-code` against the start of the task shows no change to `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` or `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. The run adds no case.",
+        "No hand edit sets `instructionSha256`. The provenance in `decisions.json` equals `sourceProvenance()` at the final head, and `kind` is `observed`.",
+        "`decisions.json` holds 17 records. Each record has `freshContext: true`, `decisionOnly: true`, `executed: false`, and a real `observedModel`. All 17 match the oracle in `cases.json`.",
+        "One rerun of a single flaky case is allowed, and the PR body discloses it. A second mismatch on the same case sets `blocked`.",
+        "The live spend is about 9 USD per round, with a hard cap of 2 rounds. Past the cap, the story sets `blocked`.",
+        "The raw JSON outputs of each round are committed as evidence.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003",
+        "US-006"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/hand-shell-provider-list/evidence/replay"
+      ],
+      "external": false
     }
   ],
   "pr": 1748
