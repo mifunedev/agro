@@ -239,8 +239,8 @@
         "Typecheck passes."
       ],
       "priority": 9,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted in main checkout at a69499da. `pnpm vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0 (270 tests). 1 executed: start() passes \"--label\", VSCODE_ATTACH_LABEL (devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]); create and fork both run docker run -d through start(); diff reviewed. 2 executed: \"runs the exact capped container for n2 with a published loopback port\", \"fork commits, copies the volume, and runs the copy with the source caps\", \"creates a capped hand and prints its name, status, spec, and SSH port\", \"forks with --name and --spec and prints the fork\". 3 executed: mifunetu-image.test.ts passes; Dockerfile unchanged by this commit. 4 executed: `npm --prefix .agro/cli run typecheck` exit 0. Known: pnpm test 1 failed (sandbox-routing stale, US-008).",
       "dependsOn": [
         "US-009",
         "US-004"
@@ -250,7 +250,8 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "a69499da"
     },
     {
       "id": "US-011",
