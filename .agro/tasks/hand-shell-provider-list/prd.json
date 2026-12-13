@@ -172,7 +172,8 @@
         "docs/lifecycle-commands.md",
         ".agro/skills/hands/SKILL.md",
         ".agro/scripts/__tests__/hands-skill.test.ts",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        ".agro/cli/README.md"
       ],
       "external": false
     },
