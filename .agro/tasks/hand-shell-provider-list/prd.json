@@ -21,14 +21,15 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted in main checkout at 667e405d (commits 4fe5c167, 667e405d). 1 [B4] executed: descriptions.test.ts \"puts hands.json in the host state home\" via `pnpm vitest run .agro/cli/src/lib/hands/__tests__/descriptions.test.ts` exit 0 (16 tests). 2 executed: same file, \"stores the description under <provider>:<name>\" and \"rejects a non-string value\", exit 0. 3 executed: `renameSync(temp, path)` at descriptions.ts:141; test \"replaces hands.json through a temp file\", exit 0 (first worker round used async rename; repaired). 4 [B4] executed: \"keeps the keys of two writes that start at the same time\" with `openSync(lock, \"wx\")` at descriptions.ts:84, exit 0. 5 executed: \"fails with the lock path when the lock stays held past the timeout\", exit 0; reasoned: the module throws DescriptionStoreError, and the command layer (US-002/US-003) maps it to exit 1. 6 executed: \"deletes a stale lock once and retries\" and \"keeps a lock younger than the stale age\", exit 0. 7 executed: \"reads a missing file as an empty map\", \"rejects malformed JSON with the path\", exit 0. 8 [B5] executed: two prune tests, exit 0. 9 executed: `npm --prefix .agro/cli run typecheck` exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/descriptions.ts",
         ".agro/cli/src/lib/hands/__tests__/descriptions.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "667e405d"
     },
     {
       "id": "US-002",
