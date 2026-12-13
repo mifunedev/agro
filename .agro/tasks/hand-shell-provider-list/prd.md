@@ -170,8 +170,9 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] The worker writes the tests first. At the head before US-014, each new test case fails.
-- [ ] Without a filter flag, the `agro hands list` table and `--json` omit each row whose status is not `running` or `paused`.
+- [ ] Without `--all`, the `agro hands list` table and `--json` omit each row whose status is `destroyed`, and show each row of any other status. A unit test proves that rows with status `running`, `paused`, `exited`, and `queued` stay visible.
 - [ ] With `--all`, the table and `--json` show every row, `destroyed` rows included.
+- [ ] No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
 - [ ] The [B5] prune decides from the unfiltered provider rows. A unit test proves that the default listing hides the `destroyed` rows and that console still removes only the names whose rows all have status `destroyed`.
 - [ ] `--provider <p>` applies the same default filter, and `--provider <p> --all` shows every row of `<p>`.
 - [ ] `agro hands --help` lists `--all`.
@@ -263,7 +264,9 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - US-009 found that the `devcontainer.metadata` label with `remoteUser` sets the VS Code attach user, and that no container input sets the folder that attach opens. With no folder, VS Code opens an empty window, and its terminal starts in `$HOME` (`/home/sandbox`). A local attached-container configuration file that sets `remoteUser` overrides the label.
 - Operator decision, 2026-12-13, through the supervisor (review finding 3, option A): the console listing depends on authority. A brain token does not return a console hand that `--operator` created, so the earlier [B5] rule deleted the description of that hand. For console, `agro hands list` removes a description only when the console rows of that name all have status `destroyed`, and keeps the keys of hands that the listing does not return. Docker and exe.dev keep [B5] as written.
 - Operator decision, 2026-12-13, through the supervisor (US-012 diff check, within option A): the operator also approves discarding the 30 `/tmp` entries of the earlier VS Code attach (sockets, scripts, `.X11-unix`) and `/run/motd.dynamic`. They hold no user data. The files under `/etc/ssh` (host keys, `agro.conf`, `agro_authorized_keys/sandbox`, `agro-host`) and `/run/sshd.pid` are provider start-up state that `START_SCRIPT` writes again on each start. They are not container changes to keep.
-- Operator decision, 2026-12-13, through the supervisor (scope change, US-014): `agro hands list` does not show destroyed hands unless an explicit filter asks for them. The default shows only running and paused hands. The filter flag is `--all`, as in `docker ps -a`. The prune keeps reading the unfiltered rows.
+- Operator decision, 2026-12-13, through the supervisor (scope change, US-014): `agro hands list` does not show destroyed hands unless an explicit filter asks for them. The filter flag is `--all`, as in `docker ps -a`. The prune keeps reading the unfiltered rows.
+- Operator decision, 2026-12-13, through the supervisor (US-014 option A): provider status strings differ. A paused docker hand reports `exited`, and a starting console hand reports `queued`. The default list hides only rows with status `destroyed`, and `--all` adds them back. Every other status stays visible.
+- Operator decision, 2026-12-13, through the supervisor (US-014 docs): no file in `instructionFiles` changes, so US-008 does not run again. `CHANGELOG.md` and `agro hands --help` name `--all`. `docs/lifecycle-commands.md` stays correct but does not name `--all`.
 - US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)
