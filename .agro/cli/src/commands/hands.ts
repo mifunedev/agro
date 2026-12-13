@@ -610,7 +610,11 @@ async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, 
     return {};
   }
   for (const provider of fanOut.answered) {
-    const live = fanOut.rows.filter((row) => row.provider === provider).map((row) => handName(row.hand));
+    const live = new Set(fanOut.rows.filter((row) => row.provider === provider).map((row) => handName(row.hand)));
+    const stale = Object.keys(descriptions).some(
+      (key) => key.startsWith(`${provider}:`) && !live.has(key.slice(provider.length + 1)),
+    );
+    if (!stale) continue;
     try {
       await prune(provider, live, store);
     } catch (error) {

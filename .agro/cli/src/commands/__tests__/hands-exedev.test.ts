@@ -117,7 +117,7 @@ describe("agro hands with hands.provider exedev", () => {
   it("selects exedev from the default harness root and needs no brain token", async () => {
     const r = fakeRunner();
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
     expect(h.stderr()).toBe("");
     expect(r.calls.map((c) => c.args)).toEqual([WHOAMI, LS]);
   });
@@ -125,27 +125,27 @@ describe("agro hands with hands.provider exedev", () => {
   it("lists only VMs tagged agro-hand", async () => {
     const r = fakeRunner();
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
-    expect(h.stdout()).toBe(`NAME              STATUS   SSH HOST\n${HAND}  running  ${DEST}\n`);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(`NAME              PROVIDER  STATUS   DESC\n${HAND}  exedev    running  -\n`);
     expect(r.calls.every((c) => c.stdio === "capture")).toBe(true);
   });
 
   it("lists rows as JSON", async () => {
     const h = harness(fakeRunner().run);
-    expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
-    expect(JSON.parse(h.stdout())).toEqual([{ name: HAND, status: "running", sshHost: DEST }]);
+    expect(await runHands(["list", "--provider", "exedev", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout())).toEqual([{ name: HAND, status: "running", sshHost: DEST, provider: "exedev", desc: null }]);
   });
 
   it("prints no hands when no VM carries the tag", async () => {
     const r = fakeRunner({ ls: { status: 0, stdout: JSON.stringify({ vms: [{ vm_name: "x", ssh_dest: "x.exe.xyz", status: "running" }] }) } });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("no hands\n");
   });
 
   it("fails when ssh exe.dev ls fails", async () => {
     const h = harness(fakeRunner({ ls: { status: 255, stderr: "connection refused\n" } }).run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe("agro hands list: ssh exe.dev ls failed with status 255: connection refused\n");
   });
 
@@ -157,7 +157,7 @@ describe("agro hands with hands.provider exedev", () => {
       },
     });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(
       'agro hands: ssh exe.dev whoami failed with status 255: Load key "/dev/null": error in libcrypto; register this brain\'s SSH public key with your exe.dev account: ssh exe.dev ssh-key add "<public key>"\n',
     );
@@ -170,14 +170,14 @@ describe("agro hands with hands.provider exedev", () => {
       whoami: { status: 255, stderr: "Host key verification failed.\r\nmore detail\n" },
     });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe("agro hands: ssh exe.dev whoami failed with status 255: Host key verification failed.\n");
   });
 
   it("reports a spawn failure when ssh cannot start", async () => {
     const r = fakeRunner({ whoami: { status: null, error: new Error("spawn ssh ENOENT") } });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe("agro hands: ssh exe.dev whoami failed with status none: spawn ssh ENOENT\n");
   });
 
@@ -560,13 +560,13 @@ describe("hands provider selection", () => {
     return dir;
   }
 
-  function runList(dir: string, env: NodeJS.ProcessEnv = {}) {
+  function runProbe(dir: string, env: NodeJS.ProcessEnv = {}) {
     const out: string[] = [];
     const err: string[] = [];
     const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
     const r = fakeRunner();
     const deps = { env, userHome: () => dir, readFile: () => undefined, readCredentials: () => undefined, run: r.run };
-    return { result: runHands(["list"], io, deps), stderr: () => err.join(""), calls: r.calls };
+    return { result: runHands(["pause", "x"], io, deps), stderr: () => err.join(""), calls: r.calls };
   }
 
   it.each([
@@ -597,7 +597,7 @@ describe("hands provider selection", () => {
   });
 
   it("exits 1 and names the field when hands.provider is invalid", async () => {
-    const run = runList(home({ hands: { provider: "aws" } }));
+    const run = runProbe(home({ hands: { provider: "aws" } }));
     expect(await run.result).toBe(1);
     expect(run.stderr()).toContain("hands.provider must be one of console, exedev, docker");
     expect(run.calls).toEqual([]);
@@ -605,7 +605,7 @@ describe("hands provider selection", () => {
 
   it("names the new location when the harness agro.json keeps a hands section", async () => {
     const dir = home(undefined, { version: 1, hands: { provider: "exedev" } });
-    const run = runList(dir);
+    const run = runProbe(dir);
     expect(await run.result).toBe(2);
     const notice = run.stderr().split("\n")[0];
     expect(notice).toContain(join(dir, ".agro", "workspaces", "harness", "agro.json"));
@@ -614,7 +614,7 @@ describe("hands provider selection", () => {
   });
 
   it("prints no notice when the harness agro.json has no hands section", async () => {
-    const run = runList(home(undefined, { version: 1 }));
+    const run = runProbe(home(undefined, { version: 1 }));
     expect(await run.result).toBe(2);
     expect(run.stderr()).not.toContain("hands section");
   });
@@ -625,7 +625,7 @@ describe("hands provider selection", () => {
   });
 
   it("keeps console verbs working when agro.json has an unrelated invalid field", async () => {
-    const run = runList(home(undefined, { version: 99 }));
+    const run = runProbe(home(undefined, { version: 99 }));
     expect(await run.result).toBe(2);
     expect(run.stderr()).toContain("no console token");
     expect(run.calls).toEqual([]);

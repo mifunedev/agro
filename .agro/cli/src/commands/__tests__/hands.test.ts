@@ -1,5 +1,5 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readConsoleCredentials, type ConsoleCredentials } from "../../lib/console-auth.js";
@@ -679,6 +679,20 @@ describe("agro hands list across providers", () => {
       "console:quiet-otter": "keep",
       "docker:old": "keep while docker is down",
     });
+  });
+
+  it("creates no description file when none exists", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("leaves the description file unchanged when no key is stale", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    writeDescriptions(f.home, { "console:quiet-otter": "keep" });
+    const before = readFileSync(descriptionsPath({}, f.home), "utf8");
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readFileSync(descriptionsPath({}, f.home), "utf8")).toBe(before);
   });
 
   it("reports a malformed description file on stderr and still lists", async () => {

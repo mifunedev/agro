@@ -194,7 +194,7 @@ describe("agro hands with hands.provider docker", () => {
   it("exits 2 when docker version fails and runs nothing else", async () => {
     const r = fakeDocker({ preflight: { status: 1, stderr: "Cannot connect to the Docker daemon\n" } });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(
       "agro hands: docker is not reachable: Cannot connect to the Docker daemon; start Docker or mount the Docker socket into this brain\n",
     );
@@ -209,26 +209,36 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stderr()).toBe("");
   });
 
-  it("lists the hand name, status, spec, and SSH host", async () => {
+  it("lists the hand name, provider, status, and description", async () => {
     const r = fakeDocker({ hands: [ALPHA, { id: ID2, name: "agro-hand-beta", state: "exited", spec: "n4" }] });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe(
-      "NAME   STATUS   SPEC  SSH HOST\n" + "alpha  running  n2    127.0.0.1:49153\n" + "beta   exited   n4    -\n",
+      "NAME   PROVIDER  STATUS   DESC\n" + "alpha  docker    running  -\n" + "beta   docker    exited   -\n",
     );
+  });
+
+  it("lists the spec and SSH host of each hand as JSON", async () => {
+    const r = fakeDocker({ hands: [ALPHA, { id: ID2, name: "agro-hand-beta", state: "exited", spec: "n4" }] });
+    const h = harness(r.run);
+    expect(await runHands(["list", "--provider", "docker", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout())).toEqual([
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, provider: "docker", desc: null },
+      { name: "beta", status: "exited", spec: "n4", sshHost: null, sshPort: null, provider: "docker", desc: null },
+    ]);
   });
 
   it("lists rows as parseable JSON", async () => {
     const h = harness(fakeDocker({ hands: [ALPHA] }).run);
-    expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "docker", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual([
-      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153 },
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, provider: "docker", desc: null },
     ]);
   });
 
   it("prints no hands when no container carries the label", async () => {
     const h = harness(fakeDocker({ hands: [{ id: ID, name: "agro-hand-alpha", label: "" }] }).run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("no hands\n");
   });
 
@@ -387,7 +397,7 @@ describe("agro hands with hands.provider docker", () => {
   it("refuses --operator and check", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
-    expect(await runHands(["list", "--operator"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["list", "--provider", "docker", "--operator"], h.io, h.deps)).toBe(1);
     expect(await runHands(["check"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
       "agro hands list: --operator applies only to console hands\nagro hands check: check applies only to console hands\n",
