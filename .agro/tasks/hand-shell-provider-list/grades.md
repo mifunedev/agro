@@ -57,3 +57,30 @@ Decision: STOP-OPERATOR — operator cap of 2 rounds reached; remaining top gaps
 
 Revision: b850fa75963ce919a4c118cedacdd72e82be0430. Defect: `describe` provider contradiction between prd.md:44 and prd.md:145; line 145 now excludes only `list`.
 Reason for no graded round: the operator cap of 2 rounds is reached.
+
+## Round 2 (rubric v1)
+
+Operator raised the cap by one round on 2026-12-13.
+Artifact: `.agro/tasks/hand-shell-provider-list/prd.md@b9d2203a8fe6b854e61cae60475d610abef9fc95`. Rubric: v1 at `0972d4055f767b8849b030a3679d21820378d1d7`.
+Edits since the previous round: `b850fa75` describe contradiction; `b9d2203a` citations for exit 2, console preflight, shell argv, store path; shell lookup with a failed provider and a null `sshDest`; lock timeout and stale lock; `SANDBOX_NAME` path into `START_SCRIPT`; 15 s `list()` limit; binary docs, changelog, and skill checks; exe.dev user and no-seed decisions.
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R2-G1 | 1 | 0.963 |
+| R2-G2 | 1 | 0.966 |
+| R2-G3 | 1 | 0.968 |
+
+n: 3 · mean: 0.966 · min: 0.963 · max: 0.968 · sd: 0.003 · mean_prev: 0.935 · sd_prev: 0.015 · spread: 0.015 · delta: 0.031 · decision: continue
+
+Arithmetic check: all ok
+Mean per criterion: C1 1.000 · C2 0.883 · C3 0.917 · C4 1.000 · C5 0.967 · C6 1.000 · C7 1.000 · C8 0.927 · C9 0.983 · C10 1.000
+First-gap counts: C3 2/3, C2 1/3
+Top gaps: C2 (0.012), C3 (0.010), C8 (0.007)
+Verified findings:
+- "A hand uses the `mifunetu` image stage" cites `Dockerfile:69`; the image choice is `mifunetuImageRef` at `docker-provider.ts:649`. The claim is true; the citation is incomplete.
+- The `[vfy]` prompt depends on `SANDBOX_NAME` in `.agro/install/.zshrc:16-17`; the PRD does not cite it.
+- `HOME=/home/sandbox` on a hand has only the US-007 transcript as proof.
+- Test plan omits cases for `--count` descriptions, the `--help` listing, unresolved `describe`, and the skill "choose by DESC" text.
+Rejected findings:
+- sshd `SetEnv` support (R2-G1 C5): the rubric anchor does not require a version check; the US-007 `[vfy]` observation covers it.
+Decision: STOP-OPERATOR — operator cap of 3 rounds reached. No correctness defect remains.
