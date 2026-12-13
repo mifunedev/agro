@@ -167,6 +167,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     "-d",
     "--name",
     `agro-hand-${name}`,
+    "--hostname",
+    `agro-hand-${name}`,
     "--label",
     "agro.hand=1",
     "--label",
@@ -287,6 +289,11 @@ function forkScript(extra: Script = {}, source: { state?: string; spec?: string 
 
 function dockerRuns(calls: Call[]): string[][] {
   return calls.filter((c) => c.cmd === "docker" && c.args[0] === "run").map((c) => c.args);
+}
+
+function handHostname(calls: Call[]): string | undefined {
+  const args = dockerRuns(calls).find((argv) => argv[1] === "-d");
+  return args?.[args.indexOf("--hostname") + 1];
 }
 
 function silent(): void {}
@@ -550,6 +557,15 @@ describe("docker provider create", () => {
     expect(calls.some((c) => c.args[0] === "port")).toBe(false);
   });
 
+  it("sets the hostname of a created hand to its container name", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, { [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`) }),
+    );
+    expect((await provider.create({ name }, silent)).ok).toBe(true);
+    expect(handHostname(calls)).toBe("agro-hand-alpha");
+  });
+
   it("generates a default name", async () => {
     const name = "c0ffee";
     const { provider } = setup(createScript(name, { [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`) }));
@@ -773,6 +789,13 @@ describe("docker provider lifecycle verbs", () => {
     expect(result.value.job).toBeNull();
     expect(result.value.hand).toMatchObject({ id: ID2, name: "copy", spec: "n4", sshPort: 49300, hostKeyAlias: ID2 });
     expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("copy"), seed("copy")]);
+  });
+
+  it("fork sets the hostname of the new hand to its container name and not on the copy container", async () => {
+    const { provider, calls } = setup(sourceN4());
+    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
+    expect(handHostname(calls)).toBe("agro-hand-copy");
+    expect(dockerRuns(calls).find((argv) => argv[1] === "--rm")).not.toContain("--hostname");
   });
 
   it("fork refuses when admission fails and commits nothing", async () => {
@@ -1989,6 +2012,12 @@ describe("docker provider recreate", () => {
     expect(recreateArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha"]));
     expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("alpha"), seed("alpha")]);
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
+  });
+
+  it("sets the hostname of the recreated hand to its container name", async () => {
+    const { provider, calls } = setup(recreateScript());
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
+    expect(handHostname(calls)).toBe("agro-hand-alpha");
   });
 
   it("recreates without the flag when the diff holds only start script writes", async () => {

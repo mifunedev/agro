@@ -669,6 +669,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "-d",
       "--name",
       container,
+      "--hostname",
+      container,
       "--label",
       HAND_LABEL,
       "--label",
