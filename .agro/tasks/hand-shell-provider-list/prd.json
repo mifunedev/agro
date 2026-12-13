@@ -101,8 +101,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted in main checkout at 2b2fe3ff (commits eda42965, 2b2fe3ff). Checks: `pnpm vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0. 1 [A2] executed: docker-provider.ts imports `agro-asset:.agro/install/.zshrc`; create and fork run `docker exec --user sandbox -e AGRO_ZSHRC=<content> <container> sh -c ZSHRC_SEED_SCRIPT`; tests assert the argv for both, exit 0. 2 [A3] executed: tests run ZSHRC_SEED_SCRIPT (`test -s ... ||`) under sh; a non-empty file stays unchanged, exit 0. 3 [A2] executed: runArgv and hands-docker tests assert `-e SANDBOX_NAME=<hand>`, exit 0. 4 [A2] executed: START_SCRIPT test asserts `SetEnv SANDBOX_NAME=%s` into agro.conf, exit 0. 5 [A2] executed: START_SCRIPT reads \"$SANDBOX_NAME\" like \"$AGRO_HAND_PUBKEY\"; test exit 0. 6 [A5] executed: mifunetu-image.test.ts exit 0; the Dockerfile diff is one base-stage line (`COPY .agro/install/.zshrc /opt/agro-assets/.agro/install/`), mifunetu stage unchanged. The worker found that the base-stage build with AGRO_ASSET_ROOT=/opt/agro-assets needs this copy; restricted-root `npm run build` exit 0 after the fix (worker-executed). 7 executed: `npm --prefix .agro/cli run typecheck` exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -110,7 +110,8 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".devcontainer/Dockerfile"
       ],
-      "external": false
+      "external": false,
+      "commit": "2b2fe3ff"
     },
     {
       "id": "US-005",
