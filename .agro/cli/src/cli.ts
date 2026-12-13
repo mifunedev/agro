@@ -310,7 +310,8 @@ exit code.
 
 When [name] is not a registered sandbox, \`${bin} shell\` looks up the hands of
 every provider, as \`${bin} hands list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
-on the one hand with that name. A name that matches a sandbox and a hand, or
+on the one hand with that name. When the hand has no zsh, it runs the login shell
+of the user with \`-l\` instead. A name that matches a sandbox and a hand, or
 hands of two providers, is ambiguous and exits 1.
 `);
 }

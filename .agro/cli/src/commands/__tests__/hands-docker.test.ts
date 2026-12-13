@@ -5,7 +5,7 @@ import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { INSPECT_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
-import { runShellCommand } from "../lifecycle.js";
+import { HAND_LOGIN_SHELL, runShellCommand } from "../lifecycle.js";
 
 const VERSION = "0.41.1";
 const ID = "a1".repeat(32);
@@ -618,7 +618,7 @@ describe("agro hands recreate with docker", () => {
       );
       expect(code).toBe(0);
       expect(shell).toEqual([
-        ["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID2}`, "-o", "Port=49153", "--", "sandbox@127.0.0.1", "zsh -l"],
+        ["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID2}`, "-o", "Port=49153", "--", "sandbox@127.0.0.1", HAND_LOGIN_SHELL],
       ]);
     } finally {
       vi.unstubAllEnvs();

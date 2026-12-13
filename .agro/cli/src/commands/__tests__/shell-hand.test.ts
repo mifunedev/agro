@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
+import { HAND_LOGIN_SHELL, runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
 import { sshOptions, type HandSource } from "../hands.js";
 import { agroConfigPath } from "../../lib/agro-config.js";
 import type { Hand } from "../../lib/hands/provider.js";
@@ -65,7 +66,23 @@ function recorder(result: RunResult = { status: 0 }): { calls: Array<{ cmd: stri
   };
 }
 
-function io(): { err: () => string; io: LifecycleIO } {
+function stubDir(): string {
+  const dir = mkdtempSync(join(tmpdir(), "agro-shell-stub-"));
+  cleanups.push(dir);
+  return dir;
+}
+
+function stub(path: string, marker: string, status: number): void {
+  writeFileSync(path, `#!/bin/sh\necho "${marker} $*"\nexit ${status}\n`);
+  chmodSync(path, 0o755);
+}
+
+function loginShell(env: Record<string, string>): { status: number | null; stdout: string; stderr: string } {
+  const r = spawnSync("/bin/sh", ["-c", HAND_LOGIN_SHELL], { env, encoding: "utf8" });
+  return { status: r.status, stdout: r.stdout, stderr: r.stderr };
+}
+
+function io():{ err: () => string; io: LifecycleIO } {
   const err: string[] = [];
   return { err: () => err.join(""), io: { stdout: () => {}, stderr: (s) => err.push(s) } };
 }
@@ -89,8 +106,28 @@ describe("agro shell <name> across sandboxes and hands", () => {
       await runShellCommand({ bin: "agro", name: "vfy", run, handSources: () => [source("console", []), source("docker", [vfy])] }, io().io),
     ).toBe(7);
     expect(calls).toEqual([
-      { cmd: "ssh", args: ["-t", ...sshOptions(vfy), "--", "sandbox@127.0.0.1", "zsh -l"], stdio: "inherit" },
+      { cmd: "ssh", args: ["-t", ...sshOptions(vfy), "--", "sandbox@127.0.0.1", HAND_LOGIN_SHELL], stdio: "inherit" },
     ]);
+  });
+
+  it("runs the stub zsh with -l when zsh is on PATH", () => {
+    const bin = stubDir();
+    stub(join(bin, "zsh"), "stub-zsh", 0);
+
+    const r = loginShell({ PATH: bin });
+    expect(r.status).toBe(0);
+    expect(r.stdout).toBe("stub-zsh -l\n");
+  });
+
+  it("falls back to SHELL with -l and its exit status when zsh is not on PATH", () => {
+    const bin = stubDir();
+    const shell = join(stubDir(), "login-shell");
+    stub(shell, "stub-login-shell", 7);
+
+    const r = loginShell({ PATH: bin, SHELL: shell });
+    expect(r.stdout).toBe("stub-login-shell -l\n");
+    expect(r.status).toBe(7);
+    expect(r.stderr).not.toContain("command not found");
   });
 
   it("refuses a name that matches a sandbox and a hand as ambiguous", async () => {

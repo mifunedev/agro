@@ -289,6 +289,8 @@ function registeredSandbox(name: string): boolean {
   return SANDBOX_NAME_PATTERN.test(name) && existsSync(entryRoot(name));
 }
 
+export const HAND_LOGIN_SHELL = 'command -v zsh >/dev/null 2>&1 && exec zsh -l; exec "${SHELL:-/bin/sh}" -l';
+
 function sshToHand(
   opts: ShellCommandOptions,
   row: ListedHand,
@@ -304,7 +306,7 @@ function sshToHand(
     return 1;
   }
   const run = opts.run ?? spawnRunner;
-  const r = run("ssh", ["-t", ...sshOptions(row.hand), "--", dest, "zsh -l"], { stdio: "inherit" });
+  const r = run("ssh", ["-t", ...sshOptions(row.hand), "--", dest, HAND_LOGIN_SHELL], { stdio: "inherit" });
   if (r.error?.code === "ENOENT") {
     throw new Error(`ssh is required for \`${opts.bin} shell\` but was not found on PATH`);
   }

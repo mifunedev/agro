@@ -21,6 +21,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Set the internal hostname of a docker hand to its container name `agro-hand-<name>` in create, fork, and recreate ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Make `agro hands list` hide hands with status `destroyed` in the table and in `--json`; add `--all` to show every hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Make `agro hands describe <hand> "<text>"` without `--provider` find the hand on any provider, like `agro shell <hand>`, instead of only on `hands.provider`; it refuses a name that exists on two or more providers ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Make `agro shell <hand>` fall back to the login shell of the user (`$SHELL -l`) when the hand has no zsh, instead of failing with `zsh: command not found` ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 
 ## [0.48.0] - 2026-12-13
 
