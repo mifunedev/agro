@@ -81,8 +81,8 @@
         "The `CHANGELOG.md` `## [Unreleased]` entry of US-001 names the `--persona` flag and stays at 250 characters or less."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0; council-size git grep exit 1 (no line). Reasoned from diff: argument-hint and usage line end [--persona]; § 0 --persona row (no value, off by default); § 2 item 6 neutral default with --persona as the only exception; item 7 maps G1..G<N> to one persona each, examples given, same rubric/anchors/format, mapping recorded in grades.md and fixed per rubric version, replacement keeps slot persona; Rule 2: mapping change is a rubric change; § 3 spread-widening note; outlier rule applies and persona focus alone does not break the rubric; Boundaries /grade and /council rows updated. CHANGELOG entry 210 chars names --persona. Words 3047 -> 3255.",
       "dependsOn": [
         "US-001"
       ],
@@ -90,7 +90,8 @@
         ".agro/skills/grade/SKILL.md",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "e7d6110c"
     }
   ],
   "pr": 1751
