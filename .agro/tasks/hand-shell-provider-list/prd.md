@@ -34,7 +34,8 @@ Status: DRAFT
 - [ ] [B1] The text output is one table with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`. `DESC` shows `-` when no description exists.
 - [ ] [B6] Each `--json` row keeps every key that the provider printed before this change, and adds the keys `provider` and `desc`.
 - [ ] [B7] With `--provider <p>`, the command lists only provider `<p>`. A preflight failure of `<p>` exits 2, as before.
-- [ ] [B5] After a provider answers, the command calls `prune` for that provider. A provider that fails gets no prune.
+- [ ] [B5] After `docker` or `exedev` answers, the command calls `prune` for that provider. A provider that fails gets no prune.
+- [ ] [B5] After `console` answers, the command removes only the `console:<name>` keys whose console rows all have status `destroyed`. The command keeps the keys of console hands that the listing does not return. A unit test proves that the description of an operator-created console hand that the brain-token listing does not return stays in `hands.json`.
 
 ### US-003: Set hand descriptions
 
@@ -245,6 +246,7 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - Operator decision, 2026-12-13, through the supervisor (option A): `docker diff agro-hand-mifune` showed about 4450 changed paths outside `/home/sandbox`. They come from an earlier VS Code attach as root and from Docker `--init`: `/root/.vscode-server`, `/root/.copilot`, `/root/.cache`, the VS Code agent host under `/root`, `/root/.gnupg`, `/root/.ssh/known_hosts`, `/root/.docker/config.json`, `/root/.gitconfig`, `/etc/environment`, `/etc/profile`, `/etc/gitconfig`, `/var/devcontainer/*`, `/usr/local/bin/docker-credential-dev-containers-*`, and `/usr/sbin/docker-init`. The operator approves discarding them.
 - The flag `--discard-container-changes` replaces the plan's earlier rule "A `--force` flag is not added". `recreate` still refuses by default and lists the paths, so a recreate never loses container changes silently. The flag names the exact loss. It is docker only, because only docker hands have a container layer apart from the volume.
 - US-009 found that the `devcontainer.metadata` label with `remoteUser` sets the VS Code attach user, and that no container input sets the folder that attach opens. With no folder, VS Code opens an empty window, and its terminal starts in `$HOME` (`/home/sandbox`). A local attached-container configuration file that sets `remoteUser` overrides the label.
+- Operator decision, 2026-12-13, through the supervisor (review finding 3, option A): the console listing depends on authority. A brain token does not return a console hand that `--operator` created, so the earlier [B5] rule deleted the description of that hand. For console, `agro hands list` removes a description only when the console rows of that name all have status `destroyed`, and keeps the keys of hands that the listing does not return. Docker and exe.dev keep [B5] as written.
 - US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)

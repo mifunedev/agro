@@ -45,24 +45,29 @@
         "[B1] The text output is one table with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`. `DESC` shows `-` when no description exists.",
         "[B6] Each `--json` row keeps every key that the provider printed before this change, and adds the keys `provider` and `desc`.",
         "[B7] With `--provider <p>`, the command lists only provider `<p>`. A preflight failure of `<p>` exits 2, as before.",
-        "[B5] After a provider answers, the command calls `prune` for that provider. A provider that fails gets no prune.",
+        "[B5] After `docker` or `exedev` answers, the command calls `prune` for that provider. A provider that fails gets no prune.",
+        "[B5] After `console` answers, the command removes only the `console:<name>` keys whose console rows all have status `destroyed`. The command keeps the keys of console hands that the listing does not return. A unit test proves that the description of an operator-created console hand that the brain-token listing does not return stays in `hands.json`.",
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": true,
-      "notes": "Accepted in main checkout at 15682e37 (0e359cdf, merge 8a7be5f9, 15682e37). `pnpm test` exit 0 (4247 passed, 2 skipped); hands.test.ts tests named below pass. 1 [B1] executed: \"runs the preflight and list of console, exedev, and docker in that order\". 2 [B2] executed: \"counts a hung preflight as a failure and skips its list\"; preflight commands bounded to 5 s. 3 [B2] executed: \"counts a hung list as a failure\"; list commands bounded to 15 s. 4 [B2] executed: \"skips console without a sign-in and still lists the other providers\"; console goes through the same 5 s wrapper. 5 [B2] executed: \"prints one skipped line for each failed provider\", \"never prints the console token in a skipped line\". 6 [B2][B3] executed: \"exits 0 when one provider answers\", \"exits 1 when no provider answers\". 7 [B1] executed: \"lists console, exedev, and docker in one table with descriptions\". 8 [B6] executed: \"prints JSON rows with the keys of each provider plus provider and desc\". 9 [B7] executed: \"lists only the named provider\", \"exits 2 when the preflight of the named provider fails\". 10 [B5] executed: \"prunes descriptions of providers that answered and keeps those of a failed provider\"; prune runs only when a stale key exists, so list creates no hands.json. 11 executed: `npm --prefix .agro/cli run typecheck` exit 0. Scope widened: hands-docker.test.ts and hands-exedev.test.ts asserted the old bare-list behavior that the PRD changes; they now pass --provider, and the hands.provider validation probe uses `pause x`.",
+      "passes": false,
+      "notes": "Accepted in main checkout at 15682e37 (0e359cdf, merge 8a7be5f9, 15682e37). `pnpm test` exit 0 (4247 passed, 2 skipped); hands.test.ts tests named below pass. 1 [B1] executed: \"runs the preflight and list of console, exedev, and docker in that order\". 2 [B2] executed: \"counts a hung preflight as a failure and skips its list\"; preflight commands bounded to 5 s. 3 [B2] executed: \"counts a hung list as a failure\"; list commands bounded to 15 s. 4 [B2] executed: \"skips console without a sign-in and still lists the other providers\"; console goes through the same 5 s wrapper. 5 [B2] executed: \"prints one skipped line for each failed provider\", \"never prints the console token in a skipped line\". 6 [B2][B3] executed: \"exits 0 when one provider answers\", \"exits 1 when no provider answers\". 7 [B1] executed: \"lists console, exedev, and docker in one table with descriptions\". 8 [B6] executed: \"prints JSON rows with the keys of each provider plus provider and desc\". 9 [B7] executed: \"lists only the named provider\", \"exits 2 when the preflight of the named provider fails\". 10 [B5] executed: \"prunes descriptions of providers that answered and keeps those of a failed provider\"; prune runs only when a stale key exists, so list creates no hands.json. 11 executed: `npm --prefix .agro/cli run typecheck` exit 0. Scope widened: hands-docker.test.ts and hands-exedev.test.ts asserted the old bare-list behavior that the PRD changes; they now pass --provider, and the hands.provider validation probe uses `pause x`. | Reopened for review finding 3, option A (operator decision 2026-12-13): console prune keeps keys of hands the listing does not return.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
-        ".agro/cli/src/commands/hands.ts",
-        ".agro/cli/src/commands/__tests__/hands.test.ts",
-        ".agro/cli/src/lib/hands/provider.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
-        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts"
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/__tests__/descriptions.test.ts",
+        ".agro/cli/src/lib/hands/descriptions.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        "docs/lifecycle-commands.md"
       ],
       "external": false,
-      "commit": "15682e37"
+      "commit": "15682e37",
+      "rounds": 2
     },
     {
       "id": "US-003",
@@ -365,5 +370,5 @@
     }
   ],
   "pr": 1748,
-  "blocked": "Review finding 3 (operator decision needed; the fix changes acceptance row [B5]). `agro hands list` prunes `console:<name>` descriptions of console hands that the current token cannot see. The console list depends on authority: a brain token by default, an operator token with `--operator`. A hand created with `agro hands create --operator --desc \"...\"` is not in the brain-token list, so a later plain `agro hands list` deletes its description permanently. [B5] says that after a provider answers, the command calls `prune` for that provider. Every fix narrows that rule for console. Options: (A) Recommended: for console, prune only the keys whose console row has status `destroyed`, and keep the keys of console hands that the listing does not return. The console list returns destroyed nodes (101 destroyed rows in the US-007 run), so it still cleans the common case and cannot delete a description of a hand that the token cannot see. Docker and exe.dev keep [B5] as written. (B) Prune console keys only when `agro hands list` runs with `--operator`. This is safe only if the operator list is a superset of the brain list, and the code does not prove that. (C) Keep [B5] as written, and record the loss as a known limitation in the docs and Lessons. Review finding 2 is dropped: `agro shell <sandbox>` waits for the hand fan-out because [A4] requires the ambiguity check. That reason goes to Lessons."
+  "blocked": null
 }
