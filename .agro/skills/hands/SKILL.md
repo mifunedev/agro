@@ -4,7 +4,7 @@ description: |
   Choose where work runs: on the host or on a hand. Operate hands with
   agro hands. TRIGGER when: asked where to run a command, run an isolated
   command, offload work to a hand, use agro hands, or list, create, fork,
-  pause, resume, destroy, check, exec on, fetch from, or set the lifecycle of
+  pause, resume, destroy, describe, check, exec on, fetch from, or set the lifecycle of
   a hand. For AGRO validation, use /validate-agro. For interactive
   processes, use /herdr. For checkout isolation, use /worktrees. Does not own
   persistent workspace lifecycle.

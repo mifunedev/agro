@@ -31,7 +31,7 @@ import {
 } from "../lib/hands/console-provider.js";
 import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
-import { descriptionKey, prune, readDescriptions, type Descriptions } from "../lib/hands/descriptions.js";
+import { descriptionKey, prune, readDescriptions, setDescription, type Descriptions } from "../lib/hands/descriptions.js";
 import {
   brainHarnessRoot,
   HAND_PROFILES,
@@ -142,7 +142,7 @@ function sameHost(host: string, sshHost: string): boolean {
   return found === expected || found.startsWith(`${expected}.`);
 }
 
-function sshOptions(hand: Hand): string[] {
+export function sshOptions(hand: Hand): string[] {
   const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
   return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
 }
@@ -194,11 +194,12 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} hands list [--provider console|exedev|docker] [--json]
-  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]
+  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands pause <hand>
   ${bin} hands resume <hand>
   ${bin} hands destroy <hand> [--yes]
+  ${bin} hands describe <hand> "<text>"
   ${bin} hands exec <hand> [--project <owner>/<repo>] -- <command...>
   ${bin} hands fetch <hand> --project <owner>/<repo>
   ${bin} hands check [--ssh-key <uuid>]...
@@ -224,6 +225,14 @@ Listing:
   \`list --json\` prints the keys of each provider plus provider and desc.
   \`list\` removes the descriptions of the hands that an answering provider
   no longer lists.
+
+Descriptions:
+  \`create --desc "<text>"\` stores <text> as the description of each created
+  hand. \`describe <hand> "<text>"\` finds <hand> with the selected provider
+  and stores <text> as its description. Both write
+  \${AGRO_HOME:-~/.agro}/hands.json. \`describe\` exits 1 and writes nothing
+  when the provider does not find <hand>. When the write fails, \`create\`
+  still prints the created hands, and both verbs exit 1.
 
 Authority:
   Console hands run with brain authority or operator authority.
@@ -681,6 +690,7 @@ interface CreateArgs {
   json: boolean;
   count: number;
   idleTimeoutMinutes?: number;
+  desc?: string;
 }
 
 const VALUE_FLAGS = [
@@ -692,6 +702,7 @@ const VALUE_FLAGS = [
   "--ssh-key",
   "--count",
   "--idle-timeout",
+  "--desc",
 ] as const;
 
 function parseIdleTimeout(value: string | undefined): IdleTimeoutSetting | undefined {
@@ -747,6 +758,7 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
     }
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
     if (flag === "--name") args.name = value;
+    else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
     else if (flag === "--profile") {
@@ -910,7 +922,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes } = args;
+  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -939,9 +951,11 @@ async function runCreate(
     sshKeyIds,
     ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
   };
+  const describeCreated = (hands: Hand[]) =>
+    desc === undefined ? Promise.resolve(0) : storeDescriptions(io, deps, prefix, providerId, hands, desc);
   if (count > 1) {
     const desktopWait = desktop ? awaitDesktop : undefined;
-    return createMany(io, deps, provider, prefix, request, count, desktopWait, json);
+    return createMany(io, deps, provider, prefix, request, count, desktopWait, json, describeCreated);
   }
   const created = await provider.create(request, (hand) => {
     last = hand;
@@ -956,13 +970,30 @@ async function runCreate(
     desktop && awaitDesktop !== undefined ? waitDesktop(io, deps, prefix, running, awaitDesktop) : Promise.resolve(undefined);
   if (json) {
     io.stdout(createdLine(running, await waitForDesktop()));
-    return 0;
+    return describeCreated([running]);
   }
   printRunning(io, running, providerId);
+  const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
   const desktopState = await waitForDesktop();
   if (desktopState !== undefined) printDesktop(io, running, desktopState);
-  return placed;
+  return placed !== 0 ? placed : described;
+}
+
+async function storeDescriptions(
+  io: HandsIO,
+  deps: HandsDeps,
+  prefix: string,
+  providerId: HandProviderId,
+  hands: Hand[],
+  text: string,
+): Promise<number> {
+  try {
+    for (const hand of hands) await setDescription(providerId, handName(hand), text, { env: deps.env, home: deps.userHome() });
+    return 0;
+  } catch (error) {
+    return failed(io, prefix, messageOf(error));
+  }
 }
 
 interface CreatedHand {
@@ -1033,6 +1064,7 @@ export async function createMany(
   count: number,
   awaitDesktop: AwaitDesktop | undefined,
   json: boolean,
+  describeCreated: (hands: Hand[]) => Promise<number> = async () => 0,
 ): Promise<number> {
   const launched = launchInSequence(io, deps, provider, prefix, request, count, awaitDesktop);
   const settled: CreatedHand[] = [];
@@ -1049,7 +1081,8 @@ export async function createMany(
   const firstSkipped = settled.length + 1;
   if (firstSkipped === count) io.stderr(`${prefix}: hand ${count} not requested\n`);
   else if (firstSkipped < count) io.stderr(`${prefix}: hands ${firstSkipped} to ${count} not requested\n`);
-  return settled.length === count && settled.every((created) => created.outcome.ok) ? 0 : 1;
+  const described = await describeCreated(settled.flatMap((created) => (created.outcome.ok ? [created.outcome.value] : [])));
+  return settled.length === count && settled.every((created) => created.outcome.ok) && described === 0 ? 0 : 1;
 }
 
 async function waitDesktop(
@@ -1281,6 +1314,28 @@ async function runAction(
   if (!result.ok) return failed(io, prefix, result.error);
   io.stdout(`${ACTION_PAST[verb]} ${parsed.ref}\n`);
   return 0;
+}
+
+const DESCRIBE_USAGE = "describe takes <hand> and <text>";
+
+async function runDescribe(
+  tokens: string[],
+  io: HandsIO,
+  deps: HandsDeps,
+  providerId: HandProviderId,
+  provider: HandProvider,
+  prefix: string,
+) {
+  const flag = tokens.find((token) => token.startsWith("-"));
+  if (flag !== undefined) return failed(io, prefix, `unknown flag "${flag}"`);
+  if (tokens.length === 0) return failed(io, prefix, HAND_MISSING);
+  const [ref, text] = tokens;
+  if (tokens.length !== 2 || text === "") return failed(io, prefix, DESCRIBE_USAGE);
+  const resolved = await provider.resolve(ref);
+  if (!resolved.ok) return failed(io, prefix, resolved.error);
+  const stored = await storeDescriptions(io, deps, prefix, providerId, [resolved.value], text);
+  if (stored === 0) io.stdout(`described ${handName(resolved.value)}\n`);
+  return stored;
 }
 
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -1544,6 +1599,7 @@ export async function runHands(
   const { io: safe, provider } = opened;
   if (verb === "list") return runList(rest, safe, deps, providerId, provider, prefix);
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
+  if (verb === "describe") return runDescribe(rest, safe, deps, providerId, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);

@@ -2946,3 +2946,187 @@ describe("agro hands create --idle-timeout", () => {
     expect(h.stdout()).toBe("");
   });
 });
+
+describe("agro hands create --desc", () => {
+  const CREATED = { status: 202, body: { id: "u9", status: "queued" } };
+  const RUNNING_LYNX = { status: 200, body: { id: "u9", status: "running", orgIndex: 7, alias: "calm-lynx", sshHost: "hand-7.example" } };
+
+  it("stores the description under the console hand that list shows", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create", "--desc", "api work"], f.io, f.deps)).toBe(0);
+    expect(f.calls[0].body).toEqual({ profile: "sandbox" });
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:calm-lynx": "api work" });
+    const listed = fleet([{ status: 200, body: [RUNNING_LYNX.body] }], {}, { userHome: () => f.home });
+    expect(await runHands(["list", "--provider", "console"], listed.io, listed.deps)).toBe(0);
+    expect(listed.stdout()).toContain("calm-lynx  console   running  api work");
+  });
+
+  it("accepts --desc=<text>", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create", "--desc=api work"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:calm-lynx": "api work" });
+  });
+
+  it("gives each hand of --count the same description", async () => {
+    let posted = 0;
+    const fetchStub = (async (input: string | URL | Request, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "POST") {
+        posted += 1;
+        return new Response(JSON.stringify({ id: `u${posted}`, status: "queued" }), { status: 202 });
+      }
+      const id = String(input).slice(String(input).lastIndexOf("/") + 1);
+      const k = Number(id.slice(1));
+      return new Response(JSON.stringify({ id, status: "running", orgIndex: 40 + k, alias: `alias-${k}`, sshHost: "h" }), { status: 200 });
+    }) as typeof fetch;
+    const f = fleet([], {}, { fetch: fetchStub });
+    expect(await runHands(["create", "--ssh-key", "key-1", "--count", "2", "--desc", "batch"], f.io, f.deps)).toBe(0);
+    expect(posted).toBe(2);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:alias-1": "batch", "console:alias-2": "batch" });
+  });
+
+  it("stores the description of an exedev hand", async () => {
+    const calls: string[][] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (args.includes("whoami")) return { status: 0, stdout: "{}" };
+      if (args.includes("ls")) {
+        return { status: 0, stdout: JSON.stringify({ vms: [{ vm_name: "fresh", ssh_dest: "fresh.exe.xyz", status: "running", tags: ["agro-hand"] }] }) };
+      }
+      return { status: 0, stdout: JSON.stringify({ vm_name: "fresh", ssh_dest: "fresh.exe.xyz" }) };
+    };
+    const f = fleet([], {}, { run });
+    expect(await runHands(["create", "--provider", "exedev", "--name", "fresh", "--desc", "remote build"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("name: fresh\nssh host: fresh.exe.xyz\n");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:fresh": "remote build" });
+  });
+
+  it("stores the description of a docker hand", async () => {
+    const version = "0.41.1";
+    const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
+    const run: LifecycleRunner = (cmd, args) => {
+      if (cmd !== "docker") return { status: 0 };
+      const [first, second] = args;
+      if (first === "version") return ok("27.3.1\n");
+      if (first === "info") return ok(`${25 * 1024 ** 3} 32\n`);
+      if (first === "context") return ok("unix:///var/run/docker.sock\n");
+      if (first === "ps") return ok("");
+      if (first === "container" && second === "inspect") return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
+      if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
+        return { status: 1, stdout: "", stderr: "Error response from daemon: get x: no such volume\n" };
+      }
+      if (first === "volume" && second === "inspect") return ok("c0ffee\n");
+      if (first === "run") return ok(`${DOCKER_ID}\n`);
+      if (first === "exec") return ok(`added 1 package\n${version}\n`);
+      if (first === "port") return ok("127.0.0.1:49153\n");
+      return ok("");
+    };
+    const home = freshHome();
+    const keyPath = join(home, ".ssh", "id_ed25519.pub");
+    const f = fleet([], {}, {
+      userHome: () => home,
+      run,
+      version,
+      randomHex: () => "c0ffee",
+      exists: (path) => path === keyPath,
+      readFile: (path) => (path === keyPath ? "ssh-ed25519 AAAA brain@agro\n" : undefined),
+    });
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--desc", "local tests"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toContain("name: dev\n");
+    expect(readDescriptions({ env: {}, home })).toEqual({ "docker:dev": "local tests" });
+  });
+
+  it("reports the created hand and exits 1 when the description write fails", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(descriptionsPath({}, f.home), "{", "utf8");
+    expect(await runHands(["create", "--desc", "api work"], f.io, f.deps)).toBe(1);
+    expect(f.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: calm-lynx\n");
+    expect(f.stderr()).toContain(`agro hands create: ${descriptionsPath({}, f.home)}: malformed JSON`);
+  });
+
+  it("refuses --desc without a value before any request", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create", "--desc"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("agro hands create: --desc requires a value\n");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("writes no description without --desc", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create"], f.io, f.deps)).toBe(0);
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+});
+
+describe("agro hands describe", () => {
+  const OTTER = { id: "u1", orgIndex: 4, alias: "quiet-otter", status: "running", sshHost: "hand-4.example" };
+
+  it("is a hands verb", () => {
+    expect(HANDS_VERBS).toContain("describe");
+  });
+
+  it("resolves the hand through the console and stores the description under its list name", async () => {
+    const f = fleet([{ status: 200, body: OTTER }]);
+    expect(await runHands(["describe", "4", "api work"], f.io, f.deps)).toBe(0);
+    expect(f.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET https://brain-console.example/api/nodes/4"]);
+    expect(f.stdout()).toBe("described quiet-otter\n");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:quiet-otter": "api work" });
+  });
+
+  it("uses --provider to select the provider", async () => {
+    const f = fleet([{ status: 200 }]);
+    expect(await runHands(["describe", "--provider", "exedev", "vm-a", "remote build"], f.io, f.deps)).toBe(0);
+    expect(f.calls).toEqual([]);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:vm-a": "remote build" });
+  });
+
+  it("uses hands.provider from the host config", async () => {
+    const f = fleet([{ status: 200 }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(join(f.home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider: "exedev" } })}\n`, "utf8");
+    expect(await runHands(["describe", "vm-a", "remote build"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:vm-a": "remote build" });
+  });
+
+  it("exits 1 and writes nothing when the provider does not resolve the hand", async () => {
+    const f = fleet([{ status: 404, body: { error: "not found" } }]);
+    expect(await runHands(["describe", "99", "nothing"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("agro hands describe: ");
+    expect(f.stdout()).toBe("");
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("exits 1 and writes nothing for an unknown exedev hand", async () => {
+    const f = fleet([{ status: 200 }]);
+    expect(await runHands(["describe", "--provider", "exedev", "vm-gone", "x"], f.io, f.deps)).toBe(1);
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it.each([
+    [[], HAND_MISSING],
+    [["4"], "describe takes <hand> and <text>"],
+    [["4", "a", "b"], "describe takes <hand> and <text>"],
+    [["4", ""], "describe takes <hand> and <text>"],
+    [["4", "--bogus", "a"], 'unknown flag "--bogus"'],
+  ])("refuses %j before any request", async (tokens, error) => {
+    const f = fleet([{ status: 200, body: OTTER }]);
+    expect(await runHands(["describe", ...tokens], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(`agro hands describe: ${error}\n`);
+    expect(f.calls).toEqual([]);
+  });
+
+  it("exits 1 with the store error on stderr", async () => {
+    const f = fleet([{ status: 200, body: OTTER }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(descriptionsPath({}, f.home), "[]", "utf8");
+    expect(await runHands(["describe", "4", "api work"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(`agro hands describe: ${descriptionsPath({}, f.home)}: expected a JSON object of descriptions\n`);
+    expect(f.stdout()).toBe("");
+  });
+
+  it("is listed with --desc in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain('agro hands describe <hand> "<text>"');
+    expect(help).toContain('[--desc "<text>"]');
+  });
+});
