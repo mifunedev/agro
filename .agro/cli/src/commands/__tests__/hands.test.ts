@@ -670,14 +670,48 @@ describe("agro hands list across providers", () => {
     const f = fleet([{ status: 200, body: [HANDS[0]] }], { docker: true });
     writeDescriptions(f.home, {
       "console:quiet-otter": "keep",
-      "console:gone": "drop",
       "exedev:vm-gone": "drop",
+      "exedev:vm-a": "keep",
       "docker:old": "keep while docker is down",
     });
     expect(await runHands(["list"], f.io, f.deps)).toBe(0);
     expect(readDescriptions({ env: {}, home: f.home })).toEqual({
       "console:quiet-otter": "keep",
+      "exedev:vm-a": "keep",
       "docker:old": "keep while docker is down",
+    });
+  });
+
+  it("keeps the description of an operator console hand that the brain-token listing does not return", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    writeDescriptions(f.home, { "console:operator-hand": "created with --operator", "docker:gone": "drop" });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:operator-hand": "created with --operator" });
+  });
+
+  it("removes a console description only when every console row of the name is destroyed", async () => {
+    const f = fleet([
+      {
+        status: 200,
+        body: [
+          HANDS[0],
+          { id: "u3", orgIndex: 5, alias: "dead-crow", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u4", orgIndex: 6, alias: "twice", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u5", orgIndex: 7, alias: "twice", status: "running", spec: "n2", sshHost: null },
+        ],
+      },
+    ]);
+    writeDescriptions(f.home, {
+      "console:quiet-otter": "keep",
+      "console:dead-crow": "drop",
+      "console:twice": "keep",
+      "console:unlisted": "keep",
+    });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({
+      "console:quiet-otter": "keep",
+      "console:twice": "keep",
+      "console:unlisted": "keep",
     });
   });
 

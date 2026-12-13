@@ -144,17 +144,14 @@ export function setDescription(
   return update(opts, (descriptions) => ({ ...descriptions, [descriptionKey(provider, name)]: description }));
 }
 
-export function staleKey(provider: string, liveNames: Iterable<string>): (key: string) => boolean {
+export type StaleName = (name: string) => boolean;
+
+export function staleKey(provider: string, staleName: StaleName): (key: string) => boolean {
   const prefix = descriptionKey(provider, "");
-  const live = new Set(liveNames);
-  return (key) => key.startsWith(prefix) && !live.has(key.slice(prefix.length));
+  return (key) => key.startsWith(prefix) && staleName(key.slice(prefix.length));
 }
 
-export function prune(
-  provider: string,
-  liveNames: Iterable<string>,
-  opts: DescriptionStoreOptions = {},
-): Promise<Descriptions> {
-  const stale = staleKey(provider, liveNames);
+export function prune(provider: string, staleName: StaleName, opts: DescriptionStoreOptions = {}): Promise<Descriptions> {
+  const stale = staleKey(provider, staleName);
   return update(opts, (descriptions) => Object.fromEntries(Object.entries(descriptions).filter(([key]) => !stale(key))));
 }

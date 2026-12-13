@@ -47,6 +47,7 @@ import {
   staleKey,
   type DescriptionStoreOptions,
   type Descriptions,
+  type StaleName,
 } from "../lib/hands/descriptions.js";
 import {
   brainHarnessRoot,
@@ -650,6 +651,17 @@ function descriptionStore(deps: HandsDeps): DescriptionStoreOptions {
   return { env: deps.env, home: deps.userHome() };
 }
 
+function staleName(provider: HandProviderId, rows: ListedHand[]): StaleName {
+  const hands = rows.filter((row) => row.provider === provider).map((row) => row.hand);
+  if (provider !== "console") {
+    const live = new Set(hands.map(handName));
+    return (name) => !live.has(name);
+  }
+  const kept = new Set(hands.filter((hand) => hand.status !== "destroyed").map(handName));
+  const destroyed = new Set(hands.filter((hand) => hand.status === "destroyed").map(handName));
+  return (name) => destroyed.has(name) && !kept.has(name);
+}
+
 async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut): Promise<Descriptions> {
   const store = descriptionStore(deps);
   let descriptions: Descriptions;
@@ -660,10 +672,10 @@ async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, 
     return {};
   }
   for (const provider of fanOut.answered) {
-    const live = fanOut.rows.filter((row) => row.provider === provider).map((row) => handName(row.hand));
-    if (!Object.keys(descriptions).some(staleKey(provider, live))) continue;
+    const stale = staleName(provider, fanOut.rows);
+    if (!Object.keys(descriptions).some(staleKey(provider, stale))) continue;
     try {
-      await prune(provider, live, store);
+      await prune(provider, stale, store);
     } catch (error) {
       io.stderr(`${prefix}: ${messageOf(error)}\n`);
     }

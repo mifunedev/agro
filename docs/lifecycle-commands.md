@@ -551,10 +551,14 @@ agro hands describe web "web app test runner" --provider docker
 - The descriptions are in `${AGRO_HOME:-~/.agro}/hands.json`. Each key is
   `<provider>:<name>`. Each value is the description. Only this brain reads
   the file. Other brains do not see the descriptions.
-- The provider stays the source of truth for the hands that exist. After a
-  provider answers, `agro hands list` removes the descriptions of the hands
-  that the provider no longer lists. A failed provider keeps its
-  descriptions.
+- The provider stays the source of truth for the hands that exist. After
+  `docker` or `exedev` answers, `agro hands list` removes the descriptions of
+  the hands that the provider no longer lists. After `console` answers,
+  `agro hands list` removes a console description only when each console row
+  with that name has the status `destroyed`. The console listing depends on
+  the token. A brain token does not list the hands that `--operator` created.
+  Thus `agro hands list` keeps the description of a console hand that the
+  listing does not show. A failed provider keeps its descriptions.
 
 ### Shared behavior
 

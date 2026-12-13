@@ -139,12 +139,12 @@ describe("setDescription", () => {
 });
 
 describe("prune", () => {
-  it("removes keys of the provider whose name is not live and keeps other providers", async () => {
+  it("removes keys of the provider whose name is stale and keeps other providers", async () => {
     await setDescription("docker", "live", "keep", opts);
     await setDescription("docker", "gone", "drop", opts);
     await setDescription("console", "gone", "other provider", opts);
     await setDescription("exedev", "x", "other provider", opts);
-    await prune("docker", ["live"], opts);
+    await prune("docker", (name) => name !== "live", opts);
     expect(stored()).toEqual({
       "docker:live": "keep",
       "console:gone": "other provider",
@@ -152,10 +152,16 @@ describe("prune", () => {
     });
   });
 
-  it("removes every key of the provider when no hand is live", async () => {
+  it("removes every key of the provider when every name is stale", async () => {
     await setDescription("docker", "a", "one", opts);
     await setDescription("console", "a", "two", opts);
-    await prune("docker", [], opts);
+    await prune("docker", () => true, opts);
     expect(stored()).toEqual({ "console:a": "two" });
+  });
+
+  it("keeps every key when no name is stale", async () => {
+    await setDescription("console", "a", "one", opts);
+    await prune("console", () => false, opts);
+    expect(stored()).toEqual({ "console:a": "one" });
   });
 });
