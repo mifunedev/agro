@@ -447,8 +447,8 @@
         "Live, after the branch build: `agro hands describe mifune \"<text>\"` without `--provider` exits 0, where `<text>` is the current description of `mifune` from `agro hands list --json`, so the operator's text stays the same. `agro hands list` then shows that description on the `mifune` row. The transcript goes in `evidence/manual-review.md` and the PR Manual review."
       ],
       "priority": 16,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at ceced098 (8bb25334 plus a test-intent fixup). Tests first: advisor ran the new hands.test.ts against the code at d6353e67 in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/commands/__tests__/hands.test.ts` exit 1: 7 failed, 345 passed; all 7 failures are the new \"agro hands describe without --provider\" cases); worktree removed with git-maintenance.sh worktree-remove. Lookup: `runHands` routes `describe` without `--provider` to `runDescribeAll`, which runs `listAllHands` over `handSources` (with `--operator`) and matches with the shared `handsNamed`, also used by `agro shell`; tests \"finds alpha on docker while hands.provider is undefined|console\" and \"finds vm-a on exedev while hands.provider is undefined|console\" (executed, exit 0). Two providers: \"exits 1, names each provider, and writes nothing when the name is on two providers\". Not found: \"exits 1 with a not-found message, the seen hands, and the failed providers\" asserts no `HTTP` and no `404`. `--provider`: unchanged path; two existing tests that relied on the default console provider now pass `--provider console` (their assertions unchanged), and \"uses hands.provider from the host config\" was renamed to \"ignores hands.provider from the host config and finds the hand on its provider\". Help: the Descriptions paragraph names the lookup (help test). CHANGELOG `### Changed` names it. Hashed files: `git diff --exit-code d6353e67 -- <instructionFiles> sandbox-routing fixtures and helper` exit 0; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (with hands and shell-hand tests: 394 passed). `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4331 passed, 2 skipped). Live (build exit 0): `agro hands describe mifune \"<current text>\"` without `--provider` printed `described mifune`, exit 0; `agro hands list` showed the text on the mifune row. Transcript in evidence/manual-review.md and the PR Manual review.",
       "dependsOn": [
         "US-003",
         "US-014"
@@ -459,10 +459,12 @@
         ".agro/cli/src/commands/lifecycle.ts",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "ceced098",
+      "rounds": 1
     }
   ],
   "pr": 1748,
   "blocked": null,
-  "reviewed": "03887027"
+  "reviewed": "ceced098"
 }
