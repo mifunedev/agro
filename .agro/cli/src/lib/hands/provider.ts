@@ -77,7 +77,11 @@ export interface Hand {
   remoteName: string | null;
 }
 
-export type HandOutcome<T> = { ok: true; value: T } | { ok: false; error: string };
+export function handName(hand: Hand): string {
+  return hand.alias ?? hand.index ?? hand.name ?? hand.id;
+}
+
+export type HandOutcome<T> ={ ok: true; value: T } | { ok: false; error: string };
 
 export const HAND_PROFILES = ["agro", "sandbox"] as const;
 

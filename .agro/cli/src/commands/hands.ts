@@ -31,9 +31,11 @@ import {
 } from "../lib/hands/console-provider.js";
 import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
+import { descriptionKey, prune, readDescriptions, type Descriptions } from "../lib/hands/descriptions.js";
 import {
   brainHarnessRoot,
   HAND_PROFILES,
+  handName,
   type HandProfile,
   resolveHandProviderId,
   retiredHandsNotice,
@@ -78,6 +80,8 @@ export type HandsIO = ConsoleIO;
 const RDP_PORT = 3389;
 const DESKTOP_READY_TIMEOUT_MS = 120 * 1000;
 const DESKTOP_POLL_INTERVAL_MS = 5000;
+export const PREFLIGHT_TIMEOUT_MS = 5_000;
+export const LIST_TIMEOUT_MS = 15_000;
 const MAX_COUNT = 10;
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const COUNT_RANGE_ERROR = `--count must be an integer from 1 to ${MAX_COUNT}`;
@@ -189,7 +193,7 @@ export function handsHelp(bin: string): string {
   return `${bin} hands — Create and manage hands and console VMs from a brain or an operator host
 
 Usage:
-  ${bin} hands list [--json]
+  ${bin} hands list [--provider console|exedev|docker] [--json]
   ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands pause <hand>
@@ -206,6 +210,20 @@ Providers:
   Run \`${bin} config set hands.provider exedev\` to select exe.dev hands.
   \`--provider console|exedev|docker\` selects the provider for one call and
   overrides \`hands.provider\`. Put it before or after the verb.
+
+Listing:
+  \`list\` without \`--provider\` ignores \`hands.provider\`. It runs the
+  preflight and the list of console, exedev, and docker, in that order.
+  Each preflight stops after ${PREFLIGHT_TIMEOUT_MS / 1000} seconds and each list after
+  ${LIST_TIMEOUT_MS / 1000} seconds. Console fails without a sign-in. A failed provider
+  prints \`skipped <provider>: <reason>\` on stderr. \`list\` exits 0 when at
+  least one provider answers, else 1. With \`--provider <p>\`, \`list\` shows
+  only provider <p> and exits 2 when its preflight fails.
+  \`list\` prints one table with NAME, PROVIDER, STATUS, and DESC. DESC is
+  the description of the hand in \${AGRO_HOME:-~/.agro}/hands.json, else -.
+  \`list --json\` prints the keys of each provider plus provider and desc.
+  \`list\` removes the descriptions of the hands that an answering provider
+  no longer lists.
 
 Authority:
   Console hands run with brain authority or operator authority.
@@ -415,8 +433,12 @@ prints the \`git remote set-url\` command that fixes it.
 `;
 }
 
+function redactor(token: string): (s: string) => string {
+  return (s) => s.split(token).join("[redacted]");
+}
+
 function hiding(io: HandsIO, token: string): HandsIO {
-  const hide = (s: string): string => s.split(token).join("[redacted]");
+  const hide = redactor(token);
   return { stdout: (s) => io.stdout(hide(s)), stderr: (s) => io.stderr(hide(s)) };
 }
 
@@ -453,91 +475,192 @@ function oneHand(tokens: string[], allowed: string[]): { ok: true; ref: string }
   return { ok: true, ref: refs[0] };
 }
 
+export interface HandSource {
+  provider: HandProviderId;
+  preflight(timeoutMs: number): Promise<HandOutcome<void>>;
+  list(timeoutMs: number): Promise<HandOutcome<Hand[]>>;
+}
+
+export interface ListedHand {
+  provider: HandProviderId;
+  hand: Hand;
+}
+
+export interface ProviderFailure {
+  provider: HandProviderId;
+  reason: string;
+}
+
+export interface HandFanOut {
+  rows: ListedHand[];
+  failures: ProviderFailure[];
+  answered: HandProviderId[];
+}
+
+export interface FanOutRequest {
+  sources: HandSource[];
+  stderr: (line: string) => void;
+  preflightMs?: number;
+  listMs?: number;
+}
+
+function withinLimit<T>(step: string, ms: number, work: () => Promise<HandOutcome<T>>): Promise<HandOutcome<T>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<HandOutcome<T>>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, error: `${step} timed out after ${ms} ms` }), ms);
+  });
+  const settled = Promise.resolve()
+    .then(work)
+    .catch((error: unknown): HandOutcome<T> => ({ ok: false, error: messageOf(error) }));
+  return Promise.race([settled, expired]).finally(() => clearTimeout(timer));
+}
+
+export async function listAllHands(request: FanOutRequest): Promise<HandFanOut> {
+  const preflightMs = request.preflightMs ?? PREFLIGHT_TIMEOUT_MS;
+  const listMs = request.listMs ?? LIST_TIMEOUT_MS;
+  const fanOut: HandFanOut = { rows: [], failures: [], answered: [] };
+  for (const source of request.sources) {
+    const ready = await withinLimit("preflight", preflightMs, () => source.preflight(preflightMs));
+    const listed = ready.ok ? await withinLimit("list", listMs, () => source.list(listMs)) : ready;
+    if (!listed.ok) {
+      fanOut.failures.push({ provider: source.provider, reason: listed.error });
+      request.stderr(`skipped ${source.provider}: ${listed.error}\n`);
+      continue;
+    }
+    fanOut.answered.push(source.provider);
+    fanOut.rows.push(...listed.value.map((hand) => ({ provider: source.provider, hand })));
+  }
+  return fanOut;
+}
+
+function boundedRun(run: LifecycleRunner, ms: number): LifecycleRunner {
+  const deadline = Date.now() + ms;
+  return (cmd, args, opts) => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return { status: null, error: { code: "ETIMEDOUT", message: `${cmd} not started: ${ms} ms limit passed` } };
+    return run(cmd, args, { ...opts, timeoutMs: Math.min(opts.timeoutMs ?? remaining, remaining) });
+  };
+}
+
+function commandSource(deps: HandsDeps, provider: "exedev" | "docker"): HandSource {
+  const preflight = provider === "docker" ? dockerPreflight : exedevPreflight;
+  return {
+    provider,
+    preflight: async (ms) => preflight(boundedRun(deps.run, ms)),
+    list: (ms) => {
+      const bounded = { ...deps, run: boundedRun(deps.run, ms) };
+      return (provider === "docker" ? createDockerProvider(dockerDeps(bounded)) : createExedevProvider(bounded)).list();
+    },
+  };
+}
+
+function consoleSource(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): HandSource {
+  let listMs = LIST_TIMEOUT_MS;
+  let session: ConsoleSession | undefined;
+  const timed: HandsDeps = {
+    ...deps,
+    fetch: (input, init) => deps.fetch(input, { ...init, signal: AbortSignal.timeout(listMs) }),
+  };
+  return {
+    provider: "console",
+    preflight: async () => {
+      session = openConsole(io, timed, operator, prefix);
+      return session.ok ? { ok: true, value: undefined } : { ok: false, error: session.error };
+    },
+    list: async (ms) => {
+      if (session?.ok !== true) return { ok: false, error: "console is not open" };
+      listMs = ms;
+      const listed = await session.provider.list();
+      return listed.ok ? listed : { ok: false, error: session.redact(listed.error) };
+    },
+  };
+}
+
+function handSources(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): HandSource[] {
+  return [consoleSource(io, deps, operator, prefix), commandSource(deps, "exedev"), commandSource(deps, "docker")];
+}
+
+export function allHandSources(io: HandsIO, overrides: Partial<HandsDeps> = {}, prefix = "agro"): HandSource[] {
+  return handSources(io, { ...defaultDeps(), ...overrides }, false, prefix);
+}
+
+function listJson(tokens: string[], io: HandsIO, prefix: string): boolean | undefined {
+  const extra = tokens.find((token) => token !== "--json");
+  if (extra === undefined) return tokens.includes("--json");
+  io.stderr(`${prefix}: ${extra.startsWith("-") ? "unknown flag" : "unexpected argument"} "${extra}"\n`);
+  return undefined;
+}
+
+function providerRow(provider: HandProviderId, hand: Hand): Record<string, unknown> {
+  if (provider === "exedev") return { name: hand.id, status: hand.status, sshHost: hand.sshHost };
+  if (provider === "docker") {
+    return { name: handName(hand), status: hand.status, spec: hand.spec, sshHost: hand.sshHost, sshPort: hand.sshPort ?? null };
+  }
+  const { id, index, alias, name, profile, status, spec, sshHost } = hand;
+  return { id, index: index === null ? null : Number(index), alias, name, profile, status, spec, sshHost };
+}
+
+async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut): Promise<Descriptions> {
+  const store = { env: deps.env, home: deps.userHome() };
+  let descriptions: Descriptions;
+  try {
+    descriptions = readDescriptions(store);
+  } catch (error) {
+    io.stderr(`${prefix}: ${messageOf(error)}\n`);
+    return {};
+  }
+  for (const provider of fanOut.answered) {
+    const live = fanOut.rows.filter((row) => row.provider === provider).map((row) => handName(row.hand));
+    try {
+      await prune(provider, live, store);
+    } catch (error) {
+      io.stderr(`${prefix}: ${messageOf(error)}\n`);
+    }
+  }
+  return descriptions;
+}
+
+async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut, json: boolean): Promise<void> {
+  const descriptions = await storedDescriptions(io, deps, prefix, fanOut);
+  const desc = ({ provider, hand }: ListedHand): string | undefined => descriptions[descriptionKey(provider, handName(hand))];
+  if (json) {
+    const rows = fanOut.rows.map((row) => ({ ...providerRow(row.provider, row.hand), provider: row.provider, desc: desc(row) ?? null }));
+    io.stdout(`${JSON.stringify(rows)}\n`);
+    return;
+  }
+  io.stdout(
+    fanOut.rows.length === 0
+      ? "no hands\n"
+      : formatTable(
+          ["NAME", "PROVIDER", "STATUS", "DESC"],
+          fanOut.rows.map((row) => [handName(row.hand), row.provider, row.hand.status, desc(row) ?? "-"]),
+        ),
+  );
+}
+
 async function runList(
   tokens: string[],
   io: HandsIO,
+  deps: HandsDeps,
   providerId: HandProviderId,
   provider: HandProvider,
   prefix: string,
 ) {
-  const extra = tokens.find((token) => token !== "--json");
-  if (extra !== undefined) {
-    io.stderr(`${prefix}: ${extra.startsWith("-") ? "unknown flag" : "unexpected argument"} "${extra}"\n`);
-    return 1;
-  }
+  const json = listJson(tokens, io, prefix);
+  if (json === undefined) return 1;
   const listed = await provider.list();
   if (!listed.ok) return failed(io, prefix, listed.error);
-  const hands = listed.value;
-  if (providerId === "exedev") return printExedevList(io, hands, tokens.includes("--json"));
-  if (providerId === "docker") return printDockerList(io, hands, tokens.includes("--json"));
-  if (tokens.includes("--json")) {
-    const rows = hands.map(({ id, index, alias, name, profile, status, spec, sshHost }) => ({
-      id,
-      index: index === null ? null : Number(index),
-      alias,
-      name,
-      profile,
-      status,
-      spec,
-      sshHost,
-    }));
-    io.stdout(`${JSON.stringify(rows)}\n`);
-    return 0;
-  }
-  if (hands.length === 0) {
-    io.stdout("no hands\n");
-    return 0;
-  }
-  io.stdout(
-    formatTable(
-      ["INDEX", "ALIAS", "STATUS", "SPEC", "SSH HOST"],
-      hands.map((hand) => [
-        hand.index === null ? "-" : `#${hand.index}`,
-        hand.alias ?? "-",
-        hand.status,
-        hand.spec ?? "-",
-        hand.sshHost ?? "-",
-      ]),
-    ),
-  );
+  const rows = listed.value.map((hand) => ({ provider: providerId, hand }));
+  await printHands(io, deps, prefix, { rows, failures: [], answered: [providerId] }, json);
   return 0;
 }
 
-function printExedevList(io: HandsIO, hands: Hand[], json: boolean): number {
-  if (json) {
-    io.stdout(`${JSON.stringify(hands.map(({ id, status, sshHost }) => ({ name: id, status, sshHost })))}\n`);
-    return 0;
-  }
-  io.stdout(
-    hands.length === 0
-      ? "no hands\n"
-      : formatTable(["NAME", "STATUS", "SSH HOST"], hands.map((hand) => [hand.id, hand.status, hand.sshHost ?? "-"])),
-  );
-  return 0;
-}
-
-function printDockerList(io: HandsIO, hands: Hand[], json: boolean): number {
-  if (json) {
-    const rows = hands.map((hand) => ({
-      name: hand.name ?? hand.label,
-      status: hand.status,
-      spec: hand.spec,
-      sshHost: hand.sshHost,
-      sshPort: hand.sshPort ?? null,
-    }));
-    io.stdout(`${JSON.stringify(rows)}\n`);
-    return 0;
-  }
-  const address = (hand: Hand): string =>
-    hand.sshHost === null ? "-" : hand.sshPort === undefined ? hand.sshHost : `${hand.sshHost}:${hand.sshPort}`;
-  io.stdout(
-    hands.length === 0
-      ? "no hands\n"
-      : formatTable(
-          ["NAME", "STATUS", "SPEC", "SSH HOST"],
-          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", address(hand)]),
-        ),
-  );
+async function runListAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
+  const json = listJson(tokens, io, prefix);
+  if (json === undefined) return 1;
+  const fanOut = await listAllHands({ sources: handSources(io, deps, operator, prefix), stderr: io.stderr });
+  if (fanOut.answered.length === 0) return 1;
+  await printHands(io, deps, prefix, fanOut, json);
   return 0;
 }
 
@@ -1303,15 +1426,20 @@ function takeGlobalFlags(args: string[]): GlobalFlags {
 }
 
 type ConsoleSession =
-  | { ok: false }
-  | { ok: true; io: HandsIO; config: ConsoleConfig; authority: ConsoleAuthority; keyPath: string; provider: ConsoleHandProvider };
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      io: HandsIO;
+      redact: (s: string) => string;
+      config: ConsoleConfig;
+      authority: ConsoleAuthority;
+      keyPath: string;
+      provider: ConsoleHandProvider;
+    };
 
 function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
   const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, operator);
-  if (!resolved.ok) {
-    io.stderr(`${resolved.error}\n`);
-    return { ok: false };
-  }
+  if (!resolved.ok) return { ok: false, error: resolved.error };
   const { config, authority } = resolved;
   const hidden = hiding(io, config.token);
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
@@ -1320,7 +1448,13 @@ function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: st
       ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
       : undefined;
   const provider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
-  return { ok: true, io: hidden, config, authority, keyPath, provider };
+  return { ok: true, io: hidden, redact: redactor(config.token), config, authority, keyPath, provider };
+}
+
+function openConsoleOrReport(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
+  const session = openConsole(io, deps, operator, prefix);
+  if (!session.ok) io.stderr(`${session.error}\n`);
+  return session;
 }
 
 export async function runHands(
@@ -1351,6 +1485,7 @@ export async function runHands(
   const deps = { ...defaultDeps(), ...overrides };
   const notice = retiredHandsNotice(brainHarnessRoot(deps.env, deps.userHome()), deps.env, deps.userHome(), bin);
   if (notice !== undefined) io.stderr(`${bin} hands: ${notice}\n`);
+  if (verb === "list" && flag.provider === undefined) return runListAll(rest, io, deps, flag.operator, `${bin} hands list`);
   let providerId: HandProviderId;
   try {
     providerId = resolveHandProviderId(deps.env, deps.userHome(), flag.provider);
@@ -1381,17 +1516,17 @@ export async function runHands(
   } else if (verb === "lifecycle") {
     const parsed = parseLifecycle(rest);
     if (!parsed.ok) return failed(io, prefix, parsed.error);
-    const session = openConsole(io, deps, flag.operator, prefix);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runLifecycle(parsed.args, session.io, session.provider, prefix) : 2;
   } else if (verb === "check") {
-    const session = openConsole(io, deps, flag.operator, prefix);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
   }
   const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
     if (providerId !== "console") {
       return { io, provider: providerId === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps) };
     }
-    const session = openConsole(io, deps, flag.operator, prefix);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
   };
   if (verb === "create") {
@@ -1403,7 +1538,7 @@ export async function runHands(
   const opened = open();
   if (opened === undefined) return 2;
   const { io: safe, provider } = opened;
-  if (verb === "list") return runList(rest, safe, providerId, provider, prefix);
+  if (verb === "list") return runList(rest, safe, deps, providerId, provider, prefix);
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);

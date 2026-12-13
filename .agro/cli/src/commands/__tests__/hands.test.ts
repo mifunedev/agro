@@ -12,10 +12,16 @@ import {
   normalizeHandRef,
   resolveHandsConsoleConfig,
   createMany,
+  LIST_TIMEOUT_MS,
+  listAllHands,
+  PREFLIGHT_TIMEOUT_MS,
   runHands,
+  type HandSource,
   type HandsDeps,
 } from "../hands.js";
 import type { Hand, HandOutcome, HandProvider, HandStatusReport } from "../../lib/hands/provider.js";
+import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
+import { descriptionsPath, readDescriptions } from "../../lib/hands/descriptions.js";
 
 const TOKEN = "brn_known_secret_token_4f2a";
 const TOKEN_PATH = "/home/sandbox/.agro/brain-token";
@@ -81,6 +87,7 @@ function harness(replies: Reply[], overrides: Partial<HandsDeps> = {}) {
       questions.push(question);
       return false;
     },
+    run: (command) => ({ status: null, error: { code: "ENOENT", message: `spawn ${command} ENOENT` } }),
     ...overrides,
   };
   const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
@@ -194,14 +201,14 @@ describe("hands console config source order", () => {
 describe("agro hands config errors", () => {
   it("exits 2 and sends no request without any token", async () => {
     const h = harness([{ status: 200, body: [] }], { readFile: brainFiles({ [URL_PATH]: "https://c" }).readFile });
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(`${CONSOLE_TOKEN_MISSING}\n`);
     expect(h.calls).toEqual([]);
   });
 
   it("exits 2 and sends no request when the URL file is missing", async () => {
     const h = harness([{ status: 200, body: [] }], { readFile: brainFiles({ [TOKEN_PATH]: TOKEN }).readFile });
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toContain(URL_PATH);
     expect(h.calls).toEqual([]);
     expect(h.all()).not.toContain(TOKEN);
@@ -279,7 +286,7 @@ describe("agro hands authority", () => {
 
   it("--operator exits 2 without credentials and sends no request", async () => {
     const h = harness([{ status: 200, body: [] }]);
-    expect(await runHands(["--operator", "list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["--operator", "--provider", "console", "list"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(`${CONSOLE_CONFIG_MISSING}\n`);
     expect(h.calls).toEqual([]);
   });
@@ -419,43 +426,416 @@ const HANDS = [
   { id: "u2", orgIndex: 12, alias: "bold-heron", status: "paused", spec: "n8", sshHost: null },
 ];
 
-describe("agro hands list", () => {
-  it("prints index, alias, status, spec, and SSH host with the bearer token", async () => {
-    const h = harness([{ status: 200, body: HANDS }]);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+describe("agro hands list --provider console", () => {
+  it("prints one table with name, provider, status, and description with the bearer token", async () => {
+    const h = harness([{ status: 200, body: HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
     expect(h.calls).toHaveLength(1);
     expect(h.calls[0]).toMatchObject({ method: "GET", url: "https://brain-console.example/api/nodes" });
     expect(h.calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
     expect(h.stdout()).toBe(
       [
-        "INDEX  ALIAS        STATUS   SPEC  SSH HOST",
-        "#4     quiet-otter  running  n4    quiet-otter",
-        "#12    bold-heron   paused   n8    -",
+        "NAME         PROVIDER  STATUS   DESC",
+        "quiet-otter  console   running  -",
+        "bold-heron   console   paused   -",
         "",
       ].join("\n"),
     );
     expect(h.all()).not.toContain(TOKEN);
   });
 
-  it("prints JSON with --json", async () => {
-    const h = harness([{ status: 200, body: { nodes: HANDS } }]);
-    expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
+  it("prints JSON with --json and adds provider and desc", async () => {
+    const h = harness([{ status: 200, body: { nodes: HANDS } }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual([
-      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter" },
-      { id: "u2", index: 12, alias: "bold-heron", name: null, profile: null, status: "paused", spec: "n8", sshHost: null },
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", desc: null },
+      { id: "u2", index: 12, alias: "bold-heron", name: null, profile: null, status: "paused", spec: "n8", sshHost: null, provider: "console", desc: null },
     ]);
   });
 
   it("prints no hands for an empty list", async () => {
-    const h = harness([{ status: 200, body: [] }]);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    const h = harness([{ status: 200, body: [] }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("no hands\n");
+  });
+
+  it("runs no exedev or docker command", async () => {
+    const runs: string[] = [];
+    const h = harness([{ status: 200, body: HANDS }], {
+      userHome: () => freshHome(),
+      run: (command) => {
+        runs.push(command);
+        return { status: 0 };
+      },
+    });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(runs).toEqual([]);
   });
 
   it("rejects an unknown flag", async () => {
     const h = harness([{ status: 200, body: [] }]);
     expect(await runHands(["list", "--all"], h.io, h.deps)).toBe(1);
     expect(h.calls).toEqual([]);
+  });
+});
+
+const DOCKER_ID = "a1".repeat(32);
+const EXEDEV_LS = JSON.stringify({
+  vms: [{ vm_name: "vm-a", ssh_dest: "vm-a.exe.xyz", status: "running", tags: ["agro-hand"] }],
+});
+
+interface FleetCall {
+  cmd: string;
+  args: string[];
+  timeoutMs?: number;
+}
+
+function fleetRunner(down: { exedev?: boolean; docker?: boolean } = {}) {
+  const calls: FleetCall[] = [];
+  const ok = (stdout: string): RunResult => ({ status: 0, stdout, stderr: "" });
+  const run: LifecycleRunner = (cmd, args, opts) => {
+    calls.push({ cmd, args, timeoutMs: opts.timeoutMs });
+    if (cmd === "ssh" && args.includes("exe.dev")) {
+      if (down.exedev) return { status: 255, stderr: "exe.dev unreachable\n" };
+      if (args.includes("whoami")) return ok("{}");
+      if (args.includes("ls")) return ok(EXEDEV_LS);
+    }
+    if (cmd === "docker") {
+      if (down.docker) return { status: 1, stderr: "Cannot connect to the Docker daemon\n" };
+      if (args[0] === "version") return ok("27.3.1\n");
+      if (args[0] === "context") return ok("unix:///var/run/docker.sock\n");
+      if (args[0] === "ps") return ok(`${DOCKER_ID}\tagro-hand-alpha\trunning\talpha\tn2\thost\n`);
+      if (args[0] === "port") return ok("127.0.0.1:49153\n");
+      return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
+    }
+    return { status: 1 };
+  };
+  const order = () => calls.map((call) => (call.cmd === "docker" ? `docker ${call.args[0]}` : `exedev ${call.args.at(-2) === "ls" ? "ls" : call.args.at(-2)}`));
+  return { calls, run, order };
+}
+
+function freshHome(): string {
+  const dir = mkdtempSync(join(tmpdir(), "agro-hands-fleet-"));
+  cleanupHomes.push(dir);
+  return dir;
+}
+
+const cleanupHomes: string[] = [];
+afterAll(() => {
+  for (const dir of cleanupHomes) rmSync(dir, { recursive: true, force: true });
+});
+
+function writeDescriptions(home: string, descriptions: Record<string, string>): void {
+  const path = descriptionsPath({}, home);
+  mkdirSync(join(home, ".agro"), { recursive: true });
+  writeFileSync(path, JSON.stringify(descriptions), "utf8");
+}
+
+function fleet(replies: Reply[], down: { exedev?: boolean; docker?: boolean } = {}, overrides: Partial<HandsDeps> = {}) {
+  const home = freshHome();
+  const runner = fleetRunner(down);
+  const h = harness(replies, { userHome: () => home, run: runner.run, hostname: () => "brain-host", exists: () => false, ...overrides });
+  return { ...h, home, runner };
+}
+
+describe("agro hands list across providers", () => {
+  it("lists console, exedev, and docker in one table with descriptions", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    writeDescriptions(f.home, { "console:quiet-otter": "api work", "docker:alpha": "local tests" });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toBe("");
+    expect(f.stdout()).toBe(
+      [
+        "NAME         PROVIDER  STATUS   DESC",
+        "quiet-otter  console   running  api work",
+        "bold-heron   console   paused   -",
+        "vm-a         exedev    running  -",
+        "alpha        docker    running  local tests",
+        "",
+      ].join("\n"),
+    );
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it("runs the preflight and list of console, exedev, and docker in that order", async () => {
+    const order: string[] = [];
+    const f = fleet([{ status: 200, body: [] }]);
+    const fetch = f.deps.fetch!;
+    const run = f.runner.run;
+    f.deps.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      order.push("console list");
+      return fetch(input, init);
+    }) as typeof globalThis.fetch;
+    f.deps.run = (cmd, args, opts) => {
+      order.push(cmd === "docker" ? `docker ${args[0]}` : `exedev ${args.includes("whoami") ? "whoami" : "ls"}`);
+      return run(cmd, args, opts);
+    };
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(order.filter((step) => step !== "docker context" && step !== "docker port")).toEqual([
+      "console list",
+      "exedev whoami",
+      "exedev ls",
+      "docker version",
+      "docker ps",
+    ]);
+  });
+
+  it("ignores hands.provider in the host config", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(join(f.home, ".agro", "config.json"), JSON.stringify({ version: 1, hands: { provider: "docker" } }), "utf8");
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toContain("quiet-otter  console");
+    expect(f.stdout()).toContain("vm-a         exedev");
+  });
+
+  it("skips console without a sign-in and still lists the other providers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], {}, { readFile: brainFiles({}).readFile });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toBe(`skipped console: ${CONSOLE_TOKEN_MISSING}\n`);
+    expect(f.calls).toEqual([]);
+    expect(f.stdout()).toBe(
+      ["NAME   PROVIDER  STATUS   DESC", "vm-a   exedev    running  -", "alpha  docker    running  -", ""].join("\n"),
+    );
+  });
+
+  it("prints one skipped line for each failed provider and exits 0 when one provider answers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { exedev: true, docker: true });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toBe(
+      "skipped exedev: ssh exe.dev whoami failed with status 255: exe.dev unreachable\n" +
+        "skipped docker: docker is not reachable: Cannot connect to the Docker daemon; start Docker or mount the Docker socket into this brain\n",
+    );
+    expect(f.stdout()).toContain("quiet-otter  console");
+  });
+
+  it("skips a provider whose list fails after its preflight", async () => {
+    const f = fleet([{ status: 500, body: { error: "boom" } }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toMatch(/^skipped console: .+\n$/);
+    expect(f.stdout()).toContain("vm-a");
+  });
+
+  it("exits 1 when no provider answers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { exedev: true, docker: true }, { readFile: brainFiles({}).readFile });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(1);
+    expect(f.stderr().split("\n").filter(Boolean).map((line) => line.split(":")[0])).toEqual([
+      "skipped console",
+      "skipped exedev",
+      "skipped docker",
+    ]);
+    expect(f.stdout()).toBe("");
+  });
+
+  it("bounds each preflight command to 5 seconds and each list command to 15 seconds", async () => {
+    const f = fleet([{ status: 200, body: [] }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    const bound = (name: string) => f.runner.calls.find((call) => (call.cmd === "docker" ? call.args[0] : call.args.at(-2)) === name)!.timeoutMs!;
+    expect(bound("whoami")).toBeGreaterThan(0);
+    expect(bound("whoami")).toBeLessThanOrEqual(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("version")).toBeLessThanOrEqual(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("ls")).toBeGreaterThan(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("ls")).toBeLessThanOrEqual(LIST_TIMEOUT_MS);
+    expect(bound("ps")).toBeGreaterThan(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("ps")).toBeLessThanOrEqual(LIST_TIMEOUT_MS);
+    expect(PREFLIGHT_TIMEOUT_MS).toBe(5_000);
+    expect(LIST_TIMEOUT_MS).toBe(15_000);
+  });
+
+  it("gives the console list request an abort signal", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const f = fleet([{ status: 200, body: [] }]);
+    const fetch = f.deps.fetch!;
+    f.deps.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return fetch(input, init);
+    }) as typeof globalThis.fetch;
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+  });
+
+  it("prints JSON rows with the keys of each provider plus provider and desc", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    writeDescriptions(f.home, { "exedev:vm-a": "remote build" });
+    expect(await runHands(["list", "--json"], f.io, f.deps)).toBe(0);
+    expect(JSON.parse(f.stdout())).toEqual([
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", desc: null },
+      { name: "vm-a", status: "running", sshHost: "vm-a.exe.xyz", provider: "exedev", desc: "remote build" },
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, provider: "docker", desc: null },
+    ]);
+  });
+
+  it("prunes descriptions of providers that answered and keeps those of a failed provider", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }], { docker: true });
+    writeDescriptions(f.home, {
+      "console:quiet-otter": "keep",
+      "console:gone": "drop",
+      "exedev:vm-gone": "drop",
+      "docker:old": "keep while docker is down",
+    });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({
+      "console:quiet-otter": "keep",
+      "docker:old": "keep while docker is down",
+    });
+  });
+
+  it("reports a malformed description file on stderr and still lists", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(descriptionsPath({}, f.home), "{", "utf8");
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toContain(`agro hands list: ${descriptionsPath({}, f.home)}: malformed JSON`);
+    expect(f.stdout()).toContain("quiet-otter  console   running  -");
+  });
+
+  it("applies --operator to the console provider", async () => {
+    const f = fleet([{ status: 200, body: [] }], {}, { env: ENV_TOKEN, readCredentials: credentials("cred") });
+    expect(await runHands(["list", "--operator"], f.io, f.deps)).toBe(0);
+    expect(f.calls.map((c) => c.url)).toEqual(["https://console.mifune.dev/api/nodes"]);
+  });
+
+  it("never prints the console token in a skipped line", async () => {
+    const failing = (async () => {
+      throw new Error(`connect refused for ${TOKEN}`);
+    }) as typeof fetch;
+    const f = fleet([{ status: 200 }], {}, { fetch: failing });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toContain("skipped console: request failed");
+    expect(f.all()).not.toContain(TOKEN);
+  });
+});
+
+describe("agro hands list with --provider", () => {
+  it("lists only the named provider", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    expect(await runHands(["list", "--provider", "exedev"], f.io, f.deps)).toBe(0);
+    expect(f.calls).toEqual([]);
+    expect(f.runner.calls.every((call) => call.cmd === "ssh")).toBe(true);
+    expect(f.stdout()).toBe(["NAME  PROVIDER  STATUS   DESC", "vm-a  exedev    running  -", ""].join("\n"));
+  });
+
+  it("exits 2 when the preflight of the named provider fails", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { docker: true });
+    expect(await runHands(["list", "--provider", "docker"], f.io, f.deps)).toBe(2);
+    expect(f.stderr()).toContain("agro hands: docker is not reachable");
+    expect(f.stdout()).toBe("");
+  });
+
+  it("prunes only the named provider", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    writeDescriptions(f.home, { "exedev:vm-gone": "drop", "console:gone": "keep" });
+    expect(await runHands(["list", "--provider", "exedev"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:gone": "keep" });
+  });
+});
+
+function source(
+  provider: HandSource["provider"],
+  events: string[],
+  behavior: { preflight?: () => Promise<HandOutcome<void>>; list?: () => Promise<HandOutcome<Hand[]>> } = {},
+): HandSource {
+  return {
+    provider,
+    preflight: (timeoutMs) => {
+      events.push(`${provider} preflight ${timeoutMs}`);
+      return behavior.preflight?.() ?? Promise.resolve({ ok: true, value: undefined });
+    },
+    list: (timeoutMs) => {
+      events.push(`${provider} list ${timeoutMs}`);
+      return behavior.list?.() ?? Promise.resolve({ ok: true, value: [listedHand(`${provider}-1`)] });
+    },
+  };
+}
+
+const never = <T,>(): Promise<T> => new Promise<T>(() => {});
+
+function listedHand(id: string): Hand {
+  return {
+    id,
+    label: id,
+    index: null,
+    alias: null,
+    name: id,
+    profile: null,
+    status: "running",
+    spec: null,
+    sshHost: null,
+    sshDest: null,
+    hostKeyAlias: id,
+    remoteName: null,
+  };
+}
+
+describe("listAllHands", () => {
+  it("runs each preflight and list in source order with the default limits", async () => {
+    const events: string[] = [];
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [source("console", events), source("exedev", events), source("docker", events)],
+      stderr: (line) => lines.push(line),
+    });
+    expect(events).toEqual([
+      "console preflight 5000",
+      "console list 15000",
+      "exedev preflight 5000",
+      "exedev list 15000",
+      "docker preflight 5000",
+      "docker list 15000",
+    ]);
+    expect(result.rows.map((row) => [row.provider, row.hand.id])).toEqual([
+      ["console", "console-1"],
+      ["exedev", "exedev-1"],
+      ["docker", "docker-1"],
+    ]);
+    expect(result.failures).toEqual([]);
+    expect(result.answered).toEqual(["console", "exedev", "docker"]);
+    expect(lines).toEqual([]);
+  });
+
+  it("counts a hung preflight as a failure and skips its list", async () => {
+    const events: string[] = [];
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [source("console", events, { preflight: never }), source("docker", events)],
+      stderr: (line) => lines.push(line),
+      preflightMs: 10,
+      listMs: 10,
+    });
+    expect(events).toEqual(["console preflight 10", "docker preflight 10", "docker list 10"]);
+    expect(result.failures).toEqual([{ provider: "console", reason: "preflight timed out after 10 ms" }]);
+    expect(result.answered).toEqual(["docker"]);
+    expect(lines).toEqual(["skipped console: preflight timed out after 10 ms\n"]);
+  });
+
+  it("counts a hung list as a failure", async () => {
+    const events: string[] = [];
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [source("exedev", events, { list: never }), source("docker", events)],
+      stderr: (line) => lines.push(line),
+      preflightMs: 10,
+      listMs: 10,
+    });
+    expect(result.rows.map((row) => row.provider)).toEqual(["docker"]);
+    expect(result.failures).toEqual([{ provider: "exedev", reason: "list timed out after 10 ms" }]);
+    expect(lines).toEqual(["skipped exedev: list timed out after 10 ms\n"]);
+  });
+
+  it("counts a thrown preflight or list as a failure", async () => {
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [
+        source("console", [], { preflight: () => Promise.reject(new Error("no sign-in")) }),
+        source("exedev", [], { list: () => Promise.reject(new Error("bad json")) }),
+        source("docker", [], { list: async () => ({ ok: false, error: "docker ps failed" }) }),
+      ],
+      stderr: (line) => lines.push(line),
+    });
+    expect(result.rows).toEqual([]);
+    expect(result.answered).toEqual([]);
+    expect(lines).toEqual(["skipped console: no sign-in\n", "skipped exedev: bad json\n", "skipped docker: docker ps failed\n"]);
   });
 });
 
