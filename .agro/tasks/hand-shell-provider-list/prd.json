@@ -219,13 +219,14 @@
         "The story changes no tracked file and no container."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted (no tracked change; evidence/vscode-attach-probe.md is local by .gitignore policy). 1 executed: the file exists (559 KB, includes the full docker diff). 2 executed (sources): attach runs the Dev Containers CLI set-up, which reads Config.Labels[\"devcontainer.metadata\"] of the container (devcontainers/cli imageMetadata.ts getImageMetadataFromContainer), so a docker run --label is honored; remoteUser sets the exec user (cli utils.ts: containerUser = remoteUser || Config.User || root); VS Code docs attach-container: remoteUser \"Overrides the user that VS Code runs as\". 3 executed (sources): workspaceFolder is not a label property (containers.dev json_reference marks it without the label tag); attach takes the folder only from the local attached config file (nameConfigs/<container>.json, then imageConfigs/<image>.json), and with none it opens an empty window; the attached config file merges last and wins for remoteUser (containers.dev spec merge logic). 4 executed: label devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]. 5 executed: mifune Config.User root, WorkingDir /home/sandbox, Hostname 60146a6c2528, volume agro-hand-mifune at /home/sandbox, network agro-hands, no devcontainer.metadata label; docker diff 4505 lines (the advisor re-ran and summarized it). The Config.Env read was BLOCKED by the container-inspect guard; the criterion does not require it. 6 executed: git status clean; only inspect and diff ran.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/hand-shell-provider-list/evidence/vscode-attach-probe.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "1a46e857"
     },
     {
       "id": "US-010",
@@ -359,5 +360,6 @@
       "external": false
     }
   ],
-  "pr": 1748
+  "pr": 1748,
+  "blocked": "US-012 rule (4) stop (operator decision needed). `docker diff agro-hand-mifune` shows changes outside /home/sandbox that a recreate would lose (about 4450 paths). They come from the earlier VS Code attach as root and from docker --init: /root/.vscode-server (4400), /root/.copilot (13, session state and logs), /root/.cache (18), /root/.config/Code/agent-host (6), /root/.gnupg (4), /root/.ssh/known_hosts, /root/.docker/config.json, /root/.gitconfig, /etc/environment, /etc/profile, /etc/gitconfig, /var/devcontainer/.patchEtc{Environment,Profile}Marker, /usr/local/bin/docker-credential-dev-containers-{30d2fca6,d1b675fc}, /usr/sbin/docker-init. No data on the volume is at risk. Options: (A) Recommended: approve discarding them. VS Code reinstalls its server under /home/sandbox/.vscode-server when it attaches as sandbox. Then US-011 changes as follows: recreate still refuses by default and lists the paths, and a docker-only flag --discard-container-changes lets the operator recreate after reading the list. This replaces the criterion \"A --force flag is not added\". (B) Preserve /root/.copilot and /root/.vscode-server/extensions/extensions.json by copying them to the volume before the recreate. (C) Leave mifune as it is and ship only new-hand support (US-010, US-011). Probe facts that change US-013: the label sets the attach user (devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]), but no container input can set the folder that attach opens. With no folder, VS Code opens an empty window, and its terminal starts in $HOME=/home/sandbox. A local attached-config file (nameConfigs/agro-hand-mifune.json or imageConfigs/<image>.json) that sets remoteUser overrides the label. US-010 (new hands carry the label) does not depend on this decision."
 }
