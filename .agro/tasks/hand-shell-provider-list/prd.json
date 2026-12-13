@@ -50,8 +50,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Accepted in main checkout at 15682e37 (0e359cdf, merge 8a7be5f9, 15682e37). `pnpm test` exit 0 (4247 passed, 2 skipped); hands.test.ts tests named below pass. 1 [B1] executed: \"runs the preflight and list of console, exedev, and docker in that order\". 2 [B2] executed: \"counts a hung preflight as a failure and skips its list\"; preflight commands bounded to 5 s. 3 [B2] executed: \"counts a hung list as a failure\"; list commands bounded to 15 s. 4 [B2] executed: \"skips console without a sign-in and still lists the other providers\"; console goes through the same 5 s wrapper. 5 [B2] executed: \"prints one skipped line for each failed provider\", \"never prints the console token in a skipped line\". 6 [B2][B3] executed: \"exits 0 when one provider answers\", \"exits 1 when no provider answers\". 7 [B1] executed: \"lists console, exedev, and docker in one table with descriptions\". 8 [B6] executed: \"prints JSON rows with the keys of each provider plus provider and desc\". 9 [B7] executed: \"lists only the named provider\", \"exits 2 when the preflight of the named provider fails\". 10 [B5] executed: \"prunes descriptions of providers that answered and keeps those of a failed provider\"; prune runs only when a stale key exists, so list creates no hands.json. 11 executed: `npm --prefix .agro/cli run typecheck` exit 0. Scope widened: hands-docker.test.ts and hands-exedev.test.ts asserted the old bare-list behavior that the PRD changes; they now pass --provider, and the hands.provider validation probe uses `pause x`. | Reopened for review finding 3, option A (operator decision 2026-12-13): console prune keeps keys of hands the listing does not return.",
+      "passes": true,
+      "notes": "Accepted in main checkout at 15682e37 (0e359cdf, merge 8a7be5f9, 15682e37). `pnpm test` exit 0 (4247 passed, 2 skipped); hands.test.ts tests named below pass. 1 [B1] executed: \"runs the preflight and list of console, exedev, and docker in that order\". 2 [B2] executed: \"counts a hung preflight as a failure and skips its list\"; preflight commands bounded to 5 s. 3 [B2] executed: \"counts a hung list as a failure\"; list commands bounded to 15 s. 4 [B2] executed: \"skips console without a sign-in and still lists the other providers\"; console goes through the same 5 s wrapper. 5 [B2] executed: \"prints one skipped line for each failed provider\", \"never prints the console token in a skipped line\". 6 [B2][B3] executed: \"exits 0 when one provider answers\", \"exits 1 when no provider answers\". 7 [B1] executed: \"lists console, exedev, and docker in one table with descriptions\". 8 [B6] executed: \"prints JSON rows with the keys of each provider plus provider and desc\". 9 [B7] executed: \"lists only the named provider\", \"exits 2 when the preflight of the named provider fails\". 10 [B5] executed: \"prunes descriptions of providers that answered and keeps those of a failed provider\"; prune runs only when a stale key exists, so list creates no hands.json. 11 executed: `npm --prefix .agro/cli run typecheck` exit 0. Scope widened: hands-docker.test.ts and hands-exedev.test.ts asserted the old bare-list behavior that the PRD changes; they now pass --provider, and the hands.provider validation probe uses `pause x`. | Reopened for review finding 3, option A (operator decision 2026-12-13): console prune keeps keys of hands the listing does not return. Round 2 accepted at 72b3a2c9: [B5] docker/exedev prune unchanged (hands.test.ts prune cases); [B5] console prunes only names whose rows are all destroyed, operator-created hand not listed keeps its key (new hands.test.ts cases); advisor ran `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/cli/src/lib/hands .agro/cli/src/commands/__tests__/shell-hand.test.ts` exit 0 (732 passed) and `npm --prefix .agro/cli run typecheck` exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -66,7 +66,7 @@
         "docs/lifecycle-commands.md"
       ],
       "external": false,
-      "commit": "15682e37",
+      "commit": "72b3a2c9",
       "rounds": 2
     },
     {
@@ -370,5 +370,6 @@
     }
   ],
   "pr": 1748,
-  "blocked": null
+  "blocked": null,
+  "reviewed": "72b3a2c9"
 }
