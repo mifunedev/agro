@@ -427,11 +427,11 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": null,
-      "rounds": 0
+      "commit": "03887027",
+      "rounds": 1
     }
   ],
   "pr": 1748,
-  "blocked": null,
+  "blocked": "US-015 live step blocked. Unit work is accepted-ready at 03887027 (all unit gates pass). `agro hands recreate mifune --provider docker` (branch build, no flag) exited 1 and changed nothing. It listed 33 paths outside /home/sandbox. 28 of them are in approved groups: /etc/environment, /etc/profile, /etc/gitconfig, /usr/local/bin/docker-credential-dev-containers-34e343ad-..., /var/devcontainer/.patchEtcEnvironmentMarker and .patchEtcProfileMarker, the /tmp VS Code sockets, scripts, and .X11-unix (vscode-ah-fwd-4UJx7M/*, vscode-ah-rNbRaK, vscode-git-d80cd15824.sock, vscode-ipc-dfa0433c-....sock, vscode-remote-containers-{,ipc-,server-}34e343ad-...*, mcp-DCXRfZ, devcontainers-4ed8757f-.../env-loginInteractiveShell.json, .X11-unix/X0), and the parent directories /etc, /tmp, /usr, /usr/local, /usr/local/bin, /var. Not in the approved list: /tmp/sandbox-code-zsh, /tmp/sandbox-code-zsh/.zlogin, /tmp/sandbox-code-zsh/.zprofile, /tmp/sandbox-code-zsh/.zshenv, /tmp/sandbox-code-zsh/.zshrc. These are the zsh shell-integration files that VS Code writes in /tmp when it attaches as user `sandbox` with zsh (the earlier attach was as root, so the US-012 diff did not have them). They hold no user data; VS Code writes them again on the next attach. Need: approve discarding /tmp/sandbox-code-zsh/* so that the story runs `agro hands recreate mifune --provider docker --discard-container-changes`, then checks `docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` and `hostname` in `agro shell mifune`. Side note: these paths show that a VS Code attach as `sandbox` with zsh happened on mifune since US-012; US-013 stays false until the operator reports it.",
   "reviewed": "fa884bfc"
 }
