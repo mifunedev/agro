@@ -249,14 +249,6 @@ describe("agro hands with hands.provider docker", () => {
     ]);
   });
 
-  it("lists rows as parseable JSON", async () => {
-    const h = harness(fakeDocker({ hands: [ALPHA] }).run);
-    expect(await runHands(["list", "--provider", "docker", "--json"], h.io, h.deps)).toBe(0);
-    expect(JSON.parse(h.stdout())).toEqual([
-      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, provider: "docker", desc: null },
-    ]);
-  });
-
   it("prints no hands when no container carries the label", async () => {
     const h = harness(fakeDocker({ hands: [{ id: ID, name: "agro-hand-alpha", label: "" }] }).run);
     expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(0);

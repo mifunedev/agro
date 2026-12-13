@@ -91,7 +91,6 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls).toEqual([
       { cmd: "ssh", args: ["-t", ...sshOptions(vfy), "--", "sandbox@127.0.0.1", "zsh -l"], stdio: "inherit" },
     ]);
-    expect(calls[0].args).toContain("sandbox@127.0.0.1");
   });
 
   it("refuses a name that matches a sandbox and a hand as ambiguous", async () => {

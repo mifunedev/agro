@@ -4,7 +4,6 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   DescriptionStoreError,
-  deleteDescription,
   descriptionsPath,
   prune,
   readDescriptions,
@@ -136,15 +135,6 @@ describe("setDescription", () => {
     await expect(setDescription("docker", "a", "x", opts)).rejects.toThrow(join(stateDir, "hands.json"));
     expect(readFileSync(join(stateDir, "hands.json"), "utf8")).toBe("{bad");
     expect(existsSync(lockPath())).toBe(false);
-  });
-});
-
-describe("deleteDescription", () => {
-  it("removes one key and keeps the others", async () => {
-    await setDescription("docker", "a", "one", opts);
-    await setDescription("docker", "b", "two", opts);
-    await deleteDescription("docker", "a", opts);
-    expect(stored()).toEqual({ "docker:b": "two" });
   });
 });
 

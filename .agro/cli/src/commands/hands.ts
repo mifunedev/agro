@@ -39,7 +39,15 @@ import {
   type DockerHandProvider,
 } from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
-import { descriptionKey, prune, readDescriptions, setDescription, type Descriptions } from "../lib/hands/descriptions.js";
+import {
+  descriptionKey,
+  prune,
+  readDescriptions,
+  setDescription,
+  staleKey,
+  type DescriptionStoreOptions,
+  type Descriptions,
+} from "../lib/hands/descriptions.js";
 import {
   brainHarnessRoot,
   HAND_PROFILES,
@@ -573,15 +581,21 @@ function boundedRun(run: LifecycleRunner, ms: number): LifecycleRunner {
   };
 }
 
-function commandSource(deps: HandsDeps, provider: "exedev" | "docker"): HandSource {
-  const preflight = provider === "docker" ? dockerPreflight : exedevPreflight;
+type CommandProviderId = Exclude<HandProviderId, "console">;
+
+function commandPreflight(provider: CommandProviderId, run: LifecycleRunner): HandOutcome<void> {
+  return provider === "docker" ? dockerPreflight(run) : exedevPreflight(run);
+}
+
+function commandProvider(provider: CommandProviderId, deps: HandsDeps): HandProvider {
+  return provider === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
+}
+
+function commandSource(deps: HandsDeps, provider: CommandProviderId): HandSource {
   return {
     provider,
-    preflight: async (ms) => preflight(boundedRun(deps.run, ms)),
-    list: (ms) => {
-      const bounded = { ...deps, run: boundedRun(deps.run, ms) };
-      return (provider === "docker" ? createDockerProvider(dockerDeps(bounded)) : createExedevProvider(bounded)).list();
-    },
+    preflight: async (ms) => commandPreflight(provider, boundedRun(deps.run, ms)),
+    list: (ms) => commandProvider(provider, { ...deps, run: boundedRun(deps.run, ms) }).list(),
   };
 }
 
@@ -631,8 +645,12 @@ function providerRow(provider: HandProviderId, hand: Hand): Record<string, unkno
   return { id, index: index === null ? null : Number(index), alias, name, profile, status, spec, sshHost };
 }
 
+function descriptionStore(deps: HandsDeps): DescriptionStoreOptions {
+  return { env: deps.env, home: deps.userHome() };
+}
+
 async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut): Promise<Descriptions> {
-  const store = { env: deps.env, home: deps.userHome() };
+  const store = descriptionStore(deps);
   let descriptions: Descriptions;
   try {
     descriptions = readDescriptions(store);
@@ -641,11 +659,8 @@ async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, 
     return {};
   }
   for (const provider of fanOut.answered) {
-    const live = new Set(fanOut.rows.filter((row) => row.provider === provider).map((row) => handName(row.hand)));
-    const stale = Object.keys(descriptions).some(
-      (key) => key.startsWith(`${provider}:`) && !live.has(key.slice(provider.length + 1)),
-    );
-    if (!stale) continue;
+    const live = fanOut.rows.filter((row) => row.provider === provider).map((row) => handName(row.hand));
+    if (!Object.keys(descriptions).some(staleKey(provider, live))) continue;
     try {
       await prune(provider, live, store);
     } catch (error) {
@@ -1011,7 +1026,7 @@ async function storeDescriptions(
   text: string,
 ): Promise<number> {
   try {
-    for (const hand of hands) await setDescription(providerId, handName(hand), text, { env: deps.env, home: deps.userHome() });
+    for (const hand of hands) await setDescription(providerId, handName(hand), text, descriptionStore(deps));
     return 0;
   } catch (error) {
     return failed(io, prefix, messageOf(error));
@@ -1633,7 +1648,7 @@ export async function runHands(
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
-    const preflight = providerId === "docker" ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
+    const preflight = commandPreflight(providerId, deps.run);
     if (!preflight.ok) {
       io.stderr(`${bin} hands: ${preflight.error}\n`);
       return 2;
@@ -1650,7 +1665,7 @@ export async function runHands(
   if (verb === "recreate") return runRecreate(rest, io, createDockerProvider(dockerDeps(deps)), prefix);
   const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
     if (providerId !== "console") {
-      return { io, provider: providerId === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps) };
+      return { io, provider: commandProvider(providerId, deps) };
     }
     const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;

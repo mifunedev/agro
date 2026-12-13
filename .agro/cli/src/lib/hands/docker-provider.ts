@@ -6,7 +6,7 @@ import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandPro
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
-export const VSCODE_ATTACH_LABEL = 'devcontainer.metadata=[{"remoteUser":"sandbox"}]';
+const VSCODE_ATTACH_LABEL = 'devcontainer.metadata=[{"remoteUser":"sandbox"}]';
 const DEFAULT_SPEC = "n2";
 const ADMISSION_RATIO = 0.75;
 const PUBLIC_KEY_PATH = "~/.ssh/id_ed25519.pub";
@@ -508,10 +508,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const spec = request.spec ?? fallbackSpec;
     const parsed = SPEC.exec(spec);
     if (parsed === null) return fail(`${SPEC_RULE} (got "${spec}")`);
-    const publicKey = deps.publicKey()?.trim() ?? "";
-    if (publicKey === "") {
-      return fail(MISSING_KEY);
-    }
+    const publicKey = brainKey();
+    if (!publicKey.ok) return publicKey;
     const facts = hostFacts();
     if (!facts.ok) return facts;
     const cpus = Number(parsed[1]);
@@ -534,7 +532,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!admitted.ok) return admitted;
     const mode = ready(true);
     if (!mode.ok) return mode;
-    return { ok: true, value: { name, spec, cpus, publicKey, memTotal, owner, mode: mode.value } };
+    return { ok: true, value: { name, spec, cpus, publicKey: publicKey.value, memTotal, owner, mode: mode.value } };
+  }
+
+  function brainKey(): HandOutcome<string> {
+    const publicKey = deps.publicKey()?.trim() ?? "";
+    return publicKey === "" ? fail(MISSING_KEY) : { ok: true, value: publicKey };
   }
 
   function pullEnv(config: string, host: string): NodeJS.ProcessEnv {
@@ -809,8 +812,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const volume = handVolume(name);
     if (!volume.ok) return volume;
     if (!volume.value) return fail(`the volume ${containerName(name)} of hand ${name} is missing or is not a hand volume`);
-    const publicKey = deps.publicKey()?.trim() ?? "";
-    if (publicKey === "") return fail(MISSING_KEY);
+    const publicKey = brainKey();
+    if (!publicKey.ok) return publicKey;
     const diff = call(["diff", old.id]);
     if (!diff.ok) return diff;
     const changes = containerChanges(diff.value);
@@ -818,7 +821,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (changes.value.length > 0 && !discardContainerChanges) {
       return { ok: true, value: { kind: "refused", changes: changes.value } };
     }
-    const planned: StartPlan = { name, spec, cpus: Number(spec.slice(1)), publicKey, owner: deps.randomHex(), mode: mode.value };
+    const planned: StartPlan = { name, spec, cpus: Number(spec.slice(1)), publicKey: publicKey.value, owner: deps.randomHex(), mode: mode.value };
     const swapped = swap(old, planned, image);
     if (!swapped.ok) return swapped;
     return { ok: true, value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value } };
@@ -831,9 +834,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       const stopped = call(["stop", old.id]);
       if (!stopped.ok) return stopped;
     }
-    const renamed = call(["rename", old.id, backup]);
-    if (!renamed.ok) return rollback(old, backup, { running, renamed: false, created: { volume: false } }, renamed.error);
     const created: Created = { volume: false };
+    const renamed = call(["rename", old.id, backup]);
+    if (!renamed.ok) return rollback(old, backup, { running, renamed: false, created }, renamed.error);
     const started = launch(planned, image, created);
     if (!started.ok) return rollback(old, backup, { running, renamed: true, created }, started.error);
     const removed = call(["rm", old.id]);
@@ -852,12 +855,13 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     error: string,
   ): Failure {
     let current = done.renamed ? backup : old.name;
-    const steps: [string, string[]][] = [];
+    const steps: string[][] = [];
     const { containerId } = done.created;
-    if (containerId !== undefined) steps.push(["rm", ["rm", "-f", containerId]]);
-    if (done.renamed) steps.push(["rename", ["rename", old.id, old.name]]);
-    if (done.running) steps.push(["start", ["start", old.id]]);
-    for (const [step, args] of steps) {
+    if (containerId !== undefined) steps.push(["rm", "-f", containerId]);
+    if (done.renamed) steps.push(["rename", old.id, old.name]);
+    if (done.running) steps.push(["start", old.id]);
+    for (const args of steps) {
+      const step = args[0];
       const result = docker(run, args);
       if (!succeeded(result) && !(step === "rm" && notFound(result))) {
         return fail(`${error}; rollback failed: ${failure(step, result)}; the old container is ${current} (${old.id})`);

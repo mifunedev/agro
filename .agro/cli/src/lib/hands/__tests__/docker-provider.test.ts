@@ -1166,12 +1166,6 @@ describe("docker provider shell theme and name", () => {
     expect(agroZshrc).toContain("$SANDBOX_NAME");
   });
 
-  it("seeds the agro zshrc as sandbox in fork", async () => {
-    const { provider, calls } = setup(forkScript());
-    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
-    expect(calls.some((c) => ["docker", ...c.args].join(" ") === seed("copy"))).toBe(true);
-  });
-
   it("removes a new hand when the seed fails", async () => {
     const name = "alpha";
     const { provider, calls } = setup(

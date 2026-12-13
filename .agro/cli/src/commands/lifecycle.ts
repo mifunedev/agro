@@ -21,6 +21,7 @@ import { resolveProjectRoot } from "../lib/project.js";
 import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
 import {
   SANDBOX_NAME_PATTERN,
+  entryRoot,
   listEntries,
   materialize,
   registryRoot,
@@ -285,7 +286,7 @@ export interface ShellCommandOptions extends SandboxTargetOptions {
 }
 
 function registeredSandbox(name: string): boolean {
-  return SANDBOX_NAME_PATTERN.test(name) && existsSync(join(registryRoot(), name));
+  return SANDBOX_NAME_PATTERN.test(name) && existsSync(entryRoot(name));
 }
 
 function providersOf(rows: ListedHand[]): string {

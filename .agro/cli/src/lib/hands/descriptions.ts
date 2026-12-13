@@ -1,13 +1,13 @@
 import { randomBytes } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync, renameSync, statSync, unlinkSync } from "node:fs";
-import { readFile, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { hostStateHome } from "../host-config.js";
 
-export const DESCRIPTIONS_FILE = "hands.json";
-export const LOCK_TIMEOUT_MS = 5_000;
-export const LOCK_STALE_MS = 30_000;
+const DESCRIPTIONS_FILE = "hands.json";
+const LOCK_TIMEOUT_MS = 5_000;
+const LOCK_STALE_MS = 30_000;
 const LOCK_RETRY_MS = 50;
 
 export type Descriptions = Record<string, string>;
@@ -16,7 +16,6 @@ export interface DescriptionStoreOptions {
   env?: NodeJS.ProcessEnv;
   home?: string;
   timeoutMs?: number;
-  staleMs?: number;
   retryMs?: number;
 }
 
@@ -52,8 +51,7 @@ function isMissing(err: unknown): boolean {
   return (err as NodeJS.ErrnoException).code === "ENOENT";
 }
 
-export function readDescriptions(opts: DescriptionStoreOptions = {}): Descriptions {
-  const path = descriptionsPath(opts.env, opts.home);
+function readAt(path: string): Descriptions {
   let text: string;
   try {
     text = readFileSync(path, "utf8");
@@ -64,15 +62,8 @@ export function readDescriptions(opts: DescriptionStoreOptions = {}): Descriptio
   return parseDescriptions(path, text);
 }
 
-async function readForUpdate(path: string): Promise<Descriptions> {
-  let text: string;
-  try {
-    text = await readFile(path, "utf8");
-  } catch (err) {
-    if (isMissing(err)) return {};
-    throw err;
-  }
-  return parseDescriptions(path, text);
+export function readDescriptions(opts: DescriptionStoreOptions = {}): Descriptions {
+  return readAt(descriptionsPath(opts.env, opts.home));
 }
 
 function sleep(ms: number): Promise<void> {
@@ -108,12 +99,11 @@ function removeLock(lock: string): void {
 
 async function acquireLock(lock: string, opts: DescriptionStoreOptions): Promise<void> {
   const deadline = Date.now() + (opts.timeoutMs ?? LOCK_TIMEOUT_MS);
-  const staleMs = opts.staleMs ?? LOCK_STALE_MS;
   let staleRemoved = false;
   for (;;) {
     if (tryCreateLock(lock)) return;
     const age = lockAgeMs(lock);
-    if (!staleRemoved && age !== undefined && age > staleMs) {
+    if (!staleRemoved && age !== undefined && age > LOCK_STALE_MS) {
       staleRemoved = true;
       removeLock(lock);
       continue;
@@ -135,7 +125,7 @@ async function update(
   mkdirSync(dir, { recursive: true });
   await acquireLock(lock, opts);
   try {
-    const next = change(await readForUpdate(path));
+    const next = change(readAt(path));
     const temp = join(dir, `.${DESCRIPTIONS_FILE}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`);
     await writeFile(temp, `${JSON.stringify(next, null, 2)}\n`);
     renameSync(temp, path);
@@ -154,13 +144,10 @@ export function setDescription(
   return update(opts, (descriptions) => ({ ...descriptions, [descriptionKey(provider, name)]: description }));
 }
 
-export function deleteDescription(
-  provider: string,
-  name: string,
-  opts: DescriptionStoreOptions = {},
-): Promise<Descriptions> {
-  const key = descriptionKey(provider, name);
-  return update(opts, (descriptions) => Object.fromEntries(Object.entries(descriptions).filter(([k]) => k !== key)));
+export function staleKey(provider: string, liveNames: Iterable<string>): (key: string) => boolean {
+  const prefix = descriptionKey(provider, "");
+  const live = new Set(liveNames);
+  return (key) => key.startsWith(prefix) && !live.has(key.slice(prefix.length));
 }
 
 export function prune(
@@ -168,11 +155,6 @@ export function prune(
   liveNames: Iterable<string>,
   opts: DescriptionStoreOptions = {},
 ): Promise<Descriptions> {
-  const prefix = `${provider}:`;
-  const live = new Set(liveNames);
-  return update(opts, (descriptions) =>
-    Object.fromEntries(
-      Object.entries(descriptions).filter(([key]) => !key.startsWith(prefix) || live.has(key.slice(prefix.length))),
-    ),
-  );
+  const stale = staleKey(provider, liveNames);
+  return update(opts, (descriptions) => Object.fromEntries(Object.entries(descriptions).filter(([key]) => !stale(key))));
 }
