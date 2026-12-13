@@ -369,9 +369,38 @@
       "external": false,
       "commit": "f0dca5c9",
       "rounds": 1
+    },
+    {
+      "id": "US-014",
+      "title": "Hide inactive hands in agro hands list",
+      "description": "As the operator, I want `agro hands list` to show only running and paused hands by default so that destroyed hands do not fill the list.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-014, each new test case fails.",
+        "Without a filter flag, the `agro hands list` table and `--json` omit each row whose status is not `running` or `paused`.",
+        "With `--all`, the table and `--json` show every row, `destroyed` rows included.",
+        "The [B5] prune decides from the unfiltered provider rows. A unit test proves that the default listing hides the `destroyed` rows and that console still removes only the names whose rows all have status `destroyed`.",
+        "`--provider <p>` applies the same default filter, and `--provider <p> --all` shows every row of `<p>`.",
+        "`agro hands --help` lists `--all`.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the default filter and `--all`.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0."
+      ],
+      "priority": 14,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": null,
+      "rounds": 0
     }
   ],
   "pr": 1748,
-  "blocked": null,
+  "blocked": "US-014 needs a decision before delegation. The status strings that providers report do not match the words \"running and paused\". `agro hands pause` on a docker hand runs `docker stop`, and the row status is the Docker state `exited` (docker-provider.ts:422 and :1021-1027; docs/lifecycle-commands.md:1001). Console reports a new hand or fork as `queued` before `running` (console-provider.ts:360). exe.dev passes its own status string through (exedev-provider.ts:60). A filter that keeps only the strings `running` and `paused` therefore hides every paused docker hand and every console hand that is still starting. Choose one: (A, recommended) the default omits `destroyed` and keeps every other status, so paused docker hands (`exited`) and starting hands stay visible, and `--all` adds the `destroyed` rows; (B) the docker provider reports a stopped hand as `paused` in list rows, and the default keeps only `running` and `paused` (a starting console hand stays hidden until `running`, and the `--json` status value changes for stopped docker hands); (C) keep the strict string filter as written and accept that paused docker hands and starting console hands appear only with `--all`. Separately: documenting `--all` completely needs one line in docs/lifecycle-commands.md, a hashed instruction file, which means US-008 round 2 (about 10 USD). Without that line the docs stay correct but do not name `--all`; CHANGELOG and `agro hands --help` would name it. Choose: edit the doc and rerun US-008 once, or leave the hashed doc unchanged.",
   "reviewed": "4a8ae1b1"
 }
