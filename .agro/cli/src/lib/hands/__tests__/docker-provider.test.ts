@@ -2123,6 +2123,13 @@ describe("docker provider recreate", () => {
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
   });
 
+  it("recreates without the flag when the diff holds only the motd and wtmpdb login records", async () => {
+    const motdAndWtmpdb = ["C /run", "A /run/motd.dynamic", "C /var", "C /var/log", "A /var/log/wtmp.db"];
+    const { provider, calls } = setup(recreateScript(diff(motdAndWtmpdb)));
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", discarded: [] } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
+  });
+
   it("still lists a real change under /var next to the login records", async () => {
     const { provider, calls } = setup(recreateScript(diff([...START_WRITES, ...LOGIN_RECORDS, "C /var/lib", "A /var/lib/foo"])));
     expect(await provider.recreate("alpha", false)).toEqual({
