@@ -161,8 +161,8 @@
         "`## [Unreleased]` in `CHANGELOG.md` has entries that name `agro shell`, `agro hands list`, and `agro hands describe`."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted in main checkout at 7f958e46. 1 [D1] executed: docs/lifecycle-commands.md has section \"Attaching to a sandbox or a hand: `agro shell <sandbox|hand>`\" (line 107) with the resolution order and outcome table, \"List hands across providers\", and \"Hand descriptions\" (--desc, describe); reviewed diff. 2 [D1] executed: `git grep -n -e \"agro shell <sandbox|hand>\" -e \"hands describe\" -e \"--desc\" -- docs/lifecycle-commands.md` exit 0 (lines 60, 107, 109, 537). 3 [D1] executed: SKILL.md diff says to run agro hands list, choose the hand whose DESC matches, and pass --provider from the PROVIDER column. 4 [D1] executed: hands-skill.test.ts \"selects a hand from the cross-provider list by DESC and passes its PROVIDER\"; `pnpm vitest run .agro/scripts/__tests__/hands-skill.test.ts` exit 0. 5 executed: CHANGELOG.md lines 9-19 under ## [Unreleased] name agro shell, agro hands describe, agro hands list. Also the .agro/cli/README.md shell line. ste-check: no findings on new lines (worker-executed). Known: `pnpm test` 1 failed (sandbox-routing stale, US-008), 4277 passed.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -175,7 +175,8 @@
         "CHANGELOG.md",
         ".agro/cli/README.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "7f958e46"
     },
     {
       "id": "US-007",
