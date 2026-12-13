@@ -2003,6 +2003,29 @@ describe("docker provider recreate", () => {
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
   });
 
+  it("recreates without the flag when the diff adds only the docker-init mount point and its parents", async () => {
+    const { provider, calls } = setup(recreateScript(diff([...START_WRITES, "C /usr", "C /usr/sbin", "A /usr/sbin/docker-init"])));
+    const result = await provider.recreate("alpha", false);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", discarded: [] } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
+  });
+
+  it("keeps the docker-init parents when another path below them changed", async () => {
+    const { provider } = setup(
+      recreateScript(diff([...START_WRITES, "C /usr", "C /usr/sbin", "A /usr/sbin/docker-init", "A /usr/local/bin/tool"])),
+    );
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/usr" },
+          { kind: "A", path: "/usr/local/bin/tool" },
+        ],
+      },
+    });
+  });
+
   it("does not stop a stopped hand and leaves it stopped on rollback", async () => {
     const { provider, calls } = setup(
       recreateScript(

@@ -414,7 +414,8 @@ sshHost, and sshPort.
 the current \`docker run\` spec. The hand keeps its name, image, volume,
 spec, and network mode. First it runs \`docker diff\` on the old container
 and lists each changed path outside /home/sandbox, except the paths that the
-start script writes. With such paths, \`recreate\` exits 1 and changes nothing.
+start script and the --init mount point write. With such paths, \`recreate\`
+exits 1 and changes nothing.
 \`--discard-container-changes\` lists the paths and then recreates the hand.
 \`recreate\` renames the old container to ${HAND_PREFIX}<name>-recreate-old,
 starts the new container, and waits for sshd. On success it removes the old

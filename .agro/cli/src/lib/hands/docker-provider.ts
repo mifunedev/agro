@@ -64,7 +64,7 @@ const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 const MISSING_KEY = `the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`;
-const START_WRITES = ["/etc/ssh", "/run/sshd", "/run/sshd.pid", "/home/sandbox"];
+const RUN_WRITES = ["/etc/ssh", "/run/sshd", "/run/sshd.pid", "/usr/sbin/docker-init", "/home/sandbox"];
 const DIFF_LINE = /^([ACD]) (\/.*)$/;
 const RECREATE_SUFFIX = "-recreate-old";
 
@@ -223,12 +223,13 @@ function containerChanges(diff: string): HandOutcome<ContainerChange[]> {
     if (match === null) return fail(`docker diff returned an unreadable line: ${line}`);
     changes.push({ kind: match[1], path: match[2] });
   }
-  const kept = changes.filter((change) => !START_WRITES.some((root) => within(change.path, root)));
-  const startParent = (change: ContainerChange) =>
-    change.kind === "C" &&
-    START_WRITES.some((root) => root.startsWith(`${change.path}/`)) &&
-    !kept.some((other) => other.path.startsWith(`${change.path}/`));
-  const listed = kept.filter((change) => !startParent(change));
+  const kept = changes.filter((change) => !RUN_WRITES.some((root) => within(change.path, root)));
+  const runParent = (change: ContainerChange) =>
+    change.kind === "C" && RUN_WRITES.some((root) => root.startsWith(`${change.path}/`));
+  const real = kept.filter((change) => !runParent(change));
+  const listed = kept.filter(
+    (change) => !runParent(change) || real.some((other) => other.path.startsWith(`${change.path}/`)),
+  );
   return { ok: true, value: listed.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) };
 }
 

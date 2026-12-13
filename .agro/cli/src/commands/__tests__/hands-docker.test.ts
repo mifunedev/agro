@@ -634,11 +634,20 @@ describe("agro hands recreate with docker", () => {
 
   it("prints counts per path prefix before the full list of a long change list", async () => {
     const paths = Array.from({ length: 25 }, (_, i) => `A /root/.vscode-server/f${String(i).padStart(2, "0")}`);
-    const r = fakeDocker({ hands: [ALPHA], diff: [...paths, "C /usr/sbin/docker-init", ""].join("\n") });
+    const r = fakeDocker({ hands: [ALPHA], diff: [...paths, "C /usr/local/bin/tool", ""].join("\n") });
     const h = harness(r.run);
     expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toContain("counts by path prefix:\n  25 /root/.vscode-server\n  1 /usr/sbin\n");
-    expect(h.stderr()).toContain("  A /root/.vscode-server/f24\n  C /usr/sbin/docker-init\n");
+    expect(h.stderr()).toContain("counts by path prefix:\n  25 /root/.vscode-server\n  1 /usr/local\n");
+    expect(h.stderr()).toContain("  A /root/.vscode-server/f24\n  C /usr/local/bin/tool\n");
+  });
+
+  it("recreates a hand whose diff holds only start script writes and the docker-init mount point, and lists nothing", async () => {
+    const diff = ["C /etc", "A /etc/ssh/agro-host", "C /run", "A /run/sshd.pid", "C /usr", "C /usr/sbin", "A /usr/sbin/docker-init", ""].join("\n");
+    const r = fakeDocker({ hands: [ALPHA], diff, live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toBe("");
+    expect(swaps(r.calls).map((args) => args.slice(0, 2).join(" "))).toEqual([`stop ${ID}`, `rename ${ID}`, "run -d", `rm ${ID}`]);
   });
 
   it.each([

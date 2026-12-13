@@ -820,9 +820,11 @@ agro hands describe web "web app test runner" --provider docker
   `/home/sandbox`, the hand labels, the spec caps, and the network mode. It
   gets a new owner value and a new container id.
 - Before a change, `recreate` runs `docker diff` on the old container. It
-  ignores the paths that the start script writes at each start: `/etc/ssh`
-  and below, `/run/sshd`, `/run/sshd.pid`, and the `C /etc` and `C /run`
-  entries with no other change below them. It also ignores `/home/sandbox`.
+  ignores the paths that each start writes: `/etc/ssh` and below,
+  `/run/sshd`, and `/run/sshd.pid` from the start script, and the `--init`
+  mount point `/usr/sbin/docker-init`. It also ignores the `C` entries of
+  their parent folders, such as `/etc`, `/run`, `/usr`, and `/usr/sbin`, when
+  no other change is below them. It also ignores `/home/sandbox`.
   When another path remains, `recreate` lists each path with its change kind
   (`A`, `C`, or `D`), sorted by path, and exits 1 without a change. Above 20
   paths, a count per path prefix comes before the list.
