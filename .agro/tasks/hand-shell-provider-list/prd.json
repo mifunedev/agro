@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1747-hand-shell-provider-list",
+  "description": "Hand shell and cross-provider hands list: one command attaches to a sandbox or a hand, and one list shows every hand of the brain with a description.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Brain-local hand description store",
+      "description": "As an agent on a brain, I want one file with a short description per hand so that I can pick a hand.",
+      "acceptanceCriteria": [
+        "[B4] A new module `.agro/cli/src/lib/hands/descriptions.ts` reads and writes `hands.json` in the directory that `hostStateHome(env, home)` returns.",
+        "Each key has the form `<provider>:<name>`, and each value is a string.",
+        "A write goes to a temp file in the same directory, then `renameSync` replaces `hands.json`.",
+        "[B4] Two writes that start at the same time both keep their keys. A unit test proves this with a lock file that the module creates with flag `wx`.",
+        "When the lock file exists, the writer retries for up to 5 seconds. Then the writer exits 1 with an error that names the lock path.",
+        "A lock file older than 30 seconds counts as stale. The writer deletes a stale lock one time and retries. A unit test proves this.",
+        "A missing `hands.json` reads as an empty map. A malformed `hands.json` returns an error that names the path.",
+        "[B5] `prune(provider, liveNames)` removes each key of `provider` whose name is not in `liveNames`, and keeps the keys of other providers.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/descriptions.ts",
+        ".agro/cli/src/lib/hands/__tests__/descriptions.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "List hands across all providers",
+      "description": "As an agent on a brain, I want `agro hands list` to show every provider so that I see each hand of this brain.",
+      "acceptanceCriteria": [
+        "[B1] Without `--provider`, `agro hands list` runs the preflight and `list()` of `console`, `exedev`, and `docker`, in that order.",
+        "[B2] Each preflight stops after 5 seconds and counts as a failure.",
+        "[B2] The `list()` of each provider stops after 15 seconds and counts as a failure.",
+        "[B2] The console provider has no preflight function. When `openConsole` fails, for example with no sign-in, console counts as failed. The 5-second limit applies to console too.",
+        "[B2] When a provider fails, stderr gets one line `skipped <provider>: <reason>`, and the other providers still print rows.",
+        "[B2] [B3] When at least one provider answers, the command exits 0. When no provider answers, the command exits 1.",
+        "[B1] The text output is one table with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`. `DESC` shows `-` when no description exists.",
+        "[B6] Each `--json` row keeps every key that the provider printed before this change, and adds the keys `provider` and `desc`.",
+        "[B7] With `--provider <p>`, the command lists only provider `<p>`. A preflight failure of `<p>` exits 2, as before.",
+        "[B5] After a provider answers, the command calls `prune` for that provider. A provider that fails gets no prune.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/lib/hands/provider.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Set hand descriptions",
+      "description": "As an agent on a brain, I want to set and change a hand description so that the list stays useful.",
+      "acceptanceCriteria": [
+        "[B4] `agro hands create --desc \"<text>\"` stores `<text>` under the key of the created hand for each provider.",
+        "With `--count <N>`, each created hand gets the same description.",
+        "[B4] A new verb `agro hands describe <hand> \"<text>\"` resolves `<hand>` through the selected provider and stores `<text>`. `HANDS_VERBS` in `.agro/cli/src/command-table.ts` includes `describe`.",
+        "`agro hands describe` for a hand that the provider does not resolve exits 1 and writes nothing.",
+        "`agro hands --help` lists `--desc` and `describe`.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002"],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/command-table.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Docker hand shell theme and name",
+      "description": "As the operator, I want a docker hand to show the agro zsh prompt so that I know the node.",
+      "acceptanceCriteria": [
+        "[A2] `create` and `fork` of the docker provider write the content of `.agro/install/.zshrc`, imported as `agro-asset:.agro/install/.zshrc`, to `/home/sandbox/.zshrc` as user `sandbox`.",
+        "[A3] The write runs only when `/home/sandbox/.zshrc` is empty or missing. A unit test proves that a non-empty file stays unchanged.",
+        "[A2] `docker run` of a hand passes `-e SANDBOX_NAME=<hand>`.",
+        "[A2] `START_SCRIPT` writes `SetEnv SANDBOX_NAME=<hand>` to `/etc/ssh/sshd_config.d/agro.conf`.",
+        "[A2] `START_SCRIPT` reads the hand name from the `SANDBOX_NAME` environment variable that `docker run -e` sets. `START_SCRIPT` reads `AGRO_HAND_PUBKEY` in the same way (`lib/hands/docker-provider.ts:32`).",
+        "[A5] `.agro/scripts/__tests__/mifunetu-image.test.ts` passes without a change to the `mifunetu` stage of `.devcontainer/Dockerfile`.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "Attach to a hand with agro shell",
+      "description": "As the operator, I want `agro shell <hand>` to open a shell on a hand so that one command attaches to a sandbox or a hand.",
+      "acceptanceCriteria": [
+        "When `<name>` matches a registered sandbox and no hand, the runner receives `docker exec -it -u sandbox <container> zsh`, the same argv as at `e049fc78`.",
+        "When `<name>` matches no registered sandbox and exactly one hand across all providers, `agro shell <name>` runs `ssh -t` with the options of `sshOptions`, the `sshDest` of the resolved hand, and the remote command `zsh -l`.",
+        "[A1] On the hand, the shell runs as user `sandbox` with `HOME=/home/sandbox`. A unit test asserts the `sandbox@<host>` destination in the ssh argv. The US-007 transcript shows `sandbox` and `/home/sandbox`.",
+        "[A4] When `<name>` matches a registered sandbox and a hand, the command exits 1 with a message that contains `ambiguous`.",
+        "[A4] When `<name>` matches hands of two providers, the command exits 1 and names each provider.",
+        "[A4] When `<name>` matches nothing, the command exits 1. The error lists the registered sandboxes and the hand names.",
+        "During hand lookup, `agro shell` uses the same fan-out as `agro hands list`. When a provider fails, stderr gets `skipped <provider>: <reason>`, and the lookup continues.",
+        "When no hand matches and a provider failed, the no-match error names the failed provider.",
+        "When the matched hand has a null `sshDest` (`lib/hands/provider.ts:74`), the command exits 1. The message names `agro hands resume <name>`.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002"],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "Documentation, skill, and changelog",
+      "description": "As an agent, I want the docs and the hands skill to describe the change so that I need not read code.",
+      "acceptanceCriteria": [
+        "[D1] `docs/lifecycle-commands.md` documents `agro shell <sandbox|hand>`, the resolution order, `agro hands list` without `--provider`, `--desc`, and `agro hands describe`.",
+        "[D1] `git grep -n` finds `agro shell <sandbox|hand>`, `hands describe`, and `--desc` in `docs/lifecycle-commands.md`.",
+        "[D1] `.agro/skills/hands/SKILL.md` tells the agent to run `agro hands list`, to choose a hand by `DESC`, and to pass `--provider` from the `PROVIDER` column.",
+        "[D1] A `hands-skill.test.ts` case asserts that `SKILL.md` contains `agro hands list` and `PROVIDER`.",
+        "`## [Unreleased]` in `CHANGELOG.md` has entries that name `agro shell`, `agro hands list`, and `agro hands describe`."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002", "US-003", "US-005"],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/hands/SKILL.md",
+        ".agro/scripts/__tests__/hands-skill.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-007",
+      "title": "Manual review evidence",
+      "description": "As the operator, I want a command transcript so that I can verify the change before I merge.",
+      "acceptanceCriteria": [
+        "The story writes `.agro/tasks/hand-shell-provider-list/evidence/manual-review.md` from a brain with a Docker socket.",
+        "Before the story creates a hand, the story runs `agro hands list --provider docker`. If that command exits non-zero, the story sets `blocked` and creates nothing.",
+        "The transcript runs `agro hands create --provider docker --name vfy --desc \"verification hand\"`, `agro hands list`, `agro hands list --json`, `agro shell vfy` with `id -un` and `pwd`, `agro hands destroy --provider docker vfy --yes`, and `agro hands list`.",
+        "[A1] [A2] [B1] [B4] The transcript shows `sandbox`, `/home/sandbox`, the `[vfy]` prompt, the `vfy` row with `docker` and `verification hand`, and no `vfy` row after destroy.",
+        "The story deletes hand `vfy` and its `hands.json` key."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002", "US-003", "US-004", "US-005", "US-006"],
+      "files": [
+        ".agro/tasks/hand-shell-provider-list/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
