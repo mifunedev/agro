@@ -77,8 +77,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted in main checkout at 78e7d2f9. `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/scripts/__tests__/hands-skill.test.ts` exit 0. 1 [B4] executed: \"stores the description under the console hand that list shows\", \"stores the description of an exedev hand\", \"stores the description of a docker hand\", \"accepts --desc=<text>\"; key is handName(hand), the same as the list DESC lookup. 2 executed: \"gives each hand of --count the same description\". 3 [B4] executed: \"resolves the hand through the console and stores the description under its list name\", \"uses --provider to select the provider\", \"uses hands.provider from the host config\", \"is a hands verb\"; HANDS_VERBS diff adds describe. 4 executed: \"exits 1 and writes nothing when the provider does not resolve the hand\", \"exits 1 and writes nothing for an unknown exedev hand\". 5 executed: \"is listed with --desc in the help\", \"agro hands help > lists every verb\". 6 executed: `npm --prefix .agro/cli run typecheck` exit 0. Also exports sshOptions for US-005. Scope widened: SKILL.md description gained the word describe (hands-skill.test.ts requires each verb). Known: `pnpm test` 1 failed (sandbox-routing stale instructionSha256, replay pending operator decision), 4267 passed.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -89,7 +89,8 @@
         ".agro/cli/src/command-table.ts",
         ".agro/skills/hands/SKILL.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "78e7d2f9"
     },
     {
       "id": "US-004",
