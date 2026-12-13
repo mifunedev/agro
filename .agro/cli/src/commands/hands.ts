@@ -29,7 +29,15 @@ import {
   type IdleTimeoutSetting,
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
-import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
+import {
+  createDockerProvider,
+  dockerPreflight,
+  HAND_LABEL,
+  HAND_PREFIX,
+  type ContainerChange,
+  type DockerDeps,
+  type DockerHandProvider,
+} from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
 import { descriptionKey, prune, readDescriptions, setDescription, type Descriptions } from "../lib/hands/descriptions.js";
 import {
@@ -196,6 +204,7 @@ Usage:
   ${bin} hands list [--provider console|exedev|docker] [--json]
   ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
+  ${bin} hands recreate <hand> [--discard-container-changes]
   ${bin} hands pause <hand>
   ${bin} hands resume <hand>
   ${bin} hands destroy <hand> [--yes]
@@ -400,6 +409,18 @@ confirmation unless --yes is given. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
 to \`create\` for console hands. \`list --json\` prints name, status, spec,
 sshHost, and sshPort.
+
+\`recreate\` replaces the container of a docker hand with a container from
+the current \`docker run\` spec. The hand keeps its name, image, volume,
+spec, and network mode. First it runs \`docker diff\` on the old container
+and lists each changed path outside /home/sandbox, except the paths that the
+start script writes. With such paths, \`recreate\` exits 1 and changes nothing.
+\`--discard-container-changes\` lists the paths and then recreates the hand.
+\`recreate\` renames the old container to ${HAND_PREFIX}<name>-recreate-old,
+starts the new container, and waits for sshd. On success it removes the old
+container. On failure it removes the new container and restores the old one.
+It never removes the hand volume. It refuses a paused hand. \`recreate\` and
+\`--discard-container-changes\` apply only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
@@ -1296,6 +1317,44 @@ async function runFork(
   return 0;
 }
 
+const DISCARD_FLAG = "--discard-container-changes";
+const CHANGE_LIST_SUMMARY_MIN = 20;
+
+function changeReport(prefix: string, ref: string, changes: ContainerChange[]): string {
+  const lines = [`${prefix}: hand ${ref} has ${changes.length} container changes outside /home/sandbox`];
+  if (changes.length > CHANGE_LIST_SUMMARY_MIN) {
+    const groups = new Map<string, number>();
+    for (const { path } of changes) {
+      const group = path.split("/").slice(0, 3).join("/");
+      groups.set(group, (groups.get(group) ?? 0) + 1);
+    }
+    lines.push("counts by path prefix:");
+    for (const group of [...groups.keys()].sort()) lines.push(`  ${groups.get(group)} ${group}`);
+    lines.push("paths:");
+  }
+  lines.push(...changes.map(({ kind, path }) => `  ${kind} ${path}`));
+  return `${lines.join("\n")}\n`;
+}
+
+async function runRecreate(tokens: string[], io: HandsIO, provider: DockerHandProvider, prefix: string): Promise<number> {
+  const parsed = oneHand(tokens, [DISCARD_FLAG]);
+  if (!parsed.ok) return failed(io, prefix, parsed.error);
+  const { ref } = parsed;
+  const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG));
+  if (!result.ok) return failed(io, prefix, result.error);
+  const outcome = result.value;
+  if (outcome.kind === "refused") {
+    io.stderr(changeReport(prefix, ref, outcome.changes));
+    return failed(io, prefix, `refusing to recreate ${ref}: the new container would lose these changes; rerun with ${DISCARD_FLAG} to discard them`);
+  }
+  if (outcome.discarded.length > 0) {
+    io.stderr(changeReport(prefix, ref, outcome.discarded));
+    io.stderr(`${prefix}: discarded ${outcome.discarded.length} container changes of hand ${ref}\n`);
+  }
+  printRunning(io, outcome.hand, "docker");
+  return 0;
+}
+
 const ACTION_PAST = { pause: "paused", resume: "resumed" } as const;
 
 async function runAction(
@@ -1553,6 +1612,12 @@ export async function runHands(
     return 1;
   }
   const prefix = `${bin} hands ${verb}`;
+  if (providerId !== "docker" && options.includes(DISCARD_FLAG)) {
+    return failed(io, prefix, `${DISCARD_FLAG} applies only to docker hands`);
+  }
+  if (providerId !== "docker" && verb === "recreate") {
+    return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");
+  }
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -1581,6 +1646,7 @@ export async function runHands(
     const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
   }
+  if (verb === "recreate") return runRecreate(rest, io, createDockerProvider(dockerDeps(deps)), prefix);
   const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
     if (providerId !== "console") {
       return { io, provider: providerId === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps) };

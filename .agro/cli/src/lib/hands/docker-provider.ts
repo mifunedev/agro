@@ -63,6 +63,23 @@ const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
+const MISSING_KEY = `the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`;
+const START_WRITES = ["/etc/ssh", "/run/sshd", "/run/sshd.pid", "/home/sandbox"];
+const DIFF_LINE = /^([ACD]) (\/.*)$/;
+const RECREATE_SUFFIX = "-recreate-old";
+
+export interface ContainerChange {
+  kind: string;
+  path: string;
+}
+
+export type Recreated =
+  | { kind: "refused"; changes: ContainerChange[] }
+  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[] };
+
+export interface DockerHandProvider extends HandProvider {
+  recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>>;
+}
 
 export interface DockerDeps {
   run: LifecycleRunner;
@@ -90,14 +107,17 @@ interface HandContainer {
   mode: HandMode | null;
 }
 
-interface Plan {
+interface StartPlan {
   name: string;
   spec: string;
   cpus: number;
   publicKey: string;
-  memTotal: number;
   owner: string;
   mode: HandMode;
+}
+
+interface Plan extends StartPlan {
+  memTotal: number;
 }
 
 type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled"; error: string };
@@ -191,6 +211,27 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
   };
 }
 
+function within(path: string, root: string): boolean {
+  return path === root || path.startsWith(`${root}/`);
+}
+
+function containerChanges(diff: string): HandOutcome<ContainerChange[]> {
+  const changes: ContainerChange[] = [];
+  for (const line of diff.split(/\r?\n/)) {
+    if (line.trim() === "") continue;
+    const match = DIFF_LINE.exec(line);
+    if (match === null) return fail(`docker diff returned an unreadable line: ${line}`);
+    changes.push({ kind: match[1], path: match[2] });
+  }
+  const kept = changes.filter((change) => !START_WRITES.some((root) => within(change.path, root)));
+  const startParent = (change: ContainerChange) =>
+    change.kind === "C" &&
+    START_WRITES.some((root) => root.startsWith(`${change.path}/`)) &&
+    !kept.some((other) => other.path.startsWith(`${change.path}/`));
+  const listed = kept.filter((change) => !startParent(change));
+  return { ok: true, value: listed.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) };
+}
+
 export function dockerPreflight(run: LifecycleRunner): HandOutcome<void> {
   const result = docker(run, ["version", "--format", "{{.Server.Version}}"]);
   if (succeeded(result)) return OK;
@@ -202,7 +243,7 @@ export function dockerPreflight(run: LifecycleRunner): HandOutcome<void> {
   return fail(`docker is not reachable: ${detail}; start Docker or mount the Docker socket into this brain`);
 }
 
-export function createDockerProvider(deps: DockerDeps): HandProvider {
+export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   const { run } = deps;
 
   function call(args: string[], env?: NodeJS.ProcessEnv): HandOutcome<string> {
@@ -349,6 +390,10 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return container.mode !== null && container.mode !== (containerMode() ? "container" : "host");
   }
 
+  function modeRefusal({ handName, mode }: HandContainer): Failure {
+    return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode`);
+  }
+
   function describe(container: HandContainer): Hand {
     const reachable = container.state === "running" && !mismatched(container);
     const port = reachable ? publishedPort(container) : undefined;
@@ -464,7 +509,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     if (parsed === null) return fail(`${SPEC_RULE} (got "${spec}")`);
     const publicKey = deps.publicKey()?.trim() ?? "";
     if (publicKey === "") {
-      return fail(`the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`);
+      return fail(MISSING_KEY);
     }
     const facts = hostFacts();
     if (!facts.ok) return facts;
@@ -572,15 +617,24 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
   }
 
   function startAdmitted(planned: Plan, image: string, created: Created): HandOutcome<HandContainer> {
+    const started = launch(planned, image, created, () => admit(planned.spec, 0, planned.memTotal));
+    return started.ok ? started : abandon(planned.name, created, started.error);
+  }
+
+  function launch(
+    planned: StartPlan,
+    image: string,
+    created: Created,
+    admitted: () => HandOutcome<void> = () => OK,
+  ): HandOutcome<HandContainer> {
     const started = start(planned, image, created);
-    if (!started.ok) return abandon(planned.name, created, started.error);
-    const admitted = admit(planned.spec, 0, planned.memTotal);
-    if (!admitted.ok) return abandon(planned.name, created, admitted.error);
+    if (!started.ok) return started;
+    const checked = admitted();
+    if (!checked.ok) return checked;
     const sshd = waitForSshd(containerName(planned.name), planned.name);
-    if (!sshd.ok) return abandon(planned.name, created, sshd.error);
+    if (!sshd.ok) return sshd;
     const seeded = seedZshrc(planned.name);
-    if (!seeded.ok) return abandon(planned.name, created, seeded.error);
-    return started;
+    return seeded.ok ? started : seeded;
   }
 
   function seedZshrc(name: string): HandOutcome<void> {
@@ -589,7 +643,7 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return succeeded(result) ? OK : fail(`zshrc seed on hand ${name} failed: ${failure("exec", result)}`);
   }
 
-  function start(planned: Plan, image: string, created: Created): HandOutcome<HandContainer> {
+  function start(planned: StartPlan, image: string, created: Created): HandOutcome<HandContainer> {
     const { name, spec, cpus, publicKey, owner, mode } = planned;
     const container = containerName(name);
     const memory = `${2 * cpus}g`;
@@ -739,6 +793,79 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
     return { ok: true, value: { hand: describe(started.value), job: null } };
   }
 
+  async function recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>> {
+    const mode = ready(true);
+    if (!mode.ok) return mode;
+    const found = lookup("recreate", ref);
+    if (!found.ok) return found;
+    const old = found.value;
+    const { handName: name, spec, image } = old;
+    if (old.state === "paused") {
+      return fail(`refusing to recreate ${name}: it is paused; run agro hands pause ${name} to stop it first`);
+    }
+    if (mismatched(old)) return modeRefusal(old);
+    if (spec === null || image === null) return fail(`refusing to recreate ${name}: its spec label or its image is missing`);
+    const volume = handVolume(name);
+    if (!volume.ok) return volume;
+    if (!volume.value) return fail(`the volume ${containerName(name)} of hand ${name} is missing or is not a hand volume`);
+    const publicKey = deps.publicKey()?.trim() ?? "";
+    if (publicKey === "") return fail(MISSING_KEY);
+    const diff = call(["diff", old.id]);
+    if (!diff.ok) return diff;
+    const changes = containerChanges(diff.value);
+    if (!changes.ok) return changes;
+    if (changes.value.length > 0 && !discardContainerChanges) {
+      return { ok: true, value: { kind: "refused", changes: changes.value } };
+    }
+    const planned: StartPlan = { name, spec, cpus: Number(spec.slice(1)), publicKey, owner: deps.randomHex(), mode: mode.value };
+    const swapped = swap(old, planned, image);
+    if (!swapped.ok) return swapped;
+    return { ok: true, value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value } };
+  }
+
+  function swap(old: HandContainer, planned: StartPlan, image: string): HandOutcome<HandContainer> {
+    const running = old.state === "running";
+    const backup = `${old.name}${RECREATE_SUFFIX}`;
+    if (running) {
+      const stopped = call(["stop", old.id]);
+      if (!stopped.ok) return stopped;
+    }
+    const renamed = call(["rename", old.id, backup]);
+    if (!renamed.ok) return rollback(old, backup, { running, renamed: false, created: { volume: false } }, renamed.error);
+    const created: Created = { volume: false };
+    const started = launch(planned, image, created);
+    if (!started.ok) return rollback(old, backup, { running, renamed: true, created }, started.error);
+    const removed = call(["rm", old.id]);
+    if (!removed.ok) {
+      return fail(
+        `hand ${old.handName} runs in a new container, but ${removed.error}; remove the old container with docker rm ${backup}`,
+      );
+    }
+    return started;
+  }
+
+  function rollback(
+    old: HandContainer,
+    backup: string,
+    done: { running: boolean; renamed: boolean; created: Created },
+    error: string,
+  ): Failure {
+    let current = done.renamed ? backup : old.name;
+    const steps: [string, string[]][] = [];
+    const { containerId } = done.created;
+    if (containerId !== undefined) steps.push(["rm", ["rm", "-f", containerId]]);
+    if (done.renamed) steps.push(["rename", ["rename", old.id, old.name]]);
+    if (done.running) steps.push(["start", ["start", old.id]]);
+    for (const [step, args] of steps) {
+      const result = docker(run, args);
+      if (!succeeded(result) && !(step === "rm" && notFound(result))) {
+        return fail(`${error}; rollback failed: ${failure(step, result)}; the old container is ${current} (${old.id})`);
+      }
+      if (step === "rename") current = old.name;
+    }
+    return fail(`${error}; the old container of hand ${old.handName} is back`);
+  }
+
   function act(verb: string, ref: string, steps: (container: HandContainer) => string[][]): HandOutcome<HandContainer> {
     const mode = ready(false);
     if (!mode.ok) return mode;
@@ -834,14 +961,12 @@ export function createDockerProvider(deps: DockerDeps): HandProvider {
       if (!mode.ok) return mode;
       const found = lookup("resolve", ref);
       if (!found.ok) return found;
-      const { mode: made, handName } = found.value;
-      if (mismatched(found.value)) {
-        return fail(`hand ${handName} was created by a brain in ${made} mode; run this verb from a brain in ${made} mode`);
-      }
+      if (mismatched(found.value)) return modeRefusal(found.value);
       return { ok: true, value: describe(found.value) };
     },
     create,
     fork,
+    recreate,
     async pause(ref) {
       return voided(
         act("pause", ref, (container) =>

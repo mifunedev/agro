@@ -14,8 +14,9 @@ import {
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
+  type DockerHandProvider,
 } from "../docker-provider.js";
-import type { Hand, HandProvider } from "../provider.js";
+import type { Hand } from "../provider.js";
 
 const VERSION = "0.41.1";
 const IMAGE = `ghcr.io/mifunedev/mifunetu:${VERSION}`;
@@ -430,17 +431,18 @@ describe("docker provider resolve", () => {
   });
 });
 
-type Verb = "resolve" | "pause" | "resume" | "fork" | "destroy";
-const VERBS: Verb[] = ["resolve", "pause", "resume", "fork", "destroy"];
+type Verb = "resolve" | "pause" | "resume" | "fork" | "destroy" | "recreate";
+const VERBS: Verb[] = ["resolve", "pause", "resume", "fork", "destroy", "recreate"];
 
-function act(provider: HandProvider, verb: Verb, ref: string) {
+function act(provider: DockerHandProvider, verb: Verb, ref: string) {
   if (verb === "fork") return provider.fork(ref, { name: "copy" }, silent);
+  if (verb === "recreate") return provider.recreate(ref, true);
   return provider[verb](ref);
 }
 
 function mutations(calls: Call[]): string[] {
   return calls
-    .filter((c) => ["stop", "start", "rm", "pause", "unpause", "commit", "run", "volume", "image"].includes(c.args[0]) && !["inspect", "ls"].includes(c.args[1]))
+    .filter((c) => ["stop", "start", "rm", "rename", "pause", "unpause", "commit", "run", "volume", "image"].includes(c.args[0]) && !["inspect", "ls"].includes(c.args[1]))
     .map((c) => c.args.join(" "));
 }
 
@@ -1917,5 +1919,181 @@ describe("docker provider local endpoint", () => {
       error: 'could not read the Docker endpoint: docker context inspect failed with status 1: context "gone" does not exist',
     });
     expect(calls.some((c) => c.args[0] === "ps")).toBe(false);
+  });
+});
+
+describe("docker provider recreate", () => {
+  const BACKUP = "agro-hand-alpha-recreate-old";
+  const START_WRITES = [
+    "C /etc",
+    "C /etc/ssh",
+    "A /etc/ssh/agro-host",
+    "C /etc/ssh/ssh_host_ed25519_key",
+    "A /etc/ssh/agro_authorized_keys",
+    "A /etc/ssh/agro_authorized_keys/sandbox",
+    "C /run",
+    "A /run/sshd",
+    "A /run/sshd.pid",
+    "C /home/sandbox",
+  ];
+  const DIRTY = [...START_WRITES, "C /root", "A /root/.vscode-server", "C /etc/environment", "D /usr/share/doc/x", "A /tmp/y"];
+  const diff = (lines: string[]) => ({ [key("diff", ID)]: ok(`${lines.join("\n")}\n`) });
+  const recreateArgv = runArgv("alpha", 4, ["-p", "127.0.0.1::22"]);
+
+  function recreateScript(extra: Script = {}, state = "running"): Script {
+    return {
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", state, mode: "host" }),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      ...diff(START_WRITES),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...recreateArgv)]: ok(`${ID2}\n`),
+      [probe("alpha")]: ok(),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+      [port("alpha")]: ok("127.0.0.1:49300\n"),
+      ...extra,
+    };
+  }
+
+  it("refuses changes outside /home/sandbox without the discard flag, lists each path sorted, and changes nothing", async () => {
+    const { provider, calls } = setup(recreateScript(diff(DIRTY)));
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/etc" },
+          { kind: "C", path: "/etc/environment" },
+          { kind: "C", path: "/root" },
+          { kind: "A", path: "/root/.vscode-server" },
+          { kind: "A", path: "/tmp/y" },
+          { kind: "D", path: "/usr/share/doc/x" },
+        ],
+      },
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("discards the listed changes with the flag and swaps the container at the current spec", async () => {
+    const { provider, calls } = setup(recreateScript(diff(DIRTY)));
+    const result = await provider.recreate("alpha", true);
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.value.kind !== "recreated") return;
+    expect(result.value.discarded.map((change) => change.path)).toEqual([
+      "/etc",
+      "/etc/environment",
+      "/root",
+      "/root/.vscode-server",
+      "/tmp/y",
+      "/usr/share/doc/x",
+    ]);
+    expect(result.value.hand).toMatchObject({ id: ID2, name: "alpha", spec: "n4", sshPort: 49300, hostKeyAlias: ID2 });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
+    expect(recreateArgv).toEqual(expect.arrayContaining(["--label", 'devcontainer.metadata=[{"remoteUser":"sandbox"}]']));
+    expect(recreateArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha"]));
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("alpha"), seed("alpha")]);
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
+  });
+
+  it("recreates without the flag when the diff holds only start script writes", async () => {
+    const { provider, calls } = setup(recreateScript());
+    const result = await provider.recreate("alpha", false);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", discarded: [] } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
+  });
+
+  it("does not stop a stopped hand and leaves it stopped on rollback", async () => {
+    const { provider, calls } = setup(
+      recreateScript(
+        {
+          [key(...recreateArgv)]: { status: 125, stderr: "docker: Error response from daemon: boom\n" },
+          [containerOwner("alpha")]: noSuch("agro-hand-alpha"),
+          [key("rename", ID, "agro-hand-alpha")]: ok(),
+        },
+        "exited",
+      ),
+    );
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: false,
+      error: "docker run failed with status 125: docker: Error response from daemon: boom; the old container of hand alpha is back",
+    });
+    expect(mutations(calls)).toEqual([`rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rename ${ID} agro-hand-alpha`]);
+  });
+
+  it("removes the new container, renames the old one back, and starts it when sshd never listens", async () => {
+    const { provider, calls } = setup(
+      recreateScript({
+        [probe("alpha")]: { status: 1, stdout: "", stderr: "" },
+        [key("rm", "-f", ID2)]: ok(),
+        [key("rename", ID, "agro-hand-alpha")]: ok(),
+        [key("start", ID)]: ok(),
+      }),
+    );
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 30 s; the old container of hand alpha is back",
+    });
+    expect(mutations(calls)).toEqual([
+      `stop ${ID}`,
+      `rename ${ID} ${BACKUP}`,
+      recreateArgv.join(" "),
+      `rm -f ${ID2}`,
+      `rename ${ID} agro-hand-alpha`,
+      `start ${ID}`,
+    ]);
+  });
+
+  it("names the old container when the rollback fails", async () => {
+    const { provider } = setup(
+      recreateScript({
+        [seed("alpha")]: { status: 1, stderr: "seed broke\n" },
+        [key("rm", "-f", ID2)]: { status: 1, stderr: "Error: rm broke\n" },
+      }),
+    );
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: false,
+      error: `zshrc seed on hand alpha failed: docker exec failed with status 1: seed broke; rollback failed: docker rm failed with status 1: Error: rm broke; the old container is ${BACKUP} (${ID})`,
+    });
+  });
+
+  it("refuses a paused hand", async () => {
+    const { provider, calls } = setup(
+      recreateScript({ [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", state: "paused" }) }),
+    );
+    expect(await provider.recreate("alpha", true)).toEqual({
+      ok: false,
+      error: "refusing to recreate alpha: it is paused; run agro hands pause alpha to stop it first",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("refuses a hand that a brain in the other mode created", async () => {
+    const { provider, calls } = setup(
+      recreateScript({ [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "container" }) }),
+    );
+    expect(await provider.recreate("alpha", true)).toEqual({
+      ok: false,
+      error: "hand alpha was created by a brain in container mode; run this verb from a brain in container mode",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("refuses a hand without its labeled volume", async () => {
+    const { provider, calls } = setup(recreateScript({ [volumeLabels("alpha")]: ok("\t\n") }));
+    expect(await provider.recreate("alpha", true)).toEqual({
+      ok: false,
+      error: "the volume agro-hand-alpha of hand alpha is missing or is not a hand volume",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("reports the remedy when the old container cannot be removed after a successful swap", async () => {
+    const { provider, calls } = setup(recreateScript({ [key("rm", ID)]: { status: 1, stderr: "Error: busy\n" } }));
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: false,
+      error: `hand alpha runs in a new container, but docker rm failed with status 1: Error: busy; remove the old container with docker rm ${BACKUP}`,
+    });
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
   });
 });

@@ -1,10 +1,11 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { INSPECT_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
-import { handsHelp, runHands, type HandsDeps } from "../hands.js";
+import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
+import { runShellCommand } from "../lifecycle.js";
 
 const VERSION = "0.41.1";
 const ID = "a1".repeat(32);
@@ -50,6 +51,8 @@ interface FakeOptions {
   brainNetworks?: string;
   marks?: Record<string, string>;
   imageMissing?: boolean;
+  diff?: string;
+  live?: boolean;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -72,7 +75,7 @@ function inspectLine(hand: HandFixture): RunResult {
 
 function fakeDocker(options: FakeOptions = {}) {
   const calls: RunCall[] = [];
-  const hands = options.hands ?? [];
+  const hands = (options.hands ?? []).map((hand) => ({ ...hand }));
   const docker = (args: string[]): RunResult => {
     const [first, second] = args;
     if (first === "version") return options.preflight ?? ok("27.3.1\n");
@@ -100,7 +103,21 @@ function fakeDocker(options: FakeOptions = {}) {
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
       return ok(`${found.id}\n`);
     }
-    if (first === "run" && second === "-d") return ok(`${ID2}\n`);
+    if (first === "diff") return ok(options.diff ?? "");
+    if (first === "run" && second === "-d") {
+      if (options.live) hands.push({ id: ID2, name: args[args.indexOf("--name") + 1] });
+      return ok(`${ID2}\n`);
+    }
+    if (options.live && first === "rename") {
+      const renamed = hands.find((hand) => hand.id === second);
+      if (renamed !== undefined) renamed.name = args[2];
+      return ok("");
+    }
+    if (options.live && first === "rm") {
+      const at = hands.findIndex((hand) => hand.id === args[args.length - 1]);
+      if (at >= 0) hands.splice(at, 1);
+      return ok("");
+    }
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
@@ -551,5 +568,95 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("needs a local Docker endpoint.");
     expect(help).toContain("`create` refuses the default bridge and internal networks.");
     expect(help).toContain("refuse a brain container with a custom host name.");
+  });
+});
+
+describe("agro hands recreate with docker", () => {
+  const DIRTY = ["C /etc", "A /etc/ssh/agro-host", "C /run", "A /run/sshd.pid", "C /root", "A /root/.cache/x", ""].join("\n");
+  const ATTACH = 'devcontainer.metadata=[{"remoteUser":"sandbox"}]';
+  const swaps = (calls: RunCall[]) =>
+    dockerCalls(calls).filter((args) => ["stop", "rename", "rm", "start"].includes(args[0]) || (args[0] === "run" && args[1] === "-d"));
+
+  it("exits 1, lists each changed path, and changes nothing without --discard-container-changes", async () => {
+    const r = fakeDocker({ hands: [ALPHA], diff: DIRTY, live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("agro hands recreate: hand alpha has 2 container changes outside /home/sandbox\n");
+    expect(h.stderr()).toContain("  C /root\n  A /root/.cache/x\n");
+    expect(h.stderr()).not.toContain("/etc");
+    expect(h.stderr()).not.toContain("/run");
+    expect(h.stderr()).toContain("rerun with --discard-container-changes to discard them");
+    expect(swaps(r.calls)).toEqual([]);
+    expect(h.stdout()).toBe("");
+  });
+
+  it("lists the same paths, recreates at the current spec, keeps the volume, and agro shell connects to the new container", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, spec: "n4" }], diff: DIRTY, live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--discard-container-changes"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toContain("  C /root\n  A /root/.cache/x\n");
+    expect(h.stderr()).toContain("agro hands recreate: discarded 2 container changes of hand alpha\n");
+    const steps = swaps(r.calls);
+    expect(steps.map((args) => args.slice(0, 2).join(" "))).toEqual([`stop ${ID}`, `rename ${ID}`, "run -d", `rm ${ID}`]);
+    const run = steps[2];
+    expect(labelValues(run)).toEqual(expect.arrayContaining(["agro.hand=1", "agro.hand.name=alpha", "agro.hand.spec=n4", "agro.hand.mode=host", ATTACH]));
+    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "--cpus", "4", "--memory", "8g", "-p", "127.0.0.1::22"]));
+    expect(run[run.indexOf("--user") + 1]).toBe("root");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args[4]?.startsWith("AGRO_ZSHRC="))).toBe(true);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
+    expect(h.stdout()).toBe("name: alpha\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+
+    const registry = tempDir();
+    vi.stubEnv("AGRO_HOME", registry);
+    try {
+      const shell: string[][] = [];
+      const sources = () => allHandSources(h.io, h.deps).filter((source) => source.provider === "docker");
+      const code = await runShellCommand(
+        {
+          bin: "agro",
+          name: "alpha",
+          run: (cmd, args) => {
+            shell.push([cmd, ...args]);
+            return { status: 0 };
+          },
+          handSources: sources,
+        },
+        { stdout: () => {}, stderr: () => {} },
+      );
+      expect(code).toBe(0);
+      expect(shell).toEqual([
+        ["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID2}`, "-o", "Port=49153", "--", "sandbox@127.0.0.1", "zsh -l"],
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("prints counts per path prefix before the full list of a long change list", async () => {
+    const paths = Array.from({ length: 25 }, (_, i) => `A /root/.vscode-server/f${String(i).padStart(2, "0")}`);
+    const r = fakeDocker({ hands: [ALPHA], diff: [...paths, "C /usr/sbin/docker-init", ""].join("\n") });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("counts by path prefix:\n  25 /root/.vscode-server\n  1 /usr/sbin\n");
+    expect(h.stderr()).toContain("  A /root/.vscode-server/f24\n  C /usr/sbin/docker-init\n");
+  });
+
+  it.each([
+    [["recreate", "alpha", "--provider", "console"], "recreate applies only to docker hands; use --provider docker"],
+    [["recreate", "alpha", "--provider", "exedev"], "recreate applies only to docker hands; use --provider docker"],
+    [["recreate", "alpha", "--discard-container-changes", "--provider", "exedev"], "--discard-container-changes applies only to docker hands"],
+    [["pause", "alpha", "--discard-container-changes", "--provider", "console"], "--discard-container-changes applies only to docker hands"],
+  ])("refuses %j outside the docker provider", async (args, error) => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`: ${error}\n`);
+    expect(r.calls).toEqual([]);
+  });
+
+  it("documents recreate in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain("agro hands recreate <hand> [--discard-container-changes]");
+    expect(help).toContain("`recreate` replaces the container of a docker hand");
   });
 });

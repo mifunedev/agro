@@ -57,7 +57,7 @@ For AGRO validation on provider VMs, use the
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands recreate <hand> [--discard-container-changes]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -780,8 +780,8 @@ agro hands describe web "web app test runner" --provider docker
   other mode. `list` shows no SSH host for that hand. `exec` and `fetch` exit
   1 with
   `hand <name> was created by a brain in <mode> mode; run this verb from a brain in <mode> mode`.
-- Host keys: a fork gets new sshd host keys. A restart of a hand keeps the
-  sshd host keys.
+- Host keys: a fork and a recreated hand get new sshd host keys. A restart of
+  a hand keeps the sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
   named `agro-hand-<name>` exists. For a labeled hand volume, the refusal
   names the remedy `agro hands destroy <name>` after the volume is 10 minutes
@@ -811,6 +811,34 @@ agro hands describe web "web app test runner" --provider docker
 - `fork` needs a stopped source. For a running, paused, or restarting source,
   `fork` exits 1 with
   `fork needs a stopped source; run agro hands pause <source> first`.
+- `agro hands recreate <hand>` replaces the container of a docker hand with a
+  container from the current `docker run` spec of the provider. The spec
+  includes the label `devcontainer.metadata=[{"remoteUser":"sandbox"}]`, so
+  VS Code "Attach to Running Container" attaches as `sandbox`. The spec also
+  includes `SANDBOX_NAME=<name>` and the agro `zsh` prompt seed. The new
+  container keeps the hand name, the image, the volume `agro-hand-<name>` at
+  `/home/sandbox`, the hand labels, the spec caps, and the network mode. It
+  gets a new owner value and a new container id.
+- Before a change, `recreate` runs `docker diff` on the old container. It
+  ignores the paths that the start script writes at each start: `/etc/ssh`
+  and below, `/run/sshd`, `/run/sshd.pid`, and the `C /etc` and `C /run`
+  entries with no other change below them. It also ignores `/home/sandbox`.
+  When another path remains, `recreate` lists each path with its change kind
+  (`A`, `C`, or `D`), sorted by path, and exits 1 without a change. Above 20
+  paths, a count per path prefix comes before the list.
+  `--discard-container-changes` lists the same paths and then recreates the
+  hand. These changes are lost.
+- `recreate` stops a running old container and renames it to
+  `agro-hand-<name>-recreate-old`. Then it starts the new container under the
+  hand name, waits for sshd, and seeds the prompt. On success it removes the
+  old container. On failure it removes the new container, renames the old
+  container back, starts the old container if it was running, and exits 1.
+  `recreate` never removes the hand volume. A stopped hand is running after
+  `recreate`.
+- `recreate` exits 1 for a paused hand, for a hand that a brain in the other
+  mode created, and for a hand without its labeled volume. `recreate` and
+  `--discard-container-changes` apply only to docker hands. With another
+  provider, the command exits 1 and names the docker provider.
 - `fork` copies the volume in a temporary copy container. The copy container
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory

@@ -13,6 +13,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Add `agro shell <hand>` to open an SSH login shell on a hand of any provider when the name is not a registered sandbox, and refuse a name that matches a sandbox and a hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Add hand descriptions with `agro hands create --desc` and `agro hands describe <hand> "<text>"`, stored on the brain in `${AGRO_HOME:-~/.agro}/hands.json` ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Give new docker hands the agro `zsh` prompt with the hand name ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Add `agro hands recreate <hand>` to replace the container of a docker hand with the current spec while it keeps its name and volume; it refuses container changes outside `/home/sandbox` unless `--discard-container-changes` is given ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 
 ### Changed
 
