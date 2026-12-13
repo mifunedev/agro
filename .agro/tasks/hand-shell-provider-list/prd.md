@@ -142,7 +142,7 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - The provider owns the existence of a hand. The brain owns only the description.
 - `agro shell` uses SSH for every provider. `docker exec -u sandbox -w /home/sandbox` stays a recovery path.
 - The `mifunetu` image does not change. The theme seed runs at hand creation and never replaces a non-empty `~/.zshrc`.
-- Verbs other than `list` and `describe` keep the provider selection of `hands.provider`.
+- Verbs other than `list` keep the provider selection of `--provider`, then `hands.provider`.
 - The default text output of `agro hands list` changes to one table. The table is a breaking display change. The `--json` output only adds keys.
 - `agro hands list` without `--provider` ignores `hands.provider` and queries every provider.
 - When at least one provider answers and other providers fail, `agro hands list` exits 0.
