@@ -107,7 +107,8 @@
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
-        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".devcontainer/Dockerfile"
       ],
       "external": false
     },
