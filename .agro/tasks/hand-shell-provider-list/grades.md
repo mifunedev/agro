@@ -28,3 +28,32 @@ Verified findings:
 - Console has no preflight function; failure of `openConsole` (`hands.ts:1309`) is its failure signal.
 Rejected findings: none
 Decision: continue
+
+## Round 1 (rubric v1)
+
+Artifact: `.agro/tasks/hand-shell-provider-list/prd.md@faff8ab999b9e1057b36d89b1cf36f935a32fed9`. Rubric: v1 at `0972d4055f767b8849b030a3679d21820378d1d7`.
+Edits since the previous round: Summary citations and `home` stage fix, settled decisions, matrix tags, binary US-005 checks, test-plan rows for US-005/US-006/US-007, console failure rule, goal statement.
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R1-G1 | 1 | 0.918 |
+| R1-G2 | 1 | 0.948 |
+| R1-G3 | 1 | 0.938 |
+
+n: 3 · mean: 0.935 · min: 0.918 · max: 0.948 · sd: 0.015 · mean_prev: 0.840 · sd_prev: 0.005 · spread: 0.015 · delta: 0.095 · decision: continue
+
+Arithmetic check: all ok
+Mean per criterion: C1 1.000 · C2 0.800 · C3 0.917 · C4 0.983 · C5 0.927 · C6 0.973 · C7 0.950 · C8 0.900 · C9 0.973 · C10 0.950
+First-gap counts: C2 3/3
+Top gaps: C2 (0.020), C3 (0.010), C8 (0.010), C5 (0.009), C7 (0.007)
+Verified findings:
+- Contradiction: US-003 `describe` uses the selected provider (prd.md:44); Architectural Decisions excludes `describe` from `hands.provider` selection (prd.md:145). Correctness defect.
+- Uncited: exit 2 on `--provider` preflight failure (`hands.ts:1376-1379`), console has no preflight, current `docker exec` argv of `runShell`.
+- Unspecified: `agro shell` hand lookup when a provider is down or `sshDest` is null; stale `wx` lock recovery.
+Rejected findings: none
+Decision: STOP-OPERATOR — operator cap of 2 rounds reached; remaining top gaps listed above.
+
+## Post-final edit (ungraded)
+
+Revision: b850fa75963ce919a4c118cedacdd72e82be0430. Defect: `describe` provider contradiction between prd.md:44 and prd.md:145; line 145 now excludes only `list`.
+Reason for no graded round: the operator cap of 2 rounds is reached.
