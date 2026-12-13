@@ -30,14 +30,15 @@
         "`CHANGELOG.md` has one entry under `## [Unreleased]` › `### Changed` of 250 characters or less that names the new `/grade` defaults and flags and links the task issue."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed in task checkout after integration: git grep council-size pattern -- .agro/skills/grade exit 1 (no line); ste-check SKILL.md exit 0; stats.mjs 3-grader example prints mean 0.903 sd 0.011 mean_prev 0.885 sd_prev 0.018 spread 0.018 delta 0.018 decision stop; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned by reading SKILL.md: description, argument-hint and usage line, § 0 flag rows, N and cost, inline/forked BLOCKED (Rules 5, 8, Outcomes), pinning copy, grader names and batches, escape restore, rejected-report findings (Check item 8), Fix brief block in grades.md with no prd.json story, word-count rule (§ 4 items 6, 9), correctness channel with absent --rounds, STOP-OPERATOR cap only when set. CHANGELOG Unreleased Changed entry 210 chars links #1750. Words SKILL.md 2543 -> 3047.",
       "dependsOn": [],
       "files": [
         ".agro/skills/grade/SKILL.md",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "3a2a9e1f"
     },
     {
       "id": "US-002",
@@ -52,13 +53,42 @@
         "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: ste-check rubric-template.md exit 0; vitest grade tests exit 0 (57, +2). Reasoned: rule 3 and C2 1-anchor accept a reproducible command for a measured claim; code-behavior claims still need file:line. stats test stops on the 3-grader example with the exact 10 lines. 2-score pass and 1-score exit 2 already covered by existing tests (uses n - 1 in the sd; input rejection one score), so no duplicate test. reports test: escaped reasons give ok, exit 0, identical stdout to unescaped.",
       "dependsOn": [],
       "files": [
         ".agro/skills/grade/references/rubric-template.md",
         ".agro/skills/grade/scripts/__tests__/stats.test.mjs",
         ".agro/skills/grade/scripts/__tests__/reports.test.mjs"
+      ],
+      "external": false,
+      "commit": "d8b1d6bb"
+    },
+    {
+      "id": "US-003",
+      "title": "Opt-in grader personas",
+      "description": "As the operator, I want a --persona flag that gives each grader slot one persona chosen for the artifact and the rubric, while the default run stays neutral.",
+      "acceptanceCriteria": [
+        "The `argument-hint` value and the § 0 usage line both read `<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>] [--persona]` after the `/grade` command name.",
+        "The § 0 input table has a `--persona` row: optional, no value, off by default.",
+        "Without `--persona`, every grader gets the same neutral brief, and the brief has no lens and no persona. With `--persona`, the advisor maps each grader slot `G1` to `G<N>` to one persona chosen for the artifact and the rubric, for example a skeptical implementer, an operator who must decide, or a citation auditor.",
+        "`SKILL.md` says that a persona changes only what the grader examines. Every persona scores with the same frozen rubric, the same anchors, and the same output format.",
+        "`SKILL.md` says that the persona-to-slot mapping stays fixed for all rounds of one rubric version, that `grades.md` records the mapping, and that a mapping change counts as a rubric change: Rule 2 applies, with a re-graded baseline before the stop rule compares rounds.",
+        "`SKILL.md` says that personas widen the spread, and that a wider spread loosens the stop rule.",
+        "`SKILL.md` says that the outlier rule still applies with `--persona`, and that a persona focus alone does not break the rubric.",
+        "The Boundaries table keeps `/grade` to a numeric completeness score and keeps decisions between options in `/council`. The `/grade` row names optional personas, and the `/council` row says that personas in `/grade` do not choose between options.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.",
+        "The `CHANGELOG.md` `## [Unreleased]` entry of US-001 names the `--persona` flag and stays at 250 characters or less."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/grade/SKILL.md",
+        "CHANGELOG.md"
       ],
       "external": false
     }

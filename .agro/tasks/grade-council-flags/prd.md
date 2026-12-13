@@ -41,6 +41,23 @@ Status: DRAFT
 - [ ] `reports.test.mjs` has a test that a report with `&lt;`, `&gt;`, and `&amp;` in its reason lines prints `ok` and exit 0, with the same totals as the unescaped report.
 - [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0.
 
+### US-003: Opt-in grader personas
+
+**Description:** As the operator, I want a `--persona` flag that gives each grader slot one persona chosen for the artifact and the rubric. Then graders examine the artifact from distinct angles, and the default run stays neutral.
+
+**Acceptance Criteria:**
+
+- [ ] The `argument-hint` value and the § 0 usage line both read `<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>] [--persona]` after the `/grade` command name.
+- [ ] The § 0 input table has a `--persona` row: optional, no value, off by default.
+- [ ] Without `--persona`, every grader gets the same neutral brief, and the brief has no lens and no persona. With `--persona`, the advisor maps each grader slot `G1` to `G<N>` to one persona chosen for the artifact and the rubric, for example a skeptical implementer, an operator who must decide, or a citation auditor.
+- [ ] `SKILL.md` says that a persona changes only what the grader examines. Every persona scores with the same frozen rubric, the same anchors, and the same output format.
+- [ ] `SKILL.md` says that the persona-to-slot mapping stays fixed for all rounds of one rubric version, that `grades.md` records the mapping, and that a mapping change counts as a rubric change: Rule 2 applies, with a re-graded baseline before the stop rule compares rounds.
+- [ ] `SKILL.md` says that personas widen the spread, and that a wider spread loosens the stop rule.
+- [ ] `SKILL.md` says that the outlier rule still applies with `--persona`, and that a persona focus alone does not break the rubric.
+- [ ] The Boundaries table keeps `/grade` to a numeric completeness score and keeps decisions between options in `/council`. The `/grade` row names optional personas, and the `/council` row says that personas in `/grade` do not choose between options.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
+- [ ] The `CHANGELOG.md` `## [Unreleased]` entry of US-001 names the `--persona` flag and stays at 250 characters or less.
+
 ## Summary
 
 The canonical `/grade` skill (`.agro/skills/grade/SKILL.md`) fixes the council at 10 graders in two batches of 5 (`SKILL.md` § 2). It sets `--rounds` to a default of 3 (§ 0). The operator wants a default council of 3 graders in 1 batch and the flags `--workers <n>` and `--batches <n>`. `--rounds <n>` becomes an optional hard cap. Without `--rounds`, the run loops until the stop rule holds.
@@ -68,6 +85,7 @@ Lesson dispositions:
 | 8 Small councils and `stats.mjs` | Applied: US-001 example; US-002 tests. |
 | 9 Correctness channel after `STOP-CONVERGED` | Kept: the channel stays; US-001 adjusts it for an absent `--rounds`. |
 | 10 Measured claims cite a command | Applied: US-002 rubric template. |
+| Supervisor addendum: `--persona` flag | Applied: US-003 opt-in personas; the neutral brief stays the default. |
 
 ## Key Integration Points
 
@@ -88,6 +106,7 @@ Lesson dispositions:
 | `/grade` arguments | Changed | New `--workers <n>` and `--batches <n>`; `--rounds <n>` loses its default of 3 |
 | `/grade` description | Changed | Default council of 3 graders in 1 batch |
 | Rubric template | Changed | A measured claim may cite its reproducible command |
+| `/grade` arguments | Added | `--persona` maps each grader slot to one persona |
 
 ## Storage
 
@@ -99,6 +118,8 @@ N/A. The skill writes `rubric.md`, `grades.md`, and `reports/` as before. The fi
 - `--workers` stays at 5 or less, because a batch is one `/delegate` wave and `/delegate` caps a wave at 5 workers. This task does not change the `/delegate` cap.
 - `grades.md` is the only record of a fix brief. A fix round is not a `prd.json` story, the same as a grader.
 - The scripts stay unchanged. Tests prove that they handle a 3-grader council and harness escapes.
+- `--persona` is an opt-in exception to the neutral brief. The persona-to-slot mapping is part of the frozen grading setup of a rubric version, so a mapping change follows Rule 2.
+- US-003 depends on US-001, because both stories edit `SKILL.md`.
 
 ## Test Plan (TDD)
 
@@ -132,7 +153,7 @@ N/A. The skill writes `rubric.md`, `grades.md`, and `reports/` as before. The fi
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh` exits 0 for `.agro/skills/grade/SKILL.md` and for each changed file under `.agro/skills/grade/references/`.
 - [ ] `bash .agro/scripts/link-providers.sh --check` exits 0.
 - [ ] `CHANGELOG.md` has the `## [Unreleased]` entry of US-001.
-- [ ] The PR body lists each of the 10 lessons with its disposition.
+- [ ] The PR body lists each of the 10 lessons and the `--persona` flag with its disposition.
 - [ ] CI is green per `/ci-status`.
 
 ## Lessons
