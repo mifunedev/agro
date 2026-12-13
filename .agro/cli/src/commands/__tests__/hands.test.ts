@@ -474,10 +474,46 @@ describe("agro hands list --provider console", () => {
 
   it("rejects an unknown flag", async () => {
     const h = harness([{ status: 200, body: [] }]);
-    expect(await runHands(["list", "--all"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["list", "--everything"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain('unknown flag "--everything"');
     expect(h.calls).toEqual([]);
   });
+
+  it("hides destroyed hands by default and shows them with --all", async () => {
+    const h = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      [
+        "NAME   PROVIDER  STATUS   DESC",
+        "run    console   running  -",
+        "pause  console   paused   -",
+        "exit   console   exited   -",
+        "queue  console   queued   -",
+        "",
+      ].join("\n"),
+    );
+    const all = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--all"], all.io, all.deps)).toBe(0);
+    expect(all.stdout()).toContain("gone   console   destroyed  -");
+  });
+
+  it("hides destroyed hands from --json by default and shows them with --all", async () => {
+    const h = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout()).map((row: { status: string }) => row.status)).toEqual(["running", "paused", "exited", "queued"]);
+    const all = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--all", "--json"], all.io, all.deps)).toBe(0);
+    expect(JSON.parse(all.stdout()).map((row: { status: string }) => row.status)).toEqual(["running", "paused", "exited", "queued", "destroyed"]);
+  });
 });
+
+const MIXED_HANDS = [
+  { id: "m1", orgIndex: 1, alias: "run", status: "running", spec: "n2", sshHost: null },
+  { id: "m2", orgIndex: 2, alias: "pause", status: "paused", spec: "n2", sshHost: null },
+  { id: "m3", orgIndex: 3, alias: "exit", status: "exited", spec: "n2", sshHost: null },
+  { id: "m4", orgIndex: 4, alias: "queue", status: "queued", spec: "n2", sshHost: null },
+  { id: "m5", orgIndex: 5, alias: "gone", status: "destroyed", spec: "n2", sshHost: null },
+];
 
 const DOCKER_ID = "a1".repeat(32);
 const EXEDEV_LS = JSON.stringify({
@@ -715,6 +751,63 @@ describe("agro hands list across providers", () => {
     });
   });
 
+  it("hides destroyed rows by default in the table and --json", async () => {
+    const f = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe(
+      [
+        "NAME   PROVIDER  STATUS   DESC",
+        "run    console   running  -",
+        "pause  console   paused   -",
+        "exit   console   exited   -",
+        "queue  console   queued   -",
+        "vm-a   exedev    running  -",
+        "alpha  docker    running  -",
+        "",
+      ].join("\n"),
+    );
+    const json = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--json"], json.io, json.deps)).toBe(0);
+    expect(JSON.parse(json.stdout()).map((row: { status: string }) => row.status)).toEqual([
+      "running",
+      "paused",
+      "exited",
+      "queued",
+      "running",
+      "running",
+    ]);
+  });
+
+  it("shows destroyed rows with --all in the table and --json", async () => {
+    const f = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--all"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toContain("gone   console   destroyed  -");
+    const json = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--all", "--json"], json.io, json.deps)).toBe(0);
+    const rows = JSON.parse(json.stdout()) as { status: string }[];
+    expect(rows).toHaveLength(7);
+    expect(rows.map((row) => row.status)).toContain("destroyed");
+  });
+
+  it("prunes from every console row while the default listing hides destroyed rows", async () => {
+    const f = fleet([
+      {
+        status: 200,
+        body: [
+          { id: "u3", orgIndex: 5, alias: "dead-crow", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u4", orgIndex: 6, alias: "twice", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u5", orgIndex: 7, alias: "twice", status: "running", spec: "n2", sshHost: null },
+        ],
+      },
+    ]);
+    writeDescriptions(f.home, { "console:dead-crow": "drop", "console:twice": "keep" });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).not.toContain("dead-crow");
+    expect(f.stdout()).not.toContain("destroyed");
+    expect(f.stdout()).toContain("twice  console   running  keep");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:twice": "keep" });
+  });
+
   it("creates no description file when none exists", async () => {
     const f = fleet([{ status: 200, body: HANDS }]);
     expect(await runHands(["list"], f.io, f.deps)).toBe(0);
@@ -769,6 +862,21 @@ describe("agro hands list with --provider", () => {
     expect(await runHands(["list", "--provider", "docker"], f.io, f.deps)).toBe(2);
     expect(f.stderr()).toContain("agro hands: docker is not reachable");
     expect(f.stdout()).toBe("");
+  });
+
+  it("hides destroyed rows of the named provider by default and shows them with --all", async () => {
+    const f = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--provider", "console"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).not.toContain("destroyed");
+    expect(f.stdout()).toContain("queue  console   queued");
+    const all = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--provider", "console", "--all"], all.io, all.deps)).toBe(0);
+    expect(all.stdout()).toContain("gone   console   destroyed");
+    expect(all.stdout()).not.toContain("exedev");
+  });
+
+  it("lists --all in the help", () => {
+    expect(handsHelp("agro")).toContain("agro hands list [--provider console|exedev|docker] [--all] [--json]");
   });
 
   it("prunes only the named provider", async () => {

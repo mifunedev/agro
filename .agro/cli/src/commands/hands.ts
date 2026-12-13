@@ -210,7 +210,7 @@ export function handsHelp(bin: string): string {
   return `${bin} hands — Create and manage hands and console VMs from a brain or an operator host
 
 Usage:
-  ${bin} hands list [--provider console|exedev|docker] [--json]
+  ${bin} hands list [--provider console|exedev|docker] [--all] [--json]
   ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands recreate <hand> [--discard-container-changes]
@@ -631,9 +631,14 @@ export function allHandSources(io: HandsIO, overrides: Partial<HandsDeps> = {}, 
   return handSources(io, { ...defaultDeps(), ...overrides }, false, prefix);
 }
 
-function listJson(tokens: string[], io: HandsIO, prefix: string): boolean | undefined {
-  const extra = tokens.find((token) => token !== "--json");
-  if (extra === undefined) return tokens.includes("--json");
+interface ListFlags {
+  json: boolean;
+  all: boolean;
+}
+
+function listFlags(tokens: string[], io: HandsIO, prefix: string): ListFlags | undefined {
+  const extra = tokens.find((token) => token !== "--json" && token !== "--all");
+  if (extra === undefined) return { json: tokens.includes("--json"), all: tokens.includes("--all") };
   io.stderr(`${prefix}: ${extra.startsWith("-") ? "unknown flag" : "unexpected argument"} "${extra}"\n`);
   return undefined;
 }
@@ -683,20 +688,21 @@ async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, 
   return descriptions;
 }
 
-async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut, json: boolean): Promise<void> {
+async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut, flags: ListFlags): Promise<void> {
   const descriptions = await storedDescriptions(io, deps, prefix, fanOut);
   const desc = ({ provider, hand }: ListedHand): string | undefined => descriptions[descriptionKey(provider, handName(hand))];
-  if (json) {
-    const rows = fanOut.rows.map((row) => ({ ...providerRow(row.provider, row.hand), provider: row.provider, desc: desc(row) ?? null }));
+  const shown = flags.all ? fanOut.rows : fanOut.rows.filter((row) => row.hand.status !== "destroyed");
+  if (flags.json) {
+    const rows = shown.map((row) => ({ ...providerRow(row.provider, row.hand), provider: row.provider, desc: desc(row) ?? null }));
     io.stdout(`${JSON.stringify(rows)}\n`);
     return;
   }
   io.stdout(
-    fanOut.rows.length === 0
+    shown.length === 0
       ? "no hands\n"
       : formatTable(
           ["NAME", "PROVIDER", "STATUS", "DESC"],
-          fanOut.rows.map((row) => [handName(row.hand), row.provider, row.hand.status, desc(row) ?? "-"]),
+          shown.map((row) => [handName(row.hand), row.provider, row.hand.status, desc(row) ?? "-"]),
         ),
   );
 }
@@ -709,21 +715,21 @@ async function runList(
   provider: HandProvider,
   prefix: string,
 ) {
-  const json = listJson(tokens, io, prefix);
-  if (json === undefined) return 1;
+  const flags = listFlags(tokens, io, prefix);
+  if (flags === undefined) return 1;
   const listed = await provider.list();
   if (!listed.ok) return failed(io, prefix, listed.error);
   const rows = listed.value.map((hand) => ({ provider: providerId, hand }));
-  await printHands(io, deps, prefix, { rows, failures: [], answered: [providerId] }, json);
+  await printHands(io, deps, prefix, { rows, failures: [], answered: [providerId] }, flags);
   return 0;
 }
 
 async function runListAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
-  const json = listJson(tokens, io, prefix);
-  if (json === undefined) return 1;
+  const flags = listFlags(tokens, io, prefix);
+  if (flags === undefined) return 1;
   const fanOut = await listAllHands({ sources: handSources(io, deps, operator, prefix), stderr: io.stderr });
   if (fanOut.answered.length === 0) return 1;
-  await printHands(io, deps, prefix, fanOut, json);
+  await printHands(io, deps, prefix, fanOut, flags);
   return 0;
 }
 
