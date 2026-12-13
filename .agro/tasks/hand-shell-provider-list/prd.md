@@ -133,7 +133,8 @@ Status: DRAFT
 
 - [ ] A new verb `agro hands recreate <hand>` replaces the container of an existing docker hand with a container from the current `docker run` spec of the provider. The spec includes the attach input, `SANDBOX_NAME`, and the theme seed.
 - [ ] The new container keeps the hand name, the hand volume mounted at `/home/sandbox`, the hand labels, the spec caps, and the network mode of the old container.
-- [ ] Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing. A `--force` flag is not added.
+- [ ] Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing.
+- [ ] With the docker-only flag `--discard-container-changes`, the verb lists the same paths, then recreates the container. A unit test proves the refusal without the flag and the recreate with the flag. `--discard-container-changes` on a provider other than `docker` exits 1.
 - [ ] The verb never deletes the hand volume. A unit test asserts that no `docker volume rm` runs.
 - [ ] When the provider is not `docker`, the verb exits 1 and names the docker provider.
 - [ ] `HANDS_VERBS` includes `recreate`. `agro hands --help` and `docs/lifecycle-commands.md` document the verb.
@@ -147,8 +148,8 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] The story runs after US-007 and before US-008.
-- [ ] Before any change, the story runs `docker diff agro-hand-mifune`. When the output shows a change outside `/home/sandbox` that a recreate would lose, the story sets `blocked`, lists each path, and stops.
-- [ ] The story runs `agro hands recreate mifune --provider docker` from the branch build. The volume of `mifune` is the same before and after.
+- [ ] Before any change, the story runs `docker diff agro-hand-mifune` and records the paths outside `/home/sandbox`. When a path is not in the list that the operator approved on 2026-12-13 (Architectural Decisions), the story sets `blocked`, lists each new path, and stops.
+- [ ] The story runs `agro hands recreate mifune --provider docker` from the branch build and records the refusal and its path list. Then it runs `agro hands recreate mifune --provider docker --discard-container-changes`. The hand name and the volume of `mifune` are the same before and after.
 - [ ] `docker inspect agro-hand-mifune` shows the attach input that US-009 records and `SANDBOX_NAME=mifune`.
 - [ ] `agro shell mifune` with `id -un` and `pwd` shows `sandbox`, `/home/sandbox`, and the `[mifune]` prompt. The transcript goes in `evidence/manual-review.md`.
 
@@ -241,6 +242,9 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - Operator decision, 2026-12-13, through the supervisor: scope addition for VS Code attach and the existing hand `mifune` (US-009 to US-013). Supervisor facts: `agro-hand-mifune` has `Config.User=root`, `WorkingDir=/home/sandbox`, and no `devcontainer.metadata` label. It is not the brain (`agro-sbx-local`). The decision removes the old exclusion "Migration of existing hands" for `mifune` only.
 - The container keeps `--user root`, because `START_SCRIPT` must start `sshd` as root. The attach user comes from a container-side input that VS Code reads (US-009), not from `Config.User`.
 - `agro hands recreate` is docker only. The docker provider owns the container and the volume as separate objects, so a container swap keeps the data. Console and exe.dev hands are VMs, and the provider has no such swap. A verb is the smallest agro primitive: `create --name <existing>` refuses an existing name, and `fork` makes a new name. A raw `docker rm` and `docker run` procedure would duplicate the provider spec outside the code.
+- Operator decision, 2026-12-13, through the supervisor (option A): `docker diff agro-hand-mifune` showed about 4450 changed paths outside `/home/sandbox`. They come from an earlier VS Code attach as root and from Docker `--init`: `/root/.vscode-server`, `/root/.copilot`, `/root/.cache`, the VS Code agent host under `/root`, `/root/.gnupg`, `/root/.ssh/known_hosts`, `/root/.docker/config.json`, `/root/.gitconfig`, `/etc/environment`, `/etc/profile`, `/etc/gitconfig`, `/var/devcontainer/*`, `/usr/local/bin/docker-credential-dev-containers-*`, and `/usr/sbin/docker-init`. The operator approves discarding them.
+- The flag `--discard-container-changes` replaces the plan's earlier rule "A `--force` flag is not added". `recreate` still refuses by default and lists the paths, so a recreate never loses container changes silently. The flag names the exact loss. It is docker only, because only docker hands have a container layer apart from the volume.
+- US-009 found that the `devcontainer.metadata` label with `remoteUser` sets the VS Code attach user, and that no container input sets the folder that attach opens. With no folder, VS Code opens an empty window, and its terminal starts in `$HOME` (`/home/sandbox`). A local attached-container configuration file that sets `remoteUser` overrides the label.
 - US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)

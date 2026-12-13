@@ -259,7 +259,8 @@
       "acceptanceCriteria": [
         "A new verb `agro hands recreate <hand>` replaces the container of an existing docker hand with a container from the current `docker run` spec of the provider. The spec includes the attach input, `SANDBOX_NAME`, and the theme seed.",
         "The new container keeps the hand name, the hand volume mounted at `/home/sandbox`, the hand labels, the spec caps, and the network mode of the old container.",
-        "Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing. A `--force` flag is not added.",
+        "Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing.",
+        "With the docker-only flag `--discard-container-changes`, the verb lists the same paths, then recreates the container. A unit test proves the refusal without the flag and the recreate with the flag. `--discard-container-changes` on a provider other than `docker` exits 1.",
         "The verb never deletes the hand volume. A unit test asserts that no `docker volume rm` runs.",
         "When the provider is not `docker`, the verb exits 1 and names the docker provider.",
         "`HANDS_VERBS` includes `recreate`. `agro hands --help` and `docs/lifecycle-commands.md` document the verb.",
@@ -294,8 +295,8 @@
       "description": "As the operator, I want the existing hand `mifune` at the current spec so that VS Code and `agro shell` land as `sandbox` in `/home/sandbox` with the agro prompt.",
       "acceptanceCriteria": [
         "The story runs after US-007 and before US-008.",
-        "Before any change, the story runs `docker diff agro-hand-mifune`. When the output shows a change outside `/home/sandbox` that a recreate would lose, the story sets `blocked`, lists each path, and stops.",
-        "The story runs `agro hands recreate mifune --provider docker` from the branch build. The volume of `mifune` is the same before and after.",
+        "Before any change, the story runs `docker diff agro-hand-mifune` and records the paths outside `/home/sandbox`. When a path is not in the list that the operator approved on 2026-12-13 (Architectural Decisions), the story sets `blocked`, lists each new path, and stops.",
+        "The story runs `agro hands recreate mifune --provider docker` from the branch build and records the refusal and its path list. Then it runs `agro hands recreate mifune --provider docker --discard-container-changes`. The hand name and the volume of `mifune` are the same before and after.",
         "`docker inspect agro-hand-mifune` shows the attach input that US-009 records and `SANDBOX_NAME=mifune`.",
         "`agro shell mifune` with `id -un` and `pwd` shows `sandbox`, `/home/sandbox`, and the `[mifune]` prompt. The transcript goes in `evidence/manual-review.md`."
       ],
@@ -360,6 +361,5 @@
       "external": false
     }
   ],
-  "pr": 1748,
-  "blocked": "US-012 rule (4) stop (operator decision needed). `docker diff agro-hand-mifune` shows changes outside /home/sandbox that a recreate would lose (about 4450 paths). They come from the earlier VS Code attach as root and from docker --init: /root/.vscode-server (4400), /root/.copilot (13, session state and logs), /root/.cache (18), /root/.config/Code/agent-host (6), /root/.gnupg (4), /root/.ssh/known_hosts, /root/.docker/config.json, /root/.gitconfig, /etc/environment, /etc/profile, /etc/gitconfig, /var/devcontainer/.patchEtc{Environment,Profile}Marker, /usr/local/bin/docker-credential-dev-containers-{30d2fca6,d1b675fc}, /usr/sbin/docker-init. No data on the volume is at risk. Options: (A) Recommended: approve discarding them. VS Code reinstalls its server under /home/sandbox/.vscode-server when it attaches as sandbox. Then US-011 changes as follows: recreate still refuses by default and lists the paths, and a docker-only flag --discard-container-changes lets the operator recreate after reading the list. This replaces the criterion \"A --force flag is not added\". (B) Preserve /root/.copilot and /root/.vscode-server/extensions/extensions.json by copying them to the volume before the recreate. (C) Leave mifune as it is and ship only new-hand support (US-010, US-011). Probe facts that change US-013: the label sets the attach user (devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]), but no container input can set the folder that attach opens. With no folder, VS Code opens an empty window, and its terminal starts in $HOME=/home/sandbox. A local attached-config file (nameConfigs/agro-hand-mifune.json or imageConfigs/<image>.json) that sets remoteUser overrides the label. US-010 (new hands carry the label) does not depend on this decision."
+  "pr": 1748
 }
