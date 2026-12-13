@@ -136,7 +136,8 @@
       "passes": false,
       "notes": "",
       "dependsOn": [
-        "US-002"
+        "US-002",
+        "US-003"
       ],
       "files": [
         ".agro/cli/src/commands/lifecycle.ts",
