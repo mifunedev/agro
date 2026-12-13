@@ -822,9 +822,12 @@ agro hands describe web "web app test runner" --provider docker
 - Before a change, `recreate` runs `docker diff` on the old container. It
   ignores the paths that each start writes: `/etc/ssh` and below,
   `/run/sshd`, and `/run/sshd.pid` from the start script, and the `--init`
-  mount point `/usr/sbin/docker-init`. It also ignores the `C` entries of
-  their parent folders, such as `/etc`, `/run`, `/usr`, and `/usr/sbin`, when
-  no other change is below them. It also ignores `/home/sandbox`.
+  mount point `/usr/sbin/docker-init`. It ignores the login records that sshd
+  writes at each SSH login: `/var/log/wtmp`, `/var/log/btmp`,
+  `/var/log/lastlog`, and `/run/utmp`. It also ignores the `C` entries of
+  their parent folders, such as `/etc`, `/run`, `/usr`, `/usr/sbin`, `/var`,
+  and `/var/log`, when no other change is below them. It also ignores
+  `/home/sandbox`.
   When another path remains, `recreate` lists each path with its change kind
   (`A`, `C`, or `D`), sorted by path, and exits 1 without a change. Above 20
   paths, a count per path prefix comes before the list.
@@ -835,8 +838,17 @@ agro hands describe web "web app test runner" --provider docker
   hand name, waits for sshd, and seeds the prompt. On success it removes the
   old container. On failure it removes the new container, renames the old
   container back, starts the old container if it was running, and exits 1.
-  `recreate` never removes the hand volume. A stopped hand is running after
-  `recreate`.
+  `recreate` never removes the hand volume. `recreate` keeps the run state:
+  for a stopped hand, it stops the new container after the sshd wait and the
+  prompt seed, and then removes the old container.
+- If `recreate` stops before the end, the old container can stay as
+  `agro-hand-<name>-recreate-old`, and `agro hands list` does not show it.
+  Run `agro hands recreate <name>` to restore it. When no container has the
+  name `agro-hand-<name>`, the command renames the backup back, prints
+  `restored hand <name> from an interrupted recreate`, and exits 0 without a
+  recreate. When a container has that name too, the command exits 1, names
+  both containers and their ids, and names the remedy
+  `docker rm agro-hand-<name>-recreate-old` after you check the new container.
 - `recreate` exits 1 for a paused hand, for a hand that a brain in the other
   mode created, and for a hand without its labeled volume. `recreate` and
   `--discard-container-changes` apply only to docker hands. With another

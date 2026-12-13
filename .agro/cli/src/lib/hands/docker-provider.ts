@@ -64,7 +64,17 @@ const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
 const GIB = 1024 ** 3;
 const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
 const MISSING_KEY = `the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`;
-const RUN_WRITES = ["/etc/ssh", "/run/sshd", "/run/sshd.pid", "/usr/sbin/docker-init", "/home/sandbox"];
+const RUN_WRITES = [
+  "/etc/ssh",
+  "/run/sshd",
+  "/run/sshd.pid",
+  "/run/utmp",
+  "/var/log/wtmp",
+  "/var/log/btmp",
+  "/var/log/lastlog",
+  "/usr/sbin/docker-init",
+  "/home/sandbox",
+];
 const DIFF_LINE = /^([ACD]) (\/.*)$/;
 const RECREATE_SUFFIX = "-recreate-old";
 
@@ -75,7 +85,8 @@ export interface ContainerChange {
 
 export type Recreated =
   | { kind: "refused"; changes: ContainerChange[] }
-  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[] };
+  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[] }
+  | { kind: "restored" };
 
 export interface DockerHandProvider extends HandProvider {
   recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>>;
@@ -800,9 +811,13 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   async function recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>> {
     const mode = ready(true);
     if (!mode.ok) return mode;
-    const found = lookup("recreate", ref);
+    const found = findContainer("recreate", ref);
     if (!found.ok) return found;
-    const old = found.value;
+    const backup = HAND_NAME.test(ref) ? findBackup(ref) : { ok: true as const, value: undefined };
+    if (!backup.ok) return backup;
+    if (backup.value !== undefined) return restoreBackup(ref, backup.value, found.value);
+    if (found.value.kind !== "hand") return absent(found.value, ref);
+    const old = found.value.container;
     const { handName: name, spec, image } = old;
     if (old.state === "paused") {
       return fail(`refusing to recreate ${name}: it is paused; run agro hands pause ${name} to stop it first`);
@@ -827,6 +842,27 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return { ok: true, value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value } };
   }
 
+  function findBackup(name: string): HandOutcome<HandContainer | undefined> {
+    const target = `${containerName(name)}${RECREATE_SUFFIX}`;
+    const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
+    if (!succeeded(result)) return notFound(result) ? { ok: true, value: undefined } : fail(failure("container inspect", result));
+    const container = parseInspect(result.stdout);
+    if (container === undefined) return fail(`docker container inspect returned malformed output for ${target}`);
+    const { labeled, ...backup } = container;
+    return { ok: true, value: labeled && backup.handName === name && backup.name === target ? backup : undefined };
+  }
+
+  function restoreBackup(name: string, backup: HandContainer, found: Found): HandOutcome<Recreated> {
+    if (found.kind === "hand") {
+      const { container } = found;
+      return fail(
+        `hand ${name} has an interrupted recreate: ${container.name} (${container.id}) and ${backup.name} (${backup.id}) both exist; check ${container.name}, then run docker rm ${backup.name}`,
+      );
+    }
+    const renamed = call(["rename", backup.id, containerName(name)]);
+    return renamed.ok ? { ok: true, value: { kind: "restored" } } : renamed;
+  }
+
   function swap(old: HandContainer, planned: StartPlan, image: string): HandOutcome<HandContainer> {
     const running = old.state === "running";
     const backup = `${old.name}${RECREATE_SUFFIX}`;
@@ -837,7 +873,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const created: Created = { volume: false };
     const renamed = call(["rename", old.id, backup]);
     if (!renamed.ok) return rollback(old, backup, { running, renamed: false, created }, renamed.error);
-    const started = launch(planned, image, created);
+    const launched = launch(planned, image, created);
+    const started = running || !launched.ok ? launched : stopNew(launched.value);
     if (!started.ok) return rollback(old, backup, { running, renamed: true, created }, started.error);
     const removed = call(["rm", old.id]);
     if (!removed.ok) {
@@ -846,6 +883,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       );
     }
     return started;
+  }
+
+  function stopNew(container: HandContainer): HandOutcome<HandContainer> {
+    const stopped = call(["stop", container.id]);
+    return stopped.ok ? { ok: true, value: { ...container, state: "exited" } } : stopped;
   }
 
   function rollback(

@@ -41,6 +41,7 @@ interface HandFixture {
   label?: string;
   spec?: string;
   mode?: string;
+  handName?: string;
 }
 
 interface FakeOptions {
@@ -66,7 +67,7 @@ function inspectLine(hand: HandFixture): RunResult {
       hand.state ?? "running",
       `ghcr.io/mifunedev/mifunetu:${VERSION}`,
       hand.label ?? "1",
-      hand.name.replace(/^agro-hand-/, ""),
+      hand.handName ?? hand.name.replace(/^agro-hand-/, ""),
       hand.spec ?? "n2",
       hand.mode ?? "host",
     ].join("\t") + "\n",
@@ -653,6 +654,35 @@ describe("agro hands recreate with docker", () => {
     expect(await runHands(args, h.io, h.deps)).toBe(1);
     expect(h.stderr()).toContain(`: ${error}\n`);
     expect(r.calls).toEqual([]);
+  });
+
+  it("keeps a stopped hand stopped: it stops the new container before it removes the old one", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited" }], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    expect(swaps(r.calls).map((args) => args.slice(0, 2).join(" "))).toEqual([`rename ${ID}`, "run -d", `stop ${ID2}`, `rm ${ID}`]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
+  });
+
+  it("restores the backup of an interrupted recreate and recreates nothing in the same call", async () => {
+    const backup: HandFixture = { id: ID, name: "agro-hand-alpha-recreate-old", handName: "alpha", state: "exited" };
+    const r = fakeDocker({ hands: [backup], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("restored hand alpha from an interrupted recreate\n");
+    expect(swaps(r.calls)).toEqual([["rename", ID, "agro-hand-alpha"]]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "diff" || (args[0] === "volume" && args[1] === "rm"))).toBe(false);
+  });
+
+  it("exits 1 and names both containers when the hand name and the backup both exist", async () => {
+    const backup: HandFixture = { id: ID, name: "agro-hand-alpha-recreate-old", handName: "alpha", state: "exited" };
+    const r = fakeDocker({ hands: [{ id: ID2, name: "agro-hand-alpha" }, backup], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      `agro hands recreate: hand alpha has an interrupted recreate: agro-hand-alpha (${ID2}) and agro-hand-alpha-recreate-old (${ID}) both exist; check agro-hand-alpha, then run docker rm agro-hand-alpha-recreate-old\n`,
+    );
+    expect(swaps(r.calls)).toEqual([]);
   });
 
   it("documents recreate in the help", () => {

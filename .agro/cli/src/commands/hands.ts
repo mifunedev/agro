@@ -420,14 +420,15 @@ sshHost, and sshPort.
 
 \`recreate\` replaces the container of a docker hand with a container from
 the current \`docker run\` spec. The hand keeps its name, image, volume,
-spec, and network mode. First it runs \`docker diff\` on the old container
-and lists each changed path outside /home/sandbox, except the paths that the
-start script and the --init mount point write. With such paths, \`recreate\`
-exits 1 and changes nothing.
+spec, network mode, and run state. First it runs \`docker diff\` on the old
+container and lists each changed path outside /home/sandbox, except the paths
+that the start script, the --init mount point, and SSH login records write.
+With such paths, \`recreate\` exits 1 and changes nothing.
 \`--discard-container-changes\` lists the paths and then recreates the hand.
 \`recreate\` renames the old container to ${HAND_PREFIX}<name>-recreate-old,
 starts the new container, and waits for sshd. On success it removes the old
 container. On failure it removes the new container and restores the old one.
+After an interrupted recreate, \`recreate <name>\` renames that backup back.
 It never removes the hand volume. It refuses a paused hand. \`recreate\` and
 \`--discard-container-changes\` apply only to docker hands.
 
@@ -1362,6 +1363,10 @@ async function runRecreate(tokens: string[], io: HandsIO, provider: DockerHandPr
   if (outcome.kind === "refused") {
     io.stderr(changeReport(prefix, ref, outcome.changes));
     return failed(io, prefix, `refusing to recreate ${ref}: the new container would lose these changes; rerun with ${DISCARD_FLAG} to discard them`);
+  }
+  if (outcome.kind === "restored") {
+    io.stdout(`restored hand ${ref} from an interrupted recreate\n`);
+    return 0;
   }
   if (outcome.discarded.length > 0) {
     io.stderr(changeReport(prefix, ref, outcome.discarded));

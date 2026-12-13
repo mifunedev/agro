@@ -1937,6 +1937,7 @@ describe("docker provider recreate", () => {
   function recreateScript(extra: Script = {}, state = "running"): Script {
     return {
       [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", state, mode: "host" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       ...diff(START_WRITES),
       [key("stop", ID)]: ok(),
@@ -2112,5 +2113,91 @@ describe("docker provider recreate", () => {
       error: `hand alpha runs in a new container, but docker rm failed with status 1: Error: busy; remove the old container with docker rm ${BACKUP}`,
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
+  });
+
+  const LOGIN_RECORDS = ["C /var", "C /var/log", "C /var/log/wtmp", "C /var/log/btmp", "C /var/log/lastlog", "A /run/utmp"];
+
+  it("recreates without the flag when the diff adds only login records and their parents", async () => {
+    const { provider, calls } = setup(recreateScript(diff([...START_WRITES, ...LOGIN_RECORDS])));
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", discarded: [] } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
+  });
+
+  it("still lists a real change under /var next to the login records", async () => {
+    const { provider, calls } = setup(recreateScript(diff([...START_WRITES, ...LOGIN_RECORDS, "C /var/lib", "A /var/lib/foo"])));
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/var" },
+          { kind: "C", path: "/var/lib" },
+          { kind: "A", path: "/var/lib/foo" },
+        ],
+      },
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("stops the new container of a stopped hand before it removes the old one", async () => {
+    const { provider, calls } = setup(recreateScript({ [key("stop", ID2)]: ok() }, "exited"));
+    const result = await provider.recreate("alpha", false);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", hand: { id: ID2, status: "exited", sshDest: null } } });
+    expect(mutations(calls)).toEqual([`rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `stop ${ID2}`, `rm ${ID}`]);
+    expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("alpha"), seed("alpha")]);
+  });
+
+  it("rolls back a stopped hand when the new container does not stop", async () => {
+    const { provider, calls } = setup(
+      recreateScript(
+        {
+          [key("stop", ID2)]: { status: 1, stderr: "Error: stuck\n" },
+          [key("rm", "-f", ID2)]: ok(),
+          [key("rename", ID, "agro-hand-alpha")]: ok(),
+        },
+        "exited",
+      ),
+    );
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: false,
+      error: "docker stop failed with status 1: Error: stuck; the old container of hand alpha is back",
+    });
+    expect(mutations(calls)).toEqual([
+      `rename ${ID} ${BACKUP}`,
+      recreateArgv.join(" "),
+      `stop ${ID2}`,
+      `rm -f ${ID2}`,
+      `rename ${ID} agro-hand-alpha`,
+    ]);
+  });
+
+  it("restores the backup of an interrupted recreate when no container holds the hand name", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: noSuch("agro-hand-alpha"),
+      [inspect(BACKUP)]: inspectLine({ name: BACKUP, handName: "alpha", spec: "n4", state: "exited", mode: "host" }),
+      [key("rename", ID, "agro-hand-alpha")]: ok(),
+    });
+    expect(await provider.recreate("alpha", true)).toEqual({ ok: true, value: { kind: "restored" } });
+    expect(mutations(calls)).toEqual([`rename ${ID} agro-hand-alpha`]);
+  });
+
+  it("refuses when the hand name and the backup of an interrupted recreate both hold a container", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ id: ID2, name: "agro-hand-alpha", spec: "n4", mode: "host" }),
+      [inspect(BACKUP)]: inspectLine({ name: BACKUP, handName: "alpha", spec: "n4", state: "exited", mode: "host" }),
+    });
+    expect(await provider.recreate("alpha", true)).toEqual({
+      ok: false,
+      error: `hand alpha has an interrupted recreate: agro-hand-alpha (${ID2}) and ${BACKUP} (${ID}) both exist; check agro-hand-alpha, then run docker rm ${BACKUP}`,
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("ignores a backup name that carries the labels of another hand", async () => {
+    const { provider, calls } = setup(
+      recreateScript({ [inspect(BACKUP)]: inspectLine({ id: ID2, name: BACKUP, handName: "other", state: "exited" }) }),
+    );
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
+    expect(mutations(calls)).not.toContain(`rename ${ID2} agro-hand-alpha`);
   });
 });
