@@ -86,7 +86,8 @@
       "files": [
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
-        ".agro/cli/src/command-table.ts"
+        ".agro/cli/src/command-table.ts",
+        ".agro/skills/hands/SKILL.md"
       ],
       "external": false
     },
