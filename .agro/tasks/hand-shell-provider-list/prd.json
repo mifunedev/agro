@@ -386,8 +386,8 @@
         "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0."
       ],
       "priority": 14,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at fa884bfc (option A). Tests first: advisor ran the 7 new hands.test.ts cases against hands.ts at 05f62399 in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/commands/__tests__/hands.test.ts` exit 1: 7 failed, 338 passed; all 7 failures are the new cases); worktree removed with git-maintenance.sh worktree-remove. Default filter: printHands filters `status !== \"destroyed\"` unless `--all`; tests \"hides destroyed rows by default in the table and --json\" (fan-out) and the two `--provider console` tests prove running, paused, exited, queued stay visible and destroyed is hidden (executed, hands.test.ts exit 0, 345 passed). `--all`: \"shows destroyed rows with --all in the table and --json\" and the `--provider console --all` tests (executed). Hashed files: `git diff --exit-code --stat 05f62399 HEAD -- .agro/skills/hands .agro/skills/validate-agro .agro/skills/worktrees/SKILL.md docs/lifecycle-commands.md .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers/sandbox-routing.ts` exit 0; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (33 passed), no fixture change, no second US-008 round. Prune from unfiltered rows: storedDescriptions runs on fanOut.rows before the filter; \"prunes from every console row while the default listing hides destroyed rows\" passes (dead-crow pruned though hidden; twice with one destroyed and one running row keeps its description) (executed). `--provider <p>` default and `--all`: \"hides destroyed rows of the named provider by default and shows them with --all\" (executed). Help: \"lists --all in the help\" asserts `agro hands list [--provider console|exedev|docker] [--all] [--json]` (executed); the old unknown-flag test now uses `--everything`. CHANGELOG: `## [Unreleased]` > Changed names the destroyed default filter and `--all` (reasoned, read in diff). `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4321 passed, 2 skipped).",
       "dependsOn": [
         "US-002"
       ],
@@ -397,11 +397,11 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": null,
-      "rounds": 0
+      "commit": "fa884bfc",
+      "rounds": 1
     }
   ],
   "pr": 1748,
   "blocked": null,
-  "reviewed": "4a8ae1b1"
+  "reviewed": "fa884bfc"
 }
