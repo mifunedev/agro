@@ -179,6 +179,21 @@ Status: DRAFT
 - [ ] `## [Unreleased]` in `CHANGELOG.md` names the default filter and `--all`.
 - [ ] `npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.
 
+### US-015: Docker hand hostname equals its container name
+
+**Description:** As the operator, I want the internal hostname of a docker hand to equal its container name so that I can identify the hand from inside it.
+
+**Acceptance Criteria:**
+
+- [ ] The worker writes the tests first. At the head before US-015, each new test case fails.
+- [ ] The `docker run` argv of `create`, `fork`, and `recreate` of the docker provider passes `--hostname agro-hand-<name>`. A unit test asserts this for each of the three verbs.
+- [ ] The container name, the volume name, `SANDBOX_NAME`, and the `[<name>]` prompt do not change. The existing tests of these values pass unchanged.
+- [ ] No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
+- [ ] `## [Unreleased]` in `CHANGELOG.md` names the docker hand hostname `agro-hand-<name>`.
+- [ ] `npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.
+- [ ] Live, the story runs `agro hands recreate mifune --provider docker` from the branch build without the flag. When the refusal lists only paths that the operator approved for discard (the US-012 list, `/run/motd.dynamic`, and `/var/log/wtmp.db`), the story runs it again with `--discard-container-changes`. When it lists another path outside `/home/sandbox`, the story sets `blocked`, lists each path, and stops. The volume of `mifune` stays the same.
+- [ ] `docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` prints `agro-hand-mifune`. `hostname` inside `agro shell mifune` prints `agro-hand-mifune`, and the prompt still shows `[mifune]`. The transcript goes in `evidence/manual-review.md`.
+
 ### US-008: Re-record the sandbox routing decisions
 
 **Description:** As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.
@@ -267,6 +282,7 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - Operator decision, 2026-12-13, through the supervisor (scope change, US-014): `agro hands list` does not show destroyed hands unless an explicit filter asks for them. The filter flag is `--all`, as in `docker ps -a`. The prune keeps reading the unfiltered rows.
 - Operator decision, 2026-12-13, through the supervisor (US-014 option A): provider status strings differ. A paused docker hand reports `exited`, and a starting console hand reports `queued`. The default list hides only rows with status `destroyed`, and `--all` adds them back. Every other status stays visible.
 - Operator decision, 2026-12-13, through the supervisor (US-014 docs): no file in `instructionFiles` changes, so US-008 does not run again. `CHANGELOG.md` and `agro hands --help` name `--all`. `docs/lifecycle-commands.md` stays correct but does not name `--all`.
+- Operator decision, 2026-12-13, through the supervisor (scope change, US-015): the internal hostname of a docker hand equals its container name `agro-hand-<name>`, through `docker run --hostname`. The container name, the volume name, `SANDBOX_NAME`, and the `[<name>]` prompt stay as they are. No file in `instructionFiles` changes, and US-008 does not run again. The live recreate of `mifune` may discard only the paths already approved (the US-012 list, `/run/motd.dynamic`, `/var/log/wtmp.db`).
 - US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)
