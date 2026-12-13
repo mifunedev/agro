@@ -8,6 +8,16 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add `agro shell <hand>` to open an SSH login shell on a hand of any provider when the name is not a registered sandbox, and refuse a name that matches a sandbox and a hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Add hand descriptions with `agro hands create --desc` and `agro hands describe <hand> "<text>"`, stored on the brain in `${AGRO_HOME:-~/.agro}/hands.json` ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Give new docker hands the agro `zsh` prompt with the hand name ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+
+### Changed
+
+- Make `agro hands list` without `--provider` list every provider in one `NAME PROVIDER STATUS DESC` table and skip a failed provider; scripts that parse the text output must change ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+
 ## [0.48.0] - 2026-12-13
 
 ### Added

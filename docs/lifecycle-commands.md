@@ -35,7 +35,7 @@ For AGRO validation on provider VMs, use the
 | `agro sandbox install <runtime> [--name <name>] [--checkout <dir>] [--home-mount <dir>] [--yes] [--version <X.Y.Z>] [--image[=<ref>]] [--no-build]` | write the registry entry, then `docker-compose.sh up -d` inside it |
 | `agro sandbox list [--json]` | every registry entry: name, status, checkout |
 | `agro sandbox upgrade <name> --version <X.Y.Z>` | recreate one image-mode sandbox with the specified official release image; keep its home and named volumes |
-| `agro shell [name]` | an interactive `zsh` in the sandbox container |
+| `agro shell [name]` | an interactive `zsh` in the sandbox container, or an SSH login shell on a hand — see below |
 | `agro stop [name]` | `docker-compose.sh stop` — containers down, volumes kept |
 | `agro restart [name]` | `docker-compose.sh restart` |
 | `agro logs [name]` | `docker-compose.sh logs -f` |
@@ -57,7 +57,7 @@ For AGRO validation on provider VMs, use the
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro hands list [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>]` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -103,6 +103,40 @@ agro shell <name>                # attach as the sandbox user
 4. otherwise an error listing every registered name.
 
 `agro sandbox list` prints that list, with the container status of each.
+
+## Attaching to a sandbox or a hand: `agro shell <sandbox|hand>`
+
+`agro shell <sandbox|hand>` opens a shell in a registered sandbox or on a hand.
+Without a name, `agro shell` resolves only a sandbox, in the order above.
+
+With a name, `agro shell` resolves the name in this order:
+
+1. `agro shell` checks the registered sandboxes for the name.
+2. `agro shell` looks up the hands of every provider with the same fan-out as
+   `agro hands list`: `console`, `exedev`, then `docker`. This lookup also runs
+   when the name matches a registered sandbox. For a failed provider,
+   `agro shell` prints `skipped <provider>: <reason>` on stderr and continues
+   the lookup.
+3. `agro shell` acts on the result in this table:
+
+| Result | Action |
+|---|---|
+| A registered sandbox and no hand | run `docker exec -it -u sandbox <container> zsh` |
+| No registered sandbox and one hand | run `ssh -t <ssh options> -- <ssh destination> zsh -l` |
+| A registered sandbox and a hand | exit 1 with an `ambiguous` error that names the provider of the hand |
+| Hands of two or more providers | exit 1 with an `ambiguous` error that names each provider |
+| No sandbox and no hand | exit 1 with an error that lists the registered sandboxes, the hand names, and each failed provider |
+| One hand with no SSH destination | exit 1 with an error that names `agro hands resume <name> --provider <provider>` |
+
+- The SSH options are the options of `agro hands exec`: the pinned host key
+  alias, and the port of a host-mode docker hand.
+- On a docker hand or a console hand, the shell runs as the user `sandbox`
+  with the home `/home/sandbox`.
+- On an exe.dev hand, the user comes from the SSH destination of the exe.dev
+  hand.
+- A bare `docker exec` into a docker hand runs as `root`. For recovery on the
+  Docker host of the brain, run
+  `docker exec -it -u sandbox -w /home/sandbox agro-hand-<name> zsh -l`.
 
 `agro sandbox list --json` prints the same entries as JSON. Each entry carries the
 bound directory under the key `checkout`. The JSON output keeps the key `repo` as
@@ -286,7 +320,7 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | `agro clipboard start/stop` | refuses; enter the existing sandbox | manages the detached project upload service |
 | `agro sandbox install` | provisions the sandbox | refuses with a host-only error |
 | `agro sandbox upgrade` | recreates one image-mode sandbox with an explicit release image | refuses with a host-only error |
-| `agro shell` | `docker exec` into the container | opens a local `zsh` |
+| `agro shell` | `docker exec` into the container, or `ssh` to a hand | opens a local `zsh`, or `ssh` to a hand |
 
 `agro harness` and `agro tool` treat an unspawnable container runtime as an
 unreachable sandbox. On a host with no Docker, `install`, `uninstall`, `list` and
@@ -433,8 +467,9 @@ agro auth token     # print the token
 that holds the project history. A hand is a node that the brain creates and
 manages through `agro hands`. The hand does the work. On an operator host
 with `agro auth login` credentials, `agro hands` creates and manages console
-VMs with operator authority. `agro hands` keeps no state. The provider API
-lists the hands.
+VMs with operator authority. The provider API lists the hands. `agro hands`
+keeps one file on the brain: the hand descriptions in
+`${AGRO_HOME:-~/.agro}/hands.json`.
 
 The field `hands.provider` in the host config
 `${AGRO_HOME:-~/.agro}/config.json` selects the provider: `console` (the
@@ -443,6 +478,8 @@ provider for one call and overrides `hands.provider`. Put `--provider` before or
 after the verb. Run `agro config set hands.provider exedev` to select exe.dev
 hands. Run `agro config set hands.provider docker` to select docker hands. See
 [Configuration → Host config](configuration.md#host-config).
+`agro hands list` without `--provider` ignores `hands.provider` and lists the
+hands of every provider.
 
 Before application build/test/install workloads, inspect the hand's installed capabilities through SSH.
 Creation and forks require operator authority.
@@ -452,7 +489,7 @@ If a required tool is unavailable on the hand, stop and report the capability ga
 
 ```bash
 agro hands create --project <owner>/<repo>   # create a hand, push the current branch
-agro hands list                              # the hands: index, alias, status, spec, SSH host
+agro hands list                              # every provider: NAME, PROVIDER, STATUS, DESC
 agro hands exec 4 --project <owner>/<repo> -- npm test
 agro hands fetch 4 --project <owner>/<repo>  # git fetch hand-4 in the brain project
 agro hands destroy 4                         # destroy one hand after a confirmation
@@ -465,6 +502,59 @@ ssh exe.dev tag agro-sbx-dev-001 agro-hand   # enroll an existing VM as a hand
 agro hands exec agro-sbx-dev-001 --project <owner>/<repo> -- npm test
 agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agro-sbx-dev-001
 ```
+
+### List hands across providers
+
+`agro hands list` without `--provider` lists the hands of every provider:
+
+1. The command runs the preflight and the list of `console`, `exedev`, and
+   `docker`, in that order.
+2. Each preflight stops after 5 seconds. Each list stops after 15 seconds. A
+   stopped step counts as a failure of the provider.
+3. Console has no preflight command. The console step fails when the brain
+   has no console token and no `agro auth login` credentials.
+4. For a failed provider, the command prints `skipped <provider>: <reason>`
+   on stderr. The other providers still print their rows.
+
+- The command exits 0 when at least one provider answers. The command exits 1
+  when no provider answers.
+- The text output is one table with the columns `NAME`, `PROVIDER`, `STATUS`,
+  and `DESC`. `DESC` shows `-` when the hand has no description. A list with
+  no hand prints `no hands`.
+- This table replaces the per-provider text output of earlier releases. A
+  script that parses the text output must change. Use `--json` in scripts.
+- `--json` prints the keys of each provider, plus the keys `provider` and
+  `desc`. `desc` is `null` when the hand has no description.
+- `--provider <p>` lists only the hands of provider `<p>`, in the same table.
+  When the preflight of `<p>` fails, the command exits 2.
+
+### Hand descriptions
+
+A description is a short text that tells agents the purpose of a hand. The
+`DESC` column of `agro hands list` shows the description.
+
+```bash
+agro hands create --provider docker --name web --desc "web app test runner"
+agro hands describe web "web app test runner" --provider docker
+```
+
+- `create --desc "<text>"` stores `<text>` for each created hand. With
+  `--count <N>`, each created hand gets the same description.
+- `agro hands describe <hand> "<text>"` finds `<hand>` with the selected
+  provider: `--provider`, else `hands.provider`, else `console`. Then the
+  command stores `<text>` and prints `described <hand>`. A second
+  `describe` replaces the description.
+- When the provider does not find `<hand>`, `agro hands describe` exits 1 and
+  writes nothing.
+- When the write fails, `create` still prints the created hands, and both
+  verbs exit 1.
+- The descriptions are in `${AGRO_HOME:-~/.agro}/hands.json`. Each key is
+  `<provider>:<name>`. Each value is the description. Only this brain reads
+  the file. Other brains do not see the descriptions.
+- The provider stays the source of truth for the hands that exist. After a
+  provider answers, `agro hands list` removes the descriptions of the hands
+  that the provider no longer lists. A failed provider keeps its
+  descriptions.
 
 ### Shared behavior
 
@@ -746,6 +836,12 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
 - `create` installs `@mifune/agro@<CLI version>` in the hand and runs
   `agro --version`. If the install or the version check fails, `create` removes
   the container and the volume and exits 1.
+- `create` and `fork` write the agro `zsh` prompt to `/home/sandbox/.zshrc`
+  as the user `sandbox`, only when the file is empty or missing. A non-empty
+  `~/.zshrc` stays unchanged. Each hand gets `SANDBOX_NAME=<name>` in the
+  container and in its SSH sessions, so the prompt shows the hand name. A
+  hand from an earlier release keeps its `~/.zshrc`. A `fork` of that hand
+  gets the prompt when the copied `~/.zshrc` is empty.
 - Only the default brain SSH public key goes to the hand. No token, secret
   file, or private key goes to the hand. If the brain SSH public key does not
   exist, `create` exits 1.
@@ -848,7 +944,7 @@ agro hands fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agr
   `create --project` fails when the remote exists.
 - `create` prints the name, the status, the spec, and the SSH host. A host
   brain also gets the SSH port. `list --json` prints `name`, `status`,
-  `spec`, `sshHost`, and `sshPort` for each hand.
+  `spec`, `sshHost`, `sshPort`, `provider`, and `desc` for each hand.
 - The verbs map to Docker commands:
 
   | Verb | Docker command |

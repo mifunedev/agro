@@ -52,11 +52,14 @@ For application runs, decide in this order:
 
 1. If the request names an explicit location, use that location.
 2. If the work needs isolation or its own resources, run `agro hands list`.
+   The list shows the hands of every provider in the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`.
    Use a hand only if its status is `running` and it holds this project.
-   Any other status does not count. If more than one running hand holds the project, ask the operator which hand to use.
+   Any other status does not count. Choose the hand whose `DESC` matches the work.
+   If `DESC` does not select one running hand that holds the project, ask the operator which hand to use.
    If no running hand holds the project, ask the operator. Put the project on a hand only when the operator asks.
 3. On the selected hand, push the current branch to the brain remote `hand-<hand>` (not `origin`), and confirm that the hand HEAD equals the brain HEAD.
    Then run `agro hands exec <hand> --project <owner>/<repo> -- <command>`.
+   Add `--provider <provider>` to each `agro hands` verb for the hand, with the value from the `PROVIDER` column.
    [Hands § Choose when](references/hands.md#choose-when) gives the commands.
 4. Otherwise, use the host: run the command in `projects/<owner>/<repo>`.
    For parallel work, give each agent its own worktree through `/worktrees`.
@@ -65,6 +68,8 @@ The default never resumes or creates a hand.
 If `agro hands exec` fails, stop and report the error. Offer the host, and switch only after the operator agrees.
 One agent at a time uses a project on a hand.
 Do not infer billable authority from a route selection.
+When the operator asks for a new hand, give it a purpose with `--desc "<text>"`.
+To change the purpose, run `agro hands describe <hand> "<text>" --provider <provider>`.
 
 ## Boundaries
 
