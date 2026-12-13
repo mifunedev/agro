@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.48.0] - 2026-12-13
+
 ### Added
 
 - Add the `grade` skill: grade an artifact against a frozen weighted rubric with a council of 10 graders, and improve it until the mean gain is no more than the grader spread ([#1736](https://github.com/mifunedev/agro/issues/1736)).
