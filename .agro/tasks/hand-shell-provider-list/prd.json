@@ -57,7 +57,9 @@
       "files": [
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
-        ".agro/cli/src/lib/hands/provider.ts"
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts"
       ],
       "external": false
     },
