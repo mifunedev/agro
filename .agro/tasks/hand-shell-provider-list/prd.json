@@ -269,7 +269,7 @@
         "Typecheck passes."
       ],
       "priority": 10,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted in main checkout at 98772e63 (12884ece, repair round 1 98772e63: ignore the provider --init mount point /usr/sbin/docker-init and its parents, so a clean hand recreates without the flag). `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/cli/src/lib/hands .agro/scripts/__tests__/hands-skill.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0. 1 executed: \"discards the listed changes with the flag and swaps the container at the current spec\" asserts run -d argv = runArgv (attach label, SANDBOX_NAME) plus probe and seed; recreate reuses start() and launch(). 2 executed: hands-docker recreate test asserts labels, -v agro-hand-alpha:/home/sandbox, --cpus, --memory, network or port, --user root. 3 executed: \"refuses changes outside /home/sandbox without the discard flag, lists each path sorted, and changes nothing\"; the clean-hand test recreates with nothing listed. 4 executed: refusal and flag tests; it.each \"refuses ... outside the docker provider\". 5 executed: no volume rm asserted in success and failure tests; advisor read the swap and rollback code (docker-provider.ts:828-860): rollback has no volume step, created.volume stays false. 6 executed: it.each console and exedev cases, exit 1 with --provider docker remedy. 7 executed: HANDS_VERBS has recreate; help test \"documents recreate in the help\"; docs/lifecycle-commands.md verb table and Docker hands bullets. 8 executed (unit): hands-docker test runs runShellCommand after recreate and asserts ssh -t ... HostKeyAlias=<new id> ... sandbox@127.0.0.1 zsh -l; live proof in US-012. 9 executed: `npm --prefix .agro/cli run typecheck` exit 0. pnpm test: 1 known failure (sandbox-routing), 4302 passed.",
       "dependsOn": [
         "US-010",
@@ -289,7 +289,7 @@
         ".agro/skills/hands/SKILL.md"
       ],
       "external": false,
-      "rounds": 1,
+      "rounds": 2,
       "commit": "98772e63"
     },
     {
