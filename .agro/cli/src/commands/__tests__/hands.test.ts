@@ -3222,7 +3222,7 @@ describe("agro hands describe", () => {
     expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:vm-a": "remote build" });
   });
 
-  it("uses hands.provider from the host config", async () => {
+  it("ignores hands.provider from the host config and finds the hand on its provider", async () => {
     const f = fleet([{ status: 200 }]);
     mkdirSync(join(f.home, ".agro"), { recursive: true });
     writeFileSync(join(f.home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider: "exedev" } })}\n`, "utf8");
@@ -3232,7 +3232,7 @@ describe("agro hands describe", () => {
 
   it("exits 1 and writes nothing when the provider does not resolve the hand", async () => {
     const f = fleet([{ status: 404, body: { error: "not found" } }]);
-    expect(await runHands(["describe", "99", "nothing"], f.io, f.deps)).toBe(1);
+    expect(await runHands(["describe", "--provider", "console", "99", "nothing"], f.io, f.deps)).toBe(1);
     expect(f.stderr()).toContain("agro hands describe: ");
     expect(f.stdout()).toBe("");
     expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
