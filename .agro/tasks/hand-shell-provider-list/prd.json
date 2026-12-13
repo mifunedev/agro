@@ -288,7 +288,8 @@
         "CHANGELOG.md",
         ".agro/skills/hands/SKILL.md"
       ],
-      "external": false
+      "external": false,
+      "rounds": 1
     },
     {
       "id": "US-012",
