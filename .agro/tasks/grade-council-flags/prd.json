@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "skill/1750-grade-council-flags",
+  "description": "/grade council flags and run lessons: default council of 3 graders in 1 batch with --workers, --batches, and an optional --rounds cap; fold the tiered-nodes /grade run lessons into the skill.",
+  "review": true,
+  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Council flags and run lessons in the grade skill",
+      "description": "As the operator, I want /grade to default to a council of 3 graders in 1 batch, set by --workers and --batches, and to loop until the stop rule holds when --rounds is absent.",
+      "acceptanceCriteria": [
+        "`git grep -n \"10 graders\\|batches of 5\\|council of 10\\|G10\\|/10\\|10 totals\\|10 grader contexts\" -- .agro/skills/grade` prints no line.",
+        "The frontmatter `description` of `.agro/skills/grade/SKILL.md` says that the default council is 3 graders in 1 batch, set by `--workers` and `--batches`.",
+        "The `argument-hint` value and the § 0 usage line both read `<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>]` after the `/grade` command name.",
+        "The § 0 input table has rows for `--workers <n>` (graders for each batch, default 3, from 1 to 5, the wave cap of `/delegate`), `--batches <n>` (default 1), and `--rounds <n>` (optional hard cap, no default). The text says that without `--rounds` the run loops until `STOP-CONVERGED`, `STOP-OPERATOR`, or `BLOCKED`.",
+        "§ 0 defines the council size N as `--workers` × `--batches`, stops with the usage line when N is less than 2, and states the cost of one round as N grader contexts plus one context for each replacement grader.",
+        "A rule says that `/grade` runs inline in the active session, and that a forked subagent cannot start graders, so a forked run stops with `BLOCKED`.",
+        "§ 2 says how to pin an artifact that is not at a commit, or that is in a gitignored task folder: commit a copy with `git add -f` in the repository that holds `grades.md`, pin that commit SHA, and record the copy path in `grades.md`.",
+        "§ 2 names graders `R<k>-G1` to `R<k>-G<N>` and assigns graders to batches by `--workers`.",
+        "§ 2 says to save each report byte for byte except for the harness escapes `&lt;`, `&gt;`, and `&amp;`, which the advisor restores to `<`, `>`, and `&`, and says that `reports.mjs` accepts either form.",
+        "§ 2 says that the advisor verifies the findings of a rejected report (a failed report or a rejected outlier) and keeps each verified finding. Only the score of a rejected report is discarded.",
+        "§ 4 records each fix brief in `grades.md` in a `Fix brief, round <k>` block after the round section, and dispatches one bounded fix worker under the worker rules of `/delegate`. The skill no longer writes a fix round as a `prd.json` story.",
+        "§ 4 measures growth: the fix worker reports `wc -w` of the artifact before and after the fix, `grades.md` records `Words: <before> → <after>`, and the word count after the fix is not more than before unless the brief names a new section for a gap.",
+        "The § 3 stats example uses 3 graders: previous totals 0.880, 0.905, 0.871; current totals 0.901, 0.915, 0.894; output `mean: 0.903`, `sd: 0.011`, `mean_prev: 0.885`, `sd_prev: 0.018`, `spread: 0.018`, `delta: 0.018`, `decision: stop`.",
+        "§ 4 keeps the correctness channel and the `## Post-final edit (ungraded)` record, and the correctness channel grades the fix in one more round when `--rounds` is absent or allows that round.",
+        "The Outcomes table states that `STOP-OPERATOR` covers the `--rounds` cap only when `--rounds` is set.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` › `### Changed` of 250 characters or less that names the new `/grade` defaults and flags and links the task issue."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/grade/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Measured-claim citations and small-council script tests",
+      "description": "As an advisor who runs /grade, I want the rubric template to accept a reproducible command as the citation of a measured claim, and tests that prove the scripts for a 3-grader council and harness-escaped reports.",
+      "acceptanceCriteria": [
+        "Scoring rule 3 and the C2 anchors of `.agro/skills/grade/references/rubric-template.md` let a measured claim cite the reproducible command that produces the measurement in place of a file and line range.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/references/rubric-template.md` exits 0.",
+        "`stats.test.mjs` has a test for the 3-grader example of US-001 that expects exactly `mean: 0.903`, `sd: 0.011`, `mean_prev: 0.885`, `sd_prev: 0.018`, `spread: 0.018`, `delta: 0.018`, `decision: stop`.",
+        "`stats.test.mjs` has a test that a list of 2 scores passes and a list of 1 score exits 2.",
+        "`reports.test.mjs` has a test that a report with `&lt;`, `&gt;`, and `&amp;` in its reason lines prints `ok` and exit 0, with the same totals as the unescaped report.",
+        "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/grade/references/rubric-template.md",
+        ".agro/skills/grade/scripts/__tests__/stats.test.mjs",
+        ".agro/skills/grade/scripts/__tests__/reports.test.mjs"
+      ],
+      "external": false
+    }
+  ]
+}
