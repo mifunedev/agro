@@ -4,7 +4,7 @@ Supervisor: the operator's root session. Advisor tab: `advisor-hand-shell`, star
 
 ## Start condition
 
-Do not start until the operator approves `prd.md`. Until then, `prd.md` is a draft. Approval is an explicit operator statement that the supervisor relays.
+The operator approved `prd.md` at commit `b9d2203a` on 2026-12-13, with the round 2 defaults. Start now.
 
 ## Contract
 
