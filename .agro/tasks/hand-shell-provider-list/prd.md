@@ -14,6 +14,8 @@ Status: DRAFT
 - [ ] Each key has the form `<provider>:<name>`, and each value is a string.
 - [ ] A write goes to a temp file in the same directory, then `renameSync` replaces `hands.json`.
 - [ ] [B4] Two writes that start at the same time both keep their keys. A unit test proves this with a lock file that the module creates with flag `wx`.
+- [ ] When the lock file exists, the writer retries for up to 5 seconds. Then the writer exits 1 with an error that names the lock path.
+- [ ] A lock file older than 30 seconds counts as stale. The writer deletes a stale lock one time and retries. A unit test proves this.
 - [ ] A missing `hands.json` reads as an empty map. A malformed `hands.json` returns an error that names the path.
 - [ ] [B5] `prune(provider, liveNames)` removes each key of `provider` whose name is not in `liveNames`, and keeps the keys of other providers.
 
@@ -25,6 +27,7 @@ Status: DRAFT
 
 - [ ] [B1] Without `--provider`, `agro hands list` runs the preflight and `list()` of `console`, `exedev`, and `docker`, in that order.
 - [ ] [B2] Each preflight stops after 5 seconds and counts as a failure.
+- [ ] [B2] The `list()` of each provider stops after 15 seconds and counts as a failure.
 - [ ] [B2] The console provider has no preflight function. When `openConsole` fails, for example with no sign-in, console counts as failed. The 5-second limit applies to console too.
 - [ ] [B2] When a provider fails, stderr gets one line `skipped <provider>: <reason>`, and the other providers still print rows.
 - [ ] [B2] [B3] When at least one provider answers, the command exits 0. When no provider answers, the command exits 1.
@@ -55,6 +58,7 @@ Status: DRAFT
 - [ ] [A3] The write runs only when `/home/sandbox/.zshrc` is empty or missing. A unit test proves that a non-empty file stays unchanged.
 - [ ] [A2] `docker run` of a hand passes `-e SANDBOX_NAME=<hand>`.
 - [ ] [A2] `START_SCRIPT` writes `SetEnv SANDBOX_NAME=<hand>` to `/etc/ssh/sshd_config.d/agro.conf`.
+- [ ] [A2] `START_SCRIPT` reads the hand name from the `SANDBOX_NAME` environment variable that `docker run -e` sets. `START_SCRIPT` reads `AGRO_HAND_PUBKEY` in the same way (`lib/hands/docker-provider.ts:32`).
 - [ ] [A5] `.agro/scripts/__tests__/mifunetu-image.test.ts` passes without a change to the `mifunetu` stage of `.devcontainer/Dockerfile`.
 
 ### US-005: Attach to a hand with agro shell
@@ -69,6 +73,9 @@ Status: DRAFT
 - [ ] [A4] When `<name>` matches a registered sandbox and a hand, the command exits 1 with a message that contains `ambiguous`.
 - [ ] [A4] When `<name>` matches hands of two providers, the command exits 1 and names each provider.
 - [ ] [A4] When `<name>` matches nothing, the command exits 1. The error lists the registered sandboxes and the hand names.
+- [ ] During hand lookup, `agro shell` uses the same fan-out as `agro hands list`. When a provider fails, stderr gets `skipped <provider>: <reason>`, and the lookup continues.
+- [ ] When no hand matches and a provider failed, the no-match error names the failed provider.
+- [ ] When the matched hand has a null `sshDest` (`lib/hands/provider.ts:74`), the command exits 1. The message names `agro hands resume <name>`.
 
 ### US-006: Documentation, skill, and changelog
 
@@ -77,8 +84,10 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] [D1] `docs/lifecycle-commands.md` documents `agro shell <sandbox|hand>`, the resolution order, `agro hands list` without `--provider`, `--desc`, and `agro hands describe`.
+- [ ] [D1] `git grep -n` finds `agro shell <sandbox|hand>`, `hands describe`, and `--desc` in `docs/lifecycle-commands.md`.
 - [ ] [D1] `.agro/skills/hands/SKILL.md` tells the agent to run `agro hands list`, to choose a hand by `DESC`, and to pass `--provider` from the `PROVIDER` column.
-- [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` for each user-facing change.
+- [ ] [D1] A `hands-skill.test.ts` case asserts that `SKILL.md` contains `agro hands list` and `PROVIDER`.
+- [ ] `## [Unreleased]` in `CHANGELOG.md` has entries that name `agro shell`, `agro hands list`, and `agro hands describe`.
 
 ### US-007: Manual review evidence
 
@@ -98,7 +107,10 @@ Goal: one command attaches to a sandbox or a hand, and one list shows every hand
 
 Verified current state at `e049fc78`. Paths are under `.agro/cli/src/` unless a path starts with `.devcontainer/` or `.agro/scripts/`.
 
-- `agro shell` resolves only registered sandboxes through `resolveSandboxTarget` (`commands/lifecycle.ts:247`). `runShell` (`commands/lifecycle.ts:255`) attaches with `docker exec`. A hand is not a registered sandbox, so `agro shell <hand>` fails.
+- `agro shell` resolves only registered sandboxes through `resolveSandboxTarget` (`commands/lifecycle.ts:247`). `runShell` (`commands/lifecycle.ts:255-261`) calls `target.attach({ argv: ["zsh"], user: "sandbox" })`. A hand is not a registered sandbox, so `agro shell <hand>` fails.
+- `execArgv` (`lib/execution/docker-compose-target.ts:128-135`) builds `docker exec -it -u sandbox <container> zsh` for that attach.
+- `runHands` runs a preflight only when `providerId !== "console"` (`commands/hands.ts:1362-1380`). Console has no preflight. A preflight failure exits 2 (`commands/hands.ts:1376-1379`).
+- `hostStateHome` (`lib/host-config.ts:56-58`) calls `resolveUserStateHome` (`lib/layout.ts:90-96`). When `AGRO_HOME` is set, `resolveUserStateHome` returns `$AGRO_HOME`. Otherwise it returns `~/.agro`.
 - The docker provider starts each hand with `--user root` (`lib/hands/docker-provider.ts:603`). `START_SCRIPT` (`lib/hands/docker-provider.ts:30`) runs as root and starts `sshd`. A bare `docker exec` into a hand runs as root.
 - The `sshDest` of a docker hand is `sandbox@<host>` (`lib/hands/docker-provider.ts:363`). The `sshDest` of a console hand is `sandbox@<host>` (`lib/hands/console-provider.ts:210`). SSH to these hands logs in as `sandbox`.
 - A hand uses the `mifunetu` image stage. That stage creates an empty `/home/sandbox/.zshrc` (`.devcontainer/Dockerfile:69`).
@@ -146,17 +158,19 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - The default text output of `agro hands list` changes to one table. The table is a breaking display change. The `--json` output only adds keys.
 - `agro hands list` without `--provider` ignores `hands.provider` and queries every provider.
 - When at least one provider answers and other providers fail, `agro hands list` exits 0.
+- The `[A1]` user and home check applies to docker and console hands. An exe.dev hand attaches as the user in its `ssh_dest` (`lib/hands/exedev-provider.ts:76`).
+- Console and exe.dev hands get no theme seed and no `SANDBOX_NAME`.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |
 |---|---|---|
-| `.agro/cli/src/lib/hands/__tests__/descriptions.test.ts` | missing file, malformed file, concurrent writes, prune | US-001 |
-| `.agro/cli/src/commands/__tests__/hands.test.ts` | fan-out, one provider fails, all fail, `--provider` filter, `--json` keys, prune, `--desc`, `describe` | US-002, US-003 |
-| `.agro/cli/src/commands/__tests__/hands-docker.test.ts` | seed when empty, keep non-empty, `-e SANDBOX_NAME`, `SetEnv` | US-004 |
+| `.agro/cli/src/lib/hands/__tests__/descriptions.test.ts` | missing file, malformed file, concurrent writes, lock timeout, stale lock, prune | US-001 |
+| `.agro/cli/src/commands/__tests__/hands.test.ts` | fan-out, one provider fails, all fail, preflight timeout, `list()` timeout, `--provider` filter, `--json` keys, prune, `--desc`, `describe` | US-002, US-003 |
+| `.agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` | seed when empty, keep non-empty, `-e SANDBOX_NAME`, `SetEnv` | US-004 |
 | `.agro/scripts/__tests__/mifunetu-image.test.ts` | unchanged | US-004 |
-| `.agro/cli/src/commands/__tests__/shell-hand.test.ts` | sandbox only, one hand, ssh argv with `sandbox@<host>` and `zsh -l`, ambiguous sandbox and hand, two providers, no match | US-005 |
-| `.agro/scripts/__tests__/hands-skill.test.ts` | skill text | US-006 |
-| `docs/lifecycle-commands.md`, `CHANGELOG.md` | `git grep -n 'hands describe' -- docs/lifecycle-commands.md CHANGELOG.md` finds a match in each file | US-006 |
+| `.agro/cli/src/commands/__tests__/shell-hand.test.ts` | sandbox only, one hand, ssh argv with `sandbox@<host>` and `zsh -l`, ambiguous sandbox and hand, two providers, no match, skip, failed provider in no-match error, null `sshDest` | US-005 |
+| `.agro/scripts/__tests__/hands-skill.test.ts` | `SKILL.md` contains `agro hands list` and `PROVIDER` | US-006 |
+| `docs/lifecycle-commands.md`, `CHANGELOG.md` | `git grep -n` finds each string that US-006 names in each file | US-006 |
 | `.agro/tasks/hand-shell-provider-list/evidence/manual-review.md` | the file exists and shows each value that US-007 names | US-007 |
 
 ## Design Principles
