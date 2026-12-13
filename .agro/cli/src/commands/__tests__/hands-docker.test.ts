@@ -239,7 +239,19 @@ describe("agro hands with hands.provider docker", () => {
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
     expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev", "--memory", "8g", "--cpus", "4"]));
     expect(run).toContain(`AGRO_HAND_PUBKEY=${KEY}`);
+    expect(run).toEqual(expect.arrayContaining(["-e", "SANDBOX_NAME=dev"]));
     expect(dockerCalls(r.calls)).toContainEqual(["exec", "--user", "sandbox", "agro-hand-dev", "bash", "-lc", expect.stringContaining(`@mifune/agro@${VERSION}`)]);
+    expect(dockerCalls(r.calls)).toContainEqual([
+      "exec",
+      "--user",
+      "sandbox",
+      "-e",
+      expect.stringMatching(/^AGRO_ZSHRC=.*\$SANDBOX_NAME/s),
+      "agro-hand-dev",
+      "sh",
+      "-c",
+      expect.stringContaining("test -s /home/sandbox/.zshrc"),
+    ]);
     expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
   });
 
@@ -469,6 +481,10 @@ describe("agro hands with hands.provider docker", () => {
     expect(copyAt).toBeLessThan(runAt);
     expect(calls[copyAt]).toEqual(expect.arrayContaining(["--network", "none", image]));
     expect(calls[runAt]).toContain(image);
+    expect(calls[runAt]).toEqual(expect.arrayContaining(["-e", "SANDBOX_NAME=copy"]));
+    const seedAt = calls.findIndex((args) => args[0] === "exec" && args[4]?.startsWith("AGRO_ZSHRC="));
+    expect(seedAt).toBeGreaterThan(runAt);
+    expect(calls[seedAt]).toEqual(expect.arrayContaining(["--user", "sandbox", "agro-hand-copy"]));
     expect(calls.some((args) => args[0] === "pause" || args[0] === "unpause")).toBe(false);
     expect(h.stdout()).toBe("name: copy\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
   });
