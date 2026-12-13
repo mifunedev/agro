@@ -329,8 +329,8 @@
         "In the VS Code terminal, `id -un` prints `sandbox`, `pwd` prints `/home/sandbox`, and the prompt shows the agro theme with `[mifune]`."
       ],
       "priority": 12,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Operator report, 2026-12-13, through the supervisor: the operator closed VS Code and ran \"Dev Containers: Attach to Running Container\" on agro-hand-mifune. In the VS Code terminal, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, and the prompt showed `[mifune]`. Evidence is the operator report, recorded in evidence/manual-review.md and the PR Manual review. The attach happened before the US-015 recreate of mifune (container 3b165924dc12); the `/tmp/sandbox-code-zsh` files in the US-015 refusal are from that attach.",
       "dependsOn": [
         "US-012"
       ],
@@ -411,12 +411,12 @@
         "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
         "`## [Unreleased]` in `CHANGELOG.md` names the docker hand hostname `agro-hand-<name>`.",
         "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.",
-        "Live, the story runs `agro hands recreate mifune --provider docker` from the branch build without the flag. When the refusal lists only paths that the operator approved for discard (the US-012 list, `/run/motd.dynamic`, and `/var/log/wtmp.db`), the story runs it again with `--discard-container-changes`. When it lists another path outside `/home/sandbox`, the story sets `blocked`, lists each path, and stops. The volume of `mifune` stays the same.",
+        "Live, the story runs `agro hands recreate mifune --provider docker` from the branch build without the flag. When the refusal lists only paths that the operator approved for discard (the US-012 list, `/run/motd.dynamic`, `/var/log/wtmp.db`, and `/tmp/sandbox-code-zsh` with its `.zlogin`, `.zprofile`, `.zshenv`, and `.zshrc`), the story runs it again with `--discard-container-changes`. When it lists another path outside `/home/sandbox`, the story sets `blocked`, lists each path, and stops. The volume of `mifune` stays the same.",
         "`docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` prints `agro-hand-mifune`. `hostname` inside `agro shell mifune` prints `agro-hand-mifune`, and the prompt still shows `[mifune]`. The transcript goes in `evidence/manual-review.md`."
       ],
       "priority": 15,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 03887027. Tests first: advisor ran the 3 new docker-provider.test.ts cases and the updated shared `runArgv` against docker-provider.ts at a720b9de in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` exit 1: 48 failed, 145 passed; the failures are the 3 new cases and the 45 cases that use `runArgv`); worktree removed with git-maintenance.sh worktree-remove. Argv: `start()` passes `--name agro-hand-<name> --hostname agro-hand-<name>`; tests \"create starts the container with hostname agro-hand-<name>\", \"fork starts the target with hostname agro-hand-<name> and the copy container without it\", \"recreate starts the new container with hostname agro-hand-<name>\" (executed, docker-provider.test.ts exit 0). Names unchanged: container, volume, SANDBOX_NAME and prompt tests pass unchanged. Hashed files: `git diff --exit-code a720b9de -- <instructionFiles> .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` exit 0; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (33 passed). CHANGELOG `## [Unreleased]` › `### Changed` names the hostname `agro-hand-<name>`. `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4324 passed, 2 skipped). Live (branch build, `npm --prefix .agro/cli run build` exit 0): `agro hands recreate mifune --provider docker` without the flag exit 1, 33 paths, no change; 5 paths (`/tmp/sandbox-code-zsh` and its zsh files) were outside the approved list, so the story set blocked. After operator approval a rerun without the flag printed the same 33 paths (exit 1), and `agro hands recreate mifune --provider docker --discard-container-changes` exit 0. Volume agro-hand-mifune CreatedAt 2026-12-13T18:36:13Z before and after. `docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` printed `agro-hand-mifune` (was 3b165924dc12); inside `agro shell mifune`, `hostname` printed `agro-hand-mifune`, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, prompt `sandbox@agro-hand-mifune:~$ [mifune]`. Transcript in evidence/manual-review.md and the PR Manual review.",
       "dependsOn": [
         "US-011",
         "US-012"
@@ -432,6 +432,6 @@
     }
   ],
   "pr": 1748,
-  "blocked": "US-015 live step blocked. Unit work is accepted-ready at 03887027 (all unit gates pass). `agro hands recreate mifune --provider docker` (branch build, no flag) exited 1 and changed nothing. It listed 33 paths outside /home/sandbox. 28 of them are in approved groups: /etc/environment, /etc/profile, /etc/gitconfig, /usr/local/bin/docker-credential-dev-containers-34e343ad-..., /var/devcontainer/.patchEtcEnvironmentMarker and .patchEtcProfileMarker, the /tmp VS Code sockets, scripts, and .X11-unix (vscode-ah-fwd-4UJx7M/*, vscode-ah-rNbRaK, vscode-git-d80cd15824.sock, vscode-ipc-dfa0433c-....sock, vscode-remote-containers-{,ipc-,server-}34e343ad-...*, mcp-DCXRfZ, devcontainers-4ed8757f-.../env-loginInteractiveShell.json, .X11-unix/X0), and the parent directories /etc, /tmp, /usr, /usr/local, /usr/local/bin, /var. Not in the approved list: /tmp/sandbox-code-zsh, /tmp/sandbox-code-zsh/.zlogin, /tmp/sandbox-code-zsh/.zprofile, /tmp/sandbox-code-zsh/.zshenv, /tmp/sandbox-code-zsh/.zshrc. These are the zsh shell-integration files that VS Code writes in /tmp when it attaches as user `sandbox` with zsh (the earlier attach was as root, so the US-012 diff did not have them). They hold no user data; VS Code writes them again on the next attach. Need: approve discarding /tmp/sandbox-code-zsh/* so that the story runs `agro hands recreate mifune --provider docker --discard-container-changes`, then checks `docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` and `hostname` in `agro shell mifune`. Side note: these paths show that a VS Code attach as `sandbox` with zsh happened on mifune since US-012; US-013 stays false until the operator reports it.",
-  "reviewed": "fa884bfc"
+  "blocked": null,
+  "reviewed": "03887027"
 }
