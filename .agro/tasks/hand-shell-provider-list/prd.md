@@ -101,13 +101,73 @@ Status: DRAFT
 - [ ] [A1] [A2] [B1] [B4] The transcript shows `sandbox`, `/home/sandbox`, the `[vfy]` prompt, the `vfy` row with `docker` and `verification hand`, and no `vfy` row after destroy.
 - [ ] The story deletes hand `vfy` and its `hands.json` key.
 
+### US-009: Probe the VS Code attach inputs
+
+**Description:** As the advisor, I want primary-source evidence of what a container must carry so that a VS Code attach lands as `sandbox` in `/home/sandbox`.
+
+**Acceptance Criteria:**
+
+- [ ] The story writes `.agro/tasks/hand-shell-provider-list/evidence/vscode-attach-probe.md`.
+- [ ] The evidence names the container-side input that sets the user for "Dev Containers: Attach to Running Container", for example a `devcontainer.metadata` label with `remoteUser`. Each claim cites a primary source: VS Code documentation, the Dev Containers specification, or the source of the Dev Containers extension or CLI.
+- [ ] The evidence states, with a primary source, whether the container can set the attach `workspaceFolder`, and what VS Code opens when the container does not set it.
+- [ ] The evidence records the exact label key and JSON value that US-010 sets.
+- [ ] The evidence records `docker inspect` of `agro-hand-mifune` (`Config.User`, `Config.WorkingDir`, `Config.Labels`, `Config.Hostname`, mounts) and the output of `docker diff agro-hand-mifune`.
+- [ ] The story changes no tracked file and no container.
+
+### US-010: Docker hands carry the VS Code attach input
+
+**Description:** As the operator, I want each new docker hand to carry the attach input so that a VS Code attach lands as `sandbox` in `/home/sandbox`.
+
+**Acceptance Criteria:**
+
+- [ ] `docker run` of `create` and `fork` of the docker provider passes the attach input that US-009 records.
+- [ ] A unit test asserts the attach input in the `docker run` argv of `create` and of `fork`.
+- [ ] `.agro/scripts/__tests__/mifunetu-image.test.ts` passes without a change to the `mifunetu` stage of `.devcontainer/Dockerfile`.
+- [ ] Typecheck passes.
+
+### US-011: Recreate an existing docker hand at the current spec
+
+**Description:** As the operator, I want one agro command to bring an existing docker hand to the current spec so that the hand keeps its name and its data.
+
+**Acceptance Criteria:**
+
+- [ ] A new verb `agro hands recreate <hand>` replaces the container of an existing docker hand with a container from the current `docker run` spec of the provider. The spec includes the attach input, `SANDBOX_NAME`, and the theme seed.
+- [ ] The new container keeps the hand name, the hand volume mounted at `/home/sandbox`, the hand labels, the spec caps, and the network mode of the old container.
+- [ ] Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing. A `--force` flag is not added.
+- [ ] The verb never deletes the hand volume. A unit test asserts that no `docker volume rm` runs.
+- [ ] When the provider is not `docker`, the verb exits 1 and names the docker provider.
+- [ ] `HANDS_VERBS` includes `recreate`. `agro hands --help` and `docs/lifecycle-commands.md` document the verb.
+- [ ] After a recreate, `agro shell <hand>` connects. A unit test or the US-012 transcript proves this.
+- [ ] Typecheck passes.
+
+### US-012: Recreate the hand mifune
+
+**Description:** As the operator, I want the existing hand `mifune` at the current spec so that VS Code and `agro shell` land as `sandbox` in `/home/sandbox` with the agro prompt.
+
+**Acceptance Criteria:**
+
+- [ ] The story runs after US-007 and before US-008.
+- [ ] Before any change, the story runs `docker diff agro-hand-mifune`. When the output shows a change outside `/home/sandbox` that a recreate would lose, the story sets `blocked`, lists each path, and stops.
+- [ ] The story runs `agro hands recreate mifune --provider docker` from the branch build. The volume of `mifune` is the same before and after.
+- [ ] `docker inspect agro-hand-mifune` shows the attach input that US-009 records and `SANDBOX_NAME=mifune`.
+- [ ] `agro shell mifune` with `id -un` and `pwd` shows `sandbox`, `/home/sandbox`, and the `[mifune]` prompt. The transcript goes in `evidence/manual-review.md`.
+
+### US-013: Operator reattaches VS Code to mifune
+
+**Description:** As the operator, I want to reattach VS Code to `mifune` so that I confirm the attach user, folder, and prompt.
+
+**Acceptance Criteria:**
+
+- [ ] The operator closes VS Code and runs "Dev Containers: Attach to Running Container" on `agro-hand-mifune`.
+- [ ] In the VS Code terminal, `id -un` prints `sandbox`, `pwd` prints `/home/sandbox`, and the prompt shows the agro theme with `[mifune]`.
+
 ### US-008: Re-record the sandbox routing decisions
 
 **Description:** As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.
 
 **Acceptance Criteria:**
 
-- [ ] US-008 starts after US-006, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.
+- [ ] US-008 starts after US-006, after US-012, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.
 - [ ] Just before US-008, the task branch merges the current `origin/main`. If `origin/main` changes a file in `instructionFiles` later, the branch merges it again, and US-008 runs again one time within the cap.
 - [ ] The run follows the replay pattern of `split-sandbox-skill` in an isolated worktree at the final head: frozen provenance, 17 fresh decision-only `claude -p` cases, a `--json-schema` driver, and a no-rerun guard.
 - [ ] `git diff --exit-code` against the start of the task shows no change to `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` or `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. The run adds no case.
@@ -178,6 +238,10 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 - The `[A1]` user and home check applies to docker and console hands. An exe.dev hand attaches as the user in its `ssh_dest` (`lib/hands/exedev-provider.ts:76`).
 - Console and exe.dev hands get no theme seed and no `SANDBOX_NAME`.
 - Operator decision, 2026-12-13, through the supervisor: the edits to `.agro/skills/hands/SKILL.md` and `docs/lifecycle-commands.md` make the routing fixture stale. US-008 re-records `decisions.json` with live spend, at about 9 USD per round and at most 2 rounds. CI stays red on `sandbox-routing.test.ts` from US-003 until US-008. The direction says to rebase onto `origin/main`. The branch is published, so the advisor merges `origin/main` instead (`/git` § Catching Up Feature Branches). At the decision, `origin/main` and `origin/development` point at the same commit.
+- Operator decision, 2026-12-13, through the supervisor: scope addition for VS Code attach and the existing hand `mifune` (US-009 to US-013). Supervisor facts: `agro-hand-mifune` has `Config.User=root`, `WorkingDir=/home/sandbox`, and no `devcontainer.metadata` label. It is not the brain (`agro-sbx-local`). The decision removes the old exclusion "Migration of existing hands" for `mifune` only.
+- The container keeps `--user root`, because `START_SCRIPT` must start `sshd` as root. The attach user comes from a container-side input that VS Code reads (US-009), not from `Config.User`.
+- `agro hands recreate` is docker only. The docker provider owns the container and the volume as separate objects, so a container swap keeps the data. Console and exe.dev hands are VMs, and the provider has no such swap. A verb is the smallest agro primitive: `create --name <existing>` refuses an existing name, and `fork` makes a new name. A raw `docker rm` and `docker run` procedure would duplicate the provider spec outside the code.
+- US-013 is external: only the operator can attach VS Code. The PR `## Manual review` section holds its steps and expected results.
 
 ## Test Plan (TDD)
 | Test File | Case(s) | Validates |
@@ -200,7 +264,7 @@ Selected approach: `agro shell` falls back to hands and attaches over SSH to the
 ## Out of Scope
 - Changes to the provider selection of `exec`, `fetch`, `fork`, `pause`, `resume`, and `destroy`.
 - Changes to the default user of a bare `docker exec` into a hand.
-- Migration of existing hands. Existing hands get the theme at the next create or fork.
+- Migration of every existing hand. US-011 adds a docker-only recreate, and US-012 applies it to `mifune` only.
 - Descriptions shared between brains.
 
 ## Open Questions

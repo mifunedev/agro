@@ -206,11 +206,132 @@
       "external": false
     },
     {
+      "id": "US-009",
+      "title": "Probe the VS Code attach inputs",
+      "description": "As the advisor, I want primary-source evidence of what a container must carry so that a VS Code attach lands as `sandbox` in `/home/sandbox`.",
+      "acceptanceCriteria": [
+        "The story writes `.agro/tasks/hand-shell-provider-list/evidence/vscode-attach-probe.md`.",
+        "The evidence names the container-side input that sets the user for \"Dev Containers: Attach to Running Container\", for example a `devcontainer.metadata` label with `remoteUser`. Each claim cites a primary source: VS Code documentation, the Dev Containers specification, or the source of the Dev Containers extension or CLI.",
+        "The evidence states, with a primary source, whether the container can set the attach `workspaceFolder`, and what VS Code opens when the container does not set it.",
+        "The evidence records the exact label key and JSON value that US-010 sets.",
+        "The evidence records `docker inspect` of `agro-hand-mifune` (`Config.User`, `Config.WorkingDir`, `Config.Labels`, `Config.Hostname`, mounts) and the output of `docker diff agro-hand-mifune`.",
+        "The story changes no tracked file and no container."
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/hand-shell-provider-list/evidence/vscode-attach-probe.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-010",
+      "title": "Docker hands carry the VS Code attach input",
+      "description": "As the operator, I want each new docker hand to carry the attach input so that a VS Code attach lands as `sandbox` in `/home/sandbox`.",
+      "acceptanceCriteria": [
+        "`docker run` of `create` and `fork` of the docker provider passes the attach input that US-009 records.",
+        "A unit test asserts the attach input in the `docker run` argv of `create` and of `fork`.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` passes without a change to the `mifunetu` stage of `.devcontainer/Dockerfile`.",
+        "Typecheck passes."
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-009",
+        "US-004"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-011",
+      "title": "Recreate an existing docker hand at the current spec",
+      "description": "As the operator, I want one agro command to bring an existing docker hand to the current spec so that the hand keeps its name and its data.",
+      "acceptanceCriteria": [
+        "A new verb `agro hands recreate <hand>` replaces the container of an existing docker hand with a container from the current `docker run` spec of the provider. The spec includes the attach input, `SANDBOX_NAME`, and the theme seed.",
+        "The new container keeps the hand name, the hand volume mounted at `/home/sandbox`, the hand labels, the spec caps, and the network mode of the old container.",
+        "Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing. A `--force` flag is not added.",
+        "The verb never deletes the hand volume. A unit test asserts that no `docker volume rm` runs.",
+        "When the provider is not `docker`, the verb exits 1 and names the docker provider.",
+        "`HANDS_VERBS` includes `recreate`. `agro hands --help` and `docs/lifecycle-commands.md` document the verb.",
+        "After a recreate, `agro shell <hand>` connects. A unit test or the US-012 transcript proves this.",
+        "Typecheck passes."
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-010",
+        "US-003",
+        "US-006"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/command-table.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/skills/hands/SKILL.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-012",
+      "title": "Recreate the hand mifune",
+      "description": "As the operator, I want the existing hand `mifune` at the current spec so that VS Code and `agro shell` land as `sandbox` in `/home/sandbox` with the agro prompt.",
+      "acceptanceCriteria": [
+        "The story runs after US-007 and before US-008.",
+        "Before any change, the story runs `docker diff agro-hand-mifune`. When the output shows a change outside `/home/sandbox` that a recreate would lose, the story sets `blocked`, lists each path, and stops.",
+        "The story runs `agro hands recreate mifune --provider docker` from the branch build. The volume of `mifune` is the same before and after.",
+        "`docker inspect agro-hand-mifune` shows the attach input that US-009 records and `SANDBOX_NAME=mifune`.",
+        "`agro shell mifune` with `id -un` and `pwd` shows `sandbox`, `/home/sandbox`, and the `[mifune]` prompt. The transcript goes in `evidence/manual-review.md`."
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-007",
+        "US-011"
+      ],
+      "files": [
+        ".agro/tasks/hand-shell-provider-list/evidence/manual-review.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-013",
+      "title": "Operator reattaches VS Code to mifune",
+      "description": "As the operator, I want to reattach VS Code to `mifune` so that I confirm the attach user, folder, and prompt.",
+      "acceptanceCriteria": [
+        "The operator closes VS Code and runs \"Dev Containers: Attach to Running Container\" on `agro-hand-mifune`.",
+        "In the VS Code terminal, `id -un` prints `sandbox`, `pwd` prints `/home/sandbox`, and the prompt shows the agro theme with `[mifune]`."
+      ],
+      "priority": 12,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-012"
+      ],
+      "files": [],
+      "external": true
+    },
+    {
       "id": "US-008",
       "title": "Re-record the sandbox routing decisions",
       "description": "As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.",
       "acceptanceCriteria": [
-        "US-008 starts after US-006, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.",
+        "US-008 starts after US-006, after US-012, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.",
         "Just before US-008, the task branch merges the current `origin/main`. If `origin/main` changes a file in `instructionFiles` later, the branch merges it again, and US-008 runs again one time within the cap.",
         "The run follows the replay pattern of `split-sandbox-skill` in an isolated worktree at the final head: frozen provenance, 17 fresh decision-only `claude -p` cases, a `--json-schema` driver, and a no-rerun guard.",
         "`git diff --exit-code` against the start of the task shows no change to `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` or `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. The run adds no case.",
@@ -221,12 +342,14 @@
         "The raw JSON outputs of each round are committed as evidence.",
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
-      "priority": 8,
+      "priority": 13,
       "passes": false,
       "notes": "",
       "dependsOn": [
         "US-003",
-        "US-006"
+        "US-006",
+        "US-011",
+        "US-012"
       ],
       "files": [
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
