@@ -370,6 +370,6 @@
     }
   ],
   "pr": 1748,
-  "blocked": null,
+  "blocked": "US-012 diff check (operator decision needed). `docker diff agro-hand-mifune` now shows 4505 lines, identical to the US-009 probe diff (no path was added since the probe). The approved list in Architectural Decisions does not name these paths outside /home/sandbox: (1) 30 `/tmp` entries from the earlier VS Code attach as root: `C /tmp`, `/tmp/vscode-ipc-*.sock`, `/tmp/vscode-git-*.sock`, `/tmp/vscode-remote-containers-*.js`, `/tmp/vscode-remote-containers-ipc-*.sock`, `/tmp/vscode-remote-containers-server-*.js`, `/tmp/vscode-ah-*` (git credential helper, ssh-agent and git sockets, REMOTE_CONTAINERS_IPC), `/tmp/devcontainers-*/env-loginInteractiveShell.json`, `/tmp/mcp-*`, `/tmp/.X11-unix/X0`, `/tmp/.X11-unix/X1`; (2) `/run/motd.dynamic`; (3) provider-written files that `START_SCRIPT` regenerates on every start and that `recreate` ignores: `/etc/ssh/ssh_host_*`, `/etc/ssh/sshd_config.d/agro.conf`, `/etc/ssh/agro_authorized_keys/sandbox`, `/etc/ssh/agro-host`, `/run/sshd.pid`. Per the US-012 criterion the story is blocked and mifune is unchanged. Recommendation: approve discarding groups (1) and (2) (VS Code runtime sockets and scripts, and a login message cache; none hold user data), and confirm that group (3) is provider state, not a container change. Then US-012 runs `agro hands recreate mifune --provider docker`, then with `--discard-container-changes`.",
   "reviewed": "72b3a2c9"
 }
