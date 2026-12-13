@@ -356,7 +356,7 @@ Contributions, bug reports, and feedback are welcome.
 [![Slack](https://img.shields.io/badge/-Join_our_Slack-4A154B?style=flat-square&logo=slack&logoColor=white)](https://join.slack.com/t/mifunedev/shared_invite/zt-3l2lnevo6-hOe5ZeoAz~xj7CFAJk2bzg)
 [![X: mifunedev](https://img.shields.io/badge/-mifunedev-000000?style=flat-square&logo=x&logoColor=white)](https://x.com/mifunedev)
 [![Instagram: mifune.dev](https://img.shields.io/badge/-mifune.dev-E4405F?style=flat-square&logo=instagram&logoColor=white)](https://www.instagram.com/mifune.dev)
-[![LinkedIn: Mifune Dev](https://img.shields.io/badge/-Mifune_Dev-0077B5?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/company/mifune-dev)
+[![LinkedIn: Mifune](https://img.shields.io/badge/-Mifune-0077B5?style=flat-square&logo=linkedin&logoColor=white)](https://www.linkedin.com/company/mifune-dev)
 
 ## 📄 License
 
