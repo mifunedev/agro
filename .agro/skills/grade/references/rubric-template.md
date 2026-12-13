@@ -38,7 +38,7 @@ Change from version <n-1>: <criteria added, removed, or reweighted, and the reas
 
 1. Score each criterion with any value from 0 to 1, with at most 3 decimals (for example 0.725). The 0, 0.5 and 1 anchors below are reference points, not the only allowed values. Interpolate between them by how much of the next anchor the artifact meets.
 2. Artifact score = Σ (weight × criterion score). Report it from 0 to 1 with at most 3 decimals.
-3. A "grounded" claim about current behavior cites `<repository>` at `<short SHA>` with a file and line range, and the cited lines support the claim. A claim with no such citation counts as grounded only when the artifact labels it a proposal.
+3. A "grounded" claim about current behavior cites `<repository>` at `<short SHA>` with a file and line range, and the cited lines support the claim. A measured claim (a count, a size, a cost, or a timing) can cite the reproducible command that produces the measurement, and the SHA that the command ran against, in place of a file and line range. A claim with no such citation counts as grounded only when the artifact labels it a proposal.
 4. Score what the artifact says. Do not credit intent that the artifact does not state.
 5. Name the top 3 gaps, highest weight × missing score first.
 
@@ -64,7 +64,7 @@ Weights sum to 1.00.
 
 Sample every "today", "current" or "already" claim.
 
-- **1:** Every current-state claim that a design decision depends on has a `<short SHA>` file:line citation, and a spot check of at least 5 citations finds them accurate.
+- **1:** Every current-state claim that a design decision depends on has a `<short SHA>` file:line citation, or a reproducible command for a measured claim, and a spot check of at least 5 citations finds them accurate.
 - **0.5:** Most such claims cite sources, but at least one decision-bearing claim is uncited, or one citation is wrong, stale or does not support its claim.
 - **0:** Current-state claims are mostly uncited, or two or more citations are wrong.
 

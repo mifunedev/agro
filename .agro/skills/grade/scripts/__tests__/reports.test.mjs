@@ -23,9 +23,9 @@ function rubric(weights) {
   return writeFile(["# Rubric", "", "| ID | Criterion | Weight |", "| --- | --- | ---: |", ...rows, "", "### C1 — Criterion 1 (0.50)", ""].join("\n"));
 }
 
-function report(grader, score, criteria) {
+function report(grader, score, criteria, reason = "reason with 0.999 inside") {
   const lines = [`grader: ${grader}`, `score: ${score}`];
-  for (const [id, value] of criteria) lines.push(`${id}: ${value} — reason with 0.999 inside`);
+  for (const [id, value] of criteria) lines.push(`${id}: ${value} — ${reason}`);
   lines.push("top_gaps:", "1. C2 — gap", "citation_errors: none");
   return writeFile(`${lines.join("\n")}\n`);
 }
@@ -71,6 +71,17 @@ describe("accepted reports", () => {
     const result = runReports([RUBRIC, report("g1", "0.761", [["C1", "0.801"], ["C2", "0.600"], ["C3", "0.900"]])]);
     expect(result.status).toBe(0);
     expect(result.stdout.split("\n")[0]).toBe("g1 stated 0.761 computed 0.761 diff 0.000 ok");
+  });
+
+  test("parses HTML-escaped reasons like the unescaped report", () => {
+    const plain = runReports([RUBRIC, report("g1", "0.760", CRITERIA, "a <b> & 0.999 c")]);
+    const escaped = runReports([RUBRIC, report("g1", "0.760", CRITERIA, "a &lt;b&gt; &amp; 0.999 c")]);
+    expect(escaped.stderr).toBe("");
+    expect(escaped.status).toBe(0);
+    expect(escaped.stdout.split("\n")[0]).toBe("g1 stated 0.760 computed 0.760 diff 0.000 ok");
+    expect(plain.status).toBe(0);
+    expect(escaped.stdout).toBe(plain.stdout);
+    expect(escaped.stdout).toContain("mean C1 0.800\nmean C2 0.600\nmean C3 0.900\ntotals 0.760\n");
   });
 
   test("prints the per-criterion means and the totals of the accepted reports", () => {
