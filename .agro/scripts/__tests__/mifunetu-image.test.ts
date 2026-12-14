@@ -248,11 +248,54 @@ describe("mifunetu system zsh default", () => {
     expect(lines.indexOf(lcAllLine)).toBeGreaterThan(-1);
   });
 
+  const lcCategories = [
+    "LC_CTYPE",
+    "LC_NUMERIC",
+    "LC_TIME",
+    "LC_COLLATE",
+    "LC_MONETARY",
+    "LC_MESSAGES",
+    "LC_PAPER",
+    "LC_NAME",
+    "LC_ADDRESS",
+    "LC_TELEPHONE",
+    "LC_MEASUREMENT",
+    "LC_IDENTIFICATION",
+  ];
+  const lcLoopLine = `for _lc in ${lcCategories.join(" ")}; do`;
+  const lcBodyLine = "  [[ -z ${(P)_lc} ]] || _locale_ok ${(P)_lc} || unset $_lc";
+
+  it("loops over exactly the twelve LC_* categories and not LC_ALL", () => {
+    const loopLine = zshrcLines().find((line) => line.startsWith("for _lc in "));
+    expect(loopLine).toBe(lcLoopLine);
+    const names = loopLine!.replace(/^for _lc in /, "").replace(/; do$/, "").split(" ");
+    expect(names).toEqual(lcCategories);
+    expect(names).not.toContain("LC_ALL");
+  });
+
+  it("unsets an unsupported LC_* value, keeps an empty one, and then unsets _lc", () => {
+    const lines = zshrcLines();
+    const loopIndex = lines.indexOf(lcLoopLine);
+    expect(loopIndex).toBeGreaterThan(-1);
+    expect(lines[loopIndex + 1]).toBe(lcBodyLine);
+    expect(lines[loopIndex + 2]).toBe("done");
+    expect(lines[loopIndex + 3]).toBe("unset _lc");
+  });
+
+  it("checks the LC_* categories after the LC_ALL line and before _locale_ok is removed", () => {
+    const lines = zshrcLines();
+    const loopIndex = lines.indexOf(lcLoopLine);
+    expect(lines.indexOf(lcAllLine)).toBeGreaterThan(-1);
+    expect(loopIndex).toBeGreaterThan(lines.indexOf(lcAllLine));
+    expect(lines.indexOf("unfunction _locale_ok")).toBeGreaterThan(lines.indexOf("unset _lc"));
+    expect(lines.indexOf("unset _lc")).toBeGreaterThan(loopIndex);
+  });
+
   it("sets the locale before TERM", () => {
     const lines = zshrcLines();
     const termIndex = lines.indexOf("[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color");
     expect(termIndex).toBeGreaterThan(-1);
-    for (const line of [localeOkLine, langLine, lcAllLine, "unfunction _locale_ok"]) {
+    for (const line of [localeOkLine, langLine, lcAllLine, lcLoopLine, lcBodyLine, "unset _lc", "unfunction _locale_ok"]) {
       expect(lines.indexOf(line)).toBeGreaterThan(-1);
       expect(lines.indexOf(line)).toBeLessThan(termIndex);
     }

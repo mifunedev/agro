@@ -10,7 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
-- Set an empty or unsupported `LANG` and an unsupported `LC_ALL` to `C.UTF-8`, and an empty or `xterm` `TERM` to `xterm-256color`, in `mifunetu` zsh so Herdr renders from every client ([#1760](https://github.com/mifunedev/agro/issues/1760)).
+- In `mifunetu` zsh, set an empty or unsupported `LANG` and an unsupported `LC_ALL` to `C.UTF-8`, unset an unsupported `LC_*` value, and set an empty or `xterm` `TERM` to `xterm-256color` ([#1760](https://github.com/mifunedev/agro/issues/1760)).
 
 ## [0.51.0] - 2026-12-14
 
