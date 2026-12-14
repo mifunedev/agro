@@ -102,3 +102,12 @@ None.
 - [ ] `ghcr.io/mifunedev/mifunetu:0.51.2` and `@mifune/agro@0.51.2` are published.
 
 ## Lessons
+
+- The 0.51.1 locale and TERM block in `.devcontainer/mifunetu/zshrc` stays. The operator asked `/simplify` to drop each rule that a live check shows a shell no longer needs. Evidence: section 3 of `evidence/manual-review.md`. Each rule changes a live result, and the `SHELL` fix replaces no rule. Outcome: dropped, because nothing is removed.
+- `/simplify` folded three overlapping `SHELL` tests into one ordering and count test. The `holds` row and the base-stage `ENV SHELL` row repeated the count test. Evidence: commit `16b01717`, 102 tests in the file. Outcome: fixed in this PR.
+- `/simplify` proposed `ENV LANG=C.UTF-8` in the `mifunetu` stage, so that a process that zsh does not start also gets a UTF-8 locale. Evidence: no stage and no compose file sets `LANG`. Outcome: dropped, because the change is outside the scope of #1763 and the operator asked for removals only.
+- `/simplify` proposed a cache in `_locale_ok`, so that one locale value is checked one time. Evidence: one `locale` process for each set locale variable, about 1 to 3 ms each. Outcome: dropped, because a typical session sets only `LANG`.
+- `/code-review` reported that US-002 passes while its operator criterion is open. Evidence: `/prd` labels that criterion `external`, and an `external` criterion does not block Close. The advisor tracks it in the PR under "What remains unverified". Outcome: dropped, because the record follows the `/prd` rule.
+- The guard denied the US-001 worker a Python edit on stdin (`analysis.unsupported-heredoc`). The worker used the Edit tool, which is the named remedy. Evidence: the US-001 worker report. Outcome: dropped, because the remedy worked and no workaround occurred.
+- A Herdr client with no terminal size gives a 4-column pane and starts a second server. Evidence: section 2 of `evidence/manual-review.md`. Use `stty cols 160 rows 40` inside `script -qec`. Outcome: dropped, because this is tooling friction.
+- bash sets `SHELL` from passwd when the variable is empty. zsh and sh do not. Evidence: section 1 of `evidence/manual-review.md`, the 0.51.1 column. Outcome: dropped, because the image `ENV` covers all three shells.
