@@ -61,6 +61,7 @@ export const PROBE_TIMEOUT_MS = 30_000;
 export const NODE_CONTRACT_FILE = "/etc/mifunetu-contract";
 
 const CONTRACT = /^[1-9][0-9]*$/;
+const RELEASE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
 const PROVENANCE = /^https:\/\/slsa\.dev\/provenance\//;
 
 const PREFIX = `${AGRO_PRODUCT.bin} update`;
@@ -175,11 +176,6 @@ function validInstallSet(set: InstallSet): string {
   return text;
 }
 
-function writeAtomically(path: string, text: string): void {
-  writeFileSync(`${path}.tmp`, text);
-  renameSync(`${path}.tmp`, path);
-}
-
 function relink(link: string, target: string): void {
   const next = `${link}.new`;
   mkdirSync(dirname(link), { recursive: true });
@@ -242,39 +238,60 @@ function stagedRecord(dir: string, version: string): { integrity: unknown; basel
   return { integrity: locked.integrity, baselayerContract: manifest.agro?.baselayerContract ?? 1 };
 }
 
-function stageAndVerify(dir: string, target: string, contract: number, live: InstallSet | undefined, deps: SelfUpgradeDeps): string {
-  const pkg = `${CLI_PACKAGE}@${target}`;
-  const step = (name: string, run: () => void): void => {
+interface StagedVersion {
+  version: string;
+  dir: string;
+  integrity: string;
+  provenance: string;
+}
+
+function stageAndVerify(home: string, version: string, deps: SelfUpgradeDeps): StagedVersion {
+  const pkg = `${CLI_PACKAGE}@${version}`;
+  const dir = join(home, CLI_DIR, `.${version}.staging-${process.pid}`);
+  const step = <T>(name: string, run: () => T): T => {
     try {
-      run();
+      return run();
     } catch (err) {
-      throw new Error(`${name} of ${target} failed: ${messageOf(err)}`);
+      throw new Error(`${name} of ${version} failed: ${messageOf(err)}`);
     }
   };
+  rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg]));
-  let text = "";
-  step("verify", () => {
-    const audit = deps.npm(["audit", "signatures"], dir);
-    if (audit.status !== 0) throw new Error(`npm audit signatures exited ${audit.status} ${audit.stderr.trim()}`.trimEnd());
-    if (!audit.stdout.includes("verified attestation")) throw new Error("npm audit signatures reported no verified attestation");
-    const probe = deps.runNode(join(dir, "node_modules", ".bin", AGRO_PRODUCT.bin), ["--version"]);
-    const printed = probe.stdout.trim();
-    if (probe.status !== 0 || printed !== target) {
-      throw new Error(`the staged ${AGRO_PRODUCT.bin} --version printed ${JSON.stringify(printed)} (exit ${probe.status}), not ${target}`);
-    }
-    const provenance = npmOut(deps, ["view", pkg, "dist.attestations.provenance.predicateType"]);
-    if (!PROVENANCE.test(provenance)) throw new Error(`${pkg} has no npm provenance attestation`);
-    const { integrity } = stagedRecord(dir, target);
-    text = validInstallSet({
-      version: target,
-      integrity: integrity as string,
-      provenance,
-      previous: live?.version ?? null,
-      baselayerContract: contract,
+  try {
+    step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg]));
+    return step("verify", () => {
+      const audit = deps.npm(["audit", "signatures"], dir);
+      if (audit.status !== 0) throw new Error(`npm audit signatures exited ${audit.status} ${audit.stderr.trim()}`.trimEnd());
+      if (!audit.stdout.includes("verified attestation")) throw new Error("npm audit signatures reported no verified attestation");
+      const probe = deps.runNode(join(dir, "node_modules", ".bin", AGRO_PRODUCT.bin), ["--version"]);
+      const printed = probe.stdout.trim();
+      if (probe.status !== 0 || printed !== version) {
+        throw new Error(`the staged ${AGRO_PRODUCT.bin} --version printed ${JSON.stringify(printed)} (exit ${probe.status}), not ${version}`);
+      }
+      const provenance = npmOut(deps, ["view", pkg, "dist.attestations.provenance.predicateType"]);
+      if (!PROVENANCE.test(provenance)) throw new Error(`${pkg} has no npm provenance attestation`);
+      const { integrity } = stagedRecord(dir, version);
+      return { version, dir, integrity: integrity as string, provenance };
     });
-  });
-  return text;
+  } catch (err) {
+    rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
+}
+
+function settle(home: string, staged: StagedVersion): void {
+  const dir = join(home, stagedDir(staged.version));
+  rmSync(dir, { recursive: true, force: true });
+  renameSync(staged.dir, dir);
+}
+
+function stageRunningVersion(home: string, version: string, deps: SelfUpgradeDeps): StagedVersion | string {
+  if (!RELEASE.test(version)) return `the running version ${version} is not a published release`;
+  try {
+    return stageAndVerify(home, version, deps);
+  } catch (err) {
+    return messageOf(err);
+  }
 }
 
 function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): number {
@@ -300,22 +317,40 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
     io.stdout(`${PREFIX}: [dry-run] would stage ${target} in ${dir}, verify it, and upgrade from ${from}\n`);
     return 0;
   }
-  const created = !existsSync(dir);
-  let record: string;
+  const staged = [stageAndVerify(deps.home, target, deps)];
+  const recordPath = join(deps.home, INSTALL_SET);
+  let previous = live?.version ?? null;
+  let notice = "";
   try {
-    record = stageAndVerify(dir, target, needed, live, deps);
+    if (live === undefined) {
+      const running = stageRunningVersion(deps.home, deps.currentVersion, deps);
+      if (typeof running === "string") notice = `${PREFIX}: rollback is not available: ${running}\n`;
+      else {
+        staged.push(running);
+        previous = running.version;
+      }
+    }
+    const record = validInstallSet({
+      version: target,
+      integrity: staged[0].integrity,
+      provenance: staged[0].provenance,
+      previous,
+      baselayerContract: needed,
+    });
+    writeFileSync(`${recordPath}.tmp`, record);
   } catch (err) {
-    if (created) rmSync(dir, { recursive: true, force: true });
+    for (const { dir } of staged) rmSync(dir, { recursive: true, force: true });
     throw err;
   }
+  for (const version of staged) settle(deps.home, version);
   makeLive(deps.home, target);
-  writeAtomically(join(deps.home, INSTALL_SET), record);
-  const keep = [target, live?.version];
+  renameSync(`${recordPath}.tmp`, recordPath);
+  const keep = [target, previous];
   const cliDir = join(deps.home, CLI_DIR);
   for (const entry of readdirSync(cliDir)) {
     if (isCliVersion(entry) && !keep.includes(entry)) rmSync(join(cliDir, entry), { recursive: true, force: true });
   }
-  io.stdout(`${PREFIX}: staged ${target}; verified; upgraded from ${from} to ${target}\n`);
+  io.stdout(`${notice}${PREFIX}: staged ${target}; verified; upgraded from ${from} to ${target}\n`);
   return 0;
 }
 
@@ -342,8 +377,9 @@ function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: Sel
     io.stdout(`${PREFIX}: [dry-run] would roll back from ${live.version} to ${live.previous}\n`);
     return 0;
   }
+  writeFileSync(`${path}.tmp`, record);
   makeLive(deps.home, live.previous);
-  writeAtomically(path, record);
+  renameSync(`${path}.tmp`, path);
   io.stdout(`${PREFIX}: rolled back from ${live.version} to ${live.previous}\n`);
   return 0;
 }

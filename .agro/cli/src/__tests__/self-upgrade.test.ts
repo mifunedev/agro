@@ -447,6 +447,7 @@ interface StagedOptions {
   latest?: string;
   contracts?: Record<string, string>;
   installStatus?: number;
+  failInstall?: string[];
   prints?: string;
   auditStatus?: number;
   auditOut?: string;
@@ -497,7 +498,7 @@ function staged(n: Node, o: StagedOptions = {}): Staged {
           const prefix = args[2];
           const version = args[4].slice("@mifune/agro@".length);
           o.onInstall?.(prefix);
-          if ((o.installStatus ?? 0) !== 0) {
+          if ((o.installStatus ?? 0) !== 0 || o.failInstall?.includes(version)) {
             writeFileSync(join(prefix, "partial"), "");
             return { status: o.installStatus ?? 1, stdout: "", stderr: "npm ERR! E404\n" };
           }
@@ -544,6 +545,8 @@ function installSet(n: Node): Record<string, unknown> {
 
 const cliDir = (n: Node) => join(n.home, ".agro", "cli");
 const current = (n: Node) => readlinkSync(join(cliDir(n), "current"));
+const staging = (n: Node, version: string) => join(cliDir(n), `.${version}.staging-${process.pid}`);
+const blockRecordWrite = (n: Node) => mkdirSync(join(n.home, ".agro", "install-set.json.tmp"), { recursive: true });
 
 describe("self-upgrade — staged user-space install", () => {
   it("stages, verifies, and swaps in the latest version, as in the mock", async () => {
@@ -551,7 +554,7 @@ describe("self-upgrade — staged user-space install", () => {
     install(n, "0.49.0");
     const s = staged(n, {
       onInstall: (prefix) => {
-        expect(prefix).toBe(join(cliDir(n), "0.50.0"));
+        expect(prefix).toBe(staging(n, "0.50.0"));
         expect(current(n)).toBe("0.49.0");
         expect(liveVersion(n)).toBe("0.49.0");
       },
@@ -562,8 +565,8 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.npmCalls).toEqual([
       { args: ["view", "@mifune/agro@latest", "version"] },
       { args: ["view", "@mifune/agro@0.50.0", "agro.baselayerContract"] },
-      { args: ["i", "--prefix", join(cliDir(n), "0.50.0"), "--save-exact", "@mifune/agro@0.50.0"] },
-      { args: ["audit", "signatures"], cwd: join(cliDir(n), "0.50.0") },
+      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0"] },
+      { args: ["audit", "signatures"], cwd: staging(n, "0.50.0") },
       { args: ["view", "@mifune/agro@0.50.0", "dist.attestations.provenance.predicateType"] },
     ]);
     expect(current(n)).toBe("0.50.0");
@@ -709,7 +712,7 @@ describe("self-upgrade — staged user-space install", () => {
     const n = node();
     const s = staged(n, { nodeContract: "1\n" });
     expect(await runSelfUpgrade({ dryRun: false, argv1: undefined }, s.deps, s.io)).toBe(0);
-    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: null });
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.49.0" });
   });
 
   it("fails closed on an unreadable install-set.json", async () => {
@@ -724,21 +727,91 @@ describe("self-upgrade — staged user-space install", () => {
     expect(snapshot(n.root)).toEqual(before);
   });
 
-  it("installs the user-space CLI on a brain that runs the image install, with no previous", async () => {
+  it("installs the user-space CLI on a brain that runs the image install, and stages the running version as previous", async () => {
     const n = node();
     const s = staged(n);
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
     expect(s.out()).toBe("agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n");
+    expect(s.npmCalls.filter((c) => c.args[0] === "i").map((c) => c.args[2])).toEqual([staging(n, "0.50.0"), staging(n, "0.49.0")]);
+    expect(s.npmCalls.filter((c) => c.args[0] === "audit").map((c) => c.cwd)).toEqual([staging(n, "0.50.0"), staging(n, "0.49.0")]);
     expect(current(n)).toBe("0.50.0");
     expect(readlinkSync(join(n.home, ".local", "bin", "agro"))).toBe("../../.agro/cli/current/node_modules/.bin/agro");
     expect(liveVersion(n)).toBe("0.50.0");
+    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.49.0", "0.50.0", "current"]);
     expect(installSet(n)).toEqual({
       version: "0.50.0",
       integrity: integrityOf("0.50.0"),
       provenance: PROVENANCE,
-      previous: null,
+      previous: "0.49.0",
       baselayerContract: 1,
     });
+    const back = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, back.deps, back.io)).toBe(0);
+    expect(back.out()).toBe("agro update: rolled back from 0.50.0 to 0.49.0\n");
+    expect(liveVersion(n)).toBe("0.49.0");
+  });
+
+  it("records no previous and says why when the running version cannot be staged on the first install", async () => {
+    const n = node();
+    const s = staged(n, { failInstall: ["0.49.0"] });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    expect(s.out()).toMatch(
+      /^agro update: rollback is not available: stage of 0\.49\.0 failed: [^\n]*E404\nagro update: staged 0\.50\.0; verified; upgraded from 0\.49\.0 to 0\.50\.0\n$/,
+    );
+    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.50.0", "current"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: null });
+    expect(liveVersion(n)).toBe("0.50.0");
+  });
+
+  it("does not stage a running version that is not a release version", async () => {
+    const n = node();
+    const s = staged(n, { currentVersion: "0.0.0-dev" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    expect(s.out()).toBe(
+      "agro update: rollback is not available: the running version 0.0.0-dev is not a published release\n" +
+        "agro update: staged 0.50.0; verified; upgraded from 0.0.0-dev to 0.50.0\n",
+    );
+    expect(s.npmCalls.filter((c) => c.args[0] === "i")).toHaveLength(1);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: null });
+  });
+
+  it("leaves the previous directory byte-identical and usable for rollback when its re-stage fails", async () => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    const before = snapshot(n.root);
+    const s = staged(n, { prints: "0.49.9" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err().startsWith('agro update: verify of 0.49.0 failed: the staged agro --version printed "0.49.9"')).toBe(true);
+    expect(snapshot(n.root)).toEqual(before);
+    const back = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, back.deps, back.io)).toBe(0);
+    expect(liveVersion(n)).toBe("0.49.0");
+  });
+
+  it("replaces the previous directory only after its re-stage passes verification", async () => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    writeFileSync(join(cliDir(n), "0.49.0", "stale"), "");
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(0);
+    expect(s.out()).toBe("agro update: staged 0.49.0; verified; upgraded from 0.50.0 to 0.49.0\n");
+    expect(existsSync(join(cliDir(n), "0.49.0", "stale"))).toBe(false);
+    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.49.0", "0.50.0", "current"]);
+    expect(installSet(n)).toMatchObject({ version: "0.49.0", previous: "0.50.0" });
+    expect(liveVersion(n)).toBe("0.49.0");
+  });
+
+  it("exits 1 and changes nothing when the record cannot be written", async () => {
+    const n = node();
+    install(n, "0.49.0");
+    blockRecordWrite(n);
+    const before = snapshot(n.root);
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toContain("install-set.json.tmp");
+    expect(s.out()).toBe("");
+    expect(snapshot(n.root)).toEqual(before);
+    expect(liveVersion(n)).toBe("0.49.0");
   });
 
   it("writes no path outside the user-space layout during update and rollback", async () => {
@@ -786,6 +859,19 @@ describe("self-upgrade — rollback", () => {
     const s = staged(n, { nodeContract: "2" });
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
     expect(installSet(n)).toMatchObject({ version: "0.49.0", previous: "0.50.0", baselayerContract: 1 });
+  });
+
+  it("exits 1 and changes nothing when the rollback record cannot be written", async () => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    blockRecordWrite(n);
+    const before = snapshot(n.root);
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toContain("install-set.json.tmp");
+    expect(s.out()).toBe("");
+    expect(snapshot(n.root)).toEqual(before);
+    expect(liveVersion(n)).toBe("0.50.0");
   });
 
   it("dry-run prints the rollback and changes nothing", async () => {
