@@ -274,11 +274,13 @@
         "`git grep -nE 'agro (sandbox|stop|logs|ps)\\b'` lists no caller outside `CHANGELOG.md`, `.agro/tasks/`, and the refusal text and its tests.",
         "`agro --help` lists no retired verb.",
         "A unit test covers each retired verb.",
+        "A vitest guard fails each test that starts `docker`, `docker compose`, or `.agro/scripts/docker-compose.sh` without a stub. The guard applies to every vitest configuration of the repository. One deliberate unstubbed read-only call (`docker version`) proves the guard before any other test run.",
+        "Each P2-US-011 test stubs each `docker`, compose, and process call. The advisor reads each new test before the first run.",
         "Typecheck passes"
       ],
       "priority": 9,
       "passes": false,
-      "notes": "",
+      "notes": "Incident 2026-12-14: a dead worker's red-first test called the real runCli(['stop']) and runCli(['sandbox', ...]) without stubs; its runs at 07:43:54Z and 07:47:25Z executed the real agro stop inside agro-sbx-local and stopped the operator brain twice. The advisor deleted the file before any further test run. The operator lifted the pause and added the guard criteria.",
       "dependsOn": [
         "P2-US-002",
         "P2-US-008",
@@ -299,6 +301,59 @@
       ]
     },
     {
+      "id": "P2-US-012",
+      "title": "Give every tier a good terminal from the first shell",
+      "description": "As an end user, I want a colored prompt and colored `ls` and `grep` output in the first shell of every node, before any agro install.",
+      "acceptanceCriteria": [
+        "The `mifunetu` stage ships a system zsh default that contains no agro string. The default sets a colored prompt with the user, the node name, the path, and the git branch. It reuses the prompt of `.agro/install/.zshrc` lines 1 to 39.",
+        "The default sets `ls` and `grep` colors through `dircolors`. It sets `TERM=xterm-256color` and `COLORTERM=truecolor` only when they are unset.",
+        "A user `~/.zshrc` overrides the default. The agro `.zshrc` (`.agro/install/.zshrc`) keeps the agro banner on a hand and on a brain.",
+        "`mifunetu-image.test.ts` covers the new file and checks that it contains no agro string.",
+        "Live: a login shell in a bare locally built `mifunetu` container shows the colored prompt. The evidence records the command and the output.",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-003",
+        "P2-US-011"
+      ],
+      "files": [
+        ".devcontainer/Dockerfile",
+        ".devcontainer/mifunetu/",
+        ".agro/install/.zshrc",
+        ".agro/cli/src/__tests__/mifunetu-image.test.ts",
+        ".agro/tasks/tiered-nodes/evidence/terminal.md"
+      ]
+    },
+    {
+      "id": "P2-US-013",
+      "title": "Install the guard with the agro CLI",
+      "description": "As an end user, I want the guard on each node from the first agro install, so I never install the guard as a separate step.",
+      "acceptanceCriteria": [
+        "Each agro-managed install of the agro CLI on a node installs the pinned `cc-safety-net` in user space together with the CLI: `agro hands create`, the user-space install path, and the brain path.",
+        "The brain root guard install of P2-US-004 stays.",
+        "The pin stays in one place. The existing drift test covers each install path.",
+        "Unit tests cover each install path. Live: a test hand created with `agro hands create` has the guard after the create, with no separate step.",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-004",
+        "P2-US-012"
+      ],
+      "files": [
+        ".agro/cli/src/",
+        ".agro/install/",
+        ".agro/scripts/",
+        ".devcontainer/Dockerfile",
+        ".agro/tasks/tiered-nodes/evidence/guard-install.md"
+      ]
+    },
+    {
       "id": "P2-US-006",
       "title": "Record the docs and the changelog",
       "description": "As a maintainer, I want the docs to describe the tiers so that agents and operators use one model.",
@@ -307,8 +362,8 @@
         "`docs/lifecycle-commands.md` holds the door table of ADR #1756 Decision 10, the host brain command (P2-US-009), and the move of an `agro-sbx-*` brain (P2-US-010). The docs name no deprecation window (X6).",
         "`docs/lifecycle-commands.md` names the rollback floor `0.50.0` and the refusal of `agro hands destroy` for a brain.",
         "`CHANGELOG.md` names the change under `## [Unreleased]`.",
-        "`.agro/tasks/tiered-nodes/evidence/phase-2-replay.md` records one sandbox-routing replay with its cost at or below 15 USD (OQ-14 A), or the line `no hashed file changed`.",
-        "If the replay cost goes above 15 USD, the replay stops, and the story fails."
+        "`.agro/tasks/tiered-nodes/evidence/phase-2-replay.md` records one sandbox-routing replay with its cost at or below 12 USD for each run (operator brief; OQ-14 A said 15 USD), or the line `no hashed file changed`.",
+        "If a replay run goes above 12 USD, or a third run is needed, the replay stops, and the story fails."
       ],
       "priority": 10,
       "passes": false,
@@ -321,7 +376,9 @@
         "P2-US-008",
         "P2-US-009",
         "P2-US-010",
-        "P2-US-011"
+        "P2-US-011",
+        "P2-US-012",
+        "P2-US-013"
       ],
       "files": [
         "docs/lifecycle-commands.md",
@@ -339,6 +396,7 @@
         "`.agro/tasks/tiered-nodes/evidence/phase-2-manual-review.md` holds a transcript from a fresh hand name: create, the hand banner, `agro hands recreate <hand> --docker-socket`, the brain banner, and a `docker restart` that keeps the tmux sessions.",
         "The transcript shows `agro hands create --provider docker --name <brain> --docker-socket` on the host and the brain banner after the workspace and harness installs.",
         "The transcript shows each retired verb exit 1 with its door, `agro update --version 0.49.0` exit 1, and `agro hands destroy <brain>` exit 1.",
+        "The transcript holds an end-user walkthrough from an empty `mifunetu` node to a brain. The walkthrough uses only released verbs. It uses a raw `docker run` only where the released CLI has no verb. The colored prompt (P2-US-012) and the guard (P2-US-013) are present from the first agro install.",
         "The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates."
       ],
       "priority": 11,
@@ -354,13 +412,14 @@
         "P2-US-008",
         "P2-US-009",
         "P2-US-010",
-        "P2-US-011"
+        "P2-US-011",
+        "P2-US-012",
+        "P2-US-013"
       ],
       "files": [
         ".agro/tasks/tiered-nodes/evidence/phase-2-manual-review.md"
       ]
     }
   ],
-  "pr": 1758,
-  "blocked": "P2-US-011 red test executed real agro stop against agro-sbx-local twice; test must stub every docker/compose/process call before any run; paused by operator for manual migration"
+  "pr": 1758
 }

@@ -1,6 +1,6 @@
 # PRD: Tiered nodes — Phase 2: tier model
 
-Status: APPROVED. The operator approved the implementation, the merge, and the release on 2026-12-13 (OP-1). Phase 1 merged (PR #1753) and released in v0.50.0. The operator accepted ADR #1756 on 2026-12-13, which resolves K2. Operator brief: the replay cap is 12 USD for each run, at most two runs; this cap is stricter than OQ-14 A and applies.
+Status: APPROVED. The operator approved the implementation, the merge, and the release on 2026-12-13 (OP-1). Phase 1 merged (PR #1753) and released in v0.50.0. The operator accepted ADR #1756 on 2026-12-13, which resolves K2. Operator brief: the replay cap is 12 USD for each run, at most two runs; this cap is stricter than OQ-14 A and applies. On 2026-12-14 the operator lifted the pause after the P2-US-011 incident and approved two additions: P2-US-012 (baselayer terminal) and P2-US-013 (guard from the start).
 
 Goal: every docker node runs the one `mifunetu` image, gains its tier by installs, and states its tier at login. `agro` stays the only lifecycle door after `agro sandbox`, `stop`, `logs`, and `ps` retire.
 
@@ -173,12 +173,43 @@ Decision: ADR #1756 C.
 - [ ] `git grep -nE 'agro (sandbox|stop|logs|ps)\b'` lists no caller outside `CHANGELOG.md`, `.agro/tasks/`, and the refusal text and its tests.
 - [ ] `agro --help` lists no retired verb.
 - [ ] A unit test covers each retired verb.
+- [ ] A vitest guard fails each test that starts `docker`, `docker compose`, or `.agro/scripts/docker-compose.sh` without a stub. The guard applies to every vitest configuration of the repository. One deliberate unstubbed read-only call (`docker version`) proves the guard before any other test run.
+- [ ] Each P2-US-011 test stubs each `docker`, compose, and process call. The advisor reads each new test before the first run.
+
+### P2-US-012: Give every tier a good terminal from the first shell
+
+**Description:** As an end user, I want a colored prompt and colored `ls` and `grep` output in the first shell of every node, before any agro install.
+
+**Depends on:** P2-US-003.
+
+**Acceptance Criteria:**
+
+- [ ] The `mifunetu` stage ships a system zsh default that contains no agro string. The default sets a colored prompt with the user, the node name, the path, and the git branch. It reuses the prompt of `.agro/install/.zshrc` lines 1 to 39.
+- [ ] The default sets `ls` and `grep` colors through `dircolors`. It sets `TERM=xterm-256color` and `COLORTERM=truecolor` only when they are unset.
+- [ ] A user `~/.zshrc` overrides the default. The agro `.zshrc` (`.agro/install/.zshrc`) keeps the agro banner on a hand and on a brain.
+- [ ] `mifunetu-image.test.ts` covers the new file and checks that it contains no agro string.
+- [ ] Live: a login shell in a bare locally built `mifunetu` container shows the colored prompt. The evidence records the command and the output.
+
+### P2-US-013: Install the guard with the agro CLI
+
+**Description:** As an end user, I want the guard on each node from the first agro install, so I never install the guard as a separate step.
+
+**Depends on:** P2-US-004.
+
+**Acceptance Criteria:**
+
+- [ ] Each agro-managed install of the agro CLI on a node installs the pinned `cc-safety-net` in user space together with the CLI: `agro hands create`, the user-space install path, and the brain path.
+- [ ] The brain root guard install of P2-US-004 stays.
+- [ ] The pin stays in one place. The existing drift test covers each install path.
+- [ ] Unit tests cover each install path. Live: a test hand created with `agro hands create` has the guard after the create, with no separate step.
 
 ### P2-US-006: Record the docs and the changelog
 
 **Description:** As a maintainer, I want the docs to describe the tiers so that agents and operators use one model.
 
-**Depends on:** P2-US-002 to P2-US-005, P2-US-008 to P2-US-011.
+**Depends on:** P2-US-002 to P2-US-005, P2-US-008 to P2-US-013.
+
+The operator brief sets a stricter replay cap than OQ-14 A: at most 12 USD for each run, and at most two runs.
 
 **Acceptance Criteria:**
 
@@ -186,14 +217,14 @@ Decision: ADR #1756 C.
 - [ ] `docs/lifecycle-commands.md` holds the door table of ADR #1756 Decision 10, the host brain command (P2-US-009), and the move of an `agro-sbx-*` brain (P2-US-010). The docs name no deprecation window (X6).
 - [ ] `docs/lifecycle-commands.md` names the rollback floor `0.50.0` and the refusal of `agro hands destroy` for a brain.
 - [ ] `CHANGELOG.md` names the change under `## [Unreleased]`.
-- [ ] `.agro/tasks/tiered-nodes/evidence/phase-2-replay.md` records one sandbox-routing replay with its cost at or below 15 USD (OQ-14 A), or the line `no hashed file changed`.
-- [ ] If the replay cost goes above 15 USD, the replay stops, and the story fails.
+- [ ] `.agro/tasks/tiered-nodes/evidence/phase-2-replay.md` records one sandbox-routing replay with its cost at or below 12 USD for each run (operator brief; OQ-14 A said 15 USD), or the line `no hashed file changed`.
+- [ ] If a replay run goes above 12 USD, or a third run is needed, the replay stops, and the story fails.
 
 ### P2-US-007: Capture the manual review
 
 **Description:** As the operator, I want a command transcript of each tier so that I can verify the model end to end.
 
-**Depends on:** P2-US-001 to P2-US-006, P2-US-008 to P2-US-011.
+**Depends on:** P2-US-001 to P2-US-006, P2-US-008 to P2-US-013.
 
 **Acceptance Criteria:**
 
@@ -201,6 +232,7 @@ Decision: ADR #1756 C.
 - [ ] The transcript shows `agro hands create --provider docker --name <brain> --docker-socket` on the host and the brain banner after the workspace and harness installs.
 - [ ] The transcript shows each retired verb exit 1 with its door, `agro update --version 0.49.0` exit 1, and `agro hands destroy <brain>` exit 1.
 - [ ] The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates.
+- [ ] The transcript holds an end-user walkthrough from an empty `mifunetu` node to a brain. The walkthrough uses only released verbs. It uses a raw `docker run` only where the released CLI has no verb. The colored prompt (P2-US-012) and the guard (P2-US-013) are present from the first agro install.
 
 ## Summary
 
