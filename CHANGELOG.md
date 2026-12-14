@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.51.0] - 2026-12-14
+
 ### Added
 
 - Add the tier model: each docker node runs `ghcr.io/mifunedev/mifunetu` and gets its tier (baselayer, sandbox, hand, or brain) from installs. Each login shell on a `mifunetu` node prints a banner with the node name, the tier, the home volume, and the next step ([#1757](https://github.com/mifunedev/agro/issues/1757)).
