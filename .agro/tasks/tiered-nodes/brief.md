@@ -19,12 +19,17 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 | US-003 Staged `agro update` | accepted, round 0 | `bf504e2e` |
 | US-004 `agro hands update` | accepted, round 0. The sandbox-routing test fails on a stale hash of `.agro/skills/hands/SKILL.md`. US-005 owns that replay | `c781cb82` |
 | US-005 Docs and changelog | accepted, round 0. One replay cost 9.24 USD, and all 17 cases matched. Any later edit to a hashed file needs a new replay inside the same 15 USD cap: 5.76 USD remain | `d3a72a41` |
-| US-006 Manual review | NEXT. The live hand is pre-approved | none |
+| US-006 Manual review | accepted, round 0. The container is removed. The volume `agro-hand-tiered-nodes-review` stays | `d1e5a46c` |
+
+Next states: `push`, `ci`, `review`, `close`, `push`, `ci`, `ready`.
 
 ### Open findings for the review step
 
 - F1 (decision for the supervisor): the NEEDS-IMAGE next step `agro hands recreate <name>` does not fix the refusal. `recreate` reuses the image of the old container (`docker-provider.ts:886`), so the node contract stays the same. On a brain, `<name>` names a sandbox, not a hand. The text is the approved mock in `prd.md`. A change to the text also changes `docs/lifecycle-commands.md`, a hashed file.
 - F2 (small, in scope): the top-level `agro --help` does not list `hands update`. Fix it as a review repair of US-004.
+- F3 (plan defect): US-002 criterion 1 names `agro shell <name> -- agro --version`. `agro shell` takes no command on this branch. The US-006 transcript proves the same fact through `docker exec`.
+- F4 (gap in the DONE list): the supervisor DONE list asks for `agro update` on a brain. The transcript ran on a hand, because the approved resources hold only the hand. The `/opt/agro` brain case has a unit test only. The published 0.49.0 updater cannot use the staged layout, so `agro hands update` succeeds only after a release ships this code.
+- F5 (noise): each run of the branch updater on the hand prints `/etc/agro/sandbox is missing … Upgrade the sandbox image.`
 
 ### US-003, accepted
 

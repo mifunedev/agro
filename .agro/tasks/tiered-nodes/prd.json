@@ -180,8 +180,8 @@
         "The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "PRE-APPROVED by the operator (relayed by the supervisor): one docker hand tiered-nodes-review via agro hands create --provider docker (local, 0 USD). Run the zero-cost read-only check first; if it fails, set blocked and create nothing. Destroy the hand after the transcript and keep its volume. No other hand, no cloud provider, no tunnel.",
+      "passes": true,
+      "notes": "PRE-APPROVED by the operator (relayed by the supervisor): one docker hand tiered-nodes-review via agro hands create --provider docker (local, 0 USD). Run the zero-cost read-only check first; if it fails, set blocked and create nothing. Destroy the hand after the transcript and keep its volume. No other hand, no cloud provider, no tunnel. Operator pre-approval recorded above. ACCEPTED (advisor) at d1e5a46c, round 0. Advisor checks: read evidence/manual-review.md (259 lines); docker ps -a --filter name=agro-hand-tiered-nodes-review -> 0 rows; docker volume ls -> agro-hand-tiered-nodes-review kept (operator decision); hand mifune still Up. c1 executed: transcript from fresh name tiered-nodes-review: BR hands create --name tiered-nodes-review --provider docker exit 0 (the positional form exits 1: the verb takes --name); BR hands update exit 1 with the hand error 'agro self-upgrade: unexpected argument --version' (published 0.49.0 updater on the hand: pre-release bootstrap case), hand stays 0.49.0; branch updater (node /tmp/agro-branch.js) update --version 0.48.0 exit 0 'staged 0.48.0; verified; upgraded from 0.49.0 to 0.48.0'; --rollback exit 0 'rolled back from 0.48.0 to 0.49.0'; --version 9.9.9 exit 1 (E404 at the contract read), agro --version still 0.49.0, no 9.9.9 dir. NEEDS-IMAGE (fake-npm run) exit 1 with the exact refusal and 'next (on the host): agro hands recreate tiered-nodes-review', nothing changed. c2 executed: cat install-set.json after each step. c3 executed: read-only check (network, name, volume, image, BR --version) before create; container removed with docker rm -f; the volume kept by operator decision (agro hands destroy deletes the volume on docker hands, so it was not used). Live evidence for US-002: agro --version on the hand = 0.49.0 = brain (via docker exec; agro shell <hand> -- <cmd> does not exist on this branch), no brain-token / brain-console-url, docker ps exit 1, only the home-volume mount. Worker guard blocks: an eval loop and a variable path (analysis.dynamic-shell-source) -> rewritten as literal commands (the named remedy); a read of ~/.ssh/known_hosts (secret.home.ssh) -> not retried.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -192,7 +192,8 @@
       "files": [
         ".agro/tasks/tiered-nodes/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "d1e5a46c"
     }
   ]
 }
