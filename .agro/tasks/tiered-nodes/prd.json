@@ -164,7 +164,8 @@
         "CHANGELOG.md",
         ".agro/tasks/tiered-nodes/evidence/replay.md",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/cases.json",
-        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/tiered-nodes/evidence/replay/"
       ],
       "external": false
     },
