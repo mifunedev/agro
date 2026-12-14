@@ -5,6 +5,7 @@ import { defineConfig } from "vitest/config";
 
 const ASSET_PREFIX = "agro-asset:";
 const repoRoot = dirname(fileURLToPath(import.meta.url));
+const dockerGuardDir = resolve(repoRoot, ".agro/scripts/__tests__/helpers/docker-guard");
 
 export default defineConfig({
   plugins: [
@@ -33,6 +34,9 @@ export default defineConfig({
     globalSetup: [".agro/cli/vitest.global-setup.mjs"],
     env: {
       AGRO_EXECUTION_TARGET: "docker-compose",
+      DOCKER_HOST: "unix:///nonexistent/agro-vitest-guard.sock",
+      DOCKER_CONFIG: dockerGuardDir,
+      PATH: `${dockerGuardDir}:${process.env.PATH ?? ""}`,
     },
     coverage: {
       provider: "v8",
