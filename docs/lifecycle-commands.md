@@ -28,13 +28,46 @@ Here, the host is the node that runs `agro`, even on a remote VM.
 For AGRO validation on provider VMs, use the
 [validate-agro skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/validate-agro/SKILL.md).
 
+## Tiers
+
+Each docker node runs one image, `ghcr.io/mifunedev/mifunetu`. A node gets its
+tier from installs, not from the image.
+
+| Tier | Composition | Docker inside |
+|---|---|---|
+| baselayer | `mifunetu` | no |
+| sandbox | baselayer under docker | no |
+| hand | sandbox + `agro` CLI | no |
+| brain | hand + workspace + harness + host Docker socket | socket only |
+
+A node moves up a tier with one door for each step:
+
+| Step | Door |
+|---|---|
+| create a brain | on the host, `agro hands create --provider docker --name <brain> --docker-socket` |
+| equip a brain | in the brain, `agro workspace create`, then `agro harness install <harness>` |
+| create a hand | on a brain, `agro hands create --provider docker --name <hand>` |
+| graduate a hand to a brain | on the brain that created the hand, `agro hands recreate <hand> --docker-socket` |
+| upgrade the CLI | in the node, `agro update`; for a hand, `agro hands update <hand>` |
+| change the baselayer | `agro hands recreate <name>` |
+
+`agro hands recreate` keeps the name and the home volume of the node. Only a
+brain gets the host Docker socket. The socket gives host root. The guards
+`cc-safety-net` and the hooks reduce accidents, but the guards are not a
+security boundary.
+
+Each login shell on a `mifunetu` node prints a banner with the node name, the
+tier, the home volume, and the next step. The image also sets a colored `zsh`
+prompt and colored `ls` and `grep` output. A user `~/.zshrc` overrides that
+default.
+
 ## The verbs
 
 | Verb | Runs |
 |---|---|
 | `agro shell [name]` | an interactive `zsh` in the sandbox container, or an SSH login shell on a hand — see below |
 | `agro restart [name]` | `docker-compose.sh restart` |
-| `agro destroy [name] [--yes]` | `docker-compose.sh down -v`, then remove the registry entry — see below |
+| `agro destroy [name] [--yes] [--keep-volume]` | `docker-compose.sh down -v`, then remove the registry entry; for a brain, remove the brain container and its home volume — see below |
 | `agro compose config` | `docker-compose.sh config` — the resolved compose file |
 | `agro egress log [name]` | print the last 1000 lines of the proxy access log; mark each denied line `DENIED` — needs `access.egress: "allowlist"` |
 | `agro egress reload [name]` | rewrite `egress-allow.txt` and send the proxy `squid -k reconfigure`; the sandbox container keeps running — needs `access.egress: "allowlist"` |
@@ -51,7 +84,7 @@ For AGRO validation on provider VMs, use the
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands recreate <hand> [--discard-container-changes]` · `agro hands update <hand> [--json]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands recreate <hand> [--discard-container-changes] [--docker-socket]` · `agro hands update <hand> [--json]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -60,15 +93,18 @@ For AGRO validation on provider VMs, use the
 ## Removed verbs
 
 The node lifecycle replaces four verbs. Each removed verb exits 1 and prints
-its door.
+its door. Each lifecycle step keeps a door:
 
-| Removed verb | Door |
-|---|---|
-| `sandbox install` | `agro hands create --provider docker --docker-socket`, on the host |
-| `sandbox list`, `ps` | `agro hands list` |
-| `stop` | `agro hands pause <name>`, then `agro hands resume <name>` |
-| `sandbox upgrade` | `agro hands recreate <name>` |
-| `logs` | no door: Herdr panes and named tmux sessions hold the process output |
+| Step | Removed verb | Door |
+|---|---|---|
+| create a brain | `sandbox install` | `agro hands create --provider docker --docker-socket`, on the host |
+| list nodes | `sandbox list`, `ps` | `agro hands list` |
+| stop and start | `stop` | `agro hands pause <name>`, then `agro hands resume <name>` |
+| upgrade the CLI | none | `agro update` in the node, `agro hands update <hand>` for a hand |
+| change the baselayer | `sandbox upgrade` | `agro hands recreate <name>` |
+| enter | none | `agro shell <name>` |
+| tear down | none | `agro destroy <name>`, on the host |
+| read logs | `logs` | no door: Herdr panes and named tmux sessions hold the process output |
 
 `agro hands` acts only on a node that `agro hands create` made. A registry
 sandbox, for example `agro-sbx-local`, uses these paths on the host:
@@ -78,11 +114,16 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
 - To read the container log, run `docker logs <name>`. This is a recovery
   path.
 - To change the baselayer or apply a configuration change, move the sandbox
-  to a node, then recreate the node:
+  to a `mifunetu` brain, then recreate the brain:
   1. Run `agro destroy <name> --keep-volume`.
-  2. Run `agro hands create --provider docker --name <name> --docker-socket --volume <name>_workspace`.
+  2. Run `agro hands create --provider docker --name <name> --docker-socket --volume <volume>`.
+     `<volume>` is the home volume of the sandbox, `<name>_workspace`.
   3. Run `agro shell <name>`.
   4. Run `agro hands recreate <name>` for each later change.
+
+  Step 1 removes the container and the registry entry and keeps the home
+  volume. Step 2 mounts that volume at `/home/sandbox` and keeps each file in
+  it. Step 2 installs `agro` only when the home has no `~/.local/bin/agro`.
 
 ## How a verb finds your sandbox
 
@@ -165,6 +206,14 @@ the CLI cannot resolve. For an unresolvable path, the error names the cause.
 `--dry-run` prints the planned stage, the planned npm command (after the prefix
 check), or the download URL and changes nothing.
 
+The rollback floor is `0.50.0`, the first release with `--rollback`.
+`agro update --version <X.Y.Z>` with a target below `0.50.0` exits 1 and
+changes nothing, on every install kind:
+
+```text
+agro update: refusing 0.49.0: the rollback floor is 0.50.0, the first release with --rollback; nothing changed
+```
+
 `agro self-upgrade` rejects the payload flags `--from`, `--from-remote`, `--ref`,
 and `--force` and points at `agro vendor`.
 
@@ -196,8 +245,11 @@ agro update --dry-run          # print the plan and change nothing
 2. The command checks the baselayer contract of the target. See
    [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image).
 3. Stage: the command runs
-   `npm i --prefix ~/.agro/cli/.<version>.staging-<pid> --save-exact @mifune/agro@<version>`.
-4. Verify: the command runs `npm audit signatures` in the staging folder. The
+   `npm i --prefix ~/.agro/cli/.<version>.staging-<pid> --save-exact @mifune/agro@<version> cc-safety-net@<pin>`.
+   The pin is `SAFETY_NET_VERSION` in `.agro/cli/src/lib/install-set.ts`.
+4. Verify: the staged `cc-safety-net` must have the pinned version and an
+   executable `node_modules/.bin/cc-safety-net`. The command runs
+   `npm audit signatures` in the staging folder. The
    audit must exit 0 and print `verified attestation`. The staged
    `agro --version` must print the target version. The predicate type of the
    npm provenance attestation must start with `https://slsa.dev/provenance/`.
@@ -212,7 +264,9 @@ agro update --dry-run          # print the plan and change nothing
 6. The command writes the new record to `~/.agro/install-set.json.tmp`.
 7. The command renames each staging folder to `~/.agro/cli/<version>`.
 8. Swap: one atomic rename points `~/.agro/cli/current` at the new version.
-   `~/.local/bin/agro` points through `~/.agro/cli/current`.
+   `~/.local/bin/agro` and `~/.local/bin/cc-safety-net` point through
+   `~/.agro/cli/current`, so the guard moves with the CLI, also on
+   `--rollback`.
 9. Record: the command renames `~/.agro/install-set.json.tmp` to
    `~/.agro/install-set.json`. Then it deletes each version folder in
    `~/.agro/cli/` other than the new version and the previous version. It
@@ -952,10 +1006,13 @@ agro hands update web --json   # one JSON line
   `DOCKER_TLS_VERIFY`. The cert path is `DOCKER_CERT_PATH`, else the original
   Docker config folder: `DOCKER_CONFIG`, else `~/.docker`. The pull does not
   change these settings for a `unix://` or `npipe://` endpoint.
-- `create` installs the pinned `@mifune/agro@<CLI version>` in the hand as
-  the user `sandbox`, in four steps:
-  1. install: stage the package in `~/.agro/cli/<CLI version>/`.
-  2. verify: `npm audit signatures` must report a `verified attestation`. The
+- `create` installs the pinned `@mifune/agro@<CLI version>` and the pinned
+  `cc-safety-net` in the hand as the user `sandbox`, in four steps:
+  1. install: stage both packages in `~/.agro/cli/<CLI version>/` with one
+     `npm i`.
+  2. verify: the staged `cc-safety-net` must have the pinned version and an
+     executable `node_modules/.bin/cc-safety-net`. `npm audit signatures`
+     must report a `verified attestation`. The
      staged `package-lock.json` and the package `package.json` must name
      `<CLI version>`. The lock must hold a `sha512-` integrity. The predicate
      type of the npm provenance attestation must start with
@@ -964,12 +1021,52 @@ agro hands update web --json   # one JSON line
      `~/.agro/cli/<CLI version>/.install-set.pending` with `previous` set to
      `null`. The staged `agro --version` must print `<CLI version>`.
   3. link: point `~/.agro/cli/current` at the version, and
-     `~/.local/bin/agro` through `current`.
+     `~/.local/bin/agro` and `~/.local/bin/cc-safety-net` through `current`.
   4. record: move `.install-set.pending` to `~/.agro/install-set.json`.
      See [The staged update](#the-staged-update).
 
   If a step fails, `create` exits 1. The error names the failed step and ends
   with `the hand container stays; run agro hands destroy <name>`.
+- A brain is a docker node with the host Docker socket mounted at
+  `/var/run/docker.sock`. Two doors make a brain:
+
+  | Door | Where | Result |
+  |---|---|---|
+  | `agro hands create --provider docker --name <brain> --docker-socket` | the host | a new brain with a new home volume and the pinned `agro` install |
+  | `agro hands recreate <hand> --docker-socket` | the brain that created the hand | the hand graduates to a brain and keeps its name and its volume |
+
+  The graduation runs the `recreate` checks first. When `recreate` refuses,
+  the graduation exits 1 and mounts no socket. A later
+  `agro hands recreate <brain>` keeps the socket. After either door, run
+  `agro shell <brain>`, then `agro workspace create` and
+  `agro harness install <harness>` in the brain. These two verbs add their
+  versions to `~/.agro/install-set.json`.
+- At each start, a brain runs these steps as root, in this order:
+  1. Install the pinned `cc-safety-net` in `/usr/local` and the Claude Code
+     managed settings in `/etc/claude-code`.
+  2. Give the group `docker` access to the socket.
+  3. In the background, restore each gateway with a state file
+     `~/.pi/gateway/<gateway>.state`. The restore runs
+     `agro gateway <gateway>` as the user `sandbox` with the cached CLI in
+     `~/.agro/cli/current`. A failed gateway prints
+     `[brain] gateway <gateway> was not restored` to the container log.
+  4. Start sshd.
+
+  When step 1 or step 2 fails, the start stops before sshd. User `sandbox`
+  cannot write the root-owned guard files without `sudo`. The `sudo` rule of
+  user `sandbox` stays. `docker-init` is PID 1, so Herdr and named tmux
+  sessions stay alive after each client disconnects.
+- `create --volume <volume>` mounts an existing home volume at
+  `/home/sandbox` in place of a new hand volume. `create` refuses a missing
+  volume. `create` also refuses a volume in use by a container, running or
+  stopped. When the home has no `~/.local/bin/agro`, `create` runs the
+  pinned `agro` install. Other home files stay. `agro hands destroy` of a
+  hand on such a volume removes the container and keeps the volume.
+- `agro hands destroy <name>` refuses a node with the Docker socket mount. The
+  command exits 1, names the home volume, names `agro destroy <name>`, and
+  removes no container and no volume. On the host, `agro destroy <name>`
+  removes the brain container and its home volume after the
+  [confirmation policy](#agro-destroy-and-its-confirmation-policy).
 - `create` and `fork` write the agro `zsh` prompt to `/home/sandbox/.zshrc`
   as the user `sandbox`, only when the file is empty or missing. A non-empty
   `~/.zshrc` stays unchanged. Each hand gets `SANDBOX_NAME=<name>` in the
@@ -1088,7 +1185,7 @@ agro hands update web --json   # one JSON line
   | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork-<owner value>`, a volume copy, then `docker run` |
   | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
   | `resume` | `docker start`; for a paused hand, `docker unpause` |
-  | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image |
+  | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image; refused for a brain |
 
 - If `destroy` removes the container but not the volume, run
   `agro hands destroy <name>` again. The second call removes the leftover
@@ -1149,6 +1246,17 @@ To delete the directory, remove the directory yourself.
 
 Non-interactive use requires an explicit flag. When stdin is not a terminal
 and `--yes` is absent, `agro destroy` refuses outright rather than assume consent.
+
+`agro destroy` runs only on the host. When the name is not a registered
+sandbox and names a docker node with the Docker socket mount, `agro destroy <name>` asks for the brain
+name with the same policy. Then it runs `docker rm -f` on the brain container
+and `docker volume rm` on its home volume.
+
+With `--keep-volume`, `agro destroy` keeps the home volume. For a registered
+sandbox, the command runs `docker-compose.sh down` without `-v` and removes
+the registry entry. For a brain, the command removes only the container. Mount
+the kept volume on a new brain with
+`agro hands create --provider docker --name <name> --docker-socket --volume <volume>`.
 
 ## `agro compose config`, not `agro config`
 

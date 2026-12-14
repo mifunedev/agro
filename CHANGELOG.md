@@ -8,6 +8,25 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add the tier model: each docker node runs `ghcr.io/mifunedev/mifunetu` and gets its tier (baselayer, sandbox, hand, or brain) from installs. Each login shell on a `mifunetu` node prints a banner with the node name, the tier, the home volume, and the next step ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add `agro hands create --provider docker --name <brain> --docker-socket` to create a `mifunetu` brain from the host with the host Docker socket, the pinned `agro` install, and `docker-init` as PID 1 ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add `agro hands recreate <hand> --docker-socket` to graduate a hand to a brain; the brain keeps the name and the home volume, and a refused recreate mounts no socket ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add `agro destroy <name> --keep-volume` and `agro hands create --volume <volume>` to move an `agro-sbx-*` brain to `mifunetu` with its home volume: `agro destroy <old> --keep-volume`, then `agro hands create --provider docker --name <old> --docker-socket --volume <volume>`, then `agro shell <old>` ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- At each start, a brain installs `cc-safety-net` and the Claude Code managed settings as root before the socket is usable, then restores each gateway that has a state file in `~/.pi/gateway/`, so the gateways come back after `docker restart` ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add a system `zsh` default to `mifunetu`: a colored prompt with the user, the node name, the path, and the git branch, and colored `ls` and `grep` output. A user `~/.zshrc` overrides it ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+
+### Changed
+
+- Make `agro update --version <X.Y.Z>` refuse a target below the rollback floor `0.50.0`, exit 1, and change nothing ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Make `agro hands destroy` refuse a node with the Docker socket mount: the refusal names the home volume and `agro destroy <name>`, and removes nothing. On the host, `agro destroy <brain>` removes the brain container and its home volume after its confirmation ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Install the pinned `cc-safety-net` in user space together with the `agro` CLI on each agro-managed install: `agro hands create` for a hand and a brain, and the staged `agro update`. `~/.local/bin/cc-safety-net` points through `~/.agro/cli/current`, so the guard moves with the CLI ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+
+### Removed
+
+- Remove `agro sandbox` (`install`, `list`, and `upgrade`), `agro stop`, `agro logs`, and `agro ps`. Each removed verb exits 1 and prints its door: `agro hands create --provider docker --docker-socket` on the host, `agro hands list`, `agro hands pause` and `agro hands resume`, `agro hands recreate <name>`, and Herdr panes or named tmux sessions for the process output ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+
 ## [0.50.0] - 2026-12-13
 
 ### Added
