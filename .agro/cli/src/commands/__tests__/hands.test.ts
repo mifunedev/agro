@@ -3317,3 +3317,142 @@ describe("agro hands describe without --provider", () => {
     expect(handsHelp("agro")).toMatch(/`describe` without\s+`--provider` finds <hand> on any provider/);
   });
 });
+
+describe("agro hands update", () => {
+  const BRAIN_VERSION = "0.50.0";
+  const NEEDS_IMAGE =
+    "agro update: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; this node runs 1; nothing changed\n" +
+    "next (on the host): agro hands recreate alpha\n";
+
+  function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}) {
+    const updates: string[][] = [];
+    const runner = fleetRunner(down);
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "ssh" && !args.includes("exe.dev")) {
+        updates.push(args);
+        expect(opts.stdio).toBe("capture");
+        return reply;
+      }
+      return runner.run(cmd, args, opts);
+    };
+    return { ...fleet([{ status: 200, body: HANDS }], down, { run, version: BRAIN_VERSION }), runner, updates };
+  }
+
+  it("is a hands verb listed in the help", () => {
+    expect(HANDS_VERBS).toContain("update");
+    expect(handsHelp("agro")).toContain("agro hands update <hand> [--json]");
+  });
+
+  it("runs agro update --version <brain version> on the hand over SSH and prints the old and the new version", async () => {
+    const f = updating({ status: 0, stdout: "agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("alpha: 0.49.0 -> 0.50.0\n");
+    expect(f.stderr()).toBe("");
+    expect(f.updates).toHaveLength(1);
+    const args = f.updates[0];
+    expect(args.slice(args.indexOf("--") + 1)).toEqual(["sandbox@127.0.0.1", "bash -lc 'agro update --version 0.50.0'"]);
+    expect(args).toContain("Port=49153");
+  });
+
+  it("prints already at <version> when the hand runs the brain version", async () => {
+    const f = updating({ status: 0, stdout: "agro update: already at 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("alpha: already at 0.50.0\n");
+  });
+
+  it("prints updated to <version> when the hand names no old version", async () => {
+    const f = updating({ status: 0, stdout: "agro update: upgraded to 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("alpha: updated to 0.50.0\n");
+  });
+
+  it("prints the NEEDS-IMAGE line for the hand and agro hands recreate as the next step, and exits 1", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stdout()).toBe("");
+    expect(f.stderr()).toBe(
+      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
+        "next: agro hands recreate alpha\n",
+    );
+  });
+
+  it("exits 1 and prints the hand error when the update on the hand fails", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: "agro update: npm view @mifune/agro@0.50.0 failed (exit 1)\n" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stdout()).toBe("");
+    expect(f.stderr()).toBe("alpha: npm view @mifune/agro@0.50.0 failed (exit 1)\n");
+    expect(f.updates).toHaveLength(1);
+  });
+
+  it("names the exit status when the hand prints no error", async () => {
+    const f = updating({ status: 255, stdout: "", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("alpha: agro update --version 0.50.0 exited 255\n");
+  });
+
+  it.each([
+    [{ status: 0, stdout: "agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n", stderr: "" }, 0, { hand: "alpha", from: "0.49.0", to: "0.50.0", status: "updated" }],
+    [{ status: 0, stdout: "agro update: already at 0.50.0\n", stderr: "" }, 0, { hand: "alpha", from: "0.50.0", to: "0.50.0", status: "current" }],
+    [
+      { status: 1, stdout: "", stderr: NEEDS_IMAGE },
+      1,
+      {
+        hand: "alpha",
+        to: "0.50.0",
+        status: "needs-image",
+        error: "NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed",
+        next: "agro hands recreate alpha",
+      },
+    ],
+    [{ status: 1, stdout: "", stderr: "agro update: no release\n" }, 1, { hand: "alpha", to: "0.50.0", status: "failed", error: "no release" }],
+  ])("prints one JSON line with --json for %j", async (reply, code, line) => {
+    const f = updating(reply);
+    expect(await runHands(["update", "alpha", "--json"], f.io, f.deps)).toBe(code);
+    expect(f.stderr()).toBe("");
+    expect(f.stdout().endsWith("\n")).toBe(true);
+    expect(f.stdout().trim().split("\n")).toHaveLength(1);
+    expect(JSON.parse(f.stdout())).toEqual(line);
+  });
+
+  it("finds the hand on any provider like agro shell and refuses an ambiguous name", async () => {
+    const f = fleet([{ status: 200, body: [...HANDS, { id: "u3", orgIndex: 7, alias: "alpha", status: "running", spec: "n2", sshHost: "h" }] }]);
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("`alpha` is ambiguous: hands with this name exist on console, docker");
+    expect(f.runner.calls.filter((call) => call.cmd === "ssh" && !call.args.includes("exe.dev"))).toEqual([]);
+  });
+
+  it("exits 1 with the seen hands for an unknown hand and runs nothing", async () => {
+    const f = updating({ status: 0, stdout: "", stderr: "" });
+    expect(await runHands(["update", "ghost"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("agro hands update: no hand named `ghost`\n");
+    expect(f.stderr()).toContain("  hands: quiet-otter, bold-heron, vm-a, alpha\n");
+    expect(f.updates).toEqual([]);
+  });
+
+  it("exits 1 for a hand without an SSH host and runs nothing", async () => {
+    const f = updating({ status: 0, stdout: "", stderr: "" });
+    expect(await runHands(["update", "bold-heron"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("hand bold-heron has no SSH host (status paused)");
+    expect(f.updates).toEqual([]);
+  });
+
+  it("resolves the hand with --provider", async () => {
+    const f = updating({ status: 0, stdout: "agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "vm-a", "--provider", "exedev"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("vm-a: 0.49.0 -> 0.50.0\n");
+    expect(f.updates).toHaveLength(1);
+    expect(f.updates[0].slice(-2)).toEqual(["vm-a.exe.xyz", "bash -lc 'agro update --version 0.50.0'"]);
+  });
+
+  it.each([
+    [[], HAND_MISSING],
+    [["alpha", "beta"], "takes exactly one hand"],
+    [["alpha", "--bogus"], 'unknown flag "--bogus"'],
+  ])("refuses %j before any lookup", async (tokens, error) => {
+    const f = updating({ status: 0, stdout: "", stderr: "" });
+    expect(await runHands(["update", ...tokens], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(`agro hands update: ${error}\n`);
+    expect(f.calls).toEqual([]);
+    expect(f.runner.calls).toEqual([]);
+  });
+});

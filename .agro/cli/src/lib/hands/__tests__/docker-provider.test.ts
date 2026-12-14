@@ -1,7 +1,7 @@
-import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import type { LifecycleRunner, RunResult } from "../../execution/runner.js";
@@ -11,11 +11,15 @@ import {
   INSPECT_FORMAT,
   NETWORKS_FORMAT,
   PS_FORMAT,
+  installSteps,
+  PENDING_RECORD,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
   type DockerHandProvider,
+  type InstallStep,
 } from "../docker-provider.js";
+import { parseInstallSet } from "../../install-set.js";
 import type { Hand } from "../provider.js";
 
 const VERSION = "0.41.1";
@@ -30,7 +34,6 @@ const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
   'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
-const INSTALL_SCRIPT = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${VERSION} && agro --version`;
 
 interface Call {
   cmd: string;
@@ -98,7 +101,12 @@ const volumeCreate = (name: string) =>
 const owner = (name: string) => key("volume", "inspect", "--format", '{{index .Labels "agro.hand.owner"}}', `agro-hand-${name}`);
 const volumeLabels = (name: string) =>
   key("volume", "inspect", "--format", '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}', `agro-hand-${name}`);
-const install = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "bash", "-lc", INSTALL_SCRIPT);
+const STEPS = installSteps(VERSION);
+const scriptOf = (step: InstallStep) => STEPS.find((s) => s.step === step)!.script;
+const installStep = (name: string, step: InstallStep) =>
+  key("exec", "--user", "sandbox", `agro-hand-${name}`, "bash", "-lc", scriptOf(step));
+const installs = (name: string) => STEPS.map(({ step }) => installStep(name, step));
+const install = (name: string) => installStep(name, "install");
 const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 const SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
@@ -222,7 +230,10 @@ function createScript(name: string, extra: Script = {}): Script {
     [owner(name)]: ok("c0ffee\n"),
     [probe(name)]: ok(),
     [seed(name)]: ok(),
-    [install(name)]: ok(`added 1 package in 516ms\n${VERSION}\n`),
+    [installStep(name, "install")]: ok("added 1 package in 516ms\n"),
+    [installStep(name, "verify")]: ok(`${VERSION}\n`),
+    [installStep(name, "link")]: ok(),
+    [installStep(name, "record")]: ok(),
     [port(name)]: ok("127.0.0.1:49153\n"),
     ...extra,
   };
@@ -533,7 +544,7 @@ describe("docker provider create", () => {
         remoteName: "hand-alpha",
       },
     });
-    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "context", "image", "volume", "volume", "run", "ps", "exec", "exec", "exec", "port"]);
+    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "context", "image", "volume", "volume", "run", "ps", "exec", "exec", "exec", "exec", "exec", "exec", "port"]);
   });
 
   it("runs the exact capped container for n4 on the agro-hands network inside a container", async () => {
@@ -647,26 +658,6 @@ describe("docker provider create", () => {
     expect(dockerRuns(calls)).toEqual([]);
   });
 
-  it.each<[string, RunResult]>([
-    ["a failed install", { status: 1, stdout: "", stderr: "npm ERR! 404 Not Found\n" }],
-    ["a wrong version", ok("added 1 package\n0.40.0\n")],
-  ])("removes the container and volume after %s", async (_case, reply) => {
-    const name = "alpha";
-    const { provider, calls } = setup(
-      createScript(name, {
-        [key(...runArgv(name, 2, ["-p", "127.0.0.1::22"]))]: ok(`${ID}\n`),
-        [install(name)]: reply,
-        [key("rm", "-f", ID)]: ok(),
-        [key("volume", "rm", "agro-hand-alpha")]: ok(),
-      }),
-    );
-    const result = await provider.create({ name }, silent);
-    expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/^agro install on hand alpha failed/);
-    const tail = calls.slice(-2).map((c) => c.args.join(" "));
-    expect(tail).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
-  });
-
   it("removes its volume but leaves a container that another call owns when docker run fails", async () => {
     const { provider, calls } = setup(
       createScript("alpha", {
@@ -682,6 +673,320 @@ describe("docker provider create", () => {
     });
     expect(calls.at(-1)?.args.join(" ")).toBe("volume rm agro-hand-alpha");
     expect(calls.some((c) => c.args[0] === "rm")).toBe(false);
+  });
+});
+
+describe("docker provider pinned install", () => {
+  const created = (extra: Script = {}) => createScript("alpha", { ...CLEANUP_OK, [hostRun("alpha")]: ok(`${ID}\n`), ...extra });
+  const execScripts = (calls: Call[]) => calls.filter((c) => c.args[0] === "exec").map((c) => c.args);
+  const INTEGRITY_OFF = /--no-package-lock|package-lock=false|--force|strict-ssl|--global|\s-g\b|NPM_CONFIG_|--offline/;
+
+  it("runs install, verify, link, and record in order as user sandbox after the seed", async () => {
+    const { provider, calls } = setup(created());
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+    expect(execs).toEqual([probe("alpha"), seed("alpha"), ...installs("alpha")]);
+    expect(STEPS.map((s) => s.step)).toEqual(["install", "verify", "link", "record"]);
+    for (const args of execScripts(calls).slice(2)) {
+      expect(args.slice(0, 6)).toEqual(["exec", "--user", "sandbox", "agro-hand-alpha", "bash", "-lc"]);
+    }
+  });
+
+  it("pins the exact brain version into a per-version prefix with no sudo and the integrity check on", () => {
+    expect(scriptOf("install")).toContain(`npm i --prefix "$HOME/.agro/cli/${VERSION}" --save-exact @mifune/agro@${VERSION}`);
+    for (const { script } of STEPS) {
+      expect(script).not.toMatch(/\bsudo\b/);
+      expect(script).not.toMatch(INTEGRITY_OFF);
+      expect(script).not.toMatch(/@latest|@\^|@~/);
+    }
+  });
+
+  it("verifies registry signatures and the attestation in the staged prefix and prints the staged version", () => {
+    const verify = scriptOf("verify");
+    expect(verify).toContain(`cd "$HOME/.agro/cli/${VERSION}"`);
+    expect(verify).toContain("npm audit signatures");
+    expect(verify).toContain("verified attestation");
+    expect(verify).toContain("./node_modules/.bin/agro --version");
+  });
+
+  it("checks provenance, integrity, version, and contract in verify, before link, and links nothing unverified", () => {
+    const verify = scriptOf("verify");
+    expect(verify).toContain(`npm view @mifune/agro@${VERSION} dist.attestations.provenance.predicateType`);
+    for (const check of ["https:\\/\\/slsa\\.dev\\/provenance\\/", "sha512 integrity", "is not @mifune/agro@", "baselayerContract is not a positive integer"]) {
+      expect(verify).toContain(check);
+    }
+    expect(verify.indexOf("node -e")).toBeLessThan(verify.indexOf("./node_modules/.bin/agro --version"));
+    expect(STEPS.map((s) => s.step).indexOf("verify")).toBeLessThan(STEPS.map((s) => s.step).indexOf("link"));
+    for (const step of ["install", "link", "record"] as InstallStep[]) {
+      expect(scriptOf(step)).not.toMatch(/npm view|slsa|integrity/);
+    }
+    expect(scriptOf("record")).toBe(
+      `set -euo pipefail\ntest -s "$HOME/.agro/cli/${VERSION}/${PENDING_RECORD}"\nmv -f "$HOME/.agro/cli/${VERSION}/${PENDING_RECORD}" "$HOME/.agro/install-set.json"`,
+    );
+  });
+
+  it.each([
+    ["a missing provenance attestation", "install-set: the package has no npm provenance attestation"],
+    ["a bad integrity", "install-set: package-lock.json has no sha512 integrity"],
+  ])("fails at step verify on %s and runs no link command", async (_case, stderr) => {
+    const { provider, calls } = setup(created({ [installStep("alpha", "verify")]: { status: 1, stdout: "", stderr: `${stderr}\n` } }));
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: `agro install on hand alpha failed at step verify: docker exec failed with status 1: ${stderr}; the hand container stays; run agro hands destroy alpha`,
+    });
+    const ran = execScripts(calls).map((args) => args.at(-1));
+    expect(ran).not.toContain(scriptOf("link"));
+    expect(ran).not.toContain(scriptOf("record"));
+    expect(ran.some((script) => /ln -sfn|mv -Tf|install-set\.json/.test(script ?? ""))).toBe(false);
+  });
+
+  it("writes the install set only in the last step", () => {
+    expect(STEPS.at(-1)?.step).toBe("record");
+    for (const { step, script } of STEPS) expect(script.includes("install-set.json")).toBe(step === "record");
+  });
+
+  it.each(["install", "verify", "link", "record"] as InstallStep[])(
+    "names the failed %s step, keeps the hand container, and runs no later step",
+    async (step) => {
+      const { provider, calls } = setup(created({ [installStep("alpha", step)]: { status: 1, stdout: "", stderr: "npm ERR! boom\n" } }));
+      expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+        ok: false,
+        error: `agro install on hand alpha failed at step ${step}: docker exec failed with status 1: npm ERR! boom; the hand container stays; run agro hands destroy alpha`,
+      });
+      const ran = execScripts(calls).slice(2).map((args) => args.at(-1));
+      expect(ran).toEqual(STEPS.slice(0, STEPS.findIndex((s) => s.step === step) + 1).map((s) => s.script));
+      if (step !== "record") expect(ran).not.toContain(scriptOf("record"));
+      expect(calls.some((c) => c.args[0] === "rm" || (c.args[0] === "volume" && c.args[1] === "rm"))).toBe(false);
+    },
+  );
+
+  it.each<[string, RunResult]>([
+    ["garbage", ok("garbage\n")],
+    ["a different version", ok("0.40.0\n")],
+    ["an empty answer", ok("")],
+    ["the version with a suffix", ok(`${VERSION}-evil\n`)],
+    ["trailing output after the version", ok(`${VERSION}\nnpm notice\n`)],
+    ["an exec spawn error", { status: null, error: { code: "ENOENT", message: "spawn docker ENOENT" } }],
+  ])("fails the verify step on a malformed install response: %s", async (_case, reply) => {
+    const { provider, calls } = setup(created({ [installStep("alpha", "verify")]: reply }));
+    const result = await provider.create({ name: "alpha" }, silent);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toMatch(/^agro install on hand alpha failed at step verify: /);
+      expect(result.error).toMatch(/; the hand container stays; run agro hands destroy alpha$/);
+    }
+    expect(execScripts(calls).map((args) => args.at(-1))).not.toContain(scriptOf("link"));
+    expect(execScripts(calls).map((args) => args.at(-1))).not.toContain(scriptOf("record"));
+    expect(calls.some((c) => c.args[0] === "rm")).toBe(false);
+  });
+
+  it("mounts only the hand volume and no Docker socket", async () => {
+    const { provider, calls } = setup(created());
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    const run = dockerRuns(calls)[0];
+    const mounts = run.filter((_, i) => run[i - 1] === "-v" || run[i - 1] === "--mount");
+    expect(mounts).toEqual(["agro-hand-alpha:/home/sandbox"]);
+    expect(run.join(" ")).not.toMatch(/docker\.sock|DOCKER_HOST|--privileged|--group-add/);
+  });
+
+  it("writes no brain credential file and passes no console credential to the hand", async () => {
+    const { provider, calls } = setup(created(), {
+      env: { PATH: "/usr/bin", AGRO_CONSOLE_TOKEN: "brn_secret_token", AGRO_CONSOLE_URL: "https://console.example" },
+    });
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    const text = calls.map((c) => c.args.join(" ")).join("\n");
+    expect(text).not.toMatch(/brain-token|brain-console-url|brn_secret_token|console\.example|AGRO_CONSOLE/);
+    expect(calls.filter((c) => c.args[0] === "exec").every((c) => c.env === undefined)).toBe(true);
+  });
+
+  it("keeps the install output off stdout so a --json caller reads one JSON line", async () => {
+    const stdio: string[] = [];
+    const { run } = fakeRunner({ [CONTEXT]: ok(""), ...created() });
+    const provider = createDockerProvider({
+      run: (cmd, args, opts) => {
+        stdio.push(String(opts.stdio));
+        return run(cmd, args, opts);
+      },
+      env: { PATH: "/usr/bin" },
+      hostname: () => BRAIN_HOST,
+      inContainer: () => false,
+      version: VERSION,
+      publicKey: () => KEY,
+      makeTempDir: () => TMP,
+      removeTempDir: () => {},
+      randomHex: () => "c0ffee",
+      home: () => "/home/brain",
+    });
+    const result = await provider.create({ name: "alpha" }, silent);
+    expect(result.ok).toBe(true);
+    expect(stdio.length).toBeGreaterThan(0);
+    expect(stdio.every((value) => value === "capture")).toBe(true);
+    if (result.ok) expect(JSON.parse(JSON.stringify(result.value))).toEqual(result.value);
+  });
+
+  it("touches no ssh state, so a fresh known_hosts learns the hand on first connect", () => {
+    for (const { script } of STEPS) expect(script).not.toMatch(/\.ssh|known_hosts|ssh_host_/);
+  });
+});
+
+describe("docker provider install scripts on a local home", () => {
+  interface Local {
+    home: string;
+    bin: string;
+    staged: string;
+  }
+
+  function withHome(body: (local: Local) => void) {
+    const home = mkdtempSync(join(tmpdir(), "agro-hand-install-"));
+    try {
+      const bin = join(home, "fakebin");
+      mkdirSync(bin);
+      writeFileSync(
+        join(bin, "npm"),
+        [
+          "#!/bin/sh",
+          'case "$*" in',
+          '  "audit signatures") [ -n "$FAKE_AUDIT_FAIL" ] && { echo "1 package has an invalid registry signature"; exit 1; }',
+          '    echo "audited 1 package in 0s"; echo "1 package has a verified registry signature"',
+          '    [ -n "$FAKE_NO_ATTESTATION" ] || echo "1 package has a verified attestation" ;;',
+          `  "view @mifune/agro@${VERSION} dist.attestations.provenance.predicateType") printf '%s\\n' "\${FAKE_PREDICATE-https://slsa.dev/provenance/v1}" ;;`,
+          "  *) exit 9 ;;",
+          "esac",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+      const staged = join(home, ".agro", "cli", VERSION);
+      const dist = join(staged, "node_modules", "@mifune", "agro", "dist");
+      mkdirSync(dist, { recursive: true });
+      mkdirSync(join(staged, "node_modules", ".bin"));
+      writeFileSync(join(dist, "agro.js"), `#!/bin/sh\necho ${VERSION}\n`, { mode: 0o755 });
+      symlinkSync("../@mifune/agro/dist/agro.js", join(staged, "node_modules", ".bin", "agro"));
+      body({ home, bin, staged });
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+
+  function runStep(local: Local, step: InstallStep, env: Record<string, string> = {}) {
+    return spawnSync("bash", ["-c", scriptOf(step)], {
+      encoding: "utf8",
+      env: { HOME: local.home, PATH: `${local.bin}:${dirname(process.execPath)}:/usr/bin:/bin`, ...env },
+    });
+  }
+
+  function stage(local: Local, lock: unknown, manifest: Record<string, unknown> = {}) {
+    writeFileSync(join(local.staged, "package-lock.json"), JSON.stringify(lock));
+    writeFileSync(
+      join(local.staged, "node_modules", "@mifune", "agro", "package.json"),
+      JSON.stringify({ name: "@mifune/agro", version: VERSION, ...manifest }),
+    );
+  }
+
+  const INTEGRITY = "sha512-y69yeCKIqSd5gEYGvQO5ADPgQBin+anZEkwMI3AxjYNWu5aWH12wUtAC8PInb+HJyMDffUSsJRIuymM6MUIc4A==";
+  const lockOf = (integrity: unknown = INTEGRITY, version = VERSION) => ({
+    lockfileVersion: 3,
+    packages: { "": {}, "node_modules/@mifune/agro": { version, integrity } },
+  });
+  const setPath = (local: Local) => join(local.home, ".agro", "install-set.json");
+  const pendingPath = (local: Local) => join(local.staged, PENDING_RECORD);
+  const currentPath = (local: Local) => join(local.home, ".agro", "cli", "current");
+  const binPath = (local: Local) => join(local.home, ".local", "bin", "agro");
+
+  it("verify checks the package, stages the pending record, and prints the staged version", () => {
+    withHome((local) => {
+      stage(local, lockOf());
+      const result = runStep(local, "verify");
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toBe(`${VERSION}\n`);
+      expect(parseInstallSet(readFileSync(pendingPath(local), "utf8")).ok).toBe(true);
+      expect(existsSync(setPath(local))).toBe(false);
+    });
+  });
+
+  it.each([
+    ["an invalid signature", { FAKE_AUDIT_FAIL: "1" }, "invalid registry signature"],
+    ["no attestation", { FAKE_NO_ATTESTATION: "1" }, "no verified attestation"],
+  ])("verify fails on %s", (_case, env, message) => {
+    withHome((local) => {
+      stage(local, lockOf());
+      const result = runStep(local, "verify", env);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toContain(message);
+      expect(result.stdout).toBe("");
+      expect(existsSync(pendingPath(local))).toBe(false);
+    });
+  });
+
+  it("link makes current and ~/.local/bin/agro resolve to the staged version", () => {
+    withHome((local) => {
+      const result = runStep(local, "link");
+      expect(result.status, result.stderr).toBe(0);
+      expect(readlinkSync(join(local.home, ".agro", "cli", "current"))).toBe(VERSION);
+      expect(readlinkSync(join(local.home, ".local", "bin", "agro"))).toBe("../../.agro/cli/current/node_modules/.bin/agro");
+      const version = spawnSync(join(local.home, ".local", "bin", "agro"), ["--version"], { encoding: "utf8" });
+      expect(version.stdout).toBe(`${VERSION}\n`);
+    });
+  });
+
+  it("record moves the verified record into a parseable install set with the lock integrity, the provenance predicate, and contract 1", () => {
+    withHome((local) => {
+      stage(local, lockOf());
+      expect(runStep(local, "verify").status).toBe(0);
+      const result = runStep(local, "record");
+      expect(result.status, result.stderr).toBe(0);
+      expect(existsSync(pendingPath(local))).toBe(false);
+      expect(parseInstallSet(readFileSync(setPath(local), "utf8"))).toEqual({
+        ok: true,
+        value: {
+          version: VERSION,
+          integrity: INTEGRITY,
+          provenance: "https://slsa.dev/provenance/v1",
+          previous: null,
+          baselayerContract: 1,
+        },
+      });
+    });
+  });
+
+  it("record takes the contract from agro.baselayerContract of the installed package", () => {
+    withHome((local) => {
+      stage(local, lockOf(), { agro: { baselayerContract: 2 } });
+      expect(runStep(local, "verify").status).toBe(0);
+      expect(runStep(local, "record").status).toBe(0);
+      const parsed = parseInstallSet(readFileSync(setPath(local), "utf8"));
+      expect(parsed.ok && parsed.value.baselayerContract).toBe(2);
+    });
+  });
+
+  it.each<[string, unknown, Record<string, unknown>, Record<string, string>]>([
+    ["no lock integrity", lockOf(null), {}, {}],
+    ["a sha1 lock integrity", lockOf("sha1-abc"), {}, {}],
+    ["a lock for another version", lockOf(INTEGRITY, "0.40.0"), {}, {}],
+    ["no provenance attestation", lockOf(), {}, { FAKE_PREDICATE: "" }],
+    ["a malformed contract", lockOf(), { agro: { baselayerContract: "2" } }, {}],
+  ])("verify fails before link on %s and stages no record", (_case, lock, manifest, env) => {
+    withHome((local) => {
+      stage(local, lock, manifest);
+      const result = runStep(local, "verify", env);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(/^install-set: /m);
+      expect(result.stdout).toBe("");
+      expect(existsSync(pendingPath(local))).toBe(false);
+      expect(existsSync(`${pendingPath(local)}.tmp`)).toBe(false);
+      expect(existsSync(setPath(local))).toBe(false);
+      expect(existsSync(currentPath(local))).toBe(false);
+      expect(existsSync(binPath(local))).toBe(false);
+    });
+  });
+
+  it("record fails and writes no install set when verify staged no record", () => {
+    withHome((local) => {
+      stage(local, lockOf());
+      const result = runStep(local, "record");
+      expect(result.status).not.toBe(0);
+      expect(existsSync(setPath(local))).toBe(false);
+    });
   });
 });
 
@@ -1002,7 +1307,7 @@ describe("docker provider owner nonce", () => {
     const { provider } = setup(
       createScript("alpha", {
         [hostRun("alpha")]: ok(`${ID}\n`),
-        [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
+        [seed("alpha")]: { status: 1, stdout: "", stderr: "sh: denied\n" },
         [key("rm", "-f", ID)]: { status: 1, stderr: "permission denied\n" },
         [key("volume", "rm", "agro-hand-alpha")]: noVolume("agro-hand-alpha"),
       }),
@@ -1010,7 +1315,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker rm failed with status 1: permission denied; run agro hands destroy alpha",
+        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker rm failed with status 1: permission denied; run agro hands destroy alpha",
     });
   });
 
@@ -1018,14 +1323,14 @@ describe("docker provider owner nonce", () => {
     const { provider } = setup(
       createScript("alpha", {
         [hostRun("alpha")]: ok(`${ID}\n`),
-        [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
+        [seed("alpha")]: { status: 1, stdout: "", stderr: "sh: denied\n" },
         [key("rm", "-f", ID)]: ok(),
         [key("volume", "rm", "agro-hand-alpha")]: noVolume("agro-hand-alpha"),
       }),
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404",
+      error: "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied",
     });
   });
 
@@ -1033,7 +1338,7 @@ describe("docker provider owner nonce", () => {
     const { provider } = setup(
       createScript("alpha", {
         [hostRun("alpha")]: ok(`${ID}\n`),
-        [install("alpha")]: { status: 1, stdout: "", stderr: "npm ERR! 404\n" },
+        [seed("alpha")]: { status: 1, stdout: "", stderr: "sh: denied\n" },
         [key("rm", "-f", ID)]: ok(),
         [key("volume", "rm", "agro-hand-alpha")]: { status: 1, stderr: "volume is in use\n" },
       }),
@@ -1041,7 +1346,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "agro install on hand alpha failed: docker exec failed with status 1: npm ERR! 404; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro hands destroy alpha after the volume is 10 minutes old",
+        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro hands destroy alpha after the volume is 10 minutes old",
     });
   });
 
@@ -1061,7 +1366,7 @@ describe("docker provider sshd readiness", () => {
     const { provider, calls } = setup(createScript(name, { [hostRun(name)]: ok(`${ID}\n`) }));
     expect((await provider.create({ name }, silent)).ok).toBe(true);
     const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
-    expect(execs).toEqual([probe(name), seed(name), install(name)]);
+    expect(execs).toEqual([probe(name), seed(name), ...installs(name)]);
   });
 
   it("removes the container and volume when sshd never listens in create", async () => {

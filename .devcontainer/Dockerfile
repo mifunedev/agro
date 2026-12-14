@@ -86,6 +86,8 @@ RUN printf '%s\n' \
  && chmod 0644 /etc/profile.d/mifunetu-path.sh \
  && printf '%s\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile
 
+RUN printf '%s\n' 1 > /etc/mifunetu-contract
+
 LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"
 LABEL org.opencontainers.image.title="mifunetu"
 LABEL org.opencontainers.image.licenses="Apache-2.0"

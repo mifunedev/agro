@@ -5,7 +5,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { runClipboard } from "./commands/clipboard.js";
 import { runUpdate } from "./commands/update.js";
-import { DEFAULT_ARTIFACT_URL, defaultDeps, runSelfUpgrade } from "./commands/self-upgrade.js";
+import { DEFAULT_ARTIFACT_URL, defaultDeps, NODE_CONTRACT_FILE, runSelfUpgrade } from "./commands/self-upgrade.js";
+import { CLI_DIR, CURRENT_LINK, isCliVersion } from "./lib/install-set.js";
 import {
   configFieldList,
   runConfigRepo,
@@ -145,7 +146,7 @@ Usage:
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
-  ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|destroy)
+  ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|update|destroy)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
@@ -235,13 +236,22 @@ export function printSelfUpgradeHelp(bin: string = AGRO_PRODUCT.bin): void {
   process.stdout.write(`${bin} self-upgrade — Upgrade the installed ${bin} CLI
 
 Usage:
-  ${bin} self-upgrade [--dry-run]
-  ${bin} update [--dry-run]
+  ${bin} self-upgrade [--dry-run] [--version <X.Y.Z> | --rollback]
+  ${bin} update [--dry-run] [--version <X.Y.Z> | --rollback]
 
 Upgrades exactly one thing: the ${bin} executable that is running. It writes no
 project file — no ${stateNames(bin).controlDir}/, no ${stateNames(bin).configFile}, no .env — and it never asks for sudo.
 
-The upgrade follows the realpath of the running executable:
+The upgrade follows the install of the running executable:
+  user-space     ~/.agro/install-set.json exists, the realpath is under
+                 /opt/agro/, or the command is --rollback: stages the target
+                 version in ~/${CLI_DIR}/<version>/, verifies it with
+                 \`npm audit signatures\` and its \`--version\`, then renames
+                 ~/${CURRENT_LINK} to make it live. ~/.local/bin/agro points
+                 through that link. The previous version stays for
+                 --rollback. A target whose agro.baselayerContract is above
+                 the contract in ${NODE_CONTRACT_FILE} (1 when the file is
+                 missing) is refused with NEEDS-IMAGE and changes nothing.
   npm-managed    realpath under node_modules/${AGRO_PRODUCT.packageName}/ in the
                  global npm prefix (\`npm prefix -g\`): runs
                  \`npm i -g ${AGRO_PRODUCT.packageName}@latest\`. Another prefix,
@@ -254,13 +264,16 @@ The upgrade follows the realpath of the running executable:
                  version is refused; an equal version keeps the executable. A
                  pinned absolute Node shebang stays in place.
 
-Every other executable, such as /opt/agro in the sandbox image, a checkout's
-dist/${bin}.js, or a symbolic link, is refused: upgrade it with the mechanism
-that installed it.
+Every other executable, such as a checkout's dist/${bin}.js or a symbolic link,
+is refused: upgrade it with the mechanism that installed it. The user-space
+update writes no file under /opt/agro.
 
 Flags:
-  --dry-run       Print the planned npm command (after the prefix check) or
-                  download URL without changing anything.
+  --dry-run            Print the planned stage, npm command (after the prefix
+                       check), or download URL without changing anything.
+  --version <X.Y.Z>    Pin the target version. The default is latest. The
+                       standalone install refuses it.
+  --rollback           Make the previous user-space version live again.
 
 Project payload vendoring (${stateNames(bin).controlDir}/) is \`${bin} vendor\`; its --from,
 --from-remote, --ref and --force flags are not accepted here.
@@ -785,6 +798,8 @@ export function parseComposeArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
 export interface SelfUpgradeArgs {
   help: boolean;
   dryRun: boolean;
+  rollback: boolean;
+  version?: string;
 }
 
 export interface VendorArgs {
@@ -802,8 +817,21 @@ export function parseSelfUpgradeArgs(
   rest: string[],
   bin: string = AGRO_PRODUCT.bin,
 ): ParseResult<SelfUpgradeArgs> {
-  const args: SelfUpgradeArgs = { help: false, dryRun: false };
-  for (const arg of rest) {
+  const args: SelfUpgradeArgs = { help: false, dryRun: false, rollback: false };
+  const usage = (error: string): ParseResult<SelfUpgradeArgs> => ({ ok: false, error: `${bin} self-upgrade: ${error}`, showHelp: true });
+  for (let i = 0; i < rest.length; i++) {
+    const arg = rest[i];
+    if (arg === "--version") {
+      const value = rest[++i];
+      if (value === undefined) return usage("--version needs a version X.Y.Z");
+      if (!isCliVersion(value)) return usage(`--version needs a version X.Y.Z, not "${value}"`);
+      args.version = value;
+      continue;
+    }
+    if (arg === "--rollback") {
+      args.rollback = true;
+      continue;
+    }
     if (VENDOR_ONLY_FLAGS.includes(arg)) {
       return {
         ok: false,
@@ -821,6 +849,7 @@ export function parseSelfUpgradeArgs(
     }
     return { ok: false, error: `${bin} self-upgrade: unexpected argument "${arg}"`, showHelp: true };
   }
+  if (args.rollback && args.version !== undefined) return usage("--version and --rollback cannot be combined");
   return { ok: true, args };
 }
 
@@ -1270,7 +1299,7 @@ async function main(argv: string[]): Promise<number> {
     const a = parsedArgs(parseSelfUpgradeArgs(argv.slice(1), bin), () => printSelfUpgradeHelp(bin));
     if (typeof a === "number") return a;
     return await runSelfUpgrade(
-      { dryRun: a.dryRun, argv1: process.argv[1] },
+      { dryRun: a.dryRun, argv1: process.argv[1], rollback: a.rollback, version: a.version },
       defaultDeps(VERSION),
       stdio(),
     );

@@ -1,7 +1,8 @@
 import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { mifunetuImageRef } from "../version.js";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
+import { BIN_LINK, BIN_TARGET, CLI_PACKAGE, CURRENT_LINK, INSTALL_SET, isCliVersion, stagedDir } from "../install-set.js";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -41,6 +42,64 @@ export const START_SCRIPT = [
   "exec /usr/sbin/sshd -D -e",
 ].join(" && ");
 export const ZSHRC_SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
+
+export type InstallStep = "install" | "verify" | "link" | "record";
+
+export const PENDING_RECORD = ".install-set.pending";
+
+const RECORD_JS = String.raw`const fs = require("fs");
+const path = require("path");
+const [dir, version, out, provenance] = process.argv.slice(1);
+const fail = (reason) => { console.error("install-set: " + reason); process.exit(1); };
+const lock = JSON.parse(fs.readFileSync(path.join(dir, "package-lock.json"), "utf8"));
+const locked = (lock.packages || {})["node_modules/${CLI_PACKAGE}"] || {};
+const manifest = JSON.parse(fs.readFileSync(path.join(dir, "node_modules/${CLI_PACKAGE}/package.json"), "utf8"));
+const contract = (manifest.agro || {}).baselayerContract ?? 1;
+if (locked.version !== version || manifest.version !== version) fail("the installed package is not ${CLI_PACKAGE}@" + version);
+if (typeof locked.integrity !== "string" || !/^sha512-[A-Za-z0-9+/]+={0,2}$/.test(locked.integrity)) fail("package-lock.json has no sha512 integrity");
+if (!/^https:\/\/slsa\.dev\/provenance\//.test(provenance)) fail("the package has no npm provenance attestation");
+if (!Number.isSafeInteger(contract) || contract < 1) fail("agro.baselayerContract is not a positive integer");
+const record = { version, integrity: locked.integrity, provenance, previous: null, baselayerContract: contract };
+fs.writeFileSync(out + ".tmp", JSON.stringify(record, null, 2) + "\n");
+fs.renameSync(out + ".tmp", out);`;
+
+export function installSteps(version: string): { step: InstallStep; script: string }[] {
+  if (!isCliVersion(version)) throw new Error(`cannot install agro version ${version}`);
+  const staged = `"$HOME/${stagedDir(version)}"`;
+  const current = `"$HOME/${CURRENT_LINK}"`;
+  const bin = `"$HOME/${BIN_LINK}"`;
+  const pkg = `${CLI_PACKAGE}@${version}`;
+  const pending = `"$HOME/${stagedDir(version)}/${PENDING_RECORD}"`;
+  const steps: [InstallStep, string[]][] = [
+    ["install", [`mkdir -p ${staged}`, `npm i --prefix ${staged} --save-exact ${pkg}`]],
+    [
+      "verify",
+      [
+        `cd ${staged}`,
+        `if ! audit=$(npm audit signatures 2>&1); then printf '%s\\n' "$audit" >&2; exit 1; fi`,
+        `grep -q 'verified attestation' <<<"$audit" || { echo 'npm audit signatures reported no verified attestation' >&2; exit 1; }`,
+        `provenance=$(npm view ${pkg} dist.attestations.provenance.predicateType)`,
+        `node -e ${shellQuote([RECORD_JS])} ${staged} ${version} ${pending} "$provenance"`,
+        "./node_modules/.bin/agro --version",
+      ],
+    ],
+    [
+      "link",
+      [
+        `ln -sfn ${version} "$HOME/${CURRENT_LINK}.new"`,
+        `mv -Tf "$HOME/${CURRENT_LINK}.new" ${current}`,
+        `mkdir -p "$HOME/${dirname(BIN_LINK)}"`,
+        `ln -sfn ${BIN_TARGET} "$HOME/${BIN_LINK}.new"`,
+        `mv -Tf "$HOME/${BIN_LINK}.new" ${bin}`,
+      ],
+    ],
+    [
+      "record",
+      [`test -s ${pending}`, `mv -f ${pending} "$HOME/${INSTALL_SET}"`],
+    ],
+  ];
+  return steps.map(([step, lines]) => ({ step, script: ["set -euo pipefail", ...lines].join("\n") }));
+}
 
 const SSHD_PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
@@ -722,11 +781,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function installAgro(name: string): HandOutcome<void> {
-    const script = `NPM_CONFIG_PREFIX=$HOME/.local npm i -g @mifune/agro@${deps.version} && agro --version`;
-    const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
-    if (!succeeded(result)) return fail(`agro install on hand ${name} failed: ${failure("exec", result)}`);
-    if (!(result.stdout ?? "").split(/\s+/).includes(deps.version)) {
-      return fail(`agro install on hand ${name} failed: agro --version did not report ${deps.version}`);
+    for (const { step, script } of installSteps(deps.version)) {
+      const stepFailure = (detail: string) =>
+        fail(`agro install on hand ${name} failed at step ${step}: ${detail}; the hand container stays; run agro hands destroy ${name}`);
+      const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
+      if (!succeeded(result)) return stepFailure(failure("exec", result));
+      const printed = (result.stdout ?? "").replace(/\r?\n$/, "").split(/\r?\n/).at(-1) ?? "";
+      if (step === "verify" && printed !== deps.version) {
+        return stepFailure(`the staged agro --version printed ${JSON.stringify(printed)}, not ${deps.version}`);
+      }
     }
     return OK;
   }
@@ -749,7 +812,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const started = startAdmitted(planned.value, image, created);
     if (!started.ok) return started;
     const installed = installAgro(name);
-    if (!installed.ok) return abandon(name, created, installed.error);
+    if (!installed.ok) return installed;
     return { ok: true, value: describe(started.value) };
   }
 
