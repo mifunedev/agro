@@ -16,6 +16,7 @@ import {
   PENDING_RECORD,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   BRAIN_START_SCRIPT,
+  GATEWAY_RESTORE_SCRIPT,
   GUARD_SETTINGS,
   SAFETY_NET_VERSION,
   ZSHRC_SEED_SCRIPT,
@@ -2725,6 +2726,14 @@ describe("docker provider graduation to a brain", () => {
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
   });
 
+  it("starts the brain with docker-init as PID 1 and the brain start script", async () => {
+    const { provider, calls } = setup(graduationScript());
+    expect(await provider.recreate("alpha", false, true)).toMatchObject({ ok: true });
+    const run = dockerRuns(calls)[0];
+    expect(run.slice(run.indexOf("--init") - 2, run.indexOf("--init") + 1)).toEqual(["--restart", "unless-stopped", "--init"]);
+    expect(run.slice(-4)).toEqual(["sh", IMAGE, "-c", BRAIN_START_SCRIPT]);
+  });
+
   it("starts a plain hand without the socket, the guard settings, or the guard script", async () => {
     const { provider, calls } = setup({ ...graduationScript(), [key(...runArgv("alpha", 4, ["-p", "127.0.0.1::22"]))]: ok(`${ID2}\n`) });
     expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: false } });
@@ -2838,5 +2847,95 @@ describe("docker brain start script", () => {
 
   it("passes the shell syntax check", () => {
     expect(spawnSync("sh", ["-n", "-c", BRAIN_START_SCRIPT], { encoding: "utf8" }).status).toBe(0);
+  });
+
+  it("restores the gateway sessions in the background after the guards and the socket step, before sshd", () => {
+    const restore = `{ ( ${GATEWAY_RESTORE_SCRIPT} ) </dev/null & }`;
+    expect(BRAIN_START_SCRIPT).toContain(` && ${restore} && ${START_SCRIPT}`);
+    expect(BRAIN_START_SCRIPT.indexOf(restore)).toBeGreaterThan(BRAIN_START_SCRIPT.lastIndexOf("/var/run/docker.sock"));
+    expect(BRAIN_START_SCRIPT.indexOf(restore)).toBeLessThan(BRAIN_START_SCRIPT.indexOf("exec /usr/sbin/sshd"));
+    expect(START_SCRIPT_UNDER_TEST).not.toContain("gateway");
+  });
+
+  it("reads the gateway state and runs the cached CLI of the home volume as sandbox from the harness folder", () => {
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("for b in pi hermes openclaw;");
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("/home/sandbox/.pi/gateway/$b.state");
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("cd /home/sandbox/.agro/workspaces/harness");
+    expect(GATEWAY_RESTORE_SCRIPT).toContain('gosu sandbox bash -lc "exec /home/sandbox/.agro/cli/current/node_modules/.bin/agro gateway $b"');
+  });
+});
+
+describe("docker brain gateway restore on a local home", () => {
+  function withHome(body: (home: string, fakebin: string) => void) {
+    const home = mkdtempSync(join(tmpdir(), "agro-brain-restore-"));
+    try {
+      const fakebin = join(home, "fakebin");
+      mkdirSync(fakebin);
+      writeFileSync(join(fakebin, "gosu"), '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o755 });
+      mkdirSync(join(home, ".pi", "gateway"), { recursive: true });
+      mkdirSync(join(home, ".agro", "workspaces", "harness"), { recursive: true });
+      body(home, fakebin);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+
+  function cachedCli(home: string, body: string) {
+    const bin = join(home, ".agro", "cli", "0.50.0", "node_modules", ".bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "agro"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    symlinkSync("0.50.0", join(home, ".agro", "cli", "current"));
+  }
+
+  function restore(home: string, fakebin: string) {
+    return spawnSync("sh", ["-c", GATEWAY_RESTORE_SCRIPT.replaceAll("/home/sandbox", home)], {
+      encoding: "utf8",
+      env: { HOME: home, PATH: `${fakebin}:/usr/bin:/bin` },
+    });
+  }
+
+  const calls = (home: string) => (existsSync(join(home, "calls")) ? readFileSync(join(home, "calls"), "utf8") : "");
+
+  it("starts each gateway that has a state file, through the cached CLI, from the harness folder", () => {
+    withHome((home, fakebin) => {
+      cachedCli(home, `printf '%s %s\\n' "$PWD" "$*" >> ${home}/calls`);
+      writeFileSync(join(home, ".pi", "gateway", "pi.state"), "backend=pi\n");
+      writeFileSync(join(home, ".pi", "gateway", "openclaw.state"), "backend=openclaw\n");
+      writeFileSync(join(home, ".pi", "gateway", "hermes.heartbeat"), "1\n");
+      const result = restore(home, fakebin);
+      expect(result.status, result.stderr).toBe(0);
+      const harness = join(home, ".agro", "workspaces", "harness");
+      expect(calls(home)).toBe(`${harness} gateway pi\n${harness} gateway openclaw\n`);
+    });
+  });
+
+  it("starts nothing without gateway state", () => {
+    withHome((home, fakebin) => {
+      cachedCli(home, `printf '%s\\n' "$*" >> ${home}/calls`);
+      const result = restore(home, fakebin);
+      expect(result.status).toBe(0);
+      expect(calls(home)).toBe("");
+    });
+  });
+
+  it("starts nothing and exits 0 without the cached CLI", () => {
+    withHome((home, fakebin) => {
+      writeFileSync(join(home, ".pi", "gateway", "pi.state"), "backend=pi\n");
+      const result = restore(home, fakebin);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe("");
+    });
+  });
+
+  it("reports a failed gateway and still restores the next one", () => {
+    withHome((home, fakebin) => {
+      cachedCli(home, `printf '%s\\n' "$*" >> ${home}/calls; [ "$2" != hermes ]`);
+      writeFileSync(join(home, ".pi", "gateway", "hermes.state"), "backend=hermes\n");
+      writeFileSync(join(home, ".pi", "gateway", "openclaw.state"), "backend=openclaw\n");
+      const result = restore(home, fakebin);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toContain("gateway hermes was not restored");
+      expect(calls(home)).toBe("gateway hermes\ngateway openclaw\n");
+    });
   });
 });

@@ -78,7 +78,11 @@ const GUARD_SCRIPT = [
   `chmod 644 ${MANAGED_SETTINGS}`,
   `if [ -S ${DOCKER_SOCKET} ]; then gid=$(stat -c %g ${DOCKER_SOCKET}); if [ "$gid" != "$(getent group docker | cut -d: -f3)" ]; then if getent group "$gid" >/dev/null; then usermod -aG "$(getent group "$gid" | cut -d: -f1)" sandbox; else groupmod -g "$gid" docker; fi; fi; fi`,
 ].join(" && ");
-export const BRAIN_START_SCRIPT = `${GUARD_SCRIPT} && ${START_SCRIPT}`;
+const CACHED_AGRO = `${HOME_DIR}/${CURRENT_LINK}/node_modules/.bin/agro`;
+const GATEWAY_STATE_DIR = `${HOME_DIR}/.pi/gateway`;
+const HARNESS_FOLDER = `${HOME_DIR}/.agro/workspaces/harness`;
+export const GATEWAY_RESTORE_SCRIPT = `for b in pi hermes openclaw; do if [ -f ${GATEWAY_STATE_DIR}/$b.state ] && [ -x ${CACHED_AGRO} ]; then (cd ${HARNESS_FOLDER} && gosu sandbox bash -lc "exec ${CACHED_AGRO} gateway $b") || echo "[brain] gateway $b was not restored" >&2; fi; done`;
+export const BRAIN_START_SCRIPT = `${GUARD_SCRIPT} && { ( ${GATEWAY_RESTORE_SCRIPT} ) </dev/null & } && ${START_SCRIPT}`;
 export const ZSHRC_SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
 
 export type InstallStep = "install" | "verify" | "link" | "record";
