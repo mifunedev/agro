@@ -21,7 +21,13 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 | US-005 Docs and changelog | accepted, round 0. One replay cost 9.24 USD, and all 17 cases matched. Any later edit to a hashed file needs a new replay inside the same 15 USD cap: 5.76 USD remain | `d3a72a41` |
 | US-006 Manual review | accepted, round 0. The worker removed the container. The volume `agro-hand-tiered-nodes-review` stays | `d1e5a46c` |
 
-Next states: `push`, `ci`, `review`, `close`, `push`, `ci`, `ready`.
+### Review state
+
+- The review ran on PR #1753 and returned R1 to R8.
+- The advisor reopened US-002 (round 2) for R2 and US-003 (round 1) for R4, R5, R6, and F2. Both were accepted again, at `fec947f1` and `37a03e20`. CI passed on `2762e68f`.
+- The advisor dropped R3, R7, and R8, with reasons in the `blocked` field of `prd.json`.
+- BLOCKED: R1 and the docs drift need a second paid replay over the 15 USD cap. The `blocked` field in `prd.json` holds the options. Wait for supervisor direction.
+- After the decision: run the chosen option, write `reviewed` with the reviewed SHA, extend `## Lessons` with R1 to R8, then run Close, push, CI, and ready.
 
 ### Open findings for the review step
 
