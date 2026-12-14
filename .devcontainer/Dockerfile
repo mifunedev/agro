@@ -57,6 +57,8 @@ RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 SHELL ["/bin/bash", "-c"]
 
 ENV NPM_CONFIG_PREFIX="$NPM_USER_PREFIX"
+ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 RUN userdel -r node 2>/dev/null || true \
  && useradd -m -u 1000 -s /bin/zsh sandbox \

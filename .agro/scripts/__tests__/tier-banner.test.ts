@@ -18,6 +18,7 @@ interface Node {
   name?: string;
   hostname?: string;
   volume?: string;
+  agroImage?: boolean;
 }
 
 const roots: string[] = [];
@@ -43,6 +44,7 @@ function fakeNode(node: Node): { env: NodeJS.ProcessEnv } {
   for (const command of node.commands ?? ["node"]) touch(path.join(bin, command), 0o755);
   if (node.sshd) touch(path.join(root, "etc/ssh/sshd_config.d/agro.conf"));
   if (node.socket) touch(path.join(root, "var/run/docker.sock"));
+  if (node.agroImage) touch(path.join(root, "etc/agro/sandbox"));
   if (node.workspace) mkdirSync(path.join(home, ".agro/workspaces/harness/.git"), { recursive: true });
   if (node.harness) touch(path.join(home, ".local/share/agro/harnesses/claude.installed"));
   if (node.hostname !== undefined) {
@@ -154,6 +156,11 @@ describe("tier banner", () => {
   it("prints nothing in a non-interactive shell", () => {
     expect(banner(BRAIN, false)).toBe("");
     expect(banner({ name: "box" }, false)).toBe("");
+  });
+
+  it("prints nothing on an agro image node with /etc/agro/sandbox", () => {
+    expect(banner({ ...BRAIN, agroImage: true })).toBe("");
+    expect(banner({ name: "box", volume: "box", agroImage: true })).toBe("");
   });
 
   it("names no install URL other than https://mifune.dev/install.sh", () => {

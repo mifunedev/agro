@@ -1,5 +1,7 @@
+# shellcheck shell=sh
 mifunetu_tier_banner() (
   root=${MIFUNETU_ROOT:-}
+  [ -e "$root/etc/agro/sandbox" ] && return 0
   name=${SANDBOX_NAME:-}
   if [ -z "$name" ] && [ -r "$root/etc/hostname" ]; then
     read -r name < "$root/etc/hostname"

@@ -48,6 +48,8 @@ describe("mifunetu image stage", () => {
     ["sandbox ownership of its corepack cache", "chown -R sandbox:sandbox /home/sandbox/.cache/node"],
     ["the license label", 'LABEL org.opencontainers.image.licenses="Apache-2.0"'],
     ["NPM_CONFIG_PREFIX", 'ENV NPM_CONFIG_PREFIX="$NPM_USER_PREFIX"'],
+    ["NPM_CONFIG_CACHE inside the npm prefix", 'ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"'],
+    ["NPM_CONFIG_UPDATE_NOTIFIER", "ENV NPM_CONFIG_UPDATE_NOTIFIER=false"],
     ["UV_TOOL_DIR", "ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools"],
     ["UV_TOOL_BIN_DIR", "ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin"],
     ["UV_PYTHON_INSTALL_DIR", "ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python"],
