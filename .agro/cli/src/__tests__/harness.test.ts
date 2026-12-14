@@ -21,7 +21,7 @@ import {
   SANDBOX_HARNESS_PREFIX,
 } from "../lib/harnesses/catalog.js";
 import { defaultAgroConfig, agroConfigPath } from "../lib/agro-config.js";
-import { INSTALL_SET, recordInstallArgv } from "../lib/install-set.js";
+import { INSTALL_SET, recordInstallArgv, removeInstallArgv } from "../lib/install-set.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -445,6 +445,27 @@ describe("agro harness — inside the sandbox", () => {
     expect(await runHarnessInstall("claude", { bin: "agro", cwd: root, run, env: INSIDE }, io)).toBe(1);
     expect(text(err)).toContain(
       `agro harness: claude is installed, but recording it in /home/sandbox/${INSTALL_SET} failed: install-set: the install set is not JSON\n`,
+    );
+  });
+
+  it("removes the harness from the install set of the node after the markers on a sandbox uninstall", async () => {
+    const root = makeRepo();
+    const { calls, run } = makeRunner();
+    expect(await runHarnessUninstall("claude", { bin: "agro", cwd: root, run, env: INSIDE }, makeIo().io)).toBe(0);
+    const forget = removeInstallArgv(`/home/sandbox/${INSTALL_SET}`, "harnesses", "claude");
+    const at = calls.findIndex((c) => [c.cmd, ...c.args].join("\0") === forget.join("\0"));
+    expect(at).toBeGreaterThan(calls.findIndex((c) => c.cmd === "rm" && c.args.includes(`${MARKERS}/claude.installed`)));
+  });
+
+  it("exits 1 and names the install set when the removal from it fails", async () => {
+    const root = makeRepo();
+    const { run } = makeRunner((cmd) =>
+      cmd === "node" ? { status: 1, stdout: "", stderr: "install-set: the install set is not JSON\n" } : undefined,
+    );
+    const { io, err } = makeIo();
+    expect(await runHarnessUninstall("claude", { bin: "agro", cwd: root, run, env: INSIDE }, io)).toBe(1);
+    expect(text(err)).toContain(
+      `agro harness: claude is removed, but removing it from /home/sandbox/${INSTALL_SET} failed: install-set: the install set is not JSON\n`,
     );
   });
 

@@ -7,6 +7,7 @@ import {
   INSTALL_SET,
   parseInstallSet,
   recordInstallArgv,
+  removeInstallArgv,
   serializeInstallSet,
   stagedDir,
   type InstallKind,
@@ -143,6 +144,70 @@ describe("recordInstallArgv", () => {
       const file = join(dir, "install-set.json");
       writeFileSync(file, "{");
       const result = record(file, "harnesses", "claude", "2.1.3");
+      expect(result.status).toBe(1);
+      expect(result.stderr).toMatch(/^install-set: /);
+      expect(readFileSync(file, "utf8")).toBe("{");
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe("removeInstallArgv", () => {
+  const remove = (file: string, kind: InstallKind, name: string) => {
+    const [cmd, ...args] = removeInstallArgv(file, kind, name);
+    return spawnSync(cmd, args, { encoding: "utf8" });
+  };
+  const temp = () => mkdtempSync(join(tmpdir(), "agro-install-set-"));
+
+  it("removes only the named entry and keeps the CLI record and the other entries", () => {
+    const dir = temp();
+    try {
+      const file = join(dir, "install-set.json");
+      const harnesses = { claude: "2.1.3 (Claude Code)", codex: "codex-cli 0.9.0" };
+      writeFileSync(file, serializeInstallSet({ ...VALID, harnesses, workspaces: { "/w/harness": "abc123" } }));
+      expect(remove(file, "harnesses", "claude").status).toBe(0);
+      expect(parseInstallSet(readFileSync(file, "utf8"))).toEqual({
+        ok: true,
+        value: { ...VALID, harnesses: { codex: "codex-cli 0.9.0" }, workspaces: { "/w/harness": "abc123" } },
+      });
+      expect(existsSync(`${file}.tmp`)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits 0 and keeps the file byte for byte when the entry is absent", () => {
+    const dir = temp();
+    try {
+      const file = join(dir, "install-set.json");
+      const text = serializeInstallSet({ ...VALID, harnesses: { codex: "codex-cli 0.9.0" } });
+      writeFileSync(file, text);
+      expect(remove(file, "harnesses", "claude").status).toBe(0);
+      expect(remove(file, "workspaces", "/w/harness").status).toBe(0);
+      expect(readFileSync(file, "utf8")).toBe(text);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("writes nothing and exits 0 on a node without an install set", () => {
+    const dir = temp();
+    try {
+      const file = join(dir, "install-set.json");
+      expect(remove(file, "harnesses", "claude").status).toBe(0);
+      expect(existsSync(file)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("exits 1 and keeps the file when the install set is not JSON", () => {
+    const dir = temp();
+    try {
+      const file = join(dir, "install-set.json");
+      writeFileSync(file, "{");
+      const result = remove(file, "harnesses", "claude");
       expect(result.status).toBe(1);
       expect(result.stderr).toMatch(/^install-set: /);
       expect(readFileSync(file, "utf8")).toBe("{");

@@ -97,7 +97,7 @@ describe("tier banner", () => {
     ["on another network", { sshd: true, network: "bridge" }],
   ])("prints the sandbox tier and the hand create step on a node with agro %s", (_, extra) => {
     expect(banner({ commands: AGRO, name: "box", volume: "box", ...extra })).toBe(
-      lines("box", "sandbox", kept("box"), "agro hands create <name> --provider docker (on the brain)"),
+      lines("box", "sandbox", kept("box"), "agro hands create --provider docker --name <name> (on the brain)"),
     );
   });
 
@@ -123,7 +123,7 @@ describe("tier banner", () => {
         "name: main",
         "tier: brain",
         "volume: main → /home/sandbox (persists across recreate)",
-        "next: agro hands create <hand> --provider docker",
+        "next: agro hands create --provider docker --name <hand>",
         "",
       ].join("\n"),
     );

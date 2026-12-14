@@ -116,10 +116,13 @@ const installs = (name: string) => STEPS.map(({ step }) => installStep(name, ste
 const install = (name: string) => installStep(name, "install");
 const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+const BRAIN_PROBE_SCRIPT =
+  'i=0; while [ $i -lt 720 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 const SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
 const seed = (name: string) =>
   key("exec", "--user", "sandbox", "-e", `AGRO_ZSHRC=${agroZshrc}`, `agro-hand-${name}`, "sh", "-c", SEED_SCRIPT);
 const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
+const brainProbe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", BRAIN_PROBE_SCRIPT);
 const probeId = key("exec", "--user", "root", ID, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
 const mems = (...ids: string[]) => key("container", "inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
@@ -239,6 +242,7 @@ function createScript(name: string, extra: Script = {}): Script {
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
     [owner(name)]: ok("c0ffee\n"),
     [probe(name)]: ok(),
+    [brainProbe(name)]: ok(),
     [seed(name)]: ok(),
     [installStep(name, "install")]: ok("added 1 package in 516ms\n"),
     [installStep(name, "verify")]: ok(`${VERSION}\n`),
@@ -2763,6 +2767,7 @@ describe("docker provider graduation to a brain", () => {
       [key("rename", ID, BACKUP)]: ok(),
       [key(...graduatedArgv)]: ok(`${ID2}\n`),
       [probe("alpha")]: ok(),
+      [brainProbe("alpha")]: ok(),
       [seed("alpha")]: ok(),
       [key("rm", ID)]: ok(),
       [port("alpha")]: ok("127.0.0.1:49300\n"),
@@ -2849,7 +2854,7 @@ describe("docker provider graduation to a brain", () => {
   it("rolls back to the hand without the socket when sshd never starts behind the guard install", async () => {
     const { provider, calls } = setup(
       graduationScript({
-        [probe("alpha")]: { status: 1, stdout: "", stderr: "" },
+        [brainProbe("alpha")]: { status: 1, stdout: "", stderr: "" },
         [key("rm", "-f", ID2)]: ok(),
         [key("rename", ID, "agro-hand-alpha")]: ok(),
         [key("start", ID)]: ok(),
@@ -2857,9 +2862,31 @@ describe("docker provider graduation to a brain", () => {
     );
     expect(await provider.recreate("alpha", false, true)).toEqual({
       ok: false,
-      error: "sshd did not start in hand alpha within 30 s; the old container of hand alpha is back",
+      error: "sshd did not start in hand alpha within 180 s; the old container of hand alpha is back",
     });
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm -f ${ID2}`, `rename ${ID} agro-hand-alpha`, `start ${ID}`]);
+  });
+
+  it("waits 180 s for sshd on a graduation and 30 s on a plain hand recreate", async () => {
+    const brain = setup(graduationScript());
+    expect(await brain.provider.recreate("alpha", false, true)).toMatchObject({ ok: true });
+    expect(brain.calls.filter((c) => c.args.includes(BRAIN_PROBE_SCRIPT))).toHaveLength(1);
+    expect(brain.calls.some((c) => c.args.includes(PROBE_SCRIPT))).toBe(false);
+    const hand = setup({ ...graduationScript(), [key(...runArgv("alpha", 4, ["-p", "127.0.0.1::22"]))]: ok(`${ID2}\n`) });
+    expect(await hand.provider.recreate("alpha", false)).toMatchObject({ ok: true });
+    expect(hand.calls.filter((c) => c.args.includes(PROBE_SCRIPT))).toHaveLength(1);
+    expect(hand.calls.some((c) => c.args.includes(BRAIN_PROBE_SCRIPT))).toBe(false);
+  });
+
+  it.each([
+    ["a custom DOCKER_HOST", { DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock" }, {}],
+    ["a rootless docker context", {}, { [CONTEXT]: ok("unix:///run/user/1000/docker.sock\n") }],
+  ])("refuses to graduate a hand through %s and changes nothing", async (_, env, extra) => {
+    const { provider, calls } = setup(graduationScript(extra), { env: { PATH: "/usr/bin", ...env } });
+    const result = await provider.recreate("alpha", false, true);
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toMatch(/^--docker-socket mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
+    expect(mutations(calls)).toEqual([]);
   });
 });
 
@@ -2881,6 +2908,10 @@ describe("docker brain start script", () => {
 
   it("keeps the root npm install out of the node compile cache in /tmp", () => {
     expect(steps[at("npm install --global")]).toContain("NODE_DISABLE_COMPILE_CACHE=1 npm install --global");
+  });
+
+  it("runs the root npm install without package install scripts", () => {
+    expect(steps[at("npm install --global")]).toMatch(/npm install --global [^;]*--ignore-scripts[^;]* cc-safety-net@/);
   });
 
   it("wires cc-safety-net into Claude Code from the root-owned managed settings", () => {
@@ -3019,7 +3050,7 @@ describe("docker provider create of a brain on the host", () => {
     const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
     expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
     const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
-    expect(execs).toEqual([probe("alpha"), seed("alpha"), ...installs("alpha")]);
+    expect(execs).toEqual([brainProbe("alpha"), seed("alpha"), ...installs("alpha")]);
     expect(BRAIN_START_SCRIPT.indexOf("cc-safety-net@")).toBeLessThan(BRAIN_START_SCRIPT.indexOf("exec /usr/sbin/sshd"));
     expect(scriptOf("record")).toContain("install-set.json");
   });
@@ -3038,10 +3069,10 @@ describe("docker provider create of a brain on the host", () => {
 
   it("removes the container and volume of a brain whose guard step stops the start before sshd", async () => {
     const { provider, calls } = setup(
-      createScript("alpha", { ...CLEANUP_OK, [key(...brainRunArgv())]: ok(`${ID}\n`), [probe("alpha")]: { status: 1, stderr: "" } }),
+      createScript("alpha", { ...CLEANUP_OK, [key(...brainRunArgv())]: ok(`${ID}\n`), [brainProbe("alpha")]: { status: 1, stderr: "" } }),
     );
     const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
-    expect(result).toEqual({ ok: false, error: "sshd did not start in hand alpha within 30 s" });
+    expect(result).toEqual({ ok: false, error: "sshd did not start in hand alpha within 180 s" });
     expect(calls.map((c) => c.args.join(" "))).toEqual(expect.arrayContaining([`rm -f ${ID}`, "volume rm agro-hand-alpha"]));
     expect(calls.some((c) => c.args[0] === "exec" && c.args.includes("bash"))).toBe(false);
   });
@@ -3050,6 +3081,43 @@ describe("docker provider create of a brain on the host", () => {
     const { provider, calls } = setup(createScript("alpha", { [hostRun("alpha")]: ok(`${ID}\n`) }));
     expect((await provider.create({ name: "alpha", dockerSocket: false }, silent)).ok).toBe(true);
     expect(dockerRuns(calls)[0].join(" ")).not.toContain("docker.sock");
+  });
+
+  it("waits 30 s for sshd on a plain create", async () => {
+    const { provider, calls } = setup(createScript("alpha", { ...CLEANUP_OK, [hostRun("alpha")]: ok(`${ID}\n`), [probe("alpha")]: { status: 1, stderr: "" } }));
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({ ok: false, error: "sshd did not start in hand alpha within 30 s" });
+    expect(calls.some((c) => c.args.includes(BRAIN_PROBE_SCRIPT))).toBe(false);
+  });
+
+  it.each([
+    ["a custom DOCKER_HOST", { DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock" }, {}],
+    ["a rootless docker context", {}, { [CONTEXT]: ok("unix:///run/user/1000/docker.sock\n") }],
+  ])("refuses --docker-socket through %s and creates nothing", async (_, env, extra) => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`), ...extra }), {
+      env: { PATH: "/usr/bin", ...env },
+    });
+    const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toMatch(/^--docker-socket mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each([
+    ["the default DOCKER_HOST", { DOCKER_HOST: "unix:///var/run/docker.sock" }, {}],
+    ["the default docker context", {}, { [CONTEXT]: ok("unix:///var/run/docker.sock\n") }],
+    ["an empty docker context endpoint", {}, {}],
+  ])("allows --docker-socket through %s", async (_, env, extra) => {
+    const { provider } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`), ...extra }), {
+      env: { PATH: "/usr/bin", ...env },
+    });
+    expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
+  });
+
+  it("allows a plain create through a custom unix endpoint", async () => {
+    const { provider } = setup(createScript("alpha", { [hostRun("alpha")]: ok(`${ID}\n`) }), {
+      env: { PATH: "/usr/bin", DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock" },
+    });
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
   });
 });
 
@@ -3084,7 +3152,7 @@ describe("docker provider create on an existing home volume", () => {
     expect(result).toMatchObject({ ok: true, value: { id: ID, name: NAME, sshDest: "sandbox@127.0.0.1" } });
     expect(dockerRuns(calls)).toEqual([movedArgv(NAME, true)]);
     expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" ")]);
-    expect(execs(calls)).toEqual([probe(NAME), seed(NAME), cliProbe(NAME), ...installs(NAME)]);
+    expect(execs(calls)).toEqual([brainProbe(NAME), seed(NAME), cliProbe(NAME), ...installs(NAME)]);
     const order = calls.map((c) => ["docker", ...c.args].join(" "));
     expect(order.indexOf(VOLUME_USERS)).toBeLessThan(order.indexOf(key(...movedArgv(NAME, true))));
   });
@@ -3100,7 +3168,7 @@ describe("docker provider create on an existing home volume", () => {
   it("keeps the CLI of a home that already has it and runs no install", async () => {
     const { provider, calls } = setup(movedScript({ [cliProbe(NAME)]: ok() }));
     expect((await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent)).ok).toBe(true);
-    expect(execs(calls)).toEqual([probe(NAME), seed(NAME), cliProbe(NAME)]);
+    expect(execs(calls)).toEqual([brainProbe(NAME), seed(NAME), cliProbe(NAME)]);
   });
 
   it("mounts the volume without the socket for a hand", async () => {
@@ -3138,9 +3206,9 @@ describe("docker provider create on an existing home volume", () => {
   });
 
   it("removes its container and keeps the volume when the start fails", async () => {
-    const { provider, calls } = setup(movedScript({ ...CLEANUP_OK, [probe(NAME)]: { status: 1, stderr: "" } }));
+    const { provider, calls } = setup(movedScript({ ...CLEANUP_OK, [brainProbe(NAME)]: { status: 1, stderr: "" } }));
     const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
-    expect(result).toEqual({ ok: false, error: `sshd did not start in hand ${NAME} within 30 s` });
+    expect(result).toEqual({ ok: false, error: `sshd did not start in hand ${NAME} within 180 s` });
     expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" "), `rm -f ${ID}`]);
   });
 
@@ -3166,7 +3234,7 @@ describe("docker provider create on an existing home volume", () => {
       [key("stop", ID)]: ok(),
       [key("rename", ID, BACKUP)]: ok(),
       [key(...argv)]: ok(`${ID2}\n`),
-      [probe("alpha")]: ok(),
+      [brainProbe("alpha")]: ok(),
       [seed("alpha")]: ok(),
       [key("rm", ID)]: ok(),
       [port("alpha")]: ok("127.0.0.1:49300\n"),
