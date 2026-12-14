@@ -20,6 +20,7 @@ import { dirname, join } from "node:path";
 import {
   DEFAULT_ARTIFACT_URL,
   defaultDeps,
+  INSTALL_MAPS_SINCE,
   PROBE_TIMEOUT_MS,
   ROLLBACK_FLOOR,
   runSelfUpgrade,
@@ -1013,6 +1014,56 @@ describe("self-upgrade — rollback floor", () => {
     const s = staged(n);
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
     expect(liveVersion(n)).toBe("0.49.0");
+  });
+});
+
+describe("self-upgrade — harness and workspace versions in the install set", () => {
+  const INSTALLS = {
+    harnesses: { claude: "2.1.346 (Claude Code)" },
+    workspaces: { "/home/sandbox/.agro/workspaces/harness": "ce6588adb1190bcae008228f099b61aca1830ab5" },
+  };
+  const addInstalls = (n: Node) => writeFileSync(join(n.home, ".agro", "install-set.json"), `${JSON.stringify({ ...installSet(n), ...INSTALLS }, null, 2)}\n`);
+
+  it("names 0.51.0 as the first version that keeps the maps", () => {
+    expect(INSTALL_MAPS_SINCE).toBe("0.51.0");
+  });
+
+  it("keeps the maps on an update to 0.51.0 or later", async () => {
+    const n = node();
+    install(n, "0.50.0");
+    addInstalls(n);
+    const s = staged(n, { latest: "0.51.0", currentVersion: "0.50.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    expect(installSet(n)).toMatchObject({ version: "0.51.0", previous: "0.50.0", ...INSTALLS });
+  });
+
+  it("writes the Phase 1 shape for an explicit --version 0.50.0 target", async () => {
+    const n = node();
+    install(n, "0.51.0");
+    addInstalls(n);
+    const s = staged(n, { currentVersion: "0.51.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.50.0" }, s.deps, s.io)).toBe(0);
+    expect(Object.keys(installSet(n))).toEqual(["version", "integrity", "provenance", "previous", "baselayerContract"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.51.0" });
+  });
+
+  it("writes the Phase 1 shape on a rollback to 0.50.0", async () => {
+    const n = node();
+    install(n, "0.51.0", "0.50.0");
+    addInstalls(n);
+    const s = staged(n, { currentVersion: "0.51.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
+    expect(Object.keys(installSet(n))).toEqual(["version", "integrity", "provenance", "previous", "baselayerContract"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.51.0" });
+  });
+
+  it("keeps the maps on a rollback to 0.51.0", async () => {
+    const n = node();
+    install(n, "0.52.0", "0.51.0");
+    addInstalls(n);
+    const s = staged(n, { currentVersion: "0.52.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
+    expect(installSet(n)).toMatchObject({ version: "0.51.0", previous: "0.52.0", ...INSTALLS });
   });
 });
 

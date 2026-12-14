@@ -30,8 +30,10 @@ import {
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
 import {
+  brainDestroyRefusal,
   createDockerProvider,
   dockerPreflight,
+  isDockerHandProvider,
   HAND_LABEL,
   HAND_PREFIX,
   handInstallSet,
@@ -1631,6 +1633,11 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
   }
   const { ref } = parsed;
   const yes = tokens.includes("--yes") || tokens.includes("-y");
+  if (isDockerHandProvider(provider)) {
+    const brain = await provider.brain(ref);
+    if (!brain.ok) return failed(io, prefix, brain.error);
+    if (brain.value !== undefined) return failed(io, prefix, brainDestroyRefusal(brain.value));
+  }
   if (!(await confirmDestroy(io, deps.confirm, { prefix, yes, question: `Destroy hand ${ref}?`, subject: `hand ${ref}` }))) {
     return 1;
   }

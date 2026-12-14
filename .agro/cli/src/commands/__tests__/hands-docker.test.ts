@@ -568,10 +568,40 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
     expect(h.stdout()).toBe("");
     expect(h.stderr()).toBe(
-      "agro hands destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha to remove the brain and its volume\n",
+      "agro hands destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha on the host to remove the brain and its volume\n",
     );
     const writes = dockerCalls(r.calls).filter((args) => ["rm", "stop", "image"].includes(args[0]) || (args[0] === "volume" && args[1] !== "inspect"));
     expect(writes).toEqual([]);
+  });
+
+  it("refuses a node with the Docker socket mount before it asks for confirmation", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
+    const asked: string[] = [];
+    const h = harness(r.run, {
+      confirm: async (question: string) => {
+        asked.push(question);
+        return true;
+      },
+    });
+    expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(1);
+    expect(asked).toEqual([]);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toContain("refusing to destroy alpha: it mounts the Docker socket");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toBe(false);
+  });
+
+  it("still asks for confirmation before it destroys a hand without the socket", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const asked: string[] = [];
+    const h = harness(r.run, {
+      confirm: async (question: string) => {
+        asked.push(question);
+        return false;
+      },
+    });
+    expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "rm")).toBe(false);
   });
 
   it("refuses to destroy a container without the hand label", async () => {

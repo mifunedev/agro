@@ -60,6 +60,7 @@ export const DEFAULT_ARTIFACT_URL = "https://github.com/mifunedev/agro/releases/
 export const PROBE_TIMEOUT_MS = 30_000;
 export const NODE_CONTRACT_FILE = "/etc/mifunetu-contract";
 export const ROLLBACK_FLOOR = "0.50.0";
+export const INSTALL_MAPS_SINCE = "0.51.0";
 
 const CONTRACT = /^[1-9][0-9]*$/;
 const RELEASE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -168,6 +169,12 @@ function readInstallSet(path: string): InstallSet | undefined {
   const parsed = parseInstallSet(readFileSync(path, "utf8"));
   if (!parsed.ok) throw new Error(parsed.error);
   return parsed.value;
+}
+
+function carriedInstalls(target: string, live: InstallSet | undefined): Pick<InstallSet, "harnesses" | "workspaces"> {
+  if (live === undefined || compareCore(target, INSTALL_MAPS_SINCE) < 0) return {};
+  const { harnesses, workspaces } = live;
+  return { ...(harnesses === undefined ? {} : { harnesses }), ...(workspaces === undefined ? {} : { workspaces }) };
 }
 
 function validInstallSet(set: InstallSet): string {
@@ -337,6 +344,7 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
       provenance: staged[0].provenance,
       previous,
       baselayerContract: needed,
+      ...carriedInstalls(target, live),
     });
     writeFileSync(`${recordPath}.tmp`, record);
   } catch (err) {
@@ -373,6 +381,7 @@ function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: Sel
     provenance: live.provenance,
     previous: live.version,
     baselayerContract: baselayerContract as number,
+    ...carriedInstalls(live.previous, live),
   });
   if (opts.dryRun) {
     io.stdout(`${PREFIX}: [dry-run] would roll back from ${live.version} to ${live.previous}\n`);

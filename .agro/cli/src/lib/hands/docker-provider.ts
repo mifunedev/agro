@@ -54,7 +54,7 @@ export const START_SCRIPT = [
   "ssh-keygen -A",
   "exec /usr/sbin/sshd -D -e",
 ].join(" && ");
-const SAFETY_NET_VERSION = "2.6.8";
+export const SAFETY_NET_VERSION = "2.6.8";
 const SAFETY_NET_BIN = "/usr/local/bin/cc-safety-net";
 const SAFETY_NET_DIR = "/usr/local/lib/node_modules/cc-safety-net";
 const MANAGED_SETTINGS_DIR = "/etc/claude-code";
@@ -364,6 +364,14 @@ function containerChanges(diff: string, runWrites: string[]): HandOutcome<Contai
     (change) => !runParent(change) || real.some((other) => other.path.startsWith(`${change.path}/`)),
   );
   return { ok: true, value: listed.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) };
+}
+
+export function brainDestroyRefusal({ name, volume }: BrainNode): string {
+  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy ${name} on the host to remove the brain and its volume`;
+}
+
+export function isDockerHandProvider(provider: HandProvider): provider is DockerHandProvider {
+  return "brain" in provider && "destroyBrain" in provider;
 }
 
 export function handInstallSet(run: LifecycleRunner, hand: Hand): InstallSet | null {
@@ -1099,12 +1107,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const { container } = found.value;
     const brain = brainOf(container);
     if (!brain.ok) return brain;
-    if (brain.value !== undefined) {
-      const { name, volume } = brain.value;
-      return fail(
-        `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy ${name} to remove the brain and its volume`,
-      );
-    }
+    if (brain.value !== undefined) return fail(brainDestroyRefusal(brain.value));
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
     if (container.image?.startsWith(`${container.name}:fork`)) {

@@ -17,6 +17,7 @@ import {
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   BRAIN_START_SCRIPT,
   GUARD_SETTINGS,
+  SAFETY_NET_VERSION,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
   type DockerHandProvider,
@@ -1102,7 +1103,7 @@ describe("docker provider lifecycle verbs", () => {
     });
     expect(await provider.destroy("alpha")).toEqual({
       ok: false,
-      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy alpha to remove the brain and its volume`,
+      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy alpha on the host to remove the brain and its volume`,
     });
     expect(mutations(calls)).toEqual([]);
   });
@@ -2826,6 +2827,13 @@ describe("docker brain start script", () => {
         hooks: [{ type: "command", command: `sh -c '[ "$CC_SAFETY_NET_OFF" = "1" ] || exec /usr/local/bin/cc-safety-net hook --claude-code'` }],
       },
     ]);
+  });
+
+  it("pins the cc-safety-net version of the agro image", () => {
+    const dockerfile = readFileSync(join(import.meta.dirname, "../../../../../../.devcontainer/Dockerfile"), "utf8");
+    const pins = [...dockerfile.matchAll(/cc-safety-net@([0-9][^\s]*)/g)].map((match) => match[1]);
+    expect(pins).toEqual([SAFETY_NET_VERSION]);
+    expect(BRAIN_START_SCRIPT).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
   });
 
   it("passes the shell syntax check", () => {

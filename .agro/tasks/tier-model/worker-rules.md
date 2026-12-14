@@ -58,13 +58,25 @@ these rules:
   volume `p2tm-001-copy`). Use your story number in the name so that two
   workers never share a name.
 - Before you create each resource, run one zero-cost read-only check through
-  the same path (for example `docker ps -a --filter name=p2tm`,
-  `docker volume ls --filter name=p2tm`, or `agro hands list`) and record it.
+  the same path (for example `docker ps -a --filter name=p2tm` or
+  `docker volume ls --filter name=p2tm`) and record it.
+- Do not run `agro hands list` live with the docker provider. It reads every
+  hand, including the operator hand `agro-hand-mifune` (`list --json` runs
+  `docker exec` in each running hand). Use `docker ps -a --filter name=p2tm`
+  and `docker volume ls --filter name=p2tm` as the zero-cost check.
 - Remove every container, volume, image tag, and network that you create before
   you report. Record each removal command and its exit status in your evidence
   file. Never remove a resource that you did not create.
 - `agro hands destroy <hand>` removes the hand volume. That is expected for your
   own test hands.
+- A `p2tm` brain that you created (with the Docker socket mounted) cannot be
+  removed from inside a sandbox: `agro hands destroy` refuses it, and
+  `agro destroy` runs only on the host. After `agro hands destroy` refuses it,
+  remove only your own `p2tm` container and volume with
+  `docker rm -f <container>` and `docker volume rm <volume>`. Record the
+  refusal and both commands with their exit statuses in your evidence file.
+  This is the advisor-approved cleanup path; the advisor discloses it in the PR
+  Lessons.
 - Never run `agro sandbox`, `agro destroy`, `agro stop`, `agro restart`, or raw
   `docker compose` for the current project (`agro-sbx-local`).
 - No public tunnel. Stop each process that you start.

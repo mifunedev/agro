@@ -61,9 +61,27 @@ count exec calls that the install-set record adds:
 - `.agro/cli/src/__tests__/roder-harness.test.ts:97` counts each exec whose argv
   holds `roder`; the version read and the record add 2 (3, expected 1).
 
-BLOCKED: the two tests need their counts updated (or their filters narrowed to
-the pre-install probe). Any record through the execution target that names the
-harness adds a matching exec.
+This was BLOCKED in the first round; repair round 1 (R1) narrowed both filters.
+
+## Repair round 1
+
+- R1: `hermes-integration.test.ts` counts the `hermes` calls before
+  `configure` (2); `roder-harness.test.ts` counts the `roder --version` reads
+  before the npm install (1) and between the install and the marker write (0).
+- R2: `self-upgrade.ts` `INSTALL_MAPS_SINCE = "0.51.0"`. An update or a
+  rollback to a target >= 0.51.0 keeps `harnesses` and `workspaces`; a target
+  below writes the Phase 1 shape. Red: with the carry disabled, the 2 keep tests
+  failed; with the carry always on, the 2 Phase 1 shape tests failed.
+- R3: `docker-provider.test.ts` asserts that the only `cc-safety-net@<v>` pin in
+  `.devcontainer/Dockerfile` equals `SAFETY_NET_VERSION`.
+- R4: the G1 refusal ends `run agro destroy <name> on the host to remove the
+  brain and its volume`. Red: 4 failed (provider x2, CLI x2).
+- R5: `agro hands destroy` checks the socket mount before the confirmation
+  prompt; a hand without the socket still gets the prompt.
+- R6: `worker-rules.md` § Live Docker resources has the two rules.
+- No change to the container start spec, so no new live run.
+- Gates after the repair: `pnpm typecheck` 0, `pnpm build` 0, `pnpm test` 0
+  (139 files, 4555 passed, 2 skipped).
 
 ## Red run (before the implementation)
 
@@ -375,11 +393,15 @@ $ docker network ls --filter name=agro-hands --format {{.Name}}
 agro-hands
 ```
 
-Deviation: the G1 refusal names `agro destroy p2tm-grad`, and `agro destroy`
-refuses inside a sandbox (host-only). The test brain was the worker's own `p2tm`
-resource, created in this run and holding no operator history, so the worker
-removed it and its volume with `docker rm -f` and `docker volume rm` on the
-exact names.
+Cleanup path: `worker-rules.md` § Live Docker resources (the `p2tm` brain
+rule, added in repair round 1). `agro hands destroy` refuses a socket-mounted
+node, and `agro destroy` runs only on the host. The worker removed only its own
+`p2tm` brain container and volume with `docker rm -f` and `docker volume rm` on
+the exact names, and recorded the refusal and both commands above. At the time
+of the run this was a disclosed deviation; repair round 1 made it the
+advisor-approved path. Repair round 1 also changed the refusal text to
+`...; run agro destroy p2tm-grad on the host to remove the brain and its volume`
+(R4), and `agro hands destroy` now refuses before it asks for confirmation (R5).
 
 | Resource | Created by | Removed by | Exit |
 |---|---|---|---|
