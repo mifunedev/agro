@@ -27,6 +27,7 @@ import {
   type RunResult,
   type SelfUpgradeDeps,
 } from "../commands/self-upgrade.js";
+import { SAFETY_NET_VERSION } from "../lib/install-set.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -456,6 +457,17 @@ function writePackage(prefix: string, p: FakePackage): void {
   );
 }
 
+const GUARD = `cc-safety-net@${SAFETY_NET_VERSION}`;
+const GUARD_TARGET = "../../.agro/cli/current/node_modules/.bin/cc-safety-net";
+
+function writeGuard(prefix: string, version: string): void {
+  const pkg = join(prefix, "node_modules", "cc-safety-net");
+  writeExecutable(join(pkg, "dist", "index.js"), `#!/usr/bin/env node\nconsole.log(${JSON.stringify(version)});\n`);
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "cc-safety-net", version }));
+  mkdirSync(join(prefix, "node_modules", ".bin"), { recursive: true });
+  symlinkSync("../cc-safety-net/dist/index.js", join(prefix, "node_modules", ".bin", "cc-safety-net"));
+}
+
 interface Node {
   root: string;
   home: string;
@@ -499,6 +511,7 @@ interface StagedOptions {
   env?: NodeJS.ProcessEnv;
   currentVersion?: string;
   onInstall?: (prefix: string) => void;
+  guard?: string | null;
 }
 
 interface Staged {
@@ -547,6 +560,7 @@ function staged(n: Node, o: StagedOptions = {}): Staged {
             return { status: o.installStatus ?? 1, stdout: "", stderr: "npm ERR! E404\n" };
           }
           writePackage(prefix, { version, prints: o.prints, contract: Number(o.contracts?.[version] ?? "1") });
+          if (args.includes(GUARD) && o.guard !== null) writeGuard(prefix, o.guard ?? SAFETY_NET_VERSION);
           return ok(`added 1 package`);
         }
         if (args[0] === "audit") {
@@ -609,7 +623,7 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.npmCalls).toEqual([
       { args: ["view", "@mifune/agro@latest", "version"] },
       { args: ["view", "@mifune/agro@0.50.0", "agro.baselayerContract"] },
-      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0"] },
+      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD] },
       { args: ["audit", "signatures"], cwd: staging(n, "0.50.0") },
       { args: ["view", "@mifune/agro@0.50.0", "dist.attestations.provenance.predicateType"] },
     ]);
@@ -870,6 +884,58 @@ describe("self-upgrade — staged user-space install", () => {
     expect(snapshot(n.root, owned)).toEqual(before);
     expect(readFileSync(n.imageAgro, "utf8")).toContain("0.49.0");
     expect(readFileSync(n.safetyNet, "utf8")).toBe("module.exports = {};\n");
+  });
+});
+
+describe("self-upgrade — the guard rides with the staged CLI", () => {
+  const guardLink = (n: Node) => join(n.home, ".local", "bin", "cc-safety-net");
+  const guardVersion = (n: Node) => execFileSync(process.execPath, [guardLink(n), "--version"], { encoding: "utf8" }).trim();
+
+  it("stages the pinned cc-safety-net in the prefix of the CLI and links ~/.local/bin/cc-safety-net to the live version", async () => {
+    const n = node();
+    install(n, "0.49.0");
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    const installs = s.npmCalls.filter((c) => c.args[0] === "i");
+    expect(installs).toEqual([{ args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD] }]);
+    expect(readlinkSync(guardLink(n))).toBe(GUARD_TARGET);
+    expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.50.0"))).toBe(true);
+    expect(guardVersion(n)).toBe(SAFETY_NET_VERSION);
+    expect(readFileSync(n.safetyNet, "utf8")).toBe("module.exports = {};\n");
+  });
+
+  it.each<[string, string | null]>([
+    ["no guard", null],
+    ["a guard of another version", "2.0.0"],
+  ])("exits 1, deletes the staged directory, and keeps the old version live when the stage holds %s", async (_case, guard) => {
+    const n = node();
+    install(n, "0.49.0");
+    const before = snapshot(n.root);
+    const s = staged(n, { guard });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(1);
+    expect(s.err().startsWith("agro update: verify of 0.50.0 failed")).toBe(true);
+    expect(s.out()).toBe("");
+    expect(existsSync(join(cliDir(n), "0.50.0"))).toBe(false);
+    expect(snapshot(n.root)).toEqual(before);
+    expect(liveVersion(n)).toBe("0.49.0");
+  });
+
+  it("stages the guard with both versions on the first install of a brain, and rollback points the guard at the previous version", async () => {
+    const n = node();
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    const installs = s.npmCalls.filter((c) => c.args[0] === "i").map((c) => c.args);
+    expect(installs).toEqual([
+      ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD],
+      ["i", "--prefix", staging(n, "0.49.0"), "--save-exact", "@mifune/agro@0.49.0", GUARD],
+    ]);
+    expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.50.0"))).toBe(true);
+    const back = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, back.deps, back.io)).toBe(0);
+    expect(back.npmCalls).toEqual([]);
+    expect(readlinkSync(guardLink(n))).toBe(GUARD_TARGET);
+    expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.49.0"))).toBe(true);
+    expect(guardVersion(n)).toBe(SAFETY_NET_VERSION);
   });
 });
 

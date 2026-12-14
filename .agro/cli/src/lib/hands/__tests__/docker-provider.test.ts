@@ -18,13 +18,12 @@ import {
   BRAIN_START_SCRIPT,
   GATEWAY_RESTORE_SCRIPT,
   GUARD_SETTINGS,
-  SAFETY_NET_VERSION,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
   type DockerHandProvider,
   type InstallStep,
 } from "../docker-provider.js";
-import { parseInstallSet } from "../../install-set.js";
+import { parseInstallSet, SAFETY_NET_VERSION } from "../../install-set.js";
 import type { Hand } from "../provider.js";
 
 const VERSION = "0.41.1";
@@ -704,12 +703,35 @@ describe("docker provider pinned install", () => {
   });
 
   it("pins the exact brain version into a per-version prefix with no sudo and the integrity check on", () => {
-    expect(scriptOf("install")).toContain(`npm i --prefix "$HOME/.agro/cli/${VERSION}" --save-exact @mifune/agro@${VERSION}`);
+    expect(scriptOf("install")).toContain(
+      `npm i --prefix "$HOME/.agro/cli/${VERSION}" --save-exact @mifune/agro@${VERSION} cc-safety-net@${SAFETY_NET_VERSION}`,
+    );
     for (const { script } of STEPS) {
       expect(script).not.toMatch(/\bsudo\b/);
       expect(script).not.toMatch(INTEGRITY_OFF);
       expect(script).not.toMatch(/@latest|@\^|@~/);
     }
+  });
+
+  it("installs the pinned guard in user space with the CLI on a plain hand, with no root guard step", async () => {
+    const { provider, calls } = setup(created());
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    const ran = execScripts(calls).map((args) => args.at(-1));
+    expect(ran).toContain(scriptOf("install"));
+    expect(scriptOf("install")).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+    expect(scriptOf("install")).not.toMatch(/--global|\s-g\b|\/usr\/local/);
+    expect(dockerRuns(calls)[0].at(-1)).toBe(START_SCRIPT);
+    expect(START_SCRIPT).not.toContain("cc-safety-net");
+  });
+
+  it("checks the staged guard in verify before the CLI version line and links it next to agro", () => {
+    const verify = scriptOf("verify");
+    expect(verify).toContain("cc-safety-net");
+    expect(verify).toContain(SAFETY_NET_VERSION);
+    expect(verify.indexOf("cc-safety-net")).toBeLessThan(verify.indexOf("./node_modules/.bin/agro --version"));
+    expect(scriptOf("link")).toContain("../../.agro/cli/current/node_modules/.bin/cc-safety-net");
+    expect(scriptOf("link")).toContain('"$HOME/.local/bin/cc-safety-net"');
+    for (const step of ["install", "verify", "record"] as InstallStep[]) expect(scriptOf(step)).not.toContain(".local/bin/cc-safety-net");
   });
 
   it("verifies registry signatures and the attestation in the staged prefix and prints the staged version", () => {
@@ -847,7 +869,7 @@ describe("docker provider install scripts on a local home", () => {
     staged: string;
   }
 
-  function withHome(body: (local: Local) => void) {
+  function withHome(body: (local: Local) => void, guard: string | null = SAFETY_NET_VERSION) {
     const home = mkdtempSync(join(tmpdir(), "agro-hand-install-"));
     try {
       const bin = join(home, "fakebin");
@@ -873,6 +895,13 @@ describe("docker provider install scripts on a local home", () => {
       mkdirSync(join(staged, "node_modules", ".bin"));
       writeFileSync(join(dist, "agro.js"), `#!/bin/sh\necho ${VERSION}\n`, { mode: 0o755 });
       symlinkSync("../@mifune/agro/dist/agro.js", join(staged, "node_modules", ".bin", "agro"));
+      if (guard !== null) {
+        const guardDir = join(staged, "node_modules", "cc-safety-net");
+        mkdirSync(join(guardDir, "dist"), { recursive: true });
+        writeFileSync(join(guardDir, "package.json"), JSON.stringify({ name: "cc-safety-net", version: guard }));
+        writeFileSync(join(guardDir, "dist", "index.js"), `#!/bin/sh\necho ${guard}\n`, { mode: 0o755 });
+        symlinkSync("../cc-safety-net/dist/index.js", join(staged, "node_modules", ".bin", "cc-safety-net"));
+      }
       body({ home, bin, staged });
     } finally {
       rmSync(home, { recursive: true, force: true });
@@ -938,6 +967,32 @@ describe("docker provider install scripts on a local home", () => {
       const version = spawnSync(join(local.home, ".local", "bin", "agro"), ["--version"], { encoding: "utf8" });
       expect(version.stdout).toBe(`${VERSION}\n`);
     });
+  });
+
+  it("link makes ~/.local/bin/cc-safety-net resolve to the pinned guard of the current version", () => {
+    withHome((local) => {
+      const result = runStep(local, "link");
+      expect(result.status, result.stderr).toBe(0);
+      const guard = join(local.home, ".local", "bin", "cc-safety-net");
+      expect(readlinkSync(guard)).toBe("../../.agro/cli/current/node_modules/.bin/cc-safety-net");
+      expect(spawnSync(guard, ["--version"], { encoding: "utf8" }).stdout).toBe(`${SAFETY_NET_VERSION}\n`);
+    });
+  });
+
+  it.each<[string, string | null]>([
+    ["no staged guard", null],
+    ["a staged guard of another version", "2.0.0"],
+  ])("verify fails before link on %s and stages no record", (_case, guard) => {
+    withHome((local) => {
+      stage(local, lockOf());
+      const result = runStep(local, "verify");
+      expect(result.status).not.toBe(0);
+      expect(result.stdout).toBe("");
+      expect(existsSync(pendingPath(local))).toBe(false);
+      expect(existsSync(setPath(local))).toBe(false);
+      expect(existsSync(currentPath(local))).toBe(false);
+      expect(existsSync(join(local.home, ".local", "bin", "cc-safety-net"))).toBe(false);
+    }, guard);
   });
 
   it("record moves the verified record into a parseable install set with the lock integrity, the provenance predicate, and contract 1", () => {
@@ -2969,6 +3024,18 @@ describe("docker provider create of a brain on the host", () => {
     expect(scriptOf("record")).toContain("install-set.json");
   });
 
+  it("installs the user-space guard with the CLI and keeps the root guard of the brain start script", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
+    expect(calls.map((c) => ["docker", ...c.args].join(" "))).toContain(installStep("alpha", "install"));
+    expect(scriptOf("install")).toContain(`--save-exact @mifune/agro@${VERSION} cc-safety-net@${SAFETY_NET_VERSION}`);
+    const start = dockerRuns(calls)[0].at(-1);
+    expect(start).toBe(BRAIN_START_SCRIPT);
+    expect(start).toContain("npm install --global --prefix /usr/local");
+    expect(start).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+    expect(start).toContain("/etc/claude-code/managed-settings.json");
+  });
+
   it("removes the container and volume of a brain whose guard step stops the start before sshd", async () => {
     const { provider, calls } = setup(
       createScript("alpha", { ...CLEANUP_OK, [key(...brainRunArgv())]: ok(`${ID}\n`), [probe("alpha")]: { status: 1, stderr: "" } }),
@@ -3020,6 +3087,14 @@ describe("docker provider create on an existing home volume", () => {
     expect(execs(calls)).toEqual([probe(NAME), seed(NAME), cliProbe(NAME), ...installs(NAME)]);
     const order = calls.map((c) => ["docker", ...c.args].join(" "));
     expect(order.indexOf(VOLUME_USERS)).toBeLessThan(order.indexOf(key(...movedArgv(NAME, true))));
+  });
+
+  it("installs the pinned guard with the CLI into a moved brain home without the CLI", async () => {
+    const { provider, calls } = setup(movedScript());
+    expect((await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent)).ok).toBe(true);
+    expect(execs(calls)).toContain(installStep(NAME, "install"));
+    expect(scriptOf("install")).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+    expect(dockerRuns(calls)[0].at(-1)).toBe(BRAIN_START_SCRIPT);
   });
 
   it("keeps the CLI of a home that already has it and runs no install", async () => {
