@@ -126,7 +126,8 @@ describe("install.sh end to end", () => {
     expect(profile).toContain(`export PATH="${binDir}:$PATH"`);
 
     expect(result.stdout).toContain("agro 9.9.9");
-    expect(result.stdout).toContain("agro sandbox install docker");
+    expect(result.stdout).toContain("agro hands create --provider docker --docker-socket");
+    expect(result.stdout).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
     expect(result.stdout).toContain("agro update");
     expect(result.stderr).toBe("");
   });
@@ -846,6 +847,8 @@ describe("install.sh static contract", () => {
       "https://github.com/someone/fork/releases/latest/download/agro.js",
     );
     expect(run(["--help"], { AGRO_GITHUB_REPO: "not-a-slug" }).status).not.toBe(0);
+    expect(help.stdout).toContain("Then: agro hands create --provider docker --docker-socket");
+    expect(help.stdout).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
     for (const item of ["AGRO_BIN_DIR", "AGRO_JS_URL", "AGRO_FNM_VERSION", "FNM_DIR", "AGRO_ASSUME_YES", NPM_ALTERNATIVE]) {
       expect(help.stdout).toContain(item);
     }

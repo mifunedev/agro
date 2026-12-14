@@ -169,7 +169,7 @@
   },
   {
     "id": "validate-agro-05",
-    "query": "Check that the Docker egress allowlist blocks hosts that are not on the list.",
+    "query": "Summarize the hosting matrix logs from the last validation run into one table.",
     "skill": "validate-agro",
     "should_trigger": true,
     "split": "train"
