@@ -92,8 +92,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at bf504e2e, round 0. Advisor gates on the integrated branch: pnpm run typecheck exit 0; pnpm test exit 0 (138 files, 4428 passed, 2 skipped); pnpm run build exit 0; node .agro/cli/dist/agro.js update --help exit 0 and lists --version and --rollback; advisor read self-upgrade.ts: mock strings at lines 293-294, 318, 347 match prd.md; relink() = symlink to .new + one renameSync; Dockerfile:89 writes /etc/mifunetu-contract = 1; .agro/cli/package.json agro.baselayerContract = 1. c1 executed (test: reads the contract of the target before it installs). c2 executed (test: reads the node contract from the contract file; missing file = 1). c3 executed (NEEDS-IMAGE test, exact stderr, SANDBOX_NAME set and unset, no npm install, tree unchanged). c4 executed (mock test: prefix ~/.agro/cli/0.50.0, current still 0.49.0 during install). c5 executed (audit signatures + verified attestation + staged --version; 3 failure cases). c6 executed (current -> 0.50.0, no current.new left); single rename reasoned from relink(). c7 executed (install-set previous 0.49.0, 0.49.0 dir kept). c8 executed (4 failure cases: exit 1, staged dir deleted, bin agro --version prints 0.49.0). c9 executed (rollback mock test). c10 executed (no previous, no file, previous dir gone -> exit 1, no change). c11 executed (pins --version, reads no latest; default reads @latest). c12 executed first half (image-install test: layout, bin link, previous null); login-shell half reasoned from F2 and probe.md (PATH starts with ~/.local/bin). c13 executed (test: writes no path outside the user-space layout during update and rollback, temp root with opt/agro and cc-safety-net). c14 executed (mifunetu-image.test.ts passes, new contract-file test). c15 executed (each case above). c16 executed (typecheck exit 0). Worker decisions: staged path also on --rollback; --version on the standalone path is refused; rollback keeps provenance, reads integrity/contract from the rolled-back version; dry-run checks contracts. Worker disclosed no red-run record for TDD.",
       "dependsOn": [
         "US-002"
       ],
@@ -108,7 +108,8 @@
         ".devcontainer/Dockerfile",
         ".agro/scripts/__tests__/mifunetu-image.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "bf504e2e"
     },
     {
       "id": "US-004",
