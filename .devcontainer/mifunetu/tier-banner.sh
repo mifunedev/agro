@@ -31,13 +31,13 @@ mifunetu_tier_banner() (
     fi
   elif [ -e "$root/var/run/docker.sock" ]; then
     tier=brain
-    next="agro hands create <hand> --provider docker"
+    next="agro hands create --provider docker --name <hand>"
   elif [ -e "$root/etc/ssh/sshd_config.d/agro.conf" ] && [ "${SANDBOX_NETWORK:-}" = agro-hands ]; then
     tier=hand
     next="agro hands recreate $name --docker-socket (on the brain)"
   else
     tier=sandbox
-    next="agro hands create <name> --provider docker (on the brain)"
+    next="agro hands create --provider docker --name <name> (on the brain)"
   fi
 
   if [ "$tier" != sandbox ]; then

@@ -1043,7 +1043,11 @@ agro hands update web --json   # one JSON line
   `agro hands recreate <brain>` keeps the socket. After either door, run
   `agro shell <brain>`, then `agro workspace create` and
   `agro harness install <harness>` in the brain. These two verbs add their
-  versions to `~/.agro/install-set.json`.
+  versions to `~/.agro/install-set.json`. `agro harness uninstall <harness>`
+  removes the harness from that file.
+  `--docker-socket` mounts `/var/run/docker.sock`. When the Docker endpoint is
+  another unix socket, for example rootless Docker or a custom `DOCKER_HOST`,
+  `create` and `recreate` refuse `--docker-socket` and exit 1.
 - At each start, a brain runs these steps as root, in this order:
   1. Install the pinned `cc-safety-net` in `/usr/local` and the Claude Code
      managed settings in `/etc/claude-code`.

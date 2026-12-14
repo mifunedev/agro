@@ -40,7 +40,7 @@ import {
   resolveExistingWorkspace,
   stateHomeRootRefusal,
 } from "../lib/host-workspace.js";
-import { INSTALL_SET, recordInstallArgv } from "../lib/install-set.js";
+import { INSTALL_SET, recordInstallArgv, removeInstallArgv } from "../lib/install-set.js";
 import { ask as promptAsk, askYesNo } from "../lib/prompt.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { InvalidSandboxEntryError } from "../lib/agro-config.js";
@@ -194,6 +194,18 @@ async function recordSandboxHarness(
   if (recorded.exitCode === 0) return true;
   const detail = recorded.stderr.trim() || `exit ${recorded.exitCode}`;
   io.stderr(`${bin} harness: ${entry.id} is installed, but recording it in ${SANDBOX_INSTALL_SET} failed: ${detail}\n`);
+  return false;
+}
+
+async function forgetSandboxHarness(target: ExecutionTarget, entry: HarnessEntry, bin: string, io: HarnessIO): Promise<boolean> {
+  const removed = await target.exec({
+    argv: removeInstallArgv(SANDBOX_INSTALL_SET, "harnesses", entry.id),
+    user: "sandbox",
+    stdio: "capture",
+  });
+  if (removed.exitCode === 0) return true;
+  const detail = removed.stderr.trim() || `exit ${removed.exitCode}`;
+  io.stderr(`${bin} harness: ${entry.id} is removed, but removing it from ${SANDBOX_INSTALL_SET} failed: ${detail}\n`);
   return false;
 }
 
@@ -681,6 +693,9 @@ export async function runHarnessUninstall(
   const outcome = await removeHarness(entry, target, SANDBOX_HARNESS_PREFIX, "sandbox", opts, io);
   const markers = [...legacySandboxMarkerPaths(entry), sandboxMarkerPath(entry.id)];
   if (outcome.dropReceipt && !(await clearSandboxMarkers(target, markers, opts.bin, io))) {
+    return 1;
+  }
+  if (outcome.dropReceipt && !(await forgetSandboxHarness(target, entry, opts.bin, io))) {
     return 1;
   }
   return outcome.code;

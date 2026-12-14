@@ -82,7 +82,7 @@ export function serializeInstallSet(set: InstallSet): string {
   return `${JSON.stringify({ version, integrity, provenance, previous, baselayerContract, ...installs }, null, 2)}\n`;
 }
 
-const RECORD_INSTALL_JS = String.raw`const fs = require("fs");
+const installSetEditJs = (edit: string) => String.raw`const fs = require("fs");
 const [file, kind, name, version] = process.argv.slice(1);
 if (!fs.existsSync(file)) process.exit(0);
 let set;
@@ -96,10 +96,20 @@ if (typeof set !== "object" || set === null || Array.isArray(set)) {
   console.error("install-set: " + file + " is not a JSON object");
   process.exit(1);
 }
-set[kind] = { ...(set[kind] || {}), [name]: version };
+${edit}
 fs.writeFileSync(file + ".tmp", JSON.stringify(set, null, 2) + "\n");
 fs.renameSync(file + ".tmp", file);`;
 
+const RECORD_INSTALL_JS = installSetEditJs("set[kind] = { ...(set[kind] || {}), [name]: version };");
+
 export function recordInstallArgv(file: string, kind: InstallKind, name: string, version: string): string[] {
   return ["node", "-e", RECORD_INSTALL_JS, file, kind, name, version];
+}
+
+const REMOVE_INSTALL_JS = installSetEditJs(
+  "if (!Object.hasOwn(set[kind] || {}, name)) process.exit(0);\nconst { [name]: _removed, ...kept } = set[kind];\nset[kind] = kept;",
+);
+
+export function removeInstallArgv(file: string, kind: InstallKind, name: string): string[] {
+  return ["node", "-e", REMOVE_INSTALL_JS, file, kind, name];
 }

@@ -75,7 +75,7 @@ export const GUARD_SETTINGS = JSON.stringify({
   },
 });
 const GUARD_SCRIPT = [
-  `{ test "$(node -p "require('${SAFETY_NET_DIR}/package.json').version" 2>/dev/null)" = ${SAFETY_NET_VERSION} || { NODE_DISABLE_COMPILE_CACHE=1 npm install --global --prefix /usr/local --cache ${GUARD_NPM_CACHE} --no-update-notifier --no-fund --no-audit cc-safety-net@${SAFETY_NET_VERSION} && rm -rf ${GUARD_NPM_CACHE}; }; }`,
+  `{ test "$(node -p "require('${SAFETY_NET_DIR}/package.json').version" 2>/dev/null)" = ${SAFETY_NET_VERSION} || { NODE_DISABLE_COMPILE_CACHE=1 npm install --global --prefix /usr/local --cache ${GUARD_NPM_CACHE} --no-update-notifier --no-fund --no-audit --ignore-scripts cc-safety-net@${SAFETY_NET_VERSION} && rm -rf ${GUARD_NPM_CACHE}; }; }`,
   `test -x ${SAFETY_NET_BIN}`,
   `install -d -m 755 -o root -g root ${MANAGED_SETTINGS_DIR}`,
   `printf "%s\\n" "$AGRO_GUARD_SETTINGS" > ${MANAGED_SETTINGS}`,
@@ -153,8 +153,10 @@ export function installSteps(version: string): { step: InstallStep; script: stri
   return steps.map(([step, lines]) => ({ step, script: ["set -euo pipefail", ...lines].join("\n") }));
 }
 
-const SSHD_PROBE_SCRIPT =
-  'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+const HAND_SSHD_WAIT_S = 30;
+const BRAIN_SSHD_WAIT_S = 180;
+const sshdProbeScript = (seconds: number) =>
+  `i=0; while [ $i -lt ${seconds * 4} ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1`;
 
 const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 const SPEC = /^n([1-9][0-9]*)$/;
@@ -485,6 +487,16 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return fail(`docker hands need a local Docker endpoint in host mode; ${resolved.value} is remote`);
   }
 
+  function requireSocketEndpoint(): HandOutcome<void> {
+    const resolved = endpoint();
+    if (!resolved.ok) return resolved;
+    const { value } = resolved;
+    if (!value.startsWith("unix://") || value === `unix://${DOCKER_SOCKET}`) return OK;
+    return fail(
+      `--docker-socket mounts ${DOCKER_SOCKET}, but the Docker endpoint is ${value}; run Docker at unix://${DOCKER_SOCKET} or leave out --docker-socket`,
+    );
+  }
+
   function requireUsableBrainNetwork(networks: string[]): HandOutcome<void> {
     const own = networks.filter((network) => network !== HANDS_NETWORK);
     for (const network of own) {
@@ -778,10 +790,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return fail(`${error}; cleanup failed: ${failures.join("; ")}; run agro hands destroy ${name}${wait}`);
   }
 
-  function waitForSshd(target: string, name: string): HandOutcome<void> {
-    const probed = docker(run, ["exec", "--user", "root", target, "sh", "-c", SSHD_PROBE_SCRIPT]);
+  function waitForSshd(target: string, name: string, seconds = HAND_SSHD_WAIT_S): HandOutcome<void> {
+    const probed = docker(run, ["exec", "--user", "root", target, "sh", "-c", sshdProbeScript(seconds)]);
     if (succeeded(probed)) return OK;
-    const base = `sshd did not start in hand ${name} within 30 s`;
+    const base = `sshd did not start in hand ${name} within ${seconds} s`;
     return fail(firstLine(probed.stderr) === "" && probed.error === undefined ? base : `${base}: ${failure("exec", probed)}`);
   }
 
@@ -800,7 +812,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!started.ok) return started;
     const checked = admitted();
     if (!checked.ok) return checked;
-    const sshd = waitForSshd(containerName(planned.name), planned.name);
+    const sshd = waitForSshd(containerName(planned.name), planned.name, planned.dockerSocket ? BRAIN_SSHD_WAIT_S : HAND_SSHD_WAIT_S);
     if (!sshd.ok) return sshd;
     const seeded = seedZshrc(planned.name);
     return seeded.ok ? started : seeded;
@@ -925,6 +937,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     } catch {
       return fail(`docker hands need a released CLI version; this CLI is ${deps.version}`);
     }
+    if (request.dockerSocket === true) {
+      const socket = requireSocketEndpoint();
+      if (!socket.ok) return socket;
+    }
     if (volume !== undefined) {
       const free = freeVolume(volume);
       if (!free.ok) return free;
@@ -1046,6 +1062,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       return { ok: true, value: { kind: "refused", changes: changes.value } };
     }
     const dockerSocket = graduate || brain;
+    if (dockerSocket) {
+      const socket = requireSocketEndpoint();
+      if (!socket.ok) return socket;
+    }
     const planned: StartPlan = {
       name,
       spec,

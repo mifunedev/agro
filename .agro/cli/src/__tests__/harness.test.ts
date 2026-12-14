@@ -1587,8 +1587,9 @@ describe("runHarnessUninstall", () => {
       "@anthropic-ai/claude-code",
     ]);
     expect(removal.args).toContain("sandbox");
-    const cleared = execCalls(calls).at(-1)!;
+    const cleared = execCalls(calls).at(-2)!;
     expect(cleared.args.slice(-3)).toEqual(["rm", "-f", `${SANDBOX_HARNESS_PREFIX}/share/agro/harnesses/claude.installed`]);
+    expect(execCalls(calls).at(-1)!.args.slice(-3)).toEqual([`/home/sandbox/${INSTALL_SET}`, "harnesses", "claude"]);
     expect(text(out)).toContain("claude: removed from /home/sandbox/.local");
     expect(existsSync(hostConfigFile(home.dir))).toBe(false);
   });
