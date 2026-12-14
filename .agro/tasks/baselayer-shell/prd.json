@@ -46,14 +46,15 @@
         "(external) The operator confirms a zsh Herdr pane on `agro-sbx-grad` after the operator recreates it on `mifunetu:0.51.2`. The advisor does not touch `agro-sbx-grad`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "All executed by the advisor against ltm-mifunetu:local built at 88fc4483 (transcript evidence/manual-review.md): zero-cost ltm checks empty; docker build exit 0; zsh -l SHELL=/bin/zsh (0.51.1 empty); bash and sh SHELL=/bin/zsh; -e SHELL=/bin/bash kept; Herdr pane from a zsh -l session: ps comm zsh, prompt sandbox@<host>:~$ (0.51.1: sh, bare $), no /proc environ read; ltm-after, ltm-before, and ltm-mifunetu:local removed, three filters empty. External criterion (operator on agro-sbx-grad after 0.51.2): open, tracked. Extra: the /simplify need check (section 3) shows each rule of the 0.51.1 locale/TERM block changes a live result.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/baselayer-shell/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "88fc4483"
     }
   ],
   "pr": 1764
