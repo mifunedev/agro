@@ -8,6 +8,7 @@ import {
   type WorkspaceIO,
 } from "../commands/workspace.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
+import { INSTALL_SET, recordInstallArgv } from "../lib/install-set.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -139,6 +140,66 @@ describe("parseWorkspaceArgs", () => {
     expect(parseWorkspaceArgs(["frobnicate"]).ok).toBe(false);
     expect(parseWorkspaceArgs(["create", "alpha", "beta"]).ok).toBe(false);
     expect(parseWorkspaceArgs(["list", "alpha"]).ok).toBe(false);
+  });
+});
+
+describe("runWorkspaceCreate on a node with an install set", () => {
+  const SHA = "0123456789abcdef0123456789abcdef01234567";
+
+  function recordingRunner(record: RunResult = { status: 0, stdout: "", stderr: "" }) {
+    const { calls, run: clone } = cloneRunner();
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      clone(cmd, args, opts);
+      if (cmd === "git" && args.includes("rev-parse")) return { status: 0, stdout: `${SHA}\n`, stderr: "" };
+      if (cmd === "node") return record;
+      return { status: 0, stdout: "", stderr: "" };
+    };
+    return { calls, run };
+  }
+
+  function installSetHome(): { dir: string; homedir: () => string; file: string } {
+    const user = fakeHome();
+    const file = join(user.dir, INSTALL_SET);
+    mkdirSync(dirname(file), { recursive: true });
+    writeFileSync(file, "{}\n");
+    return { ...user, file };
+  }
+
+  it("records the commit of the workspace in the install set", async () => {
+    const home = emptyStateHome();
+    const user = installSetHome();
+    const { calls, run } = recordingRunner();
+    const { io } = makeIo();
+
+    expect(await runWorkspaceCreate("alpha", { bin: "agro", run, env: home.env, homedir: user.homedir }, io)).toBe(0);
+    const root = workspacePath(home, "alpha");
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([
+      ["git", "clone", "https://github.com/mifunedev/agro.git", root],
+      ["git", "-C", root, "rev-parse", "HEAD"],
+      recordInstallArgv(user.file, "workspaces", root, SHA),
+    ]);
+  });
+
+  it("exits 1 and names the install set when the record fails", async () => {
+    const home = emptyStateHome();
+    const user = installSetHome();
+    const { run } = recordingRunner({ status: 1, stdout: "", stderr: "install-set: the install set is not JSON\n" });
+    const { err, io } = makeIo();
+
+    expect(await runWorkspaceCreate("alpha", { bin: "agro", run, env: home.env, homedir: user.homedir }, io)).toBe(1);
+    expect(text(err)).toBe(
+      `agro workspace: the workspace is ready, but recording it in ${user.file} failed: install-set: the install set is not JSON\n`,
+    );
+  });
+
+  it("records nothing on a node without an install set", async () => {
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const { calls, run } = recordingRunner();
+    const { io } = makeIo();
+
+    expect(await runWorkspaceCreate("alpha", { bin: "agro", run, env: home.env, homedir: user.homedir }, io)).toBe(0);
+    expect(calls.map((c) => c.cmd)).toEqual(["git"]);
   });
 });
 

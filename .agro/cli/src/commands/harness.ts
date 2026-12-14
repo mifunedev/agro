@@ -40,6 +40,7 @@ import {
   resolveExistingWorkspace,
   stateHomeRootRefusal,
 } from "../lib/host-workspace.js";
+import { INSTALL_SET, recordInstallArgv } from "../lib/install-set.js";
 import { ask as promptAsk, askYesNo } from "../lib/prompt.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { InvalidSandboxEntryError } from "../lib/agro-config.js";
@@ -165,6 +166,34 @@ async function sandboxMarkerExists(target: ExecutionTarget, entry: HarnessEntry)
     });
     if (r.exitCode === 0) return true;
   }
+  return false;
+}
+
+const SANDBOX_INSTALL_SET = `/home/sandbox/${INSTALL_SET}`;
+
+async function recordSandboxHarness(
+  target: ExecutionTarget,
+  entry: HarnessEntry,
+  bin: string,
+  io: HarnessIO,
+  env?: Record<string, string>,
+): Promise<boolean> {
+  const verified = await target.exec({
+    argv: resolveVerifyArgv(entry, SANDBOX_HARNESS_PREFIX),
+    user: "sandbox",
+    stdio: "capture",
+    timeoutMs: PROBE_TIMEOUT_MS,
+    ...(env ? { env } : {}),
+  });
+  const version = verified.exitCode === 0 ? verified.stdout.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() : undefined;
+  const recorded = await target.exec({
+    argv: recordInstallArgv(SANDBOX_INSTALL_SET, "harnesses", entry.id, version ?? "unknown"),
+    user: "sandbox",
+    stdio: "capture",
+  });
+  if (recorded.exitCode === 0) return true;
+  const detail = recorded.stderr.trim() || `exit ${recorded.exitCode}`;
+  io.stderr(`${bin} harness: ${entry.id} is installed, but recording it in ${SANDBOX_INSTALL_SET} failed: ${detail}\n`);
   return false;
 }
 
@@ -739,6 +768,7 @@ export async function runHarnessInstall(
 
   if (!(await markSandboxInstall(target, sandboxMarkerPath(entry.id), true, opts.bin, "harness", io))) return 1;
   if (!(await clearSandboxMarkers(target, legacySandboxMarkerPaths(entry), opts.bin, io))) return 1;
+  if (!(await recordSandboxHarness(target, entry, opts.bin, io, installEnv))) return 1;
 
   io.stdout(`${entry.id}: installed — see ${sourceDocsUrl(entry.docsPath)} for authentication\n`);
   if (hermes) hermesLaunch(io, targetRoot);

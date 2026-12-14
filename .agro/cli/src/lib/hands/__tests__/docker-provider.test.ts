@@ -15,6 +15,8 @@ import {
   installSteps,
   PENDING_RECORD,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
+  BRAIN_START_SCRIPT,
+  GUARD_SETTINGS,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
   type DockerHandProvider,
@@ -2659,5 +2661,174 @@ describe("docker provider recreate", () => {
     );
     expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
     expect(mutations(calls)).not.toContain(`rename ${ID2} agro-hand-alpha`);
+  });
+});
+
+describe("docker provider graduation to a brain", () => {
+  const BACKUP = "agro-hand-alpha-recreate-old";
+  const START_WRITES = ["C /etc", "C /etc/ssh", "A /etc/ssh/agro-host", "C /run", "A /run/sshd", "A /run/sshd.pid", "C /home/sandbox"];
+  const GUARD_DIFF = [
+    "C /etc/group",
+    "A /etc/group-",
+    "C /etc/gshadow",
+    "A /etc/gshadow-",
+    "A /etc/claude-code",
+    "A /etc/claude-code/managed-settings.json",
+    "C /usr",
+    "C /usr/local",
+    "C /usr/local/bin",
+    "A /usr/local/bin/cc-safety-net",
+    "A /usr/local/bin/ccsn",
+    "A /run/docker.sock",
+    "C /usr/local/lib",
+    "C /usr/local/lib/node_modules",
+    "A /usr/local/lib/node_modules/cc-safety-net",
+    "A /usr/local/lib/node_modules/cc-safety-net/package.json",
+  ];
+  const diff = (lines: string[]) => ({ [key("diff", ID)]: ok(`${lines.join("\n")}\n`) });
+  const brainArgv = (network: string[]) => {
+    const argv = runArgv("alpha", 4, network);
+    const home = argv.indexOf("agro-hand-alpha:/home/sandbox");
+    argv.splice(home + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
+    argv[argv.length - 1] = BRAIN_START_SCRIPT;
+    return argv;
+  };
+  const graduatedArgv = brainArgv(["-p", "127.0.0.1::22"]);
+  const socketMounts = { [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha"), SOCKET_MOUNT])}\n`) };
+
+  function graduationScript(extra: Script = {}): Script {
+    return {
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "host" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      ...diff(START_WRITES),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...graduatedArgv)]: ok(`${ID2}\n`),
+      [probe("alpha")]: ok(),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+      [port("alpha")]: ok("127.0.0.1:49300\n"),
+      ...extra,
+    };
+  }
+
+  it("mounts the host Docker socket, keeps the name and the volume, and reports the socket", async () => {
+    const { provider, calls } = setup(graduationScript());
+    const result = await provider.recreate("alpha", false, true);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, discarded: [], hand: { id: ID2, name: "alpha" } } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm ${ID}`]);
+    expect(graduatedArgv).toEqual(
+      expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-v", "/var/run/docker.sock:/var/run/docker.sock"]),
+    );
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
+  });
+
+  it("starts a plain hand without the socket, the guard settings, or the guard script", async () => {
+    const { provider, calls } = setup({ ...graduationScript(), [key(...runArgv("alpha", 4, ["-p", "127.0.0.1::22"]))]: ok(`${ID2}\n`) });
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: false } });
+    const run = dockerRuns(calls)[0];
+    expect(run.join(" ")).not.toContain("docker.sock");
+    expect(run.join(" ")).not.toContain("AGRO_GUARD_SETTINGS");
+    expect(run.at(-1)).toBe(START_SCRIPT);
+  });
+
+  it("refuses changes outside /home/sandbox before any root install and mounts no socket", async () => {
+    const { provider, calls } = setup(graduationScript(diff([...START_WRITES, "C /root", "A /root/.vscode-server"])));
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: true,
+      value: { kind: "refused", changes: [{ kind: "C", path: "/root" }, { kind: "A", path: "/root/.vscode-server" }] },
+    });
+    expect(mutations(calls)).toEqual([]);
+    expect(calls.some((c) => c.args[0] === "exec")).toBe(false);
+  });
+
+  it("keeps the socket on a later plain recreate of a brain and ignores the writes of the guard install", async () => {
+    const { provider, calls } = setup(graduationScript({ ...socketMounts, ...diff([...START_WRITES, ...GUARD_DIFF]) }));
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, discarded: [] } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm ${ID}`]);
+  });
+
+  it("still refuses the guard paths on a hand without the socket", async () => {
+    const { provider, calls } = setup(graduationScript(diff([...START_WRITES, "A /etc/claude-code", "A /etc/claude-code/managed-settings.json"])));
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/etc" },
+          { kind: "A", path: "/etc/claude-code" },
+          { kind: "A", path: "/etc/claude-code/managed-settings.json" },
+        ],
+      },
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("lists a real change next to the guard writes of a brain", async () => {
+    const { provider } = setup(graduationScript({ ...socketMounts, ...diff([...START_WRITES, ...GUARD_DIFF, "A /usr/local/bin/tool"]) }));
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/usr" },
+          { kind: "C", path: "/usr/local" },
+          { kind: "C", path: "/usr/local/bin" },
+          { kind: "A", path: "/usr/local/bin/tool" },
+        ],
+      },
+    });
+  });
+
+  it("rolls back to the hand without the socket when sshd never starts behind the guard install", async () => {
+    const { provider, calls } = setup(
+      graduationScript({
+        [probe("alpha")]: { status: 1, stdout: "", stderr: "" },
+        [key("rm", "-f", ID2)]: ok(),
+        [key("rename", ID, "agro-hand-alpha")]: ok(),
+        [key("start", ID)]: ok(),
+      }),
+    );
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 30 s; the old container of hand alpha is back",
+    });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm -f ${ID2}`, `rename ${ID} agro-hand-alpha`, `start ${ID}`]);
+  });
+});
+
+describe("docker brain start script", () => {
+  const steps = BRAIN_START_SCRIPT.split(" && ");
+  const at = (text: string) => steps.findIndex((step) => step.includes(text));
+
+  it("installs the guards as root, then opens the socket to the docker group, then starts sshd", () => {
+    expect(BRAIN_START_SCRIPT.endsWith(START_SCRIPT)).toBe(true);
+    expect(at("npm install --global --prefix /usr/local")).toBeGreaterThanOrEqual(0);
+    expect(at("npm install --global --prefix /usr/local")).toBeLessThan(at("/etc/claude-code/managed-settings.json"));
+    expect(at("/etc/claude-code/managed-settings.json")).toBeLessThan(at("/var/run/docker.sock"));
+    expect(at("/var/run/docker.sock")).toBeLessThan(at("exec /usr/sbin/sshd"));
+    expect(BRAIN_START_SCRIPT).toContain("cc-safety-net@2.6.8");
+    expect(BRAIN_START_SCRIPT).toContain("install -d -m 755 -o root -g root /etc/claude-code");
+    expect(BRAIN_START_SCRIPT).toContain("chmod 644 /etc/claude-code/managed-settings.json");
+    expect(BRAIN_START_SCRIPT).toContain("test -x /usr/local/bin/cc-safety-net");
+  });
+
+  it("keeps the root npm install out of the node compile cache in /tmp", () => {
+    expect(steps[at("npm install --global")]).toContain("NODE_DISABLE_COMPILE_CACHE=1 npm install --global");
+  });
+
+  it("wires cc-safety-net into Claude Code from the root-owned managed settings", () => {
+    const settings = JSON.parse(GUARD_SETTINGS) as { hooks: { PreToolUse: unknown[] } };
+    expect(settings.hooks.PreToolUse).toEqual([
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: `sh -c '[ "$CC_SAFETY_NET_OFF" = "1" ] || exec /usr/local/bin/cc-safety-net hook --claude-code'` }],
+      },
+    ]);
+  });
+
+  it("passes the shell syntax check", () => {
+    expect(spawnSync("sh", ["-n", "-c", BRAIN_START_SCRIPT], { encoding: "utf8" }).status).toBe(0);
   });
 });

@@ -698,7 +698,7 @@ describe("agro hands list across providers", () => {
     expect(JSON.parse(f.stdout())).toEqual([
       { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", desc: null },
       { name: "vm-a", status: "running", sshHost: "vm-a.exe.xyz", provider: "exedev", desc: "remote build" },
-      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, provider: "docker", desc: null },
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, installSet: null, provider: "docker", desc: null },
     ]);
   });
 

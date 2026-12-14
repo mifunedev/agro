@@ -2,7 +2,17 @@ import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import { messageOf, type LifecycleRunner, type RunResult } from "../execution/runner.js";
 import { mifunetuImageRef } from "../version.js";
 import { dirname, join } from "node:path";
-import { BIN_LINK, BIN_TARGET, CLI_PACKAGE, CURRENT_LINK, INSTALL_SET, isCliVersion, stagedDir } from "../install-set.js";
+import {
+  BIN_LINK,
+  BIN_TARGET,
+  CLI_PACKAGE,
+  CURRENT_LINK,
+  INSTALL_SET,
+  isCliVersion,
+  parseInstallSet,
+  stagedDir,
+  type InstallSet,
+} from "../install-set.js";
 import { shellQuote, type ForkOutcome, type Hand, type HandOutcome, type HandProvider, type HandRequest } from "./provider.js";
 
 export const HAND_LABEL = "agro.hand=1";
@@ -44,6 +54,31 @@ export const START_SCRIPT = [
   "ssh-keygen -A",
   "exec /usr/sbin/sshd -D -e",
 ].join(" && ");
+const SAFETY_NET_VERSION = "2.6.8";
+const SAFETY_NET_BIN = "/usr/local/bin/cc-safety-net";
+const SAFETY_NET_DIR = "/usr/local/lib/node_modules/cc-safety-net";
+const MANAGED_SETTINGS_DIR = "/etc/claude-code";
+const MANAGED_SETTINGS = `${MANAGED_SETTINGS_DIR}/managed-settings.json`;
+const GUARD_NPM_CACHE = "/tmp/agro-guard-npm";
+export const GUARD_SETTINGS = JSON.stringify({
+  hooks: {
+    PreToolUse: [
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: `sh -c '[ "$CC_SAFETY_NET_OFF" = "1" ] || exec ${SAFETY_NET_BIN} hook --claude-code'` }],
+      },
+    ],
+  },
+});
+const GUARD_SCRIPT = [
+  `{ test "$(node -p "require('${SAFETY_NET_DIR}/package.json').version" 2>/dev/null)" = ${SAFETY_NET_VERSION} || { NODE_DISABLE_COMPILE_CACHE=1 npm install --global --prefix /usr/local --cache ${GUARD_NPM_CACHE} --no-update-notifier --no-fund --no-audit cc-safety-net@${SAFETY_NET_VERSION} && rm -rf ${GUARD_NPM_CACHE}; }; }`,
+  `test -x ${SAFETY_NET_BIN}`,
+  `install -d -m 755 -o root -g root ${MANAGED_SETTINGS_DIR}`,
+  `printf "%s\\n" "$AGRO_GUARD_SETTINGS" > ${MANAGED_SETTINGS}`,
+  `chmod 644 ${MANAGED_SETTINGS}`,
+  `if [ -S ${DOCKER_SOCKET} ]; then gid=$(stat -c %g ${DOCKER_SOCKET}); if [ "$gid" != "$(getent group docker | cut -d: -f3)" ]; then if getent group "$gid" >/dev/null; then usermod -aG "$(getent group "$gid" | cut -d: -f1)" sandbox; else groupmod -g "$gid" docker; fi; fi; fi`,
+].join(" && ");
+export const BRAIN_START_SCRIPT = `${GUARD_SCRIPT} && ${START_SCRIPT}`;
 export const ZSHRC_SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
 
 export type InstallStep = "install" | "verify" | "link" | "record";
@@ -139,6 +174,19 @@ const RUN_WRITES = [
   "/usr/sbin/docker-init",
   "/home/sandbox",
 ];
+const BRAIN_RUN_WRITES = [
+  ...RUN_WRITES,
+  SAFETY_NET_BIN,
+  "/usr/local/bin/ccsn",
+  SAFETY_NET_DIR,
+  "/run/docker.sock",
+  MANAGED_SETTINGS_DIR,
+  GUARD_NPM_CACHE,
+  "/etc/group",
+  "/etc/group-",
+  "/etc/gshadow",
+  "/etc/gshadow-",
+];
 const DIFF_LINE = /^([ACD]) (\/.*)$/;
 const RECREATE_SUFFIX = "-recreate-old";
 
@@ -149,7 +197,7 @@ export interface ContainerChange {
 
 export type Recreated =
   | { kind: "refused"; changes: ContainerChange[] }
-  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[] }
+  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[]; dockerSocket: boolean }
   | { kind: "restored" };
 
 export interface BrainNode {
@@ -160,7 +208,7 @@ export interface BrainNode {
 }
 
 export interface DockerHandProvider extends HandProvider {
-  recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>>;
+  recreate(ref: string, discardContainerChanges: boolean, dockerSocket?: boolean): Promise<HandOutcome<Recreated>>;
   brain(ref: string): Promise<HandOutcome<BrainNode | undefined>>;
   destroyBrain(brain: BrainNode): Promise<HandOutcome<void>>;
 }
@@ -198,6 +246,7 @@ interface StartPlan {
   publicKey: string;
   owner: string;
   mode: HandMode;
+  dockerSocket?: boolean;
 }
 
 interface Plan extends StartPlan {
@@ -299,7 +348,7 @@ function within(path: string, root: string): boolean {
   return path === root || path.startsWith(`${root}/`);
 }
 
-function containerChanges(diff: string): HandOutcome<ContainerChange[]> {
+function containerChanges(diff: string, runWrites: string[]): HandOutcome<ContainerChange[]> {
   const changes: ContainerChange[] = [];
   for (const line of diff.split(/\r?\n/)) {
     if (line.trim() === "") continue;
@@ -307,14 +356,22 @@ function containerChanges(diff: string): HandOutcome<ContainerChange[]> {
     if (match === null) return fail(`docker diff returned an unreadable line: ${line}`);
     changes.push({ kind: match[1], path: match[2] });
   }
-  const kept = changes.filter((change) => !RUN_WRITES.some((root) => within(change.path, root)));
+  const kept = changes.filter((change) => !runWrites.some((root) => within(change.path, root)));
   const runParent = (change: ContainerChange) =>
-    change.kind === "C" && RUN_WRITES.some((root) => root.startsWith(`${change.path}/`));
+    change.kind === "C" && runWrites.some((root) => root.startsWith(`${change.path}/`));
   const real = kept.filter((change) => !runParent(change));
   const listed = kept.filter(
     (change) => !runParent(change) || real.some((other) => other.path.startsWith(`${change.path}/`)),
   );
   return { ok: true, value: listed.sort((a, b) => (a.path < b.path ? -1 : a.path > b.path ? 1 : 0)) };
+}
+
+export function handInstallSet(run: LifecycleRunner, hand: Hand): InstallSet | null {
+  if (hand.status !== "running") return null;
+  const read = docker(run, ["exec", "--user", "sandbox", hand.id, "cat", `${HOME_DIR}/${INSTALL_SET}`]);
+  if (!succeeded(read)) return null;
+  const parsed = parseInstallSet(read.stdout ?? "");
+  return parsed.ok ? parsed.value : null;
 }
 
 export function dockerPreflight(run: LifecycleRunner): HandOutcome<void> {
@@ -732,7 +789,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function start(planned: StartPlan, image: string, created: Created): HandOutcome<HandContainer> {
-    const { name, spec, cpus, publicKey, owner, mode } = planned;
+    const { name, spec, cpus, publicKey, owner, mode, dockerSocket = false } = planned;
     const container = containerName(name);
     const memory = `${2 * cpus}g`;
     const started = call([
@@ -771,6 +828,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "1000",
       "-v",
       `${container}:/home/sandbox`,
+      ...(dockerSocket ? ["-v", `${DOCKER_SOCKET}:${DOCKER_SOCKET}`, "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`] : []),
       "-e",
       `AGRO_HAND_PUBKEY=${publicKey}`,
       "-e",
@@ -784,7 +842,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "sh",
       image,
       "-c",
-      START_SCRIPT,
+      dockerSocket ? BRAIN_START_SCRIPT : START_SCRIPT,
     ]);
     const id = started.ok ? started.value.trim() : "";
     if (!started.ok || !CONTAINER_ID.test(id)) {
@@ -891,7 +949,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return { ok: true, value: { hand: describe(started.value), job: null } };
   }
 
-  async function recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>> {
+  async function recreate(
+    ref: string,
+    discardContainerChanges: boolean,
+    graduate = false,
+  ): Promise<HandOutcome<Recreated>> {
     const mode = ready(true);
     if (!mode.ok) return mode;
     const found = findContainer("recreate", ref);
@@ -912,17 +974,28 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!volume.value) return fail(`the volume ${containerName(name)} of hand ${name} is missing or is not a hand volume`);
     const publicKey = brainKey();
     if (!publicKey.ok) return publicKey;
+    const brain = brainOf(old);
+    if (!brain.ok) return brain;
     const diff = call(["diff", old.id]);
     if (!diff.ok) return diff;
-    const changes = containerChanges(diff.value);
+    const changes = containerChanges(diff.value, brain.value === undefined ? RUN_WRITES : BRAIN_RUN_WRITES);
     if (!changes.ok) return changes;
     if (changes.value.length > 0 && !discardContainerChanges) {
       return { ok: true, value: { kind: "refused", changes: changes.value } };
     }
-    const planned: StartPlan = { name, spec, cpus: Number(spec.slice(1)), publicKey: publicKey.value, owner: deps.randomHex(), mode: mode.value };
+    const dockerSocket = graduate || brain.value !== undefined;
+    const planned: StartPlan = {
+      name,
+      spec,
+      cpus: Number(spec.slice(1)),
+      publicKey: publicKey.value,
+      owner: deps.randomHex(),
+      mode: mode.value,
+      dockerSocket,
+    };
     const swapped = swap(old, planned, image);
     if (!swapped.ok) return swapped;
-    return { ok: true, value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value } };
+    return { ok: true, value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value, dockerSocket } };
   }
 
   function findBackup(name: string): HandOutcome<HandContainer | undefined> {

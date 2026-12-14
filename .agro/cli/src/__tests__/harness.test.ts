@@ -21,6 +21,7 @@ import {
   SANDBOX_HARNESS_PREFIX,
 } from "../lib/harnesses/catalog.js";
 import { defaultAgroConfig, agroConfigPath } from "../lib/agro-config.js";
+import { INSTALL_SET, recordInstallArgv } from "../lib/install-set.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -419,6 +420,32 @@ describe("agro harness — inside the sandbox", () => {
     expect(await runHarnessInstall("pi", { bin: "agro", cwd: root, run, env: INSIDE }, makeIo().io)).toBe(0);
     expect(calls.filter((c) => c.cmd === "test")).toHaveLength(1);
     expect(calls.some((c) => c.cmd === "rm")).toBe(false);
+  });
+
+  it("records the installed harness version in the install set of the node after the marker", async () => {
+    const root = makeRepo();
+    const { calls, run } = makeRunner((cmd, args) =>
+      cmd === "claude" && args.includes("--version") ? { status: 0, stdout: "2.1.3 (Claude Code)\n", stderr: "" } : undefined,
+    );
+    const { io } = makeIo();
+    expect(await runHarnessInstall("claude", { bin: "agro", cwd: root, run, env: INSIDE }, io)).toBe(0);
+    const record = recordInstallArgv(`/home/sandbox/${INSTALL_SET}`, "harnesses", "claude", "2.1.3 (Claude Code)");
+    const at = calls.findIndex((c) => [c.cmd, ...c.args].join("\0") === record.join("\0"));
+    expect(at).toBeGreaterThan(calls.findIndex((c) => c.cmd === "sh" && c.args.at(-1) === `${MARKERS}/claude.installed`));
+  });
+
+  it("exits 1 and names the install set when the record fails", async () => {
+    const root = makeRepo();
+    const { run } = makeRunner((cmd, args) => {
+      if (cmd === "claude" && args.includes("--version")) return { status: 0, stdout: "2.1.3 (Claude Code)\n", stderr: "" };
+      if (cmd === "node") return { status: 1, stdout: "", stderr: "install-set: the install set is not JSON\n" };
+      return undefined;
+    });
+    const { io, err } = makeIo();
+    expect(await runHarnessInstall("claude", { bin: "agro", cwd: root, run, env: INSIDE }, io)).toBe(1);
+    expect(text(err)).toContain(
+      `agro harness: claude is installed, but recording it in /home/sandbox/${INSTALL_SET} failed: install-set: the install set is not JSON\n`,
+    );
   });
 
   it("verifies as the sandbox user, never through sudo", async () => {

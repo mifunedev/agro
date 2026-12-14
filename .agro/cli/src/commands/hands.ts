@@ -34,6 +34,7 @@ import {
   dockerPreflight,
   HAND_LABEL,
   HAND_PREFIX,
+  handInstallSet,
   type ContainerChange,
   type DockerDeps,
   type DockerHandProvider,
@@ -213,7 +214,7 @@ Usage:
   ${bin} hands list [--provider console|exedev|docker] [--all] [--json]
   ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
-  ${bin} hands recreate <hand> [--discard-container-changes]
+  ${bin} hands recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} hands update <hand> [--json]
   ${bin} hands pause <hand>
   ${bin} hands resume <hand>
@@ -430,7 +431,8 @@ the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
 confirmation unless --yes is given. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
 to \`create\` for console hands. \`list --json\` prints name, status, spec,
-sshHost, and sshPort.
+sshHost, sshPort, and installSet: the parsed
+/home/sandbox/.agro/install-set.json of a running hand, else null.
 
 \`recreate\` replaces the container of a docker hand with a container from
 the current \`docker run\` spec. The hand keeps its name, image, volume,
@@ -445,6 +447,16 @@ container. On failure it removes the new container and restores the old one.
 After an interrupted recreate, \`recreate <name>\` renames that backup back.
 It never removes the hand volume. It refuses a paused hand. \`recreate\` and
 \`--discard-container-changes\` apply only to docker hands.
+
+\`recreate --docker-socket\` graduates a hand to a brain: the new container
+mounts the host Docker socket and keeps the name and the volume. The
+recreate runs first; when it refuses, nothing changes and no socket mounts.
+At each start, the container installs cc-safety-net in /usr/local and the
+Claude Code managed settings in /etc/claude-code as root, then gives the
+docker group the socket, then starts sshd. A later \`recreate\` of a brain
+keeps the socket. The socket is host root: the guards reduce accidents only.
+\`${bin} workspace create\` and \`${bin} harness install\` add their versions
+to the install set.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
@@ -664,10 +676,11 @@ function listFlags(tokens: string[], io: HandsIO, prefix: string): ListFlags | u
   return undefined;
 }
 
-function providerRow(provider: HandProviderId, hand: Hand): Record<string, unknown> {
+function providerRow(provider: HandProviderId, hand: Hand, run: LifecycleRunner): Record<string, unknown> {
   if (provider === "exedev") return { name: hand.id, status: hand.status, sshHost: hand.sshHost };
   if (provider === "docker") {
-    return { name: handName(hand), status: hand.status, spec: hand.spec, sshHost: hand.sshHost, sshPort: hand.sshPort ?? null };
+    const { status, spec, sshHost } = hand;
+    return { name: handName(hand), status, spec, sshHost, sshPort: hand.sshPort ?? null, installSet: handInstallSet(run, hand) };
   }
   const { id, index, alias, name, profile, status, spec, sshHost } = hand;
   return { id, index: index === null ? null : Number(index), alias, name, profile, status, spec, sshHost };
@@ -714,7 +727,7 @@ async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: 
   const desc = ({ provider, hand }: ListedHand): string | undefined => descriptions[descriptionKey(provider, handName(hand))];
   const shown = flags.all ? fanOut.rows : fanOut.rows.filter((row) => row.hand.status !== "destroyed");
   if (flags.json) {
-    const rows = shown.map((row) => ({ ...providerRow(row.provider, row.hand), provider: row.provider, desc: desc(row) ?? null }));
+    const rows = shown.map((row) => ({ ...providerRow(row.provider, row.hand, deps.run), provider: row.provider, desc: desc(row) ?? null }));
     io.stdout(`${JSON.stringify(rows)}\n`);
     return;
   }
@@ -1378,6 +1391,7 @@ async function runFork(
 }
 
 const DISCARD_FLAG = "--discard-container-changes";
+const DOCKER_SOCKET_FLAG = "--docker-socket";
 const CHANGE_LIST_SUMMARY_MIN = 20;
 
 function changeReport(prefix: string, ref: string, changes: ContainerChange[]): string {
@@ -1397,10 +1411,10 @@ function changeReport(prefix: string, ref: string, changes: ContainerChange[]): 
 }
 
 async function runRecreate(tokens: string[], io: HandsIO, provider: DockerHandProvider, prefix: string): Promise<number> {
-  const parsed = oneHand(tokens, [DISCARD_FLAG]);
+  const parsed = oneHand(tokens, [DISCARD_FLAG, DOCKER_SOCKET_FLAG]);
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const { ref } = parsed;
-  const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG));
+  const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG), tokens.includes(DOCKER_SOCKET_FLAG));
   if (!result.ok) return failed(io, prefix, result.error);
   const outcome = result.value;
   if (outcome.kind === "refused") {
@@ -1416,6 +1430,7 @@ async function runRecreate(tokens: string[], io: HandsIO, provider: DockerHandPr
     io.stderr(`${prefix}: discarded ${outcome.discarded.length} container changes of hand ${ref}\n`);
   }
   printRunning(io, outcome.hand, "docker");
+  if (outcome.dockerSocket) io.stdout("docker socket: mounted\n");
   return 0;
 }
 

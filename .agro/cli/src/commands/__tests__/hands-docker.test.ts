@@ -55,6 +55,7 @@ interface FakeOptions {
   imageMissing?: boolean;
   diff?: string;
   live?: boolean;
+  installSet?: string;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -125,6 +126,7 @@ function fakeDocker(options: FakeOptions = {}) {
       if (at >= 0) hands.splice(at, 1);
       return ok("");
     }
+    if (first === "exec" && args.at(-1) === "/home/sandbox/.agro/install-set.json") return ok(options.installSet ?? "");
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
@@ -251,9 +253,34 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run);
     expect(await runHands(["list", "--provider", "docker", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual([
-      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, provider: "docker", desc: null },
-      { name: "beta", status: "exited", spec: "n4", sshHost: null, sshPort: null, provider: "docker", desc: null },
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, installSet: null, provider: "docker", desc: null },
+      { name: "beta", status: "exited", spec: "n4", sshHost: null, sshPort: null, installSet: null, provider: "docker", desc: null },
     ]);
+  });
+
+  it("shows the install set of each running docker hand in list --json and reads no stopped hand", async () => {
+    const set = {
+      version: VERSION,
+      integrity: "sha512-y69yeCKIqSd5gEYGvQO5ADPgQBin+anZEkwMI3AxjYNWu5aWH12wUtAC8PInb+HJyMDffUSsJRIuymM6MUIc4A==",
+      provenance: "https://slsa.dev/provenance/v1",
+      previous: null,
+      baselayerContract: 1,
+      harnesses: { claude: "2.1.3 (Claude Code)" },
+      workspaces: { "/home/sandbox/.agro/workspaces/harness": "0123456789abcdef0123456789abcdef01234567" },
+    };
+    const r = fakeDocker({ hands: [ALPHA, { id: ID2, name: "agro-hand-beta", state: "exited" }], installSet: `${JSON.stringify(set)}\n` });
+    const h = harness(r.run);
+    expect(await runHands(["list", "--provider", "docker", "--json"], h.io, h.deps)).toBe(0);
+    expect((JSON.parse(h.stdout()) as { installSet: unknown }[]).map((row) => row.installSet)).toEqual([set, null]);
+    const reads = dockerCalls(r.calls).filter((args) => args[0] === "exec");
+    expect(reads).toEqual([["exec", "--user", "sandbox", ID, "cat", "/home/sandbox/.agro/install-set.json"]]);
+  });
+
+  it("reads no install set for the plain list", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(0);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "exec")).toBe(false);
   });
 
   it("prints no hands when no container carries the label", async () => {
@@ -703,9 +730,48 @@ describe("agro hands recreate with docker", () => {
     expect(swaps(r.calls)).toEqual([]);
   });
 
+  it("graduates a hand to a brain with --docker-socket: same name, same volume, the socket mounted", async () => {
+    const r = fakeDocker({ hands: [ALPHA], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--docker-socket"], h.io, h.deps)).toBe(0);
+    const run = swaps(r.calls).find((args) => args[0] === "run")!;
+    expect(run).toEqual(
+      expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-v", "/var/run/docker.sock:/var/run/docker.sock"]),
+    );
+    expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
+    expect(h.stdout()).toBe("name: alpha\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+  });
+
+  it("exits 1 and mounts no socket when the recreate of a graduation refuses", async () => {
+    const r = fakeDocker({ hands: [ALPHA], diff: DIRTY, live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--docker-socket"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("rerun with --discard-container-changes to discard them");
+    expect(swaps(r.calls)).toEqual([]);
+    expect(dockerCalls(r.calls).some((args) => args.includes("/var/run/docker.sock:/var/run/docker.sock"))).toBe(false);
+  });
+
+  it("keeps the socket of a brain on a later plain recreate and exits 0", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    const run = swaps(r.calls).find((args) => args[0] === "run")!;
+    expect(run).toEqual(expect.arrayContaining(["-v", "/var/run/docker.sock:/var/run/docker.sock"]));
+    expect(h.stdout()).toContain("docker socket: mounted\n");
+  });
+
+  it("refuses --docker-socket outside the docker provider", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--docker-socket", "--provider", "exedev"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(": recreate applies only to docker hands; use --provider docker\n");
+    expect(r.calls).toEqual([]);
+  });
+
   it("documents recreate in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toContain("agro hands recreate <hand> [--discard-container-changes]");
+    expect(help).toContain("agro hands recreate <hand> [--discard-container-changes] [--docker-socket]");
     expect(help).toContain("`recreate` replaces the container of a docker hand");
+    expect(help).toContain("`recreate --docker-socket` graduates a hand to a brain");
   });
 });
