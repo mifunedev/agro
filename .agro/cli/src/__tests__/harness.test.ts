@@ -548,7 +548,11 @@ describe("runHarnessInstall on the host when the sandbox is not running", () => 
       ),
     ).toBe(1);
     expect(text(err)).toContain("agro harness: the sandbox is not running (stopped).");
-    expect(text(err)).toContain("Start it with `agro sandbox`, then re-run this command.");
+    expect(text(err)).toContain(
+      "Start it on the host with `agro restart <name>` (or `docker start <name>`), " +
+        "or with `agro hands resume <name>` for a hand, then re-run this command.",
+    );
+    expect(text(err)).not.toMatch(/agro sandbox\b/);
     expect(text(err)).toContain("Or install on the host with `agro harness install claude --host`.");
     expect(gitCalls(calls)).toEqual([]);
     expect(npmCalls(calls)).toEqual([]);

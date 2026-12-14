@@ -219,11 +219,6 @@ describe("LocalExecutionTarget", () => {
     expect(r.exitCode).toBe(127);
   });
 
-  it("refuses to provision the sandbox from inside it", async () => {
-    const { run } = makeRunner();
-    await expect(target(1001, run).provision()).rejects.toBeInstanceOf(HostOnlyError);
-  });
-
   it("refuses to destroy the sandbox from inside it", async () => {
     const { run } = makeRunner();
     await expect(target(1001, run).destroy()).rejects.toBeInstanceOf(HostOnlyError);

@@ -290,8 +290,8 @@ describe("resolveSandboxRoot", () => {
     const nested = join(parent, "nested");
     addEntry("aa-parent", { repo: parent });
     const invalid = addEntry("zz-invalid", { runtime: "podman", checkout: nested });
-    expect(() => resolveSandboxRoot({ cwd: join(nested, "app"), command: "agro ps" })).toThrow(
-      `agro ps: agro.json: runtime must be one of docker\nagro ps: fix ${join(invalid, "agro.json")}, or remove the entry ${invalid}`,
+    expect(() => resolveSandboxRoot({ cwd: join(nested, "app"), command: "agro restart" })).toThrow(
+      `agro restart: agro.json: runtime must be one of docker\nagro restart: fix ${join(invalid, "agro.json")}, or remove the entry ${invalid}`,
     );
     expect(resolveSandboxRoot({ cwd: join(parent, "other") })).toBe(join(registryRoot(), "aa-parent"));
   });
@@ -303,15 +303,25 @@ describe("resolveSandboxRoot", () => {
     expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(/alpha, beta/);
   });
 
-  it("errors pointing at the install verb when the registry is empty", () => {
+  it("errors pointing at the brain create door when the registry is empty", () => {
     registry();
-    for (const bin of ["agro", "agro"]) {
-      withInvokedBin(bin, () => {
-        expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(
-          new RegExp(`no sandbox is registered .* \`${bin} sandbox install docker\``),
-        );
-      });
-    }
+    withInvokedBin("agro", () => {
+      expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(
+        `no sandbox is registered in ${registryRoot()} — create a brain on the host with ` +
+          "`agro hands create --provider docker --docker-socket`",
+      );
+    });
+  });
+
+  it("errors pointing at the brain create door for an unknown name", () => {
+    registry();
+    addEntry("alpha");
+    withInvokedBin("agro", () => {
+      expect(() => resolveSandboxRoot({ name: "absent" })).toThrow(
+        `no sandbox named \`absent\` in ${registryRoot()} — create a brain on the host with ` +
+          "`agro hands create --provider docker --name absent --docker-socket`",
+      );
+    });
   });
 });
 

@@ -254,7 +254,11 @@ describe("agro tool list / status", () => {
       ),
     ).toBe(0);
     expect(calls.some((c) => c.args[0] === "exec")).toBe(false);
-    expect(out.join("")).toContain("agro sandbox");
+    expect(out.join("")).toContain(
+      "INSTALLED is `?` — the sandbox is not running. Start it on the host with `agro restart <name>` " +
+        "(or `docker start <name>`), or with `agro hands resume <name>` for a hand.",
+    );
+    expect(out.join("")).not.toMatch(/agro sandbox\b/);
   });
 
   it("rejects an unknown tool with the known list", async () => {
@@ -654,7 +658,8 @@ describe("agro tool install on the host", () => {
     ).toBe(1);
     expect(hostText(err)).toBe(
       "agro tool: the sandbox is not running (stopped).\n" +
-        "Start it with `agro sandbox`, then re-run this command.\n" +
+        "Start it on the host with `agro restart <name>` (or `docker start <name>`), " +
+        "or with `agro hands resume <name>` for a hand, then re-run this command.\n" +
         "Or install on the host with `agro tool install herdr --host`.\n",
     );
     expect(calls.every((c) => c.cmd === "docker")).toBe(true);

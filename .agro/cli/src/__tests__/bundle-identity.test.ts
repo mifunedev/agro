@@ -229,7 +229,7 @@ describe(
       expect(r.code).toBe(0);
       const lines = r.stdout.split("\n");
       expect(lines[0]).toBe(`agro — AGRO CLI (v${VERSION})`);
-      expect(r.stdout).toMatch(/^ {2}agro sandbox <args\.\.\.>/m);
+      expect(r.stdout).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps)\b/m);
       expect(r.stdout).not.toMatch(/^ {2}oh /m);
       expect(r.stdout).not.toContain("compatibility entry point");
     });

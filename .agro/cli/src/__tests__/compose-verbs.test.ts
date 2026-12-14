@@ -65,7 +65,7 @@ function makeRunner(result: RunResult = { status: 0 }): {
 
 describe("compose verbs — the surface gap they close", () => {
   it("exposes every lifecycle verb the single front door has", () => {
-    expect(composeVerbs()).toEqual(["stop", "restart", "logs", "ps", "destroy"]);
+    expect(composeVerbs()).toEqual(["restart", "destroy"]);
   });
 
   it("routes destroy through the same table, not a second implementation", () => {
@@ -75,10 +75,7 @@ describe("compose verbs — the surface gap they close", () => {
 
 describe("runComposeVerb", () => {
   it.each([
-    ["stop", ["stop"]],
     ["restart", ["restart"]],
-    ["ps", ["ps"]],
-    ["logs", ["logs", "-f"]],
     ["destroy", ["down", "-v"]],
   ] as [ComposeVerb, string[]][])(
     "runs the vendored script with the %s compose argv",
@@ -106,20 +103,20 @@ describe("runComposeVerb", () => {
   it("forwards extra arguments after the verb", () => {
     const root = makeRepo();
     const { calls, run } = makeRunner();
-    runComposeVerb("logs", { bin: "agro", ...entry, run }, ["--tail", "50"]);
-    expect(calls[0].args.slice(1)).toEqual(["logs", "-f", "--tail", "50"]);
+    runComposeVerb("restart", { bin: "agro", ...entry, run }, ["--timeout", "5"]);
+    expect(calls[0].args.slice(1)).toEqual(["restart", "--timeout", "5"]);
   });
 
   it("propagates the child's exit code", () => {
     const root = makeRepo();
     const { run } = makeRunner({ status: 3 });
-    expect(runComposeVerb("ps", { bin: "agro", ...entry, run })).toBe(3);
+    expect(runComposeVerb("restart", { bin: "agro", ...entry, run })).toBe(3);
   });
 
   it("reports a signal-killed child as failure, not success", () => {
     const root = makeRepo();
     const { run } = makeRunner({ status: null } as RunResult);
-    expect(runComposeVerb("logs", { bin: "agro", ...entry, run })).toBe(1);
+    expect(runComposeVerb("restart", { bin: "agro", ...entry, run })).toBe(1);
   });
 
   it.each(["agro", "agro"])(
@@ -131,7 +128,7 @@ describe("runComposeVerb", () => {
       mkdirSync(join(home, "sandboxes", "bare", ".agro", "scripts"), { recursive: true });
       const { run } = makeRunner();
       withInvokedBin(bin, () => {
-        expect(() => runComposeVerb("ps", { bin, name: "bare", run })).toThrow(
+        expect(() => runComposeVerb("restart", { bin, name: "bare", run })).toThrow(
           /missing lifecycle script[\s\S]*incomplete/,
         );
       });
@@ -148,10 +145,7 @@ describe("runtime routing of the compose verbs", () => {
   }
 
   it.each([
-    ["stop", ["stop"]],
     ["restart", ["restart"]],
-    ["ps", ["ps"]],
-    ["logs", ["logs", "-f"]],
     ["destroy", ["down", "-v"]],
   ] as [ComposeVerb, string[]][])("keeps the docker %s argv for an explicit docker entry", (verb, expected) => {
     const root = entryWithRuntime("docker");
@@ -182,10 +176,10 @@ describe("help", () => {
 
   it("names no second door and links the verb reference", () => {
     const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-    printComposeVerbHelp("stop");
+    printComposeVerbHelp("restart");
     const text = spy.mock.calls.map((c) => String(c[0])).join("");
     expect(text).not.toMatch(/\bmake\b/);
-    expect(text).toContain("agro stop");
+    expect(text).toContain("agro restart");
     expect(text).toContain(
       "https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md",
     );
