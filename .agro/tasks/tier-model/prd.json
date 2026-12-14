@@ -139,8 +139,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 0064087f (worker cb88de49 + repair round 1 0064087f). Advisor re-ran: pnpm typecheck 0, pnpm build 0, pnpm test 0 (139 files, 4555 passed, 2 skipped), sandbox-routing 33/33; p2tm container/volume filters empty. Live (evidence/graduation.md, CLI built from this branch, published mifunetu 0.50.0 hands p2tm-grad, p2tm-ref): C1 executed (hands recreate p2tm-grad --docker-socket exit 0; same name, volume agro-hand-p2tm-grad, socket bind). C2 executed (p2tm-ref with a change under /opt: exit 1, container id unchanged, no socket). C3 executed (cc-safety-net 2.6.8 in /usr/local + root-owned /etc/claude-code/managed-settings.json at each start before sshd; later plain recreate exit 0 keeps the socket; docker restart re-applies). C4 executed (writes as sandbox to the settings file, package, and link fail; sudo -n true exit 1). C5 executed (sha256 of /etc/sudoers.d/sandbox identical before, after, after restart). C6 executed in part: install-set.json gains workspaces + harnesses live; hands list --json installSet by unit test (live list not rerun: it reads agro-hand-mifune). C7 executed (workspace create 0, harness install claude 0, using this branch's CLI copied into the home volume). C8 typecheck 0. Repair: exec-count tests narrowed; self-upgrade keeps harnesses/workspaces for targets >= INSTALL_MAPS_SINCE 0.51.0 and writes the Phase 1 shape below it (0.50.0 rejects unknown fields), 5 unit tests; cc-safety-net pin test vs Dockerfile; G1 refusal says on the host; hands destroy refuses a brain before the prompt (P2-US-008 review item closed). Deviations (PR Lessons): worker pre-check ran a read-only cat inside agro-hand-mifune via hands list --json (advisor suggested the check); p2tm-grad removed by docker rm -f / docker volume rm after the G1 and in-sandbox agro destroy refusals, now the documented p2tm brain cleanup path in worker-rules.md.",
       "dependsOn": [
         "P2-US-001"
       ],
@@ -157,8 +157,17 @@
         ".agro/cli/src/__tests__/workspace.test.ts",
         ".agro/cli/src/commands/harness.ts",
         ".agro/cli/src/__tests__/harness.test.ts",
-        ".agro/tasks/tier-model/evidence/graduation.md"
-      ]
+        ".agro/tasks/tier-model/evidence/graduation.md",
+        ".agro/cli/src/__tests__/hermes-integration.test.ts",
+        ".agro/cli/src/__tests__/roder-harness.test.ts",
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/__tests__/self-upgrade.test.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/tasks/tier-model/worker-rules.md"
+      ],
+      "rounds": 1,
+      "commit": "0064087f"
     },
     {
       "id": "P2-US-005",
