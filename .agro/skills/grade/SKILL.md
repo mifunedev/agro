@@ -127,13 +127,15 @@ A council is N graders. Dispatch the council in `--batches` batches of
 
 1. Pin the artifact revision: a path and a full commit SHA, or a PR number
    and its head SHA. Pin the rubric at the commit SHA of its version. If the
-   artifact is not at a commit, or if the artifact is in a gitignored task
-   folder that graders cannot read with `git show`, commit a copy with
-   `git add -f` in the repository that holds `grades.md`. Pin that commit SHA
-   and record the copy path in `grades.md`. A committed copy is not an edit
-   of the artifact (Rule 6). Pin the current revision again before each
-   round. When the graded artifact is a committed copy, commit a fresh copy
-   after each accepted fix and pin that SHA.
+   artifact is not at a commit or is in a gitignored path, and its
+   repository holds `grades.md`, commit the artifact with `git add -f` and
+   pin that SHA. If the artifact is outside the repository that holds
+   `grades.md`, commit a copy there with `git add -f` and pin that SHA.
+   Record the copy path, the source path, and the source SHA, or
+   "uncommitted", in `grades.md`. A commit of the artifact or of a copy is
+   not an edit of the artifact (Rule 6). Pin the current revision again
+   before each round. For a copy, commit a fresh copy after each accepted
+   fix and pin that SHA.
 2. For a PR, copy the live PR body to `pr-body.md` in the grading directory
    and commit it before the round. The PR body is not a git file until then.
 3. Tell each grader to read the artifact and the rubric only with
@@ -215,8 +217,9 @@ A council is N graders. Dispatch the council in `--batches` batches of
    stop with `BLOCKED`.
 4. Run `reports.mjs` again on `reports/r<k>/*.txt` after each replacement,
    before `stats.mjs`.
-5. Find the outliers. An outlier is a total more than 0.050 from the median
-   total of the round. Read the per-criterion reasons of each outlier.
+5. If the council has 3 graders or more, find the outliers. With 2 graders,
+   skip this item. `reports.mjs` and item 6 still apply. An outlier is a
+   total more than 0.050 from the median total of the round. Read the per-criterion reasons of each outlier.
    Reject the outlier only if its reasons break the rubric. Then dispatch one
    replacement under item 3. A replacement report that passes `reports.mjs`
    stands, also as an outlier. The outlier rule applies with `--persona`.
@@ -272,6 +275,7 @@ Record round 0, the baseline round, before any edit. Append one section to
 Artifact: <path@sha, or PR #<n>@<head-sha>>. Rubric: v<n> at `<sha>`.
 Personas: <G1 <persona> · ... · G<N> <persona> from `personas.md` at `<sha>`, or "none">
 Edits since the previous round: <summary, or "none (baseline)", or "none (baseline re-grade under v<n>)">
+Graders so far: <cumulative count of the run, replacement graders included>
 
 | Grader | Batch | Total |
 | --- | --- | ---: |
@@ -333,19 +337,21 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
    the word counts, and `ste-check` when the artifact is prose under
    [`/ste`](../ste/SKILL.md)). The worker edits the artifact on the owner
    checkout or branch of the artifact. When git ignores the artifact path,
-   the worker commits the edit with `git add -f`. For a PR, the worker edits
-   `pr-body.md`. After the advisor accepts the fix (item 10), publish the
-   body with `gh pr edit <n> --body-file <dir>/pr-body.md`. Publication of the
-   `pr-body.md` of the fix worker with `gh pr edit` is not an advisor edit of
-   the artifact (Rule 6).
+   the worker commits the edit with `git add -f`. For a PR, the worker edits `pr-body.md`. After the advisor accepts the
+   fix (item 10), the advisor pushes the accepted fix commit before the
+   re-grade, so the PR head SHA holds the fixed `pr-body.md`. Then publish
+   the body with `gh pr edit <n> --body-file <dir>/pr-body.md`. The fix
+   worker never pushes. The push of the accepted commit and the publication
+   with `gh pr edit` are not an advisor edit of the artifact (Rule 6).
 9. Compare the word counts of the worker. The count after the fix must not
    be more than the count before, unless the brief allows growth for a named
    gap. Growth beyond the named gaps returns the fix to the worker.
 10. Inspect the commit of the fix worker before the re-grade. The advisor
     accepts the fix only when each check passes:
     - The commit is on the owner branch of the artifact.
-    - The commit changes only the artifact path or its committed copy, or
-      only `pr-body.md` for a PR.
+    - The commit changes only the artifact path, or only `pr-body.md` for a
+      PR. For a copy, the advisor commits a fresh copy after acceptance
+      (§ 2 item 1).
     - Each change maps to a target of the brief or to a verified finding.
     - The commit adds no contradiction.
 
