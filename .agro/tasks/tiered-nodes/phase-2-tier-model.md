@@ -1,12 +1,12 @@
 # PRD: Tiered nodes — Phase 2: tier model
 
-Status: BLOCKED on Phase 1. Phase 2 starts after Phase 1 (`prd.md`) merges and the operator accepts a new ADR that supersedes #1635 (K2).
+Status: WAITS for operator implementation approval. Phase 1 merged (PR #1753) and released in v0.50.0. The operator accepted ADR #1756 on 2026-12-13, which resolves K2. Implementation starts only after the operator approves this plan.
 
-Goal: every node runs the one `mifunetu` image, gains its tier by installs, and states its tier at login.
+Goal: every docker node runs the one `mifunetu` image, gains its tier by installs, and states its tier at login. `agro` stays the only lifecycle door after `agro sandbox`, `stop`, `logs`, and `ps` retire.
 
 Phase 1 (`prd.md`) delivers the pinned and verified install, the staged `agro update` with rollback, `agro hands update`, and the baselayer contract check. Phase 2 builds on Phase 1 and does not repeat that work.
 
-This plan is ADR #1710 group C, which ADR #1710 excludes as a non-goal (K2). The new ADR resolves K2 before any Phase 2 story starts.
+This plan implements ADR #1756. ADR #1756 is ADR #1710 group C in part and supersedes #1635 for docker brains only. The record of the ADR is `.agro/tasks/tiered-nodes/adr-tier-model.md` (revision 2).
 
 ## User Stories
 
@@ -22,11 +22,12 @@ This plan is ADR #1710 group C, which ADR #1710 excludes as a non-goal (K2). The
 - [ ] Under `docker run --init`, `phase-2-probe.md` records the output of `pgrep -a herdr` and `tmux ls` after the operator's shell exits.
 - [ ] The probe records the sudo state of user `sandbox` from `/etc/sudoers.d/sandbox`, and the output of `id sandbox`, which lists the group `docker` (F4).
 - [ ] The probe records the exit code of `agro --version` from `/home/sandbox/.agro/cli/current` with no network.
+- [ ] The probe copies the home volume of one `agro-sbx-*` brain to a new volume, mounts the copy in a `mifunetu` container at `/home/sandbox`, and records `id`, `ls -la /home/sandbox`, and `agro --version` as user `sandbox` (ADR #1756 Decision 11). The probe never mounts the live volume.
 - [ ] The probe records each command, each exit code, and the removal of each container and volume that the probe created.
 
-### P2-US-002: Inventory the callers of retire items 4 to 6
+### P2-US-002: Inventory the callers of the retired verbs and of retire items 4 to 6
 
-**Description:** As the advisor, I want every caller of retire items 4 to 6 listed before any removal. No removal then breaks an unknown path.
+**Description:** As the advisor, I want every caller of the retired verbs and of retire items 4 to 6 listed before any removal. No removal then breaks an unknown path.
 
 **Depends on:** Phase 1.
 
@@ -34,8 +35,10 @@ This plan is ADR #1710 group C, which ADR #1710 excludes as a non-goal (K2). The
 
 - [ ] `.agro/tasks/tiered-nodes/evidence/retire-inventory.md` lists each caller of the three boot modes, `/opt/agro-seed`, and `/opt/home-seed`, with `file:line`.
 - [ ] The inventory lists each user of `agro-bootstrap.service`, `agro-env-generator.sh`, and the systemd VM image mode, with `file:line`.
+- [ ] The inventory lists each caller of `agro sandbox` (`install`, `list`, and `upgrade`), `agro stop`, `agro logs`, and `agro ps` in code, tests, skills, docs, root `AGENTS.md`, and the scaffold, with `file:line`.
 - [ ] The inventory lists each caller of `agro hands exec` and `agro hands fetch` in code, tests, skills, and docs, with `file:line`.
 - [ ] The inventory marks each caller as replaceable by the named replacement, or as blocked with the reason.
+- [ ] The inventory marks each caller of `agro hands exec` and `agro hands fetch` as blocked: `agro shell <hand> -- <cmd>` does not exist on v0.50.0 (`evidence/manual-review.md` § 1).
 - [ ] The story removes nothing and changes no tracked file outside `.agro/tasks/tiered-nodes/`.
 
 ### P2-US-003: Show the tier and the next step in a banner
@@ -57,6 +60,7 @@ This plan is ADR #1710 group C, which ADR #1710 excludes as a non-goal (K2). The
 - [ ] No banner prints an install URL other than `https://mifune.dev/install.sh`.
 - [ ] The `mifunetu` stage passes `.agro/scripts/__tests__/mifunetu-image.test.ts`.
 - [ ] On a sandbox where `npm i -g @mifune/agro` exits non-zero, npm writes only inside its prefix, and the next login banner still prints the tier `sandbox` and the install step.
+- [ ] On a `mifunetu` node, `agro --version` prints no line `/etc/agro/sandbox is missing`. The CLI detects the node from `/etc/mifunetu-contract` (ADR #1756 Decision 12).
 - [ ] A unit test covers each tier and a node with a missing harness.
 
 Brain banner:
@@ -100,16 +104,87 @@ Guard scope: K1.
 - [ ] With no network, a brain boot runs the cached CLI at `/home/sandbox/.agro/cli/current` in the home volume (OQ-13 A), and `agro --version` exits 0 (X1).
 - [ ] VM image mode and ADR #1393 stay (OQ-7 A). The story changes no file of the systemd VM image mode.
 
+### P2-US-008: Guard the update floor and the brain volume
+
+**Description:** As the operator, I want `agro update` to keep the rollback, and I want no hand verb to delete a brain home. A bad update and a wrong destroy then stay recoverable.
+
+Decisions: ADR #1756 E1, F1, G1.
+
+**Depends on:** Phase 1.
+
+**Acceptance Criteria:**
+
+- [ ] `agro update --version 0.49.0` exits 1, prints the floor `0.50.0`, and changes no file under `~/.agro/` or `~/.local/bin/` (E1).
+- [ ] `agro update --version 0.50.0` and later targets keep the Phase 1 behavior.
+- [ ] `agro hands update <hand>` takes no target version and updates the hand to the brain version (F1). `agro hands update <hand> --version 0.50.0` exits 1 with an unknown-flag error.
+- [ ] `agro hands destroy <name>` on a docker node with the Docker socket mount exits 1, names the volume, names `agro destroy <name>`, and removes no container and no volume (G1).
+- [ ] `agro hands destroy <hand>` on a docker node without the socket mount keeps the current behavior and removes the hand volume.
+- [ ] `agro destroy <name>` on a `mifunetu` brain removes the container and the home volume after the confirmation policy of `agro destroy`.
+- [ ] Unit tests cover each criterion.
+
+### P2-US-009: Create a brain from the host
+
+**Description:** As the operator, I want one `agro` command on the host that creates a `mifunetu` brain. `agro` then stays the only lifecycle door after `agro sandbox install docker` retires.
+
+Decision: ADR #1756 D2. Guard scope: K1.
+
+**Depends on:** Phase 1, P2-US-001, P2-US-004.
+
+**Acceptance Criteria:**
+
+- [ ] On the host, `agro hands create --provider docker --name <brain> --docker-socket` starts `mifunetu` in host mode with the host Docker socket mounted, the home volume at `/home/sandbox`, and `docker-init` as PID 1.
+- [ ] The command installs `agro` with the Phase 1 install and writes `/home/sandbox/.agro/install-set.json`.
+- [ ] The container spec installs `cc-safety-net` and the hooks as root before the socket is usable (OQ-12 B). A write to a guard file as user `sandbox` without `sudo` exits non-zero.
+- [ ] `agro shell <brain>` opens a login shell as user `sandbox`. `agro workspace create` and `agro harness install <harness>` complete in the brain, and the next login prints the brain banner.
+- [ ] `agro hands list` on the host lists the brain.
+
+### P2-US-010: Move an `agro-sbx-*` brain to `mifunetu` with its home volume
+
+**Description:** As the operator, I want to move a brain from the `agro` image to `mifunetu` and keep its home. The retirement of `agro sandbox upgrade` then strands no brain.
+
+Decision: ADR #1756 I1.
+
+**Depends on:** P2-US-001, P2-US-008, P2-US-009.
+
+**Acceptance Criteria:**
+
+- [ ] `agro destroy <name> --keep-volume` removes a registry brain container and its registry entry, keeps its home volume, and exits 0. Without `--keep-volume`, `agro destroy` removes the volume, as before.
+- [ ] `agro hands create --provider docker --name <name> --docker-socket --volume <volume>` mounts the existing volume at `/home/sandbox` and exits 0.
+- [ ] `agro hands create --volume <volume>` exits 1 and creates no container when a container uses the volume.
+- [ ] A test brain `agro-sbx-<test>` moves with the three steps of ADR #1756 Decision 11. Every file under `/home/sandbox` that the story wrote before the move has the same SHA-256 after the move.
+- [ ] `.agro/tasks/tiered-nodes/evidence/phase-2-migration.md` records the test move: each command, each exit code, and the cleanup.
+- [ ] The story does not move the operator brain `agro-sbx-local`.
+- [ ] `external` (operator-owned, OQ-15 A): after the Phase 2 release, the operator runs the three host steps of ADR #1756 Decision 11 to move `agro-sbx-local`. This criterion does not block the acceptance of the story.
+
+### P2-US-011: Retire `agro sandbox`, `stop`, `logs`, and `ps`
+
+**Description:** As the operator, I want the old brain verbs removed in the same release as the new doors. The CLI then has one node lifecycle and no deprecation window.
+
+Decision: ADR #1756 C.
+
+**Depends on:** P2-US-002, P2-US-008, P2-US-009, P2-US-010.
+
+**Acceptance Criteria:**
+
+- [ ] `agro sandbox`, `agro sandbox install`, `agro sandbox list`, `agro sandbox upgrade`, `agro stop`, `agro logs`, and `agro ps` each exit 1 and print the door of the ADR #1756 Decision 10 table.
+- [ ] `agro shell`, `agro restart`, `agro destroy`, and `agro compose config` keep their behavior.
+- [ ] Each caller of P2-US-002 changes to its door in the same PR.
+- [ ] Root `AGENTS.md` lifecycle steps 1 and 5 name `agro hands create --provider docker --docker-socket` and `agro hands list`.
+- [ ] `git grep -nE 'agro (sandbox|stop|logs|ps)\b'` lists no caller outside `CHANGELOG.md`, `.agro/tasks/`, and the refusal text and its tests.
+- [ ] `agro --help` lists no retired verb.
+- [ ] A unit test covers each retired verb.
+
 ### P2-US-006: Record the docs and the changelog
 
 **Description:** As a maintainer, I want the docs to describe the tiers so that agents and operators use one model.
 
-**Depends on:** P2-US-002 to P2-US-005.
+**Depends on:** P2-US-002 to P2-US-005, P2-US-008 to P2-US-011.
 
 **Acceptance Criteria:**
 
 - [ ] `docs/lifecycle-commands.md` names the four tiers of the Target model table, `agro hands recreate <hand> --docker-socket`, and `agro hands recreate` for the baselayer.
-- [ ] `docs/lifecycle-commands.md` names the deprecation window of the accepted ADR, in which `agro sandbox`, `stop`, `logs`, and `ps` alias to the node verbs (X6).
+- [ ] `docs/lifecycle-commands.md` holds the door table of ADR #1756 Decision 10, the host brain command (P2-US-009), and the move of an `agro-sbx-*` brain (P2-US-010). The docs name no deprecation window (X6).
+- [ ] `docs/lifecycle-commands.md` names the rollback floor `0.50.0` and the refusal of `agro hands destroy` for a brain.
 - [ ] `CHANGELOG.md` names the change under `## [Unreleased]`.
 - [ ] `.agro/tasks/tiered-nodes/evidence/phase-2-replay.md` records one sandbox-routing replay with its cost at or below 15 USD (OQ-14 A), or the line `no hashed file changed`.
 - [ ] If the replay cost goes above 15 USD, the replay stops, and the story fails.
@@ -118,11 +193,13 @@ Guard scope: K1.
 
 **Description:** As the operator, I want a command transcript of each tier so that I can verify the model end to end.
 
-**Depends on:** P2-US-001 to P2-US-006.
+**Depends on:** P2-US-001 to P2-US-006, P2-US-008 to P2-US-011.
 
 **Acceptance Criteria:**
 
 - [ ] `.agro/tasks/tiered-nodes/evidence/phase-2-manual-review.md` holds a transcript from a fresh hand name: create, the hand banner, `agro hands recreate <hand> --docker-socket`, the brain banner, and a `docker restart` that keeps the tmux sessions.
+- [ ] The transcript shows `agro hands create --provider docker --name <brain> --docker-socket` on the host and the brain banner after the workspace and harness installs.
+- [ ] The transcript shows each retired verb exit 1 with its door, `agro update --version 0.49.0` exit 1, and `agro hands destroy <brain>` exit 1.
 - [ ] The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates.
 
 ## Summary
@@ -175,6 +252,10 @@ A node moves up a tier by an install. The move to hand also needs `agro-hands`, 
 | `.agro/cli/src/services/sandbox-upgrade.ts` | sandbox upgrade | the recreate path for the image |
 | `.agro/cli/src/lib/hands/docker-provider.ts` | `createDockerProvider`, `START_SCRIPT`, `ZSHRC_SEED_SCRIPT`, `HAND_PREFIX` | hand create, recreate, the socket mount, and the guard install at start |
 | `.devcontainer/entrypoint.sh` | `uid_reconcile_step` | today's boot path |
+| `.agro/cli/src/commands/sandbox.ts`, `sandbox-list.ts` | `agro sandbox` | retired by P2-US-011 |
+| `.agro/cli/src/commands/lifecycle.ts` | `stop`, `logs`, `ps`, `runDestroy` | `stop`, `logs`, and `ps` retire (P2-US-011); `runDestroy` gains `--keep-volume` (P2-US-010) |
+| `.agro/cli/src/commands/update.ts`, `self-upgrade.ts` | the staged update | the rollback floor (P2-US-008) |
+| `.agro/cli/src/commands/hands.ts` | `runDestroy`, create options | the brain refusal (P2-US-008), `--docker-socket` and `--volume` on create (P2-US-009, P2-US-010) |
 
 ## Interface Integration Points
 
@@ -184,7 +265,13 @@ A node moves up a tier by an install. The move to hand also needs `agro-hands`, 
 | `agro hands create` | changed | sets `SANDBOX_VOLUME` on the hand |
 | `agro hands recreate <hand> --docker-socket` | changed | mounts the socket for a brain (OQ-3 A) |
 | `agro workspace create` | changed | exists for host workspaces (`.agro/cli/src/cli.ts:147`); runs on a hand to make the brain workspace |
-| `agro sandbox upgrade` | unchanged | stays in this plan; retires only when retire item 2 runs (out of scope); the recreate path then replaces it |
+| `agro hands create --docker-socket` | new | on the host, creates a `mifunetu` brain (ADR #1756 D2, P2-US-009) |
+| `agro hands create --volume <name>` | new | mounts an existing home volume; refuses a volume in use (I1, P2-US-010) |
+| `agro hands destroy` | changed | refuses a node with the Docker socket mount (G1, P2-US-008) |
+| `agro destroy --keep-volume` | new | removes a registry brain and keeps its home volume (I1, P2-US-010) |
+| `agro update --version <X.Y.Z>` | changed | refuses a target below `0.50.0` (E1, P2-US-008) |
+| `agro hands update` | unchanged | takes no target version (F1) |
+| `agro sandbox`, `agro stop`, `agro logs`, `agro ps` | removed | each exits 1 and prints its door (C, P2-US-011); `agro sandbox upgrade` retires with `agro sandbox`, and `agro hands recreate` replaces it |
 
 ## Storage
 
@@ -195,7 +282,7 @@ A node moves up a tier by an install. The move to hand also needs `agro-hands`, 
 
 ## Architectural Decisions
 
-- `mifunetu` stays the only image and stays free of agro. The new ADR that supersedes #1635 records this decision before Phase 2 starts (K2).
+- `mifunetu` is the only image for docker nodes and stays free of agro. ADR #1756 (accepted 2026-12-13) records this decision and resolves K2. The `agro` image stays only for VM image mode, and #1755 tracks its end of life.
 - The home folder `/home/sandbox` is a named volume on every tier. A docker hand already uses the volume `agro-hand-<name>` for `/home/sandbox` (`docs/lifecycle-commands.md:779`, `.agro/cli/src/lib/hands/docker-provider.ts:469`). A brain keeps the volume of the hand that it graduated from.
 - The home volume of a sandbox has the name of the sandbox and moves with that name through each tier and each recreate (OQ-8 A).
 - Related decisions: #1393 (Compose init as PID 1), #1698 (docker hands), #1710 (node model), #1721 (`agro run` retired). RFC #1070 (`agro workspace`) is closed.
@@ -218,6 +305,16 @@ A node moves up a tier by an install. The move to hand also needs `agro-hands`, 
 | OQ-12 | B | The container spec installs the guards at each start. The socket never runs unguarded. |
 | OQ-13 | A | An offline boot uses the cached CLI in the home volume. No second image. |
 | OQ-14 | A | The replay cap is 15 USD. |
+| ADR-A | A1 | The operator accepted ADR #1756 as drafted (revision 2). |
+| ADR-B | B1 | The `agro` image stays only for VM image mode. #1755 tracks its end of life. |
+| ADR-C | no window | `agro sandbox`, `stop`, `logs`, and `ps` retire in one release with the new brain door (P2-US-011). |
+| ADR-D | D2 | `agro hands create --provider docker --name <brain> --docker-socket` on the host creates a brain (P2-US-009). |
+| ADR-E | E1 | `agro update` refuses a target below `0.50.0` (P2-US-008). |
+| ADR-F | F1 | `agro hands update` takes no target. A hand follows the brain version. |
+| ADR-G | G1 | `agro hands destroy` refuses a node with the Docker socket mount (P2-US-008). |
+| ADR-H | H1 | The advisor revised this plan to the accepted decisions. |
+| ADR-I | I1 | `agro destroy --keep-volume` and `agro hands create --docker-socket --volume <name>` move an `agro-sbx-*` brain (P2-US-010). |
+| OQ-15 | A | The operator runs the three host steps of ADR #1756 Decision 11 to move `agro-sbx-local` after the Phase 2 release, at a time the operator picks. The move stops every Herdr pane, tmux session, and agent on `agro-sbx-local`, so no agent owns the move. |
 
 ### Council findings
 
@@ -226,7 +323,7 @@ A council of 5 found the full tier model net negative as drafted. Each decisive 
 | # | Finding | Answer |
 |---|---|---|
 | K1 | A brain with the socket is host-root through the group `docker` (F4). The removal of `sudo` adds no host boundary. `cc-safety-net` is not a boundary: a Claude Code hook runs it, and `CC_SAFETY_NET_OFF=1` skips it (`.claude/settings.json:104`). | Accepted, and still applies to Phase 2. The operator trusts the socket. The guards reduce accidents only. The guards do not protect the host. |
-| K2 | The Non-Goals of ADR #1710 exclude "Group C: retiring the agro image, superseding #1635, installing agro at boot on the brain, and VM image mode". ADR #1710 D3 option 2 already defines "Brain = mifunetu + agro@V + harness folder. Hand = mifunetu (--profile sandbox) or mifunetu + agro@V (--profile agro)", with an `installAgro(V)` contract that the brain adopts in group C. | Accepted. This plan is ADR #1710 group C. The operator accepts a new ADR that supersedes #1635 before Phase 2 starts. |
+| K2 | The Non-Goals of ADR #1710 exclude "Group C: retiring the agro image, superseding #1635, installing agro at boot on the brain, and VM image mode". ADR #1710 D3 option 2 already defines "Brain = mifunetu + agro@V + harness folder. Hand = mifunetu (--profile sandbox) or mifunetu + agro@V (--profile agro)", with an `installAgro(V)` contract that the brain adopts in group C. | Resolved. The operator accepted ADR #1756 on 2026-12-13. ADR #1756 is #1710 group C in part and supersedes #1635 for docker brains only. |
 | K3 | Reproducibility drops from an image digest to runtime installs. The first boot depends on the network. | Accepted as cost. X1 and X2 carry the mitigations. |
 | K4 | A narrow slice is net positive. | Phase 1 (`prd.md`) is the narrow slice. OQ-11: phased. |
 
@@ -243,6 +340,12 @@ Estimate from retire items 1, 3, 4, and 5: 3 boot modes, 3 CLI kinds, 2 registri
 | 5 | Two PID-1 models: Compose init, and the systemd VM image mode (`agro-bootstrap.service`, `agro-env-generator.sh`, ADR #1393) | Dropped (OQ-7 A). VM image mode and #1393 stay. | Nothing. | None. |
 | 6 | `agro hands exec` and `agro hands fetch` (`.agro/cli/src/commands/hands.ts:1751-1752`), which overlap `agro shell` over SSH | `agro shell <hand> -- <cmd>` and `scp` over the same `sshDest` | `runExec` and `runFetch` (`.agro/cli/src/commands/hands.ts:1234-1311`) and their dispatch | Low. Check the callers first (P2-US-002). |
 
+Phase 2 scope of each retire item (ADR #1756):
+
+- Item 1: Phase 2 retires `agro sandbox`, `stop`, `logs`, and `ps` (P2-US-011). `restart`, `destroy`, `compose config`, the registry, `docker-compose.sh`, and the compose files stay for a later plan.
+- Item 2: out of scope. The `agro` image stays for VM image mode, and #1755 tracks its end of life. `agro sandbox upgrade` retires with `agro sandbox`.
+- Item 6: blocked. `agro shell <hand> -- <cmd>` does not exist on v0.50.0 (`evidence/manual-review.md` § 1).
+
 Keep these boundaries:
 
 - The egress proxy limits the network reach of a node.
@@ -253,7 +356,7 @@ Keep these boundaries:
 
 The model keeps 4 paths:
 
-- BOOT: on the host, `docker run mifunetu` with the socket, then install `agro`, then `agro workspace create`, then `agro harness install`. The result is a brain.
+- BOOT: on the host, `agro hands create --provider docker --name <brain> --docker-socket`, then `agro shell <brain>`, `agro workspace create`, and `agro harness install`. The result is a brain (ADR #1756 D2). A raw `docker run` is not an operator path.
 - HANDS: `agro hands create`, `list`, `shell`, `describe`, `pause`, `resume`, `recreate`, `update`, and `destroy`, over docker and exe.dev.
 - UPGRADE: the staged `agro update` of Phase 1 on a hand or a brain. `agro hands recreate` for the baselayer.
 - GUARD: the container spec installs the safety net and egress as root at each start (OQ-12 B). The `sudo` rule stays (OQ-2 B). Trust: K1.
@@ -278,7 +381,7 @@ Phase 1 delivers E1: most upgrades recreate no container (F8).
 | X1 | The first boot is slower and needs the network for npm, `git clone`, and the harness install. An offline or air-gapped boot fails (K3). | Unmeasured; P2-US-001 measures | The cached CLI in the home volume (OQ-13 A). | P2-US-005 |
 | X2 | One image digest no longer fixes the state of a node (K3). | Estimated | The recorded install set, which `agro hands list --json` shows. | P2-US-004 |
 | X4 | Host root (K1). | Measured (F4) | Accepted (K1). | P2-US-004 |
-| X6 | Migration cost and breaking changes: existing `agro-sbx-*` brains, the `agro sandbox`, `stop`, `logs`, and `ps` verbs, the docs, and the tests. | Estimated | The deprecation window of the new ADR and the later migration plan. | P2-US-006 |
+| X6 | Migration cost and breaking changes: existing `agro-sbx-*` brains, the `agro sandbox`, `stop`, `logs`, and `ps` verbs, the docs, and the tests. | Estimated | No deprecation window (ADR #1756 C). The verbs retire in one release with the host brain door and the brain move. | P2-US-009, P2-US-010, P2-US-011 |
 | X7 | An edit to `docs/lifecycle-commands.md` or `.agro/skills/hands/SKILL.md` changes a hashed file. That change needs a paid sandbox-routing re-record for each round. | Measured: 9.94 USD observed in PR #1748 | One replay at the end, capped at 15 USD. | P2-US-006 |
 | X9 | Graduation from hand to brain needs a recreate to add the socket. The recreate refuses container changes outside `/home/sandbox`. | Measured (`docs/lifecycle-commands.md:826-839`) | The guards install at each start (OQ-12 B), and the graduation refuses when the recreate refuses. | P2-US-004 |
 
@@ -290,7 +393,10 @@ Phase 1 carries X3, X5, X8, and X10.
 |---|---|---|
 | `.agro/scripts/__tests__/mifunetu-image.test.ts` | banner adds no forbidden string | P2-US-003 |
 | `.agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` | `SANDBOX_VOLUME` at create, socket at graduation, guard install at each start, later recreate exits 0 | P2-US-003, P2-US-004 |
-| `<banner test file>` | each tier, missing harness, unset `SANDBOX_VOLUME` | P2-US-003 |
+| `<banner test file>` | each tier, missing harness, unset `SANDBOX_VOLUME`, no marker warning on `mifunetu` | P2-US-003 |
+| `<update test file>` | target below `0.50.0` exits 1 and changes no file | P2-US-008 |
+| `.agro/cli/src/commands/__tests__/hands-docker.test.ts` | destroy refuses a socket node; create with `--docker-socket` on the host; create with `--volume`, and refusal of a volume in use | P2-US-008, P2-US-009, P2-US-010 |
+| `<lifecycle test file>` | `agro destroy --keep-volume` keeps the volume; each retired verb exits 1 and prints its door | P2-US-010, P2-US-011 |
 
 ## Design Principles
 
@@ -302,8 +408,10 @@ Phase 1 carries X3, X5, X8, and X10.
 
 - The work of Phase 1: the pinned and verified install, the staged update with rollback, `agro hands update`, and the contract check.
 - exe.dev and console VMs as baselayers (OQ-6 A, a later task).
-- A migration of existing `agro-sbx-*` brains.
-- The removal of retire items 1 to 4 and 6. Each removal needs its own approved plan after P2-US-002 lists the callers.
+- The move of the operator brain `agro-sbx-local`. P2-US-010 delivers and tests the move on a test brain. The operator runs the move on the host after the release (OQ-15 A).
+- The rest of retire item 1: `agro restart`, `agro compose config`, the registry, `docker-compose.sh`, and the compose files.
+- Retire item 2 (#1755), and retire items 3, 4, and 6. Each removal needs its own approved plan after P2-US-002 lists the callers.
+- The network per brain (#1710 D2).
 - Retire item 5 (OQ-7 A).
 - The `agro --help` omission of `describe` and `recreate` (`.agro/cli/src/cli.ts:148`, `.agro/cli/src/command-table.ts:13`).
 
@@ -313,7 +421,9 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] `external`: Phase 1 merges, and the operator accepts the new ADR that supersedes #1635, before P2-US-001 starts.
+- [x] `external`: Phase 1 merges (PR #1753, v0.50.0), and the operator accepts ADR #1756 (2026-12-13).
+- [ ] `external`: the operator approves the implementation of this plan before P2-US-001 starts.
+- [ ] One release ships P2-US-009, P2-US-010, and P2-US-011 together. No release removes a verb without its door.
 - [ ] Each story passes its criteria.
 - [ ] Each node prints its tier at login.
 - [ ] A hand graduates to a brain with `agro hands recreate <hand> --docker-socket` and keeps its name and its volume.

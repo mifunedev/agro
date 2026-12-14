@@ -17,7 +17,7 @@ Slack connection. You never run `pi install` for the bridge.
 
 ## 1. Prerequisites
 
-- The sandbox runs (`agro ps <name>`).
+- The sandbox runs (`agro hands list`).
 - Inside the sandbox, `pi --version` works.
 - You can create apps in a Slack workspace. If your company workspace blocks app
   creation, create a free workspace at

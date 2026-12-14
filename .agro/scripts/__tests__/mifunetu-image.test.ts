@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const dockerfile = readFileSync(path.join(repoRoot, ".devcontainer/Dockerfile"), "utf8");
+const tierBanner = readFileSync(path.join(repoRoot, ".devcontainer/mifunetu/tier-banner.sh"), "utf8");
+const systemZshrcPath = path.join(repoRoot, ".devcontainer/mifunetu/zshrc");
+const systemZshrc = existsSync(systemZshrcPath) ? readFileSync(systemZshrcPath, "utf8") : "";
+const agroZshrc = readFileSync(path.join(repoRoot, ".agro/install/.zshrc"), "utf8");
 
 function stage(name: string): string[] {
   const lines = dockerfile.split("\n");
@@ -47,6 +51,8 @@ describe("mifunetu image stage", () => {
     ["sandbox ownership of its corepack cache", "chown -R sandbox:sandbox /home/sandbox/.cache/node"],
     ["the license label", 'LABEL org.opencontainers.image.licenses="Apache-2.0"'],
     ["NPM_CONFIG_PREFIX", 'ENV NPM_CONFIG_PREFIX="$NPM_USER_PREFIX"'],
+    ["NPM_CONFIG_CACHE inside the npm prefix", 'ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"'],
+    ["NPM_CONFIG_UPDATE_NOTIFIER", "ENV NPM_CONFIG_UPDATE_NOTIFIER=false"],
     ["UV_TOOL_DIR", "ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools"],
     ["UV_TOOL_BIN_DIR", "ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin"],
     ["UV_PYTHON_INSTALL_DIR", "ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python"],
@@ -59,6 +65,9 @@ describe("mifunetu image stage", () => {
     ["docker group membership", "usermod -aG docker sandbox"],
     ["an empty sandbox-owned .zshrc", "install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc"],
     ["the zsh login PATH fragment", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`],
+    ["the tier banner", "COPY .devcontainer/mifunetu/tier-banner.sh /etc/profile.d/mifunetu-tier.sh"],
+    ["the tier banner mode", "chmod 0644 /etc/profile.d/mifunetu-tier.sh"],
+    ["the zsh login tier banner", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`],
     ["the source label", 'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"'],
     ["the title label", 'LABEL org.opencontainers.image.title="mifunetu"'],
   ])("holds %s", (_, text) => {
@@ -83,8 +92,17 @@ describe("mifunetu image stage", () => {
     "contains no agro string %s",
     (text) => {
       expect(mifunetuText).not.toContain(text);
+      expect(tierBanner).not.toContain(text);
+      expect(systemZshrc).not.toContain(text);
     },
   );
+
+  it("sources the tier banner after the PATH fragment in zsh login shells", () => {
+    const pathLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`);
+    const tierLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`);
+    expect(pathLine).toBeGreaterThan(0);
+    expect(tierLine).toBeGreaterThan(pathLine);
+  });
 
   it("removes the build-time SSH host keys in the layer that installs openssh-server", () => {
     const starts = mifunetu.flatMap((line, index) => (line.trim() !== "" && !/^\s/.test(line) ? [index] : []));
@@ -156,6 +174,75 @@ describe("mifunetu image stage", () => {
   it("keeps the literal corepack pnpm pin as the only pin in the Dockerfile", () => {
     expect(dockerfile.match(/corepack prepare pnpm@/g)).toEqual(["corepack prepare pnpm@"]);
     expect(dockerfile.match(/pnpm@\d+\.\d+\.\d+/g)).toEqual(["pnpm@10.33.0"]);
+  });
+});
+
+describe("mifunetu system zsh default", () => {
+  it("ships the default as a file in the mifunetu directory", () => {
+    expect(existsSync(systemZshrcPath)).toBe(true);
+    expect(systemZshrc.trim()).not.toBe("");
+  });
+
+  it("contains no agro string in any letter case", () => {
+    expect(systemZshrc).not.toMatch(/agro/i);
+  });
+
+  it("is copied into /etc/zsh and sourced from the end of the Debian /etc/zsh/zshrc", () => {
+    expect(mifunetuText).toContain("COPY .devcontainer/mifunetu/zshrc /etc/zsh/mifunetu.zshrc");
+    expect(mifunetuText).toContain("chmod 0644 /etc/zsh/mifunetu.zshrc");
+    expect(mifunetuText).toContain(`printf '%s\\n' 'source /etc/zsh/mifunetu.zshrc' >> /etc/zsh/zshrc`);
+    expect(mifunetuText).not.toMatch(/[^>]>\s*\/etc\/zsh\/zshrc\b/);
+    expect(mifunetuText).not.toMatch(/^COPY \S+ \/etc\/zsh\/zshrc$/m);
+  });
+
+  it("is not sourced from a startup file that zsh reads after the user ~/.zshrc or in non-interactive shells", () => {
+    expect(mifunetuText).not.toMatch(/mifunetu\.zshrc[^\n]*>>\s*\/etc\/zsh\/(zlogin|zshenv|zprofile)/);
+  });
+
+  it("reuses the vcs_info setup, PROMPT, RPROMPT, history, and key map of the agro .zshrc verbatim", () => {
+    const agroLines = agroZshrc.split("\n");
+    const reused = agroLines.slice(agroLines.indexOf("autoload -Uz vcs_info"), agroLines.indexOf("bindkey -e") + 1).join("\n");
+    expect(reused).toContain("PROMPT='%B%F{green}%n@%m%f%b:%B%F{blue}%~%f%b$ '");
+    expect(reused).toContain("RPROMPT='${_sandbox_prompt}${vcs_info_msg_0_}'");
+    expect(systemZshrc).toContain(reused);
+  });
+
+  it("puts the user, the node name, the path, and the git branch in a colored prompt", () => {
+    expect(systemZshrc).toContain("setopt PROMPT_SUBST");
+    expect(systemZshrc).toMatch(/^PROMPT='[^'\n]*%F\{[a-z]+\}%n@%m%f[^'\n]*%F\{[a-z]+\}%~%f[^'\n]*'$/m);
+    expect(systemZshrc).toContain("zstyle ':vcs_info:git:*' formats       '(%F{yellow}%b%f %F{244}@%i%f)'");
+    expect(systemZshrc).toContain("precmd() { vcs_info }");
+  });
+
+  it("runs compinit without an interactive prompt", () => {
+    expect(systemZshrc.split("\n")[0]).toBe("autoload -Uz compinit && compinit -i");
+    expect(systemZshrc.match(/\bcompinit\b(?!\s+-i)/g)).toEqual(["compinit"]);
+  });
+
+  it("colors ls and grep through dircolors", () => {
+    expect(systemZshrc).toContain('eval "$(dircolors -b)"');
+    expect(systemZshrc).toContain("alias ls='ls --color=auto'");
+    expect(systemZshrc).toContain("alias grep='grep --color=auto'");
+  });
+
+  it("sets TERM and COLORTERM only when they are unset", () => {
+    expect(systemZshrc).toContain("[[ -n $TERM ]] || export TERM=xterm-256color");
+    expect(systemZshrc).toContain("[[ -n $COLORTERM ]] || export COLORTERM=truecolor");
+    expect(systemZshrc).not.toMatch(/^export (TERM|COLORTERM)=/m);
+  });
+
+  it.each([
+    ["the coding-harness aliases", /^alias (claude|codex|agy)=/m],
+    ["the harness directory change", /^cd /m],
+    ["a banner source", /banner/],
+    ["the Herdr clipboard switch", /PI_CLIPBOARD_OSC52/],
+  ])("does not copy %s from the agro .zshrc", (_, pattern) => {
+    expect(systemZshrc).not.toMatch(pattern);
+  });
+
+  it("leaves the agro .zshrc banner in place, and the home stage still installs that .zshrc as the user ~/.zshrc", () => {
+    expect(agroZshrc).toContain('source "${AGRO_PROJECT_ROOT:-$HOME/harness}/.agro/install/banner.sh" 2>/dev/null');
+    expect(stage("home").join("\n")).toContain("COPY --chown=sandbox:sandbox .agro/install/.zshrc /home/sandbox/.zshrc");
   });
 });
 

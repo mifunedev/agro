@@ -19,7 +19,6 @@ const {
   parseSelfUpgradeArgs,
   parseVendorArgs,
   printAgroHelp,
-  printSandboxHelp,
   printSelfUpgradeHelp,
   printToolHelp,
   printVendorHelp,
@@ -38,7 +37,7 @@ describe("cli-first help — the single agro identity", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     expect(text).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
     expect(text).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
-    expect(text).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(install\|list\|upgrade\)$/m);
+    expect(text).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps)\b/m);
     expect(text).toMatch(/^agro — AGRO CLI/);
   });
 
@@ -99,13 +98,6 @@ describe("cli-first help — the single agro identity", () => {
     const text = captureStdout(() => printVendorHelp("agro"));
     expect(text).toContain("Vendor or upgrade the .agro/ control plane");
     expect(text).toContain("--from-remote [--ref <ref>]");
-  });
-
-  it("sandbox help documents list with --json on its own usage line", () => {
-    const text = captureStdout(() => printSandboxHelp("agro"));
-    expect(text).toMatch(/^agro sandbox — Create and list sandboxes\n/);
-    expect(text).toMatch(/^  agro sandbox list \[--json\]$/m);
-    expect(text).toMatch(/^  agro sandbox upgrade <name> --version <X\.Y\.Z>$/m);
   });
 });
 
@@ -177,7 +169,7 @@ describe.concurrent(
       expect(top.code).toBe(0);
       expect(top.stdout).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
       expect(top.stdout).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
-      expect(top.stdout).toMatch(/^ {2}agro sandbox <args\.\.\.> +Create, list, and upgrade sandboxes \(install\|list\|upgrade\)$/m);
+      expect(top.stdout).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps)\b/m);
     });
 
     it("clipboard help documents lifecycle and default port without running a service", async () => {
@@ -203,137 +195,12 @@ describe.concurrent(
       );
     });
 
-    it("sandbox upgrade help exits successfully without provisioning", async () => {
-      for (const flag of ["--help", "-h"]) {
-        const result = await run(AGRO_JS, ["sandbox", "upgrade", flag]);
-        expect(result.code).toBe(0);
-        expect(result.stdout).toMatch(/^  agro sandbox upgrade <name> --version <X\.Y\.Z>$/m);
-        expect(result.stderr).toBe("");
-      }
-    });
-
-    it("sandbox upgrade rejects missing name, version, invalid version, latest, and extra arguments", async () => {
-      const home = mkdtempSync(join(tmpdir(), "agro-upgrade-invalid-"));
-      try {
-        for (const [tail, error] of [
-          [[], "a name is required"],
-          [["--version", "1.2.3"], "a name is required"],
-          [["demo"], "--version is required"],
-          [["demo", "--version"], "--version requires a value"],
-          [["demo", "--version", "latest"], '--version "latest" is not a release version'],
-          [["demo", "--latest"], 'unknown flag "--latest"'],
-          [["demo", "--version", "1.2.3", "extra"], 'unexpected argument "extra"'],
-        ] as const) {
-          const result = await run(AGRO_JS, ["sandbox", "upgrade", ...tail], { AGRO_HOME: home });
-          expect(result.code).toBe(1);
-          expect(result.stdout).toBe("");
-          expect(result.stderr).toContain(`agro sandbox upgrade: ${error}`);
-          expect(existsSync(join(home, "sandboxes"))).toBe(false);
-        }
-      } finally {
-        rmSync(home, { recursive: true, force: true });
-      }
-    });
-
-    it("sandbox upgrade refuses the sandbox execution target and an absent host entry", async () => {
-      const home = mkdtempSync(join(tmpdir(), "agro-upgrade-absent-"));
-      try {
-        expect(await run(AGRO_JS, ["sandbox", "upgrade", "demo", "--version", "v1.2.3"], {
-          AGRO_HOME: home,
-          AGRO_EXECUTION_TARGET: "local",
-        })).toEqual({
-          code: 1,
-          stdout: "",
-          stderr: "agro sandbox upgrade: host-only — run this command on the host\n",
-        });
-        expect(await run(AGRO_JS, ["sandbox", "upgrade", "demo", "--version", "1.2.3"], {
-          AGRO_HOME: home,
-        })).toEqual({
-          code: 1,
-          stdout: "",
-          stderr: 'agro sandbox upgrade: no sandbox entry named "demo"\n',
-        });
-        expect(existsSync(join(home, "sandboxes"))).toBe(false);
-      } finally {
-        rmSync(home, { recursive: true, force: true });
-      }
-    });
-
     it("agro --version and agro -v print the bare CLI version", async () => {
       const version = JSON.parse(readFileSync(join(CLI_DIR, "package.json"), "utf8")).version as string;
       for (const flag of ["--version", "-v"]) {
         const result = await run(AGRO_JS, [flag]);
         expect(result.code).toBe(0);
         expect(result.stdout).toBe(`${version}\n`);
-      }
-    });
-
-    it("agro sandbox install rejects --version without a value or with --image=<ref>, writing no entry", async () => {
-      const home = mkdtempSync(join(tmpdir(), "agro-version-pin-"));
-      try {
-        const missing = await run(AGRO_JS, ["sandbox", "install", "docker", "--yes", "--version"], { AGRO_HOME: home });
-        expect(missing.code).toBe(1);
-        expect(missing.stderr).toBe("agro sandbox install: --version requires a value\n");
-
-        const both = await run(
-          AGRO_JS,
-          ["sandbox", "install", "docker", "--yes", "--version=0.13.0", "--image=my/img:1"],
-          { AGRO_HOME: home },
-        );
-        expect(both.code).toBe(1);
-        expect(both.stderr).toContain("--version");
-        expect(both.stderr).toContain("--image=<ref>");
-        expect(existsSync(join(home, "sandboxes"))).toBe(false);
-      } finally {
-        rmSync(home, { recursive: true, force: true });
-      }
-    });
-
-    it("sandbox list help exits successfully without querying the registry", async () => {
-      for (const flag of ["--help", "-h"]) {
-        const result = await run(AGRO_JS, ["sandbox", "list", flag]);
-        expect(result.code).toBe(0);
-        expect(result.stdout).toMatch(/^agro sandbox — Create and list sandboxes\n/);
-        expect(result.stdout).toMatch(/^  agro sandbox list \[--json\]$/m);
-        expect(result.stderr).toBe("");
-      }
-    });
-
-    it("sandbox list and --json return exact empty-registry output", async () => {
-      const home = mkdtempSync(join(tmpdir(), "agro-list-empty-"));
-      try {
-        expect(await run(AGRO_JS, ["sandbox", "list", "--json"], { AGRO_HOME: home })).toEqual({
-          code: 0,
-          stdout: "[]\n",
-          stderr: "",
-        });
-        expect(await run(AGRO_JS, ["sandbox", "list"], { AGRO_HOME: home })).toEqual({
-          code: 0,
-          stdout: `no sandbox is registered in ${join(home, "sandboxes")} — create one with \`agro sandbox install docker\`\n`,
-          stderr: "",
-        });
-      } finally {
-        rmSync(home, { recursive: true, force: true });
-      }
-    });
-
-    it("sandbox list rejects unexpected positionals and unknown flags with exact exit and stderr", async () => {
-      const home = mkdtempSync(join(tmpdir(), "agro-list-invalid-"));
-      try {
-        for (const [tail, error] of [
-          [["extra"], 'agro sandbox list: unexpected argument "extra"\n'],
-          [["--json", "extra"], 'agro sandbox list: unexpected argument "extra"\n'],
-          [["--unknown"], 'agro sandbox list: unknown flag "--unknown"\n'],
-          [["--json", "--unknown"], 'agro sandbox list: unknown flag "--unknown"\n'],
-        ] as const) {
-          expect(await run(AGRO_JS, ["sandbox", "list", ...tail], { AGRO_HOME: home })).toEqual({
-            code: 1,
-            stdout: "",
-            stderr: error,
-          });
-        }
-      } finally {
-        rmSync(home, { recursive: true, force: true });
       }
     });
 

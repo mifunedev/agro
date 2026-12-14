@@ -9,17 +9,21 @@ import {
   createDockerProvider,
   dockerPreflight,
   INSPECT_FORMAT,
+  MOUNTS_FORMAT,
   NETWORKS_FORMAT,
   PS_FORMAT,
   installSteps,
   PENDING_RECORD,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
+  BRAIN_START_SCRIPT,
+  GATEWAY_RESTORE_SCRIPT,
+  GUARD_SETTINGS,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
   type DockerHandProvider,
   type InstallStep,
 } from "../docker-provider.js";
-import { parseInstallSet } from "../../install-set.js";
+import { parseInstallSet, SAFETY_NET_VERSION } from "../../install-set.js";
 import type { Hand } from "../provider.js";
 
 const VERSION = "0.41.1";
@@ -33,7 +37,7 @@ const ID2 = "c2".repeat(32);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
-  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
+  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s SANDBOX_VOLUME=%s SANDBOX_NETWORK=%s\\n" "$SANDBOX_NAME" "$SANDBOX_VOLUME" "$SANDBOX_NETWORK" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
 
 interface Call {
   cmd: string;
@@ -60,7 +64,7 @@ function fakeRunner(script: Script) {
 }
 
 function setup(script: Script, over: Partial<DockerDeps> = {}) {
-  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), ...script });
+  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), [mounts(ID)]: ok("[]\n"), [mounts(ID2)]: ok("[]\n"), ...script });
   const temps = { made: [] as string[], removed: [] as string[] };
   const deps: DockerDeps = {
     run,
@@ -96,6 +100,9 @@ const LIST = key("ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--f
 
 const exists = (name: string) => key("container", "inspect", "--format", "{{.Id}}", `agro-hand-${name}`);
 const inspect = (target: string) => key("container", "inspect", "--format", INSPECT_FORMAT, target);
+const mounts = (target: string) => key("container", "inspect", "--format", MOUNTS_FORMAT, target);
+const homeMount = (name: string) => ({ Type: "volume", Name: name, Source: `/var/lib/docker/volumes/${name}/_data`, Destination: "/home/sandbox", RW: true });
+const SOCKET_MOUNT = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock", RW: true };
 const volumeCreate = (name: string) =>
   key("volume", "create", "--label", "agro.hand=1", "--label", `agro.hand.name=${name}`, "--label", "agro.hand.owner=c0ffee", `agro-hand-${name}`);
 const owner = (name: string) => key("volume", "inspect", "--format", '{{index .Labels "agro.hand.owner"}}', `agro-hand-${name}`);
@@ -109,10 +116,13 @@ const installs = (name: string) => STEPS.map(({ step }) => installStep(name, ste
 const install = (name: string) => installStep(name, "install");
 const PROBE_SCRIPT =
   'i=0; while [ $i -lt 120 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
+const BRAIN_PROBE_SCRIPT =
+  'i=0; while [ $i -lt 720 ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1';
 const SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
 const seed = (name: string) =>
   key("exec", "--user", "sandbox", "-e", `AGRO_ZSHRC=${agroZshrc}`, `agro-hand-${name}`, "sh", "-c", SEED_SCRIPT);
 const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", PROBE_SCRIPT);
+const brainProbe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", BRAIN_PROBE_SCRIPT);
 const probeId = key("exec", "--user", "root", ID, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
 const mems = (...ids: string[]) => key("container", "inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
@@ -210,6 +220,9 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     `AGRO_HAND_PUBKEY=${KEY}`,
     "-e",
     `SANDBOX_NAME=${name}`,
+    "-e",
+    `SANDBOX_VOLUME=agro-hand-${name}`,
+    ...(network[0] === "--network" ? ["-e", "SANDBOX_NETWORK=agro-hands"] : []),
     ...network,
     "--entrypoint",
     "sh",
@@ -229,6 +242,7 @@ function createScript(name: string, extra: Script = {}): Script {
     [volumeCreate(name)]: ok(`agro-hand-${name}\n`),
     [owner(name)]: ok("c0ffee\n"),
     [probe(name)]: ok(),
+    [brainProbe(name)]: ok(),
     [seed(name)]: ok(),
     [installStep(name, "install")]: ok("added 1 package in 516ms\n"),
     [installStep(name, "verify")]: ok(`${VERSION}\n`),
@@ -693,12 +707,35 @@ describe("docker provider pinned install", () => {
   });
 
   it("pins the exact brain version into a per-version prefix with no sudo and the integrity check on", () => {
-    expect(scriptOf("install")).toContain(`npm i --prefix "$HOME/.agro/cli/${VERSION}" --save-exact @mifune/agro@${VERSION}`);
+    expect(scriptOf("install")).toContain(
+      `npm i --prefix "$HOME/.agro/cli/${VERSION}" --save-exact @mifune/agro@${VERSION} cc-safety-net@${SAFETY_NET_VERSION}`,
+    );
     for (const { script } of STEPS) {
       expect(script).not.toMatch(/\bsudo\b/);
       expect(script).not.toMatch(INTEGRITY_OFF);
       expect(script).not.toMatch(/@latest|@\^|@~/);
     }
+  });
+
+  it("installs the pinned guard in user space with the CLI on a plain hand, with no root guard step", async () => {
+    const { provider, calls } = setup(created());
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+    const ran = execScripts(calls).map((args) => args.at(-1));
+    expect(ran).toContain(scriptOf("install"));
+    expect(scriptOf("install")).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+    expect(scriptOf("install")).not.toMatch(/--global|\s-g\b|\/usr\/local/);
+    expect(dockerRuns(calls)[0].at(-1)).toBe(START_SCRIPT);
+    expect(START_SCRIPT).not.toContain("cc-safety-net");
+  });
+
+  it("checks the staged guard in verify before the CLI version line and links it next to agro", () => {
+    const verify = scriptOf("verify");
+    expect(verify).toContain("cc-safety-net");
+    expect(verify).toContain(SAFETY_NET_VERSION);
+    expect(verify.indexOf("cc-safety-net")).toBeLessThan(verify.indexOf("./node_modules/.bin/agro --version"));
+    expect(scriptOf("link")).toContain("../../.agro/cli/current/node_modules/.bin/cc-safety-net");
+    expect(scriptOf("link")).toContain('"$HOME/.local/bin/cc-safety-net"');
+    for (const step of ["install", "verify", "record"] as InstallStep[]) expect(scriptOf(step)).not.toContain(".local/bin/cc-safety-net");
   });
 
   it("verifies registry signatures and the attestation in the staged prefix and prints the staged version", () => {
@@ -836,7 +873,7 @@ describe("docker provider install scripts on a local home", () => {
     staged: string;
   }
 
-  function withHome(body: (local: Local) => void) {
+  function withHome(body: (local: Local) => void, guard: string | null = SAFETY_NET_VERSION) {
     const home = mkdtempSync(join(tmpdir(), "agro-hand-install-"));
     try {
       const bin = join(home, "fakebin");
@@ -862,6 +899,13 @@ describe("docker provider install scripts on a local home", () => {
       mkdirSync(join(staged, "node_modules", ".bin"));
       writeFileSync(join(dist, "agro.js"), `#!/bin/sh\necho ${VERSION}\n`, { mode: 0o755 });
       symlinkSync("../@mifune/agro/dist/agro.js", join(staged, "node_modules", ".bin", "agro"));
+      if (guard !== null) {
+        const guardDir = join(staged, "node_modules", "cc-safety-net");
+        mkdirSync(join(guardDir, "dist"), { recursive: true });
+        writeFileSync(join(guardDir, "package.json"), JSON.stringify({ name: "cc-safety-net", version: guard }));
+        writeFileSync(join(guardDir, "dist", "index.js"), `#!/bin/sh\necho ${guard}\n`, { mode: 0o755 });
+        symlinkSync("../cc-safety-net/dist/index.js", join(staged, "node_modules", ".bin", "cc-safety-net"));
+      }
       body({ home, bin, staged });
     } finally {
       rmSync(home, { recursive: true, force: true });
@@ -927,6 +971,32 @@ describe("docker provider install scripts on a local home", () => {
       const version = spawnSync(join(local.home, ".local", "bin", "agro"), ["--version"], { encoding: "utf8" });
       expect(version.stdout).toBe(`${VERSION}\n`);
     });
+  });
+
+  it("link makes ~/.local/bin/cc-safety-net resolve to the pinned guard of the current version", () => {
+    withHome((local) => {
+      const result = runStep(local, "link");
+      expect(result.status, result.stderr).toBe(0);
+      const guard = join(local.home, ".local", "bin", "cc-safety-net");
+      expect(readlinkSync(guard)).toBe("../../.agro/cli/current/node_modules/.bin/cc-safety-net");
+      expect(spawnSync(guard, ["--version"], { encoding: "utf8" }).stdout).toBe(`${SAFETY_NET_VERSION}\n`);
+    });
+  });
+
+  it.each<[string, string | null]>([
+    ["no staged guard", null],
+    ["a staged guard of another version", "2.0.0"],
+  ])("verify fails before link on %s and stages no record", (_case, guard) => {
+    withHome((local) => {
+      stage(local, lockOf());
+      const result = runStep(local, "verify");
+      expect(result.status).not.toBe(0);
+      expect(result.stdout).toBe("");
+      expect(existsSync(pendingPath(local))).toBe(false);
+      expect(existsSync(setPath(local))).toBe(false);
+      expect(existsSync(currentPath(local))).toBe(false);
+      expect(existsSync(join(local.home, ".local", "bin", "cc-safety-net"))).toBe(false);
+    }, guard);
   });
 
   it("record moves the verified record into a parseable install set with the lock integrity, the provenance predicate, and contract 1", () => {
@@ -1063,6 +1133,100 @@ describe("docker provider lifecycle verbs", () => {
     });
     expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
     expect(calls.some((c) => c.args.join(" ") === "volume rm agro-hand-alpha")).toBe(false);
+  });
+
+  it("destroy reads the mounts of the hand container before it removes anything", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha")])}\n`),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    const order = calls.map((c) => c.args.join(" "));
+    expect(order).toContain(mounts(ID).slice("docker ".length));
+    expect(order.indexOf(mounts(ID).slice("docker ".length))).toBeLessThan(order.indexOf(`rm -f ${ID}`));
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+  });
+
+  it.each([
+    ["the hand volume", "agro-hand-alpha"],
+    ["a moved home volume", "agro-sbx-old_workspace"],
+  ])("destroy refuses a node with the Docker socket mount and names %s and agro destroy", async (_, volume) => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount(volume), SOCKET_MOUNT])}\n`),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({
+      ok: false,
+      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy alpha on the host to remove the brain and its volume`,
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("destroy fails closed when it cannot read the mounts", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok("not json\n"),
+      [key("rm", "-f", ID)]: ok(),
+    });
+    const result = await provider.destroy("alpha");
+    expect(result.ok).toBe(false);
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("brain finds a hand with the Docker socket mount and its home volume", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([SOCKET_MOUNT, homeMount("agro-sbx-old_workspace")])}\n`),
+    });
+    expect(await provider.brain("alpha")).toEqual({
+      ok: true,
+      value: { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-sbx-old_workspace" },
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("brain names the hand volume when no volume is mounted at /home/sandbox", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([SOCKET_MOUNT])}\n`),
+    });
+    const found = await provider.brain("alpha");
+    expect(found.ok && found.value?.volume).toBe("agro-hand-alpha");
+  });
+
+  it.each([
+    ["a hand without the socket mount", { [inspect("agro-hand-alpha")]: SOURCE, [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha")])}\n`) }],
+    ["no container", { [inspect("agro-hand-alpha")]: noSuch("agro-hand-alpha") }],
+  ])("brain returns nothing for %s", async (_, script) => {
+    const { provider, calls } = setup(script);
+    expect(await provider.brain("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("destroyBrain removes the brain container and its home volume", async () => {
+    const { provider, calls } = setup({
+      [key("rm", "-f", ID)]: ok(),
+      [key("volume", "rm", "agro-sbx-old_workspace")]: ok(),
+    });
+    const brain = { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-sbx-old_workspace" };
+    expect(await provider.destroyBrain(brain)).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, "volume rm agro-sbx-old_workspace"]);
+  });
+
+  it("destroyBrain keeps the volume when the container removal fails", async () => {
+    const { provider, calls } = setup({
+      [key("rm", "-f", ID)]: { status: 1, stderr: "permission denied\n" },
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    const brain = { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-hand-alpha" };
+    expect(await provider.destroyBrain(brain)).toEqual({ ok: false, error: "docker rm failed with status 1: permission denied" });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
   });
 
   it("destroy removes the fork image of a forked hand and ignores a missing image", async () => {
@@ -1532,8 +1696,24 @@ describe("docker provider shell theme and name", () => {
   });
 
   it("passes the hand name to sshd from the SANDBOX_NAME environment", () => {
-    expect(START_SCRIPT_UNDER_TEST).toContain('SetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf');
+    expect(START_SCRIPT_UNDER_TEST).toContain(
+      'SetEnv SANDBOX_NAME=%s SANDBOX_VOLUME=%s SANDBOX_NETWORK=%s\\n" "$SANDBOX_NAME" "$SANDBOX_VOLUME" "$SANDBOX_NETWORK" > /etc/ssh/sshd_config.d/agro.conf',
+    );
     expect(START_SCRIPT_UNDER_TEST).toContain('"$AGRO_HAND_PUBKEY"');
+  });
+
+  it("passes the home volume name and the agro-hands network to a created hand for the tier banner", async () => {
+    const name = "beta";
+    const argv = runArgv(name, 2, ["--network", "agro-hands"]);
+    const { provider, calls } = setup(
+      createScript(name, { ...brainNets("agro-sbx-local_default"), [key(...argv)]: ok(`${ID}\n`) }),
+      { inContainer: () => true },
+    );
+    expect((await provider.create({ name, spec: "n2" }, silent)).ok).toBe(true);
+    const [run] = dockerRuns(calls);
+    const env = run.flatMap((arg, index) => (run[index - 1] === "-e" && arg.startsWith("SANDBOX_") ? [arg] : []));
+    expect(env).toEqual(["SANDBOX_NAME=beta", "SANDBOX_VOLUME=agro-hand-beta", "SANDBOX_NETWORK=agro-hands"]);
+    expect(run).toContain("agro-hand-beta:/home/sandbox");
   });
 });
 
@@ -2314,7 +2494,9 @@ describe("docker provider recreate", () => {
     expect(result.value.hand).toMatchObject({ id: ID2, name: "alpha", spec: "n4", sshPort: 49300, hostKeyAlias: ID2 });
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
     expect(recreateArgv).toEqual(expect.arrayContaining(["--label", 'devcontainer.metadata=[{"remoteUser":"sandbox"}]']));
-    expect(recreateArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha"]));
+    expect(recreateArgv).toEqual(
+      expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "-e", "SANDBOX_VOLUME=agro-hand-alpha"]),
+    );
     expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("alpha"), seed("alpha")]);
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
   });
@@ -2540,5 +2722,524 @@ describe("docker provider recreate", () => {
     );
     expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
     expect(mutations(calls)).not.toContain(`rename ${ID2} agro-hand-alpha`);
+  });
+});
+
+describe("docker provider graduation to a brain", () => {
+  const BACKUP = "agro-hand-alpha-recreate-old";
+  const START_WRITES = ["C /etc", "C /etc/ssh", "A /etc/ssh/agro-host", "C /run", "A /run/sshd", "A /run/sshd.pid", "C /home/sandbox"];
+  const GUARD_DIFF = [
+    "C /etc/group",
+    "A /etc/group-",
+    "C /etc/gshadow",
+    "A /etc/gshadow-",
+    "A /etc/claude-code",
+    "A /etc/claude-code/managed-settings.json",
+    "C /usr",
+    "C /usr/local",
+    "C /usr/local/bin",
+    "A /usr/local/bin/cc-safety-net",
+    "A /usr/local/bin/ccsn",
+    "A /run/docker.sock",
+    "C /usr/local/lib",
+    "C /usr/local/lib/node_modules",
+    "A /usr/local/lib/node_modules/cc-safety-net",
+    "A /usr/local/lib/node_modules/cc-safety-net/package.json",
+  ];
+  const diff = (lines: string[]) => ({ [key("diff", ID)]: ok(`${lines.join("\n")}\n`) });
+  const brainArgv = (network: string[]) => {
+    const argv = runArgv("alpha", 4, network);
+    const home = argv.indexOf("agro-hand-alpha:/home/sandbox");
+    argv.splice(home + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
+    argv[argv.length - 1] = BRAIN_START_SCRIPT;
+    return argv;
+  };
+  const graduatedArgv = brainArgv(["-p", "127.0.0.1::22"]);
+  const socketMounts = { [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha"), SOCKET_MOUNT])}\n`) };
+
+  function graduationScript(extra: Script = {}): Script {
+    return {
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "host" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      ...diff(START_WRITES),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...graduatedArgv)]: ok(`${ID2}\n`),
+      [probe("alpha")]: ok(),
+      [brainProbe("alpha")]: ok(),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+      [port("alpha")]: ok("127.0.0.1:49300\n"),
+      ...extra,
+    };
+  }
+
+  it("mounts the host Docker socket, keeps the name and the volume, and reports the socket", async () => {
+    const { provider, calls } = setup(graduationScript());
+    const result = await provider.recreate("alpha", false, true);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, discarded: [], hand: { id: ID2, name: "alpha" } } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm ${ID}`]);
+    expect(graduatedArgv).toEqual(
+      expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-v", "/var/run/docker.sock:/var/run/docker.sock"]),
+    );
+    expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
+  });
+
+  it("starts the brain with docker-init as PID 1 and the brain start script", async () => {
+    const { provider, calls } = setup(graduationScript());
+    expect(await provider.recreate("alpha", false, true)).toMatchObject({ ok: true });
+    const run = dockerRuns(calls)[0];
+    expect(run.slice(run.indexOf("--init") - 2, run.indexOf("--init") + 1)).toEqual(["--restart", "unless-stopped", "--init"]);
+    expect(run.slice(-4)).toEqual(["sh", IMAGE, "-c", BRAIN_START_SCRIPT]);
+  });
+
+  it("starts a plain hand without the socket, the guard settings, or the guard script", async () => {
+    const { provider, calls } = setup({ ...graduationScript(), [key(...runArgv("alpha", 4, ["-p", "127.0.0.1::22"]))]: ok(`${ID2}\n`) });
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: false } });
+    const run = dockerRuns(calls)[0];
+    expect(run.join(" ")).not.toContain("docker.sock");
+    expect(run.join(" ")).not.toContain("AGRO_GUARD_SETTINGS");
+    expect(run.at(-1)).toBe(START_SCRIPT);
+  });
+
+  it("refuses changes outside /home/sandbox before any root install and mounts no socket", async () => {
+    const { provider, calls } = setup(graduationScript(diff([...START_WRITES, "C /root", "A /root/.vscode-server"])));
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: true,
+      value: { kind: "refused", changes: [{ kind: "C", path: "/root" }, { kind: "A", path: "/root/.vscode-server" }] },
+    });
+    expect(mutations(calls)).toEqual([]);
+    expect(calls.some((c) => c.args[0] === "exec")).toBe(false);
+  });
+
+  it("keeps the socket on a later plain recreate of a brain and ignores the writes of the guard install", async () => {
+    const { provider, calls } = setup(graduationScript({ ...socketMounts, ...diff([...START_WRITES, ...GUARD_DIFF]) }));
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, discarded: [] } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm ${ID}`]);
+  });
+
+  it("still refuses the guard paths on a hand without the socket", async () => {
+    const { provider, calls } = setup(graduationScript(diff([...START_WRITES, "A /etc/claude-code", "A /etc/claude-code/managed-settings.json"])));
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/etc" },
+          { kind: "A", path: "/etc/claude-code" },
+          { kind: "A", path: "/etc/claude-code/managed-settings.json" },
+        ],
+      },
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("lists a real change next to the guard writes of a brain", async () => {
+    const { provider } = setup(graduationScript({ ...socketMounts, ...diff([...START_WRITES, ...GUARD_DIFF, "A /usr/local/bin/tool"]) }));
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: true,
+      value: {
+        kind: "refused",
+        changes: [
+          { kind: "C", path: "/usr" },
+          { kind: "C", path: "/usr/local" },
+          { kind: "C", path: "/usr/local/bin" },
+          { kind: "A", path: "/usr/local/bin/tool" },
+        ],
+      },
+    });
+  });
+
+  it("rolls back to the hand without the socket when sshd never starts behind the guard install", async () => {
+    const { provider, calls } = setup(
+      graduationScript({
+        [brainProbe("alpha")]: { status: 1, stdout: "", stderr: "" },
+        [key("rm", "-f", ID2)]: ok(),
+        [key("rename", ID, "agro-hand-alpha")]: ok(),
+        [key("start", ID)]: ok(),
+      }),
+    );
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: false,
+      error: "sshd did not start in hand alpha within 180 s; the old container of hand alpha is back",
+    });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, graduatedArgv.join(" "), `rm -f ${ID2}`, `rename ${ID} agro-hand-alpha`, `start ${ID}`]);
+  });
+
+  it("waits 180 s for sshd on a graduation and 30 s on a plain hand recreate", async () => {
+    const brain = setup(graduationScript());
+    expect(await brain.provider.recreate("alpha", false, true)).toMatchObject({ ok: true });
+    expect(brain.calls.filter((c) => c.args.includes(BRAIN_PROBE_SCRIPT))).toHaveLength(1);
+    expect(brain.calls.some((c) => c.args.includes(PROBE_SCRIPT))).toBe(false);
+    const hand = setup({ ...graduationScript(), [key(...runArgv("alpha", 4, ["-p", "127.0.0.1::22"]))]: ok(`${ID2}\n`) });
+    expect(await hand.provider.recreate("alpha", false)).toMatchObject({ ok: true });
+    expect(hand.calls.filter((c) => c.args.includes(PROBE_SCRIPT))).toHaveLength(1);
+    expect(hand.calls.some((c) => c.args.includes(BRAIN_PROBE_SCRIPT))).toBe(false);
+  });
+
+  it.each([
+    ["a custom DOCKER_HOST", { DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock" }, {}],
+    ["a rootless docker context", {}, { [CONTEXT]: ok("unix:///run/user/1000/docker.sock\n") }],
+  ])("refuses to graduate a hand through %s and changes nothing", async (_, env, extra) => {
+    const { provider, calls } = setup(graduationScript(extra), { env: { PATH: "/usr/bin", ...env } });
+    const result = await provider.recreate("alpha", false, true);
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toMatch(/^--docker-socket mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
+    expect(mutations(calls)).toEqual([]);
+  });
+});
+
+describe("docker brain start script", () => {
+  const steps = BRAIN_START_SCRIPT.split(" && ");
+  const at = (text: string) => steps.findIndex((step) => step.includes(text));
+
+  it("installs the guards as root, then opens the socket to the docker group, then starts sshd", () => {
+    expect(BRAIN_START_SCRIPT.endsWith(START_SCRIPT)).toBe(true);
+    expect(at("npm install --global --prefix /usr/local")).toBeGreaterThanOrEqual(0);
+    expect(at("npm install --global --prefix /usr/local")).toBeLessThan(at("/etc/claude-code/managed-settings.json"));
+    expect(at("/etc/claude-code/managed-settings.json")).toBeLessThan(at("/var/run/docker.sock"));
+    expect(at("/var/run/docker.sock")).toBeLessThan(at("exec /usr/sbin/sshd"));
+    expect(BRAIN_START_SCRIPT).toContain("cc-safety-net@2.6.8");
+    expect(BRAIN_START_SCRIPT).toContain("install -d -m 755 -o root -g root /etc/claude-code");
+    expect(BRAIN_START_SCRIPT).toContain("chmod 644 /etc/claude-code/managed-settings.json");
+    expect(BRAIN_START_SCRIPT).toContain("test -x /usr/local/bin/cc-safety-net");
+  });
+
+  it("keeps the root npm install out of the node compile cache in /tmp", () => {
+    expect(steps[at("npm install --global")]).toContain("NODE_DISABLE_COMPILE_CACHE=1 npm install --global");
+  });
+
+  it("runs the root npm install without package install scripts", () => {
+    expect(steps[at("npm install --global")]).toMatch(/npm install --global [^;]*--ignore-scripts[^;]* cc-safety-net@/);
+  });
+
+  it("wires cc-safety-net into Claude Code from the root-owned managed settings", () => {
+    const settings = JSON.parse(GUARD_SETTINGS) as { hooks: { PreToolUse: unknown[] } };
+    expect(settings.hooks.PreToolUse).toEqual([
+      {
+        matcher: "Bash",
+        hooks: [{ type: "command", command: `sh -c '[ "$CC_SAFETY_NET_OFF" = "1" ] || exec /usr/local/bin/cc-safety-net hook --claude-code'` }],
+      },
+    ]);
+  });
+
+  it("pins the cc-safety-net version of the agro image", () => {
+    const dockerfile = readFileSync(join(import.meta.dirname, "../../../../../../.devcontainer/Dockerfile"), "utf8");
+    const pins = [...dockerfile.matchAll(/cc-safety-net@([0-9][^\s]*)/g)].map((match) => match[1]);
+    expect(pins).toEqual([SAFETY_NET_VERSION]);
+    expect(BRAIN_START_SCRIPT).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+  });
+
+  it("passes the shell syntax check", () => {
+    expect(spawnSync("sh", ["-n", "-c", BRAIN_START_SCRIPT], { encoding: "utf8" }).status).toBe(0);
+  });
+
+  it("restores the gateway sessions in the background after the guards and the socket step, before sshd", () => {
+    const restore = `{ ( ${GATEWAY_RESTORE_SCRIPT} ) </dev/null & }`;
+    expect(BRAIN_START_SCRIPT).toContain(` && ${restore} && ${START_SCRIPT}`);
+    expect(BRAIN_START_SCRIPT.indexOf(restore)).toBeGreaterThan(BRAIN_START_SCRIPT.lastIndexOf("/var/run/docker.sock"));
+    expect(BRAIN_START_SCRIPT.indexOf(restore)).toBeLessThan(BRAIN_START_SCRIPT.indexOf("exec /usr/sbin/sshd"));
+    expect(START_SCRIPT_UNDER_TEST).not.toContain("gateway");
+  });
+
+  it("reads the gateway state and runs the cached CLI of the home volume as sandbox from the harness folder", () => {
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("for b in pi hermes openclaw;");
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("/home/sandbox/.pi/gateway/$b.state");
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("cd /home/sandbox/.agro/workspaces/harness");
+    expect(GATEWAY_RESTORE_SCRIPT).toContain('gosu sandbox bash -lc "exec /home/sandbox/.agro/cli/current/node_modules/.bin/agro gateway $b"');
+  });
+});
+
+describe("docker brain gateway restore on a local home", () => {
+  function withHome(body: (home: string, fakebin: string) => void) {
+    const home = mkdtempSync(join(tmpdir(), "agro-brain-restore-"));
+    try {
+      const fakebin = join(home, "fakebin");
+      mkdirSync(fakebin);
+      writeFileSync(join(fakebin, "gosu"), '#!/bin/sh\nshift\nexec "$@"\n', { mode: 0o755 });
+      mkdirSync(join(home, ".pi", "gateway"), { recursive: true });
+      mkdirSync(join(home, ".agro", "workspaces", "harness"), { recursive: true });
+      body(home, fakebin);
+    } finally {
+      rmSync(home, { recursive: true, force: true });
+    }
+  }
+
+  function cachedCli(home: string, body: string) {
+    const bin = join(home, ".agro", "cli", "0.50.0", "node_modules", ".bin");
+    mkdirSync(bin, { recursive: true });
+    writeFileSync(join(bin, "agro"), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+    symlinkSync("0.50.0", join(home, ".agro", "cli", "current"));
+  }
+
+  function restore(home: string, fakebin: string) {
+    return spawnSync("sh", ["-c", GATEWAY_RESTORE_SCRIPT.replaceAll("/home/sandbox", home)], {
+      encoding: "utf8",
+      env: { HOME: home, PATH: `${fakebin}:/usr/bin:/bin` },
+    });
+  }
+
+  const calls = (home: string) => (existsSync(join(home, "calls")) ? readFileSync(join(home, "calls"), "utf8") : "");
+
+  it("starts each gateway that has a state file, through the cached CLI, from the harness folder", () => {
+    withHome((home, fakebin) => {
+      cachedCli(home, `printf '%s %s\\n' "$PWD" "$*" >> ${home}/calls`);
+      writeFileSync(join(home, ".pi", "gateway", "pi.state"), "backend=pi\n");
+      writeFileSync(join(home, ".pi", "gateway", "openclaw.state"), "backend=openclaw\n");
+      writeFileSync(join(home, ".pi", "gateway", "hermes.heartbeat"), "1\n");
+      const result = restore(home, fakebin);
+      expect(result.status, result.stderr).toBe(0);
+      const harness = join(home, ".agro", "workspaces", "harness");
+      expect(calls(home)).toBe(`${harness} gateway pi\n${harness} gateway openclaw\n`);
+    });
+  });
+
+  it("starts nothing without gateway state", () => {
+    withHome((home, fakebin) => {
+      cachedCli(home, `printf '%s\\n' "$*" >> ${home}/calls`);
+      const result = restore(home, fakebin);
+      expect(result.status).toBe(0);
+      expect(calls(home)).toBe("");
+    });
+  });
+
+  it("starts nothing and exits 0 without the cached CLI", () => {
+    withHome((home, fakebin) => {
+      writeFileSync(join(home, ".pi", "gateway", "pi.state"), "backend=pi\n");
+      const result = restore(home, fakebin);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toBe("");
+    });
+  });
+
+  it("reports a failed gateway and still restores the next one", () => {
+    withHome((home, fakebin) => {
+      cachedCli(home, `printf '%s\\n' "$*" >> ${home}/calls; [ "$2" != hermes ]`);
+      writeFileSync(join(home, ".pi", "gateway", "hermes.state"), "backend=hermes\n");
+      writeFileSync(join(home, ".pi", "gateway", "openclaw.state"), "backend=openclaw\n");
+      const result = restore(home, fakebin);
+      expect(result.status).toBe(0);
+      expect(result.stderr).toContain("gateway hermes was not restored");
+      expect(calls(home)).toBe("gateway hermes\ngateway openclaw\n");
+    });
+  });
+});
+
+describe("docker provider create of a brain on the host", () => {
+  const brainRunArgv = () => {
+    const argv = runArgv("alpha", 2, ["-p", "127.0.0.1::22"]);
+    const home = argv.indexOf("agro-hand-alpha:/home/sandbox");
+    argv.splice(home + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
+    argv[argv.length - 1] = BRAIN_START_SCRIPT;
+    return argv;
+  };
+
+  it("runs mifunetu in host mode with the socket, the home volume, docker-init, and the brain start script", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
+    const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
+    expect(result).toMatchObject({ ok: true, value: { id: ID, name: "alpha", sshDest: "sandbox@127.0.0.1", sshPort: 49153 } });
+    const run = dockerRuns(calls)[0];
+    expect(run).toEqual(brainRunArgv());
+    expect(run.slice(run.indexOf("--init") - 2, run.indexOf("--init") + 1)).toEqual(["--restart", "unless-stopped", "--init"]);
+    expect(run).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-v", "/var/run/docker.sock:/var/run/docker.sock", "-p", "127.0.0.1::22"]));
+    expect(run).toContain("agro.hand.mode=host");
+  });
+
+  it("installs agro with the pinned install as sandbox only after sshd listens, so the guards run first", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
+    const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+    expect(execs).toEqual([brainProbe("alpha"), seed("alpha"), ...installs("alpha")]);
+    expect(BRAIN_START_SCRIPT.indexOf("cc-safety-net@")).toBeLessThan(BRAIN_START_SCRIPT.indexOf("exec /usr/sbin/sshd"));
+    expect(scriptOf("record")).toContain("install-set.json");
+  });
+
+  it("installs the user-space guard with the CLI and keeps the root guard of the brain start script", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
+    expect(calls.map((c) => ["docker", ...c.args].join(" "))).toContain(installStep("alpha", "install"));
+    expect(scriptOf("install")).toContain(`--save-exact @mifune/agro@${VERSION} cc-safety-net@${SAFETY_NET_VERSION}`);
+    const start = dockerRuns(calls)[0].at(-1);
+    expect(start).toBe(BRAIN_START_SCRIPT);
+    expect(start).toContain("npm install --global --prefix /usr/local");
+    expect(start).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+    expect(start).toContain("/etc/claude-code/managed-settings.json");
+  });
+
+  it("removes the container and volume of a brain whose guard step stops the start before sshd", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", { ...CLEANUP_OK, [key(...brainRunArgv())]: ok(`${ID}\n`), [brainProbe("alpha")]: { status: 1, stderr: "" } }),
+    );
+    const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
+    expect(result).toEqual({ ok: false, error: "sshd did not start in hand alpha within 180 s" });
+    expect(calls.map((c) => c.args.join(" "))).toEqual(expect.arrayContaining([`rm -f ${ID}`, "volume rm agro-hand-alpha"]));
+    expect(calls.some((c) => c.args[0] === "exec" && c.args.includes("bash"))).toBe(false);
+  });
+
+  it("mounts no socket for a plain create", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [hostRun("alpha")]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha", dockerSocket: false }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)[0].join(" ")).not.toContain("docker.sock");
+  });
+
+  it("waits 30 s for sshd on a plain create", async () => {
+    const { provider, calls } = setup(createScript("alpha", { ...CLEANUP_OK, [hostRun("alpha")]: ok(`${ID}\n`), [probe("alpha")]: { status: 1, stderr: "" } }));
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({ ok: false, error: "sshd did not start in hand alpha within 30 s" });
+    expect(calls.some((c) => c.args.includes(BRAIN_PROBE_SCRIPT))).toBe(false);
+  });
+
+  it.each([
+    ["a custom DOCKER_HOST", { DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock" }, {}],
+    ["a rootless docker context", {}, { [CONTEXT]: ok("unix:///run/user/1000/docker.sock\n") }],
+  ])("refuses --docker-socket through %s and creates nothing", async (_, env, extra) => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`), ...extra }), {
+      env: { PATH: "/usr/bin", ...env },
+    });
+    const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
+    expect(result).toMatchObject({ ok: false });
+    expect(result.ok ? "" : result.error).toMatch(/^--docker-socket mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each([
+    ["the default DOCKER_HOST", { DOCKER_HOST: "unix:///var/run/docker.sock" }, {}],
+    ["the default docker context", {}, { [CONTEXT]: ok("unix:///var/run/docker.sock\n") }],
+    ["an empty docker context endpoint", {}, {}],
+  ])("allows --docker-socket through %s", async (_, env, extra) => {
+    const { provider } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`), ...extra }), {
+      env: { PATH: "/usr/bin", ...env },
+    });
+    expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
+  });
+
+  it("allows a plain create through a custom unix endpoint", async () => {
+    const { provider } = setup(createScript("alpha", { [hostRun("alpha")]: ok(`${ID}\n`) }), {
+      env: { PATH: "/usr/bin", DOCKER_HOST: "unix:///home/sandbox/.colima/default/docker.sock" },
+    });
+    expect((await provider.create({ name: "alpha" }, silent)).ok).toBe(true);
+  });
+});
+
+describe("docker provider create on an existing home volume", () => {
+  const VOLUME = "agro-sbx-old_workspace";
+  const NAME = "agro-sbx-old";
+  const VOLUME_INSPECT = key("volume", "inspect", "--format", "{{.Name}}", VOLUME);
+  const VOLUME_USERS = key("ps", "-a", "--filter", `volume=${VOLUME}`, "--format", "{{.Names}}");
+  const cliProbe = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "test", "-x", "/home/sandbox/.local/bin/agro");
+  const movedArgv = (name: string, socket: boolean) => {
+    const argv = runArgv(name, 2, ["-p", "127.0.0.1::22"]);
+    argv[argv.indexOf(`agro-hand-${name}:/home/sandbox`)] = `${VOLUME}:/home/sandbox`;
+    argv[argv.indexOf(`SANDBOX_VOLUME=agro-hand-${name}`)] = `SANDBOX_VOLUME=${VOLUME}`;
+    if (!socket) return argv;
+    argv.splice(argv.indexOf(`${VOLUME}:/home/sandbox`) + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
+    argv[argv.length - 1] = BRAIN_START_SCRIPT;
+    return argv;
+  };
+  const movedScript = (extra: Script = {}): Script =>
+    createScript(NAME, {
+      [VOLUME_INSPECT]: ok(`${VOLUME}\n`),
+      [VOLUME_USERS]: ok(""),
+      [cliProbe(NAME)]: { status: 1, stdout: "", stderr: "" },
+      [key(...movedArgv(NAME, true))]: ok(`${ID}\n`),
+      ...extra,
+    });
+  const execs = (calls: Call[]) => calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+
+  it("mounts the volume at /home/sandbox with the socket, creates no hand volume, and installs agro into a home without the CLI", async () => {
+    const { provider, calls } = setup(movedScript());
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toMatchObject({ ok: true, value: { id: ID, name: NAME, sshDest: "sandbox@127.0.0.1" } });
+    expect(dockerRuns(calls)).toEqual([movedArgv(NAME, true)]);
+    expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" ")]);
+    expect(execs(calls)).toEqual([brainProbe(NAME), seed(NAME), cliProbe(NAME), ...installs(NAME)]);
+    const order = calls.map((c) => ["docker", ...c.args].join(" "));
+    expect(order.indexOf(VOLUME_USERS)).toBeLessThan(order.indexOf(key(...movedArgv(NAME, true))));
+  });
+
+  it("installs the pinned guard with the CLI into a moved brain home without the CLI", async () => {
+    const { provider, calls } = setup(movedScript());
+    expect((await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent)).ok).toBe(true);
+    expect(execs(calls)).toContain(installStep(NAME, "install"));
+    expect(scriptOf("install")).toContain(`cc-safety-net@${SAFETY_NET_VERSION}`);
+    expect(dockerRuns(calls)[0].at(-1)).toBe(BRAIN_START_SCRIPT);
+  });
+
+  it("keeps the CLI of a home that already has it and runs no install", async () => {
+    const { provider, calls } = setup(movedScript({ [cliProbe(NAME)]: ok() }));
+    expect((await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent)).ok).toBe(true);
+    expect(execs(calls)).toEqual([brainProbe(NAME), seed(NAME), cliProbe(NAME)]);
+  });
+
+  it("mounts the volume without the socket for a hand", async () => {
+    const { provider, calls } = setup(movedScript({ [key(...movedArgv(NAME, false))]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: NAME, volume: VOLUME }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toEqual([movedArgv(NAME, false)]);
+  });
+
+  it.each([
+    ["a running container", "agro-sbx-old\n"],
+    ["a stopped container and another", "agro-sbx-old\nagro-hand-other\n"],
+  ])("refuses a volume that %s uses and creates nothing", async (_, users) => {
+    const { provider, calls } = setup(movedScript({ [VOLUME_USERS]: ok(users) }));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toEqual({
+      ok: false,
+      error: `refusing to mount volume ${VOLUME}: it is in use by ${users.trim().split("\n").join(", ")}; remove the container first, for example with agro destroy <name> --keep-volume on the host`,
+    });
+    expect(mutations(calls)).toEqual([]);
+    expect(execs(calls)).toEqual([]);
+  });
+
+  it("refuses a volume that does not exist and creates nothing", async () => {
+    const { provider, calls } = setup(movedScript({ [VOLUME_INSPECT]: noVolume(VOLUME) }));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toEqual({ ok: false, error: `no volume named ${VOLUME}; list the volumes with docker volume ls` });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each(["/etc", "./home", "-v", "a"])("refuses %j, which is not a volume name, and runs nothing", async (volume) => {
+    const { provider, calls } = setup(movedScript());
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume }, silent);
+    expect(result).toEqual({ ok: false, error: `--volume must be a Docker volume name (got "${volume}")` });
+    expect(calls).toEqual([]);
+  });
+
+  it("removes its container and keeps the volume when the start fails", async () => {
+    const { provider, calls } = setup(movedScript({ ...CLEANUP_OK, [brainProbe(NAME)]: { status: 1, stderr: "" } }));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toEqual({ ok: false, error: `sshd did not start in hand ${NAME} within 180 s` });
+    expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" "), `rm -f ${ID}`]);
+  });
+
+  it("destroy of a hand on that volume removes the container and keeps the volume", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount(VOLUME)])}\n`),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: noVolume("agro-hand-alpha"),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
+  });
+
+  it("recreate of a brain on that volume mounts the same volume and keeps the socket", async () => {
+    const BACKUP = "agro-hand-alpha-recreate-old";
+    const argv = movedArgv("alpha", true);
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "host" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount(VOLUME), SOCKET_MOUNT])}\n`),
+      [key("diff", ID)]: ok(""),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...argv)]: ok(`${ID2}\n`),
+      [brainProbe("alpha")]: ok(),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+      [port("alpha")]: ok("127.0.0.1:49300\n"),
+    });
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, argv.join(" "), `rm ${ID}`]);
   });
 });

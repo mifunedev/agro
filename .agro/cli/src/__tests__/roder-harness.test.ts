@@ -93,13 +93,19 @@ describe("Roder harness lifecycle", () => {
       "npm", "--prefix", "/home/sandbox/.local", "install", "-g", "--ignore-scripts", "@roderai/roder@0.3.26",
     ]);
     const markerWrites = execCalls(calls).filter((call) => call.args.includes('mkdir -p "$(dirname "$1")" && : > "$1"'));
+    const execs = execCalls(calls);
+    const versionReads = (from: number, to: number) =>
+      execs.slice(from, to).filter((call) => call.args.slice(-2).join(" ") === "roder --version");
+    const installAt = execs.indexOf(install);
+    expect(versionReads(0, installAt)).toHaveLength(1);
     if (exitCode === 0) {
-      expect(probes).toBe(1);
+      expect(versionReads(installAt, execs.indexOf(markerWrites[0]))).toHaveLength(0);
       expect(markerWrites).toHaveLength(1);
       expect(text(out)).toContain("roder");
       expect(text(out)).not.toContain("--mode bypass");
     } else {
       expect(probes).toBe(1);
+      expect(versionReads(installAt, execs.length)).toHaveLength(0);
       expect(markerWrites).toHaveLength(0);
       expect(text(err)).toContain("installing roder failed (exit 7)");
     }

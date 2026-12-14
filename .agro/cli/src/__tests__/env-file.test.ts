@@ -5,9 +5,7 @@ import { dirname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
   assertInRoot,
-  CONFIG_FIELD_BY_ENV_KEY,
   setConfigField,
-  setEnvValue,
   setKeyInEnv,
 } from "../lib/env-file.js";
 import { agroConfigPath } from "../lib/agro-config.js";
@@ -98,10 +96,6 @@ describe("setKeyInEnv", () => {
 });
 
 describe("the env-key bridge", () => {
-  it("routes exactly one compose variable — installs go through the verb", () => {
-    expect(Object.keys(CONFIG_FIELD_BY_ENV_KEY)).toEqual(["DOCKER_SOCKET"]);
-  });
-
   it("is idempotent — a second identical write rewrites nothing", () => {
     const root = makeRepo();
     setConfigField(root, "access.dockerSocket", "true");
@@ -114,37 +108,6 @@ describe("the env-key bridge", () => {
     const root = makeRepo();
     expect(setConfigField(root, "git.userName", "Ada Lovelace")).toBe("added");
   });
-});
-
-describe("setEnvValue", () => {
-  it("routes a compose variable to its agro.json field", () => {
-    const root = makeRepo();
-    expect(setEnvValue(root, "DOCKER_SOCKET", "true", "agro")).toBe("updated");
-    expect(readConfig(root)).toMatchObject({ access: { dockerSocket: true } });
-    expectNoDotenv(root);
-  });
-
-  it.each(["agro", "agro"])(
-    "refuses a retired INSTALL_* key for %s rather than resurrecting an install field",
-    (bin) => {
-      const root = makeRepo();
-      expect(() => setEnvValue(root, "INSTALL_TAILSCALE", "true", bin)).toThrow(
-        `\`${bin} config set\``,
-      );
-      expectNoDotenv(root);
-    },
-  );
-
-  it.each(["agro", "agro"])(
-    "refuses a key that has no agro.json field for %s rather than falling back to a dotenv",
-    (bin) => {
-      const root = makeRepo();
-      expect(() => setEnvValue(root, "GH_TOKEN", "ghp_example", bin)).toThrow(
-        `\`${bin} secret set\``,
-      );
-      expectNoDotenv(root);
-    },
-  );
 });
 
 describe("setConfigField", () => {

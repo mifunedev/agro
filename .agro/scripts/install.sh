@@ -64,7 +64,7 @@ Usage:
 Installs the prebuilt single-file 'agro' artifact to ~/.local/bin/agro. Nothing
 is cloned or built on this host. The artifact must match the SHA-256 checksum
 published next to it at <artifact URL>.sha256; on a mismatch nothing is installed.
-Then: agro sandbox install docker
+Then: agro hands create --provider docker --docker-socket (on the host)
 
 Prerequisites:
   curl
@@ -300,10 +300,10 @@ ok "agro $("$AGRO_BIN_DIR/agro" --version 2>/dev/null || echo '(run: agro --vers
 cat <<DONEEOF
 
 Next steps:
-  agro sandbox install docker   # create and start a sandbox (needs Docker + Compose)
-  agro shell <name>             # open a shell in it
-  agro tool install herdr       # then run: herdr
-  agro update                   # upgrade this installed CLI later
+  agro hands create --provider docker --docker-socket   # create and start a brain on the host (needs Docker)
+  agro shell <name>                                     # open a shell in it
+  agro tool install herdr                               # then run: herdr
+  agro update                                           # upgrade this installed CLI later
 
 'agro' is a single file at $AGRO_BIN_DIR/agro — nothing was cloned or built.
 DONEEOF

@@ -8,7 +8,7 @@ import composeEgress from "agro-asset:.devcontainer/docker-compose.egress.yml";
 import composeWrapper from "agro-asset:.agro/scripts/docker-compose.sh";
 import pathsShell from "agro-asset:.agro/scripts/paths.sh";
 import checkHostPort from "agro-asset:.agro/scripts/check-host-port.sh";
-import { messageOf, spawnRunner, type LifecycleRunner } from "./execution/runner.js";
+import { messageOf } from "./execution/runner.js";
 import { agroConfigPath, InvalidSandboxEntryError, readAgroConfig, type AgroConfig } from "./agro-config.js";
 import { activeBin } from "./product.js";
 import { egressAllowHosts } from "./egress-policy.js";
@@ -16,8 +16,6 @@ import { isDirectory } from "./project.js";
 import { resolveProjectLayout, resolveUserStateHome } from "./layout.js";
 
 export const SANDBOX_NAME_PATTERN = /^[a-z0-9][a-z0-9-]*$/;
-
-export const DEFAULT_NAME_PREFIX = "agro-sbx-";
 
 export function agroHome(): string {
   return resolveUserStateHome(process.env);
@@ -82,31 +80,6 @@ export function readSandboxEntry(root: string, command: string): AgroConfig {
     }
     lines.push(`${command}: fix ${path}, or remove the entry ${entry}`);
     throw new InvalidSandboxEntryError(lines.join("\n"));
-  }
-}
-
-function runningContainerNames(run: LifecycleRunner): Set<string> {
-  const names = new Set<string>();
-  let result;
-  try {
-    result = run("docker", ["ps", "--format", "{{.Names}}"], { stdio: "capture" });
-  } catch {
-    return names;
-  }
-  if (result.error || result.status !== 0) return names;
-  for (const line of (result.stdout ?? "").split("\n")) {
-    const name = line.trim();
-    if (name !== "") names.add(name);
-  }
-  return names;
-}
-
-export function nextDefaultName(run: LifecycleRunner = spawnRunner): string {
-  const taken = new Set<string>(listEntries());
-  for (const container of runningContainerNames(run)) taken.add(container);
-  for (let n = 1; ; n += 1) {
-    const candidate = `${DEFAULT_NAME_PREFIX}${n}`;
-    if (!taken.has(candidate)) return candidate;
   }
 }
 
@@ -189,7 +162,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
     if (!isDirectory(root)) {
       throw new Error(
         `no sandbox named \`${opts.name}\` in ${registryRoot()} — ` +
-          `create one with \`${activeBin()} sandbox install docker --name ${opts.name}\``,
+          `create a brain on the host with \`${activeBin()} hands create --provider docker --name ${opts.name} --docker-socket\``,
       );
     }
     return root;
@@ -210,7 +183,8 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
 
   if (names.length === 0) {
     throw new Error(
-      `no sandbox is registered in ${registryRoot()} — create one with \`${activeBin()} sandbox install docker\``,
+      `no sandbox is registered in ${registryRoot()} — create a brain on the host with ` +
+        `\`${activeBin()} hands create --provider docker --docker-socket\``,
     );
   }
   throw new Error(

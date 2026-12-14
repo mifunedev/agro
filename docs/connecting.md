@@ -30,8 +30,8 @@ agro shell <name>
 ![The browser editor shows the node workspace and a terminal that runs agro shell into the sandbox.](img/connecting-editor-shell.png)
 Callouts: 1 is the node workspace in the **Explorer**. 2 is the command. 3 is the shell in the sandbox.
 
-`agro shell` attaches as the `sandbox` user. `agro sandbox list` prints the
-names. If the target container has no `sandbox` user, run
+`agro shell` attaches as the `sandbox` user. `agro hands list` prints the
+node names. If the target container has no `sandbox` user, run
 `docker exec -it -u <user> <container> zsh`.
 
 Option A forwards no ports. You cannot open `localhost:3000` in your laptop
@@ -41,7 +41,7 @@ browser through this option alone.
 > Container* reads `.devcontainer/devcontainer.json`, which names only
 > `docker-compose.yml`. It bypasses `.agro/scripts/docker-compose.sh` and applies
 > no compose overlays: no SSH, no host Docker socket, and no `composeOverrides`
-> entry. Create the sandbox with `agro sandbox install docker`, then attach.
+> entry. Start the sandbox through `agro`, then attach.
 > Details:
 > [lifecycle commands](lifecycle-commands.md#vs-code-reopen-in-container-applies-no-overlays).
 
@@ -50,7 +50,7 @@ browser through this option alone.
 1. Install the [Dev Containers](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers) extension.
 2. Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`).
 3. Run **Dev Containers: Attach to Running Container**.
-4. Select your sandbox. `agro sandbox list` prints the names.
+4. Select your sandbox. `agro hands list` prints the node names.
 
 VS Code forwards container ports to `localhost` on your laptop while the window
 stays attached. The **Ports** panel lists each forward. After you close or
@@ -143,8 +143,10 @@ services:
 
 ```bash
 agro config set composeOverrides /srv/agro/docker-compose.expose.yml --sandbox <name>
-agro stop <name> && agro sandbox install docker --name <name>
 ```
+
+The overlay applies when Compose next creates the container. `agro compose config`
+shows the merged file.
 
 A `0.0.0.0` bind exposes the port on every host interface, including a public
 one. Use `127.0.0.1` when only the host must reach it. Field reference:
@@ -175,7 +177,7 @@ when the sandbox runs on a remote host. Access stays private to your tailnet.
 
 ### Prerequisites
 
-- The sandbox runs (`agro ps <name>`).
+- The sandbox runs (`agro hands list`).
 - Sandbox Node satisfies the T3 Code range `^22.16 || ^23.11 || >=24.10`
   (`node -v`).
 - A provider is authenticated in the sandbox.

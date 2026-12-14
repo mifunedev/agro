@@ -17,7 +17,7 @@ your own overlay.
 
 ## 1. Prerequisites
 
-- The sandbox exists (`agro ps <name>` shows the container).
+- The sandbox exists (`docker ps` on the host shows the container).
 - You have an SSH key pair on the client machine. To create one, run
   `ssh-keygen -t ed25519`. You give AGRO the public key only.
 
@@ -40,16 +40,14 @@ agro config set access.sshAuthorizedKeys "ssh-ed25519 AAAA... you@laptop" --sand
 A public key is not a secret, so the key lives in `agro.json`. Field reference:
 [Configuration → Access](../configuration.md#access).
 
-Apply the change. Docker applies the overlay and the port only when
-`agro sandbox install docker` creates the container again:
-
-```bash
-agro stop <name> && agro sandbox install docker --name <name>
-```
+Docker applies the overlay and the port only when Compose next creates the
+container. `agro compose config` shows the merged file. No lifecycle door
+re-applies a registry entry; see
+[Removed verbs](../lifecycle-commands.md#removed-verbs).
 
 ### Port-collision preflight
 
-Before `agro sandbox install docker` creates the container, it checks the SSH
+Before `docker-compose.sh up` creates the container, it checks the SSH
 port. If another container or a host process holds the port, the command stops.
 It prints the owner and the next free port. It never takes a port from another
 sandbox.
@@ -108,9 +106,9 @@ host.
 ## 5. Optional: password auth
 
 Use key auth when you can. Password auth uses the `SANDBOX_PASSWORD` secret of
-the `sandbox` user. `agro sandbox install docker` generates a random
-32-character `SANDBOX_PASSWORD` for each sandbox. Run
-`agro secret get SANDBOX_PASSWORD --sandbox <name>` to read the generated value.
+the `sandbox` user. Write the value with
+`agro secret set SANDBOX_PASSWORD --sandbox <name>`. Run
+`agro secret get SANDBOX_PASSWORD --sandbox <name>` to read the value.
 
 > **Warning.** Never turn on password auth on a `0.0.0.0` bind. Set a password
 > of your own choice with `agro secret set SANDBOX_PASSWORD --sandbox <name>`

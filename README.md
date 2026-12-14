@@ -68,23 +68,18 @@ agro --help
 
 ### 2. Create the sandbox
 
-`agro sandbox install docker` runs from **any** directory and needs no project
-checkout.
+`agro hands create --provider docker --docker-socket` runs on the host and needs
+no project checkout.
 
-Set up the sandbox, then enter it. For checkout and persistent home options, see [Create the sandbox](docs/installation.md#create-the-sandbox).
+Create the brain, then enter it. See [Create the sandbox](docs/installation.md#create-the-sandbox).
 
 ```bash
-# Create a sandbox with the setup wizard
-agro sandbox install docker
+# Create a brain; replace <name> with your sandbox name
+agro hands create --provider docker --name <name> --docker-socket
 
-# Enter the sandbox; replace <name> with your sandbox name
+# Enter the sandbox
 agro shell <name>
 ```
-
-`--checkout` and `--home-mount` bind different paths, so one command can carry
-both.
-
-`--repo` is a deprecated alias for `--checkout`.
 
 ### 3. Install tools
 
@@ -268,7 +263,7 @@ configuration.
 For a sandbox running on your local machine:
 
 1. Install VS Code's [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
-2. On the host, run `agro sandbox list`. Confirm the status of your sandbox.
+2. On the host, run `agro hands list`. Confirm the status of your sandbox.
 3. Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`).
 4. Run **Dev Containers: Attach to Running Container**, then pick your sandbox.
 5. With **File → Open Folder**, open `/home/sandbox/harness`, the `~/harness` folder of the sandbox user.
@@ -336,7 +331,7 @@ Browse the [documentation](docs/README.md) or jump to a topic below.
 | Topic | Documentation |
 | --- | --- |
 | Getting started | [Quickstart](docs/quickstart.md) · [Installation](docs/installation.md) |
-| Sandbox setup | [Create a sandbox](docs/deployment-prebuilt-image.md) · [VS Code and SSH](docs/connecting.md) |
+| Sandbox setup | [The sandbox images](docs/deployment-prebuilt-image.md) · [VS Code and SSH](docs/connecting.md) |
 | Daily operation | [Lifecycle commands, stopping, and cleanup](docs/lifecycle-commands.md) |
 | Terminal workspace | [Herdr](docs/integrations/herdr.md) |
 | Coding harnesses | [Harness overview and setup guides](docs/harnesses/overview.md) |

@@ -4,6 +4,8 @@ import { agroEnvValue } from "../layout.js";
 
 export const SANDBOX_MARKER_FILE = "/etc/agro/sandbox";
 
+export const MIFUNETU_CONTRACT_FILE = "/etc/mifunetu-contract";
+
 export const DOCKERENV_FILE = "/.dockerenv";
 
 export const EXECUTION_TARGET_ENV = "AGRO_EXECUTION_TARGET";
@@ -22,7 +24,7 @@ function detectSandbox(
   const override = agroEnvValue(env, "EXECUTION_TARGET");
   if (override === "local") return { inside: true, rule: "override" };
   if (override === "docker-compose") return { inside: false, rule: "override" };
-  if (fileExists(SANDBOX_MARKER_FILE)) return { inside: true, rule: "marker" };
+  if (fileExists(SANDBOX_MARKER_FILE) || fileExists(MIFUNETU_CONTRACT_FILE)) return { inside: true, rule: "marker" };
   if (fileExists(DOCKERENV_FILE) && (env.SANDBOX_NAME ?? "") !== "") {
     return { inside: true, rule: "fallback" };
   }

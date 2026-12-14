@@ -3,13 +3,19 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
-  ExecutionExitError,
   ExecutionSpawnError,
   resolveExecutionTarget,
   type LifecycleRunner,
   type RunResult,
 } from "../lib/execution/index.js";
 import { requireLifecycleScript } from "../lib/execution/runner.js";
+import {
+  DOCKERENV_FILE,
+  MIFUNETU_CONTRACT_FILE,
+  runningInsideSandbox,
+  SANDBOX_MARKER_FILE,
+  sandboxFallbackWarning,
+} from "../lib/execution/detect.js";
 
 
 const cleanups: string[] = [];
@@ -58,51 +64,6 @@ function printArgvDump(root: string, opts: { socket: boolean }): string {
   lines.push("config");
   return `${lines.join("\n")}\n`;
 }
-
-
-describe("DockerComposeExecutionTarget.provision", () => {
-  it("delegates the EXACT vendored argv with inherited stdio, in exactly one child", async () => {
-    const root = makeRepo();
-    const script = addScript(root, "docker-compose.sh");
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    await resolveExecutionTarget({ projectRoot: root, run }).provision();
-
-    expect(calls).toEqual([
-      {
-        cmd: "bash",
-        args: [script, "--repo-dir", root, "up", "-d", "--build"],
-        opts: { stdio: "inherit" },
-      },
-    ]);
-  });
-
-  it("passes --no-build when build is false, and threads the child env through", async () => {
-    const root = makeRepo();
-    const script = addScript(root, "docker-compose.sh");
-    const { calls, run } = makeRunner([{ status: 0 }]);
-    const env = { ...process.env, AGRO_SANDBOX_IMAGE: "ghcr.io/x/y:pinned" };
-
-    await resolveExecutionTarget({ projectRoot: root, run, build: false, env }).provision();
-
-    expect(calls[0].args).toEqual([script, "--repo-dir", root, "up", "-d", "--no-build"]);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe("ghcr.io/x/y:pinned");
-  });
-
-  it("throws ExecutionExitError carrying the child's code — provision() has nowhere to return it", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    const { run } = makeRunner([{ status: 17 }]);
-
-    const err = await resolveExecutionTarget({ projectRoot: root, run })
-      .provision()
-      .then(() => undefined)
-      .catch((e: unknown) => e);
-
-    expect(err).toBeInstanceOf(ExecutionExitError);
-    expect((err as ExecutionExitError).exitCode).toBe(17);
-  });
-});
 
 
 describe("DockerComposeExecutionTarget.attach", () => {
@@ -258,16 +219,14 @@ describe("stdio: inherit streaming", () => {
     expect(result).toEqual({ exitCode: 0, stdout: "", stderr: "" });
   });
 
-  it("provision() and attach() always inherit — live build output and interactive shells", async () => {
+  it("attach() always inherits — interactive shells", async () => {
     const root = makeRepo();
-    addScript(root, "docker-compose.sh");
     const { calls, run } = makeRunner([{ status: 0 }]);
     const target = resolveExecutionTarget({ projectRoot: root, container: "my-box", run });
 
-    await target.provision();
     target.attach({ argv: ["zsh"], user: "sandbox", stdio: "capture" });
 
-    expect(calls.map((c) => c.opts.stdio)).toEqual(["inherit", "inherit"]);
+    expect(calls.map((c) => c.opts.stdio)).toEqual(["inherit"]);
   });
 });
 
@@ -357,11 +316,16 @@ function bareRoot(): string {
 }
 
 describe("requireLifecycleScript diagnostics", () => {
-  it("routes an image installation to the host image refresh, not to a self-upgrade verb", () => {
+  it("routes an image installation to the brain move on the host, not to a self-upgrade verb", () => {
     const message = diagnose("/opt/agro/dist/agro.js", makeRepo());
 
     expect(message).toContain("missing lifecycle script");
-    expect(message).toContain("sandbox install docker");
+    expect(message).toContain(
+      "move the brain on the host (`agro destroy <name> --keep-volume`, then " +
+        "`agro hands create --provider docker --name <name> --docker-socket --volume <volume>`), " +
+        "then `agro hands recreate <name>`",
+    );
+    expect(message).not.toMatch(/agro (sandbox|stop)\b/);
     expect(message).not.toContain("agro update");
     expect(message).not.toContain("agro vendor");
   });
@@ -370,12 +334,34 @@ describe("requireLifecycleScript diagnostics", () => {
     const message = diagnose("/usr/lib/node_modules/@mifune/agro/dist/agro.js", makeRepo());
 
     expect(message).toContain("`agro vendor`");
-    expect(message).not.toContain("sandbox install docker");
+    expect(message).not.toContain("hands create");
   });
 
   it("keeps the incomplete-payload diagnosis when neither control dir is present", () => {
     const message = diagnose("/usr/lib/node_modules/@mifune/agro/dist/agro.js", bareRoot());
 
     expect(message).toContain("incomplete");
+  });
+});
+
+describe("mifunetu node detection", () => {
+  const files = (...paths: string[]) => (p: string): boolean => paths.includes(p);
+  const node = files(MIFUNETU_CONTRACT_FILE, DOCKERENV_FILE);
+
+  it("names /etc/mifunetu-contract as the node marker", () => {
+    expect(MIFUNETU_CONTRACT_FILE).toBe("/etc/mifunetu-contract");
+  });
+
+  it("detects a mifunetu node from the contract file", () => {
+    expect(runningInsideSandbox({ SANDBOX_NAME: "alpha" }, node)).toBe(true);
+    expect(runningInsideSandbox({}, files(MIFUNETU_CONTRACT_FILE))).toBe(true);
+  });
+
+  it("prints no missing-marker warning on a mifunetu node", () => {
+    expect(sandboxFallbackWarning({ SANDBOX_NAME: "alpha" }, node)).toBeUndefined();
+  });
+
+  it("still warns on a container with neither marker", () => {
+    expect(sandboxFallbackWarning({ SANDBOX_NAME: "alpha" }, files(DOCKERENV_FILE))).toContain(SANDBOX_MARKER_FILE);
   });
 });

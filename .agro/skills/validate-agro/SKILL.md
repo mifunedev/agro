@@ -3,12 +3,12 @@ name: validate-agro
 description: |
   Validate AGRO itself, not a user application, on approved provider VMs.
   Run the fresh-install check, the hosting matrix, the cgroup probe, the
-  restart test, the Hermes generated home, and the Docker egress allowlist.
-  Set up or add a validation adapter, and drive an exe.dev VM through the
-  exe.dev command API. TRIGGER when: asked to validate a fresh AGRO install
-  or an AGRO release, run the hosting matrix, the cgroup probe, the restart
-  test, the Hermes generated home, or the Docker egress allowlist check, add
-  a validation adapter, or run validation commands on an exe.dev VM. Route
+  restart test, and the Hermes generated home. Set up or add a validation
+  adapter, and drive an exe.dev VM through the exe.dev command API.
+  TRIGGER when: asked to validate a fresh AGRO install or an AGRO release,
+  run the hosting matrix, the cgroup probe, the restart test, or the Hermes
+  generated home, add a validation adapter, or run validation commands on
+  an exe.dev VM. Route
   application work, a command on a hand, and host-or-hand selection to
   /hands.
 license: MIT
@@ -68,8 +68,7 @@ Run these scripts only through the validation procedure.
 - Adapters: [console](adapters/console.sh), [exedev](adapters/exedev.sh), and
   [vercel](adapters/vercel.sh).
 - Checks: [fresh install](checks/fresh-install.sh), [cgroups](checks/cg-probe.sh),
-  [hosting rows](checks/agro-rows.sh), [Hermes home](checks/hermes-home.sh), and
-  [Docker egress](checks/docker-egress.sh).
+  [hosting rows](checks/agro-rows.sh), and [Hermes home](checks/hermes-home.sh).
 
 ## Boundaries
 

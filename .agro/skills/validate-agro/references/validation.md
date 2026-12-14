@@ -8,7 +8,6 @@
    - [Fresh install](#main-scenario-fresh-install)
    - [Hosting matrix](#second-scenario-the-agro-hosting-matrix)
    - [Hermes generated home](#third-scenario-the-hermes-generated-home)
-   - [Docker egress](#fourth-scenario-the-docker-egress-allowlist)
 4. [Verify](#verify)
 5. [Cleanup](#cleanup)
 6. [Failure remedies](#failure-remedies)
@@ -87,7 +86,7 @@ Run these steps in order. A failed probe makes the later steps on that provider 
    tmux new-session -d -s rs-probe "bash $SKILL/scripts/run.sh exedev checks/cg-probe.sh"
    ```
 
-2. Run the rows `R01` to `R15` and `R02b`. On a plain VM, `checks/agro-rows.sh` uses host mode. On a VM that booted the AGRO image, the check uses image mode:
+2. Run the rows `R01` to `R15` and `R02b`. On a plain VM, `checks/agro-rows.sh` uses host mode: the check creates the brain `oh-hermes-mx` with `agro hands create --provider docker --name oh-hermes-mx --docker-socket` and runs `agro workspace create` in it. On a VM that booted the AGRO image, the check uses image mode:
 
    ```bash
    tmux new-session -d -s rs-rows "bash $SKILL/scripts/run.sh exedev checks/agro-rows.sh"
@@ -133,19 +132,6 @@ Set `AGRO_REF` to the branch under test. Start the run detached on the driver ho
 tmux new-session -d -s rs-hermes "AGRO_REF=<branch> bash $SKILL/scripts/run.sh exedev checks/hermes-home.sh"
 ```
 
-### Fourth scenario: the Docker egress allowlist
-
-`checks/docker-egress.sh` tests `access.egress` `allowlist` on a new VM. The check installs AGRO with the curl installer at `INSTALL_URL`. Then the check clones `AGRO_REF` (default `development`), builds the CLI from the clone, and runs `agro config set access.egress allowlist` in the clone. `agro sandbox install docker --checkout <clone> --yes` reads that setting and builds the sandbox image from the clone.
-
-The rows `E01` to `E20` check the install, the health, and the bootstrap readiness file `/run/agro/bootstrap.ready`. The rows also check the routes, an allowed GitHub request, a denied request with a `TCP_DENIED` line in `agro egress log`, `npm view`, and the Claude Code install. Then the rows check `agro egress reload` with a new host, three bypass attempts as root, and `agro destroy`.
-
-To test a branch, start the run detached on the driver host. Set `<branch>` to the branch name:
-
-```bash
-AGRO_REF=<branch> setsid nohup bash "$SKILL/scripts/run.sh" exedev checks/docker-egress.sh > run.out 2>&1 < /dev/null &
-cat run.out
-```
-
 ## Verify
 
 Copy each result from the actual log. Never write a predicted result.
@@ -181,7 +167,6 @@ Do not claim a pass from incomplete output.
 |---|---|---|
 | `INSTALL_URL` | `https://github.com/mifunedev/agro/releases/latest/download/install.sh` | The curl installer under test. |
 | `AGRO_JS_URL` | release | The `agro.js` bundle that the installer installs. |
-| `SANDBOX_IMAGE` | CLI default | The image for `agro sandbox install docker --image=<ref>`. |
 | `AGRO_REF` | default branch | The ref that row `R02` clones into the host workspace. `checks/hermes-home.sh` needs `AGRO_REF` and builds the CLI from that ref. |
 | `IMAGE` | provider default | The OCI image that the VM boots. The `exedev` adapter reads `IMAGE`. |
 | `KEEP` | `0` | `1` keeps the VM after the run. The log then ends with `== keep <name>`. |
@@ -197,9 +182,9 @@ Do not claim a pass from incomplete output.
 | `CONSOLE_SSH_IDENTITY` | none | The private key file for `ssh -i`. The `console` adapter needs this variable. |
 | `CONSOLE_SPEC` | `n4` | The node spec of the `console` adapter. When the console refuses the spec with `PAYMENTS_DISABLED`, `agro hands create` creates `n4` in the free tier. |
 
-`run.sh` forwards `INSTALL_URL`, `AGRO_JS_URL`, `SANDBOX_IMAGE`, and `AGRO_REF` into the VM and writes the build under test into the log. `run.sh` names each VM `agro-mx-<date>-<time>`. `run.sh` writes each log to `$MATRIX_OUT/<provider>-<check>-<YYYYmmdd-HHMMSS>.log`. `restart-test.sh` writes each log to `$MATRIX_OUT/<provider>-restart-<mode>-<YYYYmmdd-HHMMSS>.log`.
+`run.sh` forwards `INSTALL_URL`, `AGRO_JS_URL`, and `AGRO_REF` into the VM and writes the build under test into the log. `run.sh` names each VM `agro-mx-<date>-<time>`. `run.sh` writes each log to `$MATRIX_OUT/<provider>-<check>-<YYYYmmdd-HHMMSS>.log`. `restart-test.sh` writes each log to `$MATRIX_OUT/<provider>-restart-<mode>-<YYYYmmdd-HHMMSS>.log`.
 
-A branch run has three sources. `AGRO_JS_URL` sets the CLI bundle. `AGRO_REF` sets the host workspace scripts. `SANDBOX_IMAGE` sets the sandbox image. Image mode ignores `AGRO_REF`, because image mode uses the image seed.
+A branch run has two sources. `AGRO_JS_URL` sets the CLI bundle. `AGRO_REF` sets the host workspace scripts and the workspace in the brain. Host mode runs the `mifunetu` image that `agro hands create` pins. Image mode ignores `AGRO_REF`, because image mode uses the image seed.
 
 The driver rows run only after `checks/agro-rows.sh`. After that check prints `SUMMARY`, the driver runs three rows from outside the VM: `R09-disconnect`, `R10-ssh-inbound`, and `R11-https-port`. A run of any other check prints no driver row.
 

@@ -205,8 +205,8 @@ export const TOOL_CATALOG: readonly ToolEntry[] = Object.freeze([
     binary: "docker",
     verifyArgv: commandCheck("docker"),
     versionArgv: Object.freeze(["docker", "--version"]),
-    notInstallableReason: (bin: string): string =>
-      `The Docker CLI is installed in the base image. Note that the CLI being present says nothing about whether a daemon is reachable — \`${bin} ps <name>\` answers that.`,
+    notInstallableReason: (): string =>
+      "The Docker CLI is installed in the base image. Note that the CLI being present says nothing about whether a daemon is reachable — `docker info` answers that.",
     hostCapable: false,
     uninstallArgv: null,
     docsPath: TOOLS_DOC,

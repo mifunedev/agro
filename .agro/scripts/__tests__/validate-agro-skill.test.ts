@@ -35,9 +35,10 @@ describe("validate-agro skill", () => {
     expect(flat.length).toBeLessThanOrEqual(1024);
     expect(flat).toContain("TRIGGER when:");
     for (const term of ["fresh-install check", "hosting matrix", "cgroup probe", "restart test", "Hermes generated home",
-      "Docker egress allowlist", "validation adapter", "exe.dev command API"]) {
+      "validation adapter", "exe.dev command API"]) {
       expect(flat).toContain(term);
     }
+    expect(flat).not.toContain("egress");
     expect(flat).toContain("AGRO itself, not a user application");
     expect(flat).toContain("/hands");
     expect(flat).not.toMatch(/agro run|local\/docker|local\/msb/);
@@ -103,13 +104,13 @@ describe("validate-agro skill", () => {
     expect(validation).toContain("SKILL=.agro/skills/validate-agro");
     expect(validation).toContain("setsid bash .agro/skills/validate-agro/scripts/run.sh exedev");
     expect(validation).toContain("in the `hands` skill");
-    expect([...validation.matchAll(/^### (?:Main|Second|Third|Fourth) scenario:/gm)]).toHaveLength(4);
-    expect(validation).not.toMatch(/^### Fifth scenario/m);
+    expect([...validation.matchAll(/^### (?:Main|Second|Third) scenario:/gm)]).toHaveLength(3);
+    expect(validation).not.toMatch(/^### (?:Fourth|Fifth) scenario/m);
     for (const fn of ["preflight", "create", "exec", "destroy", "list"]) {
       expect(validation).toContain(`<p>_${fn}`);
     }
     expect([...adapters].sort()).toEqual(["console.sh", "exedev.sh", "vercel.sh"]);
-    expect([...checks].sort()).toEqual(["agro-rows.sh", "cg-probe.sh", "docker-egress.sh", "fresh-install.sh", "hermes-home.sh"]);
+    expect([...checks].sort()).toEqual(["agro-rows.sh", "cg-probe.sh", "fresh-install.sh", "hermes-home.sh"]);
     expect(scripts).toHaveLength(4);
     for (const [dir, files] of [["checks", checks], ["scripts", scripts]] as const) {
       for (const file of files) {
@@ -122,5 +123,27 @@ describe("validate-agro skill", () => {
         expect(source).toContain(`${adapter}_${fn}()`);
       }
     }
+  });
+
+  it("names only the node lifecycle doors in checks, scripts, and references", () => {
+    const retired = /agro (sandbox|stop|logs|ps)\b|sandbox install docker/;
+    for (const [dir, files] of [["checks", checks], ["scripts", scripts]] as const) {
+      for (const file of files) expect(read(`${dir}/${file}`), `${dir}/${file}`).not.toMatch(retired);
+    }
+    for (const [file, text] of Object.entries(docs)) expect(text, file).not.toMatch(retired);
+    expect(read("scripts/run.sh")).not.toContain("SANDBOX_IMAGE");
+    expect(reference("validation")).not.toContain("SANDBOX_IMAGE");
+  });
+
+  it("creates the host-mode brain with the hands door and stops it with pause and resume", () => {
+    const rows = read("checks/agro-rows.sh");
+    expect(rows).toContain('agro hands create --provider docker --name "$SBX" --docker-socket');
+    expect(rows).toContain('agro hands pause "$SBX"');
+    expect(rows).toContain('agro hands resume "$SBX"');
+    expect(rows).toContain('CTR="agro-hand-$SBX"');
+    expect(rows).not.toMatch(/agro restart "\$SBX"/);
+    const rationale = reference("rationale");
+    expect(rationale).toContain("`agro hands create --provider docker --docker-socket`");
+    expect(rationale).not.toContain("docker-egress");
   });
 });

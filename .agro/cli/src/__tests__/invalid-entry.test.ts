@@ -11,9 +11,27 @@ import {
   type LifecycleRunner,
 } from "../commands/lifecycle.js";
 import { runEgress } from "../commands/egress.js";
-import { runSandboxUpgrade } from "../services/sandbox-upgrade.js";
 import { InvalidSandboxEntryError } from "../lib/agro-config.js";
-import { runSandboxInstall } from "../commands/sandbox.js";
+
+const spawned = vi.hoisted(() => [] as unknown[][]);
+
+vi.mock("node:child_process", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:child_process")>();
+  const refuse = (name: string) => (...args: unknown[]): never => {
+    spawned.push([name, ...args]);
+    throw new Error(`invalid-entry.test: unstubbed child_process.${name}`);
+  };
+  const stubs = {
+    spawn: refuse("spawn"),
+    spawnSync: refuse("spawnSync"),
+    exec: refuse("exec"),
+    execSync: refuse("execSync"),
+    execFile: refuse("execFile"),
+    execFileSync: refuse("execFileSync"),
+    fork: refuse("fork"),
+  };
+  return { ...actual, ...stubs, default: { ...actual, ...stubs } };
+});
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -32,6 +50,7 @@ afterEach(() => {
   while (cleanups.length > 0) rmSync(cleanups.pop()!, { recursive: true, force: true });
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
+  expect(spawned).toEqual([]);
 });
 
 const ENTRY = "old-box";
@@ -92,19 +111,12 @@ function captureStderr(): { text: () => string } {
 describe("verbs on an entry with an invalid agro.json", () => {
   const verbs: Array<[string, (run: LifecycleRunner) => unknown]> = [
     ["shell", (run) => runShell({ bin: "agro", name: ENTRY, run }, silentIo().io)],
-    ["stop", (run) => runComposeVerb("stop", { bin: "agro", name: ENTRY, run })],
     ["restart", (run) => runComposeVerb("restart", { bin: "agro", name: ENTRY, run })],
-    ["logs", (run) => runComposeVerb("logs", { bin: "agro", name: ENTRY, run })],
-    ["ps", (run) => runComposeVerb("ps", { bin: "agro", name: ENTRY, run })],
     ["compose config", (run) => runComposeConfig({ bin: "agro", name: ENTRY, run })],
     ["destroy", (run) => runDestroy({ bin: "agro", name: ENTRY, run }, silentIo().io)],
     ["destroy", (run) => runDestroy({ bin: "agro", name: ENTRY, yes: true, run }, silentIo().io)],
     ["egress log", (run) => runEgress("log", { bin: "agro", name: ENTRY, run }, silentIo().io)],
     ["egress reload", (run) => runEgress("reload", { bin: "agro", name: ENTRY, run }, silentIo().io)],
-    [
-      "sandbox upgrade",
-      (run) => runSandboxUpgrade({ bin: "agro", name: ENTRY, version: "0.13.0", run }, silentIo().io),
-    ],
   ];
 
   it.each(verbs)("`agro %s` refuses, spawns nothing, and keeps the entry", async (command, invoke) => {
@@ -128,16 +140,12 @@ describe("verbs on an entry with an invalid agro.json", () => {
 
   it.each([
     [["shell", ENTRY], "shell"],
-    [["stop", ENTRY], "stop"],
     [["restart", ENTRY], "restart"],
-    [["logs", ENTRY], "logs"],
-    [["ps", ENTRY], "ps"],
     [["destroy", ENTRY], "destroy"],
     [["destroy", ENTRY, "--yes"], "destroy"],
     [["compose", "config"], "compose config"],
     [["egress", "log", ENTRY], "egress log"],
     [["egress", "reload", ENTRY], "egress reload"],
-    [["sandbox", "upgrade", ENTRY, "--version", "0.13.0"], "sandbox upgrade"],
   ])("`agro %s` exits 1 with the error and one remedy line", async (argv, command) => {
     const root = invalidEntry();
     const stderr = captureStderr();
@@ -182,7 +190,7 @@ describe("a verb that resolves its sandbox from the working directory", () => {
     );
     const { calls, run } = recorder();
 
-    expect(runComposeVerb("ps", { bin: "agro", cwd: join(checkout, "app"), run })).toBe(0);
+    expect(runComposeVerb("restart", { bin: "agro", cwd: join(checkout, "app"), run })).toBe(0);
     expect(calls.length).toBeGreaterThan(0);
     expect(calls.flat().some((arg) => arg.startsWith(healthy))).toBe(true);
     expect(calls.flat().some((arg) => arg.startsWith(invalid))).toBe(false);
@@ -206,8 +214,8 @@ describe("a verb that resolves its sandbox from the working directory", () => {
     healthyEntry("zz-other", "/nowhere");
     const { calls, run } = recorder();
 
-    expect(() => runComposeVerb("ps", { bin: "agro", cwd: join(checkout, "app"), run })).toThrow(
-      refusal(root, "ps").trimEnd(),
+    expect(() => runComposeVerb("restart", { bin: "agro", cwd: join(checkout, "app"), run })).toThrow(
+      refusal(root, "restart").trimEnd(),
     );
     expect(calls).toEqual([]);
     expect(readdirSync(root)).toEqual(["agro.json"]);
@@ -222,8 +230,8 @@ describe("a verb that resolves its sandbox from the working directory", () => {
     const healthy = healthyEntry("aa-parent", parent);
     const { calls, run } = recorder();
 
-    expect(() => runComposeVerb("ps", { bin: "agro", cwd: join(nested, "app"), run })).toThrow(
-      refusal(root, "ps").trimEnd(),
+    expect(() => runComposeVerb("restart", { bin: "agro", cwd: join(nested, "app"), run })).toThrow(
+      refusal(root, "restart").trimEnd(),
     );
     expect(calls).toEqual([]);
     expect(readdirSync(root)).toEqual(["agro.json"]);
@@ -240,8 +248,8 @@ describe("the openshell cleanup line", () => {
     writeFileSync(join(root, "agro.json"), body);
     const stderr = captureStderr();
 
-    expect(await runCli(["ps", ENTRY])).toBe(1);
-    expect(stderr.text()).toBe(refusal(root, "ps", detail ?? MALFORMED(root), null));
+    expect(await runCli(["restart", ENTRY])).toBe(1);
+    expect(stderr.text()).toBe(refusal(root, "restart", detail ?? MALFORMED(root), null));
     expect(stderr.text()).not.toContain("openshell");
   });
 
@@ -249,8 +257,8 @@ describe("the openshell cleanup line", () => {
     const root = invalidEntry({ name: undefined });
     const stderr = captureStderr();
 
-    expect(await runCli(["ps", ENTRY])).toBe(1);
-    expect(stderr.text()).toBe(refusal(root, "ps", undefined, ENTRY));
+    expect(await runCli(["restart", ENTRY])).toBe(1);
+    expect(stderr.text()).toBe(refusal(root, "restart", undefined, ENTRY));
   });
 });
 
@@ -261,7 +269,6 @@ describe("other verbs that target a registry entry", () => {
     [["secret", "set", "GH_TOKEN", "--sandbox", ENTRY], "secret set"],
     [["secret", "get", "GH_TOKEN", "--sandbox", ENTRY], "secret get"],
     [["secret", "list", "--sandbox", ENTRY], "secret list"],
-    [["sandbox", "install", "docker", "--name", ENTRY, "--yes"], "sandbox install"],
   ])("`agro %s` exits 1 with the error and the remedy and keeps the entry", async (argv, command) => {
     const root = invalidEntry();
     const before = readFileSync(join(root, "agro.json"), "utf8");
@@ -271,17 +278,6 @@ describe("other verbs that target a registry entry", () => {
     expect(stderr.text()).toBe(refusal(root, command));
     expect(readdirSync(root)).toEqual(["agro.json"]);
     expect(readFileSync(join(root, "agro.json"), "utf8")).toBe(before);
-  });
-
-  it("`agro sandbox install docker --name <invalid>` spawns nothing", async () => {
-    const root = invalidEntry();
-    const { calls, run } = recorder();
-
-    await expect(
-      runSandboxInstall({ bin: "agro", runtime: "docker", name: ENTRY, yes: true, run }, silentIo().io),
-    ).rejects.toThrow(refusal(root, "sandbox install").trimEnd());
-    expect(calls).toEqual([]);
-    expect(readdirSync(root)).toEqual(["agro.json"]);
   });
 
   it("`agro harness uninstall` refuses the invalid entry that names its container", async () => {

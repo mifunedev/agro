@@ -1,12 +1,14 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
+  chmodSync,
   cpSync,
   copyFileSync,
   existsSync,
   linkSync,
   mkdirSync,
   mkdtempSync,
+  readFileSync,
   rmSync,
   statSync,
   symlinkSync,
@@ -42,8 +44,32 @@ const RESOLVED_PAIRS = [
   "GIT_USER_NAME: Parity Probe",
 ];
 
-const dockerComposeAvailable =
-  spawnSync("docker", ["compose", "version"], { encoding: "utf8" }).status === 0;
+const FAKE_COMPOSE = [
+  "#!/usr/bin/env bash",
+  "set -euo pipefail",
+  'printf "%s\\t%s\\n" "$PWD" "$*" >> "$FAKE_COMPOSE_LOG"',
+  '[ "${1:-}" = compose ] || exit 64',
+  "shift",
+  "env_file=",
+  "first_compose_file=",
+  "while [ $# -gt 0 ]; do",
+  '  case "$1" in',
+  '    --env-file) env_file="$2"; shift 2 ;;',
+  '    -f) [ -n "$first_compose_file" ] || first_compose_file="$2"; shift 2 ;;',
+  '    config) shift; [ $# -eq 0 ] || exit 64; break ;;',
+  "    *) exit 64 ;;",
+  "  esac",
+  "done",
+  '[ -n "$first_compose_file" ] || exit 64',
+  '[ -n "$env_file" ] || env_file="$(dirname "$first_compose_file")/.env"',
+  "value() {",
+  '  [ -f "$env_file" ] || return 0',
+  '  sed -n "s/^$1=//p" "$env_file" | tail -n 1',
+  "}",
+  'printf "    container_name: %s\\n" "$(value SANDBOX_NAME)"',
+  'for key in TZ SANDBOX_PASSWORD GIT_USER_NAME; do printf "      %s: %s\\n" "$key" "$(value "$key")"; done',
+  "",
+].join("\n");
 
 let tmp: string;
 
@@ -86,10 +112,32 @@ function sameFile(a: string, b: string): boolean {
   return left.dev === right.dev && left.ino === right.ino;
 }
 
-function cleanEnv(): NodeJS.ProcessEnv {
-  const env = { ...process.env };
+function fakeCompose(): { bin: string; log: string } {
+  const bin = mkdtempSync(path.join(tmp, "fake-docker-"));
+  const docker = path.join(bin, "docker");
+  writeFileSync(docker, FAKE_COMPOSE);
+  chmodSync(docker, 0o755);
+  return { bin, log: path.join(tmp, "fake-compose.log") };
+}
+
+function cleanEnv(fake: { bin: string; log: string }): NodeJS.ProcessEnv {
+  const env = { ...process.env, PATH: `${fake.bin}:${process.env.PATH ?? ""}`, FAKE_COMPOSE_LOG: fake.log };
   for (const key of ["SANDBOX_NAME", "TZ", "SANDBOX_PASSWORD", "GIT_USER_NAME"]) delete env[key];
   return env;
+}
+
+function resolveBothPaths(root: string, fake: { bin: string; log: string }) {
+  const wrapper = spawnSync(
+    "bash",
+    [path.join(root, ".agro", "scripts", "docker-compose.sh"), "--repo-dir", root, "config"],
+    { encoding: "utf8", cwd: root, env: cleanEnv(fake) },
+  );
+  const vscode = spawnSync(
+    "docker",
+    ["compose", "-f", path.join(root, ".devcontainer", "docker-compose.yml"), "config"],
+    { encoding: "utf8", cwd: path.join(root, ".devcontainer"), env: cleanEnv(fake) },
+  );
+  return { wrapper, vscode };
 }
 
 beforeEach(() => {
@@ -142,28 +190,36 @@ describe("compose config path parity", () => {
     expect(wrapperArgv(root).join("\n")).not.toContain("harness-config.sh");
   });
 
-  it.skipIf(!dockerComposeAvailable)(
-    "resolves the same service through the wrapper and the VS Code path",
-    () => {
-      const root = scaffold();
-      rootEnv(root);
-      symlinkSync(path.join("..", ENV_BASENAME), path.join(root, ".devcontainer", ENV_BASENAME));
+  it("resolves the same service through the wrapper and the VS Code path", () => {
+    const root = scaffold();
+    rootEnv(root);
+    symlinkSync(path.join("..", ENV_BASENAME), path.join(root, ".devcontainer", ENV_BASENAME));
+    const fake = fakeCompose();
+    const { wrapper, vscode } = resolveBothPaths(root, fake);
 
-      const viaWrapper = spawnSync(
-        "bash",
-        [path.join(root, ".agro", "scripts", "docker-compose.sh"), "--repo-dir", root, "config"],
-        { encoding: "utf8", cwd: root, env: cleanEnv() },
-      ).stdout;
-      const viaVscode = spawnSync(
-        "docker",
-        ["compose", "-f", path.join(root, ".devcontainer", "docker-compose.yml"), "config"],
-        { encoding: "utf8", cwd: path.join(root, ".devcontainer"), env: cleanEnv() },
-      ).stdout;
+    expect(wrapper.status, wrapper.stderr).toBe(0);
+    expect(vscode.status, vscode.stderr).toBe(0);
+    for (const pair of RESOLVED_PAIRS) {
+      expect(wrapper.stdout).toContain(pair);
+      expect(vscode.stdout).toContain(pair);
+    }
 
-      for (const pair of RESOLVED_PAIRS) {
-        expect(viaWrapper).toContain(pair);
-        expect(viaVscode).toContain(pair);
-      }
-    },
-  );
+    const calls = readFileSync(fake.log, "utf8").trimEnd().split("\n");
+    expect(calls).toHaveLength(2);
+    expect(calls[0]).toContain(`compose --env-file ${path.join(root, ENV_BASENAME)} -f `);
+    expect(calls[0]).toMatch(/ config$/);
+    expect(calls[1]).toBe(
+      `${path.join(root, ".devcontainer")}\tcompose -f ${path.join(root, ".devcontainer", "docker-compose.yml")} config`,
+    );
+  });
+
+  it("resolves the drifted copy on the VS Code path and the canonical file through the wrapper", () => {
+    const root = scaffold();
+    rootEnv(root);
+    writeFileSync(path.join(root, ".devcontainer", ENV_BASENAME), DRIFTED_VALUES);
+    const { wrapper, vscode } = resolveBothPaths(root, fakeCompose());
+
+    expect(wrapper.stdout).toContain("container_name: parityprobe");
+    expect(vscode.stdout).toContain("container_name: driftedcopy");
+  });
 });

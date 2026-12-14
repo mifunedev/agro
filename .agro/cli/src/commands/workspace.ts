@@ -1,6 +1,7 @@
 import { existsSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { messageOf, spawnRunner, type LifecycleRunner } from "../lib/execution/runner.js";
+import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
+import { INSTALL_SET, recordInstallArgv } from "../lib/install-set.js";
 import { homeOf, writeTable } from "../lib/execution/status.js";
 import {
   DEFAULT_WORKSPACE_NAME,
@@ -39,6 +40,23 @@ interface WorkspaceRow {
 function recordedRoot(env: NodeJS.ProcessEnv, home: string): string | undefined {
   const configured = readHostConfig(env, home).harnessRoot;
   return typeof configured === "string" && configured !== "" ? resolve(configured) : undefined;
+}
+
+function failureOf(result: RunResult, step: string): string {
+  const detail = (result.stderr ?? "").trim();
+  if (detail !== "") return detail;
+  return result.error === undefined ? `${step} exited ${result.status ?? "without a status"}` : messageOf(result.error);
+}
+
+function recordWorkspace(root: string, home: string, run: LifecycleRunner): string | undefined {
+  const file = join(home, INSTALL_SET);
+  if (!existsSync(file)) return undefined;
+  const head = run("git", ["-C", root, "rev-parse", "HEAD"], { stdio: "capture" });
+  const commit = (head.stdout ?? "").trim();
+  if (head.status !== 0 || head.error !== undefined || commit === "") return failureOf(head, "git rev-parse HEAD");
+  const [cmd, ...args] = recordInstallArgv(file, "workspaces", root, commit);
+  const recorded = run(cmd, args, { stdio: "capture" });
+  return recorded.status === 0 && recorded.error === undefined ? undefined : failureOf(recorded, "the install set record");
 }
 
 function renderTable(rows: WorkspaceRow[], io: WorkspaceIO): void {
@@ -100,6 +118,12 @@ export async function runWorkspaceCreate(
       return 1;
     }
     io.stderr(`${bin} workspace: ${messageOf(err)}\n`);
+    return 1;
+  }
+
+  const recorded = recordWorkspace(root, home, run);
+  if (recorded !== undefined) {
+    io.stderr(`${bin} workspace: the workspace is ready, but recording it in ${join(home, INSTALL_SET)} failed: ${recorded}\n`);
     return 1;
   }
 

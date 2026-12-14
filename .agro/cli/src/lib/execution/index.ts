@@ -10,7 +10,7 @@ import type { ExecutionTarget } from "./target.js";
 export type ResolveExecutionTargetOptions = DockerComposeTargetOptions;
 
 export type ResolvedExecutionTarget = ExecutionTarget &
-  Required<Pick<ExecutionTarget, "provision" | "attach">>;
+  Required<Pick<ExecutionTarget, "attach">>;
 
 export function resolveExecutionTarget(
   opts: ResolveExecutionTargetOptions,
@@ -23,10 +23,6 @@ export function resolveExecutionTarget(
     });
   }
   return new DockerComposeExecutionTarget(opts);
-}
-
-export function nonEmpty(value: string | undefined): string | undefined {
-  return value === undefined || value === "" ? undefined : value;
 }
 
 export { DockerComposeExecutionTarget, type DockerComposeTargetOptions };
@@ -43,7 +39,6 @@ export {
   type LocalTargetOptions,
 } from "./local-target.js";
 export {
-  ExecutionExitError,
   ExecutionSpawnError,
   type LifecycleRunner,
   type RunResult,

@@ -138,14 +138,16 @@ describe.each(shells)("interactive %s banner harness detection", (_name, shell) 
     expect(onboardingLine(output, "pi")).toBe("[✗] pi not installed — run: agro harness install pi");
   });
 
-  it("lists only commands with a binary and the host log command under Compose init", () => {
-    expect(output).toContain("  Recovery commands: claude · agro logs (on the host)\n");
+  it("lists only commands with a binary and the host recovery log command under Compose init", () => {
+    expect(output).toContain("  Recovery commands: claude · docker logs <name> (on the host)\n");
+    expect(output).not.toContain("agro logs");
     expect(output).not.toContain("systemctl");
   });
 
   it("names the bootstrap unit status only when PID 1 is systemd", () => {
     const systemdOutput = renderBanner(shell, "systemd");
     expect(systemdOutput).toContain("  Recovery commands: claude · systemctl status agro-bootstrap.service\n");
+    expect(systemdOutput).not.toContain("docker logs");
     expect(systemdOutput).not.toContain("agro logs");
   });
 });

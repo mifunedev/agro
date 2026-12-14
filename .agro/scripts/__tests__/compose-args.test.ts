@@ -1,10 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
 import {
-  resolveExecutionTarget,
-  type LifecycleRunner,
-} from "../../cli/src/lib/execution/index.js";
-import {
   chmodSync,
   copyFileSync,
   existsSync,
@@ -20,7 +16,6 @@ import path from "node:path";
 
 const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const SCRIPT = path.join(REPO_ROOT, ".agro", "scripts", "docker-compose.sh");
-const COMPAT = path.join(REPO_ROOT, ".agro", "scripts", "paths.sh");
 
 let tmp: string;
 
@@ -470,59 +465,6 @@ describe("composeOverrides[] resolution order (issue #880)", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).not.toContain("from-oh-json.yml");
     expect(result.stdout).toContain(path.join(tmp, ".devcontainer", "docker-compose.yml"));
-  });
-});
-
-const TODAYS_SANDBOX_COMPOSE_ARGS = ["up", "-d", "--build"];
-
-describe("execution target argv equivalence (issue #733)", () => {
-  it("provision() expands to argv identical to today's, via --print-argv as the non-executing oracle", async () => {
-    mkdirSync(path.join(tmp, ".agro", "scripts"), { recursive: true });
-    const vendored = path.join(tmp, ".agro", "scripts", "docker-compose.sh");
-    copyFileSync(SCRIPT, vendored);
-    copyFileSync(COMPAT, path.join(tmp, ".agro", "scripts", "paths.sh"));
-    writeFileSync(path.join(tmp, ".devcontainer", ".env"), "SANDBOX_NAME=from-env\n");
-
-    const calls: { cmd: string; args: string[] }[] = [];
-    const run: LifecycleRunner = (cmd, args) => {
-      calls.push({ cmd, args: [...args] });
-      return { status: 0 };
-    };
-
-    await resolveExecutionTarget({ projectRoot: tmp, run }).provision();
-
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("bash");
-    const [script, ...rest] = calls[0].args;
-    expect(script).toBe(vendored);
-    expect(rest.slice(0, 2)).toEqual(["--repo-dir", tmp]);
-
-    const adapterComposeArgs = rest.slice(2);
-    expect(adapterComposeArgs).toEqual(TODAYS_SANDBOX_COMPOSE_ARGS);
-
-    const expand = (args: string[]): string[] => {
-      const result = spawnSync("bash", [script, "--repo-dir", tmp, "--print-argv", ...args], {
-        encoding: "utf8",
-      });
-      expect(result.stderr).toBe("");
-      expect(result.status).toBe(0);
-      return result.stdout.trimEnd().split("\n");
-    };
-    const viaAdapter = expand(adapterComposeArgs);
-    const viaToday = expand(TODAYS_SANDBOX_COMPOSE_ARGS);
-    expect(viaAdapter).toEqual(viaToday);
-
-    expect(viaAdapter).toEqual([
-      "docker",
-      "compose",
-      "--env-file",
-      path.join(tmp, ".devcontainer", ".env"),
-      "-f",
-      path.join(tmp, ".devcontainer", "docker-compose.yml"),
-      "up",
-      "-d",
-      "--build",
-    ]);
   });
 });
 

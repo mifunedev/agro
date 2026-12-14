@@ -31,7 +31,7 @@ With Node.js ≥ 22 on the host, install the npm package
 
 ```bash
 npm install -g @mifune/agro          # puts `agro` on your PATH
-npx @mifune/agro sandbox install docker   # or run it without a global install
+npx @mifune/agro hands create --provider docker --docker-socket   # or run it without a global install
 ```
 
 npm does not install Node. Without Node, use `install.sh`. The script downloads
@@ -109,34 +109,20 @@ with an existing nvm Node keeps that Node and its pin.
 
 ## Create the sandbox
 
-Run `agro sandbox install docker` on the host, from any directory:
+Run `agro hands create --provider docker --docker-socket` on the host:
 
 ```bash
-agro sandbox install docker
+agro hands create --provider docker --name <name> --docker-socket
+agro shell <name>
 ```
 
-The wizard asks for the sandbox name, the timezone, the git identity, SSH and
-its host port, the host Docker socket, and the host path for `/home/sandbox`. It
-writes `~/.agro/sandboxes/<name>/agro.json`. `--yes` keeps every default. Change
-a field later with `agro config set --sandbox <name> <field> <value>`. See
-[Configuration](configuration.md).
-
-Without `--checkout`, the sandbox runs `ghcr.io/mifunedev/agro:<CLI version>`
-and seeds its workspace from the image. To bind your own project at
-`/home/sandbox/harness`, pass its host path:
-
-```bash
-agro sandbox install docker --checkout "$PWD" --name <your-project>
-```
-
-The sandbox builds locally only when `<dir>/.devcontainer/Dockerfile` exists. A
-cold build takes about ten minutes. Image pins and build flags are in
-[Creating a sandbox](deployment-prebuilt-image.md).
+Then run `agro workspace create` and `agro harness install <harness>` in the
+brain. The images are in [The sandbox images](deployment-prebuilt-image.md).
 
 Check the sandbox health from the host:
 
 ```bash
-agro ps <name>
+agro hands list
 docker inspect --format '{{json .State.Health}}' <name>
 ```
 
@@ -178,9 +164,9 @@ Flags are in [Lifecycle commands → `agro vendor`](lifecycle-commands.md#equipp
 ## What's installed
 
 The image is Debian Trixie (slim). The `sandbox` user is in sudoers with
-`ALL=(ALL) ALL`, so `sudo` asks for the password. `agro sandbox install docker`
-generates a random `SANDBOX_PASSWORD` for each sandbox. Run
-`agro secret get SANDBOX_PASSWORD` to read the generated value.
+`ALL=(ALL) ALL`, so `sudo` asks for the password. The password is the
+`SANDBOX_PASSWORD` secret. Run `agro secret get SANDBOX_PASSWORD` to read the
+value.
 
 ### Agent CLIs
 
@@ -381,8 +367,7 @@ One mount at `/home/sandbox` holds every agent login, the GitHub CLI token, the
 SSH keys, shell history, and every install. By default, the mount is the Docker
 named volume `<name>_workspace`.
 
-To keep the home at a host path, pass `--home-mount <dir>` at create time, or set
-`storage.homePath`:
+To keep the home of a registry sandbox at a host path, set `storage.homePath`:
 
 ```bash
 agro config set --sandbox <name> storage.homePath /srv/agro-home
@@ -393,14 +378,14 @@ it. Never use your host `$HOME`. After `<name>_workspace` exists,
 `agro config set storage.homePath` refuses, because the next start would orphan
 every file in that volume. `--force` overrides the refusal.
 
-The workspace at `/home/sandbox/harness` is inside that mount. A `--checkout`
+The workspace at `/home/sandbox/harness` is inside that mount. A checkout
 bind replaces it with your checkout.
 
 On every boot, the entrypoint copies each top-level entry of `/opt/home-seed`
 that the mount does not have. It never changes an entry that exists.
 
 `agro destroy` and `docker compose down -v` delete the named volume and every
-login in it. Use `agro stop` to keep them. `agro destroy` does not delete a
+login in it. Use `agro hands pause <name>` to keep them. `agro destroy` does not delete a
 `storage.homePath` directory.
 
 Add volumes or bind mounts with overlay paths in `composeOverrides[]` in

@@ -25,10 +25,15 @@ import {
   CLI_DIR,
   CLI_PACKAGE,
   CURRENT_LINK,
+  GUARD_BIN_LINK,
+  GUARD_BIN_TARGET,
   INSTALL_SET,
   isCliVersion,
   parseInstallSet,
+  SAFETY_NET_VERSION,
   serializeInstallSet,
+  STAGED_GUARD_BIN,
+  STAGED_GUARD_MANIFEST,
   stagedDir,
   type InstallSet,
 } from "../lib/install-set.js";
@@ -59,6 +64,8 @@ export interface SelfUpgradeOptions {
 export const DEFAULT_ARTIFACT_URL = "https://github.com/mifunedev/agro/releases/latest/download/agro.js";
 export const PROBE_TIMEOUT_MS = 30_000;
 export const NODE_CONTRACT_FILE = "/etc/mifunetu-contract";
+export const ROLLBACK_FLOOR = "0.50.0";
+export const INSTALL_MAPS_SINCE = "0.51.0";
 
 const CONTRACT = /^[1-9][0-9]*$/;
 const RELEASE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -169,6 +176,12 @@ function readInstallSet(path: string): InstallSet | undefined {
   return parsed.value;
 }
 
+function carriedInstalls(target: string, live: InstallSet | undefined): Pick<InstallSet, "harnesses" | "workspaces"> {
+  if (live === undefined || compareCore(target, INSTALL_MAPS_SINCE) < 0) return {};
+  const { harnesses, workspaces } = live;
+  return { ...(harnesses === undefined ? {} : { harnesses }), ...(workspaces === undefined ? {} : { workspaces }) };
+}
+
 function validInstallSet(set: InstallSet): string {
   const text = serializeInstallSet(set);
   const parsed = parseInstallSet(text);
@@ -184,16 +197,28 @@ function relink(link: string, target: string): void {
   renameSync(next, link);
 }
 
-function makeLive(home: string, version: string): void {
-  relink(join(home, CURRENT_LINK), version);
-  const bin = join(home, BIN_LINK);
+function ensureLink(link: string, target: string): void {
   let linked: string | undefined;
   try {
-    linked = readlinkSync(bin);
+    linked = readlinkSync(link);
   } catch {
     linked = undefined;
   }
-  if (linked !== BIN_TARGET) relink(bin, BIN_TARGET);
+  if (linked !== target) relink(link, target);
+}
+
+function makeLive(home: string, version: string): void {
+  relink(join(home, CURRENT_LINK), version);
+  ensureLink(join(home, BIN_LINK), BIN_TARGET);
+  ensureLink(join(home, GUARD_BIN_LINK), GUARD_BIN_TARGET);
+}
+
+function stagedGuardVersion(dir: string): unknown {
+  try {
+    return JSON.parse(readFileSync(join(dir, STAGED_GUARD_MANIFEST), "utf8"))?.version;
+  } catch {
+    return undefined;
+  }
 }
 
 function npmOut(deps: SelfUpgradeDeps, args: string[], cwd?: string): string {
@@ -258,8 +283,12 @@ function stageAndVerify(home: string, version: string, deps: SelfUpgradeDeps): S
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   try {
-    step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg]));
+    step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg, `cc-safety-net@${SAFETY_NET_VERSION}`]));
     return step("verify", () => {
+      const guard = stagedGuardVersion(dir);
+      if (guard !== SAFETY_NET_VERSION || !existsSync(join(dir, STAGED_GUARD_BIN))) {
+        throw new Error(`the staged cc-safety-net is ${JSON.stringify(guard)}, not ${SAFETY_NET_VERSION}`);
+      }
       const audit = deps.npm(["audit", "signatures"], dir);
       if (audit.status !== 0) throw new Error(`npm audit signatures exited ${audit.status} ${audit.stderr.trim()}`.trimEnd());
       if (!audit.stdout.includes("verified attestation")) throw new Error("npm audit signatures reported no verified attestation");
@@ -336,6 +365,7 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
       provenance: staged[0].provenance,
       previous,
       baselayerContract: needed,
+      ...carriedInstalls(target, live),
     });
     writeFileSync(`${recordPath}.tmp`, record);
   } catch (err) {
@@ -372,6 +402,7 @@ function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: Sel
     provenance: live.provenance,
     previous: live.version,
     baselayerContract: baselayerContract as number,
+    ...carriedInstalls(live.previous, live),
   });
   if (opts.dryRun) {
     io.stdout(`${PREFIX}: [dry-run] would roll back from ${live.version} to ${live.previous}\n`);
@@ -385,6 +416,12 @@ function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: Sel
 }
 
 export async function runSelfUpgrade(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): Promise<number> {
+  if (opts.version !== undefined && compareCore(opts.version, ROLLBACK_FLOOR) < 0) {
+    io.stderr(
+      `${PREFIX}: refusing ${opts.version}: the rollback floor is ${ROLLBACK_FLOOR}, the first release with --rollback; nothing changed\n`,
+    );
+    return 1;
+  }
   try {
     if (usesStagedInstall(opts, deps)) return opts.rollback ? stagedRollback(opts, deps, io) : stagedUpdate(opts, deps, io);
   } catch (err) {

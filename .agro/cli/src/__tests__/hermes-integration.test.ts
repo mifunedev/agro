@@ -176,11 +176,11 @@ describe("Hermes installation postconditions", () => {
     expect(install.env?.HERMES_HOME).toBe(join(t.root, ".hermes"));
     expect(install.env?.AGRO_PROJECT_ROOT).toBe(t.root);
     expect(t.calls.filter(c => c.args.includes("--hermes-only"))).toHaveLength(2);
-    expect(t.calls.filter(c => c.cmd === "hermes")).toHaveLength(2);
+    const configure = t.calls.find(c => c.args.includes("configure"))!;
+    expect(t.calls.slice(0, t.calls.indexOf(configure)).filter(c => c.cmd === "hermes")).toHaveLength(2);
     expect(t.calls[0].args).toContain(t.root);
     expect(t.calls[1].args).toContain("scripts/link-providers.sh");
     expect(install.env?.AGRO_PROJECT_ROOT).toBe(t.root);
-    const configure = t.calls.find(c => c.args.includes("configure"))!;
     expect(configure).toBeDefined();
     expect(configure.args).toContain(t.root);
     expect(configure.args).toContain(join(t.root, ".hermes"));

@@ -96,6 +96,8 @@ export interface HandRequest {
   t3?: boolean;
   codeServer?: boolean;
   sshKeyIds?: string[];
+  dockerSocket?: boolean;
+  volume?: string;
 }
 
 export interface ForkOutcome {

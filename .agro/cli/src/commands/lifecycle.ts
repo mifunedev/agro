@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { basename, join, sep } from "node:path";
 import {
-  ExecutionExitError,
   ExecutionSpawnError,
   HostOnlyError,
   resolveExecutionTarget,
@@ -18,7 +17,7 @@ import {
 import { renderComposeEnv } from "../lib/config-render.js";
 import { getAgroConfigValue, agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
-import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
+import { DEFAULT_SANDBOX_NAME, agroEnvPair } from "../lib/layout.js";
 import {
   SANDBOX_NAME_PATTERN,
   entryRoot,
@@ -30,10 +29,8 @@ import {
 } from "../lib/registry.js";
 import type { HandSource, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
-import { setEnvValue } from "../lib/env-file.js";
-import { ensureSandboxPassword } from "../lib/secrets.js";
+import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import * as prompt from "../lib/prompt.js";
-import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 
 
 export interface LifecycleIO {
@@ -79,30 +76,6 @@ export function withComposeEnvFile<T>(root: string, fn: (extraArgs: string[]) =>
   }
 }
 
-export async function withComposeEnvFileAsync<T>(
-  root: string,
-  fn: (extraArgs: string[]) => Promise<T>,
-): Promise<T> {
-  if (!existsSync(agroConfigPath(root))) return await fn([]);
-  const dir = composeEnvDir();
-  try {
-    return await fn(["--extra-env-file", writeComposeEnv(root, dir)]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-export interface SandboxOptions extends LifecycleOptions {
-  /** `--image` was passed (run the prebuilt image; implies `--no-build`). */
-  image?: boolean;
-  /** Explicit ref from `--image=<ref>`; when set it wins over `agro.json`. */
-  imageRef?: string;
-  /** `--no-build` was passed (suppress the local build, reuse an existing image). */
-  noBuild?: boolean;
-  /** Print the docker compose argv instead of provisioning anything. */
-  printArgv?: boolean;
-}
-
 function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
   if (existsSync(agroConfigPath(entry.root))) {
@@ -136,109 +109,6 @@ function configuredString(root: string, path: string): string | undefined {
 function fromProcessEnv(key: string): string | undefined {
   const value = process.env[key];
   return value !== undefined && value !== "" ? value : undefined;
-}
-
-function dockerSocketConfigured(root: string): boolean {
-  return configuredField(root, "access.dockerSocket") !== undefined;
-}
-
-async function maybePromptDockerSocket(root: string, io: LifecycleIO, bin: string): Promise<void> {
-  if (dockerSocketConfigured(root)) return;
-  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-  if (!interactive) return;
-  const envDir = join(root, ".devcontainer");
-  if (!existsSync(envDir)) return;
-  const askFn = io.ask ?? prompt.ask;
-  const answer = (
-    await askFn(
-      "Mount host Docker socket into the sandbox? (effectively host root — enable only if the agent must drive Docker) [y/N]",
-    )
-  )
-    .trim()
-    .toLowerCase();
-  const enabled = answer === "y" || answer === "yes";
-  setEnvValue(root, "DOCKER_SOCKET", enabled ? "true" : "false", bin);
-  io.stdout(
-    enabled
-      ? "DOCKER_SOCKET=true — host Docker socket will be mounted\n"
-      : "DOCKER_SOCKET=false — host Docker socket stays unmounted\n",
-  );
-}
-
-export function configuredImage(root: string): string | undefined {
-  return agroEnvValue(process.env, "SANDBOX_IMAGE") ?? configuredString(root, "image.ref");
-}
-
-export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise<number> {
-  const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
-
-  // `--image` implies `--no-build` (skipping the build is the whole point);
-  // `--no-build` on its own suppresses the build without pinning an image.
-  const useImage = opts.image === true || opts.imageRef !== undefined;
-  const useNoBuild = useImage || opts.noBuild === true;
-  const imageRef = useImage
-    ? (opts.imageRef ?? configuredImage(root) ?? officialImageRef(AGRO_VERSION))
-    : undefined;
-  const env: NodeJS.ProcessEnv | undefined =
-    imageRef === undefined ? undefined : { ...process.env, ...agroEnvPair("SANDBOX_IMAGE", imageRef) };
-
-  if (opts.printArgv === true) {
-    const script = requireLifecycleScript(root, "docker-compose.sh");
-    return withComposeEnvFile(root, (extraArgs) => {
-      const r = run(
-        "bash",
-        [
-          script,
-          "--repo-dir",
-          root,
-          ...extraArgs,
-          "--print-argv",
-          "up",
-          "-d",
-          useNoBuild ? "--no-build" : "--build",
-        ],
-        { stdio: "inherit", ...(env ? { env } : {}) },
-      );
-      assertSpawned(r, `bash ${script}`);
-      return r.status ?? 1;
-    });
-  }
-
-  if (runningInsideSandbox()) {
-    io.stderr(`${new HostOnlyError(`\`${opts.bin} sandbox\``).message}\n`);
-    return 1;
-  }
-  await maybePromptDockerSocket(root, io, opts.bin);
-  requireLifecycleScript(root, "docker-compose.sh");
-  ensureSandboxPassword(root);
-
-  if (imageRef !== undefined) {
-    io.stdout(`image mode: ${imageRef} (skipping local build)\n`);
-  } else if (useNoBuild) {
-    io.stdout("no-build mode: reusing the existing image (skipping local build)\n");
-  }
-
-  try {
-    await withComposeEnvFileAsync(root, async (extraArgs) => {
-      const target = resolveExecutionTarget({
-        projectRoot: root,
-        run,
-        build: !useNoBuild,
-        ...(extraArgs.length > 0 ? { extraEnvFile: extraArgs[1] } : {}),
-        ...(env ? { env } : {}),
-      });
-      await target.provision();
-    });
-    return 0;
-  } catch (err) {
-    if (err instanceof ExecutionExitError) return err.exitCode;
-    if (err instanceof HostOnlyError) {
-      io.stderr(`${err.message}\n`);
-      return 1;
-    }
-    throw err;
-  }
 }
 
 export function configuredContainerName(root: string): string | undefined {
@@ -348,10 +218,7 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
 }
 
 const COMPOSE_VERBS = Object.freeze({
-  stop: Object.freeze(["stop"]),
   restart: Object.freeze(["restart"]),
-  logs: Object.freeze(["logs", "-f"]),
-  ps: Object.freeze(["ps"]),
   destroy: Object.freeze(["down", "-v"]),
 });
 
@@ -361,7 +228,7 @@ export function composeVerbs(): ComposeVerb[] {
   return Object.keys(COMPOSE_VERBS) as ComposeVerb[];
 }
 
-const HOST_ONLY_COMPOSE_VERBS: ReadonlySet<ComposeVerb> = new Set(["stop", "restart", "destroy"]);
+const HOST_ONLY_COMPOSE_VERBS: ReadonlySet<ComposeVerb> = new Set(["restart", "destroy"]);
 
 function hostOnlyRefusal(bin: string, verb: string): string {
   return `${new HostOnlyError(`\`${bin} ${verb}\``).message}\n`;
@@ -376,11 +243,15 @@ export function runComposeVerb(
     process.stderr.write(hostOnlyRefusal(opts.bin, verb));
     return 1;
   }
+  return runCompose(verb, COMPOSE_VERBS[verb], opts, extra);
+}
+
+function runCompose(verb: ComposeVerb, composeArgs: readonly string[], opts: SandboxTargetOptions, extra: string[] = []): number {
   const run = opts.run ?? spawnRunner;
   const root = sandboxRoot(opts, `${opts.bin} ${verb}`);
   const script = requireLifecycleScript(root, "docker-compose.sh");
   return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, ...COMPOSE_VERBS[verb], ...extra], {
+    const r = run("bash", [script, ...extraArgs, ...composeArgs, ...extra], {
       stdio: "inherit",
     });
     assertSpawned(r, `bash ${script} ${verb}`);
@@ -420,10 +291,62 @@ export function namedVolumes(root: string): string[] {
 
 export interface DestroyOptions extends SandboxTargetOptions {
   yes?: boolean;
+  keepVolume?: boolean;
+  dockerHands?: () => DockerHandProvider;
 }
 
 export function destroyConfirmationPhrase(root: string): string {
   return sandboxName(root);
+}
+
+async function confirmByName(
+  opts: DestroyOptions,
+  io: LifecycleIO,
+  name: string,
+  noun: string,
+  explain: () => void,
+): Promise<boolean> {
+  if (opts.yes === true) return true;
+  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
+  if (!interactive) {
+    io.stderr(
+      `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
+        "re-run with --yes to confirm non-interactively\n",
+    );
+    return false;
+  }
+  io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
+  explain();
+  const askFn = io.ask ?? prompt.ask;
+  const answer = (await askFn(`Type the ${noun} name \`${name}\` to destroy it:`)).trim();
+  if (answer !== name) {
+    io.stderr(`${opts.bin} destroy: aborted — nothing was removed\n`);
+    return false;
+  }
+  return true;
+}
+
+async function destroyBrain(opts: DestroyOptions, io: LifecycleIO, provider: DockerHandProvider, brain: BrainNode): Promise<number> {
+  const keep = opts.keepVolume === true;
+  const confirmed = await confirmByName(opts, io, brain.name, "brain", () => {
+    io.stdout(
+      keep
+        ? `\`docker rm -f\` removes the brain container ${brain.container} and keeps its home volume:\n\n  ${brain.volume}\n\n`
+        : `\`docker rm -f\` removes the brain container ${brain.container}, and \`docker volume rm\`\n` +
+            `deletes its home volume with everything in it:\n\n  ${brain.volume}\n\n` +
+            "That is the provider authentication the volume holds — every agent CLI\n" +
+            "login, the gh CLI token, and the SSH keys. Sign-in starts over.\n\n",
+    );
+  });
+  if (!confirmed) return 1;
+  const removed = await provider.destroyBrain(brain, keep);
+  if (!removed.ok) {
+    io.stderr(`${opts.bin} destroy: ${removed.error}\n`);
+    return 1;
+  }
+  const volume = keep ? `kept the volume ${brain.volume}` : `the volume ${brain.volume}`;
+  io.stdout(`destroyed the brain ${brain.name}: removed the container ${brain.container} and ${volume}\n`);
+  return 0;
 }
 
 export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise<number> {
@@ -431,23 +354,29 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     io.stderr(hostOnlyRefusal(opts.bin, "destroy"));
     return 1;
   }
+  if (opts.name !== undefined && !registeredSandbox(opts.name)) {
+    const provider = opts.dockerHands?.() ?? (await import("./hands.js")).dockerHandProvider();
+    const brain = await provider.brain(opts.name);
+    if (!brain.ok) {
+      io.stderr(`${opts.bin} destroy: ${brain.error}\n`);
+      return 1;
+    }
+    if (brain.value !== undefined) return destroyBrain(opts, io, provider, brain.value);
+  }
   const { root, config } = sandboxEntry(opts, `${opts.bin} destroy`);
   const name = destroyConfirmationPhrase(root);
 
-  if (opts.yes !== true) {
-    const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-    if (!interactive) {
-      io.stderr(
-        `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
-          "re-run with --yes to confirm non-interactively\n",
-      );
-      return 1;
-    }
-
+  const keep = opts.keepVolume === true;
+  const confirmed = await confirmByName(opts, io, name, "sandbox", () => {
     const homePath = config.storage?.homePath;
-    io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
-
-    if (homePath !== undefined && homePath !== "") {
+    if (keep) {
+      const volumes = namedVolumes(root).map((volume) => `${name}_${volume}`);
+      io.stdout(
+        "`docker compose down` removes the containers and keeps " +
+          (volumes.length > 0 ? `these named volumes:\n\n  ${volumes.join("\n  ")}\n\n` : "every named volume this project owns.\n\n"),
+      );
+      if (homePath !== undefined && homePath !== "") io.stdout(`The home on the host bind at ${homePath} stays too.\n\n`);
+    } else if (homePath !== undefined && homePath !== "") {
       io.stdout("`docker compose down -v` removes the containers.\n");
       io.stdout(
         `This sandbox keeps its home on a host bind at ${homePath}, which \`down -v\`\n` +
@@ -467,16 +396,12 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
           "login, the gh CLI token, and the SSH keys. Sign-in starts over.\n\n",
       );
     }
+  });
+  if (!confirmed) return 1;
 
-    const askFn = io.ask ?? prompt.ask;
-    const answer = (await askFn(`Type the sandbox name \`${name}\` to destroy it:`)).trim();
-    if (answer !== name) {
-      io.stderr(`${opts.bin} destroy: aborted — nothing was removed\n`);
-      return 1;
-    }
-  }
-
-  const code = runComposeVerb("destroy", { ...opts, name: basename(root) });
+  const code = keep
+    ? runCompose("destroy", ["down"], { ...opts, name: basename(root) })
+    : runComposeVerb("destroy", { ...opts, name: basename(root) });
   if (code === 0 && root.startsWith(registryRoot() + sep)) {
     rmSync(root, { recursive: true, force: true });
     io.stdout(`removed the sandbox entry ${root}\n`);

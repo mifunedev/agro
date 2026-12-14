@@ -53,10 +53,6 @@ export class LocalExecutionTarget implements ExecutionTarget {
     this.workspace = { hostRoot: opts.projectRoot, targetRoot: opts.projectRoot };
   }
 
-  async provision(): Promise<void> {
-    throw new HostOnlyError(`\`${activeBin()} sandbox\``);
-  }
-
   async destroy(): Promise<void> {
     throw new HostOnlyError(`\`${activeBin()} destroy\``);
   }

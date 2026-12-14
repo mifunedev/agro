@@ -40,6 +40,13 @@ export function installedCell(value: boolean | null): string {
   return value === null ? "?" : value ? "yes" : "no";
 }
 
+function startNode(bin: string): string {
+  return (
+    `Start it on the host with \`${bin} restart <name>\` (or \`docker start <name>\`), ` +
+    `or with \`${bin} hands resume <name>\` for a hand`
+  );
+}
+
 export function writeInstalledNote(
   write: (s: string) => void,
   items: readonly { location: string; installed: boolean | null }[],
@@ -49,7 +56,7 @@ export function writeInstalledNote(
   if (items.some((r) => r.location === "host")) {
     write(`\nINSTALLED reports the host prefix ${hostPrefix} — the sandbox is not running.\n`);
   } else if (items.some((r) => r.installed === null)) {
-    write(`\nINSTALLED is \`?\` — the sandbox is not running. Start it with \`${bin} sandbox\`.\n`);
+    write(`\nINSTALLED is \`?\` — the sandbox is not running. ${startNode(bin)}.\n`);
   }
 }
 
@@ -147,7 +154,7 @@ export function sandboxRefusal(bin: string, noun: string, status: string): strin
   }
   return (
     `${bin} ${noun}: the sandbox is not running (${status}).\n` +
-    `Start it with \`${bin} sandbox\`, then re-run this command.\n`
+    `${startNode(bin)}, then re-run this command.\n`
   );
 }
 

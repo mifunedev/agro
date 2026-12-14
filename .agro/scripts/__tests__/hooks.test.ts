@@ -590,6 +590,16 @@ describe.concurrent("cc-safety-net wiring", () => {
     expect(compose).toMatch(/CC_SAFETY_NET_WORKTREE[=:]\s*1/);
   });
 
+  it("pins the same version for every agro CLI install path from the one constant in install-set.ts", () => {
+    expect(readFileSync(join(ROOT, ".agro/cli/src/lib/install-set.ts"), "utf8")).toContain(`export const SAFETY_NET_VERSION = "${pin}";`);
+    for (const rel of [".agro/cli/src/lib/hands/docker-provider.ts", ".agro/cli/src/commands/self-upgrade.ts"]) {
+      const text = readFileSync(join(ROOT, rel), "utf8");
+      expect(text, rel).toContain("SAFETY_NET_VERSION");
+      expect(text, rel).not.toContain(pin);
+      expect(text, rel).not.toMatch(/cc-safety-net@[0-9]/);
+    }
+  });
+
   const bin = spawnSync("sh", ["-c", "command -v cc-safety-net"], { encoding: "utf8" }).stdout.trim();
 
   it.skipIf(bin === "").each<[Decision, string]>([

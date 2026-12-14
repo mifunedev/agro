@@ -20,11 +20,14 @@ import { dirname, join } from "node:path";
 import {
   DEFAULT_ARTIFACT_URL,
   defaultDeps,
+  INSTALL_MAPS_SINCE,
   PROBE_TIMEOUT_MS,
+  ROLLBACK_FLOOR,
   runSelfUpgrade,
   type RunResult,
   type SelfUpgradeDeps,
 } from "../commands/self-upgrade.js";
+import { SAFETY_NET_VERSION } from "../lib/install-set.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -454,6 +457,17 @@ function writePackage(prefix: string, p: FakePackage): void {
   );
 }
 
+const GUARD = `cc-safety-net@${SAFETY_NET_VERSION}`;
+const GUARD_TARGET = "../../.agro/cli/current/node_modules/.bin/cc-safety-net";
+
+function writeGuard(prefix: string, version: string): void {
+  const pkg = join(prefix, "node_modules", "cc-safety-net");
+  writeExecutable(join(pkg, "dist", "index.js"), `#!/usr/bin/env node\nconsole.log(${JSON.stringify(version)});\n`);
+  writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "cc-safety-net", version }));
+  mkdirSync(join(prefix, "node_modules", ".bin"), { recursive: true });
+  symlinkSync("../cc-safety-net/dist/index.js", join(prefix, "node_modules", ".bin", "cc-safety-net"));
+}
+
 interface Node {
   root: string;
   home: string;
@@ -497,6 +511,7 @@ interface StagedOptions {
   env?: NodeJS.ProcessEnv;
   currentVersion?: string;
   onInstall?: (prefix: string) => void;
+  guard?: string | null;
 }
 
 interface Staged {
@@ -545,6 +560,7 @@ function staged(n: Node, o: StagedOptions = {}): Staged {
             return { status: o.installStatus ?? 1, stdout: "", stderr: "npm ERR! E404\n" };
           }
           writePackage(prefix, { version, prints: o.prints, contract: Number(o.contracts?.[version] ?? "1") });
+          if (args.includes(GUARD) && o.guard !== null) writeGuard(prefix, o.guard ?? SAFETY_NET_VERSION);
           return ok(`added 1 package`);
         }
         if (args[0] === "audit") {
@@ -607,7 +623,7 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.npmCalls).toEqual([
       { args: ["view", "@mifune/agro@latest", "version"] },
       { args: ["view", "@mifune/agro@0.50.0", "agro.baselayerContract"] },
-      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0"] },
+      { args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD] },
       { args: ["audit", "signatures"], cwd: staging(n, "0.50.0") },
       { args: ["view", "@mifune/agro@0.50.0", "dist.attestations.provenance.predicateType"] },
     ]);
@@ -819,28 +835,28 @@ describe("self-upgrade — staged user-space install", () => {
 
   it("leaves the previous directory byte-identical and usable for rollback when its re-stage fails", async () => {
     const n = node();
-    install(n, "0.50.0", "0.49.0");
+    install(n, "0.51.0", "0.50.0");
     const before = snapshot(n.root);
-    const s = staged(n, { prints: "0.49.9" });
-    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
-    expect(s.err().startsWith('agro update: verify of 0.49.0 failed: the staged agro --version printed "0.49.9"')).toBe(true);
+    const s = staged(n, { prints: "0.50.9" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.50.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err().startsWith('agro update: verify of 0.50.0 failed: the staged agro --version printed "0.50.9"')).toBe(true);
     expect(snapshot(n.root)).toEqual(before);
     const back = staged(n);
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, back.deps, back.io)).toBe(0);
-    expect(liveVersion(n)).toBe("0.49.0");
+    expect(liveVersion(n)).toBe("0.50.0");
   });
 
   it("replaces the previous directory only after its re-stage passes verification", async () => {
     const n = node();
-    install(n, "0.50.0", "0.49.0");
-    writeFileSync(join(cliDir(n), "0.49.0", "stale"), "");
+    install(n, "0.51.0", "0.50.0");
+    writeFileSync(join(cliDir(n), "0.50.0", "stale"), "");
     const s = staged(n);
-    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(0);
-    expect(s.out()).toBe("agro update: staged 0.49.0; verified; upgraded from 0.50.0 to 0.49.0\n");
-    expect(existsSync(join(cliDir(n), "0.49.0", "stale"))).toBe(false);
-    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.49.0", "0.50.0", "current"]);
-    expect(installSet(n)).toMatchObject({ version: "0.49.0", previous: "0.50.0" });
-    expect(liveVersion(n)).toBe("0.49.0");
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.50.0" }, s.deps, s.io)).toBe(0);
+    expect(s.out()).toBe("agro update: staged 0.50.0; verified; upgraded from 0.51.0 to 0.50.0\n");
+    expect(existsSync(join(cliDir(n), "0.50.0", "stale"))).toBe(false);
+    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.50.0", "0.51.0", "current"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.51.0" });
+    expect(liveVersion(n)).toBe("0.50.0");
   });
 
   it("exits 1 and changes nothing when the record cannot be written", async () => {
@@ -868,6 +884,58 @@ describe("self-upgrade — staged user-space install", () => {
     expect(snapshot(n.root, owned)).toEqual(before);
     expect(readFileSync(n.imageAgro, "utf8")).toContain("0.49.0");
     expect(readFileSync(n.safetyNet, "utf8")).toBe("module.exports = {};\n");
+  });
+});
+
+describe("self-upgrade — the guard rides with the staged CLI", () => {
+  const guardLink = (n: Node) => join(n.home, ".local", "bin", "cc-safety-net");
+  const guardVersion = (n: Node) => execFileSync(process.execPath, [guardLink(n), "--version"], { encoding: "utf8" }).trim();
+
+  it("stages the pinned cc-safety-net in the prefix of the CLI and links ~/.local/bin/cc-safety-net to the live version", async () => {
+    const n = node();
+    install(n, "0.49.0");
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    const installs = s.npmCalls.filter((c) => c.args[0] === "i");
+    expect(installs).toEqual([{ args: ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD] }]);
+    expect(readlinkSync(guardLink(n))).toBe(GUARD_TARGET);
+    expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.50.0"))).toBe(true);
+    expect(guardVersion(n)).toBe(SAFETY_NET_VERSION);
+    expect(readFileSync(n.safetyNet, "utf8")).toBe("module.exports = {};\n");
+  });
+
+  it.each<[string, string | null]>([
+    ["no guard", null],
+    ["a guard of another version", "2.0.0"],
+  ])("exits 1, deletes the staged directory, and keeps the old version live when the stage holds %s", async (_case, guard) => {
+    const n = node();
+    install(n, "0.49.0");
+    const before = snapshot(n.root);
+    const s = staged(n, { guard });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(1);
+    expect(s.err().startsWith("agro update: verify of 0.50.0 failed")).toBe(true);
+    expect(s.out()).toBe("");
+    expect(existsSync(join(cliDir(n), "0.50.0"))).toBe(false);
+    expect(snapshot(n.root)).toEqual(before);
+    expect(liveVersion(n)).toBe("0.49.0");
+  });
+
+  it("stages the guard with both versions on the first install of a brain, and rollback points the guard at the previous version", async () => {
+    const n = node();
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    const installs = s.npmCalls.filter((c) => c.args[0] === "i").map((c) => c.args);
+    expect(installs).toEqual([
+      ["i", "--prefix", staging(n, "0.50.0"), "--save-exact", "@mifune/agro@0.50.0", GUARD],
+      ["i", "--prefix", staging(n, "0.49.0"), "--save-exact", "@mifune/agro@0.49.0", GUARD],
+    ]);
+    expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.50.0"))).toBe(true);
+    const back = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, back.deps, back.io)).toBe(0);
+    expect(back.npmCalls).toEqual([]);
+    expect(readlinkSync(guardLink(n))).toBe(GUARD_TARGET);
+    expect(realpathSync(guardLink(n)).startsWith(join(cliDir(n), "0.49.0"))).toBe(true);
+    expect(guardVersion(n)).toBe(SAFETY_NET_VERSION);
   });
 });
 
@@ -945,6 +1013,123 @@ describe("self-upgrade — rollback", () => {
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(1);
     expect(s.err()).toBe(message.replaceAll("{home}", n.home));
     expect(snapshot(n.root)).toEqual(before);
+  });
+});
+
+describe("self-upgrade — rollback floor", () => {
+  const BELOW = "agro update: refusing 0.49.0: the rollback floor is 0.50.0, the first release with --rollback; nothing changed\n";
+
+  it("names 0.50.0 as the floor", () => {
+    expect(ROLLBACK_FLOOR).toBe("0.50.0");
+  });
+
+  it.each([false, true])("refuses a staged target below the floor and changes nothing under the home (dry-run %s)", async (dryRun) => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    const before = snapshot(n.root);
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toBe(BELOW);
+    expect(s.out()).toBe("");
+    expect(s.npmCalls).toEqual([]);
+    expect(snapshot(n.root)).toEqual(before);
+    expect(liveVersion(n)).toBe("0.50.0");
+  });
+
+  it("refuses a first staged install below the floor and creates no ~/.agro or ~/.local/bin", async () => {
+    const n = node();
+    const s = staged(n, { nodeContract: "1\n" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toBe(BELOW);
+    expect(s.npmCalls).toEqual([]);
+    expect(existsSync(join(n.home, ".agro"))).toBe(false);
+    expect(existsSync(join(n.home, ".local", "bin"))).toBe(false);
+  });
+
+  it("refuses an npm-global target below the floor before npm runs", async () => {
+    const { prefix, target } = npmTarget();
+    const w = world({ globalPrefix: prefix });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target, version: "0.49.0" }, w.deps, w.io)).toBe(1);
+    expect(w.err()).toBe(BELOW);
+    expect(w.npmCalls).toEqual([]);
+    expect(readFileSync(target, "utf8")).toBe(OLD);
+    expect(readdirSync(w.deps.home)).toEqual([]);
+  });
+
+  it("refuses a standalone target below the floor before any download", async () => {
+    const { dir, target } = standaloneTarget();
+    const w = world();
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target, version: "0.49.0" }, w.deps, w.io)).toBe(1);
+    expect(w.err()).toBe(BELOW);
+    expect(w.fetched).toEqual([]);
+    expect(readFileSync(target, "utf8")).toBe(OLD);
+    expect(readdirSync(dir)).toEqual(["agro"]);
+    expect(readdirSync(w.deps.home)).toEqual([]);
+  });
+
+  it.each(["0.50.0", "0.51.0", "1.0.0"])("keeps the npm-global install for the target %s", async (version) => {
+    const { prefix, target } = npmTarget();
+    const w = world({ globalPrefix: prefix });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target, version }, w.deps, w.io)).toBe(0);
+    expect(w.npmCalls).toEqual([["prefix", "-g"], ["i", "-g", `@mifune/agro@${version}`]]);
+  });
+
+  it("rolls back to a previous version below the floor", async () => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
+    expect(liveVersion(n)).toBe("0.49.0");
+  });
+});
+
+describe("self-upgrade — harness and workspace versions in the install set", () => {
+  const INSTALLS = {
+    harnesses: { claude: "2.1.346 (Claude Code)" },
+    workspaces: { "/home/sandbox/.agro/workspaces/harness": "ce6588adb1190bcae008228f099b61aca1830ab5" },
+  };
+  const addInstalls = (n: Node) => writeFileSync(join(n.home, ".agro", "install-set.json"), `${JSON.stringify({ ...installSet(n), ...INSTALLS }, null, 2)}\n`);
+
+  it("names 0.51.0 as the first version that keeps the maps", () => {
+    expect(INSTALL_MAPS_SINCE).toBe("0.51.0");
+  });
+
+  it("keeps the maps on an update to 0.51.0 or later", async () => {
+    const n = node();
+    install(n, "0.50.0");
+    addInstalls(n);
+    const s = staged(n, { latest: "0.51.0", currentVersion: "0.50.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
+    expect(installSet(n)).toMatchObject({ version: "0.51.0", previous: "0.50.0", ...INSTALLS });
+  });
+
+  it("writes the Phase 1 shape for an explicit --version 0.50.0 target", async () => {
+    const n = node();
+    install(n, "0.51.0");
+    addInstalls(n);
+    const s = staged(n, { currentVersion: "0.51.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.50.0" }, s.deps, s.io)).toBe(0);
+    expect(Object.keys(installSet(n))).toEqual(["version", "integrity", "provenance", "previous", "baselayerContract"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.51.0" });
+  });
+
+  it("writes the Phase 1 shape on a rollback to 0.50.0", async () => {
+    const n = node();
+    install(n, "0.51.0", "0.50.0");
+    addInstalls(n);
+    const s = staged(n, { currentVersion: "0.51.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
+    expect(Object.keys(installSet(n))).toEqual(["version", "integrity", "provenance", "previous", "baselayerContract"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.51.0" });
+  });
+
+  it("keeps the maps on a rollback to 0.51.0", async () => {
+    const n = node();
+    install(n, "0.52.0", "0.51.0");
+    addInstalls(n);
+    const s = staged(n, { currentVersion: "0.52.0" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
+    expect(installSet(n)).toMatchObject({ version: "0.51.0", previous: "0.52.0", ...INSTALLS });
   });
 });
 
