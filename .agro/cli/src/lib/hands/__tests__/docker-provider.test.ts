@@ -34,7 +34,7 @@ const ID2 = "c2".repeat(32);
 const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const TMP = "/tmp/agro-docker-config-test";
 const START_SCRIPT =
-  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
+  'install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys && printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox && chmod 644 /etc/ssh/agro_authorized_keys/sandbox && mkdir -p /etc/ssh/sshd_config.d && printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s SANDBOX_VOLUME=%s SANDBOX_NETWORK=%s\\n" "$SANDBOX_NAME" "$SANDBOX_VOLUME" "$SANDBOX_NETWORK" > /etc/ssh/sshd_config.d/agro.conf && mkdir -p /run/sshd && if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi && ssh-keygen -A && exec /usr/sbin/sshd -D -e';
 
 interface Call {
   cmd: string;
@@ -214,6 +214,9 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     `AGRO_HAND_PUBKEY=${KEY}`,
     "-e",
     `SANDBOX_NAME=${name}`,
+    "-e",
+    `SANDBOX_VOLUME=agro-hand-${name}`,
+    ...(network[0] === "--network" ? ["-e", "SANDBOX_NETWORK=agro-hands"] : []),
     ...network,
     "--entrypoint",
     "sh",
@@ -1630,8 +1633,24 @@ describe("docker provider shell theme and name", () => {
   });
 
   it("passes the hand name to sshd from the SANDBOX_NAME environment", () => {
-    expect(START_SCRIPT_UNDER_TEST).toContain('SetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf');
+    expect(START_SCRIPT_UNDER_TEST).toContain(
+      'SetEnv SANDBOX_NAME=%s SANDBOX_VOLUME=%s SANDBOX_NETWORK=%s\\n" "$SANDBOX_NAME" "$SANDBOX_VOLUME" "$SANDBOX_NETWORK" > /etc/ssh/sshd_config.d/agro.conf',
+    );
     expect(START_SCRIPT_UNDER_TEST).toContain('"$AGRO_HAND_PUBKEY"');
+  });
+
+  it("passes the home volume name and the agro-hands network to a created hand for the tier banner", async () => {
+    const name = "beta";
+    const argv = runArgv(name, 2, ["--network", "agro-hands"]);
+    const { provider, calls } = setup(
+      createScript(name, { ...brainNets("agro-sbx-local_default"), [key(...argv)]: ok(`${ID}\n`) }),
+      { inContainer: () => true },
+    );
+    expect((await provider.create({ name, spec: "n2" }, silent)).ok).toBe(true);
+    const [run] = dockerRuns(calls);
+    const env = run.flatMap((arg, index) => (run[index - 1] === "-e" && arg.startsWith("SANDBOX_") ? [arg] : []));
+    expect(env).toEqual(["SANDBOX_NAME=beta", "SANDBOX_VOLUME=agro-hand-beta", "SANDBOX_NETWORK=agro-hands"]);
+    expect(run).toContain("agro-hand-beta:/home/sandbox");
   });
 });
 
@@ -2412,7 +2431,9 @@ describe("docker provider recreate", () => {
     expect(result.value.hand).toMatchObject({ id: ID2, name: "alpha", spec: "n4", sshPort: 49300, hostKeyAlias: ID2 });
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, recreateArgv.join(" "), `rm ${ID}`]);
     expect(recreateArgv).toEqual(expect.arrayContaining(["--label", 'devcontainer.metadata=[{"remoteUser":"sandbox"}]']));
-    expect(recreateArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha"]));
+    expect(recreateArgv).toEqual(
+      expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "-e", "SANDBOX_VOLUME=agro-hand-alpha"]),
+    );
     expect(calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "))).toEqual([probe("alpha"), seed("alpha")]);
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
   });

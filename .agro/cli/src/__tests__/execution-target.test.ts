@@ -10,6 +10,13 @@ import {
   type RunResult,
 } from "../lib/execution/index.js";
 import { requireLifecycleScript } from "../lib/execution/runner.js";
+import {
+  DOCKERENV_FILE,
+  MIFUNETU_CONTRACT_FILE,
+  runningInsideSandbox,
+  SANDBOX_MARKER_FILE,
+  sandboxFallbackWarning,
+} from "../lib/execution/detect.js";
 
 
 const cleanups: string[] = [];
@@ -377,5 +384,27 @@ describe("requireLifecycleScript diagnostics", () => {
     const message = diagnose("/usr/lib/node_modules/@mifune/agro/dist/agro.js", bareRoot());
 
     expect(message).toContain("incomplete");
+  });
+});
+
+describe("mifunetu node detection", () => {
+  const files = (...paths: string[]) => (p: string): boolean => paths.includes(p);
+  const node = files(MIFUNETU_CONTRACT_FILE, DOCKERENV_FILE);
+
+  it("names /etc/mifunetu-contract as the node marker", () => {
+    expect(MIFUNETU_CONTRACT_FILE).toBe("/etc/mifunetu-contract");
+  });
+
+  it("detects a mifunetu node from the contract file", () => {
+    expect(runningInsideSandbox({ SANDBOX_NAME: "alpha" }, node)).toBe(true);
+    expect(runningInsideSandbox({}, files(MIFUNETU_CONTRACT_FILE))).toBe(true);
+  });
+
+  it("prints no missing-marker warning on a mifunetu node", () => {
+    expect(sandboxFallbackWarning({ SANDBOX_NAME: "alpha" }, node)).toBeUndefined();
+  });
+
+  it("still warns on a container with neither marker", () => {
+    expect(sandboxFallbackWarning({ SANDBOX_NAME: "alpha" }, files(DOCKERENV_FILE))).toContain(SANDBOX_MARKER_FILE);
   });
 });

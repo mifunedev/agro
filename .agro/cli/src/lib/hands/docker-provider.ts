@@ -38,7 +38,7 @@ export const START_SCRIPT = [
   'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
   "chmod 644 /etc/ssh/agro_authorized_keys/sandbox",
   "mkdir -p /etc/ssh/sshd_config.d",
-  'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s\\n" "$SANDBOX_NAME" > /etc/ssh/sshd_config.d/agro.conf',
+  'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s SANDBOX_VOLUME=%s SANDBOX_NETWORK=%s\\n" "$SANDBOX_NAME" "$SANDBOX_VOLUME" "$SANDBOX_NETWORK" > /etc/ssh/sshd_config.d/agro.conf',
   "mkdir -p /run/sshd",
   'if [ "$(cat /etc/ssh/agro-host 2>/dev/null)" != "$(cat /etc/hostname)" ]; then rm -f /etc/ssh/ssh_host_*; cat /etc/hostname > /etc/ssh/agro-host; fi',
   "ssh-keygen -A",
@@ -775,7 +775,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       `AGRO_HAND_PUBKEY=${publicKey}`,
       "-e",
       `SANDBOX_NAME=${name}`,
-      ...(mode === "host" ? ["-p", "127.0.0.1::22"] : ["--network", HANDS_NETWORK]),
+      "-e",
+      `SANDBOX_VOLUME=${container}`,
+      ...(mode === "host"
+        ? ["-p", "127.0.0.1::22"]
+        : ["-e", `SANDBOX_NETWORK=${HANDS_NETWORK}`, "--network", HANDS_NETWORK]),
       "--entrypoint",
       "sh",
       image,

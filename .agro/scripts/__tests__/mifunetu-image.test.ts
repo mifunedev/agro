@@ -5,6 +5,7 @@ import path from "node:path";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const dockerfile = readFileSync(path.join(repoRoot, ".devcontainer/Dockerfile"), "utf8");
+const tierBanner = readFileSync(path.join(repoRoot, ".devcontainer/mifunetu/tier-banner.sh"), "utf8");
 
 function stage(name: string): string[] {
   const lines = dockerfile.split("\n");
@@ -59,6 +60,9 @@ describe("mifunetu image stage", () => {
     ["docker group membership", "usermod -aG docker sandbox"],
     ["an empty sandbox-owned .zshrc", "install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc"],
     ["the zsh login PATH fragment", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`],
+    ["the tier banner", "COPY .devcontainer/mifunetu/tier-banner.sh /etc/profile.d/mifunetu-tier.sh"],
+    ["the tier banner mode", "chmod 0644 /etc/profile.d/mifunetu-tier.sh"],
+    ["the zsh login tier banner", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`],
     ["the source label", 'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"'],
     ["the title label", 'LABEL org.opencontainers.image.title="mifunetu"'],
   ])("holds %s", (_, text) => {
@@ -83,8 +87,16 @@ describe("mifunetu image stage", () => {
     "contains no agro string %s",
     (text) => {
       expect(mifunetuText).not.toContain(text);
+      expect(tierBanner).not.toContain(text);
     },
   );
+
+  it("sources the tier banner after the PATH fragment in zsh login shells", () => {
+    const pathLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`);
+    const tierLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`);
+    expect(pathLine).toBeGreaterThan(0);
+    expect(tierLine).toBeGreaterThan(pathLine);
+  });
 
   it("removes the build-time SSH host keys in the layer that installs openssh-server", () => {
     const starts = mifunetu.flatMap((line, index) => (line.trim() !== "" && !/^\s/.test(line) ? [index] : []));

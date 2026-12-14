@@ -86,6 +86,10 @@ RUN printf '%s\n' \
  && chmod 0644 /etc/profile.d/mifunetu-path.sh \
  && printf '%s\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile
 
+COPY .devcontainer/mifunetu/tier-banner.sh /etc/profile.d/mifunetu-tier.sh
+RUN chmod 0644 /etc/profile.d/mifunetu-tier.sh \
+ && printf '%s\n' "emulate sh -c '. /etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile
+
 RUN printf '%s\n' 1 > /etc/mifunetu-contract
 
 LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"
