@@ -214,6 +214,7 @@ Usage:
   ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands recreate <hand> [--discard-container-changes]
+  ${bin} hands update <hand> [--json]
   ${bin} hands pause <hand>
   ${bin} hands resume <hand>
   ${bin} hands destroy <hand> [--yes]
@@ -253,6 +254,16 @@ Descriptions:
   1 and writes nothing when it does not find <hand> or when hands with the
   name exist on two or more providers. When the write fails, \`create\`
   still prints the created hands, and both verbs exit 1.
+
+Updates:
+  \`update <hand>\` finds <hand> like \`describe\` and runs
+  \`agro update --version <brain version>\` on it over SSH. It prints
+  \`<hand>: <old> -> <new>\`, or \`<hand>: already at <version>\`, and exits 0.
+  When the hand needs a new image, it prints the NEEDS-IMAGE line and
+  \`next: ${bin} hands recreate <hand>\`, and exits 1. When the update on the
+  hand fails, it prints the hand error and exits 1; the hand keeps its old
+  version. \`--json\` prints one JSON line with hand, from, to, status
+  (updated, current, needs-image, or failed), error, and next.
 
 Authority:
   Console hands run with brain authority or operator authority.
@@ -1207,9 +1218,13 @@ async function resolveHand(
 ): Promise<{ ok: true; hand: Hand; sshDest: string } | { ok: false; error: string }> {
   const resolved = await provider.resolve(ref);
   if (!resolved.ok) return resolved;
-  const hand = resolved.value;
+  const target = handSsh(resolved.value, ref);
+  return target.ok ? { ok: true, hand: resolved.value, sshDest: target.sshDest } : target;
+}
+
+function handSsh(hand: Hand, ref = handName(hand)): { ok: true; sshDest: string } | { ok: false; error: string } {
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
-  return { ok: true, hand, sshDest: hand.sshDest };
+  return { ok: true, sshDest: hand.sshDest };
 }
 
 function parseHandProject(
@@ -1456,17 +1471,21 @@ async function runDescribe(
   return describeHand(io, deps, prefix, providerId, resolved.value, args.value.text);
 }
 
-async function runDescribeAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
-  const args = describeArgs(tokens);
-  if (!args.ok) return failed(io, prefix, args.error);
-  const { ref, text } = args.value;
+async function findOnAnyProvider(
+  ref: string,
+  io: HandsIO,
+  deps: HandsDeps,
+  operator: boolean,
+  prefix: string,
+): Promise<ListedHand | undefined> {
   const fanOut = await listAllHands({ sources: handSources(io, deps, operator, prefix), stderr: io.stderr });
   const matches = handsNamed(fanOut, ref);
   const providers = new Set(matches.map((row) => row.provider));
   if (providers.size > 1) {
-    return failed(io, prefix, `\`${ref}\` is ambiguous: hands with this name exist on ${providersOf(matches)}; use --provider <p>`);
+    failed(io, prefix, `\`${ref}\` is ambiguous: hands with this name exist on ${providersOf(matches)}; use --provider <p>`);
+    return undefined;
   }
-  if (matches.length > 0) return describeHand(io, deps, prefix, matches[0].provider, matches[0].hand, text);
+  if (matches.length > 0) return matches[0];
   const hands = fanOut.rows.map((row) => handName(row.hand));
   const failures = fanOut.failures.map((failure) => failure.provider);
   io.stderr(
@@ -1474,7 +1493,119 @@ async function runDescribeAll(tokens: string[], io: HandsIO, deps: HandsDeps, op
       `  hands: ${hands.length > 0 ? hands.join(", ") : "(none)"}\n` +
       (failures.length > 0 ? `  not checked: ${failures.join(", ")} failed, so the hand list can be incomplete\n` : ""),
   );
-  return 1;
+  return undefined;
+}
+
+async function runDescribeAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
+  const args = describeArgs(tokens);
+  if (!args.ok) return failed(io, prefix, args.error);
+  const { ref, text } = args.value;
+  const found = await findOnAnyProvider(ref, io, deps, operator, prefix);
+  return found === undefined ? 1 : describeHand(io, deps, prefix, found.provider, found.hand, text);
+}
+
+const REMOTE_BIN = "agro";
+const REMOTE_PREFIX = `${REMOTE_BIN} update: `;
+const UPGRADED_FROM = /upgraded from (\S+) to (\S+)$/m;
+const UPGRADED_TO = /upgraded to (\S+)$/m;
+const ALREADY_AT = /already at (\S+)$/m;
+const NEEDS_IMAGE = /NEEDS-IMAGE: (.*); this node runs (\S+); nothing changed$/m;
+
+type UpdateStatus = "updated" | "current" | "needs-image" | "failed";
+
+interface UpdateReport {
+  hand: string;
+  from?: string;
+  to: string;
+  status: UpdateStatus;
+  error?: string;
+  next?: string;
+}
+
+function remoteError(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => (line.startsWith(REMOTE_PREFIX) ? line.slice(REMOTE_PREFIX.length) : line).trimEnd())
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
+function updateReport(name: string, target: string, command: string, result: RunResult, bin: string): UpdateReport {
+  const stdout = result.stdout ?? "";
+  const stderr = result.stderr ?? "";
+  if (result.status === 0) {
+    const upgraded = UPGRADED_FROM.exec(stdout);
+    if (upgraded !== null) return { hand: name, from: upgraded[1], to: upgraded[2], status: "updated" };
+    const current = ALREADY_AT.exec(stdout);
+    if (current !== null) return { hand: name, from: current[1], to: current[1], status: "current" };
+    return { hand: name, to: UPGRADED_TO.exec(stdout)?.[1] ?? target, status: "updated" };
+  }
+  const refused = NEEDS_IMAGE.exec(stderr);
+  if (refused !== null) {
+    return {
+      hand: name,
+      to: target,
+      status: "needs-image",
+      error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
+      next: `${bin} hands recreate ${name}`,
+    };
+  }
+  const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
+  return { hand: name, to: target, status: "failed", error };
+}
+
+function updateLines(report: UpdateReport): { stdout: string } | { stderr: string } {
+  const { hand, from, to, status, error, next } = report;
+  if (status === "current") return { stdout: `${hand}: already at ${to}\n` };
+  if (status === "updated") return { stdout: from === undefined ? `${hand}: updated to ${to}\n` : `${hand}: ${from} -> ${to}\n` };
+  const lines = (error ?? "").split("\n").map((line) => `${hand}: ${line}\n`);
+  if (next !== undefined) lines.push(`next: ${next}\n`);
+  return { stderr: lines.join("") };
+}
+
+function updateHand(
+  io: HandsIO,
+  deps: HandsDeps,
+  provider: HandProvider,
+  hand: Hand,
+  json: boolean,
+  prefix: string,
+  bin: string,
+): number {
+  const target = handSsh(hand);
+  if (!target.ok) return failed(io, prefix, target.error);
+  const command = `${REMOTE_BIN} update --version ${deps.version}`;
+  const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));
+  const result = deps.run("ssh", [...sshOptions(hand), "--", target.sshDest, remote], { stdio: "capture" });
+  const report = updateReport(handName(hand), deps.version, command, result, bin);
+  if (json) io.stdout(`${JSON.stringify(report)}\n`);
+  else {
+    const lines = updateLines(report);
+    if ("stdout" in lines) io.stdout(lines.stdout);
+    else io.stderr(lines.stderr);
+  }
+  return report.status === "updated" || report.status === "current" ? 0 : 1;
+}
+
+async function runUpdate(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string, bin: string) {
+  const parsed = oneHand(tokens, ["--json"]);
+  if (!parsed.ok) return failed(io, prefix, parsed.error);
+  const resolved = await provider.resolve(parsed.ref);
+  if (!resolved.ok) return failed(io, prefix, resolved.error);
+  return updateHand(io, deps, provider, resolved.value, tokens.includes("--json"), prefix, bin);
+}
+
+async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string, bin: string) {
+  const parsed = oneHand(tokens, ["--json"]);
+  if (!parsed.ok) return failed(io, prefix, parsed.error);
+  const found = await findOnAnyProvider(parsed.ref, io, deps, operator, prefix);
+  if (found === undefined) return 1;
+  if (found.provider !== "console") {
+    return updateHand(io, deps, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
+  }
+  const session = openConsoleOrReport(io, deps, operator, prefix);
+  if (!session.ok) return 2;
+  return updateHand(session.io, deps, session.provider, found.hand, tokens.includes("--json"), prefix, bin);
 }
 
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -1685,6 +1816,7 @@ export async function runHands(
   if (notice !== undefined) io.stderr(`${bin} hands: ${notice}\n`);
   if (verb === "list" && flag.provider === undefined) return runListAll(rest, io, deps, flag.operator, `${bin} hands list`);
   if (verb === "describe" && flag.provider === undefined) return runDescribeAll(rest, io, deps, flag.operator, `${bin} hands describe`);
+  if (verb === "update" && flag.provider === undefined) return runUpdateAll(rest, io, deps, flag.operator, `${bin} hands update`, bin);
   let providerId: HandProviderId;
   try {
     providerId = resolveHandProviderId(deps.env, deps.userHome(), flag.provider);
@@ -1750,5 +1882,6 @@ export async function runHands(
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);
+  if (verb === "update") return runUpdate(rest, safe, deps, provider, prefix, bin);
   return runAction(verb, rest, safe, provider, prefix);
 }
