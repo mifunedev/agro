@@ -225,10 +225,105 @@ describe("mifunetu system zsh default", () => {
     expect(systemZshrc).toContain("alias grep='grep --color=auto'");
   });
 
-  it("sets TERM and COLORTERM only when they are unset", () => {
-    expect(systemZshrc).toContain("[[ -n $TERM ]] || export TERM=xterm-256color");
+  const localeOkLine = "_locale_ok() { [[ -z $(LC_ALL=$1 locale 2>&1 >/dev/null) ]] }";
+  const langLine = "[[ -n $LANG ]] && _locale_ok $LANG || export LANG=C.UTF-8";
+  const lcAllLine = "[[ -z $LC_ALL ]] || _locale_ok $LC_ALL || export LC_ALL=C.UTF-8";
+  const zshrcLines = () => systemZshrc.split("\n");
+
+  it("defines _locale_ok as a locale check that prints no error for a supported name", () => {
+    expect(zshrcLines()).toContain(localeOkLine);
+  });
+
+  it("replaces an empty or unsupported LANG with C.UTF-8", () => {
+    expect(zshrcLines()).toContain(langLine);
+  });
+
+  it("replaces an unsupported LC_ALL with C.UTF-8 and keeps an empty LC_ALL empty", () => {
+    expect(zshrcLines()).toContain(lcAllLine);
+  });
+
+  it("removes _locale_ok after the LC_ALL line", () => {
+    const lines = zshrcLines();
+    expect(lines.indexOf("unfunction _locale_ok")).toBeGreaterThan(lines.indexOf(lcAllLine));
+    expect(lines.indexOf(lcAllLine)).toBeGreaterThan(-1);
+  });
+
+  const lcCategories = [
+    "LC_CTYPE",
+    "LC_NUMERIC",
+    "LC_TIME",
+    "LC_COLLATE",
+    "LC_MONETARY",
+    "LC_MESSAGES",
+    "LC_PAPER",
+    "LC_NAME",
+    "LC_ADDRESS",
+    "LC_TELEPHONE",
+    "LC_MEASUREMENT",
+    "LC_IDENTIFICATION",
+  ];
+  const lcLoopLine = `for _lc in ${lcCategories.join(" ")}; do`;
+  const lcBodyLine = "  [[ -z ${(P)_lc} ]] || _locale_ok ${(P)_lc} || unset $_lc";
+
+  it("loops over exactly the twelve LC_* categories and not LC_ALL", () => {
+    const loopLine = zshrcLines().find((line) => line.startsWith("for _lc in "));
+    expect(loopLine).toBe(lcLoopLine);
+    const names = loopLine!.replace(/^for _lc in /, "").replace(/; do$/, "").split(" ");
+    expect(names).toEqual(lcCategories);
+    expect(names).not.toContain("LC_ALL");
+  });
+
+  it("unsets an unsupported LC_* value, keeps an empty one, and then unsets _lc", () => {
+    const lines = zshrcLines();
+    const loopIndex = lines.indexOf(lcLoopLine);
+    expect(loopIndex).toBeGreaterThan(-1);
+    expect(lines[loopIndex + 1]).toBe(lcBodyLine);
+    expect(lines[loopIndex + 2]).toBe("done");
+    expect(lines[loopIndex + 3]).toBe("unset _lc");
+  });
+
+  it("checks the LC_* categories after the LC_ALL line and before _locale_ok is removed", () => {
+    const lines = zshrcLines();
+    const loopIndex = lines.indexOf(lcLoopLine);
+    expect(lines.indexOf(lcAllLine)).toBeGreaterThan(-1);
+    expect(loopIndex).toBeGreaterThan(lines.indexOf(lcAllLine));
+    expect(lines.indexOf("unfunction _locale_ok")).toBeGreaterThan(lines.indexOf("unset _lc"));
+    expect(lines.indexOf("unset _lc")).toBeGreaterThan(loopIndex);
+  });
+
+  it("sets the locale before TERM", () => {
+    const lines = zshrcLines();
+    const termIndex = lines.indexOf("[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color");
+    expect(termIndex).toBeGreaterThan(-1);
+    for (const line of [localeOkLine, langLine, lcAllLine, lcLoopLine, lcBodyLine, "unset _lc", "unfunction _locale_ok"]) {
+      expect(lines.indexOf(line)).toBeGreaterThan(-1);
+      expect(lines.indexOf(line)).toBeLessThan(termIndex);
+    }
+  });
+
+  it("checks the locale only at shell start and not from precmd or the prompt", () => {
+    const lines = zshrcLines();
+    const precmdLines = lines.filter((line) => line.includes("precmd"));
+    expect(precmdLines).toEqual(["precmd() { vcs_info }"]);
+    for (const line of precmdLines) expect(line).not.toContain("locale");
+    const promptLines = lines.filter((line) => /^R?PROMPT=/.test(line));
+    expect(promptLines.length).toBeGreaterThan(0);
+    for (const line of promptLines) expect(line).not.toContain("locale");
+  });
+
+  it("sets TERM to xterm-256color when TERM is empty or xterm", () => {
+    expect(systemZshrc).toContain("[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color");
+    expect(systemZshrc).not.toContain("[[ -n $TERM ]] || export TERM=xterm-256color");
+  });
+
+  it("sets COLORTERM only when it is unset", () => {
     expect(systemZshrc).toContain("[[ -n $COLORTERM ]] || export COLORTERM=truecolor");
-    expect(systemZshrc).not.toMatch(/^export (TERM|COLORTERM)=/m);
+  });
+
+  it("exports no unconditional locale or terminal value and sets LC_ALL only in the guarded LC_ALL line", () => {
+    expect(systemZshrc).not.toMatch(/^export (LANG|LC_ALL|TERM|COLORTERM)=/m);
+    expect(systemZshrc.match(/export LC_ALL=\S*/g)).toEqual(["export LC_ALL=C.UTF-8"]);
+    expect(zshrcLines().filter((line) => line.includes("export LC_ALL="))).toEqual([lcAllLine]);
   });
 
   it.each([
