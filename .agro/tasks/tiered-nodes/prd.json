@@ -1,0 +1,167 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1752-tiered-nodes",
+  "description": "Tiered nodes, Phase 1: verified user-space CLI and staged update. Each agro install pins its version and verifies the package. agro update stages, verifies, and swaps the CLI with rollback, so a CLI-only release recreates no container. Issue #1752.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Probe the user-space install",
+      "description": "As the advisor, I want measurements of a user-space `agro` install on each image so that each design story starts from facts.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/probe.md` records the image digests of `ghcr.io/mifunedev/agro:0.49.0` and `ghcr.io/mifunedev/mifunetu:0.49.0` that the probe ran.",
+        "`probe.md` records the exit code and the duration of `npm i --prefix <probe dir> @mifune/agro@0.49.0` as user `sandbox`, with no `sudo`, on each image.",
+        "`probe.md` records the output of `npm prefix -g`, `df` for that prefix, `echo $PATH`, and `command -v agro` in a new login shell on each image.",
+        "`probe.md` records the exit code and the output of `npm audit signatures` for the probe install.",
+        "`probe.md` records the output of `npm view @mifune/agro@0.49.0 dist.integrity`.",
+        "`probe.md` records the exit code of `agro --version` from the user-space install after a container recreate.",
+        "`probe.md` records the exit code and the duration of the fallback `curl -fsSL https://mifune.dev/install.sh | sh` on a node without `node`.",
+        "`probe.md` records each command, each exit code, and the removal of each container and volume that the probe created."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [".agro/tasks/tiered-nodes/evidence/probe.md"],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Install a pinned and verified CLI",
+      "description": "As a brain agent, I want each `agro` install to pin and verify its package so that no node runs an unverified CLI.",
+      "acceptanceCriteria": [
+        "After `agro hands create <name> --provider docker`, `agro shell <name> -- agro --version` exits 0 and prints the version that `agro --version` prints on the brain.",
+        "The hand install runs as user `sandbox`, with no `sudo`, and pins `@mifune/agro@<version>` to the brain version.",
+        "The install keeps the npm integrity check on, and `npm audit signatures` exits 0 for the installed package.",
+        "The install writes `/home/sandbox/.agro/install-set.json` on the hand with the fields `version`, `integrity`, `provenance`, `previous`, and `baselayerContract`.",
+        "The hand install sets no credential file on the hand: `/home/sandbox/.agro/brain-token` and `/home/sandbox/.agro/brain-console-url` do not exist on the hand (OQ-1 A).",
+        "The hand container has no Docker socket mount, and `docker ps` as user `sandbox` on the hand exits non-zero.",
+        "On install failure, `agro hands create` exits 1, names the failed step, writes no `install-set.json`, and leaves the hand container for `agro hands destroy`.",
+        "On a node without `node`, the fallback `.agro/scripts/install.sh` checks the SHA-256 checksum of the download before it runs the download.",
+        "If the fallback checksum does not match, `install.sh` exits 1 and installs nothing.",
+        "`.github/workflows/release.yml` publishes the SHA-256 checksum of each fallback install asset.",
+        "Tests cover a fresh `known_hosts`, the container hostname `agro-hand-<name>`, a malformed install response, and a `--json` caller.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/lib/install-set.ts",
+        ".agro/cli/src/lib/__tests__/install-set.test.ts",
+        ".agro/scripts/install.sh",
+        ".agro/scripts/__tests__/install.test.ts",
+        ".github/workflows/release.yml"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Stage, verify, swap, and roll back `agro update`",
+      "description": "As an agent on a hand or a brain, I want a staged `agro update` with rollback so that a CLI-only release recreates no container.",
+      "acceptanceCriteria": [
+        "Before it installs, `agro update` reads `agro.baselayerContract` from the `package.json` of the target version with `npm view`.",
+        "The node reads its own contract from `/etc/mifunetu-contract`. A node without the file runs contract 1.",
+        "When `agro.baselayerContract` is above the node contract, `agro update` changes nothing, exits 1, and prints the NEEDS-IMAGE refusal in the mock below.",
+        "`agro update` installs the target version into `/home/sandbox/.agro/cli/<version>/` and changes no file of the live CLI during that step.",
+        "`agro update` verifies the staged CLI: `npm audit signatures` exits 0, and the staged `agro --version` prints the target version.",
+        "After a passed verification, one atomic rename of the symlink `/home/sandbox/.agro/cli/current` makes the staged version live.",
+        "After the swap, `install-set.json` names the new version in `version` and the old version in `previous`, and `/home/sandbox/.agro/cli/` keeps the old version directory.",
+        "If the stage or the verification fails, `agro update` exits 1, deletes the staged directory, and `agro --version` prints the old version.",
+        "`agro update --rollback` makes `previous` live with one symlink rename, exits 0, and swaps `version` and `previous` in `install-set.json`.",
+        "If `install-set.json` names no `previous`, `agro update --rollback` exits 1 and changes nothing.",
+        "`agro update --version <X.Y.Z>` pins the target version. Without the flag, the target is `latest`.",
+        "On a brain that runs the image install `/opt/agro`, `agro update` installs the user-space CLI, and a new login shell resolves `command -v agro` to `/home/sandbox/.local/bin/agro` (F2).",
+        "`agro update` never writes a path that the image owns, for example `/opt/agro` or the `cc-safety-net` install.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` passes with `/etc/mifunetu-contract` in the `mifunetu` stage.",
+        "`.agro/cli/src/__tests__/self-upgrade.test.ts` covers each case above.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002"],
+      "files": [
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/__tests__/self-upgrade.test.ts",
+        ".agro/cli/src/lib/install-kind.ts",
+        ".agro/cli/src/lib/install-set.ts",
+        ".agro/cli/src/lib/__tests__/install-set.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/package.json",
+        ".devcontainer/Dockerfile",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Update a hand from the brain",
+      "description": "As a brain agent, I want `agro hands update <hand>` to run `agro update` on the hand so that I keep every hand current without a recreate.",
+      "acceptanceCriteria": [
+        "`agro hands update <hand>` runs `agro update --version <brain version>` on the hand over SSH and prints the old and the new version, as in the mock below.",
+        "A hand that answers NEEDS-IMAGE makes the verb print `agro hands recreate <hand>` as the next step and exit 1.",
+        "If the update on the hand fails, the verb exits 1, prints the hand error, and the hand keeps its old version.",
+        "The verb follows the provider lookup rules of `agro shell <hand>`.",
+        "`HANDS_VERBS` in `.agro/cli/src/command-table.ts` and `.agro/skills/hands/SKILL.md` name `update`.",
+        "`.agro/cli/src/commands/__tests__/hands.test.ts` covers success, NEEDS-IMAGE, failure, and a `--json` caller.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002", "US-003"],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/skills/hands/SKILL.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "Record the docs and the changelog",
+      "description": "As a maintainer, I want the docs and the changelog to describe the staged update so that agents and operators use one update path.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` describes the pinned install, `agro update` with `--version` and `--rollback`, the NEEDS-IMAGE refusal, and `agro hands update`.",
+        "`docs/lifecycle-commands.md` no longer tells the operator to refresh the image for a CLI-only release (`docs/lifecycle-commands.md:200-205`).",
+        "`CHANGELOG.md` names the change under `## [Unreleased]`.",
+        "If a sandbox-routing hashed file changed, `.agro/tasks/tiered-nodes/evidence/replay.md` records one replay with its cost at or below 15 USD. Otherwise, `replay.md` holds the line `no hashed file changed`.",
+        "If the replay cost goes above 15 USD, the replay stops, and the story fails."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002", "US-003", "US-004"],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/tasks/tiered-nodes/evidence/replay.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/cases.json",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "Capture the manual review",
+      "description": "As the operator, I want a command transcript of the install and the update so that I can verify the slice end to end.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/manual-review.md` holds a transcript from a fresh hand name: `agro hands create`, `agro hands update`, `agro update --rollback` on the hand, and a failed `agro update --version <missing version>` that keeps the old version.",
+        "The transcript shows `cat /home/sandbox/.agro/install-set.json` on the hand after each step.",
+        "The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002", "US-003", "US-004", "US-005"],
+      "files": [".agro/tasks/tiered-nodes/evidence/manual-review.md"],
+      "external": false
+    }
+  ]
+}
