@@ -198,3 +198,9 @@ None. Supervisor direction settled each item:
 - [ ] CI is green per `/ci-status`.
 
 ## Lessons
+- **Review-pass history.** Claim: code review of a procedure skill finds new edge cases on each pass. Evidence: 7 passes on PR #1751 gave 35 findings (6, 6, 5, 3, 5, 5, 5); the advisor dropped the repeated D1 and D2 findings and accepted 29 repairs in 7 repair commits; one rule in review pass 5 (every grading write happens on the advisor's task branch) removed a set of branch-ownership findings and cut 95 words. The supervisor stopped the loop after pass 7 and waived a review of US-006. Outcome: dropped, process observation.
+- **D1, no cap without `--rounds`.** Claim: code review raised the unbounded cost of a run without `--rounds` in 4 passes. Evidence: review passes 1, 2, 3, and 6. Outcome: dropped by operator intent; `grades.md` records `Graders so far:` for each round.
+- **D2, persona spread.** Claim: personas widen the spread and loosen the stop rule. Evidence: review passes 3 and 6. Outcome: dropped by supervisor direction (YAGNI); § 3 states the effect.
+- **L1, `--rubric` pinning.** Claim: a `--rubric` file that is uncommitted or on a branch that another agent owns has no pinning path. Evidence: review pass 7. Outcome: dropped; the run ends `BLOCKED`, and no grade is wrong.
+- **L2, fix worker in a worktree.** Claim: a fix worker that runs in a `/delegate` worktree commits on a worker branch, but § 4 item 10 requires a commit on the advisor's task branch. Evidence: review pass 7. Outcome: dropped; a single fix worker runs in the main checkout by `/worktrees` § DECIDE, and a worktree run ends `BLOCKED`, so no grade is wrong.
+- **Safety Net heredoc blocks.** Claim: three workers tried a `python3 -` heredoc. Evidence: the hook blocked each attempt; no worker retried a variant, and each used the Edit tool. Outcome: dropped, the guard worked as designed.

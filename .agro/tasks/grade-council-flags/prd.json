@@ -4,7 +4,7 @@
   "branchName": "skill/1750-grade-council-flags",
   "description": "/grade council flags and run lessons: default council of 3 graders in 1 batch with --workers, --batches, and an optional --rounds cap; fold the tiered-nodes /grade run lessons into the skill.",
   "review": true,
-  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none. Supervisor direction: D1 no safety cap (operator intent), cumulative grader count per round; D2 no stop-statistic change; F3, F4 (skip outlier rule only at N=2), F5 approved as US-004. Supervisor direction after review pass 6: option (a), one final repair round for G4-G6 as US-005; one more review pass; later findings go to Lessons unless a correctness defect makes a grade wrong (then blocked). Supervisor direction after review pass 7: H1-H3 as US-006; advisor verifies (ste-check, tests, link check, identical command list grep); no further review pass; L1, L2, review history to Lessons.",
+  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none. Supervisor direction: D1 no safety cap (operator intent), cumulative grader count per round; D2 no stop-statistic change; F3, F4 (skip outlier rule only at N=2), F5 approved as US-004. Supervisor direction after review pass 6: option (a), one final repair round for G4-G6 as US-005; one more review pass; later findings go to Lessons unless a correctness defect makes a grade wrong (then blocked). Supervisor direction after review pass 7: H1-H3 as US-006; advisor verifies (ste-check, tests, link check, identical command list grep); no further review pass; L1, L2, review history to Lessons. reviewed=8863bf9e: review passes 1-7 ran on earlier heads; the supervisor waived a review pass for US-006 and the advisor verified it directly.",
   "userStories": [
     {
       "id": "US-001",
@@ -158,8 +158,8 @@
         "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0, and `bash .agro/scripts/link-providers.sh --check` exits 0."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by advisor: grep -cF of the allowed-command phrase gives 1 in SKILL.md and 1 in rubric-template.md (identical list); git grep git log -- .agro/skills/grade exit 1; ste-check exit 0 on both files; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned: § 2 item 1 pins PR base and head SHA; read rule allows git diff <base-sha>...<head-sha> for a PR artifact only; read rule names artifact, rubric, grading-directory, and evidence-base SHAs.",
       "dependsOn": [
         "US-005"
       ],
@@ -167,8 +167,10 @@
         ".agro/skills/grade/SKILL.md",
         ".agro/skills/grade/references/rubric-template.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "8863bf9e"
     }
   ],
-  "pr": 1751
+  "pr": 1751,
+  "reviewed": "8863bf9e"
 }
