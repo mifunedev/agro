@@ -143,7 +143,7 @@ Segment: docker exec agro-probe-nodeless sh -c curl -fsSL https://mifune.dev/ins
 Do not brute-force variants. Simplify or restructure the command so it can be analyzed, or report the block to the user.
 ```
 
-The probe did not retry a variant. The exit code and the duration of the fallback are not recorded. The operator can run the command manually to measure it.
+The probe did not retry a variant. The exit code and the duration of the fallback are not recorded. Operator decision: criterion 7 is accepted as not measured, because the guard refused the command. No agent retried a variant.
 
 ## Cleanup
 
@@ -176,5 +176,5 @@ The pulled images stay on the host. The probe touched no other container or volu
 - The probe `agro --version` exits 0 and prints `0.49.0` on both images after the container is removed and created again on the same home volume.
 - Both images run user `sandbox` as uid 1000 in group `docker` (gid 1001).
 - `debian:bookworm-slim` has no `node` and no `curl`.
-- The fallback `curl -fsSL https://mifune.dev/install.sh | sh` was not measured. A hook blocked it.
+- The fallback `curl -fsSL https://mifune.dev/install.sh | sh` was not measured. A hook blocked it. The operator accepted it as not measured.
 - `.agro/scripts/install.sh` documents the invocation `curl -fsSL https://mifune.dev/install.sh | bash` (line 59), not `| sh`.
