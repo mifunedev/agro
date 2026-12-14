@@ -37,6 +37,11 @@ commands, or secret reads to get past a hook. This covers scripts on stdin,
 names, or stop and report `BLOCKED` with the need. Disclose any earlier
 workaround in your report.
 
+When the guard blocks a heredoc or an inline script, do not write the same
+script to a file and run it: that is a bypass. Use the Write or Edit tool for
+file content, and run plain single commands (`git grep`, `sed -n`, `jq`, `awk`
+with a program argument) for reads.
+
 ## Live Docker resources
 
 The Docker socket in this sandbox is the host daemon. The operator approved test
