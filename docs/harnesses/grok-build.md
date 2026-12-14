@@ -70,7 +70,7 @@ Run interactive sessions in Herdr so the session survives a disconnect: `agro to
 AGRO persists `~/.grok` in the single `/home/sandbox` mount, alongside every other agent's state: auth and cached sessions (`auth.json`), config, sessions, memory, skills/plugins, and logs.
 
 :::warning Volume removal deletes Grok state
-`agro destroy` and `docker compose down -v` delete the sandbox home volume, `~/.grok` included. Use `agro stop` when you want Grok Build state to survive.
+`agro destroy` and `docker compose down -v` delete the sandbox home volume, `~/.grok` included. Use `agro hands pause <name>` when you want Grok Build state to survive.
 :::
 
 ## Dangerous flags

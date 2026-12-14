@@ -8,7 +8,7 @@ Start with the guides below.
 - [Introduction](intro.md)
 - [Quickstart](quickstart.md)
 - [Installation](installation.md)
-- [Creating a sandbox: `agro sandbox install docker`](deployment-prebuilt-image.md)
+- [The sandbox images](deployment-prebuilt-image.md)
 - [Connecting to the sandbox](connecting.md)
 
 ## Configure and operate

@@ -16,7 +16,7 @@ Every compose verb runs `.agro/scripts/docker-compose.sh`. That script owns
 overlay resolution, project naming, and env plumbing.
 
 A sandbox is a **registry entry** under `${AGRO_HOME:-~/.agro}/sandboxes/<name>/`.
-`agro sandbox install docker` writes it. Every later verb finds it by name from
+Every verb finds it by name from
 any directory. See
 [Configuration → the two `agro.json` files](configuration.md#the-two-agrojson-files).
 
@@ -32,14 +32,8 @@ For AGRO validation on provider VMs, use the
 
 | Verb | Runs |
 |---|---|
-| `agro sandbox install <runtime> [--name <name>] [--checkout <dir>] [--home-mount <dir>] [--yes] [--version <X.Y.Z>] [--image[=<ref>]] [--no-build]` | write the registry entry, then `docker-compose.sh up -d` inside it |
-| `agro sandbox list [--json]` | every registry entry: name, status, checkout |
-| `agro sandbox upgrade <name> --version <X.Y.Z>` | recreate one image-mode sandbox with the specified official release image; keep its home and named volumes |
 | `agro shell [name]` | an interactive `zsh` in the sandbox container, or an SSH login shell on a hand — see below |
-| `agro stop [name]` | `docker-compose.sh stop` — containers down, volumes kept |
 | `agro restart [name]` | `docker-compose.sh restart` |
-| `agro logs [name]` | `docker-compose.sh logs -f` |
-| `agro ps [name]` | `docker-compose.sh ps` |
 | `agro destroy [name] [--yes]` | `docker-compose.sh down -v`, then remove the registry entry — see below |
 | `agro compose config` | `docker-compose.sh config` — the resolved compose file |
 | `agro egress log [name]` | print the last 1000 lines of the proxy access log; mark each denied line `DENIED` — needs `access.egress: "allowlist"` |
@@ -61,48 +55,44 @@ For AGRO validation on provider VMs, use the
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
-`agro logs -- --tail 50`.
+`agro restart -- --timeout 5`.
 
-![The editor terminal runs agro ps for one sandbox and shows its running container.](img/lifecycle-commands-ps.png)
-Callouts: 1 is the command. 2 is the running sandbox container.
+## Removed verbs
 
-## Creating a sandbox
+The node lifecycle replaces four verbs. Each removed verb exits 1 and prints
+its door.
 
-`agro sandbox install docker` is the one command that creates a sandbox. It runs
-from **any** directory:
+| Removed verb | Door |
+|---|---|
+| `sandbox install` | `agro hands create --provider docker --docker-socket`, on the host |
+| `sandbox list`, `ps` | `agro hands list` |
+| `stop` | `agro hands pause <name>`, then `agro hands resume <name>` |
+| `sandbox upgrade` | `agro hands recreate <name>` |
+| `logs` | no door: Herdr panes and named tmux sessions hold the process output |
 
-```bash
-agro sandbox install docker      # wizard: name, timezone, git identity, SSH, Docker socket
-agro shell <name>                # attach as the sandbox user
-```
+`agro hands` acts only on a node that `agro hands create` made. A registry
+sandbox, for example `agro-sbx-local`, uses these paths on the host:
 
-- The entry lands in `${AGRO_HOME:-~/.agro}/sandboxes/<name>/`, holding its own
-  `agro.json`, its `.env`, and the compose files plus the wrapper script the CLI
-  re-materialises on every lifecycle call. Edit `agro.json`; the CLI generates the rest.
-- The default name is `agro-sbx-<n>`, the lowest unused number. `--yes` prompts
-  zero times and keeps every default.
-- Without `--checkout` the sandbox runs the prebuilt image and the image's
-  `/opt/agro-seed` seeds the workspace volume. With `--checkout <dir>`, the CLI
-  bind-mounts that checkout at `/home/sandbox/harness`, and the sandbox can build
-  locally.
-  `--repo <dir>` is a deprecated alias. Recipes:
-  [Creating a sandbox](deployment-prebuilt-image.md).
-- `docker` is the only provisionable runtime.
-- `agro sandbox install` refuses every other runtime and exits 1.
-
-`agro sandbox` with no subcommand prints help and exits non-zero.
+- To stop and start the sandbox, run `docker stop <name>` and
+  `docker start <name>`, or run `agro restart <name>`.
+- To read the container log, run `docker logs <name>`. This is a recovery
+  path.
+- To change the baselayer or apply a configuration change, move the sandbox
+  to a node, then recreate the node:
+  1. Run `agro destroy <name> --keep-volume`.
+  2. Run `agro hands create --provider docker --name <name> --docker-socket --volume <name>_workspace`.
+  3. Run `agro shell <name>`.
+  4. Run `agro hands recreate <name>` for each later change.
 
 ## How a verb finds your sandbox
 
-`agro shell|stop|restart|logs|ps|destroy [name]` resolve in this order:
+`agro shell|restart|destroy [name]` resolve in this order:
 
 1. the `name` you passed;
 2. the single registered entry, when exactly one exists;
 3. the entry whose `checkout` contains the current directory, under either that
    field or the alias `repo`;
 4. otherwise an error listing every registered name.
-
-`agro sandbox list` prints that list, with the container status of each.
 
 ## Attaching to a sandbox or a hand: `agro shell <sandbox|hand>`
 
@@ -137,42 +127,6 @@ With a name, `agro shell` resolves the name in this order:
 - A bare `docker exec` into a docker hand runs as `root`. For recovery on the
   Docker host of the brain, run
   `docker exec -it -u sandbox -w /home/sandbox agro-hand-<name> zsh -l`.
-
-`agro sandbox list --json` prints the same entries as JSON. Each entry carries the
-bound directory under the key `checkout`. The JSON output keeps the key `repo` as
-a deprecated key. It holds the identical value and stays present for existing consumers. Read
-`checkout`.
-
-## Upgrading a sandbox image: `agro sandbox upgrade`
-
-Run `agro sandbox upgrade <name> --version X.Y.Z` on the host to apply a specific
-AGRO release image to a registered image-mode sandbox. The command also accepts
-a leading `v` or a release prerelease suffix. The command requires an explicit
-version and never selects `latest`. The command refuses build-mode sandboxes
-and missing entries.
-
-**The command recreates the container immediately. Every active agent session,
-server, and job inside that container stops.** Choose a time when the interruption
-is acceptable. The new container keeps the sandbox home mount, named volumes,
-checkout, `.env`, and unrelated configuration. The command does not use `down -v`.
-
-The command records `image.ref` only after a successful start. On a failure it
-keeps the old `image.ref` and tries to restore the old image. If the restore
-fails, inspect the sandbox with `agro ps <name>` and repair it.
-
-The command holds `.sandbox-upgrade.lock` in the entry while it runs. A crash or
-`SIGKILL` can leave the lock, and the next upgrade of that entry refuses and
-prints the lock path. To recover on the host:
-
-1. Confirm that no upgrade process owns the entry.
-2. Remove the exact lock path that the command printed.
-3. Run `agro sandbox upgrade <name> --version X.Y.Z` again.
-
-A conflicting `AGRO_SANDBOX_IMAGE` in the host shell or entry `.env` causes a
-refusal before recreation.
-
-`agro sandbox upgrade` changes the sandbox image, not the installed host CLI.
-Use `agro update` to upgrade the installed CLI without changing a sandbox.
 
 ## Upgrading the CLI: `agro self-upgrade`
 
@@ -303,10 +257,9 @@ next (on the host): agro hands recreate <name>
 
 `<name>` is `SANDBOX_NAME` of the node, else the literal `<name>`. A
 CLI-only release keeps the contract, so the update needs no new image and
-recreates no container. Only a NEEDS-IMAGE release needs a new image. For an
-image-mode sandbox, apply the new image with
-[`agro sandbox upgrade <name> --version X.Y.Z`](#upgrading-a-sandbox-image-agro-sandbox-upgrade)
-on the host.
+recreates no container. Only a NEEDS-IMAGE release needs a new image. A
+registry sandbox moves to a node before `agro hands recreate`; see
+[Removed verbs](#removed-verbs).
 
 ## Equipping a checkout: `agro vendor`
 
@@ -417,16 +370,11 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when neither a harness root nor that prefix exists | reports the real state of this environment |
 | `agro tool setup t3-mobile` | acts on the host | acts in the sandbox |
 | `agro clipboard start/stop` | refuses; enter the existing sandbox | manages the detached project upload service |
-| `agro sandbox install` | provisions the sandbox | refuses with a host-only error |
-| `agro sandbox upgrade` | recreates one image-mode sandbox with an explicit release image | refuses with a host-only error |
 | `agro shell` | `docker exec` into the container, or `ssh` to a hand | opens a local `zsh`, or `ssh` to a hand |
 
 `agro harness` and `agro tool` treat an unspawnable container runtime as an
 unreachable sandbox. On a host with no Docker, `install`, `uninstall`, `list` and
 `status` all use the host path instead of failing.
-
-`agro sandbox install` changes the sandbox's own Docker configuration, so it stays
-host-only rather than failing halfway.
 
 `agro harness install <id>` and `agro tool install <id>` are the only way a harness
 or a tool enters the sandbox. Nothing installs at boot, so a fresh sandbox has
@@ -1212,7 +1160,7 @@ colliding with the config and integration verbs.
 
 ## VS Code "Reopen in Container" applies no overlays
 
-Attaching VS Code to a container that `agro sandbox install docker` already
+Attaching VS Code to a container that `agro` already
 started is safe and is the recommended editor path — see
 [Connecting to the sandbox](connecting.md).
 
@@ -1235,12 +1183,12 @@ on this path each variable falls back to its default in
 `AGRO_HOME_MOUNT` is one of those rendered-only variables, so *Reopen in
 Container* falls back to the Docker-managed `<name>_workspace` volume even when
 `storage.homePath` points the sandbox home at a host directory. The volume becomes a
-**second, separate home**: agent logins made through `agro sandbox install docker` are not there,
+**second, separate home**: agent logins in the sandbox home are not there,
 and the two diverge silently from then on.
 
-If you set `storage.homePath`, always provision with `agro sandbox install
-docker` and attach.
+If you set `storage.homePath`, always start the sandbox through `agro` and
+attach.
 :::
 
-If you need any overlay, provision with `agro sandbox install docker`. Then use
+If you need any overlay, start the sandbox through `agro`. Then use
 *Dev Containers: Attach to Running Container* instead of *Reopen in Container*.

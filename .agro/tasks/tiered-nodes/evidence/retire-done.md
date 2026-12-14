@@ -43,3 +43,31 @@ The validate-agro rows are rewritten but not executed: they run only on approved
 | `pnpm test` | 1 | 141 files, 4475 tests: 4471 passed, 2 failed, 2 skipped. Failures: `docs-reference.test.ts` (chunk C) and the sandbox-routing replay above. |
 
 `git grep -nE 'agro (sandbox|stop|logs|ps)\b'` on the chunk B paths lists only `decisions.json:205,206,213` (G8) and two negative assertions in `boot-banner.test.ts`.
+
+## Chunk C: docs and skills
+
+### Callers changed to their door
+
+| File | Change |
+|---|---|
+| `docs/lifecycle-commands.md` | Removed the retired rows of the verb table, the "Creating a sandbox" and "Upgrading a sandbox image" sections, the `--json` list paragraph, the two host-only rows, and the screenshot. Added `## Removed verbs`: the Decision 10 door table, the G3 registry stop and log paths, and the G4 move. `agro logs -- --tail 50` -> `agro restart -- --timeout 5`. |
+| `docs/deployment-prebuilt-image.md` | Title -> "The sandbox images"; intro names `agro hands create --provider docker --docker-socket`. Removed the install flags and the "Checkout mode" section. Pin list keeps `AGRO_SANDBOX_IMAGE`, `image.ref`, and the default. `agro logs` -> `docker logs <name>` on the host. |
+| `docs/configuration.md` | Dropped the install sentences from the registry table and from the `runtime`, `checkout`, `storage.homePath`, `image.ref`, and `image.mode` rows. "Apply a change" -> `agro hands recreate <name>` with the G4 link. `SANDBOX_PASSWORD` -> `agro secret set SANDBOX_PASSWORD --sandbox <name>`. |
+| `docs/installation.md`, `docs/quickstart.md`, `docs/intro.md`, `README.md`, `.agro/cli/README.md` | Create step -> `agro hands create --provider docker --docker-socket`; list -> `agro hands list`; stop -> `agro hands pause`/`resume`; re-apply -> `agro hands recreate` with the G4 link. Removed the wizard and `--checkout`/`--home-mount` text and the CLI README `sandbox upgrade` paragraph. |
+| `docs/connecting.md`, `docs/integrations/sshd.md` | Overlay re-apply: "applies when Compose next creates the container; `agro compose config` shows the merged file" (G4). Port preflight runs at `docker-compose.sh up`. sshd prerequisite uses `docker ps` on the host (G1: `agro hands list` lists no registry overlay sandbox). |
+| `docs/integrations/{github,herdr,slack}.md`, `docs/harnesses/{antigravity-cli,grok-build}.md`, `docs/security-considerations.md`, `docs/runtimes/overview.md`, `docs/README.md` | Each retired verb -> its door. |
+| `docs/img/lifecycle-commands-ps.png`, `docs/img/quickstart-sandbox-install.png` | Deleted with their image lines (G7). |
+| `AGENTS.md` | Step 1 -> `agro hands create --provider docker --docker-socket` on the host; step 5 -> `agro hands list`. |
+| `.agro/skills/delegate/SKILL.md` | Safety rule: never run `agro destroy`, `agro restart`, `docker stop`, or raw `docker compose` for the current project. `docker stop` replaces `agro stop` so that the rule keeps its strength. |
+| `.agro/skills/release/SKILL.md` | Pre-release pin -> `agro config set --sandbox <name> image.ref ...`; GHCR note names a registry sandbox. |
+| `.agro/skills/ste/SKILL.md` | Example verb -> `agro restart`. |
+
+### Gates
+
+| Command | Exit | Result |
+|---|---|---|
+| `pnpm typecheck` | 0 | clean |
+| `pnpm build` | 0 | `dist/agro.js` 509.0kb |
+| `pnpm test` | 1 | 141 files, 4475 tests: 4472 passed, 1 failed, 2 skipped. The failure is the sandbox-routing observed replay: `stale source: instructionSha256` (G8; P2-US-006 regenerates `decisions.json`). `docs-reference.test.ts` passes. |
+
+`git grep -nE 'agro (sandbox|stop|logs|ps)\b' | grep -vE '^(CHANGELOG\.md|\.agro/tasks/)'` lists only `retired-verbs.test.ts`, the negative assertions in `harness.test.ts`, `tool.test.ts`, and `boot-banner.test.ts`, and `decisions.json:205,206,213`. The `## Removed verbs` table names `sandbox install`, `sandbox list`, and `sandbox upgrade` without the `agro` prefix by design. No doc, README, or skill links a removed anchor.

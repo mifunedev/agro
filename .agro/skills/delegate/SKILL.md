@@ -186,8 +186,8 @@ these rules:
 - A baseline failure does not fail a criterion of the worker.
 - Edit only the owned write paths. Obey the exclusions.
 - Work only in the execution directory.
-- In a sandbox, never run `agro sandbox`, `agro destroy`, `agro stop`,
-  `agro restart`, or raw `docker compose` for the current project.
+- In a sandbox, never run `agro destroy`, `agro restart`, `docker stop`, or
+  raw `docker compose` for the current project.
 - Remove a worktree only with
   `bash .agro/scripts/git-maintenance.sh worktree-remove <path>`. Delete a
   branch only with `bash .agro/scripts/git-maintenance.sh branch-delete <branch>`.

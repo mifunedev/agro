@@ -178,11 +178,11 @@ explanations in `docs/` and reusable procedures in canonical skills.
 
 Use the lifecycle in this order:
 
-1. Run `agro sandbox install docker` on the host.
+1. Run `agro hands create --provider docker --docker-socket` on the host.
 2. Run `agro shell <name>`.
 3. Run `agro tool install herdr`, then `herdr`.
 4. Run `gh auth login && gh auth setup-git` once from the first Herdr pane.
-5. Run `agro ps <name>` on the host to verify the container.
+5. Run `agro hands list` on the host to verify the container.
 
 Run `agro destroy <name>` only for operator-authorized teardown.
 

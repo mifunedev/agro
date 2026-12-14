@@ -1,11 +1,10 @@
-# Creating a sandbox: `agro sandbox install docker`
+# The sandbox images
 
-`agro sandbox install docker` creates a sandbox. Run the command on the host,
-from any directory. The command writes a registry entry under
-`${AGRO_HOME:-~/.agro}/sandboxes/<name>/` and starts the container:
+`agro hands create --provider docker --docker-socket` creates a brain. Run the
+command on the host:
 
 ```bash
-agro sandbox install docker   # wizard: name, timezone, git identity, SSH, Docker socket
+agro hands create --provider docker --name <name> --docker-socket
 agro shell <name>             # attach as the sandbox user
 ```
 
@@ -27,7 +26,7 @@ plain `X.Y.Z` release, for example `0.0.0-dev`, the default tag is `latest`. The
 image is public, so a pull needs no `docker login`.
 
 The release publishes the image for one CPU architecture, the architecture of
-the CI runner. On a different architecture, build locally with `--checkout`.
+the CI runner.
 
 ## The mifunetu base image
 
@@ -73,7 +72,7 @@ The agro image `ghcr.io/mifunedev/agro` builds `FROM` the `mifunetu` stage of
 
 ## Image mode: no checkout
 
-Without `--checkout`, the host holds no checkout. The workspace and the `.agro/`
+Without a checkout bind, the host holds no checkout. The workspace and the `.agro/`
 control plane live in the home volume of the sandbox:
 
 1. On the first boot, the entrypoint copies `/opt/agro-seed` into the empty
@@ -82,8 +81,8 @@ control plane live in the home volume of the sandbox:
 3. On each later boot, the entrypoint finds the marker and skips the copy.
 
 From the first boot on, the volume holds the editable copy. Your edits survive
-an image pull and a container recreation. `agro logs <name>` shows the mode that
-the entrypoint detected:
+an image pull and a container recreation. `docker logs <name>` on the host shows
+the mode that the entrypoint detected:
 
 ```
 [entrypoint] no checkout bind at /home/sandbox/harness — seeding from /opt/agro-seed
@@ -91,58 +90,27 @@ the entrypoint detected:
 
 ## Pin an image
 
-```bash
-agro sandbox install docker                     # run ghcr.io/mifunedev/agro:<CLI version>
-agro sandbox install docker --version=0.13.0    # pin the official 0.13.0 release
-agro sandbox install docker --image=<registry>/<image>:<tag>   # run a custom image
-```
-
-- `--version <X.Y.Z>` selects `ghcr.io/mifunedev/agro:<X.Y.Z>`. The flag accepts
-  one leading `v`. When the value does not match `X.Y.Z`, the command exits 1.
-- `--image=<ref>` selects a custom image. When you pass `--image=<ref>` and
-  `--version` together, the command exits 1 and writes no entry.
-- `--image`, `--image=<ref>`, and `--version` imply `--no-build`.
-- `--no-build` alone skips the build and uses the image that Compose already
-  resolves.
-
-The install stores `image.ref` only for an explicit pin. A later `agro restart`
-keeps the pin. An unpinned sandbox renders the default tag at each start, so
-after `agro self-upgrade` the next start runs the image of the new CLI version.
+An unpinned registry sandbox renders the default tag at each start, so after
+`agro self-upgrade` the next start runs the image of the new CLI version.
 
 The CLI takes the image ref from the first source in this list that holds one:
 
-1. `--version <X.Y.Z>` or `--image=<ref>` on `agro sandbox install docker`
-2. `AGRO_SANDBOX_IMAGE` in the process environment
-3. `image.ref` in the `agro.json` of the entry
-4. `ghcr.io/mifunedev/agro:<CLI version>`
+1. `AGRO_SANDBOX_IMAGE` in the process environment
+2. `image.ref` in the `agro.json` of the entry
+3. `ghcr.io/mifunedev/agro:<CLI version>`
 
-To pin an existing sandbox, run these commands on the host:
+To pin an existing sandbox, run `agro config set` on the host:
 
 ```bash
 agro config set --sandbox <name> image.ref ghcr.io/mifunedev/agro:0.13.0
-agro stop <name> && agro sandbox install docker --name <name>
 ```
 
-To follow `latest`, set `image.ref` to `ghcr.io/mifunedev/agro:latest` and set
-`image.pullPolicy` to `always`. To move an image-mode sandbox to a release
-without a reinstall, use
-[`agro sandbox upgrade`](lifecycle-commands.md#upgrading-a-sandbox-image-agro-sandbox-upgrade).
-
-## Checkout mode: `--checkout`
-
-```bash
-cd <your-project>
-agro vendor
-agro sandbox install docker --checkout "$PWD" --name <your-project>
-```
-
-The CLI bind-mounts the checkout at `/home/sandbox/harness`. Your checkout then
-replaces the copy of `.agro/` in the image, and the image supplies only the
-toolchain. The CLI stores the path as `checkout` in the entry. A lifecycle verb
-that you run inside the checkout finds the sandbox without a name.
-
-The sandbox builds from `.devcontainer/Dockerfile` only when the checkout holds
-that file and `image.mode` is `build`. A cold build takes about ten minutes.
+The change applies when Compose next creates the container. `agro compose config`
+shows the value. To follow `latest`, set `image.ref` to
+`ghcr.io/mifunedev/agro:latest` and set `image.pullPolicy` to `always`. To
+change the baselayer of a node, run `agro hands recreate <name>`. A registry
+sandbox moves to a node first; see
+[Removed verbs](lifecycle-commands.md#removed-verbs).
 
 ## Boot
 
@@ -154,7 +122,7 @@ and no root `node_modules`.
 When `entrypoint.sh` succeeds, `sandbox-main.sh` writes
 `/run/agro/bootstrap.ready`. When `entrypoint.sh` fails, the container stays up
 for recovery and the healthcheck reports the container as unhealthy. The
-bootstrap log goes to the container log. To read the log, run `agro logs <name>` or `docker logs <name>`.
+bootstrap log goes to the container log. To read the log, run `docker logs <name>` on the host.
 
 The image `CMD` stays `/sbin/init` for VM image mode. A VM that boots the image
 runs systemd as PID 1, and systemd runs `agro-bootstrap.service`.
