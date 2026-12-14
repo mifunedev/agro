@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.51.1] - 2026-12-14
+
 ### Fixed
 
 - In `mifunetu` zsh, set an empty or unsupported `LANG` and an unsupported `LC_ALL` to `C.UTF-8`, unset an unsupported `LC_*` value, and set an empty or `xterm` `TERM` to `xterm-256color` ([#1760](https://github.com/mifunedev/agro/issues/1760)).
