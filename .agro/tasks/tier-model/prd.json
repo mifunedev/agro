@@ -314,8 +314,8 @@
         "Typecheck passes"
       ],
       "priority": 10,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "ACCEPTED at 7b2784d6 (tests ecc8415e read by the advisor before the first run: file reads only). New .devcontainer/mifunetu/zshrc copied to /etc/zsh/mifunetu.zshrc and sourced from the end of Debian /etc/zsh/zshrc (interactive only, before ~/.zshrc). Criteria: (1) no agro string, colored prompt with user, node, path, git branch, reusing .agro/install/.zshrc lines 3-28 verbatim: executed, mifunetu-image.test.ts 89/89 (red 7 failed before the implementation) and live runs 1, 3, 7 in evidence/terminal.md; (2) dircolors, TERM and COLORTERM only when unset: executed, live runs 1 (-t keeps TERM=xterm) and 2 (unset gives xterm-256color, truecolor); (3) a user ~/.zshrc overrides and the agro .zshrc keeps the banner: executed, live run 4 (user> prompt), runs 5 and 6b (non-interactive unaffected, no newuser prompt), test asserts the banner source line and the home-stage COPY; (4) test covers the file and the no-agro check: executed; (5) live colored prompt in a bare locally built mifunetu (p2tm-012-mifunetu:local, --rm containers p2tm-012-term): executed, cat -v output in tiered-nodes/evidence/terminal.md; image removed with docker rmi exit 0, advisor confirmed no p2tm container or image remains; (6) typecheck: executed, exit 0. Advisor gates at 7b2784d6: typecheck 0, build 0, pnpm test 1 with only sandbox-routing stale instructionSha256 (expected until the P2-US-006 replay); 4486 passed, 2 skipped. hadolint --failure-threshold warning 0. No guard block.",
       "dependsOn": [
         "P2-US-003",
         "P2-US-011"
@@ -326,7 +326,8 @@
         ".agro/install/.zshrc",
         ".agro/cli/src/__tests__/mifunetu-image.test.ts",
         ".agro/tasks/tiered-nodes/evidence/terminal.md"
-      ]
+      ],
+      "commit": "7b2784d6"
     },
     {
       "id": "P2-US-013",
