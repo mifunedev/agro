@@ -50,8 +50,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at 744fbc77 (commits 7161d1c0 + repair 744fbc77, round 1: cli-first-install-smoke.sh needed a .sha256 beside its file:// bundle; file added to owned paths). Advisor gates on the integrated branch: pnpm run typecheck exit 0; pnpm test exit 0 (138 files, 4392 passed, 2 skipped); pnpm run build exit 0; bash -n install.sh exit 0; fnm v1.39.0 installer sha256 independently recomputed = a732195f...b522 (matches the pin). c1 reasoned: link step points ~/.local/bin/agro through current at the staged version; unit test runs the link script in a temp home; live check deferred to US-006. c2 executed (unit): docker exec --user sandbox, npm i --prefix ~/.agro/cli/<v> --save-exact @mifune/agro@<deps.version>, no sudo/@latest/^/~. c3 executed (unit+local fake npm): no integrity-disabling flag; verify requires npm audit signatures exit 0 and a verified attestation. c4 executed (local): record step writes all five fields; parseInstallSet accepts; baselayerContract defaults to 1. c5 executed (unit): no brain-token/brain-console-url or credential values reach the hand. c6 partly executed: only mount is agro-hand-<name>:/home/sandbox, no docker.sock/DOCKER_HOST/--privileged/--group-add; docker ps half reasoned, live in US-006. c7 executed (unit): each step failure names the step, says run agro hands destroy, writes no install-set.json, issues no rm; exit 1 via the existing hands.ts failed(). c8 executed: install.sh checks agro.js against <url>.sha256 and the fnm installer against a pinned sha256 before it runs either. c9 executed: wrong/missing/empty/malformed checksum, tampered artifact, fnm mismatch, no sha tool -> exit 1, nothing installed. c10 executed (stub gh): release.yml uploads agro.js.sha256, install.sh.sha256, get-agro.sh.sha256 in sha256sum format. c11 executed: fresh known_hosts and agro-hand-<name> tests pass; 6 malformed-response cases; --json: docker hands create --json is refused before any docker call (existing hands-docker.test.ts). c12 executed: typecheck exit 0. Provenance field = npm view dist.attestations.provenance.predicateType (https://slsa.dev/provenance/v1). Known limit: the fnm zip and the Node download that fnm fetches are not checksummed; install.sh fails closed against a release with no agro.js.sha256.",
       "dependsOn": [
         "US-001"
       ],
@@ -62,9 +62,12 @@
         ".agro/cli/src/lib/__tests__/install-set.test.ts",
         ".agro/scripts/install.sh",
         ".agro/scripts/__tests__/install.test.ts",
-        ".github/workflows/release.yml"
+        ".github/workflows/release.yml",
+        ".agro/scripts/cli-first-install-smoke.sh"
       ],
-      "external": false
+      "rounds": 1,
+      "external": false,
+      "commit": "744fbc77"
     },
     {
       "id": "US-003",
