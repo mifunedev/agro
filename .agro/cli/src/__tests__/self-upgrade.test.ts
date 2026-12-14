@@ -386,6 +386,48 @@ describe("self-upgrade — other targets", () => {
   });
 });
 
+describe("self-upgrade — the node contract file is not a staged trigger", () => {
+  function onImage(o: WorldOptions = {}): World {
+    const w = world(o);
+    const contractFile = join(w.deps.home, "etc", "mifunetu-contract");
+    mkdirSync(dirname(contractFile), { recursive: true });
+    writeFileSync(contractFile, "1\n");
+    w.deps.contractFile = contractFile;
+    return w;
+  }
+
+  function binLink(w: World, target: string): string {
+    const link = join(w.deps.home, ".local", "bin", "agro");
+    mkdirSync(dirname(link), { recursive: true });
+    symlinkSync(target, link);
+    return link;
+  }
+
+  it("refuses a checkout dist/agro.js linked from ~/.local/bin/agro and keeps the link", async () => {
+    const w = onImage();
+    const target = join(w.deps.home, "checkout", ".agro", "cli", "dist", "agro.js");
+    writeExecutable(target, OLD);
+    const link = binLink(w, target);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: link }, w.deps, w.io)).toBe(1);
+    expect(w.err()).toBe(`agro update: cannot upgrade ${target}; upgrade it with the mechanism that installed it\n`);
+    expect(w.npmCalls).toEqual([]);
+    expect(readlinkSync(link)).toBe(target);
+    expect(existsSync(join(w.deps.home, ".agro", "cli"))).toBe(false);
+    expect(existsSync(join(w.deps.home, ".agro", "install-set.json"))).toBe(false);
+  });
+
+  it("runs npm i -g for an npm-global CLI and keeps ~/.local/bin/agro", async () => {
+    const { prefix, target } = npmTarget();
+    const w = onImage({ globalPrefix: prefix });
+    const link = binLink(w, target);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target }, w.deps, w.io)).toBe(0);
+    expect(w.npmCalls).toEqual([["prefix", "-g"], INSTALL]);
+    expect(readlinkSync(link)).toBe(target);
+    expect(existsSync(join(w.deps.home, ".agro", "cli"))).toBe(false);
+    expect(existsSync(join(w.deps.home, ".agro", "install-set.json"))).toBe(false);
+  });
+});
+
 const PROVENANCE = "https://slsa.dev/provenance/v1";
 
 function integrityOf(version: string): string {
@@ -708,10 +750,10 @@ describe("self-upgrade — staged user-space install", () => {
     expect(current(n)).toBe("0.50.0");
   });
 
-  it("uses the staged path when the contract file exists", async () => {
+  it("uses the staged path for a CLI under the image root when the contract file exists", async () => {
     const n = node();
     const s = staged(n, { nodeContract: "1\n" });
-    expect(await runSelfUpgrade({ dryRun: false, argv1: undefined }, s.deps, s.io)).toBe(0);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(0);
     expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.49.0" });
   });
 

@@ -153,7 +153,7 @@ async function replaceStandalone(target: string, url: string, deps: SelfUpgradeD
 }
 
 function usesStagedInstall(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps): boolean {
-  if (opts.rollback || existsSync(join(deps.home, INSTALL_SET)) || existsSync(deps.contractFile)) return true;
+  if (opts.rollback || existsSync(join(deps.home, INSTALL_SET))) return true;
   if (!opts.argv1) return false;
   try {
     return toPosix(realpathSync(opts.argv1)).startsWith(deps.imageRoot);
