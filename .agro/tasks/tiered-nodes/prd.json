@@ -4,6 +4,8 @@
   "branchName": "feat/1752-tiered-nodes",
   "description": "Tiered nodes, Phase 1: verified user-space CLI and staged update. Each agro install pins its version and verifies the package. agro update stages, verifies, and swaps the CLI with rollback, so a CLI-only release recreates no container. Issue #1752.",
   "review": true,
+  "pr": 1753,
+  "blocked": "US-001 needs operator approval to create live resources (LIVE-RESOURCE RULE). Read-only check done (see US-001 notes). Request: on this brain's local Docker daemon (29.9.3), no cloud provider, no hand, no tunnel, expected cost 0 USD: (1) pull ghcr.io/mifunedev/agro:0.49.0 and ghcr.io/mifunedev/mifunetu:0.49.0; (2) create containers agro-probe-agro (image agro:0.49.0) and agro-probe-mifunetu (image mifunetu:0.49.0), each with a new named home volume agro-probe-agro-home / agro-probe-mifunetu-home mounted at /home/sandbox, run as user sandbox, no Docker socket, to run npm i --prefix, npm audit signatures, login-shell PATH checks, then remove and recreate each container on the same volume to check agro --version; (3) create container agro-probe-nonode (image debian:bookworm-slim) to run the install.sh fallback with no node. The probe removes all 3 containers and both probe volumes; it deletes no hand volume and leaves the pulled images. Advance notice for US-006 (not yet requested): one docker hand tiered-nodes-review on the local agro-hands network via agro hands create --provider docker, 0 USD, destroyed after the transcript, hand volume kept.",
   "userStories": [
     {
       "id": "US-001",
@@ -21,7 +23,7 @@
       ],
       "priority": 1,
       "passes": false,
-      "notes": "",
+      "notes": "BLOCKED on live-resource approval (top-level blocked). Read-only check 2026-12-13, all zero-cost: docker version -> server 29.9.3 (exit 0); docker image inspect agro:0.49.0 and mifunetu:0.49.0 -> No such image (not pulled locally; local has 0.48.0); docker manifest inspect -v ghcr.io/mifunedev/agro:0.49.0 -> resolves, first digest sha256:cc7181ce63bd5751739c4b1b0a35da9d21504d09c6dab772bd8fb2462334c1b2; docker manifest inspect -v ghcr.io/mifunedev/mifunetu:0.49.0 -> resolves, first digest sha256:4e803388ce5081c01cf53bc08fd140443753be735bfc315dad2ac42232729b30; npm view @mifune/agro@0.49.0 dist.integrity -> sha512-y69yeCKIqSd5gEYGvQO5ADPgQBin+anZEkwMI3AxjYNWu5aWH12wUtAC8PInb+HJyMDffUSsJRIuymM6MUIc4A== (exit 0); curl -fsSI https://mifune.dev/install.sh -> HTTP/2 200. No container, volume, or image was created.",
       "dependsOn": [],
       "files": [".agro/tasks/tiered-nodes/evidence/probe.md"],
       "external": false
