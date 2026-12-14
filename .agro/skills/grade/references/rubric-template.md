@@ -32,8 +32,7 @@ Subject: `<artifact path>` in `<repository>`, or PR #<number>.
 Evidence base: `<repository>` at commit `<full commit SHA>` (<branch>).
 
 Rubric version: <n>.
-Change from version <n-1>: <criteria added, removed, or reweighted, and the reason; delete this line for version 1>.
-Grader personas: G1 <persona> · ... · G<N> <persona>. <Delete this line when `--persona` is off.>
+Change from version <n-1>: <criteria added, removed, or reweighted, or the persona mapping changed, and the reason; delete this line for version 1>.
 
 ## How to score
 

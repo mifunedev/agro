@@ -28,8 +28,7 @@ Arguments received: `$ARGUMENTS`
 
 1. Commit the rubric before the baseline round. Freeze each rubric version.
 2. A rubric change creates a new rubric version. A change of the
-   `--persona` mapping is a rubric change, so `rubric.md` holds the mapping
-   (§ 1). Re-grade the original
+   `--persona` mapping in `personas.md` is a rubric change (§ 2). Re-grade the original
    baseline revision with the new version before any other round under that
    version. Name that round `Round 0-v<n>`. Later rounds keep their numbers.
 3. Label every round in `grades.md` with its rubric version. Never compute a
@@ -60,7 +59,7 @@ Arguments received: `$ARGUMENTS`
 | Input | Value |
 | --- | --- |
 | `<artifact-path-or-PR>` | A repository path, or a PR number. Required. |
-| `--rubric <path>` | Optional. An existing rubric. Use it as the frozen rubric and skip step 1. |
+| `--rubric <path>` | Optional. An existing rubric. Use it as the frozen rubric and skip step 1. `personas.md` holds the `--persona` mapping, so `--persona` never edits the given rubric. |
 | `--workers <n>` | Optional. The number of graders in each batch, an integer from 1 to 5. A batch is one `/delegate` wave, and 5 is the wave cap of `/delegate`. Default: 3. |
 | `--batches <n>` | Optional. The number of batches in each round. Default: 1. |
 | `--rounds <n>` | Optional. A hard cap on improvement rounds after the baseline, counted for each rubric version. No default. |
@@ -86,7 +85,8 @@ change resets the `--rounds` count only with operator consent.
 One round costs N grader contexts plus one context for each replacement
 grader. The cost of a run scales with N × rounds.
 
-Write `rubric.md`, `grades.md`, and the `reports/` folder in one directory:
+Write `rubric.md`, `grades.md`, the `reports/` folder, and with `--persona`
+also `personas.md`, in one directory:
 
 - For a repository path outside a task folder, use the directory of the
   artifact.
@@ -117,10 +117,7 @@ you write `rubric.md`. Fill each placeholder in the template.
    criterion from the template.
 8. Write the rubric version line. For version 2 and later, write the change
    from the previous version.
-9. With `--persona`, write the persona-to-slot mapping (§ 2) in the
-   `Grader personas:` line of `rubric.md`. A mapping change creates a new
-   rubric version with a new commit SHA (Rule 2).
-10. Commit `rubric.md` before the baseline round of that version.
+9. Commit `rubric.md` before the baseline round of that version.
 
 ## 2. Grade a round
 
@@ -134,7 +131,9 @@ A council is N graders. Dispatch the council in `--batches` batches of
    folder that graders cannot read with `git show`, commit a copy with
    `git add -f` in the repository that holds `grades.md`. Pin that commit SHA
    and record the copy path in `grades.md`. A committed copy is not an edit
-   of the artifact (Rule 6).
+   of the artifact (Rule 6). Pin the current revision again before each
+   round. When the graded artifact is a committed copy, commit a fresh copy
+   after each accepted fix and pin that SHA.
 2. For a PR, copy the live PR body to `pr-body.md` in the grading directory
    and commit it before the round. The PR body is not a git file until then.
 3. Tell each grader to read the artifact and the rubric only with
@@ -157,11 +156,13 @@ A council is N graders. Dispatch the council in `--batches` batches of
    the rubric, for example a skeptical implementer, an operator who must
    decide, or a citation auditor. A persona changes only what the grader
    examines. Every persona scores with the same frozen rubric, the same
-   anchors, and the same output format. The score rules apply. The
-   `Grader personas:` line of the rubric version holds the mapping (§ 1), so
-   the mapping stays fixed for all rounds of one rubric version. Copy the
-   mapping to the `Personas:` line of each round in `grades.md`.
-   A replacement grader `R<k>-G<j>b` keeps the persona of slot `G<j>`.
+   anchors, and the same output format. The score rules apply. Write the
+   mapping to `personas.md` in the grading directory and commit it before the
+   baseline round. Graders never read `personas.md`. The mapping stays fixed
+   for all rounds of one rubric version. A mapping change is a rubric change
+   (Rule 2): commit the new `personas.md`, write a new rubric version whose
+   version line names the mapping change, and re-grade the baseline as
+   `Round 0-v<n>`. A replacement grader `R<k>-G<j>b` keeps the persona of slot `G<j>`.
 8. Give each grader a fresh context in each round.
 9. Name the graders `R<k>-G1` to `R<k>-G<N>` for round `<k>`. Let w be the
    value of `--workers`. Batch 1 holds `G1` to `G<w>`. Batch b holds
@@ -258,8 +259,8 @@ Each list needs 2 scores or more. The script exits 2 on invalid input.
 Example: previous totals 0.880, 0.905, 0.871; current totals 0.901, 0.915,
 0.894. The script prints `mean: 0.903`, `sd: 0.011`, `mean_prev: 0.885`,
 `sd_prev: 0.018`, `spread: 0.018`, `delta: 0.018`, and `decision: stop`. The
-delta equals the spread, so the run stops. A small council gives a small
-`sd`, so the stop rule is strict. Personas widen the spread between graders.
+delta equals the spread, so the run stops. A small council gives a noisy
+`sd`, so the stop decision can change by chance. Personas widen the spread between graders.
 A wider spread loosens the stop rule, so `delta <= spread` holds sooner.
 
 Record round 0, the baseline round, before any edit. Append one section to
@@ -269,7 +270,7 @@ Record round 0, the baseline round, before any edit. Append one section to
 ## Round <k> (rubric v<n>)
 
 Artifact: <path@sha, or PR #<n>@<head-sha>>. Rubric: v<n> at `<sha>`.
-Personas: <G1 <persona> · ... · G<N> <persona>, or "none">
+Personas: <G1 <persona> · ... · G<N> <persona> from `personas.md` at `<sha>`, or "none">
 Edits since the previous round: <summary, or "none (baseline)", or "none (baseline re-grade under v<n>)">
 
 | Grader | Batch | Total |
@@ -324,8 +325,15 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
    section of round `<k−1>`.
 8. Dispatch one bounded fix worker under the worker rules of
    [`/delegate`](../delegate/SKILL.md). A fix round is not a `prd.json`
-   story, the same as a grader (Rule 7). The worker edits the artifact on the
-   owner checkout or branch of the artifact. For a PR, the worker edits
+   story, the same as a grader (Rule 7), so the fix brief carries the
+   dispatch fields of `/delegate`: the read scope (the artifact, the rubric,
+   and the evidence base), the owned write path (only the artifact, or only
+   `pr-body.md` for a PR), the deliverable (one commit on the owner branch
+   of the artifact; never push), and the verification (the brief targets,
+   the word counts, and `ste-check` when the artifact is prose under
+   [`/ste`](../ste/SKILL.md)). The worker edits the artifact on the owner
+   checkout or branch of the artifact. When git ignores the artifact path,
+   the worker commits the edit with `git add -f`. For a PR, the worker edits
    `pr-body.md`. After the advisor accepts the fix (item 10), publish the
    body with `gh pr edit <n> --body-file <dir>/pr-body.md`. Publication of the
    `pr-body.md` of the fix worker with `gh pr edit` is not an advisor edit of
@@ -336,12 +344,15 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
 10. Inspect the commit of the fix worker before the re-grade. The advisor
     accepts the fix only when each check passes:
     - The commit is on the owner branch of the artifact.
-    - The commit changes only the artifact, or only `pr-body.md` for a PR.
+    - The commit changes only the artifact path or its committed copy, or
+      only `pr-body.md` for a PR.
     - Each change maps to a target of the brief or to a verified finding.
     - The commit adds no contradiction.
 
     If a check fails, return the fix to the worker. Inspection and acceptance
-    are not an advisor edit (Rule 6).
+    are not an advisor edit (Rule 6). Item 9 or item 10 returns a fix to the
+    same worker as a bounded repair. If the advisor returns the fix of one
+    round more than 2 times, stop with `BLOCKED`.
 11. Complete the `Result` and `Words` lines of the block. Record each finding
     that the worker skips as a rejected finding in `grades.md`.
 12. Grade the new revision with the same rubric version and the same council
@@ -353,6 +364,7 @@ Use this template for the fix brief block:
 ```markdown
 Fix brief, round <k>: rubric v<n>. Targets: <C<j>, ...>.
 Verified findings: <finding — source location, ...>.
+Owned write path: <artifact path, or `<dir>/pr-body.md` for a PR>.
 Growth allowed: <each gap that needs added text and why, or "none">.
 Result: <done targets; each skipped finding and its reason>.
 Words: <before> → <after>. ste-check exit: <0, or "not applicable">.
@@ -394,7 +406,7 @@ Reason for no graded round: <reason>.
 | --- | --- |
 | `STOP-CONVERGED` | `delta <= spread` in the last round, under one rubric version. A later correctness fix keeps this outcome. `grades.md` records the graded round or the ungraded post-final edit. |
 | `STOP-OPERATOR` | The remaining top gaps need an operator decision, or the operator set `--rounds` and the run reached the `--rounds` cap. Without `--rounds`, only the first condition applies. List each gap. |
-| `BLOCKED` | An input is missing, independent worker contexts are unavailable, the run is in a forked subagent, or a replacement report fails. |
+| `BLOCKED` | An input is missing, or independent worker contexts are unavailable. The run is in a forked subagent. A replacement report fails, or a fix returned more than 2 times. |
 
 Report the outcome, the final mean, the rubric version, the round count, and
 the path of `grades.md`.
