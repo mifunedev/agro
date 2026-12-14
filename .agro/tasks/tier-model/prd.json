@@ -104,8 +104,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Worker commit bc2b2f5f (not accepted). Advisor re-ran: typecheck 0, build 0, test 0 (139 files, 4514 passed); banner/mifunetu/execution-target/sandbox-routing tests 153 passed; no p2tm resources left. Executed: C1, C2, C4-C10, C13, C14 (unit + live banner.md). C3 reasoned (volume agro-hand-<name> kept by recreate). C12 executed by unit test only. REOPENED round 1 for repair: R1 C11 fails strictly: failed npm i -g writes ~/.npm cache/logs outside the prefix /home/sandbox/.local; fix: mifunetu stage ENV NPM_CONFIG_CACHE inside the prefix (e.g. /home/sandbox/.local/share/npm-cache), re-run the live offline npm probe and show every write is under /home/sandbox/.local. R2 regression: the agro image is FROM mifunetu and inherits the banner (wrong tier on agro-image brains, beside .agro/install/banner.sh); fix: banner prints nothing when /etc/agro/sandbox exists, with a unit test. R3: CI shellcheck glob .devcontainer/*.sh misses .devcontainer/mifunetu/; extend the glob. Repair is not yet dispatched (supervisor compaction seam).",
+      "passes": true,
+      "notes": "Accepted at 7d170716 (worker bc2b2f5f + repair round 1 7d170716). Advisor re-ran: pnpm typecheck 0, pnpm build 0, pnpm test 0 (139 files, 4517 passed, 2 skipped), sandbox-routing 33/33 exit 0, shellcheck -S warning .devcontainer/*.sh .devcontainer/mifunetu/*.sh exit 0; p2tm container/volume/image filters empty. C1,C2,C4-C10,C13,C14 executed (tier-banner.test.ts unit tiers + missing harness; live banner in evidence/banner.md). C11 executed live (evidence/banner.md Repair round 1): p2tm-mifunetu:003 --network none, npm i -g @mifune/agro exit 1, every new path under /home/sandbox/.local (NPM_CONFIG_CACHE in prefix, update notifier off), next zsh -il and bash -il banners print tier sandbox + install step. C3 reasoned (hand volume agro-hand-<name> kept by recreate; SANDBOX_VOLUME passed by docker-provider). C12 executed by unit test (execution-target.test.ts, /etc/mifunetu-contract marker); live check deferred to P2-US-007. R2 regression fixed: banner silent when /etc/agro/sandbox exists (agro image, Dockerfile:207), unit test + live check. R3: ci-harness.yml shellcheck glob covers .devcontainer/mifunetu/*.sh; added tool directive '# shellcheck shell=sh'.",
       "dependsOn": [
         "P2-US-001"
       ],
@@ -121,7 +121,8 @@
         ".agro/tasks/tier-model/evidence/banner.md",
         ".github/workflows/"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "7d170716"
     },
     {
       "id": "P2-US-004",
