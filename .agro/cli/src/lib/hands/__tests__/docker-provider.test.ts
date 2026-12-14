@@ -2939,3 +2939,49 @@ describe("docker brain gateway restore on a local home", () => {
     });
   });
 });
+
+describe("docker provider create of a brain on the host", () => {
+  const brainRunArgv = () => {
+    const argv = runArgv("alpha", 2, ["-p", "127.0.0.1::22"]);
+    const home = argv.indexOf("agro-hand-alpha:/home/sandbox");
+    argv.splice(home + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
+    argv[argv.length - 1] = BRAIN_START_SCRIPT;
+    return argv;
+  };
+
+  it("runs mifunetu in host mode with the socket, the home volume, docker-init, and the brain start script", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
+    const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
+    expect(result).toMatchObject({ ok: true, value: { id: ID, name: "alpha", sshDest: "sandbox@127.0.0.1", sshPort: 49153 } });
+    const run = dockerRuns(calls)[0];
+    expect(run).toEqual(brainRunArgv());
+    expect(run.slice(run.indexOf("--init") - 2, run.indexOf("--init") + 1)).toEqual(["--restart", "unless-stopped", "--init"]);
+    expect(run).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/sandbox", "-v", "/var/run/docker.sock:/var/run/docker.sock", "-p", "127.0.0.1::22"]));
+    expect(run).toContain("agro.hand.mode=host");
+  });
+
+  it("installs agro with the pinned install as sandbox only after sshd listens, so the guards run first", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha", dockerSocket: true }, silent)).ok).toBe(true);
+    const execs = calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+    expect(execs).toEqual([probe("alpha"), seed("alpha"), ...installs("alpha")]);
+    expect(BRAIN_START_SCRIPT.indexOf("cc-safety-net@")).toBeLessThan(BRAIN_START_SCRIPT.indexOf("exec /usr/sbin/sshd"));
+    expect(scriptOf("record")).toContain("install-set.json");
+  });
+
+  it("removes the container and volume of a brain whose guard step stops the start before sshd", async () => {
+    const { provider, calls } = setup(
+      createScript("alpha", { ...CLEANUP_OK, [key(...brainRunArgv())]: ok(`${ID}\n`), [probe("alpha")]: { status: 1, stderr: "" } }),
+    );
+    const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
+    expect(result).toEqual({ ok: false, error: "sshd did not start in hand alpha within 30 s" });
+    expect(calls.map((c) => c.args.join(" "))).toEqual(expect.arrayContaining([`rm -f ${ID}`, "volume rm agro-hand-alpha"]));
+    expect(calls.some((c) => c.args[0] === "exec" && c.args.includes("bash"))).toBe(false);
+  });
+
+  it("mounts no socket for a plain create", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [hostRun("alpha")]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: "alpha", dockerSocket: false }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)[0].join(" ")).not.toContain("docker.sock");
+  });
+});

@@ -889,13 +889,14 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
     const planned = plan("create", request, DEFAULT_SPEC);
     if (!planned.ok) return planned;
-    const { name } = planned.value;
+    const startPlan: Plan = { ...planned.value, dockerSocket: request.dockerSocket === true };
+    const { name } = startPlan;
     const pulled = ensureImage(image);
     if (!pulled.ok) return pulled;
     const created: Created = { volume: false };
-    const volume = claimVolume(planned.value, created);
+    const volume = claimVolume(startPlan, created);
     if (!volume.ok) return volume;
-    const started = startAdmitted(planned.value, image, created);
+    const started = startAdmitted(startPlan, image, created);
     if (!started.ok) return started;
     const installed = installAgro(name);
     if (!installed.ok) return installed;

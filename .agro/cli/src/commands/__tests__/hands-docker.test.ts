@@ -805,3 +805,95 @@ describe("agro hands recreate with docker", () => {
     expect(help).toContain("`recreate --docker-socket` graduates a hand to a brain");
   });
 });
+
+describe("agro hands create --docker-socket on the host", () => {
+  const SOCKET = "/var/run/docker.sock:/var/run/docker.sock";
+  const BRAIN: HandFixture = { id: ID2, name: "agro-hand-hb", socket: true };
+  const brainRun = (calls: RunCall[]) => dockerCalls(calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+
+  it("starts mifunetu in host mode with the socket, the home volume, docker-init, and the brain start script, then installs agro", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--docker-socket"], h.io, h.deps)).toBe(0);
+    const run = brainRun(r.calls);
+    expect(run).toEqual(
+      expect.arrayContaining(["--name", "agro-hand-hb", "-v", "agro-hand-hb:/home/sandbox", "-v", SOCKET, "-e", "SANDBOX_VOLUME=agro-hand-hb", "-p", "127.0.0.1::22", "--init"]),
+    );
+    expect(labelValues(run)).toContain("agro.hand.mode=host");
+    expect(run[run.indexOf("--user") + 1]).toBe("root");
+    expect(run.slice(-4, -1)).toEqual(["sh", `ghcr.io/mifunedev/mifunetu:${VERSION}`, "-c"]);
+    expect(run.at(-1)).toMatch(/cc-safety-net@.* && .*exec \/usr\/sbin\/sshd -D -e$/);
+    const execs = dockerCalls(r.calls).filter((args) => args[0] === "exec");
+    const install = execs.findIndex((args) => args.at(-1)?.includes(`@mifune/agro@${VERSION}`));
+    expect(execs[0].slice(0, 4)).toEqual(["exec", "--user", "root", "agro-hand-hb"]);
+    expect(install).toBeGreaterThan(0);
+    expect(execs.some((args) => args.at(-1)?.includes("install-set.json"))).toBe(true);
+    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+  });
+
+  it("mounts no socket and prints no socket line without --docker-socket", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb"], h.io, h.deps)).toBe(0);
+    expect(brainRun(r.calls)).not.toContain(SOCKET);
+    expect(h.stdout()).not.toContain("docker socket");
+  });
+
+  it.each(["console", "exedev"])("refuses --docker-socket on create with --provider %s and runs nothing", async (provider) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", provider, "--name", "hb", "--docker-socket"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("agro hands create: --docker-socket applies only to docker hands\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it("lists the brain on the host with agro hands list", async () => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const h = harness(r.run);
+    expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("NAME  PROVIDER  STATUS   DESC\nhb    docker    running  -\n");
+  });
+
+  it("lists the brain on the host in the provider fan-out of agro hands list", async () => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const h = harness(r.run);
+    const sources = allHandSources(h.io, h.deps).filter((source) => source.provider === "docker");
+    const { listAllHands } = await import("../hands.js");
+    const fanOut = await listAllHands({ sources, stderr: h.io.stderr });
+    expect(fanOut.rows.map((row) => [row.provider, row.hand.name, row.hand.sshDest])).toEqual([["docker", "hb", "sandbox@127.0.0.1"]]);
+  });
+
+  it("opens a login shell as user sandbox on the brain with agro shell on the host", async () => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const h = harness(r.run);
+    const registry = tempDir();
+    vi.stubEnv("AGRO_HOME", registry);
+    try {
+      const shell: string[][] = [];
+      const code = await runShellCommand(
+        {
+          bin: "agro",
+          name: "hb",
+          run: (cmd, args) => {
+            shell.push([cmd, ...args]);
+            return { status: 0 };
+          },
+          handSources: () => allHandSources(h.io, h.deps).filter((source) => source.provider === "docker"),
+        },
+        { stdout: () => {}, stderr: () => {} },
+      );
+      expect(code).toBe(0);
+      expect(shell).toEqual([
+        ["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID2}`, "-o", "Port=49153", "--", "sandbox@127.0.0.1", HAND_LOGIN_SHELL],
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("documents create --docker-socket in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toMatch(/agro hands create \[--name <name>\].* \[--docker-socket\]/);
+    expect(help).toContain("`create --docker-socket` creates a brain");
+  });
+});

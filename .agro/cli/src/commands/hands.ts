@@ -214,7 +214,7 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} hands list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
+  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} hands update <hand> [--json]
@@ -459,6 +459,13 @@ docker group the socket, then starts sshd. A later \`recreate\` of a brain
 keeps the socket. The socket is host root: the guards reduce accidents only.
 \`${bin} workspace create\` and \`${bin} harness install\` add their versions
 to the install set.
+
+\`create --docker-socket\` creates a brain: on the host,
+\`${bin} hands create --provider docker --name <brain> --docker-socket\` starts
+mifunetu with the host Docker socket, the same start script as a graduated
+brain, and the pinned agro install. Then run \`${bin} shell <brain>\`,
+\`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
+--docker-socket applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
@@ -783,6 +790,7 @@ interface CreateArgs {
   count: number;
   idleTimeoutMinutes?: number;
   desc?: string;
+  dockerSocket: boolean;
 }
 
 const VALUE_FLAGS = [
@@ -810,9 +818,13 @@ function parseCount(value: string | undefined): number | undefined {
 }
 
 function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: false; error: string } {
-  const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1 };
+  const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1, dockerSocket: false };
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
+    if (token === DOCKER_SOCKET_FLAG) {
+      args.dockerSocket = true;
+      continue;
+    }
     if (token === "--disposable") {
       args.disposable = true;
       continue;
@@ -1014,7 +1026,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc } = args;
+  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1042,6 +1054,7 @@ async function runCreate(
     desktop,
     sshKeyIds,
     ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
+    ...(dockerSocket ? { dockerSocket } : {}),
   };
   const describeCreated = (hands: Hand[]) =>
     desc === undefined ? Promise.resolve(0) : storeDescriptions(io, deps, prefix, providerId, hands, desc);
@@ -1065,6 +1078,7 @@ async function runCreate(
     return describeCreated([running]);
   }
   printRunning(io, running, providerId);
+  if (dockerSocket) io.stdout("docker socket: mounted\n");
   const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
   const desktopState = await waitForDesktop();
@@ -1853,6 +1867,9 @@ export async function runHands(
   const prefix = `${bin} hands ${verb}`;
   if (providerId !== "docker" && options.includes(DISCARD_FLAG)) {
     return failed(io, prefix, `${DISCARD_FLAG} applies only to docker hands`);
+  }
+  if (providerId !== "docker" && verb === "create" && options.includes(DOCKER_SOCKET_FLAG)) {
+    return failed(io, prefix, `${DOCKER_SOCKET_FLAG} applies only to docker hands`);
   }
   if (providerId !== "docker" && verb === "recreate") {
     return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");
