@@ -183,7 +183,7 @@ the upgrade path:
 
 | Installation | Detected as | What `agro self-upgrade` does |
 |---|---|---|
-| user-space install | `~/.agro/install-set.json` exists, `/etc/mifunetu-contract` exists, or the realpath is under `/opt/agro/` | stages the target version, verifies it, and makes it live with one rename. See [The staged update](#the-staged-update). |
+| user-space install | `~/.agro/install-set.json` exists, the realpath is under `/opt/agro/`, or the command is `--rollback` | stages the target version, verifies it, and makes it live with one rename. See [The staged update](#the-staged-update). |
 | `npm install -g @mifune/agro` | realpath under `node_modules/@mifune/agro/` | compares the owning prefix with the realpath of `npm prefix -g`. When the two prefixes are equal, runs `npm i -g @mifune/agro@<X.Y.Z>` for `--version <X.Y.Z>`, else `npm i -g @mifune/agro@latest`, and prints the version that the executable reports. |
 | `install.sh` | a regular file named `agro`, not a symbolic link | checks that the directory of the file is writable. Then downloads `AGRO_JS_URL` (default `https://github.com/mifunedev/agro/releases/latest/download/agro.js`) into that directory, checks the `#!` line, and runs `--version` on the new file with a 30 second limit. The version must be a SemVer version. When the version is equal to the running version, the upgrade keeps the executable and prints `already current`. When the version is higher, the upgrade renames the new file over the executable. A pinned absolute Node shebang stays. |
 
@@ -216,12 +216,17 @@ and `--force` and points at `agro vendor`.
 
 ### The staged update
 
-The staged update applies when `~/.agro/install-set.json` exists, when
-`/etc/mifunetu-contract` exists, or when the realpath of the running executable
-is under `/opt/agro/`. Thus the sandbox image executable (`/opt/agro`) and the
-`agro` of a docker hand use the staged update. The staged update writes no file
-under `/opt/agro`. `~/.local/bin` comes before `/opt/agro` on `PATH`, so the
-staged `agro` runs after the first update.
+The staged update applies when `~/.agro/install-set.json` exists, when the
+realpath of the running executable is under `/opt/agro/`, or for `--rollback`.
+Thus the sandbox image executable (`/opt/agro`) and the `agro` of a docker hand
+use the staged update. The staged update writes no file under `/opt/agro`.
+`~/.local/bin` comes before `/opt/agro` on `PATH`, so the staged `agro` runs
+after the first update.
+
+`/etc/mifunetu-contract` does not select the staged update. On an image with
+that file, an `npm install -g` executable keeps the npm path, and a source
+checkout's `dist/agro.js` keeps the refusal. The update does not change the
+`~/.local/bin/agro` of such an install.
 
 ```bash
 agro update                    # stage the latest version, verify it, make it live
@@ -237,20 +242,32 @@ agro update --dry-run          # print the plan and change nothing
 2. The command checks the baselayer contract of the target. See
    [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image).
 3. Stage: the command runs
-   `npm i --prefix ~/.agro/cli/<version> --save-exact @mifune/agro@<version>`.
-4. Verify: the command runs `npm audit signatures` in the staged folder. The
-   audit must exit 0 with a `verified attestation`. The staged `agro --version` must print the target
-   version. The package must have an npm provenance attestation.
-5. Swap: one atomic rename points `~/.agro/cli/current` at the new version.
+   `npm i --prefix ~/.agro/cli/.<version>.staging-<pid> --save-exact @mifune/agro@<version>`.
+4. Verify: the command runs `npm audit signatures` in the staging folder. The
+   audit must exit 0 and print `verified attestation`. The staged
+   `agro --version` must print the target version. The predicate type of the
+   npm provenance attestation must start with `https://slsa.dev/provenance/`.
+   The staged `package-lock.json` and the package `package.json` must name the
+   target version.
+5. On the first install, when `~/.agro/install-set.json` does not exist, the
+   command stages and verifies the running version in the same way. That
+   version becomes `previous`. When this step fails, or when the running
+   version is not a release version, the command prints
+   `agro update: rollback is not available: <reason>`, and `previous` is
+   `null`.
+6. The command writes the new record to `~/.agro/install-set.json.tmp`.
+7. The command renames each staging folder to `~/.agro/cli/<version>`.
+8. Swap: one atomic rename points `~/.agro/cli/current` at the new version.
    `~/.local/bin/agro` points through `~/.agro/cli/current`.
-6. Record: the command writes `~/.agro/install-set.json`. Then it deletes each
-   version folder in `~/.agro/cli/` other than the new version and the
-   previous version. It prints
-   `agro update: staged <new>; verified; upgraded from <old> to <new>`.
+9. Record: the command renames `~/.agro/install-set.json.tmp` to
+   `~/.agro/install-set.json`. Then it deletes each version folder in
+   `~/.agro/cli/` other than the new version and the previous version. It
+   prints `agro update: staged <new>; verified; upgraded from <old> to <new>`.
 
-When the stage or the verification fails, the command exits 1 before the swap.
-The old version stays live. The command removes the staged folder when this run
-created it.
+When the stage, the verification, or the write of
+`~/.agro/install-set.json.tmp` fails, the command exits 1 before the swap. The
+command removes the staging folders of this run. The old version stays live,
+and each version folder stays unchanged.
 
 `~/.agro/install-set.json` records the live install:
 
@@ -259,7 +276,7 @@ created it.
 | `version` | the live version |
 | `integrity` | the `sha512-` integrity of the package in the staged `package-lock.json` |
 | `provenance` | the predicate type of the npm provenance attestation |
-| `previous` | the version before the last swap, or `null` |
+| `previous` | the version before the last swap. On the first install, the staged running version, or `null` when the command cannot stage it. |
 | `baselayerContract` | `agro.baselayerContract` of the live version |
 
 `agro update --rollback` makes the `previous` version live with the same
@@ -990,11 +1007,17 @@ agro hands update web --json   # one JSON line
 - `create` installs the pinned `@mifune/agro@<CLI version>` in the hand as
   the user `sandbox`, in four steps:
   1. install: stage the package in `~/.agro/cli/<CLI version>/`.
-  2. verify: `npm audit signatures` must report a `verified attestation`, and
-     the staged `agro --version` must print `<CLI version>`.
+  2. verify: `npm audit signatures` must report a `verified attestation`. The
+     staged `package-lock.json` and the package `package.json` must name
+     `<CLI version>`. The lock must hold a `sha512-` integrity. The predicate
+     type of the npm provenance attestation must start with
+     `https://slsa.dev/provenance/`. `agro.baselayerContract` must be a
+     positive integer. Then the step writes the record to
+     `~/.agro/cli/<CLI version>/.install-set.pending` with `previous` set to
+     `null`. The staged `agro --version` must print `<CLI version>`.
   3. link: point `~/.agro/cli/current` at the version, and
      `~/.local/bin/agro` through `current`.
-  4. record: write `~/.agro/install-set.json` with `previous` set to `null`.
+  4. record: move `.install-set.pending` to `~/.agro/install-set.json`.
      See [The staged update](#the-staged-update).
 
   If a step fails, `create` exits 1. The error names the failed step and ends
