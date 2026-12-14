@@ -4,7 +4,7 @@
   "branchName": "skill/1750-grade-council-flags",
   "description": "/grade council flags and run lessons: default council of 3 graders in 1 batch with --workers, --batches, and an optional --rounds cap; fold the tiered-nodes /grade run lessons into the skill.",
   "review": true,
-  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none. Supervisor direction: D1 no safety cap (operator intent), cumulative grader count per round; D2 no stop-statistic change; F3, F4 (skip outlier rule only at N=2), F5 approved as US-004.",
+  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none. Supervisor direction: D1 no safety cap (operator intent), cumulative grader count per round; D2 no stop-statistic change; F3, F4 (skip outlier rule only at N=2), F5 approved as US-004. Supervisor direction after review pass 6: option (a), one final repair round for G4-G6 as US-005; one more review pass; later findings go to Lessons unless a correctness defect makes a grade wrong (then blocked).",
   "userStories": [
     {
       "id": "US-001",
@@ -122,8 +122,29 @@
       "external": false,
       "commit": "b537df32",
       "rounds": 2
+    },
+    {
+      "id": "US-005",
+      "title": "Final review repairs for copies, grader reads, and rubric versions",
+      "description": "As the operator, I want review pass 6 findings G4, G5, and G6 fixed as the supervisor directed.",
+      "acceptanceCriteria": [
+        "§ 2 item 1 says that, in a copy run, each later round pins the grading copy as the fix worker left it, and that the advisor never refreshes the copy from the source during the run.",
+        "The read rule in § 2 item 3 lets a grader use only `git show`, `git ls-tree`, and `git grep`. `git grep -n \"git log\" -- .agro/skills/grade/SKILL.md` prints no line.",
+        "Rule 2, § 1, § 2, and the `--rubric` row write each rubric version after v1 as `rubric-v<n>.md` in the grading directory, and `rubric.md` stays version 1.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.",
+        "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/skills/grade/SKILL.md"
+      ],
+      "external": false
     }
   ],
-  "pr": 1751,
-  "blocked": "Review pass 6 (head CI green, run 49184311258) asks for SKILL.md repairs; every story already used 2 repair rounds (/delegate § Repair: rounds > 2 -> blocked). Supervisor direction needed. Dropped as already decided: D1 no cap without --rounds (raised again); D2 persona spread and stop statistic (raised again). Findings needing a fix: (G4) a copy run says \"pin the current revision again before each round\" without saying which revision; a fresh copy from the source would erase the fix; proposed: later rounds pin the grading copy as the fix worker left it and never refresh it from the source. (G5) the read rule allows git log on the artifact path, so fix-commit messages can leak earlier targets or scores; proposed: allow only git show, git ls-tree and git grep for graders. (G6) with --rubric pointing at rubric.md in the grading directory, a new version written to rubric.md overwrites the frozen file; proposed: write versions after v1 as rubric-v<n>.md, or copy the given rubric when the paths match. Observation: each review pass of this procedure skill finds new edge cases (6 passes, 14 repairs). Options: (a) approve one more repair round for G4-G6, then accept review and record any later edge case in Lessons; (b) accept the current state and record G4-G6 in Lessons."
+  "pr": 1751
 }

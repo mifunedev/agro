@@ -72,6 +72,18 @@ Status: DRAFT
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
 - [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0.
 
+### US-005: Final review repairs for copies, grader reads, and rubric versions
+
+**Description:** As the operator, I want the review pass 6 findings G4, G5, and G6 fixed as the supervisor directed. Then a copy run keeps each fix, graders cannot read earlier rounds through commit history, and a new rubric version never overwrites a frozen rubric.
+
+**Acceptance Criteria:**
+
+- [ ] § 2 item 1 says that, in a copy run, each later round pins the grading copy as the fix worker left it, and that the advisor never refreshes the copy from the source during the run.
+- [ ] The read rule in § 2 item 3 lets a grader use only `git show`, `git ls-tree`, and `git grep`. `git grep -n "git log" -- .agro/skills/grade/SKILL.md` prints no line.
+- [ ] Rule 2, § 1, § 2, and the `--rubric` row write each rubric version after v1 as `rubric-v<n>.md` in the grading directory, and `rubric.md` stays version 1.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
+- [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0.
+
 ## Summary
 
 The canonical `/grade` skill (`.agro/skills/grade/SKILL.md`) fixes the council at 10 graders in two batches of 5 (`SKILL.md` § 2). It sets `--rounds` to a default of 3 (§ 0). The operator wants a default council of 3 graders in 1 batch and the flags `--workers <n>` and `--batches <n>`. `--rounds <n>` becomes an optional hard cap. Without `--rounds`, the run loops until the stop rule holds.
