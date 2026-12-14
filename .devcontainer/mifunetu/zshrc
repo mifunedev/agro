@@ -27,7 +27,8 @@ setopt HIST_IGNORE_DUPS SHARE_HISTORY
 
 bindkey -e
 
-[[ -n $TERM ]] || export TERM=xterm-256color
+[[ -n $LANG ]] || export LANG=C.UTF-8
+[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color
 [[ -n $COLORTERM ]] || export COLORTERM=truecolor
 
 eval "$(dircolors -b)"

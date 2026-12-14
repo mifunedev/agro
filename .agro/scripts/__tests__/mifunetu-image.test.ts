@@ -225,10 +225,22 @@ describe("mifunetu system zsh default", () => {
     expect(systemZshrc).toContain("alias grep='grep --color=auto'");
   });
 
-  it("sets TERM and COLORTERM only when they are unset", () => {
-    expect(systemZshrc).toContain("[[ -n $TERM ]] || export TERM=xterm-256color");
+  it("sets LANG to C.UTF-8 only when LANG is unset", () => {
+    expect(systemZshrc).toContain("[[ -n $LANG ]] || export LANG=C.UTF-8");
+  });
+
+  it("sets TERM to xterm-256color when TERM is empty or xterm", () => {
+    expect(systemZshrc).toContain("[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color");
+    expect(systemZshrc).not.toContain("[[ -n $TERM ]] || export TERM=xterm-256color");
+  });
+
+  it("sets COLORTERM only when it is unset", () => {
     expect(systemZshrc).toContain("[[ -n $COLORTERM ]] || export COLORTERM=truecolor");
-    expect(systemZshrc).not.toMatch(/^export (TERM|COLORTERM)=/m);
+  });
+
+  it("exports no unconditional locale or terminal value and never sets LC_ALL", () => {
+    expect(systemZshrc).not.toMatch(/^export (LANG|LC_ALL|TERM|COLORTERM)=/m);
+    expect(systemZshrc).not.toContain("LC_ALL");
   });
 
   it.each([

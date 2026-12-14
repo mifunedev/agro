@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Fixed
+
+- Start each interactive zsh on a `mifunetu` node with `LANG=C.UTF-8` when no `LANG` is set and `TERM=xterm-256color` when `TERM` is empty or `xterm`, so Herdr renders from every client ([#1760](https://github.com/mifunedev/agro/issues/1760)).
+
 ## [0.51.0] - 2026-12-14
 
 ### Added
