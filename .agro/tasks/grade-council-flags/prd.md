@@ -60,7 +60,7 @@ Status: DRAFT
 
 ### US-004: Supervisor-directed review repairs
 
-**Description:** As the operator, I want the review pass 3 findings fixed as the supervisor directed. Then a PR re-grade reads the fixed body, a small council keeps a stable outlier rule, a pinned artifact cannot drift, and the cost of a run without `--rounds` stays visible.
+**Description:** As the operator, I want the review pass 3 findings fixed as the supervisor directed. Then a PR re-grade reads the fixed body, and a small council keeps a stable outlier rule. A pinned artifact cannot drift, and the cost of a run without `--rounds` stays visible.
 
 **Acceptance Criteria:**
 
