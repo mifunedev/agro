@@ -84,6 +84,18 @@ Status: DRAFT
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
 - [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0.
 
+### US-006: One grader command list and named SHAs
+
+**Description:** As the operator, I want the final review findings H1, H2, and H3 fixed as the supervisor directed. Then every grader uses one command list, reads a full PR diff, and checks each citation at the right SHA.
+
+**Acceptance Criteria:**
+
+- [ ] `SKILL.md` and `references/rubric-template.md` list the same allowed grader commands: `git show`, `git ls-tree`, `git grep`, and, for a PR artifact only, `git diff <base-sha>...<head-sha>`. Neither file names `git log`.
+- [ ] § 2 pins the PR base SHA with the PR head SHA, and the read rule allows exactly `git diff <base-sha>...<head-sha>` for a PR artifact.
+- [ ] The read rule names the four SHAs at which a grader can run the allowed commands: the artifact SHA, the rubric SHA, the grading-directory SHA, and the evidence-base SHA.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh` exits 0 for `SKILL.md` and `references/rubric-template.md`.
+- [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0, and `bash .agro/scripts/link-providers.sh --check` exits 0.
+
 ## Summary
 
 The canonical `/grade` skill (`.agro/skills/grade/SKILL.md`) fixes the council at 10 graders in two batches of 5 (`SKILL.md` § 2). It sets `--rounds` to a default of 3 (§ 0). The operator wants a default council of 3 graders in 1 batch and the flags `--workers <n>` and `--batches <n>`. `--rounds <n>` becomes an optional hard cap. Without `--rounds`, the run loops until the stop rule holds.

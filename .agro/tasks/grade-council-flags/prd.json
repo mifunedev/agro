@@ -4,7 +4,7 @@
   "branchName": "skill/1750-grade-council-flags",
   "description": "/grade council flags and run lessons: default council of 3 graders in 1 batch with --workers, --batches, and an optional --rounds cap; fold the tiered-nodes /grade run lessons into the skill.",
   "review": true,
-  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none. Supervisor direction: D1 no safety cap (operator intent), cumulative grader count per round; D2 no stop-statistic change; F3, F4 (skip outlier rule only at N=2), F5 approved as US-004. Supervisor direction after review pass 6: option (a), one final repair round for G4-G6 as US-005; one more review pass; later findings go to Lessons unless a correctness defect makes a grade wrong (then blocked).",
+  "notes": "Open question (not decided, operator owns it): does the loop without --rounds need a safety cap? This task sets none. Supervisor direction: D1 no safety cap (operator intent), cumulative grader count per round; D2 no stop-statistic change; F3, F4 (skip outlier rule only at N=2), F5 approved as US-004. Supervisor direction after review pass 6: option (a), one final repair round for G4-G6 as US-005; one more review pass; later findings go to Lessons unless a correctness defect makes a grade wrong (then blocked). Supervisor direction after review pass 7: H1-H3 as US-006; advisor verifies (ste-check, tests, link check, identical command list grep); no further review pass; L1, L2, review history to Lessons.",
   "userStories": [
     {
       "id": "US-001",
@@ -145,8 +145,30 @@
       ],
       "external": false,
       "commit": "2e2a7026"
+    },
+    {
+      "id": "US-006",
+      "title": "One grader command list and named SHAs",
+      "description": "As the operator, I want final review findings H1, H2, and H3 fixed as the supervisor directed.",
+      "acceptanceCriteria": [
+        "`SKILL.md` and `references/rubric-template.md` list the same allowed grader commands: `git show`, `git ls-tree`, `git grep`, and, for a PR artifact only, `git diff <base-sha>...<head-sha>`. Neither file names `git log`.",
+        "§ 2 pins the PR base SHA with the PR head SHA, and the read rule allows exactly `git diff <base-sha>...<head-sha>` for a PR artifact.",
+        "The read rule names the four SHAs at which a grader can run the allowed commands: the artifact SHA, the rubric SHA, the grading-directory SHA, and the evidence-base SHA.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 for `SKILL.md` and `references/rubric-template.md`.",
+        "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0, and `bash .agro/scripts/link-providers.sh --check` exits 0."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/skills/grade/SKILL.md",
+        ".agro/skills/grade/references/rubric-template.md"
+      ],
+      "external": false
     }
   ],
-  "pr": 1751,
-  "blocked": "Final review pass 7 (head CI green, run 49184971706) found correctness defects that can make a grade wrong; per supervisor direction: blocked. (H1) rubric-template.md rule 3 still names `git log` as a grader-checkable command, but SKILL.md § 2 item 3 (US-005) allows only git show, git ls-tree, git grep; graders split on C2 for the same citation. Proposed fix: list the same three commands in the template. (H2) for a PR, § 2 item 3 says graders read the diff at the PR head SHA, but no allowed command yields a multi-commit PR diff (git show <head> shows only the last commit), so graders score a partial PR. Proposed fix: pin the PR base SHA and allow `git diff <base-sha>...<head-sha>`, or commit the PR diff to the grading directory like pr-body.md. (H3) the read rule names one \"pinned SHA\", but the evidence base has its own SHA; a strict grader checks citations at the artifact SHA and flags correct citations. Proposed fix: name the allowed SHAs: artifact, rubric, grading directory, and evidence base. To Lessons (no wrong grade, the run ends BLOCKED): (L1) no pinning path for a --rubric file that is uncommitted or on another agent branch; (L2) a fix worker in a /delegate worktree commits on a worker branch, but § 4 item 10 requires a commit on the advisor task branch."
+  "pr": 1751
 }
