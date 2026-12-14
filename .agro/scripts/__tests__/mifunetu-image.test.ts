@@ -97,6 +97,19 @@ describe("mifunetu image stage", () => {
     },
   );
 
+  it("sets SHELL to the sandbox login shell after it creates user sandbox", () => {
+    const useradd = mifunetu.findIndex((line) => line.includes("useradd -m -u 1000 -s /bin/zsh sandbox"));
+    expect(useradd).toBeGreaterThan(0);
+    expect(mifunetu.indexOf("ENV SHELL=/bin/zsh")).toBeGreaterThan(useradd);
+    expect(dockerfile.match(/^ENV SHELL=/gm)).toHaveLength(1);
+  });
+
+  it("names agro in any letter case only in the source label", () => {
+    expect(mifunetu.filter((line) => /agro/i.test(line))).toEqual([
+      'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"',
+    ]);
+  });
+
   it("sources the tier banner after the PATH fragment in zsh login shells", () => {
     const pathLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`);
     const tierLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`);

@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Fixed
+
+- In the `mifunetu` image, set `SHELL=/bin/zsh`, so a `docker exec` session has a `SHELL` value and a Herdr server started from that session runs zsh in each pane ([#1763](https://github.com/mifunedev/agro/issues/1763)).
+
 ## [0.51.1] - 2026-12-14
 
 ### Fixed

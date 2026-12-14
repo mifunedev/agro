@@ -70,6 +70,8 @@ RUN userdel -r node 2>/dev/null || true \
  && chown -R sandbox:sandbox /home/sandbox/.cache/node \
  && install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc
 
+ENV SHELL=/bin/zsh
+
 ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools
 ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin
 ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python
