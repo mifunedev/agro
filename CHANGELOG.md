@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.50.0] - 2026-12-13
+
 ### Added
 
 - Add `agro update --version <X.Y.Z>` and `agro update --rollback`. On a user-space install, `agro update` stages the target in `~/.agro/cli/<version>/`, verifies it with `npm audit signatures` and its `--version`, and makes it live with one rename of `~/.agro/cli/current`; a failed stage or verification keeps the old version live ([#1752](https://github.com/mifunedev/agro/issues/1752)).
