@@ -1,8 +1,37 @@
 import { spawnSync } from "node:child_process";
-import { accessSync, chmodSync, constants, lstatSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import {
+  accessSync,
+  chmodSync,
+  constants,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
+import { homedir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { messageOf } from "../lib/execution/runner.js";
-import { toPosix } from "../lib/install-kind.js";
+import { IMAGE_ROOT, toPosix } from "../lib/install-kind.js";
+import {
+  BIN_LINK,
+  BIN_TARGET,
+  CLI_DIR,
+  CLI_PACKAGE,
+  CURRENT_LINK,
+  INSTALL_SET,
+  isCliVersion,
+  parseInstallSet,
+  serializeInstallSet,
+  stagedDir,
+  type InstallSet,
+} from "../lib/install-set.js";
 import { agroEnvValue } from "../lib/layout.js";
 import { AGRO_PRODUCT } from "../lib/product.js";
 
@@ -12,13 +41,27 @@ export type SelfUpgradeIO = { stdout: (s: string) => void; stderr: (s: string) =
 export interface SelfUpgradeDeps {
   env: NodeJS.ProcessEnv;
   currentVersion: string;
+  home: string;
+  contractFile: string;
+  imageRoot: string;
   fetch(url: string): Promise<Buffer>;
-  npm(args: string[]): RunResult;
+  npm(args: string[], cwd?: string): RunResult;
   runNode(file: string, args: string[]): RunResult;
+}
+
+export interface SelfUpgradeOptions {
+  dryRun: boolean;
+  argv1: string | undefined;
+  version?: string;
+  rollback?: boolean;
 }
 
 export const DEFAULT_ARTIFACT_URL = "https://github.com/mifunedev/agro/releases/latest/download/agro.js";
 export const PROBE_TIMEOUT_MS = 30_000;
+export const NODE_CONTRACT_FILE = "/etc/mifunetu-contract";
+
+const CONTRACT = /^[1-9][0-9]*$/;
+const PROVENANCE = /^https:\/\/slsa\.dev\/provenance\//;
 
 const PREFIX = `${AGRO_PRODUCT.bin} update`;
 const ABSOLUTE_NODE_SHEBANG = /^#!\/\S*\/node$/;
@@ -51,7 +94,8 @@ function refuse(target: string, io: SelfUpgradeIO, cause?: string): number {
   return 1;
 }
 
-function upgradeNpm(target: string, prefix: string, dryRun: boolean, deps: SelfUpgradeDeps, io: SelfUpgradeIO): number {
+function upgradeNpm(target: string, prefix: string, opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): number {
+  const { dryRun } = opts;
   const global = deps.npm(["prefix", "-g"]);
   if (global.status !== 0) throw new Error(`npm prefix -g failed (exit ${global.status}) ${global.stderr.trim()}`);
   const globalPrefix = global.stdout.trim();
@@ -59,7 +103,7 @@ function upgradeNpm(target: string, prefix: string, dryRun: boolean, deps: SelfU
     io.stderr(`${PREFIX}: cannot upgrade ${target}; its prefix ${prefix} is not the global npm prefix ${globalPrefix}\n`);
     return 1;
   }
-  const args = ["i", "-g", `${AGRO_PRODUCT.packageName}@latest`];
+  const args = ["i", "-g", `${AGRO_PRODUCT.packageName}@${opts.version ?? "latest"}`];
   if (dryRun) {
     io.stdout(`${PREFIX}: [dry-run] would run npm ${args.join(" ")}\n`);
     return 0;
@@ -107,11 +151,210 @@ async function replaceStandalone(target: string, url: string, deps: SelfUpgradeD
   }
 }
 
-export async function runSelfUpgrade(
-  opts: { dryRun: boolean; argv1: string | undefined },
-  deps: SelfUpgradeDeps,
-  io: SelfUpgradeIO,
-): Promise<number> {
+function usesStagedInstall(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps): boolean {
+  if (opts.rollback || existsSync(join(deps.home, INSTALL_SET)) || existsSync(deps.contractFile)) return true;
+  if (!opts.argv1) return false;
+  try {
+    return toPosix(realpathSync(opts.argv1)).startsWith(deps.imageRoot);
+  } catch {
+    return false;
+  }
+}
+
+function readInstallSet(path: string): InstallSet | undefined {
+  if (!existsSync(path)) return undefined;
+  const parsed = parseInstallSet(readFileSync(path, "utf8"));
+  if (!parsed.ok) throw new Error(parsed.error);
+  return parsed.value;
+}
+
+function validInstallSet(set: InstallSet): string {
+  const text = serializeInstallSet(set);
+  const parsed = parseInstallSet(text);
+  if (!parsed.ok) throw new Error(parsed.error);
+  return text;
+}
+
+function writeAtomically(path: string, text: string): void {
+  writeFileSync(`${path}.tmp`, text);
+  renameSync(`${path}.tmp`, path);
+}
+
+function relink(link: string, target: string): void {
+  const next = `${link}.new`;
+  mkdirSync(dirname(link), { recursive: true });
+  rmSync(next, { force: true });
+  symlinkSync(target, next);
+  renameSync(next, link);
+}
+
+function makeLive(home: string, version: string): void {
+  relink(join(home, CURRENT_LINK), version);
+  const bin = join(home, BIN_LINK);
+  let linked: string | undefined;
+  try {
+    linked = readlinkSync(bin);
+  } catch {
+    linked = undefined;
+  }
+  if (linked !== BIN_TARGET) relink(bin, BIN_TARGET);
+}
+
+function npmOut(deps: SelfUpgradeDeps, args: string[], cwd?: string): string {
+  const result = deps.npm(args, cwd);
+  if (result.status !== 0) throw new Error(`npm ${args.join(" ")} exited ${result.status} ${result.stderr.trim()}`.trimEnd());
+  return result.stdout.trim();
+}
+
+function targetVersion(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps): string {
+  if (opts.version !== undefined) return opts.version;
+  const latest = npmOut(deps, ["view", `${CLI_PACKAGE}@latest`, "version"]);
+  if (!isCliVersion(latest)) throw new Error(`${CLI_PACKAGE}@latest names ${JSON.stringify(latest)}, not a version`);
+  return latest;
+}
+
+function targetContract(deps: SelfUpgradeDeps, target: string): number {
+  const text = npmOut(deps, ["view", `${CLI_PACKAGE}@${target}`, "agro.baselayerContract"]);
+  if (text === "") return 1;
+  if (!CONTRACT.test(text)) {
+    throw new Error(`${CLI_PACKAGE}@${target} has agro.baselayerContract ${JSON.stringify(text)}, not a positive integer`);
+  }
+  return Number(text);
+}
+
+function nodeContract(file: string): number {
+  let text: string;
+  try {
+    text = readFileSync(file, "utf8").trim();
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return 1;
+    throw err;
+  }
+  if (!CONTRACT.test(text)) throw new Error(`${file} holds ${JSON.stringify(text)}, not a positive integer contract`);
+  return Number(text);
+}
+
+function stagedRecord(dir: string, version: string): { integrity: unknown; baselayerContract: unknown } {
+  const lock = JSON.parse(readFileSync(join(dir, "package-lock.json"), "utf8"));
+  const locked = lock?.packages?.[`node_modules/${CLI_PACKAGE}`] ?? {};
+  const manifest = JSON.parse(readFileSync(join(dir, "node_modules", CLI_PACKAGE, "package.json"), "utf8"));
+  if (locked.version !== version || manifest?.version !== version) throw new Error(`${dir} does not hold ${CLI_PACKAGE}@${version}`);
+  return { integrity: locked.integrity, baselayerContract: manifest.agro?.baselayerContract ?? 1 };
+}
+
+function stageAndVerify(dir: string, target: string, contract: number, live: InstallSet | undefined, deps: SelfUpgradeDeps): string {
+  const pkg = `${CLI_PACKAGE}@${target}`;
+  const step = (name: string, run: () => void): void => {
+    try {
+      run();
+    } catch (err) {
+      throw new Error(`${name} of ${target} failed: ${messageOf(err)}`);
+    }
+  };
+  mkdirSync(dir, { recursive: true });
+  step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg]));
+  let text = "";
+  step("verify", () => {
+    const audit = deps.npm(["audit", "signatures"], dir);
+    if (audit.status !== 0) throw new Error(`npm audit signatures exited ${audit.status} ${audit.stderr.trim()}`.trimEnd());
+    if (!audit.stdout.includes("verified attestation")) throw new Error("npm audit signatures reported no verified attestation");
+    const probe = deps.runNode(join(dir, "node_modules", ".bin", AGRO_PRODUCT.bin), ["--version"]);
+    const printed = probe.stdout.trim();
+    if (probe.status !== 0 || printed !== target) {
+      throw new Error(`the staged ${AGRO_PRODUCT.bin} --version printed ${JSON.stringify(printed)} (exit ${probe.status}), not ${target}`);
+    }
+    const provenance = npmOut(deps, ["view", pkg, "dist.attestations.provenance.predicateType"]);
+    if (!PROVENANCE.test(provenance)) throw new Error(`${pkg} has no npm provenance attestation`);
+    const { integrity } = stagedRecord(dir, target);
+    text = validInstallSet({
+      version: target,
+      integrity: integrity as string,
+      provenance,
+      previous: live?.version ?? null,
+      baselayerContract: contract,
+    });
+  });
+  return text;
+}
+
+function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): number {
+  const live = readInstallSet(join(deps.home, INSTALL_SET));
+  const from = live?.version ?? deps.currentVersion;
+  const target = targetVersion(opts, deps);
+  if (target === from) {
+    io.stdout(`${PREFIX}: already at ${target}\n`);
+    return 0;
+  }
+  const needed = targetContract(deps, target);
+  const runs = nodeContract(deps.contractFile);
+  if (needed > runs) {
+    const name = deps.env.SANDBOX_NAME || "<name>";
+    io.stderr(
+      `${PREFIX}: NEEDS-IMAGE: ${AGRO_PRODUCT.bin} ${target} needs baselayer contract ${needed}; this node runs ${runs}; nothing changed\n` +
+        `next (on the host): ${AGRO_PRODUCT.bin} hands recreate ${name}\n`,
+    );
+    return 1;
+  }
+  const dir = join(deps.home, stagedDir(target));
+  if (opts.dryRun) {
+    io.stdout(`${PREFIX}: [dry-run] would stage ${target} in ${dir}, verify it, and upgrade from ${from}\n`);
+    return 0;
+  }
+  const created = !existsSync(dir);
+  let record: string;
+  try {
+    record = stageAndVerify(dir, target, needed, live, deps);
+  } catch (err) {
+    if (created) rmSync(dir, { recursive: true, force: true });
+    throw err;
+  }
+  makeLive(deps.home, target);
+  writeAtomically(join(deps.home, INSTALL_SET), record);
+  const keep = [target, live?.version];
+  const cliDir = join(deps.home, CLI_DIR);
+  for (const entry of readdirSync(cliDir)) {
+    if (isCliVersion(entry) && !keep.includes(entry)) rmSync(join(cliDir, entry), { recursive: true, force: true });
+  }
+  io.stdout(`${PREFIX}: staged ${target}; verified; upgraded from ${from} to ${target}\n`);
+  return 0;
+}
+
+function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): number {
+  const path = join(deps.home, INSTALL_SET);
+  const live = readInstallSet(path);
+  const nothing = (why: string): number => {
+    io.stderr(`${PREFIX}: ${why}; nothing to roll back\n`);
+    return 1;
+  };
+  if (live === undefined) return nothing(`no install-set.json at ${path}`);
+  if (live.previous === null) return nothing("install-set.json names no previous version");
+  const dir = join(deps.home, stagedDir(live.previous));
+  if (!existsSync(dir)) return nothing(`previous version ${live.previous} has no directory ${dir}`);
+  const { integrity, baselayerContract } = stagedRecord(dir, live.previous);
+  const record = validInstallSet({
+    version: live.previous,
+    integrity: integrity as string,
+    provenance: live.provenance,
+    previous: live.version,
+    baselayerContract: baselayerContract as number,
+  });
+  if (opts.dryRun) {
+    io.stdout(`${PREFIX}: [dry-run] would roll back from ${live.version} to ${live.previous}\n`);
+    return 0;
+  }
+  makeLive(deps.home, live.previous);
+  writeAtomically(path, record);
+  io.stdout(`${PREFIX}: rolled back from ${live.version} to ${live.previous}\n`);
+  return 0;
+}
+
+export async function runSelfUpgrade(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): Promise<number> {
+  try {
+    if (usesStagedInstall(opts, deps)) return opts.rollback ? stagedRollback(opts, deps, io) : stagedUpdate(opts, deps, io);
+  } catch (err) {
+    io.stderr(`${PREFIX}: ${messageOf(err)}\n`);
+    return 1;
+  }
   if (!opts.argv1) return refuse("(empty argv[1])", io);
   let target: string;
   try {
@@ -121,8 +364,12 @@ export async function runSelfUpgrade(
   }
   try {
     const prefix = npmPrefixOf(toPosix(target));
-    if (prefix !== undefined) return upgradeNpm(target, prefix, opts.dryRun, deps, io);
+    if (prefix !== undefined) return upgradeNpm(target, prefix, opts, deps, io);
     if (basename(target) !== AGRO_PRODUCT.bin || lstatSync(opts.argv1).isSymbolicLink()) return refuse(target, io);
+    if (opts.version !== undefined) {
+      io.stderr(`${PREFIX}: cannot pin ${target} to ${opts.version}; --version needs an npm or a user-space install\n`);
+      return 1;
+    }
     const url = agroEnvValue(deps.env, "JS_URL") ?? DEFAULT_ARTIFACT_URL;
     if (opts.dryRun) {
       io.stdout(`${PREFIX}: [dry-run] would download ${url} over ${target}\n`);
@@ -148,8 +395,8 @@ async function download(url: string): Promise<Buffer> {
   return Buffer.from(await response.arrayBuffer());
 }
 
-function capture(command: string, args: string[], shell: boolean, timeout?: number): RunResult {
-  const result = spawnSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell, timeout });
+function capture(command: string, args: string[], shell: boolean, timeout?: number, cwd?: string): RunResult {
+  const result = spawnSync(command, args, { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"], shell, timeout, cwd });
   if (result.error) return { status: null, stdout: "", stderr: result.error.message };
   return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
 }
@@ -159,8 +406,11 @@ export function defaultDeps(currentVersion: string): SelfUpgradeDeps {
   return {
     env: process.env,
     currentVersion,
+    home: homedir(),
+    contractFile: NODE_CONTRACT_FILE,
+    imageRoot: IMAGE_ROOT,
     fetch: download,
-    npm: (args) => capture(win32 ? "npm.cmd" : "npm", args, win32),
+    npm: (args, cwd) => capture(win32 ? "npm.cmd" : "npm", args, win32, undefined, cwd),
     runNode: (file, args) => capture(process.execPath, [file, ...args], false, PROBE_TIMEOUT_MS),
   };
 }

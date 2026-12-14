@@ -65,6 +65,12 @@ describe("mifunetu image stage", () => {
     expect(mifunetuText).toContain(text);
   });
 
+  it("writes the integer baselayer contract to /etc/mifunetu-contract", () => {
+    const writes = mifunetu.filter((line) => line.includes("/etc/mifunetu-contract"));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatch(/^RUN printf '%s\\n' [1-9][0-9]* > \/etc\/mifunetu-contract$/);
+  });
+
   it("sets the container marker before the first apt-get install", () => {
     const marker = mifunetu.indexOf("ENV container=docker");
     const firstInstall = mifunetu.findIndex((line) => line.includes("apt-get install"));
