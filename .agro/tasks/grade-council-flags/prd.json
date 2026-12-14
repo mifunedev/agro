@@ -124,5 +124,6 @@
       "rounds": 2
     }
   ],
-  "pr": 1751
+  "pr": 1751,
+  "blocked": "Review pass 6 (head CI green, run 49184311258) asks for SKILL.md repairs; every story already used 2 repair rounds (/delegate § Repair: rounds > 2 -> blocked). Supervisor direction needed. Dropped as already decided: D1 no cap without --rounds (raised again); D2 persona spread and stop statistic (raised again). Findings needing a fix: (G4) a copy run says \"pin the current revision again before each round\" without saying which revision; a fresh copy from the source would erase the fix; proposed: later rounds pin the grading copy as the fix worker left it and never refresh it from the source. (G5) the read rule allows git log on the artifact path, so fix-commit messages can leak earlier targets or scores; proposed: allow only git show, git ls-tree and git grep for graders. (G6) with --rubric pointing at rubric.md in the grading directory, a new version written to rubric.md overwrites the frozen file; proposed: write versions after v1 as rubric-v<n>.md, or copy the given rubric when the paths match. Observation: each review pass of this procedure skill finds new edge cases (6 passes, 14 repairs). Options: (a) approve one more repair round for G4-G6, then accept review and record any later edge case in Lessons; (b) accept the current state and record G4-G6 in Lessons."
 }
