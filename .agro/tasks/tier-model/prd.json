@@ -361,5 +361,6 @@
       ]
     }
   ],
-  "pr": 1758
+  "pr": 1758,
+  "blocked": "P2-US-011 red test executed real agro stop against agro-sbx-local twice; test must stub every docker/compose/process call before any run; paused by operator for manual migration"
 }
