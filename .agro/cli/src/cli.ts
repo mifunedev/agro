@@ -492,7 +492,7 @@ export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin): void {
   process.stdout.write(`${bin} destroy — Remove the sandbox and wipe its named volumes
 
 Usage:
-  ${bin} destroy [name] [--yes]
+  ${bin} destroy [name] [--keep-volume] [--yes]
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -504,8 +504,13 @@ type the sandbox name. A blank line, or any other answer, aborts and changes
 nothing. Once \`down -v\` succeeds the registry entry is removed too.
 
 Flags:
-  --yes   Skip the prompt. Required when stdin is not a terminal — without a
-          terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
+  --keep-volume  Run \`down\` without \`-v\`. It removes the containers and the
+                 registry entry and keeps the volumes. For a mifunetu brain, it
+                 removes the container and keeps the home volume. To move the
+                 brain to mifunetu, then run \`${bin} hands create --provider docker
+                 --name <name> --docker-socket --volume <name>_workspace\`.
+  --yes          Skip the prompt. Required when stdin is not a terminal — without a
+                 terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for the full mapping.
 `);
@@ -740,6 +745,7 @@ export function parseSecretArgs(input: string[], bin: string = AGRO_PRODUCT.bin)
 export interface DestroyArgs {
   help: boolean;
   yes: boolean;
+  keepVolume?: boolean;
   name?: string;
 }
 
@@ -749,10 +755,12 @@ export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
   for (const token of rest) {
     if (token === "--yes") {
       args.yes = true;
+    } else if (token === "--keep-volume") {
+      args.keepVolume = true;
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: `${bin} destroy: unknown flag "${token}" — accepts a sandbox name and --yes`,
+        error: `${bin} destroy: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
       };
     } else if (args.name === undefined) {
       args.name = token;
@@ -1335,7 +1343,7 @@ async function main(argv: string[]): Promise<number> {
     const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
     if (typeof a === "number") return a;
     return await runDestroy(
-      { bin, yes: a.yes, ...(a.name !== undefined ? { name: a.name } : {}) },
+      { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
       stdio(),
     );
   }

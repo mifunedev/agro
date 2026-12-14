@@ -214,7 +214,7 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} hands list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket]
+  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]
   ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
   ${bin} hands recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} hands update <hand> [--json]
@@ -466,6 +466,17 @@ mifunetu with the host Docker socket, the same start script as a graduated
 brain, and the pinned agro install. Then run \`${bin} shell <brain>\`,
 \`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
 --docker-socket applies only to docker hands.
+
+\`create --volume <volume>\` mounts an existing home volume at /home/sandbox
+instead of a new hand volume. It refuses a volume that does not exist and a
+volume that any container uses, running or stopped. When the home has no
+~/.local/bin/agro, create runs the pinned agro install into it. Other home
+files stay. To move an agro-sbx brain to mifunetu, run on the host:
+\`${bin} destroy <old> --keep-volume\`, then
+\`${bin} hands create --provider docker --name <old> --docker-socket --volume <old>_workspace\`,
+then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} hands destroy\`
+of a hand on such a volume removes the container and keeps the volume.
+--volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
@@ -791,9 +802,11 @@ interface CreateArgs {
   idleTimeoutMinutes?: number;
   desc?: string;
   dockerSocket: boolean;
+  volume?: string;
 }
 
 const VALUE_FLAGS = [
+  "--volume",
   "--name",
   "--spec",
   "--project",
@@ -862,6 +875,7 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
     }
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
     if (flag === "--name") args.name = value;
+    else if (flag === "--volume") args.volume = value;
     else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
@@ -882,8 +896,7 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
   }
   if (args.count > 1 && (args.project !== undefined || args.clone !== undefined)) {
     return { ok: false, error: "--count excludes --project and --clone" };
-  }
-  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
+  }  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
   return { ok: true, args };
 }
@@ -1026,7 +1039,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket } = args;
+  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1055,6 +1068,7 @@ async function runCreate(
     sshKeyIds,
     ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
     ...(dockerSocket ? { dockerSocket } : {}),
+    ...(volume === undefined ? {} : { volume }),
   };
   const describeCreated = (hands: Hand[]) =>
     desc === undefined ? Promise.resolve(0) : storeDescriptions(io, deps, prefix, providerId, hands, desc);
@@ -1079,6 +1093,7 @@ async function runCreate(
   }
   printRunning(io, running, providerId);
   if (dockerSocket) io.stdout("docker socket: mounted\n");
+  if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
   const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
   const desktopState = await waitForDesktop();
@@ -1870,6 +1885,9 @@ export async function runHands(
   }
   if (providerId !== "docker" && verb === "create" && options.includes(DOCKER_SOCKET_FLAG)) {
     return failed(io, prefix, `${DOCKER_SOCKET_FLAG} applies only to docker hands`);
+  }
+  if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--volume" || token.startsWith("--volume="))) {
+    return failed(io, prefix, "--volume applies only to docker hands");
   }
   if (providerId !== "docker" && verb === "recreate") {
     return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");

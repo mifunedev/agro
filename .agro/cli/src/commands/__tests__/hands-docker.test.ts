@@ -56,6 +56,8 @@ interface FakeOptions {
   diff?: string;
   live?: boolean;
   installSet?: string;
+  volumes?: string[];
+  volumeUsers?: string;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -85,6 +87,7 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "info") return ok(`${25 * GIB} 32\n`);
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
+    if (first === "ps" && args.some((arg) => arg.startsWith("volume="))) return ok(options.volumeUsers ?? "");
     if (first === "ps" && args.includes("-q")) return ok(hands.map((hand) => hand.id).join("\n"));
     if (first === "ps") {
       return ok(
@@ -127,10 +130,12 @@ function fakeDocker(options: FakeOptions = {}) {
       return ok("");
     }
     if (first === "exec" && args.at(-1) === "/home/sandbox/.agro/install-set.json") return ok(options.installSet ?? "");
+    if (first === "exec" && args.includes("test")) return { status: 1, stdout: "", stderr: "" };
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
       const target = args[args.length - 1];
+      if (options.volumes?.includes(target)) return ok(`${target}\n`);
       return { status: 1, stdout: "", stderr: `Error response from daemon: get ${target}: no such volume\n` };
     }
     if (first === "volume" && second === "inspect" && args[3] === '{{index .Labels "agro.hand.owner"}}') return ok("c0ffee\n");
@@ -895,5 +900,93 @@ describe("agro hands create --docker-socket on the host", () => {
     const help = handsHelp("agro");
     expect(help).toMatch(/agro hands create \[--name <name>\].* \[--docker-socket\]/);
     expect(help).toContain("`create --docker-socket` creates a brain");
+  });
+});
+
+describe("agro hands create --volume: move an agro-sbx brain", () => {
+  const OLD = "agro-sbx-old";
+  const VOLUME = "agro-sbx-old_workspace";
+  const SOCKET = "/var/run/docker.sock:/var/run/docker.sock";
+  const MOVE = ["create", "--provider", "docker", "--name", OLD, "--docker-socket", "--volume", VOLUME];
+  const runOf = (calls: RunCall[]) => dockerCalls(calls).find((args) => args[0] === "run" && args[1] === "-d");
+
+  it("mounts the existing volume at /home/sandbox with the socket, names the container agro-hand-<name>, and installs agro", async () => {
+    const r = fakeDocker({ volumes: [VOLUME] });
+    const h = harness(r.run);
+    expect(await runHands(MOVE, h.io, h.deps)).toBe(0);
+    const run = runOf(r.calls)!;
+    expect(run).toEqual(
+      expect.arrayContaining(["--name", `agro-hand-${OLD}`, "-v", `${VOLUME}:/home/sandbox`, "-v", SOCKET, "-e", `SANDBOX_VOLUME=${VOLUME}`, "--init"]),
+    );
+    expect(run).not.toContain(`agro-hand-${OLD}:/home/sandbox`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "create")).toBe(false);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args.at(-1)?.includes(`@mifune/agro@${VERSION}`))).toBe(true);
+    expect(h.stdout()).toBe(`name: ${OLD}\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nhome volume: ${VOLUME}\n`);
+  });
+
+  it("exits 1 and creates no container when a container uses the volume", async () => {
+    const r = fakeDocker({ volumes: [VOLUME], volumeUsers: `${OLD}\n` });
+    const h = harness(r.run);
+    expect(await runHands(MOVE, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`refusing to mount volume ${VOLUME}: it is in use by ${OLD}`);
+    expect(runOf(r.calls)).toBeUndefined();
+  });
+
+  it("exits 1 and creates no container when the volume does not exist", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(MOVE, h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`no volume named ${VOLUME}`);
+    expect(runOf(r.calls)).toBeUndefined();
+  });
+
+  it.each(["console", "exedev"])("refuses --volume on create with --provider %s and runs nothing", async (provider) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", provider, "--name", OLD, "--volume", VOLUME], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("agro hands create: --volume applies only to docker hands\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it("rejects --volume without a value", async () => {
+    const r = fakeDocker({ volumes: [VOLUME] });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", OLD, "--volume"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("--volume requires a value");
+    expect(runOf(r.calls)).toBeUndefined();
+  });
+
+  it("resolves agro shell <old> to the moved brain", async () => {
+    const r = fakeDocker({ hands: [{ id: ID2, name: `agro-hand-${OLD}`, socket: true }] });
+    const h = harness(r.run);
+    vi.stubEnv("AGRO_HOME", tempDir());
+    try {
+      const shell: string[][] = [];
+      const code = await runShellCommand(
+        {
+          bin: "agro",
+          name: OLD,
+          run: (cmd, args) => {
+            shell.push([cmd, ...args]);
+            return { status: 0 };
+          },
+          handSources: () => allHandSources(h.io, h.deps).filter((source) => source.provider === "docker"),
+        },
+        { stdout: () => {}, stderr: () => {} },
+      );
+      expect(code).toBe(0);
+      expect(shell).toEqual([
+        ["ssh", "-t", "-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID2}`, "-o", "Port=49153", "--", "sandbox@127.0.0.1", HAND_LOGIN_SHELL],
+      ]);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("documents create --volume in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toMatch(/agro hands create \[--name <name>\].* \[--docker-socket\] \[--volume <volume>\]/);
+    expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
+    expect(help).toContain("agro destroy <old> --keep-volume");
   });
 });

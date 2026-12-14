@@ -377,11 +377,15 @@ export function runComposeVerb(
     process.stderr.write(hostOnlyRefusal(opts.bin, verb));
     return 1;
   }
+  return runCompose(verb, COMPOSE_VERBS[verb], opts, extra);
+}
+
+function runCompose(verb: ComposeVerb, composeArgs: readonly string[], opts: SandboxTargetOptions, extra: string[] = []): number {
   const run = opts.run ?? spawnRunner;
   const root = sandboxRoot(opts, `${opts.bin} ${verb}`);
   const script = requireLifecycleScript(root, "docker-compose.sh");
   return withComposeEnvFile(root, (extraArgs) => {
-    const r = run("bash", [script, ...extraArgs, ...COMPOSE_VERBS[verb], ...extra], {
+    const r = run("bash", [script, ...extraArgs, ...composeArgs, ...extra], {
       stdio: "inherit",
     });
     assertSpawned(r, `bash ${script} ${verb}`);
@@ -421,6 +425,7 @@ export function namedVolumes(root: string): string[] {
 
 export interface DestroyOptions extends SandboxTargetOptions {
   yes?: boolean;
+  keepVolume?: boolean;
   dockerHands?: () => DockerHandProvider;
 }
 
@@ -456,21 +461,25 @@ async function confirmByName(
 }
 
 async function destroyBrain(opts: DestroyOptions, io: LifecycleIO, provider: DockerHandProvider, brain: BrainNode): Promise<number> {
+  const keep = opts.keepVolume === true;
   const confirmed = await confirmByName(opts, io, brain.name, "brain", () => {
     io.stdout(
-      `\`docker rm -f\` removes the brain container ${brain.container}, and \`docker volume rm\`\n` +
-        `deletes its home volume with everything in it:\n\n  ${brain.volume}\n\n` +
-        "That is the provider authentication the volume holds — every agent CLI\n" +
-        "login, the gh CLI token, and the SSH keys. Sign-in starts over.\n\n",
+      keep
+        ? `\`docker rm -f\` removes the brain container ${brain.container} and keeps its home volume:\n\n  ${brain.volume}\n\n`
+        : `\`docker rm -f\` removes the brain container ${brain.container}, and \`docker volume rm\`\n` +
+            `deletes its home volume with everything in it:\n\n  ${brain.volume}\n\n` +
+            "That is the provider authentication the volume holds — every agent CLI\n" +
+            "login, the gh CLI token, and the SSH keys. Sign-in starts over.\n\n",
     );
   });
   if (!confirmed) return 1;
-  const removed = await provider.destroyBrain(brain);
+  const removed = await provider.destroyBrain(brain, keep);
   if (!removed.ok) {
     io.stderr(`${opts.bin} destroy: ${removed.error}\n`);
     return 1;
   }
-  io.stdout(`destroyed the brain ${brain.name}: removed the container ${brain.container} and the volume ${brain.volume}\n`);
+  const volume = keep ? `kept the volume ${brain.volume}` : `the volume ${brain.volume}`;
+  io.stdout(`destroyed the brain ${brain.name}: removed the container ${brain.container} and ${volume}\n`);
   return 0;
 }
 
@@ -491,9 +500,17 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   const { root, config } = sandboxEntry(opts, `${opts.bin} destroy`);
   const name = destroyConfirmationPhrase(root);
 
+  const keep = opts.keepVolume === true;
   const confirmed = await confirmByName(opts, io, name, "sandbox", () => {
     const homePath = config.storage?.homePath;
-    if (homePath !== undefined && homePath !== "") {
+    if (keep) {
+      const volumes = namedVolumes(root).map((volume) => `${name}_${volume}`);
+      io.stdout(
+        "`docker compose down` removes the containers and keeps " +
+          (volumes.length > 0 ? `these named volumes:\n\n  ${volumes.join("\n  ")}\n\n` : "every named volume this project owns.\n\n"),
+      );
+      if (homePath !== undefined && homePath !== "") io.stdout(`The home on the host bind at ${homePath} stays too.\n\n`);
+    } else if (homePath !== undefined && homePath !== "") {
       io.stdout("`docker compose down -v` removes the containers.\n");
       io.stdout(
         `This sandbox keeps its home on a host bind at ${homePath}, which \`down -v\`\n` +
@@ -516,7 +533,9 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   });
   if (!confirmed) return 1;
 
-  const code = runComposeVerb("destroy", { ...opts, name: basename(root) });
+  const code = keep
+    ? runCompose("destroy", ["down"], { ...opts, name: basename(root) })
+    : runComposeVerb("destroy", { ...opts, name: basename(root) });
   if (code === 0 && root.startsWith(registryRoot() + sep)) {
     rmSync(root, { recursive: true, force: true });
     io.stdout(`removed the sandbox entry ${root}\n`);

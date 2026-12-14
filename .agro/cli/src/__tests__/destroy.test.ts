@@ -220,6 +220,33 @@ describe("agro destroy — the confirmation policy", () => {
     expect(calls[0].args.slice(3)).toEqual(["down", "-v"]);
   });
 
+  it("runs `down` without -v under --keep-volume, keeps the volumes, and removes the registry entry", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo("acme");
+    const { calls, run } = makeRunner();
+    const { out, io } = makeIo();
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, keepVolume: true }, io)).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args.slice(3)).toEqual(["down"]);
+    expect(existsSync(root)).toBe(false);
+    expect(out.join("")).toBe(`removed the sandbox entry ${root}\n`);
+  });
+
+  it("names the kept volumes before it asks under --keep-volume", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    makeRepo("acme");
+    const { calls, run } = makeRunner();
+    const { out, io } = makeIo(["acme"]);
+
+    expect(await runDestroy({ bin: "agro", ...entry, run, keepVolume: true }, io)).toBe(0);
+    const text = out.join("");
+    expect(text).toContain("`docker compose down` removes the containers and keeps");
+    expect(text).toContain("acme_workspace");
+    expect(text).not.toContain("Sign-in starts over");
+    expect(calls[0].args.slice(3)).toEqual(["down"]);
+  });
+
   it("propagates the child's exit code", async () => {
     vi.stubEnv("SANDBOX_NAME", "");
     const root = makeRepo("acme");
@@ -279,6 +306,16 @@ describe("agro destroy — a mifunetu brain", () => {
     expect(await runDestroy({ bin: "agro", name: "brain", yes: true, dockerHands: node.dockerHands }, io)).toBe(0);
     expect(node.removals()).toEqual([`docker rm -f ${ID}`, "docker volume rm agro-hand-brain"]);
     expect(out.join("")).toBe("destroyed the brain brain: removed the container agro-hand-brain and the volume agro-hand-brain\n");
+  });
+
+  it("removes the brain container and keeps its home volume under --keep-volume", async () => {
+    const node = dockerNode([SOCKET, { ...HOME, Name: "agro-sbx-old_workspace" }]);
+    const { out, io } = makeIo();
+    expect(await runDestroy({ bin: "agro", name: "brain", yes: true, keepVolume: true, dockerHands: node.dockerHands }, io)).toBe(0);
+    expect(node.removals()).toEqual([`docker rm -f ${ID}`]);
+    expect(out.join("")).toBe(
+      "destroyed the brain brain: removed the container agro-hand-brain and kept the volume agro-sbx-old_workspace\n",
+    );
   });
 
   it("names the container and the volume, asks for the name, and removes both on the right answer", async () => {
@@ -354,6 +391,13 @@ describe("parseDestroyArgs", () => {
     expect(parseDestroyArgs(["acme", "--yes"])).toEqual({
       ok: true,
       args: { help: false, yes: true, name: "acme" },
+    });
+  });
+
+  it("accepts --keep-volume", () => {
+    expect(parseDestroyArgs(["agro-sbx-old", "--keep-volume", "--yes"])).toEqual({
+      ok: true,
+      args: { help: false, yes: true, keepVolume: true, name: "agro-sbx-old" },
     });
   });
 
@@ -454,5 +498,7 @@ describe("destroy help", () => {
     expect(text).toContain("type the sandbox name");
     expect(text).toContain("--yes");
     expect(text).not.toMatch(/\bmake\b/);
+    expect(text).toContain("--keep-volume");
+    expect(text).toContain("keeps the volumes");
   });
 });

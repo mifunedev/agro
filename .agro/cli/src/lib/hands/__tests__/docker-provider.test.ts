@@ -2985,3 +2985,118 @@ describe("docker provider create of a brain on the host", () => {
     expect(dockerRuns(calls)[0].join(" ")).not.toContain("docker.sock");
   });
 });
+
+describe("docker provider create on an existing home volume", () => {
+  const VOLUME = "agro-sbx-old_workspace";
+  const NAME = "agro-sbx-old";
+  const VOLUME_INSPECT = key("volume", "inspect", "--format", "{{.Name}}", VOLUME);
+  const VOLUME_USERS = key("ps", "-a", "--filter", `volume=${VOLUME}`, "--format", "{{.Names}}");
+  const cliProbe = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "test", "-x", "/home/sandbox/.local/bin/agro");
+  const movedArgv = (name: string, socket: boolean) => {
+    const argv = runArgv(name, 2, ["-p", "127.0.0.1::22"]);
+    argv[argv.indexOf(`agro-hand-${name}:/home/sandbox`)] = `${VOLUME}:/home/sandbox`;
+    argv[argv.indexOf(`SANDBOX_VOLUME=agro-hand-${name}`)] = `SANDBOX_VOLUME=${VOLUME}`;
+    if (!socket) return argv;
+    argv.splice(argv.indexOf(`${VOLUME}:/home/sandbox`) + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
+    argv[argv.length - 1] = BRAIN_START_SCRIPT;
+    return argv;
+  };
+  const movedScript = (extra: Script = {}): Script =>
+    createScript(NAME, {
+      [VOLUME_INSPECT]: ok(`${VOLUME}\n`),
+      [VOLUME_USERS]: ok(""),
+      [cliProbe(NAME)]: { status: 1, stdout: "", stderr: "" },
+      [key(...movedArgv(NAME, true))]: ok(`${ID}\n`),
+      ...extra,
+    });
+  const execs = (calls: Call[]) => calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+
+  it("mounts the volume at /home/sandbox with the socket, creates no hand volume, and installs agro into a home without the CLI", async () => {
+    const { provider, calls } = setup(movedScript());
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toMatchObject({ ok: true, value: { id: ID, name: NAME, sshDest: "sandbox@127.0.0.1" } });
+    expect(dockerRuns(calls)).toEqual([movedArgv(NAME, true)]);
+    expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" ")]);
+    expect(execs(calls)).toEqual([probe(NAME), seed(NAME), cliProbe(NAME), ...installs(NAME)]);
+    const order = calls.map((c) => ["docker", ...c.args].join(" "));
+    expect(order.indexOf(VOLUME_USERS)).toBeLessThan(order.indexOf(key(...movedArgv(NAME, true))));
+  });
+
+  it("keeps the CLI of a home that already has it and runs no install", async () => {
+    const { provider, calls } = setup(movedScript({ [cliProbe(NAME)]: ok() }));
+    expect((await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent)).ok).toBe(true);
+    expect(execs(calls)).toEqual([probe(NAME), seed(NAME), cliProbe(NAME)]);
+  });
+
+  it("mounts the volume without the socket for a hand", async () => {
+    const { provider, calls } = setup(movedScript({ [key(...movedArgv(NAME, false))]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name: NAME, volume: VOLUME }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toEqual([movedArgv(NAME, false)]);
+  });
+
+  it.each([
+    ["a running container", "agro-sbx-old\n"],
+    ["a stopped container and another", "agro-sbx-old\nagro-hand-other\n"],
+  ])("refuses a volume that %s uses and creates nothing", async (_, users) => {
+    const { provider, calls } = setup(movedScript({ [VOLUME_USERS]: ok(users) }));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toEqual({
+      ok: false,
+      error: `refusing to mount volume ${VOLUME}: it is in use by ${users.trim().split("\n").join(", ")}; remove the container first, for example with agro destroy <name> --keep-volume on the host`,
+    });
+    expect(mutations(calls)).toEqual([]);
+    expect(execs(calls)).toEqual([]);
+  });
+
+  it("refuses a volume that does not exist and creates nothing", async () => {
+    const { provider, calls } = setup(movedScript({ [VOLUME_INSPECT]: noVolume(VOLUME) }));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toEqual({ ok: false, error: `no volume named ${VOLUME}; list the volumes with docker volume ls` });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each(["/etc", "./home", "-v", "a"])("refuses %j, which is not a volume name, and runs nothing", async (volume) => {
+    const { provider, calls } = setup(movedScript());
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume }, silent);
+    expect(result).toEqual({ ok: false, error: `--volume must be a Docker volume name (got "${volume}")` });
+    expect(calls).toEqual([]);
+  });
+
+  it("removes its container and keeps the volume when the start fails", async () => {
+    const { provider, calls } = setup(movedScript({ ...CLEANUP_OK, [probe(NAME)]: { status: 1, stderr: "" } }));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    expect(result).toEqual({ ok: false, error: `sshd did not start in hand ${NAME} within 30 s` });
+    expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" "), `rm -f ${ID}`]);
+  });
+
+  it("destroy of a hand on that volume removes the container and keeps the volume", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount(VOLUME)])}\n`),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: noVolume("agro-hand-alpha"),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
+  });
+
+  it("recreate of a brain on that volume mounts the same volume and keeps the socket", async () => {
+    const BACKUP = "agro-hand-alpha-recreate-old";
+    const argv = movedArgv("alpha", true);
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "host" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount(VOLUME), SOCKET_MOUNT])}\n`),
+      [key("diff", ID)]: ok(""),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...argv)]: ok(`${ID2}\n`),
+      [probe("alpha")]: ok(),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+      [port("alpha")]: ok("127.0.0.1:49300\n"),
+    });
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true } });
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, argv.join(" "), `rm ${ID}`]);
+  });
+});
