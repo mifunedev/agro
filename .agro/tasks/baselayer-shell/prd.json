@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1763-baselayer-shell",
+  "description": "SHELL=/bin/zsh in every mifunetu docker exec session: one ENV line in the mifunetu stage, so a Herdr server started from docker exec runs zsh panes.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Set SHELL in the mifunetu image",
+      "description": "As the operator, I want `SHELL=/bin/zsh` in each `docker exec` session on a `mifunetu` node. A Herdr server started from that session then runs zsh in each pane.",
+      "acceptanceCriteria": [
+        "The `mifunetu` stage of `.devcontainer/Dockerfile` contains the line `ENV SHELL=/bin/zsh` after the `useradd -m -u 1000 -s /bin/zsh sandbox` line.",
+        "`.devcontainer/Dockerfile` contains `ENV SHELL=` one time only, and the `base` stage does not contain `ENV SHELL`.",
+        "The `mifunetu` stage adds no `agro` string in any letter case, and `.devcontainer/mifunetu/zshrc` does not change.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` asserts the three rules above. The test reads files only and makes no docker, compose, agro, npm, or process call.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/mifunetu-image.test.ts` exits 0.",
+        "`hadolint .devcontainer/Dockerfile` reports no new finding.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/Dockerfile",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Live manual review in a local mifunetu image",
+      "description": "As the operator, I want a live command transcript so that each required behavior has proof. The transcript comes from throwaway `ltm` containers of a locally built `mifunetu` image.",
+      "acceptanceCriteria": [
+        "Before each create, `docker ps -a --filter name=ltm`, `docker volume ls --filter name=ltm`, and `docker images --filter reference='ltm*'` print no resource.",
+        "`docker build --target mifunetu -t ltm-mifunetu:local -f .devcontainer/Dockerfile .` exits 0.",
+        "`docker exec -it -u sandbox -w /home/sandbox <ltm container> zsh -l` prints `SHELL=/bin/zsh` for `echo \"SHELL=$SHELL\"`.",
+        "`docker exec -it -u sandbox <ltm container> bash` and `docker exec -it -u sandbox <ltm container> sh` each print `SHELL=/bin/zsh`.",
+        "`docker exec -it -u sandbox -e SHELL=/bin/bash <ltm container> zsh -l` prints `SHELL=/bin/bash`.",
+        "A Herdr pane, started from a `docker exec -it -u sandbox <ltm container> zsh -l` session, runs `zsh`: `ps -o comm= -p <pane pid>` prints `zsh`, and the pane shows the `mifunetu` prompt. No check reads `/proc/<pid>/environ`.",
+        "The same Herdr check on `ghcr.io/mifunedev/mifunetu:0.51.1` shows the pane process `sh` and the bare `$ ` prompt.",
+        "Each `ltm` container, volume, and image that the story creates is removed, and the three `ltm` filters print no resource at the end.",
+        "The transcript is in `.agro/tasks/baselayer-shell/evidence/manual-review.md`.",
+        "(external) The operator confirms a zsh Herdr pane on `agro-sbx-grad` after the operator recreates it on `mifunetu:0.51.2`. The advisor does not touch `agro-sbx-grad`."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/baselayer-shell/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
