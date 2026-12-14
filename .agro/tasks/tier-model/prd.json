@@ -40,12 +40,13 @@
         "The story removes nothing and changes no tracked file outside `.agro/tasks/tiered-nodes/`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted from evidence/retire-inventory.md (1050 lines). C1 executed: § 1 boot modes and seeds with file:line (§1a 37, §1b 19, §1c 32 rows). C2 executed: § 2 item 5, 26 rows. C3 executed: § 3a 26 + § 3b 280 rows over code, tests, skills, docs, AGENTS.md, scaffold; advisor re-ran gate grep at 57a0a690: 180 in-scope lines, equals inventory. C4 executed: § 4 138 rows. C5 executed: each row coded R-* or BLOCKED with reason; gaps G1-G8 in § 5. C6 executed: § 4 all BLOCKED (B6). C7 executed: git show --stat: one file under .agro/tasks/tiered-nodes/.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/tiered-nodes/evidence/retire-inventory.md"
-      ]
+      ],
+      "commit": "79c63925"
     },
     {
       "id": "P2-US-008",
