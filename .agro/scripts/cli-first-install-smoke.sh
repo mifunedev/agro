@@ -239,7 +239,11 @@ phase_bootstrap() {
   if [ ! -f "$home/.profile" ]; then
     : > "$home/.profile"
   fi
-  local url="file://$BUNDLE"
+  local release="$WORKDIR/release"
+  mkdir -p "$release"
+  cp "$BUNDLE" "$release/agro.js"
+  (cd "$release" && sha256sum agro.js > agro.js.sha256)
+  local url="file://$release/agro.js"
   HOME="$home" AGRO_BIN_DIR="$bin_dir" AGRO_JS_URL="$url" AGRO_ASSUME_YES=1 \
     bash "$INSTALLER" --yes
   [ -x "$bin_dir/agro" ] || die "install.sh did not install $bin_dir/agro"
