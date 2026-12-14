@@ -12,6 +12,7 @@ import {
   NETWORKS_FORMAT,
   PS_FORMAT,
   installSteps,
+  PENDING_RECORD,
   START_SCRIPT as START_SCRIPT_UNDER_TEST,
   ZSHRC_SEED_SCRIPT,
   type DockerDeps,
@@ -708,6 +709,37 @@ describe("docker provider pinned install", () => {
     expect(verify).toContain("./node_modules/.bin/agro --version");
   });
 
+  it("checks provenance, integrity, version, and contract in verify, before link, and links nothing unverified", () => {
+    const verify = scriptOf("verify");
+    expect(verify).toContain(`npm view @mifune/agro@${VERSION} dist.attestations.provenance.predicateType`);
+    for (const check of ["https:\\/\\/slsa\\.dev\\/provenance\\/", "sha512 integrity", "is not @mifune/agro@", "baselayerContract is not a positive integer"]) {
+      expect(verify).toContain(check);
+    }
+    expect(verify.indexOf("node -e")).toBeLessThan(verify.indexOf("./node_modules/.bin/agro --version"));
+    expect(STEPS.map((s) => s.step).indexOf("verify")).toBeLessThan(STEPS.map((s) => s.step).indexOf("link"));
+    for (const step of ["install", "link", "record"] as InstallStep[]) {
+      expect(scriptOf(step)).not.toMatch(/npm view|slsa|integrity/);
+    }
+    expect(scriptOf("record")).toBe(
+      `set -euo pipefail\ntest -s "$HOME/.agro/cli/${VERSION}/${PENDING_RECORD}"\nmv -f "$HOME/.agro/cli/${VERSION}/${PENDING_RECORD}" "$HOME/.agro/install-set.json"`,
+    );
+  });
+
+  it.each([
+    ["a missing provenance attestation", "install-set: the package has no npm provenance attestation"],
+    ["a bad integrity", "install-set: package-lock.json has no sha512 integrity"],
+  ])("fails at step verify on %s and runs no link command", async (_case, stderr) => {
+    const { provider, calls } = setup(created({ [installStep("alpha", "verify")]: { status: 1, stdout: "", stderr: `${stderr}\n` } }));
+    expect(await provider.create({ name: "alpha" }, silent)).toEqual({
+      ok: false,
+      error: `agro install on hand alpha failed at step verify: docker exec failed with status 1: ${stderr}; the hand container stays; run agro hands destroy alpha`,
+    });
+    const ran = execScripts(calls).map((args) => args.at(-1));
+    expect(ran).not.toContain(scriptOf("link"));
+    expect(ran).not.toContain(scriptOf("record"));
+    expect(ran.some((script) => /ln -sfn|mv -Tf|install-set\.json/.test(script ?? ""))).toBe(false);
+  });
+
   it("writes the install set only in the last step", () => {
     expect(STEPS.at(-1)?.step).toBe("record");
     for (const { step, script } of STEPS) expect(script.includes("install-set.json")).toBe(step === "record");
@@ -857,12 +889,18 @@ describe("docker provider install scripts on a local home", () => {
     packages: { "": {}, "node_modules/@mifune/agro": { version, integrity } },
   });
   const setPath = (local: Local) => join(local.home, ".agro", "install-set.json");
+  const pendingPath = (local: Local) => join(local.staged, PENDING_RECORD);
+  const currentPath = (local: Local) => join(local.home, ".agro", "cli", "current");
+  const binPath = (local: Local) => join(local.home, ".local", "bin", "agro");
 
-  it("verify prints the staged version when signatures and the attestation verify", () => {
+  it("verify checks the package, stages the pending record, and prints the staged version", () => {
     withHome((local) => {
+      stage(local, lockOf());
       const result = runStep(local, "verify");
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toBe(`${VERSION}\n`);
+      expect(parseInstallSet(readFileSync(pendingPath(local), "utf8")).ok).toBe(true);
+      expect(existsSync(setPath(local))).toBe(false);
     });
   });
 
@@ -871,10 +909,12 @@ describe("docker provider install scripts on a local home", () => {
     ["no attestation", { FAKE_NO_ATTESTATION: "1" }, "no verified attestation"],
   ])("verify fails on %s", (_case, env, message) => {
     withHome((local) => {
+      stage(local, lockOf());
       const result = runStep(local, "verify", env);
       expect(result.status).not.toBe(0);
       expect(result.stderr).toContain(message);
       expect(result.stdout).toBe("");
+      expect(existsSync(pendingPath(local))).toBe(false);
     });
   });
 
@@ -889,11 +929,13 @@ describe("docker provider install scripts on a local home", () => {
     });
   });
 
-  it("record writes a parseable install set with the lock integrity, the provenance predicate, and contract 1", () => {
+  it("record moves the verified record into a parseable install set with the lock integrity, the provenance predicate, and contract 1", () => {
     withHome((local) => {
       stage(local, lockOf());
+      expect(runStep(local, "verify").status).toBe(0);
       const result = runStep(local, "record");
       expect(result.status, result.stderr).toBe(0);
+      expect(existsSync(pendingPath(local))).toBe(false);
       expect(parseInstallSet(readFileSync(setPath(local), "utf8"))).toEqual({
         ok: true,
         value: {
@@ -910,6 +952,7 @@ describe("docker provider install scripts on a local home", () => {
   it("record takes the contract from agro.baselayerContract of the installed package", () => {
     withHome((local) => {
       stage(local, lockOf(), { agro: { baselayerContract: 2 } });
+      expect(runStep(local, "verify").status).toBe(0);
       expect(runStep(local, "record").status).toBe(0);
       const parsed = parseInstallSet(readFileSync(setPath(local), "utf8"));
       expect(parsed.ok && parsed.value.baselayerContract).toBe(2);
@@ -922,13 +965,27 @@ describe("docker provider install scripts on a local home", () => {
     ["a lock for another version", lockOf(INTEGRITY, "0.40.0"), {}, {}],
     ["no provenance attestation", lockOf(), {}, { FAKE_PREDICATE: "" }],
     ["a malformed contract", lockOf(), { agro: { baselayerContract: "2" } }, {}],
-  ])("record writes no install set on %s", (_case, lock, manifest, env) => {
+  ])("verify fails before link on %s and stages no record", (_case, lock, manifest, env) => {
     withHome((local) => {
       stage(local, lock, manifest);
-      const result = runStep(local, "record", env);
+      const result = runStep(local, "verify", env);
+      expect(result.status).not.toBe(0);
+      expect(result.stderr).toMatch(/^install-set: /m);
+      expect(result.stdout).toBe("");
+      expect(existsSync(pendingPath(local))).toBe(false);
+      expect(existsSync(`${pendingPath(local)}.tmp`)).toBe(false);
+      expect(existsSync(setPath(local))).toBe(false);
+      expect(existsSync(currentPath(local))).toBe(false);
+      expect(existsSync(binPath(local))).toBe(false);
+    });
+  });
+
+  it("record fails and writes no install set when verify staged no record", () => {
+    withHome((local) => {
+      stage(local, lockOf());
+      const result = runStep(local, "record");
       expect(result.status).not.toBe(0);
       expect(existsSync(setPath(local))).toBe(false);
-      expect(existsSync(`${setPath(local)}.tmp`)).toBe(false);
     });
   });
 });

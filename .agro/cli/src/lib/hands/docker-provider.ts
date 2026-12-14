@@ -45,6 +45,8 @@ export const ZSHRC_SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$
 
 export type InstallStep = "install" | "verify" | "link" | "record";
 
+export const PENDING_RECORD = ".install-set.pending";
+
 const RECORD_JS = String.raw`const fs = require("fs");
 const path = require("path");
 const [dir, version, out, provenance] = process.argv.slice(1);
@@ -67,6 +69,7 @@ export function installSteps(version: string): { step: InstallStep; script: stri
   const current = `"$HOME/${CURRENT_LINK}"`;
   const bin = `"$HOME/${BIN_LINK}"`;
   const pkg = `${CLI_PACKAGE}@${version}`;
+  const pending = `"$HOME/${stagedDir(version)}/${PENDING_RECORD}"`;
   const steps: [InstallStep, string[]][] = [
     ["install", [`mkdir -p ${staged}`, `npm i --prefix ${staged} --save-exact ${pkg}`]],
     [
@@ -75,6 +78,8 @@ export function installSteps(version: string): { step: InstallStep; script: stri
         `cd ${staged}`,
         `if ! audit=$(npm audit signatures 2>&1); then printf '%s\\n' "$audit" >&2; exit 1; fi`,
         `grep -q 'verified attestation' <<<"$audit" || { echo 'npm audit signatures reported no verified attestation' >&2; exit 1; }`,
+        `provenance=$(npm view ${pkg} dist.attestations.provenance.predicateType)`,
+        `node -e ${shellQuote([RECORD_JS])} ${staged} ${version} ${pending} "$provenance"`,
         "./node_modules/.bin/agro --version",
       ],
     ],
@@ -90,10 +95,7 @@ export function installSteps(version: string): { step: InstallStep; script: stri
     ],
     [
       "record",
-      [
-        `provenance=$(npm view ${pkg} dist.attestations.provenance.predicateType)`,
-        `node -e ${shellQuote([RECORD_JS])} ${staged} ${version} "$HOME/${INSTALL_SET}" "$provenance"`,
-      ],
+      [`test -s ${pending}`, `mv -f ${pending} "$HOME/${INSTALL_SET}"`],
     ],
   ];
   return steps.map(([step, lines]) => ({ step, script: ["set -euo pipefail", ...lines].join("\n") }));
