@@ -461,3 +461,18 @@ None.
 - [ ] A hand graduates to a brain with `agro hands recreate <hand> --docker-socket` and keeps its name and its volume.
 
 ## Lessons
+
+- **Incident: an unstubbed test stopped the operator brain twice.** A worker's draft `retired-verbs.test.ts` ran the real `agro stop` inside `agro-sbx-local` at 07:43:54Z and 07:47:25Z on 2026-12-14. The advisor had not read the test before it ran. The fix is twofold. The vitest Docker guard (`8cf73399`) sets `DOCKER_HOST` to a dead socket, sets `DOCKER_CONFIG`, and puts a `docker` shim that exits 97 first on `PATH`. The advisor reads each new or changed test before its first run (two-phase rule). Keep both.
+- **Guard-rule violation (step 0).** After the operator-only path guard blocked a `git grep`, the worker ran a narrower `git grep`. A guard block allows only the remedy that the guard names. Every later worker prompt said so.
+- **Wave-1 workarounds.** Workers on P2-US-001 and P2-US-002 ran guard-blocked heredoc content from scratch script files (evidence only, no tracked effect). The worker rules were tightened at `0a86e9db`.
+- **Chunk C `sed -i` slip.** After a heredoc block, the P2-US-011 chunk C worker made some edits with `sed -i` in place of the Edit tool. The supervisor ruled that it stands as disclosed.
+- **Live read of the operator hand.** The P2-US-004 worker ran `agro hands list --json` as a pre-check. It ran a read-only `cat` inside `agro-hand-mifune`. The worker rules now forbid a live `agro hands list` with the docker provider.
+- **Brain cleanup path.** `agro hands destroy` refuses a node with the Docker socket, and `agro destroy` refuses in a sandbox. The test cleanup used `docker rm -f` and `docker volume rm` on the worker's own `p2tm` resources only.
+- **CI shellcheck glob gap.** The CI shellcheck glob does not cover every shell file that the change touches (R3). Run shellcheck on the changed files directly.
+- **Gateway state (P2-US-005).** `gateway.sh --stop` keeps its state file, so a stopped gateway returns at the next start (the agro image behaves the same). An offline brain recreate fails at the guard npm install and rolls back. The openclaw state names the session `client-slack-openclaw`, but the real session is `client-openclaw`.
+- **Advisor guard blocks.** The advisor hit CC Safety Net blocks on a heredoc in a command group and on note text (container-inspect, jq env). The remedy used was the Edit tool each time.
+- **validate-agro rows not executed.** R05 and R15 were rewritten to `agro hands create`. They did not run on a provider VM in this task.
+- **Rollback leaves a dangling guard link.** After `agro update --rollback` to a version before 0.51.0, `~/.local/bin/cc-safety-net` points to a missing file until the next `agro update`. A brain keeps its root guard. `docs/lifecycle-commands.md` states the caveat.
+- **P2-US-007 guard blocks.** One block said to simplify the command; the worker ran plain literal commands. One block refused a read of `~/.ssh`; the worker did not retry. The `known_hosts` lines that `agro hands exec` added remain.
+- **Provider default.** This brain's `hands.provider` is `console`, so every hands verb in the test runs needs `--provider docker`.
+- **Image pull is tied to the CLI version.** `agro hands create` pulls `mifunetu:<cli version>` with no override. A branch CLI cannot show image-side changes on a CLI-created node before the release. Plan an image-side proof method before the work starts.
