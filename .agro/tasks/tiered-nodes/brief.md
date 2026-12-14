@@ -23,7 +23,7 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 
 ### US-003, accepted
 
-US-003 is accepted at `bf504e2e`. No worker runs. The text below records the design and the acceptance steps for reference.
+The advisor accepted US-003 at `bf504e2e`. No worker runs. The text below records the design and the acceptance steps for reference.
 
 - Worker facts from the US-003 report:
   - The staged path also runs on `--rollback`.
