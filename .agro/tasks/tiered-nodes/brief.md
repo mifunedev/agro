@@ -18,8 +18,13 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 | US-002 Pinned, verified hand install | accepted after 1 repair round | `744fbc77` |
 | US-003 Staged `agro update` | accepted, round 0 | `bf504e2e` |
 | US-004 `agro hands update` | accepted, round 0. The sandbox-routing test fails on a stale hash of `.agro/skills/hands/SKILL.md`. US-005 owns that replay | `c781cb82` |
-| US-005 Docs and changelog | NEXT: dispatch a worker | none |
-| US-006 Manual review | waits; live hand pre-approved | none |
+| US-005 Docs and changelog | accepted, round 0. One replay cost 9.24 USD, and all 17 cases matched. Any later edit to a hashed file needs a new replay inside the same 15 USD cap: 5.76 USD remain | `d3a72a41` |
+| US-006 Manual review | NEXT. The live hand is pre-approved | none |
+
+### Open findings for the review step
+
+- F1 (decision for the supervisor): the NEEDS-IMAGE next step `agro hands recreate <name>` does not fix the refusal. `recreate` reuses the image of the old container (`docker-provider.ts:886`), so the node contract stays the same. On a brain, `<name>` names a sandbox, not a hand. The text is the approved mock in `prd.md`. A change to the text also changes `docs/lifecycle-commands.md`, a hashed file.
+- F2 (small, in scope): the top-level `agro --help` does not list `hands update`. Fix it as a review repair of US-004.
 
 ### US-003, accepted
 

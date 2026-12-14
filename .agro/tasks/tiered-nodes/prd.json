@@ -152,8 +152,8 @@
         "If the replay cost goes above 15 USD, the replay stops, and the story fails."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at d3a72a41 (commits 88e55712 docs + d3a72a41 replay), round 0. Advisor gates: pnpm exec vitest run sandbox-routing.test.ts exit 0 (33 passed); pnpm test exit 0 (138 files, 4446 passed, 2 skipped); typecheck exit 0; build exit 0; git diff --exit-code e70f527e -- cases.json helpers/sandbox-routing.ts exit 0; decisions.json provenance.kind observed, 17 decisions all freshContext/decisionOnly/not executed, observedModel claude-opus-5-5; jq sum of total_cost_usd over evidence/replay/R*.json = 9.2444 USD (cap 15); no mismatch file. c1 executed (worker; advisor spot-read: new sections The staged update, NEEDS-IMAGE, Hand updates; pinned install and install-set fields). c2 executed: grep for the image-refresh instruction and 'sandbox install docker --name' in docs/lifecycle-commands.md -> no match (exit 1). c3 executed: CHANGELOG.md [Unreleased] has Added and Changed entries linking #1752. c4 executed: replay.md records one replay at 88e55712, 9.24 USD. c5 executed: the cap never triggered (running sums 2.38, 4.54, 6.68, 8.73, 9.24). Worker findings for review: (F1) the NEEDS-IMAGE next step 'agro hands recreate <name>' keeps the old image, so a recreate does not raise the node contract; the text is the approved prd.md mock (decision for the supervisor); (F2) top-level agro --help does not list hands update. Worker fixed a stale doc bullet about install-failure cleanup.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -167,7 +167,8 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/tiered-nodes/evidence/replay/"
       ],
-      "external": false
+      "external": false,
+      "commit": "d3a72a41"
     },
     {
       "id": "US-006",
