@@ -105,7 +105,7 @@
       ],
       "priority": 4,
       "passes": false,
-      "notes": "",
+      "notes": "Worker commit bc2b2f5f (not accepted). Advisor re-ran: typecheck 0, build 0, test 0 (139 files, 4514 passed); banner/mifunetu/execution-target/sandbox-routing tests 153 passed; no p2tm resources left. Executed: C1, C2, C4-C10, C13, C14 (unit + live banner.md). C3 reasoned (volume agro-hand-<name> kept by recreate). C12 executed by unit test only. REOPENED round 1 for repair: R1 C11 fails strictly: failed npm i -g writes ~/.npm cache/logs outside the prefix /home/sandbox/.local; fix: mifunetu stage ENV NPM_CONFIG_CACHE inside the prefix (e.g. /home/sandbox/.local/share/npm-cache), re-run the live offline npm probe and show every write is under /home/sandbox/.local. R2 regression: the agro image is FROM mifunetu and inherits the banner (wrong tier on agro-image brains, beside .agro/install/banner.sh); fix: banner prints nothing when /etc/agro/sandbox exists, with a unit test. R3: CI shellcheck glob .devcontainer/*.sh misses .devcontainer/mifunetu/; extend the glob. Repair is not yet dispatched (supervisor compaction seam).",
       "dependsOn": [
         "P2-US-001"
       ],
@@ -117,8 +117,11 @@
         ".agro/cli/src/lib/execution/detect.ts",
         ".agro/cli/src/__tests__/execution-target.test.ts",
         ".agro/cli/src/lib/hands/docker-provider.ts",
-        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
-      ]
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/tasks/tier-model/evidence/banner.md",
+        ".github/workflows/"
+      ],
+      "rounds": 1
     },
     {
       "id": "P2-US-004",
