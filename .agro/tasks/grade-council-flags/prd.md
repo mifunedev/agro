@@ -58,6 +58,20 @@ Status: DRAFT
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
 - [ ] The `CHANGELOG.md` `## [Unreleased]` entry of US-001 names the `--persona` flag and stays at 250 characters or less.
 
+### US-004: Supervisor-directed review repairs
+
+**Description:** As the operator, I want the review pass 3 findings fixed as the supervisor directed. Then a PR re-grade reads the fixed body, a small council keeps a stable outlier rule, a pinned artifact cannot drift, and the cost of a run without `--rounds` stays visible.
+
+**Acceptance Criteria:**
+
+- [ ] The § 3 round template has one line with the cumulative grader count of the run, replacement graders included.
+- [ ] § 4 says that, for a PR, the advisor pushes the accepted fix commit before the re-grade, so the PR head SHA holds the fixed `pr-body.md`.
+- [ ] "Check each report" keeps the outlier rule (a total more than 0.050 from the median) for a council of 3 or more graders, and skips the outlier rule for a council of 2 graders. With 2 graders, `reports.mjs` and the reasons check still apply.
+- [ ] § 2 item 1 commits the artifact itself with `git add -f` when its repository holds `grades.md`. It commits a copy only otherwise, and `grades.md` records the source path and the source SHA of the copy. § 4 item 10 matches this rule.
+- [ ] No cap applies to a run without `--rounds`, and the stop statistic does not change with `--persona`.
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
+- [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0.
+
 ## Summary
 
 The canonical `/grade` skill (`.agro/skills/grade/SKILL.md`) fixes the council at 10 graders in two batches of 5 (`SKILL.md` § 2). It sets `--rounds` to a default of 3 (§ 0). The operator wants a default council of 3 graders in 1 batch and the flags `--workers <n>` and `--batches <n>`. `--rounds <n>` becomes an optional hard cap. Without `--rounds`, the run loops until the stop rule holds.
@@ -145,7 +159,10 @@ N/A. The skill writes `rubric.md`, `grades.md`, and `reports/` as before. The fi
 
 ## Open Questions
 
-- Does the loop without `--rounds` need a safety cap? This task sets none. The run ends only at `STOP-CONVERGED`, `STOP-OPERATOR`, or `BLOCKED`. The operator decides.
+None. Supervisor direction settled each item:
+
+- D1: No safety cap. Without `--rounds`, the run loops until the stop rule holds. `STOP-OPERATOR` and `BLOCKED` are the only other exits. `grades.md` records the cumulative grader count for each round (US-004).
+- D2: The stop statistic does not change with `--persona`. The note that personas widen the spread stays.
 
 ## Acceptance Criteria
 
