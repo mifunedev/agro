@@ -22,7 +22,11 @@
       "passes": false,
       "notes": "",
       "dependsOn": [],
-      "files": [".devcontainer/mifunetu/zshrc", ".agro/scripts/__tests__/mifunetu-image.test.ts", "CHANGELOG.md"]
+      "files": [
+        ".devcontainer/mifunetu/zshrc",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts",
+        "CHANGELOG.md"
+      ]
     },
     {
       "id": "US-002",
@@ -41,8 +45,13 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
-      "files": [".agro/tasks/baselayer-locale/evidence/manual-review.md"]
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/baselayer-locale/evidence/manual-review.md"
+      ]
     }
-  ]
+  ],
+  "pr": 1761
 }
