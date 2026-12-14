@@ -19,14 +19,15 @@
         "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "1 executed: grep -n zshrc line 30. 2 executed: line 31 present, old line absent (test). 3 executed: COLORTERM line 32 kept; test asserts no unconditional export and no LC_ALL. 4 executed: git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile exit 0; grep -ci agro zshrc = 0. 5 reasoned: advisor read the diff; four static readFileSync-based tests, no process call, Docker guard untouched. 6 executed: pnpm exec vitest run .agro/scripts/__tests__/mifunetu-image.test.ts exit 0, 92 passed. 7 executed: CHANGELOG Unreleased ### Fixed entry, 241 chars, links #1760. Extra: zsh -n zshrc exit 0.",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/zshrc",
         ".agro/scripts/__tests__/mifunetu-image.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "c905669f17193fd5233f7422d8384adc9eebdf9d"
     },
     {
       "id": "US-002",
