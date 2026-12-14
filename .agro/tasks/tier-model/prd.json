@@ -62,8 +62,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor re-ran in task checkout: pnpm typecheck 0, build 0, test 0 (4489 passed). Worker red run: 22 failing before implementation. C1 executed: node .agro/cli/dist/agro.js update --version 0.49.0 exit 1, prints floor 0.50.0; unit tests assert no write under <home>/.agro and <home>/.local/bin in every path. C2 executed: tests for 0.50.0/0.51.0/1.0.0 targets and rollback. C3 executed: hands update alpha --version 0.50.0 exit 1 unknown flag (test; already held). C4 executed: docker-provider + hands-docker tests: socket-mount node refused, names volume and agro destroy <name>, no rm. C5 executed: test, non-socket hand rm -f + volume rm. C6 executed: destroy.test.ts brain cases (confirmation policy, --yes, typed name). C7 executed: tests per criterion. C8 executed: typecheck 0. Review note: hands destroy prompts before the socket refusal (UX order), queued for review.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/self-upgrade.ts",
@@ -79,7 +79,8 @@
         ".agro/cli/src/commands/lifecycle.ts",
         ".agro/cli/src/__tests__/destroy.test.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts"
-      ]
+      ],
+      "commit": "f52dd6cd"
     },
     {
       "id": "P2-US-003",
