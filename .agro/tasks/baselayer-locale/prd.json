@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1760-baselayer-locale",
+  "description": "UTF-8 locale and 256-color TERM in every mifunetu shell: two conditional defaults in .devcontainer/mifunetu/zshrc, so Herdr renders correctly no matter which client starts the Herdr server.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Default LANG and TERM in the mifunetu system zshrc",
+      "description": "As the operator, I want each interactive zsh on a `mifunetu` node to start with a UTF-8 `LANG` and a 256-color `TERM` so that Herdr renders correctly. The first Herdr client must not decide the result.",
+      "acceptanceCriteria": [
+        "`.devcontainer/mifunetu/zshrc` contains the line `[[ -n $LANG ]] || export LANG=C.UTF-8`.",
+        "`.devcontainer/mifunetu/zshrc` contains the line `[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color`, and no longer contains `[[ -n $TERM ]] || export TERM=xterm-256color`.",
+        "`.devcontainer/mifunetu/zshrc` keeps `[[ -n $COLORTERM ]] || export COLORTERM=truecolor` and contains no `export LC_ALL` and no unconditional `export LANG=` or `export TERM=` line.",
+        "The `mifunetu` stage of `.devcontainer/Dockerfile` does not change, and `.devcontainer/mifunetu/zshrc` contains no `agro` string in any letter case.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` asserts the two new lines and replaces the old TERM assertion. The test makes no docker, compose, agro, npm, or process call.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/mifunetu-image.test.ts` exits 0.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [".devcontainer/mifunetu/zshrc", ".agro/scripts/__tests__/mifunetu-image.test.ts", "CHANGELOG.md"]
+    },
+    {
+      "id": "US-002",
+      "title": "Live manual review in a local mifunetu image",
+      "description": "As the operator, I want a live command transcript so that each required behavior has proof. The transcript comes from throwaway containers of a locally built `mifunetu` image.",
+      "acceptanceCriteria": [
+        "Before any create, `docker ps -a --filter name=ltm` and `docker volume ls --filter name=ltm` print no resource.",
+        "`docker build --target mifunetu -t ltm-mifunetu:local -f .devcontainer/Dockerfile .` exits 0.",
+        "`docker exec -it -u sandbox <ltm container> zsh -l` with `TERM=xterm` and no `LANG` prints `LANG=C.UTF-8`, `locale` reports `LC_CTYPE=\"C.UTF-8\"`, and `TERM=xterm-256color`.",
+        "An `ssh -t` login to user `sandbox` in an `ltm` container, with `TERM=xterm` and no `LANG`, prints the same three values.",
+        "A Herdr pane, started from a session with no `LANG` and `TERM=xterm`, prints `LANG=C.UTF-8` and `TERM=xterm-256color`.",
+        "A shell started with `LANG=en_US.UTF-8`, a shell started with `LC_ALL=POSIX`, and a shell started with `TERM=screen-256color` keep these values unchanged.",
+        "Each `ltm` container, volume, and image that the story creates is removed, and `docker ps -a --filter name=ltm`, `docker volume ls --filter name=ltm`, and `docker images --filter reference='ltm*'` print no resource at the end.",
+        "The transcript is in `.agro/tasks/baselayer-locale/evidence/manual-review.md`."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [".agro/tasks/baselayer-locale/evidence/manual-review.md"]
+    }
+  ]
+}
