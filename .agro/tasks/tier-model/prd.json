@@ -208,8 +208,8 @@
         "Typecheck passes"
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at aa79e2b3. Advisor re-ran: typecheck 0, build 0, test 0 (139 files, 4574 passed, 2 skipped), sandbox-routing 33/33; p2tm filters empty. Live (evidence/host-brain.md, branch CLI, published mifunetu 0.50.0, container mode because this session is in a container): C1 executed (hands create --provider docker --name p2tm-hb --docker-socket exit 0; socket bind, agro-hand-p2tm-hb at /home/sandbox, PID 1 docker-init); host-mode run args (-p 127.0.0.1::22, agro.hand.mode=host) by unit test. C2 executed (install-set.json version 0.50.0/integrity/provenance/contract 1; agro --version 0). C3 executed (cc-safety-net installed before sshd in the log; guard files root-owned; sandbox append exit 2, rm 1, ln -sf 1). C4 executed over the SSH login path agro shell uses (zsh login as sandbox; workspace create 0, harness install claude 0; banner tier brain, next step changes after setup) with tier-banner.sh copied in (published image has no banner); agro shell itself by unit test. C5 reasoned + unit test (list shows socket-mounted brain; docker ps label agro.hand=1 shows it); no live hands list (reads agro-hand-mifune). C6 typecheck 0. Divergences (PR): published mifunetu 0.50.0 lacks the banner (P2-US-007 decides the method); released 0.50.0 CLI in the brain writes the Phase 1 install-set shape; --docker-socket allowed in container mode (same reach as recreate --docker-socket). Worker appended a test with a bash heredoc (no guard block; style note only).",
       "dependsOn": [
         "P2-US-001",
         "P2-US-004"
@@ -223,7 +223,8 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/cli.ts",
         ".agro/tasks/tier-model/evidence/host-brain.md"
-      ]
+      ],
+      "commit": "aa79e2b3"
     },
     {
       "id": "P2-US-010",

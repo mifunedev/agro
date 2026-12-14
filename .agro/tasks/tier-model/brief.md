@@ -38,24 +38,19 @@ Done = every story passes with criteria proven; gates green (`pnpm typecheck`, `
 | P2-US-008 floor, brain destroy guard | accepted | `f52dd6cd` |
 | P2-US-003 banner | accepted (repair round 1) | `7d170716` |
 | P2-US-004 graduation | accepted (repair round 1) | `0064087f` |
-| P2-US-005 brain boot | dispatched | |
-| P2-US-009, 010, 011, 006, 007 | open | |
+| P2-US-005 brain boot | accepted | `8d722c7d` |
+| P2-US-009 host brain create | accepted | `aa79e2b3` |
+| P2-US-010, 011, 006, 007 | open | |
 
-Order after P2-US-003: P2-US-004, P2-US-005, P2-US-009, P2-US-010, P2-US-011, P2-US-006, P2-US-007, all in sequence in the task checkout (they share `docker-provider.ts` and `hands.ts`).
+Order now: P2-US-010, P2-US-011, P2-US-006, P2-US-007, in sequence in the task checkout (they share `docker-provider.ts` and `hands.ts`). Then review (/code-review 1758), close, merge, release.
 
 ## Next action
 
-Verify P2-US-005 (worker dispatched), then P2-US-009. Worker rules now forbid live `agro hands list` on docker and define the p2tm brain cleanup path. Lessons to disclose: P2-US-004 pre-check read inside agro-hand-mifune (read-only cat); p2tm-grad removed by docker rm after refusals.
+Dispatch P2-US-010 (move an `agro-sbx-*` brain to `mifunetu` with its home volume) after the compaction. Its live proof must use only a p2tm test brain and a p2tm test volume the worker creates (seeded like an agro-image home), never `agro-sbx-local` or `agro-sbx-local_workspace`. It must run the Phase 1 install into the moved home (P2-US-001: `agro` exits 127 otherwise). Give the worker `worker-rules.md` and the prior evidence `graduation.md`, `brain-boot.md`, `host-brain.md`.
 
-## Earlier: P2-US-003 repair (round 1, done)
+Worker rules (current): p2tm prefix; zero-cost check `docker ps -a --filter name=p2tm` / `docker volume ls --filter name=p2tm`; no live `agro hands list` on docker (reads `agro-hand-mifune`); p2tm brain cleanup path = `agro hands destroy` refuses, then `docker rm -f` + `docker volume rm` of own p2tm resources, recorded in evidence.
 
-Dispatch the bounded repair to a worker in the task checkout. Owned paths: the story `files` in `prd.json` (now include `evidence/banner.md` and `.github/workflows/`). Repair items:
-
-- R1, criterion 11 ("On a sandbox where `npm i -g @mifune/agro` exits non-zero, npm writes only inside its prefix, and the next login banner still prints the tier `sandbox` and the install step"): a failed install writes `~/.npm` (cache, `_logs`, update-notifier) outside the prefix `/home/sandbox/.local`. Fix in the `mifunetu` stage: `ENV NPM_CONFIG_CACHE` inside the prefix (for example `/home/sandbox/.local/share/npm-cache`); keep `mifunetu-image.test.ts` green; re-run the live offline probe (local build tag `p2tm-mifunetu:003`, `--network none`) and show every new file is under `/home/sandbox/.local`; update `evidence/banner.md`; remove the container and tag.
-- R2, regression: the `agro` image is built FROM `mifunetu`, so it inherits `/etc/profile.d/mifunetu-tier.sh` and would print a wrong tier next to `.agro/install/banner.sh`. Fix: the banner prints nothing when `$MIFUNETU_ROOT/etc/agro/sandbox` exists; add a unit test.
-- R3: the CI shellcheck glob `.devcontainer/*.sh` misses `.devcontainer/mifunetu/*.sh`; extend it.
-
-Then accept per criteria (all 14 in `prd.json`), re-running the gates. Criterion 12 is unit-only so far (no live `agro --version` on a branch-built image); note it reasoned unless P2-US-007 proves it live.
+Accepted design so far: P2-US-003 banner silent when `/etc/agro/sandbox` exists, npm cache in the prefix. P2-US-004 brain start spec installs cc-safety-net (pin test-enforced against the Dockerfile) and root-owned `/etc/claude-code/managed-settings.json` at each start before sshd; plain recreate keeps the socket; install-set gains `harnesses`/`workspaces`, kept for targets >= `INSTALL_MAPS_SINCE` 0.51.0, Phase 1 shape below. P2-US-005 `GATEWAY_RESTORE_SCRIPT` in `BRAIN_START_SCRIPT`. P2-US-009 `agro hands create --docker-socket`.
 
 ## Open deviations and decisions
 
@@ -63,16 +58,21 @@ Then accept per criteria (all 14 in `prd.json`), re-running the gates. Criterion
 - Setup: the guard refused `git restore` of the main checkout's plan edit; the remedy was tagged stash `tier-model-1757-phase2-plan-restore` (`f7c9199f`), kept as a backup. The edit is committed on the branch at `456149ec`.
 - Banner design (P2-US-003): `agro hands create` passes `SANDBOX_VOLUME=agro-hand-<name>` and, in container mode, `SANDBOX_NETWORK=agro-hands`; `START_SCRIPT` writes them to sshd `SetEnv`. Workspace = `~/.agro/workspaces/*/.git`; harness = `~/.local/share/agro/harnesses/*.installed`. The banner prints only in interactive shells.
 - Undecided: the banner is in the image; `agro hands create` pulls the published `ghcr.io/mifunedev/mifunetu:<cli version>` (no override), so a CLI-created hand on 0.50.0 shows no banner before the release. P2-US-007 must choose a method (local build used only through `docker run`, or a post-release check) and record it as a divergence. Do not retag `ghcr.io/mifunedev/mifunetu:0.50.0` locally.
-- P2-US-005: "tmux ls after `docker restart` lists each gateway session" needs a start-time restore (the `agro` image does it in `entrypoint.sh:529-541` via `.agro/scripts/gateway.sh`). ADR falsifier: if impossible, BLOCKED (keep the `agro` image, ALT-3).
+- P2-US-009 proved the banner by copying `tier-banner.sh` into a brain from the published image. P2-US-003 criterion 12 is unit-only; P2-US-007 may prove it live.
+- ADR #1756 Decision 13 wording: Herdr does not survive `docker restart` on mifunetu nor on the agro image (parity; falsifier not met). PR "Where it diverged".
+- P2-US-009: host mode, `agro shell`, and `agro hands list` on the host are unit-tested only (this session is in a container); `--docker-socket` is allowed in container mode.
 
 ## Findings to carry
 
 - P2-US-001: an `agro`-image home under `mifunetu` has no user-space CLI (`agro` exits 127). P2-US-010 `hands create --volume` must run the Phase 1 install.
 - P2-US-002 § 5 gaps G1-G8 are the P2-US-011 decision list (`.agro/tasks/tiered-nodes/evidence/retire-inventory.md`). G2: `cli-first-install-smoke.sh`, CI `sandbox-boot-guard.yml:150-159`, validate-agro R05/R15, `docker-egress.sh` need a rewrite to `agro hands create` or deletion. G6: `docs-reference.test.ts` vs `AGRO_COMMANDS`. G7: two screenshots. G8: `decisions.json` is rewritten only by the replay. P2-US-011 edits hashed `docs/lifecycle-commands.md` and validate-agro references, so the replay is required.
-- Review item (P2-US-008): `agro hands destroy` prompts before the socket refusal.
+- Review item (P2-US-008) prompt order: closed in P2-US-004.
+- P2-US-004: worker pre-check `agro hands list --json` ran a read-only `cat` inside `agro-hand-mifune` (advisor suggested the check); p2tm-grad removed by `docker rm` after the G1 refusal and the in-sandbox `agro destroy` refusal (now the documented path).
+- P2-US-005: `gateway.sh --stop` keeps the state file, so a stopped gateway returns at the next start (agro image same); offline brain recreate fails at the guard npm install and rolls back; openclaw state names session `client-slack-openclaw` vs real `client-openclaw`.
+- Advisor: one CC Safety Net block (heredoc in a command group) while writing this brief; remedy used: the Edit tool.
 - Lessons: wave-1 workers (P2-US-001, P2-US-002) ran guard-blocked heredoc content from scratch script files (evidence only, no tracked effect). Worker rules tightened at `0a86e9db`. Disclose in PR Lessons.
 - Lesson: CI shellcheck glob gap (R3).
 
 ## Test resources still alive
 
-None. `docker ps -a --filter name=p2tm`, `docker volume ls --filter name=p2tm`, and `docker images | grep p2tm` were empty after P2-US-003.
+None. `docker ps -a --filter name=p2tm`, `docker volume ls --filter name=p2tm`, and `docker images | grep p2tm` were empty after P2-US-009.
