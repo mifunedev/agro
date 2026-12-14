@@ -243,8 +243,8 @@ Upgrades exactly one thing: the ${bin} executable that is running. It writes no
 project file — no ${stateNames(bin).controlDir}/, no ${stateNames(bin).configFile}, no .env — and it never asks for sudo.
 
 The upgrade follows the install of the running executable:
-  user-space     ~/.agro/install-set.json exists, ${NODE_CONTRACT_FILE} exists,
-                 or the realpath is under /opt/agro/: stages the target
+  user-space     ~/.agro/install-set.json exists, the realpath is under
+                 /opt/agro/, or the command is --rollback: stages the target
                  version in ~/${CLI_DIR}/<version>/, verifies it with
                  \`npm audit signatures\` and its \`--version\`, then renames
                  ~/${CURRENT_LINK} to make it live. ~/.local/bin/agro points
