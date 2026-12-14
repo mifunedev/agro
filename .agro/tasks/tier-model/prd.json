@@ -241,8 +241,9 @@
         "Typecheck passes"
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "9d239153",
+      "notes": "Accepted 9d239153 (advisor gates: typecheck 0, build 0, pnpm test 0 = 4599 passed/2 skipped, sandbox-routing 33/33; p2tm filters empty). C1 --keep-volume: unit-tested (destroy.test.ts: registry runs compose down without -v and drops the registry entry; mifunetu brain keeps the volume; default unchanged). Live `agro destroy agro-sbx-p2tm-010 --keep-volume --yes` exited 1 with the inside-sandbox refusal (first check, before any lookup); not bypassed; equivalent docker rm -f of agro-sbx-p2tm-010 exit 0, volume kept (divergence for PR). C2 executed: `agro hands create --provider docker --name agro-sbx-p2tm-010 --docker-socket --volume p2tm-010-home` exit 0, volume at /home/sandbox, socket mounted, Phase 1 install ran (agro --version 0.50.0 as sandbox), PID 1 docker-init; container name agro-hand-agro-sbx-p2tm-010. C3 executed: second create on the same volume exit 1, no container; missing volume exit 1; stopped users count (unit). C4 executed: 3 test files + 7 agro-image dotfiles identical SHA-256 before/after; agro shell <old> reasoned + unit (live shell lists the operator hand, forbidden by worker rules; same ssh path used). C5: evidence/phase-2-migration.md (force-added; evidence dir gitignored) with commands, exits, retrospective p2tm target table, cleanup. C6: agro-sbx-local not moved or touched; operator reminder relayed mid-run and acknowledged (all commands already named literal p2tm-010 resources). C7 external, open (operator, OQ-15 A). C8 typecheck 0. Addition in owned file: hands recreate keeps a moved home volume (unit-tested). Worker guard blocks, none bypassed: python3 heredoc (used Edit tool); home ssh listing (not retried); a container inspect that also read the environment (narrowed to mount fields). Console/exedev refuse --volume (unit).",
       "dependsOn": [
         "P2-US-001",
         "P2-US-008",

@@ -22,6 +22,7 @@ Done = every story passes with criteria proven; gates green (`pnpm typecheck`, `
 ## Invariants
 
 - Never stop, destroy, recreate, move, or exec into `agro-sbx-local`. Never mount (any mode), copy into, or delete `agro-sbx-local_workspace`. OQ-15 A: the operator moves it after the release.
+- This session and its workers run inside `agro-sbx-local` (operator reminder). Before every destroy or volume command, check that the target name starts with the test prefix `p2tm`; pass this to every worker that touches Docker.
 - Never touch a resource in `evidence/pre-docker.txt` (includes the operator hand `agro-hand-mifune`, `pgadmin`). Test resources use prefix `p2tm`; one zero-cost read-only check before each create; remove all and list them in evidence.
 - Replay cap: 12 USD per run, at most two runs (operator brief, stricter than OQ-14 A 15 USD). Above the cap: set `blocked`, say BLOCKED, stop. Re-record the 17-case replay once at the end, after hashed files are final. Phase 1 driver: `.agro/tasks/tiered-nodes/evidence/replay-2/replay.mts`, record `replay-2.md`.
 - Advisor role: workers make every tracked edit (via `/delegate`); the advisor runs every gate and writes `prd.json`, `prd.md` Lessons, the PR body, and this file.
@@ -40,13 +41,14 @@ Done = every story passes with criteria proven; gates green (`pnpm typecheck`, `
 | P2-US-004 graduation | accepted (repair round 1) | `0064087f` |
 | P2-US-005 brain boot | accepted | `8d722c7d` |
 | P2-US-009 host brain create | accepted | `aa79e2b3` |
-| P2-US-010, 011, 006, 007 | open | |
+| P2-US-010 brain move | accepted | `9d239153` |
+| P2-US-011, 006, 007 | open | |
 
 Order now: P2-US-010, P2-US-011, P2-US-006, P2-US-007, in sequence in the task checkout (they share `docker-provider.ts` and `hands.ts`). Then review (/code-review 1758), close, merge, release.
 
 ## Next action
 
-Dispatch P2-US-010 (move an `agro-sbx-*` brain to `mifunetu` with its home volume) after the compaction. Its live proof must use only a p2tm test brain and a p2tm test volume the worker creates (seeded like an agro-image home), never `agro-sbx-local` or `agro-sbx-local_workspace`. It must run the Phase 1 install into the moved home (P2-US-001: `agro` exits 127 otherwise). Give the worker `worker-rules.md` and the prior evidence `graduation.md`, `brain-boot.md`, `host-brain.md`.
+P2-US-010 accepted (`9d239153`). Next: dispatch P2-US-011 (retire verbs, gaps G1-G8; edits hashed files). Divergences from P2-US-010: live `agro destroy --keep-volume` refused inside the sandbox (unit-tested, `docker rm -f` equivalent); `agro shell <old>` unit only; brain container name `agro-hand-agro-sbx-<x>`; recreate keeps a moved volume. Advisor: two guard false positives on note text (container-inspect, jq env) while writing prd.json; remedy: Edit tool. Prior guidance: dispatch P2-US-010 (move an `agro-sbx-*` brain to `mifunetu` with its home volume) after the compaction. Its live proof must use only a p2tm test brain and a p2tm test volume the worker creates (seeded like an agro-image home), never `agro-sbx-local` or `agro-sbx-local_workspace`. It must run the Phase 1 install into the moved home (P2-US-001: `agro` exits 127 otherwise). Give the worker `worker-rules.md` and the prior evidence `graduation.md`, `brain-boot.md`, `host-brain.md`.
 
 Worker rules (current): p2tm prefix; zero-cost check `docker ps -a --filter name=p2tm` / `docker volume ls --filter name=p2tm`; no live `agro hands list` on docker (reads `agro-hand-mifune`); p2tm brain cleanup path = `agro hands destroy` refuses, then `docker rm -f` + `docker volume rm` of own p2tm resources, recorded in evidence.
 
