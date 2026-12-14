@@ -21,6 +21,7 @@ import {
   DEFAULT_ARTIFACT_URL,
   defaultDeps,
   PROBE_TIMEOUT_MS,
+  ROLLBACK_FLOOR,
   runSelfUpgrade,
   type RunResult,
   type SelfUpgradeDeps,
@@ -819,28 +820,28 @@ describe("self-upgrade — staged user-space install", () => {
 
   it("leaves the previous directory byte-identical and usable for rollback when its re-stage fails", async () => {
     const n = node();
-    install(n, "0.50.0", "0.49.0");
+    install(n, "0.51.0", "0.50.0");
     const before = snapshot(n.root);
-    const s = staged(n, { prints: "0.49.9" });
-    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
-    expect(s.err().startsWith('agro update: verify of 0.49.0 failed: the staged agro --version printed "0.49.9"')).toBe(true);
+    const s = staged(n, { prints: "0.50.9" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.50.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err().startsWith('agro update: verify of 0.50.0 failed: the staged agro --version printed "0.50.9"')).toBe(true);
     expect(snapshot(n.root)).toEqual(before);
     const back = staged(n);
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, back.deps, back.io)).toBe(0);
-    expect(liveVersion(n)).toBe("0.49.0");
+    expect(liveVersion(n)).toBe("0.50.0");
   });
 
   it("replaces the previous directory only after its re-stage passes verification", async () => {
     const n = node();
-    install(n, "0.50.0", "0.49.0");
-    writeFileSync(join(cliDir(n), "0.49.0", "stale"), "");
+    install(n, "0.51.0", "0.50.0");
+    writeFileSync(join(cliDir(n), "0.50.0", "stale"), "");
     const s = staged(n);
-    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(0);
-    expect(s.out()).toBe("agro update: staged 0.49.0; verified; upgraded from 0.50.0 to 0.49.0\n");
-    expect(existsSync(join(cliDir(n), "0.49.0", "stale"))).toBe(false);
-    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.49.0", "0.50.0", "current"]);
-    expect(installSet(n)).toMatchObject({ version: "0.49.0", previous: "0.50.0" });
-    expect(liveVersion(n)).toBe("0.49.0");
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.50.0" }, s.deps, s.io)).toBe(0);
+    expect(s.out()).toBe("agro update: staged 0.50.0; verified; upgraded from 0.51.0 to 0.50.0\n");
+    expect(existsSync(join(cliDir(n), "0.50.0", "stale"))).toBe(false);
+    expect(readdirSync(cliDir(n)).sort()).toEqual(["0.50.0", "0.51.0", "current"]);
+    expect(installSet(n)).toMatchObject({ version: "0.50.0", previous: "0.51.0" });
+    expect(liveVersion(n)).toBe("0.50.0");
   });
 
   it("exits 1 and changes nothing when the record cannot be written", async () => {
@@ -945,6 +946,73 @@ describe("self-upgrade — rollback", () => {
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(1);
     expect(s.err()).toBe(message.replaceAll("{home}", n.home));
     expect(snapshot(n.root)).toEqual(before);
+  });
+});
+
+describe("self-upgrade — rollback floor", () => {
+  const BELOW = "agro update: refusing 0.49.0: the rollback floor is 0.50.0, the first release with --rollback; nothing changed\n";
+
+  it("names 0.50.0 as the floor", () => {
+    expect(ROLLBACK_FLOOR).toBe("0.50.0");
+  });
+
+  it.each([false, true])("refuses a staged target below the floor and changes nothing under the home (dry-run %s)", async (dryRun) => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    const before = snapshot(n.root);
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toBe(BELOW);
+    expect(s.out()).toBe("");
+    expect(s.npmCalls).toEqual([]);
+    expect(snapshot(n.root)).toEqual(before);
+    expect(liveVersion(n)).toBe("0.50.0");
+  });
+
+  it("refuses a first staged install below the floor and creates no ~/.agro or ~/.local/bin", async () => {
+    const n = node();
+    const s = staged(n, { nodeContract: "1\n" });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, version: "0.49.0" }, s.deps, s.io)).toBe(1);
+    expect(s.err()).toBe(BELOW);
+    expect(s.npmCalls).toEqual([]);
+    expect(existsSync(join(n.home, ".agro"))).toBe(false);
+    expect(existsSync(join(n.home, ".local", "bin"))).toBe(false);
+  });
+
+  it("refuses an npm-global target below the floor before npm runs", async () => {
+    const { prefix, target } = npmTarget();
+    const w = world({ globalPrefix: prefix });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target, version: "0.49.0" }, w.deps, w.io)).toBe(1);
+    expect(w.err()).toBe(BELOW);
+    expect(w.npmCalls).toEqual([]);
+    expect(readFileSync(target, "utf8")).toBe(OLD);
+    expect(readdirSync(w.deps.home)).toEqual([]);
+  });
+
+  it("refuses a standalone target below the floor before any download", async () => {
+    const { dir, target } = standaloneTarget();
+    const w = world();
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target, version: "0.49.0" }, w.deps, w.io)).toBe(1);
+    expect(w.err()).toBe(BELOW);
+    expect(w.fetched).toEqual([]);
+    expect(readFileSync(target, "utf8")).toBe(OLD);
+    expect(readdirSync(dir)).toEqual(["agro"]);
+    expect(readdirSync(w.deps.home)).toEqual([]);
+  });
+
+  it.each(["0.50.0", "0.51.0", "1.0.0"])("keeps the npm-global install for the target %s", async (version) => {
+    const { prefix, target } = npmTarget();
+    const w = world({ globalPrefix: prefix });
+    expect(await runSelfUpgrade({ dryRun: false, argv1: target, version }, w.deps, w.io)).toBe(0);
+    expect(w.npmCalls).toEqual([["prefix", "-g"], ["i", "-g", `@mifune/agro@${version}`]]);
+  });
+
+  it("rolls back to a previous version below the floor", async () => {
+    const n = node();
+    install(n, "0.50.0", "0.49.0");
+    const s = staged(n);
+    expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro, rollback: true }, s.deps, s.io)).toBe(0);
+    expect(liveVersion(n)).toBe("0.49.0");
   });
 });
 

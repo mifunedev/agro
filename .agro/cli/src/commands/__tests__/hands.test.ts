@@ -3448,6 +3448,7 @@ describe("agro hands update", () => {
     [[], HAND_MISSING],
     [["alpha", "beta"], "takes exactly one hand"],
     [["alpha", "--bogus"], 'unknown flag "--bogus"'],
+    [["alpha", "--version", "0.50.0"], 'unknown flag "--version"'],
   ])("refuses %j before any lookup", async (tokens, error) => {
     const f = updating({ status: 0, stdout: "", stderr: "" });
     expect(await runHands(["update", ...tokens], f.io, f.deps)).toBe(1);

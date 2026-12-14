@@ -30,6 +30,9 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.mode"}}',
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
+export const MOUNTS_FORMAT = "{{json .Mounts}}";
+const DOCKER_SOCKET = "/var/run/docker.sock";
+const HOME_DIR = "/home/sandbox";
 export const START_SCRIPT = [
   "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
   'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
@@ -149,8 +152,17 @@ export type Recreated =
   | { kind: "recreated"; hand: Hand; discarded: ContainerChange[] }
   | { kind: "restored" };
 
+export interface BrainNode {
+  name: string;
+  id: string;
+  container: string;
+  volume: string;
+}
+
 export interface DockerHandProvider extends HandProvider {
   recreate(ref: string, discardContainerChanges: boolean): Promise<HandOutcome<Recreated>>;
+  brain(ref: string): Promise<HandOutcome<BrainNode | undefined>>;
+  destroyBrain(brain: BrainNode): Promise<HandOutcome<void>>;
 }
 
 export interface DockerDeps {
@@ -1008,6 +1020,14 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       return images.value > 0 ? OK : missing;
     }
     const { container } = found.value;
+    const brain = brainOf(container);
+    if (!brain.ok) return brain;
+    if (brain.value !== undefined) {
+      const { name, volume } = brain.value;
+      return fail(
+        `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy ${name} to remove the brain and its volume`,
+      );
+    }
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
     if (container.image?.startsWith(`${container.name}:fork`)) {
@@ -1017,6 +1037,39 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const volume = handVolume(container.handName);
     if (!volume.ok) return volume;
     return volume.value ? removeVolume(container.handName) : OK;
+  }
+
+  function brainOf(container: HandContainer): HandOutcome<BrainNode | undefined> {
+    const read = call(["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
+    if (!read.ok) return read;
+    let mounts: unknown;
+    try {
+      mounts = JSON.parse(read.value);
+    } catch {
+      mounts = undefined;
+    }
+    if (!Array.isArray(mounts)) return fail(`docker container inspect returned unreadable mounts for ${container.name}`);
+    const records = mounts.filter((mount): mount is Record<string, unknown> => mount !== null && typeof mount === "object");
+    if (!records.some((mount) => mount.Destination === DOCKER_SOCKET)) return { ok: true, value: undefined };
+    const home = records.find(
+      (mount) => mount.Destination === HOME_DIR && mount.Type === "volume" && typeof mount.Name === "string" && mount.Name !== "",
+    );
+    const volume = typeof home?.Name === "string" ? home.Name : containerName(container.handName);
+    return { ok: true, value: { name: container.handName, id: container.id, container: container.name, volume } };
+  }
+
+  async function brain(ref: string): Promise<HandOutcome<BrainNode | undefined>> {
+    const mode = ready(false);
+    if (!mode.ok) return mode;
+    const found = findContainer("destroy", ref);
+    if (!found.ok) return found;
+    return found.value.kind === "hand" ? brainOf(found.value.container) : { ok: true, value: undefined };
+  }
+
+  async function destroyBrain(node: BrainNode): Promise<HandOutcome<void>> {
+    const removed = call(["rm", "-f", node.id]);
+    if (!removed.ok) return removed;
+    return voided(call(["volume", "rm", node.volume]));
   }
 
   function removeForkImages(name: string): HandOutcome<number> {
@@ -1100,5 +1153,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       return resumed.ok ? waitForSshd(resumed.value.id, resumed.value.handName) : resumed;
     },
     destroy,
+    brain,
+    destroyBrain,
   };
 }

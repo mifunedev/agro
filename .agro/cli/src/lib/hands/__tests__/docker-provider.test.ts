@@ -9,6 +9,7 @@ import {
   createDockerProvider,
   dockerPreflight,
   INSPECT_FORMAT,
+  MOUNTS_FORMAT,
   NETWORKS_FORMAT,
   PS_FORMAT,
   installSteps,
@@ -60,7 +61,7 @@ function fakeRunner(script: Script) {
 }
 
 function setup(script: Script, over: Partial<DockerDeps> = {}) {
-  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), ...script });
+  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), [mounts(ID)]: ok("[]\n"), [mounts(ID2)]: ok("[]\n"), ...script });
   const temps = { made: [] as string[], removed: [] as string[] };
   const deps: DockerDeps = {
     run,
@@ -96,6 +97,9 @@ const LIST = key("ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--f
 
 const exists = (name: string) => key("container", "inspect", "--format", "{{.Id}}", `agro-hand-${name}`);
 const inspect = (target: string) => key("container", "inspect", "--format", INSPECT_FORMAT, target);
+const mounts = (target: string) => key("container", "inspect", "--format", MOUNTS_FORMAT, target);
+const homeMount = (name: string) => ({ Type: "volume", Name: name, Source: `/var/lib/docker/volumes/${name}/_data`, Destination: "/home/sandbox", RW: true });
+const SOCKET_MOUNT = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock", RW: true };
 const volumeCreate = (name: string) =>
   key("volume", "create", "--label", "agro.hand=1", "--label", `agro.hand.name=${name}`, "--label", "agro.hand.owner=c0ffee", `agro-hand-${name}`);
 const owner = (name: string) => key("volume", "inspect", "--format", '{{index .Labels "agro.hand.owner"}}', `agro-hand-${name}`);
@@ -1063,6 +1067,100 @@ describe("docker provider lifecycle verbs", () => {
     });
     expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
     expect(calls.some((c) => c.args.join(" ") === "volume rm agro-hand-alpha")).toBe(false);
+  });
+
+  it("destroy reads the mounts of the hand container before it removes anything", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha")])}\n`),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    const order = calls.map((c) => c.args.join(" "));
+    expect(order).toContain(mounts(ID).slice("docker ".length));
+    expect(order.indexOf(mounts(ID).slice("docker ".length))).toBeLessThan(order.indexOf(`rm -f ${ID}`));
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+  });
+
+  it.each([
+    ["the hand volume", "agro-hand-alpha"],
+    ["a moved home volume", "agro-sbx-old_workspace"],
+  ])("destroy refuses a node with the Docker socket mount and names %s and agro destroy", async (_, volume) => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([homeMount(volume), SOCKET_MOUNT])}\n`),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({
+      ok: false,
+      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy alpha to remove the brain and its volume`,
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("destroy fails closed when it cannot read the mounts", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok("not json\n"),
+      [key("rm", "-f", ID)]: ok(),
+    });
+    const result = await provider.destroy("alpha");
+    expect(result.ok).toBe(false);
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("brain finds a hand with the Docker socket mount and its home volume", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([SOCKET_MOUNT, homeMount("agro-sbx-old_workspace")])}\n`),
+    });
+    expect(await provider.brain("alpha")).toEqual({
+      ok: true,
+      value: { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-sbx-old_workspace" },
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("brain names the hand volume when no volume is mounted at /home/sandbox", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: SOURCE,
+      [mounts(ID)]: ok(`${JSON.stringify([SOCKET_MOUNT])}\n`),
+    });
+    const found = await provider.brain("alpha");
+    expect(found.ok && found.value?.volume).toBe("agro-hand-alpha");
+  });
+
+  it.each([
+    ["a hand without the socket mount", { [inspect("agro-hand-alpha")]: SOURCE, [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha")])}\n`) }],
+    ["no container", { [inspect("agro-hand-alpha")]: noSuch("agro-hand-alpha") }],
+  ])("brain returns nothing for %s", async (_, script) => {
+    const { provider, calls } = setup(script);
+    expect(await provider.brain("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("destroyBrain removes the brain container and its home volume", async () => {
+    const { provider, calls } = setup({
+      [key("rm", "-f", ID)]: ok(),
+      [key("volume", "rm", "agro-sbx-old_workspace")]: ok(),
+    });
+    const brain = { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-sbx-old_workspace" };
+    expect(await provider.destroyBrain(brain)).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, "volume rm agro-sbx-old_workspace"]);
+  });
+
+  it("destroyBrain keeps the volume when the container removal fails", async () => {
+    const { provider, calls } = setup({
+      [key("rm", "-f", ID)]: { status: 1, stderr: "permission denied\n" },
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    const brain = { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-hand-alpha" };
+    expect(await provider.destroyBrain(brain)).toEqual({ ok: false, error: "docker rm failed with status 1: permission denied" });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
   });
 
   it("destroy removes the fork image of a forked hand and ignores a missing image", async () => {

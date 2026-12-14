@@ -1726,6 +1726,10 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
   };
 }
 
+export function dockerHandProvider(overrides: Partial<HandsDeps> = {}): DockerHandProvider {
+  return createDockerProvider(dockerDeps({ ...defaultDeps(), ...overrides }));
+}
+
 type GlobalFlags =
   | { ok: true; provider: string | undefined; operator: boolean; args: string[] }
   | { ok: false; error: string };

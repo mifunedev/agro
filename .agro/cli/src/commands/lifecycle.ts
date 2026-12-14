@@ -30,6 +30,7 @@ import {
 } from "../lib/registry.js";
 import type { HandSource, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
+import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import { setEnvValue } from "../lib/env-file.js";
 import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
@@ -420,10 +421,57 @@ export function namedVolumes(root: string): string[] {
 
 export interface DestroyOptions extends SandboxTargetOptions {
   yes?: boolean;
+  dockerHands?: () => DockerHandProvider;
 }
 
 export function destroyConfirmationPhrase(root: string): string {
   return sandboxName(root);
+}
+
+async function confirmByName(
+  opts: DestroyOptions,
+  io: LifecycleIO,
+  name: string,
+  noun: string,
+  explain: () => void,
+): Promise<boolean> {
+  if (opts.yes === true) return true;
+  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
+  if (!interactive) {
+    io.stderr(
+      `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
+        "re-run with --yes to confirm non-interactively\n",
+    );
+    return false;
+  }
+  io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
+  explain();
+  const askFn = io.ask ?? prompt.ask;
+  const answer = (await askFn(`Type the ${noun} name \`${name}\` to destroy it:`)).trim();
+  if (answer !== name) {
+    io.stderr(`${opts.bin} destroy: aborted — nothing was removed\n`);
+    return false;
+  }
+  return true;
+}
+
+async function destroyBrain(opts: DestroyOptions, io: LifecycleIO, provider: DockerHandProvider, brain: BrainNode): Promise<number> {
+  const confirmed = await confirmByName(opts, io, brain.name, "brain", () => {
+    io.stdout(
+      `\`docker rm -f\` removes the brain container ${brain.container}, and \`docker volume rm\`\n` +
+        `deletes its home volume with everything in it:\n\n  ${brain.volume}\n\n` +
+        "That is the provider authentication the volume holds — every agent CLI\n" +
+        "login, the gh CLI token, and the SSH keys. Sign-in starts over.\n\n",
+    );
+  });
+  if (!confirmed) return 1;
+  const removed = await provider.destroyBrain(brain);
+  if (!removed.ok) {
+    io.stderr(`${opts.bin} destroy: ${removed.error}\n`);
+    return 1;
+  }
+  io.stdout(`destroyed the brain ${brain.name}: removed the container ${brain.container} and the volume ${brain.volume}\n`);
+  return 0;
 }
 
 export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise<number> {
@@ -431,22 +479,20 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     io.stderr(hostOnlyRefusal(opts.bin, "destroy"));
     return 1;
   }
+  if (opts.name !== undefined && !registeredSandbox(opts.name)) {
+    const provider = opts.dockerHands?.() ?? (await import("./hands.js")).dockerHandProvider();
+    const brain = await provider.brain(opts.name);
+    if (!brain.ok) {
+      io.stderr(`${opts.bin} destroy: ${brain.error}\n`);
+      return 1;
+    }
+    if (brain.value !== undefined) return destroyBrain(opts, io, provider, brain.value);
+  }
   const { root, config } = sandboxEntry(opts, `${opts.bin} destroy`);
   const name = destroyConfirmationPhrase(root);
 
-  if (opts.yes !== true) {
-    const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-    if (!interactive) {
-      io.stderr(
-        `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
-          "re-run with --yes to confirm non-interactively\n",
-      );
-      return 1;
-    }
-
+  const confirmed = await confirmByName(opts, io, name, "sandbox", () => {
     const homePath = config.storage?.homePath;
-    io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
-
     if (homePath !== undefined && homePath !== "") {
       io.stdout("`docker compose down -v` removes the containers.\n");
       io.stdout(
@@ -467,14 +513,8 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
           "login, the gh CLI token, and the SSH keys. Sign-in starts over.\n\n",
       );
     }
-
-    const askFn = io.ask ?? prompt.ask;
-    const answer = (await askFn(`Type the sandbox name \`${name}\` to destroy it:`)).trim();
-    if (answer !== name) {
-      io.stderr(`${opts.bin} destroy: aborted — nothing was removed\n`);
-      return 1;
-    }
-  }
+  });
+  if (!confirmed) return 1;
 
   const code = runComposeVerb("destroy", { ...opts, name: basename(root) });
   if (code === 0 && root.startsWith(registryRoot() + sep)) {

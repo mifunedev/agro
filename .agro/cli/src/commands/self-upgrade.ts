@@ -59,6 +59,7 @@ export interface SelfUpgradeOptions {
 export const DEFAULT_ARTIFACT_URL = "https://github.com/mifunedev/agro/releases/latest/download/agro.js";
 export const PROBE_TIMEOUT_MS = 30_000;
 export const NODE_CONTRACT_FILE = "/etc/mifunetu-contract";
+export const ROLLBACK_FLOOR = "0.50.0";
 
 const CONTRACT = /^[1-9][0-9]*$/;
 const RELEASE = /^[0-9]+\.[0-9]+\.[0-9]+$/;
@@ -385,6 +386,12 @@ function stagedRollback(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: Sel
 }
 
 export async function runSelfUpgrade(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfUpgradeIO): Promise<number> {
+  if (opts.version !== undefined && compareCore(opts.version, ROLLBACK_FLOOR) < 0) {
+    io.stderr(
+      `${PREFIX}: refusing ${opts.version}: the rollback floor is ${ROLLBACK_FLOOR}, the first release with --rollback; nothing changed\n`,
+    );
+    return 1;
+  }
   try {
     if (usesStagedInstall(opts, deps)) return opts.rollback ? stagedRollback(opts, deps, io) : stagedUpdate(opts, deps, io);
   } catch (err) {

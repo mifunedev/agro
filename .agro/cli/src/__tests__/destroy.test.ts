@@ -11,6 +11,7 @@ import {
   type LifecycleIO,
 } from "../commands/lifecycle.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
+import { createDockerProvider, INSPECT_FORMAT, MOUNTS_FORMAT } from "../lib/hands/docker-provider.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -225,6 +226,110 @@ describe("agro destroy — the confirmation policy", () => {
     const { run } = makeRunner({ status: 7 });
     const { io } = makeIo();
     expect(await runDestroy({ bin: "agro", ...entry, run, yes: true }, io)).toBe(7);
+  });
+});
+
+describe("agro destroy — a mifunetu brain", () => {
+  const ID = "a1".repeat(32);
+  const MOUNTS = key("container", "inspect", "--format", MOUNTS_FORMAT, ID);
+  const HOME = { Type: "volume", Name: "agro-hand-brain", Destination: "/home/sandbox" };
+  const SOCKET = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock" };
+
+  function key(...args: string[]): string {
+    return ["docker", ...args].join(" ");
+  }
+
+  function dockerNode(mounts: object[] = [HOME, SOCKET], present = true) {
+    makeRepo("acme");
+    const calls: string[] = [];
+    const script: Record<string, RunResult> = {
+      [key("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")]: { status: 0, stdout: "unix:///var/run/docker.sock\n", stderr: "" },
+      [key("container", "inspect", "--format", INSPECT_FORMAT, "agro-hand-brain")]: present
+        ? { status: 0, stdout: [ID, "/agro-hand-brain", "running", "ghcr.io/mifunedev/mifunetu:0.50.0", "1", "brain", "n2", "host"].join("\t") + "\n", stderr: "" }
+        : { status: 1, stdout: "", stderr: "Error: No such container: agro-hand-brain\n" },
+      [MOUNTS]: { status: 0, stdout: `${JSON.stringify(mounts)}\n`, stderr: "" },
+      [key("rm", "-f", ID)]: { status: 0, stdout: "", stderr: "" },
+      [key("volume", "rm", "agro-hand-brain")]: { status: 0, stdout: "", stderr: "" },
+      [key("volume", "rm", "agro-sbx-old_workspace")]: { status: 0, stdout: "", stderr: "" },
+    };
+    const run: LifecycleRunner = (cmd, args) => {
+      const line = [cmd, ...args].join(" ");
+      calls.push(line);
+      return script[line] ?? { status: 1, stdout: "", stderr: `unscripted: ${line}\n` };
+    };
+    const provider = createDockerProvider({
+      run,
+      env: {},
+      hostname: () => "host",
+      inContainer: () => false,
+      version: "0.50.0",
+      publicKey: () => undefined,
+      makeTempDir: () => "/tmp/unused",
+      removeTempDir: () => {},
+      randomHex: () => "c0ffee",
+      home: () => "/home/operator",
+    });
+    const removals = () => calls.filter((line) => line.startsWith("docker rm ") || line.startsWith("docker volume rm "));
+    return { calls, removals, dockerHands: () => provider };
+  }
+
+  it("removes the brain container and its home volume under --yes", async () => {
+    const node = dockerNode();
+    const { out, io } = makeIo();
+    expect(await runDestroy({ bin: "agro", name: "brain", yes: true, dockerHands: node.dockerHands }, io)).toBe(0);
+    expect(node.removals()).toEqual([`docker rm -f ${ID}`, "docker volume rm agro-hand-brain"]);
+    expect(out.join("")).toBe("destroyed the brain brain: removed the container agro-hand-brain and the volume agro-hand-brain\n");
+  });
+
+  it("names the container and the volume, asks for the name, and removes both on the right answer", async () => {
+    const node = dockerNode([SOCKET, { ...HOME, Name: "agro-sbx-old_workspace" }]);
+    const { out, asked, io } = makeIo(["brain"]);
+    expect(await runDestroy({ bin: "agro", name: "brain", dockerHands: node.dockerHands }, io)).toBe(0);
+    const text = out.join("");
+    expect(text).toContain("agro-hand-brain");
+    expect(text).toContain("agro-sbx-old_workspace");
+    expect(text).toContain("provider authentication");
+    expect(asked).toEqual(["Type the brain name `brain` to destroy it:"]);
+    expect(node.removals()).toEqual([`docker rm -f ${ID}`, "docker volume rm agro-sbx-old_workspace"]);
+  });
+
+  it.each(["", "BRAIN", "yes"])("aborts and removes nothing on the answer %j", async (answer) => {
+    const node = dockerNode();
+    const { err, io } = makeIo([answer]);
+    expect(await runDestroy({ bin: "agro", name: "brain", dockerHands: node.dockerHands }, io)).toBe(1);
+    expect(err.join("")).toContain("aborted — nothing was removed");
+    expect(node.removals()).toEqual([]);
+  });
+
+  it("refuses without a terminal and without --yes and removes nothing", async () => {
+    const node = dockerNode();
+    const { err, io } = makeIo();
+    expect(await runDestroy({ bin: "agro", name: "brain", dockerHands: node.dockerHands }, io)).toBe(1);
+    expect(err.join("")).toContain("refusing to destroy `brain` without a terminal");
+    expect(node.removals()).toEqual([]);
+  });
+
+  it.each([
+    ["a hand without the socket mount", [HOME], true],
+    ["no container", [], false],
+  ])("keeps the registry error for %s", async (_, mounts, present) => {
+    const node = dockerNode(mounts, present);
+    const { io } = makeIo();
+    await expect(runDestroy({ bin: "agro", name: "brain", yes: true, dockerHands: node.dockerHands }, io)).rejects.toThrow(
+      "no sandbox named `brain`",
+    );
+    expect(node.removals()).toEqual([]);
+  });
+
+  it("keeps the registry path for a registered sandbox and asks Docker nothing", async () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    makeRepo("acme");
+    const { calls, run } = makeRunner();
+    const dockerHands = vi.fn();
+    const { io } = makeIo();
+    expect(await runDestroy({ bin: "agro", ...entry, run, yes: true, dockerHands }, io)).toBe(0);
+    expect(dockerHands).not.toHaveBeenCalled();
+    expect(calls[0].args.slice(3)).toEqual(["down", "-v"]);
   });
 });
 

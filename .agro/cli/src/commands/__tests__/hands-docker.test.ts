@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
-import { INSPECT_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
+import { INSPECT_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
 import { HAND_LOGIN_SHELL, runShellCommand } from "../lifecycle.js";
 
@@ -42,6 +42,7 @@ interface HandFixture {
   spec?: string;
   mode?: string;
   handName?: string;
+  socket?: boolean;
 }
 
 interface FakeOptions {
@@ -101,6 +102,11 @@ function fakeDocker(options: FakeOptions = {}) {
       const found = hands[index];
       if (found === undefined) return noSuch(target);
       if (args[3] === INSPECT_FORMAT) return inspectLine(found);
+      if (args[3] === MOUNTS_FORMAT) {
+        const home = { Type: "volume", Name: found.name, Destination: "/home/sandbox" };
+        const socket = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock" };
+        return ok(`${JSON.stringify(found.socket ? [home, socket] : [home])}\n`);
+      }
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
       return ok(`${found.id}\n`);
     }
@@ -527,6 +533,18 @@ describe("agro hands with hands.provider docker", () => {
       ["rm", "-f", ID],
       ["volume", "rm", "agro-hand-alpha"],
     ]);
+  });
+
+  it("refuses to destroy a node with the Docker socket mount, names its volume and agro destroy, and removes nothing", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
+    const h = harness(r.run);
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toBe(
+      "agro hands destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha to remove the brain and its volume\n",
+    );
+    const writes = dockerCalls(r.calls).filter((args) => ["rm", "stop", "image"].includes(args[0]) || (args[0] === "volume" && args[1] !== "inspect"));
+    expect(writes).toEqual([]);
   });
 
   it("refuses to destroy a container without the hand label", async () => {
