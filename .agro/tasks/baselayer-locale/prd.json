@@ -48,14 +48,15 @@
         "The transcript is in `.agro/tasks/baselayer-locale/evidence/manual-review.md`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "All executed against ltm-mifunetu:local built at 591ef334 (transcript evidence/manual-review.md): zero-cost ltm checks empty; docker build exit 0; docker exec zsh -l TERM=xterm-256color LANG=C.UTF-8 LC_CTYPE=C.UTF-8 (0.51.0: xterm, empty, POSIX); ssh path external, reasoned (HAND_LOGIN_SHELL execs zsh -l, reads /etc/zsh/mifunetu.zshrc), operator confirms post-release; Herdr pane LANG=C.UTF-8 TERM=xterm-256color (0.51.0: LANG empty); supported LANG=C.UTF-8, LANG=POSIX, LC_ALL=POSIX, TERM=screen-256color unchanged; LANG=en_US.UTF-8 -> C.UTF-8, LC_ALL=en_US.UTF-8 -> C.UTF-8, no Cannot set warning; ltm containers and image removed, filters empty.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/baselayer-locale/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "591ef334"
     }
   ],
   "pr": 1761

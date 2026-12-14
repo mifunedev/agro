@@ -1,10 +1,10 @@
 # Manual review: baselayer-locale (US-002)
 
-Node: operator brain `agro-sbx-local` (not touched). Branch `bug/1760-baselayer-locale` at `c905669f`.
-"after" = `ltm-mifunetu:local` built from this branch. "before" = published `ghcr.io/mifunedev/mifunetu:0.51.0` (pre-existing image, not removed).
+Node: operator brain `agro-sbx-local` (not touched).
+"after" = `ltm-mifunetu:local`, built from this branch at `591ef334` (round 2). "before" = the published `ghcr.io/mifunedev/mifunetu:0.51.0` image (round 1 only; the image existed before the run and stays).
 A pty comes from `script -qec`, because the tool shell has no tty.
 
-## Zero-cost checks before any create
+## Zero-cost checks before each create
 
 ```
 $ docker ps -a --filter name=ltm
@@ -15,95 +15,113 @@ $ docker images --filter reference='ltm*'
 IMAGE   ID             DISK USAGE   CONTENT SIZE   EXTRA
 ```
 
-## Build
+## Build (round 2)
 
 ```
 $ docker build --target mifunetu -t ltm-mifunetu:local -f .devcontainer/Dockerfile .
 Successfully tagged ltm-mifunetu:local        # exit 0
 $ docker run -d --name ltm-after ltm-mifunetu:local sleep infinity
-$ docker run -d --name ltm-before ghcr.io/mifunedev/mifunetu:0.51.0 sleep infinity
 ```
 
 ## 1. docker exec -it login shell
 
 ```
-$ docker exec -it -u sandbox ltm-after sh -c 'echo raw: TERM=$TERM LANG=$LANG'
+$ docker exec -it -u sandbox ltm-after sh -c 'echo raw: TERM=$TERM LANG=$LANG'     # round 1
 raw: TERM=xterm LANG=
-$ docker exec -it -u sandbox ltm-after zsh -lic 'print TERM=$TERM LANG=$LANG; locale'
-TERM=xterm-256color LANG=C.UTF-8
-LANG=C.UTF-8
+$ docker exec -it -u sandbox ltm-after zsh -lic 'print TERM=$TERM LANG=$LANG LC_ALL=$LC_ALL; locale 2>&1 | grep -e CTYPE -e Cannot'
+TERM=xterm-256color LANG=C.UTF-8 LC_ALL=
 LC_CTYPE="C.UTF-8"
-...
-LC_ALL=
-$ docker exec -it -u sandbox ltm-before zsh -lic 'print TERM=$TERM LANG=$LANG; locale | grep CTYPE'
+```
+
+Before (round 1, `mifunetu:0.51.0`):
+
+```
 TERM=xterm LANG=
 LC_CTYPE="POSIX"
 ```
 
-Result: PASS. The 0.51.0 image reproduces the defect. The fix gives `C.UTF-8` and `xterm-256color`.
+Result: PASS.
 
 ## 2. ssh login shell
 
-BLOCKED. The secret-exposure guard denied the command that created a throwaway
-key pair at `/home/sandbox/.ssh/id_ed25519` inside `ltm-after` (rule: command
-reads a secret-laden file path, private key). The guard names one remedy: the
-operator pastes a non-secret value. That remedy does not apply. The advisor did
-not retry with another key path or another auth method. Need: operator direction
-on how to prove the ssh path, or operator acceptance of reasoned evidence:
+REASONED, external (supervisor direction C on PR #1761). The secret-exposure
+guard denied the command that created a throwaway key pair at
+`/home/sandbox/.ssh/id_ed25519` inside the `ltm` container. The advisor did not
+retry with another key path or another auth method. Reasoned evidence:
 `agro shell` runs `ssh -t ... 'exec zsh -l'` (`HAND_LOGIN_SHELL`,
-`.agro/cli/src/commands/lifecycle.ts:162`), an interactive zsh, which reads
-`/etc/zsh/zshrc` and so `/etc/zsh/mifunetu.zshrc`, the same file that path 1 proves.
+`.agro/cli/src/commands/lifecycle.ts:162`). That interactive zsh reads
+`/etc/zsh/zshrc` and so `/etc/zsh/mifunetu.zshrc`, the same file that path 1
+proves. The operator confirms the ssh path live in the post-release walkthrough.
 
 ## 3. Herdr pane started from a session with no LANG
 
-The Herdr client starts directly (no shell) with `TERM=xterm` and no `LANG`, so the server inherits that environment.
+The Herdr client (0.7.4, copied from the brain) starts directly, with no shell, `TERM=xterm`, and no `LANG`. The server inherits that environment.
 
 ```
-$ docker cp /home/sandbox/.local/bin/herdr ltm-after:/usr/local/bin/herdr      # herdr 0.7.4
-$ docker exec -it -u sandbox -e TERM=xterm -e SHELL=/bin/zsh ltm-after herdr   # client, killed by timeout 40
-$ docker exec -u sandbox ltm-after herdr pane run w1:p1 'print PANE TERM=$TERM LANG=$LANG; locale | grep CTYPE'
+$ docker exec -it -u sandbox -e TERM=xterm -e SHELL=/bin/zsh ltm-after herdr        # client, killed by timeout
+$ docker exec -u sandbox ltm-after herdr pane run w1:p1 'print PANE TERM=$TERM LANG=$LANG'
 $ docker exec -u sandbox ltm-after herdr pane read w1:p1 --source recent-unwrapped --lines 40
 PANE TERM=xterm-256color LANG=C.UTF-8
+```
+
+Before (round 1, `mifunetu:0.51.0`): `PANE TERM=xterm-256color LANG=`. Herdr sets the pane `TERM` itself. The pane `LANG` is the value that the fix changes.
+
+Result: PASS.
+
+## 4. Supported user values stay unchanged
+
+```
+== -e LANG=C.UTF-8
+TERM=xterm-256color LANG=C.UTF-8 LC_ALL=
+LC_CTYPE="C.UTF-8"
+== -e LANG=POSIX
+TERM=xterm-256color LANG=POSIX LC_ALL=
+LC_CTYPE="POSIX"
+== -e LC_ALL=POSIX
+TERM=xterm-256color LANG=C.UTF-8 LC_ALL=POSIX
+LC_CTYPE="POSIX"
+== -e TERM=screen-256color
+TERM=screen-256color LANG=C.UTF-8 LC_ALL=
 LC_CTYPE="C.UTF-8"
 ```
 
-Same steps on `ltm-before`:
+Round 1 also showed that `TERM=dumb` stays unchanged.
+
+Result: PASS.
+
+## 5. Unsupported locale from the client becomes C.UTF-8
 
 ```
-PANE TERM=xterm-256color LANG=
+== -e LANG=en_US.UTF-8
+TERM=xterm-256color LANG=C.UTF-8 LC_ALL=
+LC_CTYPE="C.UTF-8"
+== -e LC_ALL=en_US.UTF-8
+TERM=xterm-256color LANG=C.UTF-8 LC_ALL=C.UTF-8
+LC_CTYPE="C.UTF-8"
+$ docker exec -it -e LANG=en_US.UTF-8 -u sandbox ltm-after zsh -lic true | grep -ci "cannot\|warn\|locale"
+0
 ```
 
-Result: PASS. Herdr 0.7.4 sets the pane `TERM` itself. The pane `LANG` is the value that the fix changes (empty before, `C.UTF-8` after).
-A guard denied one read of `/proc/<pid>/environ` for the server process. The advisor did not retry it. The pane check does not need it.
+No `Cannot set` warning. Cost: `time (repeat 20 zsh -ic exit)` = 0.318 s total, about 16 ms for each interactive shell start, including the one `locale` call. No check runs from `precmd` or `PROMPT`.
 
-## 4. User-set values stay unchanged
+Result: PASS.
 
-```
-$ docker exec -it -e LANG=en_US.UTF-8 -u sandbox ltm-after zsh -lic 'print TERM=$TERM LANG=$LANG LC_ALL=$LC_ALL'
-TERM=xterm-256color LANG=en_US.UTF-8 LC_ALL=
-$ docker exec -it -e LC_ALL=POSIX ...
-TERM=xterm-256color LANG=C.UTF-8 LC_ALL=POSIX
-$ docker exec -it -e LC_ALL=POSIX -u sandbox ltm-after zsh -lic 'locale | grep -e CTYPE -e LC_ALL'
-LC_CTYPE="POSIX"
-LC_ALL=POSIX
-$ docker exec -it -e TERM=screen-256color ...
-TERM=screen-256color LANG=C.UTF-8 LC_ALL=
-$ docker exec -it -e TERM=dumb ...
-TERM=dumb LANG=C.UTF-8 LC_ALL=
-```
+## 6. Baselayer stays agro-free
 
-Result: PASS. `LC_ALL=POSIX` stays and the effective locale stays POSIX.
+`git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile` exit 0. `grep -ci agro .devcontainer/mifunetu/zshrc` = 0.
 
-## 5. Baselayer stays agro-free
-
-`.devcontainer/Dockerfile` unchanged (`git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile` exit 0). `grep -ci agro .devcontainer/mifunetu/zshrc` = 0.
-
-## Cleanup
+## Cleanup (each round)
 
 ```
-$ docker rm -f -v ltm-after ltm-before
-$ docker rmi ltm-mifunetu:local          # Untagged + Deleted sha256:321d04b9...
+$ docker rm -f -v ltm-after [ltm-before]
+$ docker rmi ltm-mifunetu:local      # Untagged + Deleted (round 1 sha256:321d04b9..., round 2 sha256:9931bfed...)
 $ docker ps -a --filter name=ltm         # header only
 $ docker volume ls --filter name=ltm     # header only
 $ docker images --filter reference='ltm*'  # header only
 ```
+
+## Guard events
+
+- The secret-exposure guard denied the throwaway ssh key creation (see path 2). The advisor did not retry it.
+- The secret-exposure guard denied a `/proc/<pid>/environ` read for the Herdr server process. The advisor did not retry it, and the pane check does not need it.
+- `analysis.strict-unparseable` denied a compound command that logged the zero-cost checks. The advisor ran the three commands one at a time.
