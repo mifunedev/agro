@@ -61,7 +61,6 @@ describe("mifunetu image stage", () => {
     ["the bash shell", 'SHELL ["/bin/bash", "-c"]'],
     ["removal of the node user", "userdel -r node"],
     ["user sandbox with uid 1000", "useradd -m -u 1000 -s /bin/zsh sandbox"],
-    ["SHELL for docker exec sessions", "ENV SHELL=/bin/zsh"],
     ["the sandbox sudoers file", "/etc/sudoers.d/sandbox"],
     ["docker group membership", "usermod -aG docker sandbox"],
     ["an empty sandbox-owned .zshrc", "install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc"],
@@ -99,19 +98,16 @@ describe("mifunetu image stage", () => {
   );
 
   it("sets SHELL to the sandbox login shell after it creates user sandbox", () => {
-    const useradd = mifunetuText.indexOf("useradd -m -u 1000 -s /bin/zsh sandbox");
+    const useradd = mifunetu.findIndex((line) => line.includes("useradd -m -u 1000 -s /bin/zsh sandbox"));
     expect(useradd).toBeGreaterThan(0);
-    expect(mifunetuText.indexOf("ENV SHELL=/bin/zsh")).toBeGreaterThan(useradd);
+    expect(mifunetu.indexOf("ENV SHELL=/bin/zsh")).toBeGreaterThan(useradd);
+    expect(dockerfile.match(/^ENV SHELL=/gm)).toHaveLength(1);
   });
 
   it("names agro in any letter case only in the source label", () => {
     expect(mifunetu.filter((line) => /agro/i.test(line))).toEqual([
       'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"',
     ]);
-  });
-
-  it("sets SHELL one time only in the Dockerfile", () => {
-    expect(dockerfile.match(/^ENV SHELL=/gm)).toHaveLength(1);
   });
 
   it("sources the tier banner after the PATH fragment in zsh login shells", () => {
@@ -396,7 +392,6 @@ describe("base stage on mifunetu", () => {
     "ENV NPM_CONFIG_PREFIX",
     "ENV UV_",
     "SHELL ",
-    "ENV SHELL",
   ])("does not repeat the general layer %s", (text) => {
     expect(baseText).not.toContain(text);
   });
