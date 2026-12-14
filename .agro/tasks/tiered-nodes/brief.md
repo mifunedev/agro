@@ -19,7 +19,7 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 | US-003 Staged `agro update` | accepted, round 0 | `bf504e2e` |
 | US-004 `agro hands update` | accepted, round 0. The sandbox-routing test fails on a stale hash of `.agro/skills/hands/SKILL.md`. US-005 owns that replay | `c781cb82` |
 | US-005 Docs and changelog | accepted, round 0. One replay cost 9.24 USD, and all 17 cases matched. Any later edit to a hashed file needs a new replay inside the same 15 USD cap: 5.76 USD remain | `d3a72a41` |
-| US-006 Manual review | accepted, round 0. The container is removed. The volume `agro-hand-tiered-nodes-review` stays | `d1e5a46c` |
+| US-006 Manual review | accepted, round 0. The worker removed the container. The volume `agro-hand-tiered-nodes-review` stays | `d1e5a46c` |
 
 Next states: `push`, `ci`, `review`, `close`, `push`, `ci`, `ready`.
 
