@@ -28,10 +28,11 @@ Arguments received: `$ARGUMENTS`
 
 1. Commit the rubric before the baseline round. Freeze each rubric version.
 2. A rubric change creates a new rubric version. A change of the
-   `--persona` mapping in `personas.md` is a rubric change (§ 2). With
-   `--rubric`, never edit the given rubric. Write the new version to
-   `rubric.md` in the grading directory as a copy of the given rubric with a
-   new version line. Re-grade the original baseline revision with the new version before any other round under that
+   `--persona` mapping in `personas.md` is a rubric change (§ 2). Version 1
+   is `rubric.md`, or the file that `--rubric` names. Never edit or overwrite
+   a frozen rubric file. Write each later version `<n>` to `rubric-v<n>.md`
+   in the grading directory as a copy of the previous version with the change
+   and a new version line. Re-grade the original baseline revision with the new version before any other round under that
    version. Name that round `Round 0-v<n>`. Later rounds keep their numbers.
 3. Label every round in `grades.md` with its rubric version. Never compute a
    delta across rubric versions. The stop rule needs two consecutive rounds
@@ -61,7 +62,7 @@ Arguments received: `$ARGUMENTS`
 | Input | Value |
 | --- | --- |
 | `<artifact-path-or-PR>` | A repository path, or a PR number. Required. |
-| `--rubric <path>` | Optional. An existing rubric. Use it as the frozen rubric and skip step 1. Never edit this file (Rule 2). |
+| `--rubric <path>` | Optional. An existing rubric. Use it as rubric version 1 and skip step 1. Never edit this file (Rule 2). |
 | `--workers <n>` | Optional. The number of graders in each batch, an integer from 1 to 5. A batch is one `/delegate` wave, and 5 is the wave cap of `/delegate`. Default: 3. |
 | `--batches <n>` | Optional. The number of batches in each round. Default: 1. |
 | `--rounds <n>` | Optional. A hard cap on improvement rounds after the baseline, counted for each rubric version. No default. |
@@ -87,7 +88,8 @@ change resets the `--rounds` count only with operator consent.
 One round costs N grader contexts plus one context for each replacement
 grader. The cost of a run scales with N × rounds.
 
-Write `rubric.md`, `grades.md`, the `reports/` folder, and with `--persona`
+Write `rubric.md` without `--rubric`, each `rubric-v<n>.md`, `grades.md`, the
+`reports/` folder, and with `--persona`
 also `personas.md`, in one grading directory. Every write of a grading run
 happens on the advisor's task branch:
 
@@ -121,8 +123,8 @@ you write `rubric.md`. Fill each placeholder in the template.
 7. If people read the artifact, decide whether to add the optional concision
    criterion from the template.
 8. Write the rubric version line. For version 2 and later, write the change
-   from the previous version.
-9. Commit `rubric.md` before the baseline round of that version.
+   from the previous version in `rubric-v<n>.md` (Rule 2).
+9. Commit the rubric file before the baseline round of that version.
 
 ## 2. Grade a round
 
@@ -131,27 +133,29 @@ A council is N graders. Dispatch the council in `--batches` batches of
 5 or less.
 
 1. Pin the artifact revision: a path and a full commit SHA, or a PR number
-   and its head SHA. Pin the rubric at the commit SHA of its version. If the
+   and its head SHA. Pin the rubric file of the current version at the
+   commit SHA of that version. If the
    artifact is on the advisor's task branch, pin it there. Commit an
    uncommitted or gitignored artifact first with `git add -f`. Otherwise,
    commit a copy in the grading directory with `git add -f`, pin that SHA,
    and record the source path and the source SHA, or "uncommitted", in `grades.md`.
    Never commit on a branch that another agent owns (root `AGENTS.md`,
    non-negotiable 4). A commit of the artifact or of a copy is not an edit
-   of the artifact (Rule 6). Pin the current revision again before each
-   round.
+   of the artifact (Rule 6). Each later round pins the accepted revision on
+   the advisor's task branch. In a copy run, each later round pins the
+   grading copy as the fix worker left it, at the accepted fix commit. The
+   advisor never refreshes the copy from the source during the run.
 2. For a PR, copy the live PR body to `pr-body.md` in the grading directory,
    commit it before the round, and pin that commit.
-3. The read rule: a grader reads the artifact and the rubric only with
+3. The read rule: a grader uses only `git show`, `git ls-tree`, and
+   `git grep`, at the pinned SHA. A grader never reads a working tree. A
+   grader reads the artifact and the rubric file with
    `git show <sha>:<path>`. For a PR, read the diff at the PR head SHA, and
    read `git show <sha>:<dir>/pr-body.md` at the pinned commit of the
-   grading directory. To check a command citation,
-   a grader can also run read-only `git` commands at the pinned SHA, for
-   example `git log`, `git ls-tree`, or `git grep`, only on the artifact
-   path and the evidence-base paths outside the grading directory. A grader
-   never reads a working tree. A grader reads `rubric.md` only through the
-   pinned read, and never reads `grades.md`, `reports/`, or `personas.md`,
-   with any command (`git show`, `git log`, `git grep`, `git ls-tree`).
+   grading directory. To check a command citation, a grader can also use
+   these commands on the artifact path and the evidence-base paths, never
+   on another path of the grading directory. A grader never reads `grades.md`, `reports/`,
+   or `personas.md`.
 4. The pinned reads let a fix worker edit the branch while graders grade the
    previous revision.
 5. Give each grader the same brief: the rubric version and its SHA, the
@@ -170,8 +174,9 @@ A council is N graders. Dispatch the council in `--batches` batches of
    mapping to `personas.md` in the grading directory and commit it before the
    baseline round. Graders never read `personas.md` (item 3). The mapping stays fixed
    for all rounds of one rubric version. A mapping change is a rubric change
-   (Rule 2): commit the new `personas.md`, write a new rubric version whose
-   version line names the mapping change, and re-grade the baseline as
+   (Rule 2): commit the new `personas.md`, write `rubric-v<n>.md` as a copy
+   of the previous version with a new version line that names the mapping
+   change, and re-grade the baseline as
    `Round 0-v<n>`. A replacement grader `R<k>-G<j>b` keeps the persona of slot `G<j>`.
 8. Give each grader a fresh context in each round.
 9. Name the graders `R<k>-G1` to `R<k>-G<N>` for round `<k>`. Let w be the
@@ -202,7 +207,7 @@ A council is N graders. Dispatch the council in `--batches` batches of
    reports of the round:
 
    ```bash
-   node .agro/skills/grade/scripts/reports.mjs <rubric.md> reports/r<k>/*.txt
+   node .agro/skills/grade/scripts/reports.mjs <rubric file> reports/r<k>/*.txt
    ```
 
 2. Read the result. The script does these steps:
