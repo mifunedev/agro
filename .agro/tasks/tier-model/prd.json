@@ -182,8 +182,8 @@
         "Typecheck passes"
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 8d722c7d. Advisor re-ran: typecheck 0, build 0, test 0 (139 files, 4562 passed, 2 skipped), sandbox-routing 33/33; p2tm filters empty. Live on p2tm-boot (hands create + recreate --docker-socket; evidence/brain-boot.md): C1 executed (ps -p 1 -o comm= -> docker-init, also after each restart; docker run --init unit test). C2 executed (agro tool install herdr 0; all tmux clients detached: sessions listed, herdr status server running). C3 executed (tmux ls before restart: client-openclaw, p2tm-svc; after docker restart: client-openclaw restored by BRAIN_START_SCRIPT GATEWAY_RESTORE_SCRIPT from ~/.pi/gateway/<b>.state + cached CLI + harness workspace gateway.sh; stub openclaw, no external service). C4 executed (docker network disconnect on own container, restart, curl exit 6, cached CLI ~/.agro/cli/current agro --version 0.50.0 exit 0, gateway restored). C5 executed (diff touches only the two CLI files; .devcontainer and docs/deployment-prebuilt-image.md empty). C6 typecheck 0. Divergence (PR): ADR #1756 Decision 13 says Herdr survives docker restart; a Herdr server does not survive a restart on mifunetu nor on the agro image (entrypoint.sh only prints a hint, no Herdr start), so parity with ALT-3 and the falsifier is not met; the story criterion (client disconnect) holds. Findings for Lessons: F1 gateway.sh --stop keeps the state file, so a stopped gateway returns at the next start (same on the agro image); F3 offline recreate of a brain fails at the guard npm install and rolls back; F4 openclaw state names session client-slack-openclaw vs real client-openclaw.",
       "dependsOn": [
         "P2-US-001",
         "P2-US-004"
@@ -192,7 +192,8 @@
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/tasks/tier-model/evidence/brain-boot.md"
-      ]
+      ],
+      "commit": "8d722c7d"
     },
     {
       "id": "P2-US-009",
