@@ -1,5 +1,6 @@
 import {
   chmodSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -13,25 +14,46 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 const ROOT = join(import.meta.dirname, "../../..");
 const SCRIPT = join(ROOT, ".agro", "scripts", "cli-first-install-smoke.sh");
 const WORKFLOW = join(ROOT, ".github", "workflows", "sandbox-boot-guard.yml");
 const RETIRED_VERB = /agro (sandbox|stop|logs|ps)\b|agro_cmd|\bsandbox install\b/;
 
+const STUBBED = ["agro", "npm", "docker", "fnm"];
+
 const cleanups: string[] = [];
+let stubs: { dir: string; log: string };
+
+beforeEach(() => {
+  const dir = mkdtempSync(join(tmpdir(), "cli-first-stubs-"));
+  cleanups.push(dir);
+  const log = join(dir, "calls.log");
+  for (const name of STUBBED) {
+    const stub = join(dir, name);
+    writeFileSync(stub, `#!/bin/sh\nprintf '%s %s\\n' ${name} "$*" >> ${JSON.stringify(log)}\nexit 97\n`);
+    chmodSync(stub, 0o755);
+  }
+  stubs = { dir, log };
+});
+
 afterEach(() => {
   while (cleanups.length > 0) rmSync(cleanups.pop()!, { recursive: true, force: true });
 });
 
-function run(args: string[], env: Record<string, string> = {}, opts: { path?: string; hostEnv?: boolean } = {}) {
+function stubCalls(): string {
+  return existsSync(stubs.log) ? readFileSync(stubs.log, "utf8") : "";
+}
+
+function run(args: string[], env: Record<string, string> = {}, opts: { prepend?: string; hostEnv?: boolean } = {}) {
+  const path = [opts.prepend, stubs.dir, process.env.PATH ?? ""].filter((part) => part !== undefined).join(":");
   return spawnSync("bash", [SCRIPT, ...args], {
     encoding: "utf8",
     env: {
       ...(opts.hostEnv === false ? {} : process.env),
       ...env,
-      PATH: opts.path ?? process.env.PATH,
+      PATH: path,
     },
   });
 }
@@ -68,18 +90,21 @@ describe("cli-first-install-smoke.sh", () => {
       expect(help.stdout).not.toContain(item);
     }
     expect(help.stdout).not.toMatch(RETIRED_VERB);
+    expect(stubCalls()).toBe("");
   });
 
   it.each(["seed", "recreate", "all"])("refuses the retired phase %s", (phase) => {
     const result = run(["--phase", phase]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain(`invalid --phase '${phase}'`);
+    expect(stubCalls()).toBe("");
   });
 
   it("refuses an option of the retired phases", () => {
     const result = run(["--phase", "pack", "--image", "candidate:sha"]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("unknown argument: --image");
+    expect(stubCalls()).toBe("");
   });
 
   it("refuses unscoped cleanup", () => {
@@ -93,6 +118,7 @@ describe("cli-first-install-smoke.sh", () => {
     const flagged = run(["--cleanup-only", "--workdir", workdir], { CLI_FIRST_CLEANUP_SCOPE: "unscoped" });
     expect(flagged.status).not.toBe(0);
     expect(flagged.stderr).toContain("refusing unscoped cleanup");
+    expect(stubCalls()).toBe("");
   });
 
   it("refuses a manifest kind that names a container resource", () => {
@@ -102,6 +128,7 @@ describe("cli-first-install-smoke.sh", () => {
     const result = run(["--cleanup-only", "--workdir", workdir]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("refusing unknown manifest kind 'container'");
+    expect(stubCalls()).toBe("");
   });
 
   it("refuses --bootstrap-without-node when node is present", () => {
@@ -112,6 +139,7 @@ describe("cli-first-install-smoke.sh", () => {
     const result = run(["--phase", "bootstrap", "--bundle", bundle, "--bootstrap-without-node"]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("bootstrap-without-node requires node to be absent");
+    expect(stubCalls()).toBe("");
   });
 
   it.each([
@@ -139,9 +167,10 @@ describe("cli-first-install-smoke.sh", () => {
     const result = run(
       ["--phase", "bootstrap", "--workdir", workdir, "--bundle", bundle, "--keep"],
       { FNM_DIR: pinned ? fnmDir : join(dir, "absent-fnm") },
-      { path: `${nodeBinDir}:${process.env.PATH ?? ""}`, hostEnv: false },
+      { prepend: nodeBinDir, hostEnv: false },
     );
     expect(result.status, result.stderr + result.stdout).toBe(0);
+    expect(stubCalls()).toBe("");
     expect(result.stdout).toContain("bootstrap_version=9.9.9");
     const home = join(workdir, "bootstrap-home");
     const link = join(home, ".local", "share", "agro", "node");
@@ -219,8 +248,9 @@ describe("cli-first-install-smoke.sh", () => {
     const result = run(
       ["--phase", "pack", "--workdir", workdir, "--bundle", bundle, "--keep"],
       {},
-      { path: `${bin}:${process.env.PATH ?? ""}` },
+      { prepend: bin },
     );
+    expect(stubCalls()).toBe("");
     if (accepted) {
       expect(result.status, result.stderr + result.stdout).toBe(0);
       expect(result.stdout).toContain("packed_version=9.9.9");
