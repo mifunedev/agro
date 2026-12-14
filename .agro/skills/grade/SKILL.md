@@ -133,7 +133,7 @@ A council is N graders. Dispatch the council in `--batches` batches of
 5 or less.
 
 1. Pin the artifact revision: a path and a full commit SHA, or a PR number
-   and its head SHA. Pin the rubric file of the current version at the
+   with its base SHA and its head SHA. Pin the rubric file of the current version at the
    commit SHA of that version. If the
    artifact is on the advisor's task branch, pin it there. Commit an
    uncommitted or gitignored artifact first with `git add -f`. Otherwise,
@@ -147,12 +147,15 @@ A council is N graders. Dispatch the council in `--batches` batches of
    advisor never refreshes the copy from the source during the run.
 2. For a PR, copy the live PR body to `pr-body.md` in the grading directory,
    commit it before the round, and pin that commit.
-3. The read rule: a grader uses only `git show`, `git ls-tree`, and
-   `git grep`, at the pinned SHA. A grader never reads a working tree. A
-   grader reads the artifact and the rubric file with
-   `git show <sha>:<path>`. For a PR, read the diff at the PR head SHA, and
-   read `git show <sha>:<dir>/pr-body.md` at the pinned commit of the
-   grading directory. To check a command citation, a grader can also use
+3. The read rule: a grader uses only
+   `git show`, `git ls-tree`, `git grep`, and, for a PR artifact only, `git diff <base-sha>...<head-sha>`.
+   A grader runs these commands only at four SHAs: the artifact SHA (for a
+   PR, the base SHA and the head SHA), the rubric SHA, the grading-directory
+   SHA (for `pr-body.md` or a grading copy), and the evidence-base SHA. A
+   grader never reads a working tree. A grader reads the artifact and the
+   rubric file with `git show <sha>:<path>`. For a PR, read the diff only
+   with `git diff <base-sha>...<head-sha>`, and read
+   `git show <sha>:<dir>/pr-body.md` at the grading-directory SHA. To check a command citation, a grader can also use
    these commands on the artifact path and the evidence-base paths, never
    on another path of the grading directory. A grader never reads `grades.md`, `reports/`,
    or `personas.md`.
@@ -238,10 +241,10 @@ A council is N graders. Dispatch the council in `--batches` batches of
    stands, also as an outlier. The outlier rule applies with `--persona`.
    A persona focus alone does not break the rubric.
 6. Reasons break the rubric when they score a feature that no anchor names,
-   give credit for unstated intent, or misread the artifact at the pinned
+   give credit for unstated intent, or misread the artifact at the artifact
    SHA.
 7. Spot-check each citation error that a grader names, in the evidence base
-   at the pinned SHA. A confirmed citation error becomes a verified finding
+   at the evidence-base SHA. A confirmed citation error becomes a verified finding
    for the fix brief. Record a false citation error as a rejected finding.
 8. A rejected report is a report that failed `reports.mjs` or a rejected
    outlier. Verify the findings of each rejected report. Keep each verified
@@ -285,7 +288,7 @@ Record round 0, the baseline round, before any edit. Append one section to
 ```markdown
 ## Round <k> (rubric v<n>)
 
-Artifact: <path@sha, or PR #<n>@<head-sha>>. Rubric: v<n> at `<sha>`.
+Artifact: <path@sha, or PR #<n>@<base-sha>...<head-sha>>. Rubric: v<n> at `<sha>`.
 Personas: <G1 <persona> · ... · G<N> <persona> from `personas.md` at `<sha>`, or "none">
 Edits since the previous round: <summary, or "none (baseline)", or "none (baseline re-grade under v<n>)">
 Graders so far: <cumulative count of the run, replacement graders included>
