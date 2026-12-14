@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1757-tier-model",
+  "description": "Tiered nodes Phase 2: tier model. Every docker node runs the one mifunetu image, gains its tier by installs, and states its tier at login; agro sandbox, stop, logs, and ps retire (ADR #1756).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "P2-US-001",
+      "title": "Probe the baselayer as every tier",
+      "description": "As the advisor, I want measurements of a `mifunetu` container in each tier so that each design story starts from facts.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/phase-2-probe.md` records the image digest of the `ghcr.io/mifunedev/mifunetu` image that the probe ran.",
+        "Under `docker run --init`, `phase-2-probe.md` records the output of `pgrep -a herdr` and `tmux ls` after the operator's shell exits.",
+        "The probe records the sudo state of user `sandbox` from `/etc/sudoers.d/sandbox`, and the output of `id sandbox`, which lists the group `docker` (F4).",
+        "The probe records the exit code of `agro --version` from `/home/sandbox/.agro/cli/current` with no network.",
+        "The probe copies the home volume of one `agro-sbx-*` brain to a new volume, mounts the copy in a `mifunetu` container at `/home/sandbox`, and records `id`, `ls -la /home/sandbox`, and `agro --version` as user `sandbox` (ADR #1756 Decision 11). The probe never mounts the live volume.",
+        "The probe records each command, each exit code, and the removal of each container and volume that the probe created."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/tiered-nodes/evidence/phase-2-probe.md"
+      ]
+    },
+    {
+      "id": "P2-US-002",
+      "title": "Inventory the callers of the retired verbs and of retire items 4 to 6",
+      "description": "As the advisor, I want every caller of the retired verbs and of retire items 4 to 6 listed before any removal. No removal then breaks an unknown path.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/retire-inventory.md` lists each caller of the three boot modes, `/opt/agro-seed`, and `/opt/home-seed`, with `file:line`.",
+        "The inventory lists each user of `agro-bootstrap.service`, `agro-env-generator.sh`, and the systemd VM image mode, with `file:line`.",
+        "The inventory lists each caller of `agro sandbox` (`install`, `list`, and `upgrade`), `agro stop`, `agro logs`, and `agro ps` in code, tests, skills, docs, root `AGENTS.md`, and the scaffold, with `file:line`.",
+        "The inventory lists each caller of `agro hands exec` and `agro hands fetch` in code, tests, skills, and docs, with `file:line`.",
+        "The inventory marks each caller as replaceable by the named replacement, or as blocked with the reason.",
+        "The inventory marks each caller of `agro hands exec` and `agro hands fetch` as blocked: `agro shell <hand> -- <cmd>` does not exist on v0.50.0 (`evidence/manual-review.md` § 1).",
+        "The story removes nothing and changes no tracked file outside `.agro/tasks/tiered-nodes/`."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/tiered-nodes/evidence/retire-inventory.md"
+      ]
+    },
+    {
+      "id": "P2-US-008",
+      "title": "Guard the update floor and the brain volume",
+      "description": "As the operator, I want `agro update` to keep the rollback, and I want no hand verb to delete a brain home. A bad update and a wrong destroy then stay recoverable.",
+      "acceptanceCriteria": [
+        "`agro update --version 0.49.0` exits 1, prints the floor `0.50.0`, and changes no file under `~/.agro/` or `~/.local/bin/` (E1).",
+        "`agro update --version 0.50.0` and later targets keep the Phase 1 behavior.",
+        "`agro hands update <hand>` takes no target version and updates the hand to the brain version (F1). `agro hands update <hand> --version 0.50.0` exits 1 with an unknown-flag error.",
+        "`agro hands destroy <name>` on a docker node with the Docker socket mount exits 1, names the volume, names `agro destroy <name>`, and removes no container and no volume (G1).",
+        "`agro hands destroy <hand>` on a docker node without the socket mount keeps the current behavior and removes the hand volume.",
+        "`agro destroy <name>` on a `mifunetu` brain removes the container and the home volume after the confirmation policy of `agro destroy`.",
+        "Unit tests cover each criterion.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/__tests__/self-upgrade.test.ts",
+        ".agro/cli/src/commands/update.ts",
+        ".agro/cli/src/__tests__/update.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ]
+    },
+    {
+      "id": "P2-US-003",
+      "title": "Show the tier and the next step in a banner",
+      "description": "As the operator, I want each node to print its tier and its next step at login. I then know what the node is without a lookup.",
+      "acceptanceCriteria": [
+        "Each banner prints four lines in this order: the name, the tier, the volume and its mount, and the next step.",
+        "A login shell on a container with no `agro` prints the tier `sandbox`, the sandbox name, the line `volume: <SANDBOX_VOLUME value> → /home/sandbox (persists across recreate)`, and the step `npm i -g @mifune/agro`. If the node has no `node`, the banner prints the fallback `curl -fsSL https://mifune.dev/install.sh | sh` in its place.",
+        "The sandbox home volume has the name of the sandbox and keeps that name through each tier and each recreate (OQ-8 A).",
+        "`agro hands create` sets `SANDBOX_VOLUME` on the hand to the name of the hand home volume.",
+        "A login shell on a node with `agro`, `sshd`, the network `agro-hands`, and no workspace prints the tier `hand`, the volume line, and the step `agro workspace create`.",
+        "A node with `agro` but without `sshd` or `agro-hands` prints the tier `sandbox` and the step `agro hands create <name> --provider docker` (on the brain).",
+        "A login shell on a node with a workspace, a harness, and the Docker socket prints the four lines of the brain banner below.",
+        "The banner reads the volume name from `SANDBOX_VOLUME` (OQ-9 A). A test that unsets the variable gets the line `volume: unknown → /home/sandbox`.",
+        "No banner prints an install URL other than `https://mifune.dev/install.sh`.",
+        "The `mifunetu` stage passes `.agro/scripts/__tests__/mifunetu-image.test.ts`.",
+        "On a sandbox where `npm i -g @mifune/agro` exits non-zero, npm writes only inside its prefix, and the next login banner still prints the tier `sandbox` and the install step.",
+        "On a `mifunetu` node, `agro --version` prints no line `/etc/agro/sandbox is missing`. The CLI detects the node from `/etc/mifunetu-contract` (ADR #1756 Decision 12).",
+        "A unit test covers each tier and a node with a missing harness.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-001"
+      ],
+      "files": [
+        ".devcontainer/Dockerfile",
+        ".devcontainer/mifunetu/",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts",
+        ".agro/scripts/__tests__/tier-banner.test.ts",
+        ".agro/cli/src/lib/execution/detect.ts",
+        ".agro/cli/src/__tests__/execution-target.test.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
+      ]
+    },
+    {
+      "id": "P2-US-004",
+      "title": "Graduate a hand to a brain",
+      "description": "As the operator, I want one documented path from hand to brain so that a brain never needs a separate image.",
+      "acceptanceCriteria": [
+        "`agro hands recreate <hand> --docker-socket` (OQ-3 A) starts the container with the host Docker socket mounted and keeps the name and the volume.",
+        "The recreate runs before any root install. When the recreate refuses, for example for a change outside `/home/sandbox` (`docs/lifecycle-commands.md:826-839`), the graduation exits 1 and mounts no socket.",
+        "The container spec installs `cc-safety-net` and the hooks as root at each start, before the socket is usable (OQ-12 B). A later `agro hands recreate <hand>` exits 0.",
+        "After the graduation, a write to a guard file as user `sandbox` without `sudo` exits non-zero.",
+        "The graduation leaves `/etc/sudoers.d/sandbox` unchanged (OQ-2 B).",
+        "The graduation adds the harness and workspace versions to `/home/sandbox/.agro/install-set.json` (Phase 1, OQ-10 A), and `agro hands list --json` shows the install set.",
+        "`agro workspace create` and `agro harness install <harness>` complete on the graduated node.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/lib/install-set.ts",
+        ".agro/cli/src/lib/__tests__/install-set.test.ts",
+        ".agro/cli/src/commands/workspace.ts",
+        ".agro/cli/src/__tests__/workspace.test.ts",
+        ".agro/cli/src/commands/harness.ts",
+        ".agro/cli/src/__tests__/harness.test.ts",
+        ".agro/tasks/tier-model/evidence/graduation.md"
+      ]
+    },
+    {
+      "id": "P2-US-005",
+      "title": "Boot a brain without the agro image",
+      "description": "As the operator, I want a brain on the baselayer to keep Herdr and tmux sessions alive. Remote and unattended work then survives a disconnect.",
+      "acceptanceCriteria": [
+        "On a brain started from `mifunetu` with `docker run --init`, `ps -p 1 -o comm=` prints `docker-init`.",
+        "A Herdr server and a named tmux session stay alive after every client disconnects.",
+        "After `docker restart <brain>` on the host, `tmux ls` in the brain lists each gateway session that it listed before the restart.",
+        "With no network, a brain boot runs the cached CLI at `/home/sandbox/.agro/cli/current` in the home volume (OQ-13 A), and `agro --version` exits 0 (X1).",
+        "VM image mode and ADR #1393 stay (OQ-7 A). The story changes no file of the systemd VM image mode.",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-001",
+        "P2-US-004"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/tasks/tier-model/evidence/brain-boot.md"
+      ]
+    },
+    {
+      "id": "P2-US-009",
+      "title": "Create a brain from the host",
+      "description": "As the operator, I want one `agro` command on the host that creates a `mifunetu` brain. `agro` then stays the only lifecycle door after `agro sandbox install docker` retires.",
+      "acceptanceCriteria": [
+        "On the host, `agro hands create --provider docker --name <brain> --docker-socket` starts `mifunetu` in host mode with the host Docker socket mounted, the home volume at `/home/sandbox`, and `docker-init` as PID 1.",
+        "The command installs `agro` with the Phase 1 install and writes `/home/sandbox/.agro/install-set.json`.",
+        "The container spec installs `cc-safety-net` and the hooks as root before the socket is usable (OQ-12 B). A write to a guard file as user `sandbox` without `sudo` exits non-zero.",
+        "`agro shell <brain>` opens a login shell as user `sandbox`. `agro workspace create` and `agro harness install <harness>` complete in the brain, and the next login prints the brain banner.",
+        "`agro hands list` on the host lists the brain.",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-001",
+        "P2-US-004"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/tasks/tier-model/evidence/host-brain.md"
+      ]
+    },
+    {
+      "id": "P2-US-010",
+      "title": "Move an `agro-sbx-*` brain to `mifunetu` with its home volume",
+      "description": "As the operator, I want to move a brain from the `agro` image to `mifunetu` and keep its home. The retirement of `agro sandbox upgrade` then strands no brain.",
+      "acceptanceCriteria": [
+        "`agro destroy <name> --keep-volume` removes a registry brain container and its registry entry, keeps its home volume, and exits 0. Without `--keep-volume`, `agro destroy` removes the volume, as before.",
+        "`agro hands create --provider docker --name <name> --docker-socket --volume <volume>` mounts the existing volume at `/home/sandbox` and exits 0.",
+        "`agro hands create --volume <volume>` exits 1 and creates no container when a container uses the volume.",
+        "A test brain `agro-sbx-<test>` moves with the three steps of ADR #1756 Decision 11. Every file under `/home/sandbox` that the story wrote before the move has the same SHA-256 after the move.",
+        "`.agro/tasks/tiered-nodes/evidence/phase-2-migration.md` records the test move: each command, each exit code, and the cleanup.",
+        "The story does not move the operator brain `agro-sbx-local`.",
+        "`external` (operator-owned, OQ-15 A): after the Phase 2 release, the operator runs the three host steps of ADR #1756 Decision 11 to move `agro-sbx-local`. This criterion does not block the acceptance of the story.",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-001",
+        "P2-US-008",
+        "P2-US-009"
+      ],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/tasks/tiered-nodes/evidence/phase-2-migration.md"
+      ]
+    },
+    {
+      "id": "P2-US-011",
+      "title": "Retire `agro sandbox`, `stop`, `logs`, and `ps`",
+      "description": "As the operator, I want the old brain verbs removed in the same release as the new doors. The CLI then has one node lifecycle and no deprecation window.",
+      "acceptanceCriteria": [
+        "`agro sandbox`, `agro sandbox install`, `agro sandbox list`, `agro sandbox upgrade`, `agro stop`, `agro logs`, and `agro ps` each exit 1 and print the door of the ADR #1756 Decision 10 table.",
+        "`agro shell`, `agro restart`, `agro destroy`, and `agro compose config` keep their behavior.",
+        "Each caller of P2-US-002 changes to its door in the same PR.",
+        "Root `AGENTS.md` lifecycle steps 1 and 5 name `agro hands create --provider docker --docker-socket` and `agro hands list`.",
+        "`git grep -nE 'agro (sandbox|stop|logs|ps)\\b'` lists no caller outside `CHANGELOG.md`, `.agro/tasks/`, and the refusal text and its tests.",
+        "`agro --help` lists no retired verb.",
+        "A unit test covers each retired verb.",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-002",
+        "P2-US-008",
+        "P2-US-009",
+        "P2-US-010"
+      ],
+      "files": [
+        ".agro/cli/src/",
+        ".agro/scripts/",
+        ".agro/skills/",
+        ".agro/install/",
+        ".devcontainer/",
+        ".github/",
+        ".claude/",
+        "AGENTS.md",
+        "README.md",
+        "docs/"
+      ]
+    },
+    {
+      "id": "P2-US-006",
+      "title": "Record the docs and the changelog",
+      "description": "As a maintainer, I want the docs to describe the tiers so that agents and operators use one model.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` names the four tiers of the Target model table, `agro hands recreate <hand> --docker-socket`, and `agro hands recreate` for the baselayer.",
+        "`docs/lifecycle-commands.md` holds the door table of ADR #1756 Decision 10, the host brain command (P2-US-009), and the move of an `agro-sbx-*` brain (P2-US-010). The docs name no deprecation window (X6).",
+        "`docs/lifecycle-commands.md` names the rollback floor `0.50.0` and the refusal of `agro hands destroy` for a brain.",
+        "`CHANGELOG.md` names the change under `## [Unreleased]`.",
+        "`.agro/tasks/tiered-nodes/evidence/phase-2-replay.md` records one sandbox-routing replay with its cost at or below 15 USD (OQ-14 A), or the line `no hashed file changed`.",
+        "If the replay cost goes above 15 USD, the replay stops, and the story fails."
+      ],
+      "priority": 10,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-002",
+        "P2-US-003",
+        "P2-US-004",
+        "P2-US-005",
+        "P2-US-008",
+        "P2-US-009",
+        "P2-US-010",
+        "P2-US-011"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/",
+        ".agro/tasks/tiered-nodes/evidence/phase-2-replay.md",
+        ".agro/tasks/tiered-nodes/evidence/phase-2-replay/"
+      ]
+    },
+    {
+      "id": "P2-US-007",
+      "title": "Capture the manual review",
+      "description": "As the operator, I want a command transcript of each tier so that I can verify the model end to end.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/phase-2-manual-review.md` holds a transcript from a fresh hand name: create, the hand banner, `agro hands recreate <hand> --docker-socket`, the brain banner, and a `docker restart` that keeps the tmux sessions.",
+        "The transcript shows `agro hands create --provider docker --name <brain> --docker-socket` on the host and the brain banner after the workspace and harness installs.",
+        "The transcript shows each retired verb exit 1 with its door, `agro update --version 0.49.0` exit 1, and `agro hands destroy <brain>` exit 1.",
+        "The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates."
+      ],
+      "priority": 11,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "P2-US-001",
+        "P2-US-002",
+        "P2-US-003",
+        "P2-US-004",
+        "P2-US-005",
+        "P2-US-006",
+        "P2-US-008",
+        "P2-US-009",
+        "P2-US-010",
+        "P2-US-011"
+      ],
+      "files": [
+        ".agro/tasks/tiered-nodes/evidence/phase-2-manual-review.md"
+      ]
+    }
+  ]
+}
