@@ -28,8 +28,10 @@ Arguments received: `$ARGUMENTS`
 
 1. Commit the rubric before the baseline round. Freeze each rubric version.
 2. A rubric change creates a new rubric version. A change of the
-   `--persona` mapping in `personas.md` is a rubric change (§ 2). Re-grade the original
-   baseline revision with the new version before any other round under that
+   `--persona` mapping in `personas.md` is a rubric change (§ 2). With
+   `--rubric`, never edit the given rubric. Write the new version to
+   `rubric.md` in the grading directory as a copy of the given rubric with a
+   new version line. Re-grade the original baseline revision with the new version before any other round under that
    version. Name that round `Round 0-v<n>`. Later rounds keep their numbers.
 3. Label every round in `grades.md` with its rubric version. Never compute a
    delta across rubric versions. The stop rule needs two consecutive rounds
@@ -59,7 +61,7 @@ Arguments received: `$ARGUMENTS`
 | Input | Value |
 | --- | --- |
 | `<artifact-path-or-PR>` | A repository path, or a PR number. Required. |
-| `--rubric <path>` | Optional. An existing rubric. Use it as the frozen rubric and skip step 1. `personas.md` holds the `--persona` mapping, so `--persona` never edits the given rubric. |
+| `--rubric <path>` | Optional. An existing rubric. Use it as the frozen rubric and skip step 1. Never edit this file (Rule 2). |
 | `--workers <n>` | Optional. The number of graders in each batch, an integer from 1 to 5. A batch is one `/delegate` wave, and 5 is the wave cap of `/delegate`. Default: 3. |
 | `--batches <n>` | Optional. The number of batches in each round. Default: 1. |
 | `--rounds <n>` | Optional. A hard cap on improvement rounds after the baseline, counted for each rubric version. No default. |
@@ -86,7 +88,8 @@ One round costs N grader contexts plus one context for each replacement
 grader. The cost of a run scales with N × rounds.
 
 Write `rubric.md`, `grades.md`, the `reports/` folder, and with `--persona`
-also `personas.md`, in one directory:
+also `personas.md`, in one grading directory. Every write of a grading run
+happens on the advisor's task branch:
 
 - For a repository path outside a task folder, use the directory of the
   artifact.
@@ -94,6 +97,8 @@ also `personas.md`, in one directory:
   slug.
 - For a PR, use `.agro/tasks/<slug>/`. The `<slug>` is the slug of the task
   that owns the PR, or `pr-<number>` when no task owns the PR.
+- If that directory is not on the advisor's task branch, use
+  `.agro/tasks/<slug>/` of the advisor's task.
 
 The root `.gitignore` ignores task files. Stage each file in a task folder
 with `git add -f`.
@@ -127,25 +132,20 @@ A council is N graders. Dispatch the council in `--batches` batches of
 
 1. Pin the artifact revision: a path and a full commit SHA, or a PR number
    and its head SHA. Pin the rubric at the commit SHA of its version. If the
-   artifact is not at a commit or is in a gitignored path, commit it as
-   follows:
-   - If its repository holds `grades.md` and the artifact is on a branch
-     that the advisor owns (the task branch of the grading run), commit the
-     artifact with `git add -f` and pin that SHA.
-   - Otherwise, commit a copy in the grading directory with `git add -f` and
-     pin that SHA. Record the copy path, the source path, and the source
-     SHA, or "uncommitted", in `grades.md`.
-
+   artifact is on the advisor's task branch, pin it there. Commit an
+   uncommitted or gitignored artifact first with `git add -f`. Otherwise,
+   commit a copy in the grading directory with `git add -f`, pin that SHA,
+   and record the source path and the source SHA, or "uncommitted", in `grades.md`.
    Never commit on a branch that another agent owns (root `AGENTS.md`,
-   non-negotiable 4). A commit of the artifact or of a copy is
-   not an edit of the artifact (Rule 6). Pin the current revision again
-   before each round. For a copy, commit a fresh copy after each accepted
-   fix and pin that SHA.
-2. For a PR, copy the live PR body to `pr-body.md` in the grading directory
-   and commit it before the round. The PR body is not a git file until then.
+   non-negotiable 4). A commit of the artifact or of a copy is not an edit
+   of the artifact (Rule 6). Pin the current revision again before each
+   round.
+2. For a PR, copy the live PR body to `pr-body.md` in the grading directory,
+   commit it before the round, and pin that commit.
 3. The read rule: a grader reads the artifact and the rubric only with
-   `git show <sha>:<path>`. For a PR, use the PR head SHA, and read the PR
-   body with `git show <sha>:<dir>/pr-body.md`. To check a command citation,
+   `git show <sha>:<path>`. For a PR, read the diff at the PR head SHA, and
+   read `git show <sha>:<dir>/pr-body.md` at the pinned commit of the
+   grading directory. To check a command citation,
    a grader can also run read-only `git` commands at the pinned SHA, for
    example `git log`, `git ls-tree`, or `git grep`, only on the artifact
    path and the evidence-base paths outside the grading directory. A grader
@@ -339,36 +339,26 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
    [`/delegate`](../delegate/SKILL.md). A fix round is not a `prd.json`
    story, the same as a grader (Rule 7), so the fix brief carries the
    dispatch fields of `/delegate`: the read scope (the artifact, the rubric,
-   and the evidence base), the owned write path (only the artifact, only
-   the source path for a copy, or only `pr-body.md` for a PR), the
-   deliverable (one commit on the owner branch of the artifact, or for a
-   copy the copy rule below; never push), and the verification (the brief
-   targets, the word counts, and `ste-check` when the artifact is prose under
-   [`/ste`](../ste/SKILL.md)). The worker edits the artifact on the owner
-   checkout or branch of the artifact. When git ignores the artifact path,
-   the worker commits the edit with `git add -f`. The copy rule: when the
-   graded artifact is a copy, the worker edits the source artifact at its
-   source path. The worker commits the edit only when the source is on a
-   branch that the advisor owns or that the brief names as the owner
-   checkout. When the source has no commit or is outside a repository, the
-   worker edits the file, reports the word counts, and makes no commit.
-   For a PR, the worker edits `pr-body.md`. After the advisor accepts the
-   fix (item 10), the advisor pushes the accepted fix commit before the
-   re-grade, so the PR head SHA holds the fixed `pr-body.md`. Then publish
-   the body with `gh pr edit <n> --body-file <dir>/pr-body.md`. The fix
-   worker never pushes. The push of the accepted commit and the publication
-   with `gh pr edit` are not an advisor edit of the artifact (Rule 6).
+   and the evidence base), the owned write path (the artifact if the
+   advisor's task branch holds it, the grading copy otherwise, or
+   `pr-body.md` for a PR), the deliverable (one commit on the advisor's
+   task branch with `git add -f`; never push), and the verification (the
+   brief targets, the word counts, and `ste-check` when the artifact is
+   prose under [`/ste`](../ste/SKILL.md)). The worker never edits another
+   checkout. For a PR, after the advisor accepts the fix (item 10), the
+   advisor pushes the accepted fix commit to the advisor's task branch
+   before the re-grade, then publishes the body with
+   `gh pr edit <n> --body-file <dir>/pr-body.md`. Never push to a PR branch
+   that another agent owns. The push and the publication are not an
+   advisor edit of the artifact (Rule 6).
 9. Compare the word counts of the worker. The count after the fix must not
    be more than the count before, unless the brief allows growth for a named
    gap. Growth beyond the named gaps returns the fix to the worker.
 10. Inspect the fix of the worker before the re-grade. The advisor
     accepts the fix only when each check passes:
-    - The commit is on the owner branch of the artifact. For a copy, the
-      advisor inspects the diff between the old copy and the edited source
-      instead, and applies the checks below to that diff.
-    - The commit changes only the artifact path, or only `pr-body.md` for a
-      PR. For a copy, the advisor commits a fresh copy after acceptance and
-      pins it (§ 2 item 1).
+    - The commit is on the advisor's task branch.
+    - The commit changes only the artifact or its grading copy, or only
+      `pr-body.md` for a PR.
     - Each change maps to a target of the brief or to a verified finding.
     - The commit adds no contradiction.
 
@@ -387,7 +377,7 @@ Use this template for the fix brief block:
 ```markdown
 Fix brief, round <k>: rubric v<n>. Targets: <C<j>, ...>.
 Verified findings: <finding — source location, ...>.
-Owned write path: <artifact path, or `<dir>/pr-body.md` for a PR>.
+Owned write path: <artifact path, grading copy path, or `<dir>/pr-body.md` for a PR>.
 Growth allowed: <each gap that needs added text and why, or "none">.
 Result: <done targets; each skipped finding and its reason>.
 Words: <before> → <after>. ste-check exit: <0, or "not applicable">.
@@ -413,8 +403,11 @@ claim, a contradiction, or a security hole.
    operator decisions list. Do not fix it.
 2. Dispatch one correctness-only fix worker with the fix brief rules above.
 3. If `--rounds` is absent, or if the `--rounds` cap allows one more round,
-   grade the fix in one more round under the same rubric version. If not,
-   record the fix in `grades.md` as an ungraded post-final edit:
+   grade the fix in one more round under the same rubric version. After
+   `STOP-CONVERGED`, that round records its scores only. The run keeps
+   `STOP-CONVERGED` and never restarts the improvement loop, whatever
+   `stats.mjs` prints. If the cap leaves no round, record the fix in
+   `grades.md` as an ungraded post-final edit:
 
 ```markdown
 ## Post-final edit (ungraded)
@@ -432,7 +425,8 @@ Reason for no graded round: <reason>.
 | `BLOCKED` | An input is missing, or independent worker contexts are unavailable. The run is in a forked subagent. A replacement report fails, or a fix returned more than 2 times. |
 
 Report the outcome, the final mean, the rubric version, the round count, and
-the path of `grades.md`.
+the path of `grades.md`. For a grading copy, report the improved copy path,
+and list the transfer of its changes to the source as an operator decision.
 
 ## Boundaries
 
