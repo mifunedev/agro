@@ -17,8 +17,8 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 | US-001 Probe | accepted; criterion 7 not measured (operator decision) | `efbe9c73` |
 | US-002 Pinned, verified hand install | accepted after 1 repair round | `744fbc77` |
 | US-003 Staged `agro update` | accepted, round 0 | `bf504e2e` |
-| US-004 `agro hands update` | NEXT: dispatch a worker | none |
-| US-005 Docs and changelog | waits | none |
+| US-004 `agro hands update` | accepted, round 0. The sandbox-routing test fails on a stale hash of `.agro/skills/hands/SKILL.md`. US-005 owns that replay | `c781cb82` |
+| US-005 Docs and changelog | NEXT: dispatch a worker | none |
 | US-006 Manual review | waits; live hand pre-approved | none |
 
 ### US-003, accepted
@@ -117,6 +117,8 @@ Copy each item into `prd.md` `## Lessons` at Close. The PR body already holds a 
 - The US-002 worker removed an `rm -rf` from a scratch command after a guard block. It followed the guard remedy.
 - Step 0 skipped. Outcome: dropped.
 - The US-003 worker wrote the tests first but kept no record of a failing run. Outcome: dropped (process observation).
+- A guard blocked a python heredoc of the US-004 worker. Nothing ran. The worker switched to the Edit tool. Outcome: dropped (disclosed).
+- The Stop hook blocked the idle stop at the compaction seam twice. The advisor continued with US-004, because a third block escalates by itself and would cross the communication boundary. Outcome: dropped (disclosed).
 
 ## Communication boundary
 

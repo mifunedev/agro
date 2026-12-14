@@ -125,8 +125,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at c781cb82, round 0. Advisor gates: pnpm run typecheck exit 0; pnpm run build exit 0; node .agro/cli/dist/agro.js hands --help lists 'agro hands update <hand> [--json]'; pnpm test exit 1 with exactly 1 failure: sandbox-routing.test.ts 'stale source: instructionSha256', caused by the planned edit of the hashed file .agro/skills/hands/SKILL.md; US-005 owns the single replay (prd.md X7), so this does not fail a US-004 criterion (4445 passed, 2 skipped otherwise). c1 executed (test: runs agro update --version <brain version> over SSH, prints 'alpha: 0.49.0 -> 0.50.0'). c2 executed (NEEDS-IMAGE mock form on stderr + 'next: agro hands recreate alpha', exit 1). c3 executed (failure tests: exit 1, hand error printed); 'keeps its old version' reasoned from US-003 (no change on failure) and the verb running one remote command. c4 executed (shared findOnAnyProvider with describe/shell: ambiguous, unknown, no SSH host, --provider). c5 executed (HANDS_VERBS has update; SKILL.md description names update). c6 executed (19 new tests incl. 4 --json; hands.test.ts 370/370). c7 executed (typecheck exit 0). Worker decisions: already current prints '<hand>: already at <v>'; an old-CLI hand prints '<hand>: updated to <v>'; JSON {hand, from?, to, status, error?, next?}. Worker disclosed one guard block (python heredoc for a test edit; nothing ran; switched to Edit).",
       "dependsOn": [
         "US-002",
         "US-003"
@@ -137,7 +137,8 @@
         ".agro/cli/src/command-table.ts",
         ".agro/skills/hands/SKILL.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "c781cb82"
     },
     {
       "id": "US-005",
