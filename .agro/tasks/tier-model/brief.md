@@ -36,12 +36,18 @@ Done = every story passes with criteria proven; gates green (`pnpm typecheck`, `
 | P2-US-001 probe | accepted | `82eeb838` |
 | P2-US-002 inventory | accepted | `79c63925` |
 | P2-US-008 floor, brain destroy guard | accepted | `f52dd6cd` |
-| P2-US-003 banner | REOPENED round 1, repair not dispatched | worker commit `bc2b2f5f` (on branch, not accepted) |
-| P2-US-004, 005, 009, 010, 011, 006, 007 | open | |
+| P2-US-003 banner | accepted (repair round 1) | `7d170716` |
+| P2-US-004 graduation | accepted (repair round 1) | `0064087f` |
+| P2-US-005 brain boot | dispatched | |
+| P2-US-009, 010, 011, 006, 007 | open | |
 
 Order after P2-US-003: P2-US-004, P2-US-005, P2-US-009, P2-US-010, P2-US-011, P2-US-006, P2-US-007, all in sequence in the task checkout (they share `docker-provider.ts` and `hands.ts`).
 
-## Next action: P2-US-003 repair (round 1)
+## Next action
+
+Verify P2-US-005 (worker dispatched), then P2-US-009. Worker rules now forbid live `agro hands list` on docker and define the p2tm brain cleanup path. Lessons to disclose: P2-US-004 pre-check read inside agro-hand-mifune (read-only cat); p2tm-grad removed by docker rm after refusals.
+
+## Earlier: P2-US-003 repair (round 1, done)
 
 Dispatch the bounded repair to a worker in the task checkout. Owned paths: the story `files` in `prd.json` (now include `evidence/banner.md` and `.github/workflows/`). Repair items:
 
