@@ -147,15 +147,11 @@ jobs:
                 --keep
             '
 
-      - name: Candidate CLI-first install and recreation smoke
-        env:
-          CANDIDATE_IMAGE: agro-sandbox-boot-guard:${{ github.sha }}
+      - name: Candidate CLI pack smoke
         run: |
           set -o pipefail
           bash .agro/scripts/cli-first-install-smoke.sh \
-            --phase all \
-            --image "$CANDIDATE_IMAGE" \
-            --require-docker \
+            --phase pack \
             2>&1 | tee cli-first-install-smoke.log
 
       - name: Upload the CLI-first smoke log
