@@ -18,10 +18,11 @@
         "The `mifunetu` stage of `.devcontainer/Dockerfile` does not change, and `.devcontainer/mifunetu/zshrc` contains no `agro` string in any letter case.",
         "`.agro/scripts/__tests__/mifunetu-image.test.ts` asserts the `LANG`, `LC_ALL`, and `TERM` rules and replaces the old TERM assertion. The test makes no docker, compose, agro, npm, or process call.",
         "`pnpm exec vitest run .agro/scripts/__tests__/mifunetu-image.test.ts` exits 0.",
-        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue."
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue.",
+        "`.devcontainer/mifunetu/zshrc` unsets each `LC_*` category variable other than `LC_ALL` (for example `LC_CTYPE=UTF-8` from a macOS ssh client) when it names a locale that the node does not support, and keeps each supported value unchanged."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Round 1 (supervisor direction) accepted at 591ef334; round 0 at c905669f. LANG/LC_ALL rules: executed, advisor read diff (_locale_ok, LANG line, LC_ALL line, unfunction before TERM); live behavior proven in US-002. Shell-start only: executed, test asserts precmd and PROMPT lines contain no locale; no package change (Dockerfile unchanged, git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile exit 0). TERM line: executed. COLORTERM kept and no unconditional export: executed (tests). agro-free: executed, grep -ci agro zshrc = 0. Tests static: reasoned, advisor read diff, readFileSync only. vitest mifunetu-image.test.ts: executed exit 0, 97 passed. zsh -n: exit 0. CHANGELOG: executed, one Fixed entry, 241 chars, links #1760.",
       "dependsOn": [],
       "files": [
@@ -30,7 +31,7 @@
         "CHANGELOG.md"
       ],
       "commit": "591ef334",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-002",
