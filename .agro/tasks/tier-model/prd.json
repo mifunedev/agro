@@ -18,12 +18,13 @@
         "The probe records each command, each exit code, and the removal of each container and volume that the probe created."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by advisor from evidence/phase-2-probe.md. C1 executed: RepoDigests mifunetu@sha256:da289481… exit 0. C2 executed: docker run --init, PID1 docker-init; herdr absent so pgrep -a herdr exit 1; tmux ls exit 0 lists p2tm-001-probe after shell exit. C3 executed: sudoers sandbox ALL=(ALL) ALL (password locked, sudo -n exit 1); id sandbox lists docker(1001). C4 executed: --network none agro --version prints 0.50.0 exit 0. C5 executed: test brain agro-sbx-p2tm-001 volume copied ro into p2tm-001-copy, mounted in mifunetu; id/ls ok; agro --version exit 127 (no user-space CLI in an agro-image home) -> P2-US-010 must install the CLI. Live volume never mounted. C6 executed: 57 commands with exits; cleanup table, final p2tm filters empty (advisor re-ran: empty).",
       "dependsOn": [],
       "files": [
         ".agro/tasks/tiered-nodes/evidence/phase-2-probe.md"
-      ]
+      ],
+      "commit": "82eeb838"
     },
     {
       "id": "P2-US-002",
