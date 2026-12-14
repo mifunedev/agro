@@ -110,7 +110,7 @@
         "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
       ],
       "priority": 4,
-      "passes": true,
+      "passes": false,
       "notes": "Executed: ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned from diff: § 3 template Graders so far line (cumulative, replacements included); § 4 item 8 advisor pushes the accepted PR fix before the re-grade, worker never pushes; Check item 5 outlier rule for 3 or more graders, skipped at 2 with reports.mjs and item 6 still applying; § 2 item 1 commits the artifact itself with git add -f when its repo holds grades.md, copy only otherwise with source path and SHA recorded, item 10 matches; no cap added, stop statistic unchanged. No script change, so no new test. Review pass 4 repair 6e811f06 (round 1): read rule bars graders from grades.md, reports/, personas.md with any git command and limits citation checks to artifact and evidence-base paths; artifact committed in place only on the advisor-owned branch, copy otherwise, never on another agent branch; copy fix loop: worker edits source, advisor inspects diff, commits fresh copy. Executed: ste-check exit 0; vitest exit 0 (57); link check exit 0.",
       "dependsOn": [
         "US-001",
@@ -121,7 +121,7 @@
       ],
       "external": false,
       "commit": "6e811f06",
-      "rounds": 1
+      "rounds": 2
     }
   ],
   "pr": 1751
