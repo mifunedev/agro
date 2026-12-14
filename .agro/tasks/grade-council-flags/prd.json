@@ -135,15 +135,16 @@
         "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: git grep git log in SKILL.md exit 1 (no line); ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link check exit 0. Reasoned: § 2 item 1 copy run pins the grading copy at the accepted fix commit, never refreshed from the source; read rule allows only git show, git ls-tree, git grep at the pinned SHA, on the artifact and evidence-base paths, never another path of the grading directory (wording keeps a copy artifact and pr-body.md readable; advisor accepted); versions after v1 written as rubric-v<n>.md in Rule 2, § 0, § 1, § 2, --rubric row, reports.mjs example. Words 3846 -> 3907.",
       "dependsOn": [
         "US-004"
       ],
       "files": [
         ".agro/skills/grade/SKILL.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "2e2a7026"
     }
   ],
   "pr": 1751
