@@ -266,7 +266,10 @@ agro update --dry-run          # print the plan and change nothing
 8. Swap: one atomic rename points `~/.agro/cli/current` at the new version.
    `~/.local/bin/agro` and `~/.local/bin/cc-safety-net` point through
    `~/.agro/cli/current`, so the guard moves with the CLI, also on
-   `--rollback`.
+   `--rollback`. A version from an earlier release has no user-space
+   guard, so after `agro update --rollback` to an earlier version,
+   `cc-safety-net` is not on the `PATH` until the next `agro update`, and a
+   brain keeps its root guard.
 9. Record: the command renames `~/.agro/install-set.json.tmp` to
    `~/.agro/install-set.json`. Then it deletes each version folder in
    `~/.agro/cli/` other than the new version and the previous version. It
