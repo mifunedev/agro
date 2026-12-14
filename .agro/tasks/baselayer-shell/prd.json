@@ -19,14 +19,15 @@
         "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at d9ebca91. ENV SHELL=/bin/zsh after useradd: executed, vitest mifunetu-image.test.ts exit 0 (105 passed) incl. ordering test; advisor read diff. One ENV SHELL= and none in base: executed (count test, base does-not-repeat row). No agro string in the stage: executed (new test: the only /agro/i line is the source LABEL); zshrc unchanged: executed, git show --stat lists 3 files. Tests static: reasoned, advisor read diff, readFileSync only. vitest: executed exit 0, 105 passed. hadolint: executed, exit 1 on one SC2016 info at line 81, the same finding at line 79 on the parent Dockerfile, so no new finding. CHANGELOG: executed, one ### Fixed entry under Unreleased, links #1763.",
       "dependsOn": [],
       "files": [
         ".devcontainer/Dockerfile",
         ".agro/scripts/__tests__/mifunetu-image.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "d9ebca91"
     },
     {
       "id": "US-002",
