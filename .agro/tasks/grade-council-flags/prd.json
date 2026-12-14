@@ -97,5 +97,6 @@
       "rounds": 2
     }
   ],
-  "pr": 1751
+  "pr": 1751,
+  "blocked": "Review pass 3 on 2d-head (CI green, run 49182389054) needs repairs in SKILL.md, owned by US-001/US-003, which already used 2 repair rounds (/delegate § Repair: rounds > 2 -> blocked). Operator/supervisor direction needed. Findings needing a fix: (F3) for a PR the fix worker never pushes, but graders read pr-body.md at the PR head SHA, so the next round grades the old body; proposed fix: advisor pushes the accepted fix commit before the re-grade, or pins the local commit. (F4) outlier rule (0.050 from median) with N=2 or 3: with N=2 both reports are outliers when they differ by >0.100; proposed fix: skip the outlier rule when N < 4, or another band (method choice). (F5) committing a copy of a gitignored artifact can drift; proposed fix: commit the artifact in place with git add -f when its repository holds grades.md, copy only otherwise. Decisions outside this contract: (D1) safety cap for runs without --rounds (reviewed 3 times, still undecided by design); (D2) persona spread loosens the stop rule (operator asked to state it; changing the statistic, e.g. same-slot deltas, is an operator decision)."
 }
