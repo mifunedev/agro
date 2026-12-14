@@ -12,6 +12,7 @@ Status: DRAFT
 
 - [ ] `.devcontainer/mifunetu/zshrc` sets `LANG=C.UTF-8` when `LANG` is empty or names a locale that the node does not support.
 - [ ] `.devcontainer/mifunetu/zshrc` sets `LC_ALL=C.UTF-8` when `LC_ALL` names a locale that the node does not support, and keeps an empty `LC_ALL` empty.
+- [ ] `.devcontainer/mifunetu/zshrc` unsets each `LC_*` category variable other than `LC_ALL` (for example `LC_CTYPE=UTF-8` from a macOS ssh client) when it names a locale that the node does not support, and keeps each supported value unchanged.
 - [ ] The locale support check runs one time at shell start, never from `precmd` or `PROMPT`, and needs no new package.
 - [ ] `.devcontainer/mifunetu/zshrc` contains the line `[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color`, and no longer contains `[[ -n $TERM ]] || export TERM=xterm-256color`.
 - [ ] `.devcontainer/mifunetu/zshrc` keeps `[[ -n $COLORTERM ]] || export COLORTERM=truecolor` and contains no unconditional `export LANG=`, `export LC_ALL=`, or `export TERM=` line.

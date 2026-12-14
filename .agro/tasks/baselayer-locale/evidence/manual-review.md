@@ -106,6 +106,26 @@ No `Cannot set` warning. Cost: `time (repeat 20 zsh -ic exit)` = 0.318 s total, 
 
 Result: PASS.
 
+## 5b. Unsupported LC_* value from the client is unset (review repair, `89e879c8`)
+
+Rebuilt `ltm-mifunetu:local` at `89e879c8` (zero-cost checks empty before the create).
+
+```
+== -e LC_CTYPE=UTF-8              # macOS Terminal over ssh
+LANG=C.UTF-8 LC_ALL= LC_CTYPE= LC_TIME=
+LC_CTYPE="C.UTF-8"
+== -e LC_CTYPE=C.UTF-8
+LANG=C.UTF-8 LC_ALL= LC_CTYPE=C.UTF-8 LC_TIME=
+== -e LC_TIME=POSIX
+LANG=C.UTF-8 LC_ALL= LC_CTYPE= LC_TIME=POSIX
+LC_TIME=POSIX
+== -e LANG=en_US.UTF-8
+LANG=C.UTF-8 LC_ALL= LC_CTYPE= LC_TIME=
+LC_CTYPE="C.UTF-8"
+```
+
+Result: PASS. An unsupported `LC_CTYPE` is unset. Supported `LC_*` values stay. Cleanup: `docker rm -f -v ltm-after`, `docker rmi ltm-mifunetu:local`, and all three `ltm` filters print headers only.
+
 ## 6. Baselayer stays agro-free
 
 `git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile` exit 0. `grep -ci agro .devcontainer/mifunetu/zshrc` = 0.

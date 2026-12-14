@@ -22,15 +22,15 @@
         "`.devcontainer/mifunetu/zshrc` unsets each `LC_*` category variable other than `LC_ALL` (for example `LC_CTYPE=UTF-8` from a macOS ssh client) when it names a locale that the node does not support, and keeps each supported value unchanged."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Round 1 (supervisor direction) accepted at 591ef334; round 0 at c905669f. LANG/LC_ALL rules: executed, advisor read diff (_locale_ok, LANG line, LC_ALL line, unfunction before TERM); live behavior proven in US-002. Shell-start only: executed, test asserts precmd and PROMPT lines contain no locale; no package change (Dockerfile unchanged, git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile exit 0). TERM line: executed. COLORTERM kept and no unconditional export: executed (tests). agro-free: executed, grep -ci agro zshrc = 0. Tests static: reasoned, advisor read diff, readFileSync only. vitest mifunetu-image.test.ts: executed exit 0, 97 passed. zsh -n: exit 0. CHANGELOG: executed, one Fixed entry, 241 chars, links #1760.",
+      "passes": true,
+      "notes": "Round 2 (review finding, macOS LC_CTYPE=UTF-8) accepted at 89e879c8: LC_* criterion executed live (LC_CTYPE=UTF-8 unset, effective C.UTF-8; LC_CTYPE=C.UTF-8 and LC_TIME=POSIX kept); vitest mifunetu-image.test.ts exit 0, 100 passed; advisor read the test diff, static only. Round 1 (supervisor direction) accepted at 591ef334; round 0 at c905669f. LANG/LC_ALL rules: executed, advisor read diff (_locale_ok, LANG line, LC_ALL line, unfunction before TERM); live behavior proven in US-002. Shell-start only: executed, test asserts precmd and PROMPT lines contain no locale; no package change (Dockerfile unchanged, git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile exit 0). TERM line: executed. COLORTERM kept and no unconditional export: executed (tests). agro-free: executed, grep -ci agro zshrc = 0. Tests static: reasoned, advisor read diff, readFileSync only. vitest mifunetu-image.test.ts: executed exit 0, 97 passed. zsh -n: exit 0. CHANGELOG: executed, one Fixed entry, 241 chars, links #1760.",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/zshrc",
         ".agro/scripts/__tests__/mifunetu-image.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "591ef334",
+      "commit": "89e879c8",
       "rounds": 2
     },
     {
