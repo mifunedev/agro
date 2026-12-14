@@ -2,7 +2,6 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { basename, join, sep } from "node:path";
 import {
-  ExecutionExitError,
   ExecutionSpawnError,
   HostOnlyError,
   resolveExecutionTarget,
@@ -18,7 +17,7 @@ import {
 import { renderComposeEnv } from "../lib/config-render.js";
 import { getAgroConfigValue, agroConfigPath, readAgroConfig } from "../lib/agro-config.js";
 import { resolveProjectRoot } from "../lib/project.js";
-import { DEFAULT_SANDBOX_NAME, agroEnvPair, agroEnvValue } from "../lib/layout.js";
+import { DEFAULT_SANDBOX_NAME, agroEnvPair } from "../lib/layout.js";
 import {
   SANDBOX_NAME_PATTERN,
   entryRoot,
@@ -31,10 +30,7 @@ import {
 import type { HandSource, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
-import { setEnvValue } from "../lib/env-file.js";
-import { ensureSandboxPassword } from "../lib/secrets.js";
 import * as prompt from "../lib/prompt.js";
-import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
 
 
 export interface LifecycleIO {
@@ -80,30 +76,6 @@ export function withComposeEnvFile<T>(root: string, fn: (extraArgs: string[]) =>
   }
 }
 
-export async function withComposeEnvFileAsync<T>(
-  root: string,
-  fn: (extraArgs: string[]) => Promise<T>,
-): Promise<T> {
-  if (!existsSync(agroConfigPath(root))) return await fn([]);
-  const dir = composeEnvDir();
-  try {
-    return await fn(["--extra-env-file", writeComposeEnv(root, dir)]);
-  } finally {
-    rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-export interface SandboxOptions extends LifecycleOptions {
-  /** `--image` was passed (run the prebuilt image; implies `--no-build`). */
-  image?: boolean;
-  /** Explicit ref from `--image=<ref>`; when set it wins over `agro.json`. */
-  imageRef?: string;
-  /** `--no-build` was passed (suppress the local build, reuse an existing image). */
-  noBuild?: boolean;
-  /** Print the docker compose argv instead of provisioning anything. */
-  printArgv?: boolean;
-}
-
 function sandboxEntry(opts: Pick<SandboxTargetOptions, "name" | "cwd">, command: string): SandboxEntry {
   const entry = resolveSandboxEntry({ name: opts.name, cwd: opts.cwd, command });
   if (existsSync(agroConfigPath(entry.root))) {
@@ -137,109 +109,6 @@ function configuredString(root: string, path: string): string | undefined {
 function fromProcessEnv(key: string): string | undefined {
   const value = process.env[key];
   return value !== undefined && value !== "" ? value : undefined;
-}
-
-function dockerSocketConfigured(root: string): boolean {
-  return configuredField(root, "access.dockerSocket") !== undefined;
-}
-
-async function maybePromptDockerSocket(root: string, io: LifecycleIO, bin: string): Promise<void> {
-  if (dockerSocketConfigured(root)) return;
-  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-  if (!interactive) return;
-  const envDir = join(root, ".devcontainer");
-  if (!existsSync(envDir)) return;
-  const askFn = io.ask ?? prompt.ask;
-  const answer = (
-    await askFn(
-      "Mount host Docker socket into the sandbox? (effectively host root — enable only if the agent must drive Docker) [y/N]",
-    )
-  )
-    .trim()
-    .toLowerCase();
-  const enabled = answer === "y" || answer === "yes";
-  setEnvValue(root, "DOCKER_SOCKET", enabled ? "true" : "false", bin);
-  io.stdout(
-    enabled
-      ? "DOCKER_SOCKET=true — host Docker socket will be mounted\n"
-      : "DOCKER_SOCKET=false — host Docker socket stays unmounted\n",
-  );
-}
-
-export function configuredImage(root: string): string | undefined {
-  return agroEnvValue(process.env, "SANDBOX_IMAGE") ?? configuredString(root, "image.ref");
-}
-
-export async function runSandbox(opts: SandboxOptions, io: LifecycleIO): Promise<number> {
-  const run = opts.run ?? spawnRunner;
-  const root = resolveProjectRoot(opts.cwd);
-
-  // `--image` implies `--no-build` (skipping the build is the whole point);
-  // `--no-build` on its own suppresses the build without pinning an image.
-  const useImage = opts.image === true || opts.imageRef !== undefined;
-  const useNoBuild = useImage || opts.noBuild === true;
-  const imageRef = useImage
-    ? (opts.imageRef ?? configuredImage(root) ?? officialImageRef(AGRO_VERSION))
-    : undefined;
-  const env: NodeJS.ProcessEnv | undefined =
-    imageRef === undefined ? undefined : { ...process.env, ...agroEnvPair("SANDBOX_IMAGE", imageRef) };
-
-  if (opts.printArgv === true) {
-    const script = requireLifecycleScript(root, "docker-compose.sh");
-    return withComposeEnvFile(root, (extraArgs) => {
-      const r = run(
-        "bash",
-        [
-          script,
-          "--repo-dir",
-          root,
-          ...extraArgs,
-          "--print-argv",
-          "up",
-          "-d",
-          useNoBuild ? "--no-build" : "--build",
-        ],
-        { stdio: "inherit", ...(env ? { env } : {}) },
-      );
-      assertSpawned(r, `bash ${script}`);
-      return r.status ?? 1;
-    });
-  }
-
-  if (runningInsideSandbox()) {
-    io.stderr(`${new HostOnlyError(`\`${opts.bin} sandbox\``).message}\n`);
-    return 1;
-  }
-  await maybePromptDockerSocket(root, io, opts.bin);
-  requireLifecycleScript(root, "docker-compose.sh");
-  ensureSandboxPassword(root);
-
-  if (imageRef !== undefined) {
-    io.stdout(`image mode: ${imageRef} (skipping local build)\n`);
-  } else if (useNoBuild) {
-    io.stdout("no-build mode: reusing the existing image (skipping local build)\n");
-  }
-
-  try {
-    await withComposeEnvFileAsync(root, async (extraArgs) => {
-      const target = resolveExecutionTarget({
-        projectRoot: root,
-        run,
-        build: !useNoBuild,
-        ...(extraArgs.length > 0 ? { extraEnvFile: extraArgs[1] } : {}),
-        ...(env ? { env } : {}),
-      });
-      await target.provision();
-    });
-    return 0;
-  } catch (err) {
-    if (err instanceof ExecutionExitError) return err.exitCode;
-    if (err instanceof HostOnlyError) {
-      io.stderr(`${err.message}\n`);
-      return 1;
-    }
-    throw err;
-  }
 }
 
 export function configuredContainerName(root: string): string | undefined {
@@ -349,10 +218,7 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
 }
 
 const COMPOSE_VERBS = Object.freeze({
-  stop: Object.freeze(["stop"]),
   restart: Object.freeze(["restart"]),
-  logs: Object.freeze(["logs", "-f"]),
-  ps: Object.freeze(["ps"]),
   destroy: Object.freeze(["down", "-v"]),
 });
 
@@ -362,7 +228,7 @@ export function composeVerbs(): ComposeVerb[] {
   return Object.keys(COMPOSE_VERBS) as ComposeVerb[];
 }
 
-const HOST_ONLY_COMPOSE_VERBS: ReadonlySet<ComposeVerb> = new Set(["stop", "restart", "destroy"]);
+const HOST_ONLY_COMPOSE_VERBS: ReadonlySet<ComposeVerb> = new Set(["restart", "destroy"]);
 
 function hostOnlyRefusal(bin: string, verb: string): string {
   return `${new HostOnlyError(`\`${bin} ${verb}\``).message}\n`;

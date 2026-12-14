@@ -29,8 +29,6 @@ export interface ExecutionTarget {
   readonly contractVersion: 1;
   readonly workspace: { hostRoot: string; targetRoot: string };
 
-  provision?(): Promise<void>;
-
   status(): Promise<ExecutionStatus>;
 
   capabilities(): Promise<ReadonlySet<ExecutionCapability>>;

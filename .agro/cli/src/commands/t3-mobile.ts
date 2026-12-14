@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { userInfo } from "node:os";
 import { delimiter, join } from "node:path";
-import { isHelpFlag } from "../controllers/sandbox.js";
+import { isHelpFlag } from "../command-table.js";
 import { isOneOf } from "../command-table.js";
 import { runningInsideSandbox } from "../lib/execution/detect.js";
 import { spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";

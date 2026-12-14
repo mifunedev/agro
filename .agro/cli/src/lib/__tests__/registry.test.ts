@@ -8,11 +8,9 @@ import {
   entryRoot,
   listEntries,
   materialize,
-  nextDefaultName,
   registryRoot,
   resolveSandboxRoot,
 } from "../registry.js";
-import type { LifecycleRunner, RunResult } from "../execution/runner.js";
 import { withInvokedBin } from "../../__tests__/invoked-bin.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
@@ -36,14 +34,6 @@ function addEntry(name: string, config: Record<string, unknown> = {}): string {
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, "agro.json"), `${JSON.stringify({ version: 1, name, ...config })}\n`);
   return root;
-}
-
-function noDocker(): LifecycleRunner {
-  return () => ({ status: 1, error: { code: "ENOENT" } }) as RunResult;
-}
-
-function dockerNames(names: string[]): LifecycleRunner {
-  return () => ({ status: 0, stdout: `${names.join("\n")}\n` });
 }
 
 function walk(base: string, dir: string = base): string[] {
@@ -74,29 +64,6 @@ describe("sandbox names", () => {
     for (const name of ["Box", "-box", "a b", "box/../etc", ""]) {
       expect(() => assertSandboxName(name), name).toThrow(/invalid sandbox name/);
     }
-  });
-});
-
-describe("nextDefaultName", () => {
-  it("hands out agro-sbx-1 then agro-sbx-2 as entries appear", () => {
-    registry();
-    expect(nextDefaultName(noDocker())).toBe("agro-sbx-1");
-    addEntry("agro-sbx-1");
-    expect(nextDefaultName(noDocker())).toBe("agro-sbx-2");
-  });
-
-  it("skips a name a running container already owns", () => {
-    registry();
-    expect(nextDefaultName(dockerNames(["agro-sbx-1", "unrelated"]))).toBe("agro-sbx-2");
-  });
-
-  it("tolerates docker being absent", () => {
-    registry();
-    expect(
-      nextDefaultName(() => {
-        throw new Error("spawn docker ENOENT");
-      }),
-    ).toBe("agro-sbx-1");
   });
 });
 

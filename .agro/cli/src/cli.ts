@@ -36,14 +36,12 @@ import {
   type ComposeVerb,
   type LifecycleIO,
 } from "./commands/lifecycle.js";
-import { isHelpFlag, runSandboxCommand, type ParseResult } from "./controllers/sandbox.js";
+import { isRetiredVerb, retiredVerbRefusal } from "./retired-verbs.js";
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
 import { runAuth } from "./commands/auth.js";
 import { runHands } from "./commands/hands.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
-export { isHelpFlag, parseSandboxArgs, printSandboxHelp } from "./controllers/sandbox.js";
-export type { ParseResult, SandboxArgs } from "./controllers/sandbox.js";
 import {
   runHarnessInstall,
   runHarnessList,
@@ -82,7 +80,9 @@ import {
   LANGFUSE_VERBS,
   SECRET_VERBS,
   WORKSPACE_SUBCOMMANDS,
+  isHelpFlag,
   isOneOf,
+  type ParseResult,
   type ConfigIntegration,
   type ConfigVerb,
   type EgressVerb,
@@ -131,17 +131,13 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
   process.stdout.write(`${bin} — ${title} (v${VERSION})
 
 Usage:
-  ${bin} sandbox <args...>      Create, list, and upgrade sandboxes (install|list|upgrade)
   ${bin} shell [name]           Open a zsh shell in the running sandbox container
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
   ${bin} langfuse <args...>     Render, check, or disable Langfuse tracing files (apply|status|disable)
   ${bin} self-upgrade           Upgrade the installed ${bin} CLI
   ${bin} vendor                 Vendor or upgrade the ${stateNames(bin).controlDir}/ control plane
-  ${bin} stop [name]            Stop the sandbox, preserving volumes
   ${bin} restart [name]         Restart the sandbox service
-  ${bin} logs [name]            Tail sandbox logs (follows)
-  ${bin} ps [name]              Show sandbox service status
   ${bin} destroy [name]         Remove the sandbox and wipe its named volumes
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
@@ -172,7 +168,9 @@ Usage:
 
 ${stateNames(bin).configFile} holds every non-secret setting and is tracked by git. Credentials live
 in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
-change with \`${bin} stop <name> && ${bin} sandbox install docker --name <name>\`. Field
+change to a node with \`${bin} hands recreate <name>\`. Move a registry sandbox first:
+run \`${bin} destroy <name> --keep-volume\` on the host, then
+\`${bin} hands create --provider docker --name <name> --docker-socket --volume <volume>\`. Field
 reference:
 ${sourceDocsUrl("docs/configuration.md")}
 
@@ -197,7 +195,7 @@ Usage:
   ${bin} secret list [--sandbox <name>]        List the keys that hold a value
 
 Without --sandbox all three verbs act on the equipped project root; with it they
-act on the registry entry \`${bin} sandbox list\` names.
+act on the registry entry under ~/.agro/sandboxes/ with that name.
 
 The value is never read from the command line — an argument would land in your
 shell history. \`${bin} secret get\` is the only command that prints a raw value;
@@ -315,9 +313,10 @@ export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
 Usage:
   ${bin} shell [name]
 
-Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a sandbox entry
-from \`${bin} sandbox list\`; with exactly one registered sandbox, or from inside a
-checkout a sandbox was created for, it can be omitted. The container is the
+Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a registry entry
+under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+registered sandbox, or from inside a checkout a sandbox was created for, it can be
+omitted. The container is the
 entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits with docker's
 exit code.
 
@@ -469,10 +468,7 @@ ${toolIds().map((t) => `  ${t}`).join("\n")}
 
 export function printComposeVerbHelp(verb: ComposeVerb, bin: string = AGRO_PRODUCT.bin): void {
   const what: Record<ComposeVerb, string> = {
-    stop: "Stop the sandbox, preserving volumes for a later restart",
     restart: "Restart the sandbox service",
-    logs: "Tail the sandbox compose logs (follows until interrupted)",
-    ps: "Show sandbox service status",
     destroy: "Remove the sandbox and wipe its named volumes",
   };
   process.stdout.write(`${bin} ${verb} — ${what[verb]}
@@ -481,8 +477,9 @@ Usage:
   ${bin} ${verb} [name] [-- <extra docker compose args>]
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh inside the sandbox entry, the single
-implementation. \`${bin}\` is the only lifecycle door. [name] is a sandbox entry from
-\`${bin} sandbox list\`; with exactly one registered sandbox it can be omitted.
+implementation. \`${bin}\` is the only lifecycle door. [name] is a registry entry
+under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+registered sandbox it can be omitted.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
 `);
@@ -497,7 +494,7 @@ Usage:
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
 volumes, and those volumes hold every agent CLI login, the gh CLI token, and
-the SSH keys. Use \`${bin} stop\` when you only want the containers gone.
+the SSH keys. Pass --keep-volume when you only want the containers gone.
 
 Before removing anything it names the volumes it will delete and asks you to
 type the sandbox name. A blank line, or any other answer, aborts and changes
@@ -526,7 +523,8 @@ Usage:
 Both verbs run ${stateNames(bin).controlDir}/scripts/docker-compose.sh \`exec proxy\` in the sandbox entry.
 The log is ${EGRESS_LOG_PATH} in the proxy container. \`reload\` keeps the sandbox running.
 Both verbs need a docker sandbox with access.egress allowlist; any other sandbox exits 1.
-[name] is a sandbox entry from \`${bin} sandbox list\`; with exactly one registered sandbox it can be omitted.
+[name] is a registry entry under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+registered sandbox it can be omitted.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
 `);
@@ -1239,6 +1237,10 @@ async function main(argv: string[]): Promise<number> {
     process.stdout.write(`${VERSION}\n`);
     return 0;
   }
+  if (isRetiredVerb(first)) {
+    process.stderr.write(retiredVerbRefusal(bin, first, second));
+    return 1;
+  }
   if (!Object.hasOwn(AGRO_COMMANDS, first)) return unknownCommand(first, product);
 
   const fallbackWarning = sandboxFallbackWarning();
@@ -1330,8 +1332,6 @@ async function main(argv: string[]): Promise<number> {
       runUpdate({ bin, targetDir, fromDir: checkoutDir, force, dryRun }, io),
     );
   }
-
-  if (first === "sandbox") return runSandboxCommand(argv.slice(1), bin);
 
   if (first === "shell") {
     const a = parsedArgs(parseShellArgs(argv.slice(1), bin), () => printShellHelp(bin));
