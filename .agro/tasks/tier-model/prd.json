@@ -341,8 +341,8 @@
         "Typecheck passes"
       ],
       "priority": 11,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 36b96e10 (tests 5d8dcf15 read by the advisor before the first run; evidence 021fc16c). AC1 executed: installSteps install line is 'npm i --prefix ~/.agro/cli/<v> --save-exact @mifune/agro@<v> cc-safety-net@SAFETY_NET_VERSION'; verify checks the staged guard version and bin; link writes ~/.local/bin/cc-safety-net through current. Covers agro hands create (plain hand), the brain path (--docker-socket and a moved --volume home without the CLI), and the user-space path (agro update staged mode, first install stages both versions, rollback moves the guard with current); docker-provider, self-upgrade tests green. Out of scope with reason: npm-global upgrade (operator prefix), standalone/install.sh (no npm prefix), a moved home that already has the CLI (no install runs; the brain root guard covers it). AC2 executed: BRAIN_START_SCRIPT root /usr/local guard and managed settings unchanged; test asserts both. AC3 executed: SAFETY_NET_VERSION moved to install-set.ts (one constant); hooks.test.ts drift test asserts the pin there and no literal pin in docker-provider.ts or self-upgrade.ts. AC4 executed: unit tests per path (red 15 failed, green 766); live: built CLI 'hands create --provider docker --name p2tm-013' exit 0, '~/.local/bin/cc-safety-net --version' printed 2.6.8 with no separate step, destroy exit 0, p2tm checks empty (advisor re-checked: 0 containers, 0 volumes). Typecheck exit 0. Advisor gates at 021fc16c: typecheck 0, build 0, pnpm test 1 with only sandbox-routing stale instructionSha256 (expected until the P2-US-006 replay), 4498 passed, 2 skipped. Guard: one heredoc block in phase 1, remedy Edit tool, no variant. Risk to Lessons: rollback to a version staged before this change leaves a dangling guard link (equivalent to no user-space guard; the brain keeps its root guard).",
       "dependsOn": [
         "P2-US-004",
         "P2-US-012"
@@ -353,7 +353,8 @@
         ".agro/scripts/",
         ".devcontainer/Dockerfile",
         ".agro/tasks/tiered-nodes/evidence/guard-install.md"
-      ]
+      ],
+      "commit": "36b96e10"
     },
     {
       "id": "P2-US-006",
