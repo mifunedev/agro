@@ -127,23 +127,31 @@ A council is N graders. Dispatch the council in `--batches` batches of
 
 1. Pin the artifact revision: a path and a full commit SHA, or a PR number
    and its head SHA. Pin the rubric at the commit SHA of its version. If the
-   artifact is not at a commit or is in a gitignored path, and its
-   repository holds `grades.md`, commit the artifact with `git add -f` and
-   pin that SHA. If the artifact is outside the repository that holds
-   `grades.md`, commit a copy there with `git add -f` and pin that SHA.
-   Record the copy path, the source path, and the source SHA, or
-   "uncommitted", in `grades.md`. A commit of the artifact or of a copy is
+   artifact is not at a commit or is in a gitignored path, commit it as
+   follows:
+   - If its repository holds `grades.md` and the artifact is on a branch
+     that the advisor owns (the task branch of the grading run), commit the
+     artifact with `git add -f` and pin that SHA.
+   - Otherwise, commit a copy in the grading directory with `git add -f` and
+     pin that SHA. Record the copy path, the source path, and the source
+     SHA, or "uncommitted", in `grades.md`.
+
+   Never commit on a branch that another agent owns (root `AGENTS.md`,
+   non-negotiable 4). A commit of the artifact or of a copy is
    not an edit of the artifact (Rule 6). Pin the current revision again
    before each round. For a copy, commit a fresh copy after each accepted
    fix and pin that SHA.
 2. For a PR, copy the live PR body to `pr-body.md` in the grading directory
    and commit it before the round. The PR body is not a git file until then.
-3. Tell each grader to read the artifact and the rubric only with
+3. The read rule: a grader reads the artifact and the rubric only with
    `git show <sha>:<path>`. For a PR, use the PR head SHA, and read the PR
-   body with `git show <sha>:<dir>/pr-body.md`. A grader can also run
-   read-only `git` commands at the pinned SHA, for example `git log`,
-   `git ls-tree`, or `git grep`, to check a command citation. A grader never
-   reads a working tree.
+   body with `git show <sha>:<dir>/pr-body.md`. To check a command citation,
+   a grader can also run read-only `git` commands at the pinned SHA, for
+   example `git log`, `git ls-tree`, or `git grep`, only on the artifact
+   path and the evidence-base paths outside the grading directory. A grader
+   never reads a working tree. A grader reads `rubric.md` only through the
+   pinned read, and never reads `grades.md`, `reports/`, or `personas.md`,
+   with any command (`git show`, `git log`, `git grep`, `git ls-tree`).
 4. The pinned reads let a fix worker edit the branch while graders grade the
    previous revision.
 5. Give each grader the same brief: the rubric version and its SHA, the
@@ -160,7 +168,7 @@ A council is N graders. Dispatch the council in `--batches` batches of
    examines. Every persona scores with the same frozen rubric, the same
    anchors, and the same output format. The score rules apply. Write the
    mapping to `personas.md` in the grading directory and commit it before the
-   baseline round. Graders never read `personas.md`. The mapping stays fixed
+   baseline round. Graders never read `personas.md` (item 3). The mapping stays fixed
    for all rounds of one rubric version. A mapping change is a rubric change
    (Rule 2): commit the new `personas.md`, write a new rubric version whose
    version line names the mapping change, and re-grade the baseline as
@@ -331,13 +339,20 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
    [`/delegate`](../delegate/SKILL.md). A fix round is not a `prd.json`
    story, the same as a grader (Rule 7), so the fix brief carries the
    dispatch fields of `/delegate`: the read scope (the artifact, the rubric,
-   and the evidence base), the owned write path (only the artifact, or only
-   `pr-body.md` for a PR), the deliverable (one commit on the owner branch
-   of the artifact; never push), and the verification (the brief targets,
-   the word counts, and `ste-check` when the artifact is prose under
+   and the evidence base), the owned write path (only the artifact, only
+   the source path for a copy, or only `pr-body.md` for a PR), the
+   deliverable (one commit on the owner branch of the artifact, or for a
+   copy the copy rule below; never push), and the verification (the brief
+   targets, the word counts, and `ste-check` when the artifact is prose under
    [`/ste`](../ste/SKILL.md)). The worker edits the artifact on the owner
    checkout or branch of the artifact. When git ignores the artifact path,
-   the worker commits the edit with `git add -f`. For a PR, the worker edits `pr-body.md`. After the advisor accepts the
+   the worker commits the edit with `git add -f`. The copy rule: when the
+   graded artifact is a copy, the worker edits the source artifact at its
+   source path. The worker commits the edit only when the source is on a
+   branch that the advisor owns or that the brief names as the owner
+   checkout. When the source has no commit or is outside a repository, the
+   worker edits the file, reports the word counts, and makes no commit.
+   For a PR, the worker edits `pr-body.md`. After the advisor accepts the
    fix (item 10), the advisor pushes the accepted fix commit before the
    re-grade, so the PR head SHA holds the fixed `pr-body.md`. Then publish
    the body with `gh pr edit <n> --body-file <dir>/pr-body.md`. The fix
@@ -346,12 +361,14 @@ Action: dispatched round <k> again under <rubric v<n'>>. No discarded score ente
 9. Compare the word counts of the worker. The count after the fix must not
    be more than the count before, unless the brief allows growth for a named
    gap. Growth beyond the named gaps returns the fix to the worker.
-10. Inspect the commit of the fix worker before the re-grade. The advisor
+10. Inspect the fix of the worker before the re-grade. The advisor
     accepts the fix only when each check passes:
-    - The commit is on the owner branch of the artifact.
+    - The commit is on the owner branch of the artifact. For a copy, the
+      advisor inspects the diff between the old copy and the edited source
+      instead, and applies the checks below to that diff.
     - The commit changes only the artifact path, or only `pr-body.md` for a
-      PR. For a copy, the advisor commits a fresh copy after acceptance
-      (§ 2 item 1).
+      PR. For a copy, the advisor commits a fresh copy after acceptance and
+      pins it (§ 2 item 1).
     - Each change maps to a target of the brief or to a verified finding.
     - The commit adds no contradiction.
 
