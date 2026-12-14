@@ -44,7 +44,7 @@ For AGRO validation on provider VMs, use the
 | `agro compose config` | `docker-compose.sh config` — the resolved compose file |
 | `agro egress log [name]` | print the last 1000 lines of the proxy access log; mark each denied line `DENIED` — needs `access.egress: "allowlist"` |
 | `agro egress reload [name]` | rewrite `egress-allow.txt` and send the proxy `squid -k reconfigure`; the sandbox container keeps running — needs `access.egress: "allowlist"` |
-| `agro self-upgrade [--dry-run]` (alias `agro update`) | upgrade the installed `agro` executable through the mechanism that installed it — see below |
+| `agro self-upgrade [--dry-run] [--version <X.Y.Z> \| --rollback]` (alias `agro update`) | upgrade the installed `agro` executable through the mechanism that installed it — see below |
 | `agro vendor [--from <dir> \| --from-remote [--ref <ref>]] [--dry-run] [--force]` | equip an empty checkout with `.agro/`, and upgrade an equipped one |
 | `agro config show [--sandbox <name>]` · `agro config set <field> <value> [--sandbox <name>]` | read and write `agro.json` |
 | `agro config repo` · `agro config <integration>` | create a GitHub repo and point `origin` at it; run an integration wizard |
@@ -57,7 +57,7 @@ For AGRO validation on provider VMs, use the
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands recreate <hand> [--discard-container-changes]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro hands list [--provider console\|exedev\|docker] [--json]` · `agro hands create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro hands describe <hand> "<text>"` · `agro hands exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro hands fetch <hand> --project <owner>/<repo>` · `agro hands fork <hand> [--spec <spec>] [--name <name>]` · `agro hands recreate <hand> [--discard-container-changes]` · `agro hands update <hand> [--json]` · `agro hands pause\|resume <hand>` · `agro hands destroy <hand> [--yes]` · `agro hands check [--ssh-key <uuid>]...` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -178,13 +178,18 @@ Use `agro update` to upgrade the installed CLI without changing a sandbox.
 
 `agro self-upgrade` (alias: `agro update`) upgrades exactly one thing: the running `agro` executable.
 The upgrade writes no project file — no `.agro/`, no `agro.json`, no `.env` — and
-the upgrade never asks for `sudo`. The realpath of the running executable selects
+the upgrade never asks for `sudo`. The install of the running executable selects
 the upgrade path:
 
 | Installation | Detected as | What `agro self-upgrade` does |
 |---|---|---|
-| `npm install -g @mifune/agro` | realpath under `node_modules/@mifune/agro/` | compares the owning prefix with the realpath of `npm prefix -g`. When the two prefixes are equal, runs `npm i -g @mifune/agro@latest` and prints the version that the executable reports. |
+| user-space install | `~/.agro/install-set.json` exists, `/etc/mifunetu-contract` exists, or the realpath is under `/opt/agro/` | stages the target version, verifies it, and makes it live with one rename. See [The staged update](#the-staged-update). |
+| `npm install -g @mifune/agro` | realpath under `node_modules/@mifune/agro/` | compares the owning prefix with the realpath of `npm prefix -g`. When the two prefixes are equal, runs `npm i -g @mifune/agro@<X.Y.Z>` for `--version <X.Y.Z>`, else `npm i -g @mifune/agro@latest`, and prints the version that the executable reports. |
 | `install.sh` | a regular file named `agro`, not a symbolic link | checks that the directory of the file is writable. Then downloads `AGRO_JS_URL` (default `https://github.com/mifunedev/agro/releases/latest/download/agro.js`) into that directory, checks the `#!` line, and runs `--version` on the new file with a 30 second limit. The version must be a SemVer version. When the version is equal to the running version, the upgrade keeps the executable and prints `already current`. When the version is higher, the upgrade renames the new file over the executable. A pinned absolute Node shebang stays. |
+
+The first install through `install.sh` checks the SHA-256 checksum of the
+download against the checksum at `<artifact URL>.sha256`. On a mismatch,
+`install.sh` installs nothing.
 
 `agro self-upgrade` refuses these cases:
 
@@ -196,18 +201,95 @@ the upgrade path:
 - An `install.sh` file in a directory without write access. The error tells you
   to re-run as the user who owns the file.
 - A downloaded version lower than the running version.
+- `--version <X.Y.Z>` for an `install.sh` file.
+- `--version` together with `--rollback`.
 
 `agro self-upgrade` refuses every other executable and tells you to upgrade it
-with the mechanism that installed it. Examples are the sandbox image executable
-(`/opt/agro`), a source checkout's `dist/agro.js`, a symbolic link such as a
-Homebrew or Nix link, and a path that the CLI cannot resolve. For an unresolvable
-path, the error names the cause. For the image executable, refresh the image from
-the host with `agro stop <name>`, then `agro sandbox install docker --name <name>`.
-`--dry-run` prints the planned npm command (after the prefix check) or the
-download URL and changes nothing.
+with the mechanism that installed it. Examples are a source checkout's
+`dist/agro.js`, a symbolic link such as a Homebrew or Nix link, and a path that
+the CLI cannot resolve. For an unresolvable path, the error names the cause.
+`--dry-run` prints the planned stage, the planned npm command (after the prefix
+check), or the download URL and changes nothing.
 
 `agro self-upgrade` rejects the payload flags `--from`, `--from-remote`, `--ref`,
 and `--force` and points at `agro vendor`.
+
+### The staged update
+
+The staged update applies when `~/.agro/install-set.json` exists, when
+`/etc/mifunetu-contract` exists, or when the realpath of the running executable
+is under `/opt/agro/`. Thus the sandbox image executable (`/opt/agro`) and the
+`agro` of a docker hand use the staged update. The staged update writes no file
+under `/opt/agro`. `~/.local/bin` comes before `/opt/agro` on `PATH`, so the
+staged `agro` runs after the first update.
+
+```bash
+agro update                    # stage the latest version, verify it, make it live
+agro update --version 0.50.0   # stage version 0.50.0, verify it, make it live
+agro update --rollback         # make the previous version live again
+agro update --dry-run          # print the plan and change nothing
+```
+
+1. The command selects the target version: `--version <X.Y.Z>`, else the
+   version that `npm view @mifune/agro@latest version` prints. When the target
+   is the live version, the command prints `agro update: already at <version>`
+   and exits 0.
+2. The command checks the baselayer contract of the target. See
+   [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image).
+3. Stage: the command runs
+   `npm i --prefix ~/.agro/cli/<version> --save-exact @mifune/agro@<version>`.
+4. Verify: the command runs `npm audit signatures` in the staged folder. The
+   audit must exit 0 with a `verified attestation`. The staged `agro --version` must print the target
+   version. The package must have an npm provenance attestation.
+5. Swap: one atomic rename points `~/.agro/cli/current` at the new version.
+   `~/.local/bin/agro` points through `~/.agro/cli/current`.
+6. Record: the command writes `~/.agro/install-set.json`. Then it deletes each
+   version folder in `~/.agro/cli/` other than the new version and the
+   previous version. It prints
+   `agro update: staged <new>; verified; upgraded from <old> to <new>`.
+
+When the stage or the verification fails, the command exits 1 before the swap.
+The old version stays live. The command removes the staged folder when this run
+created it.
+
+`~/.agro/install-set.json` records the live install:
+
+| Field | Value |
+|---|---|
+| `version` | the live version |
+| `integrity` | the `sha512-` integrity of the package in the staged `package-lock.json` |
+| `provenance` | the predicate type of the npm provenance attestation |
+| `previous` | the version before the last swap, or `null` |
+| `baselayerContract` | `agro.baselayerContract` of the live version |
+
+`agro update --rollback` makes the `previous` version live with the same
+rename. Then `install-set.json` names the old live version as `previous`, so a
+second `--rollback` returns to it. The command exits 1 and prints
+`nothing to roll back` when `install-set.json` is missing, when `previous` is
+`null`, or when the folder of the previous version is missing.
+
+### NEEDS-IMAGE: a release that needs a new image
+
+Each release states an integer baselayer contract in `agro.baselayerContract`
+of its `package.json`. A release without the field has contract 1. Each node
+states its contract in `/etc/mifunetu-contract`. A node without the file has
+contract 1.
+
+Before the stage, the command reads the contract of the target with
+`npm view`. When the contract of the target is above the contract of the node,
+the command downloads no package, changes nothing, and exits 1:
+
+```text
+agro update: NEEDS-IMAGE: agro <version> needs baselayer contract <N>; this node runs <M>; nothing changed
+next (on the host): agro hands recreate <name>
+```
+
+`<name>` is `SANDBOX_NAME` of the node, else the literal `<name>`. A
+CLI-only release keeps the contract, so the update needs no new image and
+recreates no container. Only a NEEDS-IMAGE release needs a new image. For an
+image-mode sandbox, apply the new image with
+[`agro sandbox upgrade <name> --version X.Y.Z`](#upgrading-a-sandbox-image-agro-sandbox-upgrade)
+on the host.
 
 ## Equipping a checkout: `agro vendor`
 
@@ -560,6 +642,32 @@ agro hands describe web "web app test runner" --provider docker
   Thus `agro hands list` keeps the description of a console hand that the
   listing does not show. A failed provider keeps its descriptions.
 
+### Hand updates
+
+`agro hands update <hand>` updates the `agro` of a hand to the version of the
+brain `agro`. The brain updates no container and changes no image.
+
+```bash
+agro hands update web          # web: 0.49.0 -> 0.50.0
+agro hands update web --json   # one JSON line
+```
+
+- Without `--provider`, the command finds `<hand>` on any provider, like
+  `agro hands describe`. With `--provider <p>`, it finds `<hand>` with
+  provider `<p>` only.
+- The command runs `agro update --version <brain version>` on the hand over
+  SSH. The hand runs [the staged update](#the-staged-update).
+- On success, the command prints `<hand>: <old> -> <new>`, or
+  `<hand>: already at <version>`, and exits 0.
+- When the hand needs a new image, the command prints
+  `<hand>: NEEDS-IMAGE: agro <version> needs baselayer contract <N>; <hand> runs <M>; nothing changed`
+  and `next: agro hands recreate <hand>`, and exits 1.
+- When the update on the hand fails, the command prints the error of the hand
+  with the prefix `<hand>: ` and exits 1. The hand keeps its old version.
+- `--json` prints one JSON line with the keys `hand`, `from`, `to`, `status`,
+  `error`, and `next`. `status` is `updated`, `current`, `needs-image`, or
+  `failed`. A key without a value is absent.
+
 ### Shared behavior
 
 - The [`hands` skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/hands/SKILL.md)
@@ -879,9 +987,18 @@ agro hands describe web "web app test runner" --provider docker
   `DOCKER_TLS_VERIFY`. The cert path is `DOCKER_CERT_PATH`, else the original
   Docker config folder: `DOCKER_CONFIG`, else `~/.docker`. The pull does not
   change these settings for a `unix://` or `npipe://` endpoint.
-- `create` installs `@mifune/agro@<CLI version>` in the hand and runs
-  `agro --version`. If the install or the version check fails, `create` removes
-  the container and the volume and exits 1.
+- `create` installs the pinned `@mifune/agro@<CLI version>` in the hand as
+  the user `sandbox`, in four steps:
+  1. install: stage the package in `~/.agro/cli/<CLI version>/`.
+  2. verify: `npm audit signatures` must report a `verified attestation`, and
+     the staged `agro --version` must print `<CLI version>`.
+  3. link: point `~/.agro/cli/current` at the version, and
+     `~/.local/bin/agro` through `current`.
+  4. record: write `~/.agro/install-set.json` with `previous` set to `null`.
+     See [The staged update](#the-staged-update).
+
+  If a step fails, `create` exits 1. The error names the failed step and ends
+  with `the hand container stays; run agro hands destroy <name>`.
 - `create` and `fork` write the agro `zsh` prompt to `/home/sandbox/.zshrc`
   as the user `sandbox`, only when the file is empty or missing. A non-empty
   `~/.zshrc` stays unchanged. Each hand gets `SANDBOX_NAME=<name>` in the

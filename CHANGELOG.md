@@ -8,8 +8,17 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add `agro update --version <X.Y.Z>` and `agro update --rollback`. On a user-space install, `agro update` stages the target in `~/.agro/cli/<version>/`, verifies it with `npm audit signatures` and its `--version`, and makes it live with one rename of `~/.agro/cli/current`; a failed stage or verification keeps the old version live ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Add the NEEDS-IMAGE refusal: `agro update` refuses a target whose `agro.baselayerContract` is above the contract in `/etc/mifunetu-contract` and changes nothing ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Add `agro hands update <hand> [--json]` to run `agro update --version <brain version>` on a hand ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+
 ### Changed
 
+- Make `agro update` of the sandbox image executable (`/opt/agro`) use the staged user-space update instead of a refusal, so a CLI-only release recreates no container ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Make `agro hands create` install a pinned, verified `@mifune/agro@<brain version>` on a docker hand and record it in `~/.agro/install-set.json` ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Make `install.sh` check the SHA-256 checksum of the `agro` download against the published `.sha256` file and install nothing on a mismatch ([#1752](https://github.com/mifunedev/agro/issues/1752)).
 - Make `/grade` default to 3 graders in 1 batch, set by `--workers` and `--batches`, make `--rounds` an optional cap, and add an opt-in `--persona` flag ([#1750](https://github.com/mifunedev/agro/issues/1750)).
 
 ## [0.49.0] - 2026-12-13
