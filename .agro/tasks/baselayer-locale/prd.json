@@ -54,5 +54,6 @@
       ]
     }
   ],
-  "pr": 1761
+  "pr": 1761,
+  "blocked": "US-002 ssh criterion BLOCKED by the secret-exposure guard: creating a throwaway ssh key pair at /home/sandbox/.ssh/id_ed25519 inside the ltm container is denied (private-key path). Decision needed: (A) operator runs the ssh check and pastes the three values, (B) operator names an approved method, or (C) operator accepts reasoned evidence (agro shell execs zsh -l, which reads the same zshrc that the docker exec and Herdr pane checks prove). All other US-002 criteria pass; all ltm resources are removed. Evidence: .agro/tasks/baselayer-locale/evidence/manual-review.md (gitignored, local)."
 }
