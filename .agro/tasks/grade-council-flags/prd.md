@@ -16,7 +16,7 @@ Status: DRAFT
 - [ ] The § 0 input table has rows for `--workers <n>` (graders for each batch, default 3, from 1 to 5, the wave cap of `/delegate`), `--batches <n>` (default 1), and `--rounds <n>` (optional hard cap, no default). The text says that without `--rounds` the run loops until `STOP-CONVERGED`, `STOP-OPERATOR`, or `BLOCKED`.
 - [ ] § 0 defines the council size N as `--workers` × `--batches`, stops with the usage line when N is less than 2, and states the cost of one round as N grader contexts plus one context for each replacement grader.
 - [ ] A rule says that `/grade` runs inline in the active session, and that a forked subagent cannot start graders, so a forked run stops with `BLOCKED`.
-- [ ] § 2 says how to pin an artifact that is not at a commit, or that is in a gitignored task folder: commit a copy with `git add -f` in the repository that holds `grades.md`, pin that commit SHA, and record the copy path in `grades.md`.
+- [ ] § 2 says how to pin an artifact that is not at a commit, or that is in a gitignored task folder: commit it with `git add -f` on the advisor's task branch, or commit a copy in the grading directory, pin that commit SHA, and record the source of the copy in `grades.md`. US-004 sets the exact rule.
 - [ ] § 2 names graders `R<k>-G1` to `R<k>-G<N>` and assigns graders to batches by `--workers`.
 - [ ] § 2 says to save each report byte for byte except for the harness escapes `&lt;`, `&gt;`, and `&amp;`, which the advisor restores to `<`, `>`, and `&`, and says that `reports.mjs` accepts either form.
 - [ ] § 2 says that the advisor verifies the findings of a rejected report (a failed report or a rejected outlier) and keeps each verified finding. Only the score of a rejected report is discarded.
@@ -65,9 +65,9 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] The § 3 round template has one line with the cumulative grader count of the run, replacement graders included.
-- [ ] § 4 says that, for a PR, the advisor pushes the accepted fix commit before the re-grade, so the PR head SHA holds the fixed `pr-body.md`.
+- [ ] § 4 says that, for a PR, the advisor pushes the accepted fix commit to the advisor's task branch before the re-grade, and graders read `pr-body.md` at the pinned commit of the grading directory.
 - [ ] "Check each report" keeps the outlier rule (a total more than 0.050 from the median) for a council of 3 or more graders, and skips the outlier rule for a council of 2 graders. With 2 graders, `reports.mjs` and the reasons check still apply.
-- [ ] § 2 item 1 commits the artifact itself with `git add -f` when its repository holds `grades.md`. It commits a copy only otherwise, and `grades.md` records the source path and the source SHA of the copy. § 4 item 10 matches this rule.
+- [ ] § 2 item 1 commits the artifact itself with `git add -f` when the artifact is on the advisor's task branch. It commits a copy only otherwise, and `grades.md` records the source path and the source SHA of the copy. § 4 item 10 matches this rule.
 - [ ] No cap applies to a run without `--rounds`, and the stop statistic does not change with `--persona`.
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.
 - [ ] `pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0.

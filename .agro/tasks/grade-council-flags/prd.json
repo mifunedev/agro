@@ -17,7 +17,7 @@
         "The § 0 input table has rows for `--workers <n>` (graders for each batch, default 3, from 1 to 5, the wave cap of `/delegate`), `--batches <n>` (default 1), and `--rounds <n>` (optional hard cap, no default). The text says that without `--rounds` the run loops until `STOP-CONVERGED`, `STOP-OPERATOR`, or `BLOCKED`.",
         "§ 0 defines the council size N as `--workers` × `--batches`, stops with the usage line when N is less than 2, and states the cost of one round as N grader contexts plus one context for each replacement grader.",
         "A rule says that `/grade` runs inline in the active session, and that a forked subagent cannot start graders, so a forked run stops with `BLOCKED`.",
-        "§ 2 says how to pin an artifact that is not at a commit, or that is in a gitignored task folder: commit a copy with `git add -f` in the repository that holds `grades.md`, pin that commit SHA, and record the copy path in `grades.md`.",
+        "§ 2 says how to pin an artifact that is not at a commit, or that is in a gitignored task folder: commit it with `git add -f` on the advisor's task branch, or commit a copy in the grading directory, pin that commit SHA, and record the source of the copy in `grades.md`. US-004 sets the exact rule.",
         "§ 2 names graders `R<k>-G1` to `R<k>-G<N>` and assigns graders to batches by `--workers`.",
         "§ 2 says to save each report byte for byte except for the harness escapes `&lt;`, `&gt;`, and `&amp;`, which the advisor restores to `<`, `>`, and `&`, and says that `reports.mjs` accepts either form.",
         "§ 2 says that the advisor verifies the findings of a rejected report (a failed report or a rejected outlier) and keeps each verified finding. Only the score of a rejected report is discarded.",
@@ -102,16 +102,16 @@
       "description": "As the operator, I want the review pass 3 findings fixed as the supervisor directed.",
       "acceptanceCriteria": [
         "The § 3 round template has one line with the cumulative grader count of the run, replacement graders included.",
-        "§ 4 says that, for a PR, the advisor pushes the accepted fix commit before the re-grade, so the PR head SHA holds the fixed `pr-body.md`.",
+        "§ 4 says that, for a PR, the advisor pushes the accepted fix commit to the advisor's task branch before the re-grade, and graders read `pr-body.md` at the pinned commit of the grading directory.",
         "\"Check each report\" keeps the outlier rule (a total more than 0.050 from the median) for a council of 3 or more graders, and skips the outlier rule for a council of 2 graders. With 2 graders, `reports.mjs` and the reasons check still apply.",
-        "§ 2 item 1 commits the artifact itself with `git add -f` when its repository holds `grades.md`. It commits a copy only otherwise, and `grades.md` records the source path and the source SHA of the copy. § 4 item 10 matches this rule.",
+        "§ 2 item 1 commits the artifact itself with `git add -f` when the artifact is on the advisor's task branch. It commits a copy only otherwise, and `grades.md` records the source path and the source SHA of the copy. § 4 item 10 matches this rule.",
         "No cap applies to a run without `--rounds`, and the stop statistic does not change with `--persona`.",
         "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/grade/SKILL.md` exits 0.",
         "`pnpm vitest run .agro/skills/grade/scripts/__tests__` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Executed: ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned from diff: § 3 template Graders so far line (cumulative, replacements included); § 4 item 8 advisor pushes the accepted PR fix before the re-grade, worker never pushes; Check item 5 outlier rule for 3 or more graders, skipped at 2 with reports.mjs and item 6 still applying; § 2 item 1 commits the artifact itself with git add -f when its repo holds grades.md, copy only otherwise with source path and SHA recorded, item 10 matches; no cap added, stop statistic unchanged. No script change, so no new test. Review pass 4 repair 6e811f06 (round 1): read rule bars graders from grades.md, reports/, personas.md with any git command and limits citation checks to artifact and evidence-base paths; artifact committed in place only on the advisor-owned branch, copy otherwise, never on another agent branch; copy fix loop: worker edits source, advisor inspects diff, commits fresh copy. Executed: ste-check exit 0; vitest exit 0 (57); link check exit 0.",
+      "passes": true,
+      "notes": "Executed: ste-check SKILL.md exit 0; vitest grade tests exit 0 (57); link-providers --check exit 0. Reasoned from diff: § 3 template Graders so far line (cumulative, replacements included); § 4 item 8 advisor pushes the accepted PR fix before the re-grade, worker never pushes; Check item 5 outlier rule for 3 or more graders, skipped at 2 with reports.mjs and item 6 still applying; § 2 item 1 commits the artifact itself with git add -f when its repo holds grades.md, copy only otherwise with source path and SHA recorded, item 10 matches; no cap added, stop statistic unchanged. No script change, so no new test. Review pass 4 repair 6e811f06 (round 1): read rule bars graders from grades.md, reports/, personas.md with any git command and limits citation checks to artifact and evidence-base paths; artifact committed in place only on the advisor-owned branch, copy otherwise, never on another agent branch; copy fix loop: worker edits source, advisor inspects diff, commits fresh copy. Executed: ste-check exit 0; vitest exit 0 (57); link check exit 0. Review pass 5 repair b537df32 (round 2): every grading write on the advisor task branch (grading directory, pin, fix commit, push); fix edits the artifact or its grading copy only, never another checkout; pr-body.md read at the grading commit; --rubric never edited, mapping change writes a new rubric.md version; correctness round records scores only and keeps STOP-CONVERGED. Executed: ste-check exit 0; vitest exit 0 (57); link check exit 0. Words 3941 -> 3846. Criteria US-001 #7 and US-004 #2, #4 reworded to the accepted rule.",
       "dependsOn": [
         "US-001",
         "US-003"
@@ -120,7 +120,7 @@
         ".agro/skills/grade/SKILL.md"
       ],
       "external": false,
-      "commit": "6e811f06",
+      "commit": "b537df32",
       "rounds": 2
     }
   ],
