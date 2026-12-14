@@ -1,6 +1,6 @@
 # Brief: baselayer-locale
 
-State: SEAM. Both stories pass. The review-repair commit `89e879c8` is pushed. `next.sh` prints `ci` and then `review`, because the repair commit is after the first review.
+State: CLOSE. Both stories pass. CI green on `dc45a199` (the upgrade smoke job passed on a rerun after an npm `ETARGET` registry gap). The second `/code-review` pass found nothing; `reviewed` is `dc45a199`. Lessons are written. Next: PR body, ready, merge, release 0.51.1.
 
 - Issue #1760. Draft PR #1761. Branch `bug/1760-baselayer-locale` in worktree `/home/sandbox/harness/.worktrees/bug/1760-baselayer-locale`. Run `bash .agro/skills/delegate/scripts/next.sh --claim` in that worktree after compaction.
 - The fix is in `.devcontainer/mifunetu/zshrc` only. The Dockerfile does not change, and the baselayer stays agro-free.

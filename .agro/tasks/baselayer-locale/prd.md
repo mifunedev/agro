@@ -101,3 +101,15 @@ None
 - [ ] No `ltm` resource remains after the live review.
 
 ## Lessons
+
+- The first `/code-review` found that an unsupported `LC_*` value (macOS `LC_CTYPE=UTF-8`) overrides the `LANG` default. The fix is in this PR (`89e879c8`). The second pass found nothing.
+- The early finding "sshd has no AcceptEnv" was incomplete. Debian `sshd_config` has `AcceptEnv LANG LC_* COLORTERM NO_COLOR`, and the Debian ssh client sends `LANG LC_*`. A default must handle an unsupported forwarded value, not only an empty one.
+- Herdr 0.7.4 sets the pane `TERM` itself. In a pane, `LANG` is the value that the fix changes.
+- `brief.md` and `evidence/` are gitignored. Add them with `git add -f`.
+- The upgrade smoke test installs harnesses from the live npm registry. A registry propagation gap (`ETARGET` for `@aws-sdk/credential-provider-login@^3.973.0`) failed it one time, and a rerun passed.
+- The ssh criterion is external with reasoned evidence, because the secret-exposure guard denied the throwaway key. The operator confirms it after the release.
+- Guard events:
+  - Taken remedy: `analysis.unsupported-heredoc` denied a python stdin edit of `prd.md`. The advisor used the Edit tool, which is the remedy that the guard names.
+  - Disclosed: `analysis.strict-unparseable` denied a compound logging command. The advisor ran simple commands.
+  - Disclosed: the secret-exposure guard denied a `/proc/<pid>/environ` read. The advisor did not retry it.
+  - Disclosed: the secret-exposure guard denied the throwaway ssh key creation. The advisor did not retry it.
