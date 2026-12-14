@@ -26,8 +26,10 @@ Read `brief.md` first after a compaction. Then read the files in § Resume.
 - The review ran on PR #1753 and returned R1 to R8.
 - The advisor reopened US-002 (round 2) for R2 and US-003 (round 1) for R4, R5, R6, and F2. Both were accepted again, at `fec947f1` and `37a03e20`. CI passed on `2762e68f`.
 - The advisor dropped R3, R7, and R8, with reasons in the `blocked` field of `prd.json`.
-- BLOCKED: R1 and the docs drift need a second paid replay over the 15 USD cap. The `blocked` field in `prd.json` holds the options. Wait for supervisor direction.
-- After the decision: run the chosen option, write `reviewed` with the reviewed SHA, extend `## Lessons` with R1 to R8, then run Close, push, CI, and ready.
+- R1 and the docs drift needed a second paid replay over the 15 USD cap. OPERATOR DECISION (relayed by the supervisor): option A. New total replay cap: 21.24 USD (9.24 spent + 12 for the second replay). At most one single-case rerun inside the cap. Over the cap: stop, set `blocked`, report. `prd.json` `reviewNotes` records the decision.
+- US-003 reopened (round 2) and US-005 reopened (round 1). One worker ("R1 fix, docs sync, replay") runs three parts: R1 code fix with red-first tests (checkout symlink, npm-global), docs sync, replay in `evidence/replay-2/` with `evidence/replay-2.md`. The worker commits and does not push.
+- DONE: US-003 re-accepted at `bf5c11bc` (R1) and `2311280c` (help text). US-005 re-accepted at `0487b673`. Replay 2 cost 9.2968 USD, 17/17 matched, no rerun. Task replay total 18.5412 of 21.24 USD. `reviewed` = `2311280cca2a0c603576a28ba203b70cb2376e6a`. Next: Close (Lessons, PR body, `## Manual review`), push, CI green on the head SHA, `gh pr ready`. No merge.
+- (historical) To accept: `git show --stat` each commit (owned paths only, no comments); read the red run; run the gates; confirm `grep -n mifunetu-contract docs/lifecycle-commands.md` shows no trigger text; `jq` sum of `replay-2/R*.json` ≤ 12; sandbox-routing test exit 0. Then write `passes`, `commit`, `notes` with the actual cost, write `reviewed`, extend Lessons with R1-R8 and the replay decision, then Close, push, CI, ready.
 
 ### Open findings for the review step
 
