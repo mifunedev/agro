@@ -4,6 +4,11 @@ export const BIN_LINK = ".local/bin/agro";
 export const BIN_TARGET = `../../${CURRENT_LINK}/node_modules/.bin/agro`;
 export const INSTALL_SET = ".agro/install-set.json";
 export const CLI_PACKAGE = "@mifune/agro";
+export const SAFETY_NET_VERSION = "2.6.8";
+export const GUARD_BIN_LINK = ".local/bin/cc-safety-net";
+export const GUARD_BIN_TARGET = `../../${CURRENT_LINK}/node_modules/.bin/cc-safety-net`;
+export const STAGED_GUARD_MANIFEST = "node_modules/cc-safety-net/package.json";
+export const STAGED_GUARD_BIN = "node_modules/.bin/cc-safety-net";
 
 const VERSION = /^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/;
 const INTEGRITY = /^sha512-[A-Za-z0-9+/]+={0,2}$/;

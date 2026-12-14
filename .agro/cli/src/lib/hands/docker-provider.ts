@@ -7,9 +7,14 @@ import {
   BIN_TARGET,
   CLI_PACKAGE,
   CURRENT_LINK,
+  GUARD_BIN_LINK,
+  GUARD_BIN_TARGET,
   INSTALL_SET,
   isCliVersion,
   parseInstallSet,
+  SAFETY_NET_VERSION,
+  STAGED_GUARD_BIN,
+  STAGED_GUARD_MANIFEST,
   stagedDir,
   type InstallSet,
 } from "../install-set.js";
@@ -54,7 +59,6 @@ export const START_SCRIPT = [
   "ssh-keygen -A",
   "exec /usr/sbin/sshd -D -e",
 ].join(" && ");
-export const SAFETY_NET_VERSION = "2.6.8";
 const SAFETY_NET_BIN = "/usr/local/bin/cc-safety-net";
 const SAFETY_NET_DIR = "/usr/local/lib/node_modules/cc-safety-net";
 const MANAGED_SETTINGS_DIR = "/etc/claude-code";
@@ -111,13 +115,17 @@ export function installSteps(version: string): { step: InstallStep; script: stri
   const current = `"$HOME/${CURRENT_LINK}"`;
   const bin = `"$HOME/${BIN_LINK}"`;
   const pkg = `${CLI_PACKAGE}@${version}`;
+  const guard = `cc-safety-net@${SAFETY_NET_VERSION}`;
+  const guardBin = `"$HOME/${GUARD_BIN_LINK}"`;
   const pending = `"$HOME/${stagedDir(version)}/${PENDING_RECORD}"`;
   const steps: [InstallStep, string[]][] = [
-    ["install", [`mkdir -p ${staged}`, `npm i --prefix ${staged} --save-exact ${pkg}`]],
+    ["install", [`mkdir -p ${staged}`, `npm i --prefix ${staged} --save-exact ${pkg} ${guard}`]],
     [
       "verify",
       [
         `cd ${staged}`,
+        `guard=$(node -p "require('./${STAGED_GUARD_MANIFEST}').version" 2>/dev/null || true)`,
+        `[ "$guard" = ${SAFETY_NET_VERSION} ] && [ -x ./${STAGED_GUARD_BIN} ] || { echo "the staged cc-safety-net is $guard, not ${SAFETY_NET_VERSION}" >&2; exit 1; }`,
         `if ! audit=$(npm audit signatures 2>&1); then printf '%s\\n' "$audit" >&2; exit 1; fi`,
         `grep -q 'verified attestation' <<<"$audit" || { echo 'npm audit signatures reported no verified attestation' >&2; exit 1; }`,
         `provenance=$(npm view ${pkg} dist.attestations.provenance.predicateType)`,
@@ -133,6 +141,8 @@ export function installSteps(version: string): { step: InstallStep; script: stri
         `mkdir -p "$HOME/${dirname(BIN_LINK)}"`,
         `ln -sfn ${BIN_TARGET} "$HOME/${BIN_LINK}.new"`,
         `mv -Tf "$HOME/${BIN_LINK}.new" ${bin}`,
+        `ln -sfn ${GUARD_BIN_TARGET} "$HOME/${GUARD_BIN_LINK}.new"`,
+        `mv -Tf "$HOME/${GUARD_BIN_LINK}.new" ${guardBin}`,
       ],
     ],
     [

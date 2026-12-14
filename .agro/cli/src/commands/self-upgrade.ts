@@ -25,10 +25,15 @@ import {
   CLI_DIR,
   CLI_PACKAGE,
   CURRENT_LINK,
+  GUARD_BIN_LINK,
+  GUARD_BIN_TARGET,
   INSTALL_SET,
   isCliVersion,
   parseInstallSet,
+  SAFETY_NET_VERSION,
   serializeInstallSet,
+  STAGED_GUARD_BIN,
+  STAGED_GUARD_MANIFEST,
   stagedDir,
   type InstallSet,
 } from "../lib/install-set.js";
@@ -192,16 +197,28 @@ function relink(link: string, target: string): void {
   renameSync(next, link);
 }
 
-function makeLive(home: string, version: string): void {
-  relink(join(home, CURRENT_LINK), version);
-  const bin = join(home, BIN_LINK);
+function ensureLink(link: string, target: string): void {
   let linked: string | undefined;
   try {
-    linked = readlinkSync(bin);
+    linked = readlinkSync(link);
   } catch {
     linked = undefined;
   }
-  if (linked !== BIN_TARGET) relink(bin, BIN_TARGET);
+  if (linked !== target) relink(link, target);
+}
+
+function makeLive(home: string, version: string): void {
+  relink(join(home, CURRENT_LINK), version);
+  ensureLink(join(home, BIN_LINK), BIN_TARGET);
+  ensureLink(join(home, GUARD_BIN_LINK), GUARD_BIN_TARGET);
+}
+
+function stagedGuardVersion(dir: string): unknown {
+  try {
+    return JSON.parse(readFileSync(join(dir, STAGED_GUARD_MANIFEST), "utf8"))?.version;
+  } catch {
+    return undefined;
+  }
 }
 
 function npmOut(deps: SelfUpgradeDeps, args: string[], cwd?: string): string {
@@ -266,8 +283,12 @@ function stageAndVerify(home: string, version: string, deps: SelfUpgradeDeps): S
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   try {
-    step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg]));
+    step("stage", () => npmOut(deps, ["i", "--prefix", dir, "--save-exact", pkg, `cc-safety-net@${SAFETY_NET_VERSION}`]));
     return step("verify", () => {
+      const guard = stagedGuardVersion(dir);
+      if (guard !== SAFETY_NET_VERSION || !existsSync(join(dir, STAGED_GUARD_BIN))) {
+        throw new Error(`the staged cc-safety-net is ${JSON.stringify(guard)}, not ${SAFETY_NET_VERSION}`);
+      }
       const audit = deps.npm(["audit", "signatures"], dir);
       if (audit.status !== 0) throw new Error(`npm audit signatures exited ${audit.status} ${audit.stderr.trim()}`.trimEnd());
       if (!audit.stdout.includes("verified attestation")) throw new Error("npm audit signatures reported no verified attestation");
