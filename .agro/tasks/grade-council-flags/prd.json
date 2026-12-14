@@ -147,5 +147,6 @@
       "commit": "2e2a7026"
     }
   ],
-  "pr": 1751
+  "pr": 1751,
+  "blocked": "Final review pass 7 (head CI green, run 49184971706) found correctness defects that can make a grade wrong; per supervisor direction: blocked. (H1) rubric-template.md rule 3 still names `git log` as a grader-checkable command, but SKILL.md § 2 item 3 (US-005) allows only git show, git ls-tree, git grep; graders split on C2 for the same citation. Proposed fix: list the same three commands in the template. (H2) for a PR, § 2 item 3 says graders read the diff at the PR head SHA, but no allowed command yields a multi-commit PR diff (git show <head> shows only the last commit), so graders score a partial PR. Proposed fix: pin the PR base SHA and allow `git diff <base-sha>...<head-sha>`, or commit the PR diff to the grading directory like pr-body.md. (H3) the read rule names one \"pinned SHA\", but the evidence base has its own SHA; a strict grader checks citations at the artifact SHA and flags correct citations. Proposed fix: name the allowed SHAs: artifact, rubric, grading directory, and evidence base. To Lessons (no wrong grade, the run ends BLOCKED): (L1) no pinning path for a --rubric file that is uncommitted or on another agent branch; (L2) a fix worker in a /delegate worktree commits on a worker branch, but § 4 item 10 requires a commit on the advisor task branch."
 }
