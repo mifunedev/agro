@@ -12,7 +12,7 @@ Status: DRAFT
 
 - [ ] `git grep -n "10 graders\|batches of 5\|council of 10\|G10\|/10\|10 totals\|10 grader contexts" -- .agro/skills/grade` prints no line.
 - [ ] The frontmatter `description` of `.agro/skills/grade/SKILL.md` says that the default council is 3 graders in 1 batch, set by `--workers` and `--batches`.
-- [ ] The `argument-hint` value and the § 0 usage line both read `<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>]` after the `/grade` command name.
+- [ ] The `argument-hint` value and the § 0 usage line both start with `<artifact-path-or-PR> [--rubric <path>] [--workers <n>] [--batches <n>] [--rounds <n>]` after the `/grade` command name. US-003 appends `[--persona]`.
 - [ ] The § 0 input table has rows for `--workers <n>` (graders for each batch, default 3, from 1 to 5, the wave cap of `/delegate`), `--batches <n>` (default 1), and `--rounds <n>` (optional hard cap, no default). The text says that without `--rounds` the run loops until `STOP-CONVERGED`, `STOP-OPERATOR`, or `BLOCKED`.
 - [ ] § 0 defines the council size N as `--workers` × `--batches`, stops with the usage line when N is less than 2, and states the cost of one round as N grader contexts plus one context for each replacement grader.
 - [ ] A rule says that `/grade` runs inline in the active session, and that a forked subagent cannot start graders, so a forked run stops with `BLOCKED`.
