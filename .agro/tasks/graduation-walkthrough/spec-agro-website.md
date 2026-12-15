@@ -112,26 +112,30 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 - The terminal has an accessible name, for example `aria-label="agro CLI examples"`. Each pill is a button with `aria-pressed`.
 - The terminal keeps a fixed height, so the hero does not shift while lines appear.
 - Keep the scenario data in one file, for example `src/data/heroTerminal.ts`, so W6 can scan the commands for drift.
+- If the terminal or the Console tab draws the nodes, draw an edge from the brain to the base with the label `docker exec`. The edge shows how the brain reaches a base: a base has no sshd and no `agro` (`spec-agro.md` decision 11).
 
 #### Node lifecycle scroll section (W8a)
 
-A new section sits below the hero. The section uses sticky scrollytelling: a terminal stays pinned in one column while the steps scroll past in the other column. Each step that enters the viewport replaces the terminal content with the commands of that step.
+A new section sits below the hero. The section uses sticky scrollytelling: a terminal stays pinned in one column while the steps scroll past in the other column. Each step that enters the viewport replaces the terminal content with the commands of that step. The node names follow `spec-agro.md` decision 6: `agro-<profile>[-<n>]`.
 
 | Step | Story | Typed commands | Output lines |
 |---|---|---|---|
-| 1 | Create a hand. | `agro node create api --project mifunedev/agro`, `agro node exec api --project mifunedev/agro -- pnpm dev` | Hand `api` running. Dev server on port `<port>`. |
-| 2 | Pause the hand. | `agro node pause api` | Hand `api` paused. |
-| 3 | Resume the hand. | `agro node resume api` | Hand `api` running. |
-| 4 | Fork the hand. | `agro node fork api <fork-name>` | Hand `<fork-name>` running. |
-| 5 | Destroy a disposable base. | `agro node create ci --profile base`, `agro node exec ci --project mifunedev/agro -- sh -c 'pnpm build && pnpm test'`, `agro node destroy ci --yes` | Build passed. Tests passed. Node `ci` destroyed. |
-| 6 | Create an app (proposed). | `agro app create <app>` | `<output>` |
-| 7 | Configure a domain (proposed). | `agro domain add <domain>` | `<output>` |
-| 8 | Promote (proposed). | `agro promote <app>` | `<output>` |
+| 1 | Create a hand. | `agro node create agro-hand --project mifunedev/agro`, `agro node exec agro-hand --project mifunedev/agro -- pnpm dev` | Hand `agro-hand` running. Dev server on port `<port>`. |
+| 2 | Run build and test on a base, then throw the base away. | `agro node create agro-base --profile base`, `agro node exec agro-base --project mifunedev/agro -- sh -c 'pnpm build && pnpm test'`, `agro node destroy agro-base --yes` | Build passed. Tests passed. Node `agro-base` destroyed. |
+| 3 | Pause the hand. | `agro node pause agro-hand` | Hand `agro-hand` paused. |
+| 4 | Fork the paused hand. | `agro node fork agro-hand --name agro-hand-2` | `<output>` |
+| 5 | Resume the hand. | `agro node resume agro-hand` | Hand `agro-hand` running. |
+| 6 | Create an app (adopted proposal). | `agro app create <app>` | `<output>` |
+| 7 | Add a domain (adopted proposal). | `agro domain add <domain>` | TLS certificate issued. (Open item 4.) |
+| 8 | Promote the app to production (adopted proposal). | `agro app promote <app> --to production` | `<output>` |
+
+Step 4 comes after step 3, because a docker fork needs a stopped source. The docker provider refuses a running source with `fork needs a stopped source; run agro hands pause <source> first` (`mifunedev/agro` `development` at `fd4ad46e`, `.agro/cli/src/lib/hands/docker-provider.ts:970`). The help text of `agro hands` states the same rule (`.agro/cli/src/commands/hands.ts:428-429`). On docker, `pause` runs `docker stop` (`hands.ts:430`).
 
 **Rules.**
 - The W8 rules apply: real transcripts, reduced motion, an accessible name, a fixed height, and one data file, for example `src/data/nodeLifecycleScroll.ts`.
 - With `prefers-reduced-motion`, the terminal does not pin. Each step renders its final terminal state inline.
-- Steps 6 to 8 show proposed verbs. The section ships steps 6 to 8 only after the operator accepts each verb (Open items). Until then, the section shows steps 1 to 5.
+- Step 2 draws an edge from the brain to `agro-base` with the label `docker exec`. The edge shows how the brain reaches a base (`spec-agro.md` decision 11).
+- Steps 6 to 8 show adopted proposals. Each verb still needs CLI work (Open items). The section ships steps 6 to 8 only after an AGRO release implements each verb and gives a real transcript. Until then, the section shows steps 1 to 5.
 
 ## Finding for spec-agro.md
 
@@ -159,7 +163,7 @@ A new section sits below the hero. The section uses sticky scrollytelling: a ter
 | W4 FAQ | `faqs.ts` one sentence. | E1. |
 | W5 Posts | `agro-getting-started.md` rewrite and tape, `run-agro-on-mifune-console.md`, `first-sandbox-agent-auth.md`. | E1, E3 (brain setup). |
 | W6 Drift check | `check-docs-drift.mjs` and its tests. | Can land now for the 0.51.0 staleness; the `agro hands` rule lands after decision 14. |
-| W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. W8a: the node lifecycle scroll section below the hero. | E1 release transcripts for the output lines. W8a steps 6 to 8: the Open items. |
+| W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. W8a: the node lifecycle scroll section below the hero. | E1 release transcripts for the output lines. W8a steps 6 to 8: the CLI work of the Open items. |
 | W7 Rebuild | Rebuild the site after the AGRO release, so `/docs/agro/*`, `get-agro.sh`, and `agro.js` pick up E10. | The AGRO release. |
 
 Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder output. Then merge W1 to W5 and W8 in one PR after the AGRO release that adds `agro node`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
@@ -175,11 +179,15 @@ Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder outp
 
 ## Open items
 
-These verbs appear only in W8a. `spec-agro.md` does not define them.
+The operator adopted three verbs as proposals on 2026-12-15. The verbs appear only in W8a. `spec-agro.md` does not define them, and no AGRO release implements them. Each verb needs CLI work before W8a ships steps 6 to 8.
 
-1. `agro app create <app>` (proposed): the operator decides the verb, its arguments, and its output.
-2. `agro domain add <domain>` (proposed): the operator decides the verb, its arguments, and how a domain attaches to an app.
-3. `agro promote <app>` (proposed): the operator decides the verb, its source, and its target.
+1. `agro app create <app>` (adopted proposal): the CLI work defines its arguments and its output.
+2. `agro domain add <domain>` (adopted proposal): the CLI work defines its arguments and how a domain attaches to an app.
+3. `agro app promote <app> --to production` (adopted proposal): this form replaces the earlier `agro promote <app>`. The CLI work defines the source of the promotion and each other target.
+
+One open item remains:
+
+4. Confirm the output line `TLS certificate issued` of `agro domain add` (step 7) against a real transcript.
 
 ## Out of scope
 

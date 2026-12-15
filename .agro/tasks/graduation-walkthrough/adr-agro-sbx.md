@@ -94,7 +94,8 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - Operator credentials on a brain stay a documented risk, not a technical control (decision 9).
 - The node user changes (decision 22). 76 files under `.devcontainer`, `.agro/scripts`, `.agro/install`, `.agro/cli/src`, and `docs` name `/home/sandbox`. The harness bind mount moves from `/home/sandbox/harness` to `/home/mifunetu/harness`. The ssh destination and the `docker exec` user change from `sandbox` to `mifunetu`. Each stored git remote `sandbox@<host>` needs a new URL.
 - An existing node keeps the user `sandbox` until a recreate on the new image. The uid stays 1000, so the home volume keeps valid ownership. Absolute paths in the volume that name `/home/sandbox` break.
-- Recommended migration rule, open for the operator: new images create `mifunetu` and keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`.
+- Migration rule (decision 22, operator decision on 2026-12-15): new images create only `mifunetu` (uid 1000, home `/home/mifunetu`). New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the same window as the `agro hands` alias (decision 14). The next release removes the symlink. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`.
+- Open: does the console VM use the image `mifunetu`? console-provider.ts:210 uses `sandbox@`. The console team answers before C1.
 
 ### Retirement / Consolidation
 
@@ -104,7 +105,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - The manual `agro workspace create` and `agro harness install` steps for a new brain. The verbs stay for repair.
 - The "other mode" `recreate` refusal.
 - The docker scale "N CPUs and 2N GiB".
-- The user `sandbox` in new images, replaced by `mifunetu` (decision 22). If the operator keeps the symlink `/home/sandbox`, the next release removes the symlink.
+- The user `sandbox` in new images, replaced by `mifunetu` (decision 22). The symlink `/home/sandbox` stays for one release, and the next release removes the symlink.
 - The `agro sandbox` refusal stays. Its text, and the `stop` and `ps` refusals, name `agro node` (E1).
 
 ### Migration / Sequencing
@@ -115,7 +116,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 4. E3 (brain setup), E4 (profile change through `recreate`), E6 (`list` with PROFILE and SIZE), and E7 (safety and host-only authority).
 5. E10: docs, the hands skill, and one paid routing replay.
 6. Console C1–C8 in the order of spec-agro-console.md, after E0 and E5.
-7. Alias removal in the next release (decision 14).
+7. Alias removal and removal of the symlink `/home/sandbox` in the next release (decisions 14 and 22).
 
 Existing docker hands and brains need no recreate. `list` derives the profile from the socket mount and the `agro` install. Registry sandboxes follow lifecycle-commands.md:117-122 with the new verbs: `agro node destroy <name> --keep-volume`, `agro node create <name> --profile brain --volume <volume>`, then `agro node shell <name>`.
 

@@ -1,6 +1,6 @@
 # Spec: one node noun with profiles (docker provider)
 
-Status: PROPOSAL. The operator decided each item under "Decisions". One open item remains: the migration rule of decision 22. An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. `spec-agro-console.md` holds the console and exe.dev providers. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
+Status: PROPOSAL. The operator decided each item under "Decisions". One open item remains: does the console VM use the image `mifunetu` (decision 22)? An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. `spec-agro-console.md` holds the console and exe.dev providers. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
 
 ## Goal
 
@@ -189,9 +189,9 @@ The docker socket gives host root (#1756 decision 8).
    - `recreate` keeps the home volume, and the uid stays 1000, so file ownership on the volume stays valid. Absolute paths in the volume that name `/home/sandbox` break.
    - Console nodes: console-provider.ts:210 also uses `sandbox@`. Open: `<does the console VM use the image mifunetu?>`. The console team answers before C1.
 
-   Recommended migration rule (open item for the operator):
-   - New images create `mifunetu` (uid 1000) with the home `/home/mifunetu`. The image adds no second account.
-   - New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the alias window of decision 14. The next release removes the symlink.
+   Migration rule (decided; operator decision on 2026-12-15):
+   - New images create only `mifunetu` (uid 1000) with the home `/home/mifunetu`. The image adds no second account.
+   - New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the alias window of `agro hands` (decision 14). The next release removes the symlink.
    - At create, the CLI records the login user in a node label. The CLI reaches a node without the label as `sandbox`.
 
    Reason for the rule: the symlink keeps old absolute paths in the home volume and in scripts working for one release. The label lets one CLI reach old and new nodes.
@@ -224,7 +224,7 @@ The docker socket gives host root (#1756 decision 8).
 | 19 console dockerd | None. | Drop dockerd from the diagram: it contradicts the console design. | The console team confirms before C3 (precondition in C3). |
 | 20 console destroy test | None. | C6 changes the API: decision 10 needs a change only if the API permits the destroy. | C6 adds a test; if the API permits the destroy, C6 changes the API (precondition in C6). |
 | 21 roles | None. | Build and test on the hand: they compete with the dev server for the CPUs and memory of the hand. A CLI rule that refuses a test on a hand: the CLI cannot see the intent of a command. | The docs show a base for build and test and a hand for the dev server (E10). |
-| 22 node user | None. #1756 keeps the user `sandbox` (.devcontainer/Dockerfile:64). | Keep `sandbox`: the prompt `sandbox@agro-brain` does not name the image. A second account `sandbox` with uid 1000: two names for one account. | Each mount, script, doc, and ssh destination that names `sandbox` changes (E11). Old nodes keep `sandbox` until a recreate. |
+| 22 node user | None. #1756 keeps the user `sandbox` (.devcontainer/Dockerfile:64). | Keep `sandbox`: the prompt `sandbox@agro-brain` does not name the image. A second account `sandbox` with uid 1000: two names for one account. No symlink: old absolute paths that name `/home/sandbox` break at once. | Each mount, script, doc, and ssh destination that names `sandbox` changes (E11). Old nodes keep `sandbox` until a recreate. The symlink `/home/sandbox` stays for one release. A node label records the login user. |
 
 ## Evidence for the change
 
@@ -249,7 +249,7 @@ Each epic maps one gap between the current CLI and this spec.
 | E8 Vocabulary | The banner prints the tiers `sandbox`, `hand`, and `brain` (tier-banner.sh:26-39). | The banner prints `base`, `hand`, and `brain`. The `AGENTS.md` glossary applies decision 5. | E0 |
 | E9 Console | See `spec-agro-console.md` C1. | See C1. | See C1. |
 | E10 Docs and replay | `docs/lifecycle-commands.md` (line 87) and `.agro/skills/hands/SKILL.md` (lines 54, 61) use `agro hands`. | Each doc, skill, and CLI test uses `agro node` and the profiles. One paid routing replay re-records the hashes. The last replay had a cap of 12 USD per run (.agro/tasks/tier-model/brief.md:27). | E1 to E8 |
-| E11 Node user | The image creates the user `sandbox` with the home `/home/sandbox` (.devcontainer/Dockerfile:64, 107-108). The CLI reaches each node as `sandbox` (docker-provider.ts:589, lifecycle.ts:141). | The image creates `mifunetu`, uid 1000, home `/home/mifunetu` (decision 22). The prompt reads `mifunetu@agro-brain`. The mounts, scripts, tests, and docs name `/home/mifunetu`. The CLI reaches each node as its recorded user. Migration rule: open item of decision 22. | E0 |
+| E11 Node user | The image creates the user `sandbox` with the home `/home/sandbox` (.devcontainer/Dockerfile:64, 107-108). The CLI reaches each node as `sandbox` (docker-provider.ts:589, lifecycle.ts:141). | The image creates `mifunetu`, uid 1000, home `/home/mifunetu` (decision 22). The prompt reads `mifunetu@agro-brain`. The mounts, scripts, tests, and docs name `/home/mifunetu`. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`. The symlink `/home/sandbox → /home/mifunetu` stays for one release (decision 22). | E0 |
 
 Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E7, then E10. E9 = C1 (console order).
 
@@ -267,10 +267,10 @@ Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E
 - Existing exe.dev nodes have no profile today (lifecycle-commands.md:856-858) and run `agro` (lifecycle-commands.md:871-872), so each reads as `hand` (precondition in C7).
 - Registry sandboxes, for example `agro-sbx-local`, follow the path of lifecycle-commands.md:117-122 with the new verbs: `agro node destroy <name> --keep-volume`, `agro node create <name> --profile brain --volume <volume>`, then `agro node shell <name>`. Each registry sandbox keeps its name, which still matches `agro-*`.
 - Existing console nodes (console C1): during the alias window, the CLI maps `--profile agro` and `--profile sandbox` to `hand` (K1) and prints the new name. After the API map ends, each old node keeps running and reads as `hand`.
-- Node user: each existing node keeps the user `sandbox` until a recreate on the new image (decision 22, E11). Each stored git remote `sandbox@<host>` needs a new URL.
+- Node user: each existing node keeps the user `sandbox` until a recreate on the new image (decision 22, E11). The CLI reaches a node without the login-user label as `sandbox`. New images keep the symlink `/home/sandbox → /home/mifunetu` for one release, and the next release removes the symlink. Each stored git remote `sandbox@<host>` needs a new URL.
 
 ## Open decisions
 
-- The migration rule of decision 22: keep or drop the compatibility symlink `/home/sandbox → /home/mifunetu`, and the node label for the login user. Recommendation: keep the symlink for one release, and add the label.
+- Does the console VM use the image `mifunetu` (decision 22)? The console team answers before C1.
 
-Each other former open item is a decision (13–21). Preconditions sit in their epics.
+Each other former open item is a decision (13–22). Preconditions sit in their epics.
