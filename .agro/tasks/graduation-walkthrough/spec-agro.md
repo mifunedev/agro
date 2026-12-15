@@ -104,8 +104,9 @@ The docker socket gives host root (#1756 decision 8).
 |---|---|---|
 | Only `brain` gets the socket. | `create` and `recreate` mount `/var/run/docker.sock` only for `--profile brain`. Today `--docker-socket` sets the mount (lifecycle-commands.md:1048-1050). | A Docker endpoint other than the default unix socket: exit 1, no node. |
 | Destroy a brain. | `agro sandbox destroy` asks for the typed name, as `agro destroy` does today (lifecycle-commands.md:1243-1245, 1257-1259). `--yes` skips the prompt. | Wrong name: no change. No terminal and no `--yes`: the command refuses (lifecycle-commands.md:1254-1255). |
-| Create, upgrade, or destroy a docker brain. | The CLI refuses inside a brain (decision 7). | Exit 1, no change. |
-| `shell` and `exec` on `base`. | Decision 11: both verbs use `docker exec`, which needs the Docker endpoint, so only the host or a brain runs them. The caller gains no privilege. | No Docker endpoint: exit 1. || `--desktop` | Console only. Docker refuses `--desktop` today (lifecycle-commands.md:1215-1218). | Exit 1. |
+| Create, recreate to, or destroy a docker brain. | The CLI refuses inside a brain (decision 7). | Exit 1, no change. |
+| `shell` and `exec` on `base`. | Decision 11: both verbs use `docker exec`, which needs the Docker endpoint, so only the host or a brain runs them. The caller gains no privilege. | No Docker endpoint: exit 1. |
+| `--desktop` | Console only. Docker refuses `--desktop` today (lifecycle-commands.md:1215-1218). | Exit 1. |
 | `--operator` | Docker refuses `--operator` today (lifecycle-commands.md:738-739), so `--operator` has no meaning on docker. Console and exe.dev: `spec-agro-console.md` § Authority. | Exit 1. |
 
 ## Decisions
@@ -197,3 +198,4 @@ Order: E0, then E1, E5, and E8 in parallel, then E2, then E3, E4, E6, and E7, th
 | O5 | Fact to confirm: the CPUs of each console size and the memory of `n2` and `n8`. | (a) The ADR lists the console values. (b) Docker values only. | (a): one vocabulary, one meaning. | E5, C4 |
 | O6 | Fact to confirm: what each old console profile installs (lifecycle-commands.md:779-780). | (a) Neither exceeds `hand`: K1 stands. (b) One exceeds `hand`: remap it. | (a), after the console team confirms. | C1 |
 | O7 | Console design, to confirm: each console VM runs its own dockerd, with no host socket. | (a) Confirmed: the console diagram stands. (b) Not confirmed: the diagram drops dockerd. | (a), after the console team confirms. | C3 |
+| O8 | Fact to confirm: does the console API refuse a brain token's destroy of a brain that `--operator` created (decision 10)? | (a) Yes: C6 adds a test. (b) No: C6 changes the API. | Confirm before C6. | C6 |
