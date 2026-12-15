@@ -5,11 +5,23 @@ Status: ready for handoff. Date: 2026-12-15. The supervisor wrote this brief for
 ## 1. Contract
 
 - Spec: `.agro/tasks/graduation-walkthrough/spec-agro-website.md`, sections `### Hero terminal (W8)` and the node lifecycle scroll section (W8a), the W8 row of `## Epics`, `## Verification`, and `## Open items`.
-- Source of truth for the design: the mock in `projects/ryaneggz/pages/agro-website-hero/`, branch `agro-website-hero`, PR https://github.com/ryaneggz/pages/pull/135. Read `README.md` (focus rules, motion, open decisions 1 to 27) and `HISTORY.md` (one commit per version) in that folder.
+- Source of truth for the design: the mock in `projects/ryaneggz/pages/agro-website-hero/`. PR https://github.com/ryaneggz/pages/pull/135 is merged to `ryaneggz/pages` `main` (merge `7751e8f`). The later commit `0887247` sets the hero session to 45.0 s. Read `README.md` (focus rules, motion, open decisions 1 to 32) and `HISTORY.md` (one commit per version) in that folder.
 - Upstream decisions: `.agro/tasks/graduation-walkthrough/spec-agro.md` decisions 6 (noun `agro node`, machine names `agro-<profile>[-<n>]`), 21 (hand = dev environment, base = disposable build and test), and 22 (node user `mifunetu`). ADR: https://github.com/mifunedev/agro/issues/1766 (Draft).
 - Target repository: `mifunedev/website`. The clone is `projects/mifunedev/website`. It is 43 commits behind `origin/master`. Pull before you branch.
 
-The spec W8 text names a Magic UI Terminal and five scenario pills. The mock replaced both with its own session engine and chapter buttons, and the operator approved the mock. Where the spec and the mock differ, the mock wins. Record each difference in the PR body.
+The operator approved the mock, and the spec W8 and W8a text now matches it (README decisions 10 and 29). Where the spec and the mock differ, the mock wins. Record each difference in the PR body.
+
+### Approved recommendations
+
+The operator approved the mock README recommendations on 2026-12-15. Apply these at the port:
+
+- Decision 1: replace each placeholder output line, timing, and size with lines from real release transcripts. Then set `PLACEHOLDER_OUTPUT` to `false`.
+- Decision 2: adopt the same `@fontsource` mono font (JetBrains Mono) on the website.
+- Decision 22: fill the fork `ssh host:` line from a release transcript, together with decision 1.
+- Decision 28: use the website `ConsoleStartButton` and icons. Change the website graphic from `agro hands` to `agro node`.
+- Decision 31: check that the docs links `/docs/agro/intro` and `/docs/console/nodes#brain-and-hands` resolve on the website.
+
+The operator approved each other README recommendation ("accept") as written. The spec `## Open items` lists the operator decisions that stay open.
 
 ## 2. Route
 
@@ -36,13 +48,12 @@ The spec W8 text names a Magic UI Terminal and five scenario pills. The mock rep
 
 ## 5. Criteria already met
 
-- The mock passes `pnpm build` and 306 tests (`pnpm exec vitest run`) in `projects/ryaneggz/pages/agro-website-hero/`.
+- The mock passes `pnpm build` and 4407 tests (`pnpm exec vitest run`) in `projects/ryaneggz/pages/agro-website-hero/`.
 - Five design graders scored the mock 0.898 under rubric v1 (STOP-CONVERGED). The record is `.agro/tasks/graduation-walkthrough/hero-grade/grades.md` on branch `task/grade-sandbox-spec`.
 - The specs and ADR #1766 already use `agro node`, `agro-<profile>` names, the `mifunetu` user, and `agro app create <app> --node <node> --port <port>`.
 
 ## 6. Facts not in a file
 
-- A worker is fixing the desktop fallback in the mock (`layoutHero` returned null at some desktop widths, so the compact diagram showed on desktop). Port the mock after that fix lands in PR #135. Check `HISTORY.md` for an iter-15 row.
 - The operator views the mock on port 3500. A Vite dev server in Herdr tab `dev-terminal-mock` (pane `wB:pB`) serves `projects/ryaneggz/pages/agro-website-hero`. Do not stop it. Use another port for the website dev server, and check that the port is free first.
 - The operator's browser may be narrower than 1440 px, for example about 1230 CSS px at 125% scaling. Test that width.
 - The operator may keep VS Code open on these folders. A stale editor buffer reverted one file once. After each edit round, compare the edited files against a copy.

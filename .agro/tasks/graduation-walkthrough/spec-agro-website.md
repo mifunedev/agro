@@ -90,53 +90,57 @@ Two posts are already stale today. 0.51.0 retired `agro sandbox install`. AGRO 0
 
 ### Hero terminal (W8)
 
-The operator wants an animated terminal in the hero, in the style of the Magic UI Terminal (https://magicui.design/docs/components/terminal). The terminal shows one command per intent.
+The hero shows one continuous `agro` terminal session, from install to fleet. The operator approved the mock in `projects/ryaneggz/pages/agro-website-hero/` (2026-12-15, README decision 10). Port the mock. Its `README.md` holds the full design: focus rules, motion, layout, and open decisions. Where this section and the mock differ, the mock wins.
 
-**Component.** Install the Magic UI component with the shadcn CLI: `pnpm dlx shadcn@latest add @magicui/terminal`. The site already has `components.json`, Tailwind 4, and `framer-motion` 12 (`package.json:30, 63`). The component exports `Terminal`, `TypingAnimation`, and `AnimatedSpan`. With `sequence` (default `true`), each line starts after the previous line ends. With `startOnView` (default `true`), the animation starts when the terminal enters the viewport. The CLI adds the component at `src/components/ui/terminal.tsx`. Check the dependencies that the CLI adds, and keep one motion library.
+**Engine.** The mock uses its own session engine (`src/lib/useTerminalSession.ts`, `src/lib/sessionTimeline.ts`, `src/lib/sessionPlayer.ts`) and its own window (`src/components/TerminalSession.tsx`). Do not install the Magic UI Terminal or run the shadcn CLI. The right column holds the terminal only, with no Terminal|Console tab. `motion` is the only runtime dependency that the port adds beyond React.
 
-**Placement.** `src/sections/HeroSection.tsx:278` holds a two-column grid. The right column holds `ConsoleHeroPreview` (`HeroSection.tsx:109-260`), the console node cards. Recommended: a two-tab switch in the right column, **Terminal** (default) and **Console**. The tab switch keeps the console preview and adds no height. Alternative: replace `ConsoleHeroPreview` with the terminal. The alternative removes the console price sample from the first screen.
+**Session.** The session plays once. At the end it holds the finished terminal and the full diagram, and the session button changes to Replay. Replay starts the session again from step 0. The install command is a prelude. After it, a row of five chapter markers (Brain, Hand, Base, Console, Fleet) jumps the session to the first command of that chapter. The chapter markers replace the scenario pills.
 
-**Scenarios.** A row of pills above the terminal selects one scenario. The terminal advances to the next scenario after the last line, and a pill click restarts the terminal at that scenario.
+| Chapter | Typed commands |
+|---|---|
+| (prelude) | `npm install -g @mifune/agro` |
+| Brain | `agro node create agro-brain --profile brain --harness claude`, `agro node shell agro-brain` |
+| Hand | `agro node create agro-hand --profile hand --project mifunedev/website`, `agro node exec agro-hand -- pnpm dev` |
+| Base | `agro node create agro-base --profile base --project mifunedev/website`, `agro node exec agro-base -- sh -c 'pnpm build && pnpm test'` |
+| Console | `agro auth login`, `agro node create agro-hand-2 --provider console --profile hand --spec n4 --operator` |
+| Fleet | `agro node list` |
 
-| Pill | Typed commands | Output lines |
-|---|---|---|
-| Brain | `npm install -g @mifune/agro`, `agro node create brain --profile brain`, `agro node shell brain` | Socket mounted. Workspace created. `claude` installed. |
-| Hand | `agro node create api --project mifunedev/agro`, `agro node exec api --project mifunedev/agro -- pnpm dev` | Hand `api` running. Dev server on port `<port>`. |
-| Base | `agro node create ci --profile base`, `agro node exec ci --project mifunedev/agro -- sh -c 'pnpm build && pnpm test'`, `agro node destroy ci --yes` | No `agro`, no socket. Build passed. Tests passed. Node `ci` destroyed. |
-| Console | `agro auth login`, `agro node create demo --provider console --spec n4 --operator` | Node `demo` running, `n4` (2 vCPU, 4 GB). |
-| Fleet | `agro node list` | The table `NAME PROVIDER PROFILE SIZE STATUS` with one brain and two hands. |
+**Diagram.** From 1024px wide, the node diagram renders in the hero background behind the text and the terminal. Below 1024px, a compact diagram sits under the terminal and the chapter row. The diagram draws an edge from the brain to the base with the label `docker exec`. A base has no sshd and no `agro` (`spec-agro.md` decision 11).
 
 **Rules.**
-- Copy each output line from a real transcript of the AGRO release that adds `agro node`. Until that release, label each output line as a placeholder in the PR, and do not merge.
-- With `prefers-reduced-motion`, render the final state of the selected scenario with no animation. `HeroSection.tsx` already reads `useReducedMotion` (line 5).
-- The terminal has an accessible name, for example `aria-label="agro CLI examples"`. Each pill is a button with `aria-pressed`.
+- Copy each output line from a real transcript of the AGRO release that adds `agro node`. Until that release, `PLACEHOLDER_OUTPUT` stays `true`, the placeholder notice shows, and the PR does not merge.
+- With `prefers-reduced-motion`, the session plays with no animation, and it does not loop.
+- The terminal has the accessible name `agro CLI session`. The chapter markers use `aria-current="step"`.
 - The terminal keeps a fixed height, so the hero does not shift while lines appear.
-- Keep the scenario data in one file, for example `src/data/heroTerminal.ts`, so W6 can scan the commands for drift.
-- If the terminal or the Console tab draws the nodes, draw an edge from the brain to the base with the label `docker exec`. The edge shows how the brain reaches a base: a base has no sshd and no `agro` (`spec-agro.md` decision 11).
+- Keep the session data in one file, `src/data/heroTerminal.ts`, so W6 can scan the commands for drift.
 
 #### Node lifecycle scroll section (W8a)
 
-A new section sits below the hero. The section uses sticky scrollytelling: a terminal stays pinned in one column while the steps scroll past in the other column. Each step that enters the viewport replaces the terminal content with the commands of that step. The node names follow `spec-agro.md` decision 6: `agro-<profile>[-<n>]`.
+A new section sits below the hero. The section uses sticky scrollytelling. A figure with a diagram and a terminal stays pinned in one column. The steps scroll past in the other column. Each step that enters the viewport types the command of that step in the terminal. The operator approved the mock (README decision 29). All step data lives in one file, `src/data/nodeStory.ts`. The node names follow `spec-agro.md` decision 6: `agro-<profile>[-<n>]`. The repository is `mifunedev/website`.
 
-| Step | Story | Typed commands | Output lines |
+The story starts from a prelude: the brain, and a base that already ran the hero's build and passed its tests. A `docker exec` edge connects the brain to the base in the prelude and in step 1.
+
+| Step | Story | Typed command | Output lines |
 |---|---|---|---|
-| 1 | Create a hand. | `agro node create agro-hand --project mifunedev/agro`, `agro node exec agro-hand --project mifunedev/agro -- pnpm dev` | Hand `agro-hand` running. Dev server on port `<port>`. |
-| 2 | Run build and test on a base, then throw the base away. | `agro node create agro-base --profile base`, `agro node exec agro-base --project mifunedev/agro -- sh -c 'pnpm build && pnpm test'`, `agro node destroy agro-base --yes` | Build passed. Tests passed. Node `agro-base` destroyed. |
-| 3 | Pause the hand. | `agro node pause agro-hand` | Hand `agro-hand` paused. |
-| 4 | Fork the paused hand. | `agro node fork agro-hand --name agro-hand-2` | `<output>` |
-| 5 | Resume the hand. | `agro node resume agro-hand` | Hand `agro-hand` running. |
-| 6 | Create an app (adopted proposal). | `agro app create web --node agro-hand --port 3000` | `<output>` |
-| 7 | Add a domain (adopted proposal). | `agro domain add <domain>` | TLS certificate issued. (Open item 4.) |
-| 8 | Promote the app to production (adopted proposal). | `agro app promote <app> --to production` | `<output>` |
+| 1 | Create a hand. | `agro node create agro-hand --profile hand --project mifunedev/website` | Cloned `mifunedev/website`. Hand `agro-hand` running. |
+| 2 | Throw the base away. | `agro node destroy agro-base --yes` | `destroyed agro-base` |
+| 3 | Pause the hand. | `agro node pause agro-hand` | `paused agro-hand` |
+| 4 | Fork the paused hand. | `agro node fork agro-hand --name agro-hand-2` | `name:`, `status:`, `spec:` (no `ssh host:` until a transcript gives it) |
+| 5 | Resume the hand. | `agro node resume agro-hand` | `resumed agro-hand` |
+| 6 | Create an app (adopted proposal). | `agro app create web --node agro-hand --port 3000` | App `web` created on `agro-hand`. |
+| 7 | Add a domain (adopted proposal). | `agro domain add app.example.com --app web` | Domain `app.example.com` → `web`. TLS certificate issued. (Open item 5.) |
+| 8 | Promote the app to production (adopted proposal). | `agro app promote web --to production` | `web` promoted to production. |
+
+Step 1 does not type `pnpm dev`, because the hero already shows it. Step 2 shows only the destroy, because the base starts in the prelude.
 
 Step 4 comes after step 3, because a docker fork needs a stopped source. The docker provider refuses a running source with `fork needs a stopped source; run agro hands pause <source> first` (`mifunedev/agro` `development` at `fd4ad46e`, `.agro/cli/src/lib/hands/docker-provider.ts:970`). The help text of `agro hands` states the same rule (`.agro/cli/src/commands/hands.ts:428-429`). On docker, `pause` runs `docker stop` (`hands.ts:430`).
 
-Step 6 uses the form `agro app create <app> --node <node> --port <port>`. The `--port` value is the port that the app listens on. In the example, port `3000` is the port of the `pnpm dev` server of the hand from step 1.
+Step 6 uses the form `agro app create <app> --node <node> --port <port>`. The `--port` value is the port that the app listens on. In the example, port `3000` is the port of the `pnpm dev` server that the hero starts on the hand.
 
 **Rules.**
-- The W8 rules apply: real transcripts, reduced motion, an accessible name, a fixed height, and one data file, for example `src/data/nodeLifecycleScroll.ts`.
-- With `prefers-reduced-motion`, the terminal does not pin. Each step renders its final terminal state inline.
-- Step 2 draws an edge from the brain to `agro-base` with the label `docker exec`. The edge shows how the brain reaches a base (`spec-agro.md` decision 11).
+- The W8 rules apply: real transcripts, a fixed terminal height, and one data file, `src/data/nodeStory.ts`.
+- With `prefers-reduced-motion`, the figure does not pin. The section shows the start card and one card for each step, with no animation and no transition (README decision 30).
+- The `docker exec` edge from the brain to `agro-base` shows how the brain reaches a base (`spec-agro.md` decision 11). Step 2 removes the edge with the base.
 - Steps 6 to 8 show adopted proposals. Each verb still needs CLI work (Open items). The section ships steps 6 to 8 only after an AGRO release implements each verb and gives a real transcript. Until then, the section shows steps 1 to 5.
 
 ## Finding for spec-agro.md
@@ -165,7 +169,7 @@ Step 6 uses the form `agro app create <app> --node <node> --port <port>`. The `-
 | W4 FAQ | `faqs.ts` one sentence. | E1. |
 | W5 Posts | `agro-getting-started.md` rewrite and tape, `run-agro-on-mifune-console.md`, `first-sandbox-agent-auth.md`. | E1, E3 (brain setup). |
 | W6 Drift check | `check-docs-drift.mjs` and its tests. | Can land now for the 0.51.0 staleness; the `agro hands` rule lands after decision 14. |
-| W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. W8a: the node lifecycle scroll section below the hero. | E1 release transcripts for the output lines. W8a steps 6 to 8: the CLI work of the Open items. |
+| W8 Hero terminal | Port the approved mock. Own session engine, one play with Replay, five chapter markers. Diagram in the hero background from 1024px, compact diagram below 1024px. `motion` is the only added runtime dependency. W8a: the node lifecycle scroll section below the hero. | E1 release transcripts for the output lines. W8a steps 6 to 8: the CLI work of the Open items. |
 | W7 Rebuild | Rebuild the site after the AGRO release, so `/docs/agro/*`, `get-agro.sh`, and `agro.js` pick up E10. | The AGRO release. |
 
 Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder output. Then merge W1 to W5 and W8 in one PR after the AGRO release that adds `agro node`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
@@ -176,7 +180,7 @@ Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder outp
 - `pnpm test` passes, including `scripts/check-docs-drift.test.mjs` and `scripts/sync-agro-docs.test.mjs`.
 - An agent-browser journey shows the landing graphic, `/docs/console/nodes#brain-and-hands`, the glossary, and the getting-started post with `agro node` commands.
 - After W7, `/docs/agro/lifecycle-commands` shows `agro node`.
-- W8: an agent-browser recording of the hero at desktop and mobile widths shows each pill, the auto-advance, and the reduced-motion final state. Lighthouse shows no layout shift from the terminal.
+- W8: an agent-browser recording of the hero at desktop and mobile widths shows each chapter marker, the end state with Replay, and the reduced-motion session. Lighthouse shows no layout shift from the terminal.
 - W8a: an agent-browser recording at desktop and mobile widths scrolls through each step of the scroll section and shows the reduced-motion inline state.
 
 ## Open items
@@ -184,12 +188,15 @@ Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder outp
 The operator adopted three verbs as proposals on 2026-12-15. The verbs appear only in W8a. `spec-agro.md` does not define them, and no AGRO release implements them. Each verb needs CLI work before W8a ships steps 6 to 8.
 
 1. `agro app create <app> --node <node> --port <port>` (adopted proposal): the command requires `--port`, and its value is the port that the app listens on (operator decision, 2026-12-15). The CLI work defines the other arguments and the output.
-2. `agro domain add <domain>` (adopted proposal): the CLI work defines its arguments and how a domain attaches to an app.
-3. `agro app promote <app> --to production` (adopted proposal): this form replaces the earlier `agro promote <app>`. The CLI work defines the source of the promotion and each other target.
+2. `agro domain add <domain> --app <app>` (adopted proposal): a separate noun. The CLI work defines the output.
+3. `agro app promote <app> --to production` (adopted proposal): this form replaces the earlier `agro promote <app>`, so all app verbs share one noun (operator decision, 2026-12-15). The CLI work defines each other target.
 
-One open item remains:
+The operator approved the mock README recommendations on 2026-12-15. These items stay open. Each is an operator decision:
 
-4. Confirm the output line `TLS certificate issued` of `agro domain add` (step 7) against a real transcript.
+4. One meaning of `agro app promote` (README decision 20). The mock promotes the app in place, on the same hand. The website journey promotes the app to a forked prod hand and moves its URL there. The operator settles one meaning before the merge.
+5. `agro domain add` and publication (README decision 19). In the Console, a custom domain serves only a published app, and a private app returns 404. The story has no publish step. The operator decides whether `agro domain add` publishes the app, and whether AGRO issues TLS certificates. If AGRO issues no certificate, remove the output line `TLS certificate issued` (step 7). Otherwise, confirm the line against a real transcript.
+6. `<name>` in `agro app create` (README decision 18). The Console has one app for each node. The operator decides whether `<name>` stays when a node has one app.
+7. Hero copy and website copy (fold-grade operator decision 4). The mock hero says "give each repository an isolated hand" (`src/App.tsx:104`). The website says that a hand holds many repositories. The operator chooses one statement.
 
 ## Out of scope
 
