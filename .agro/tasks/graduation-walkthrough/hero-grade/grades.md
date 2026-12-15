@@ -166,3 +166,10 @@ Verified findings:
 Rejected findings: none new.
 Unscored naming question (`agro sbx` vs `agro node`): 5/5 "switch to node". Reasons given: the hero copy and the output already say "node"; "sbx" is an opaque abbreviation; screen readers spell "sbx" letter by letter; `agro sbx create agro-sbx-brain` stutters. Graders did not see spec decision 6, which rejected `agro node`.
 Decision: stop: STOP-CONVERGED (delta -0.007 ≤ spread 0.010). The --rounds 3 cap is also reached.
+
+## Post-final edit (ungraded)
+
+Revision: bc1048b99897773da81e7ecb5c795470c4e0a012. Defect: README § Motion claimed `motion.ts` is the single source of every duration, but `mock/src/components/StageStrip.tsx:53` hard-coded `duration-300`. StageStrip now reads `cssTransition(...)` from motion.ts (0.32s focus curve).
+Reason for no graded round: the --rounds 3 cap is reached.
+
+Outcome: STOP-CONVERGED · final mean 0.898 (round 3) · rubric v1 · 3 improvement rounds after the baseline · transferred to `spec-agro-website-terminal/` (operator-approved).
