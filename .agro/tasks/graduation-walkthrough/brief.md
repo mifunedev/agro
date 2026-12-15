@@ -25,12 +25,12 @@ The spec W8 text names a Magic UI Terminal and five scenario pills. The mock rep
 - D4: The session plays once and shows Replay at the end. Reduced motion plays without animation and does not loop. Record a screenshot of the end state under D4.
 - D5: The scroll section shows 8 steps in this order: create hand, throw the base away, pause, fork, resume, app create, domain add, app promote. Steps 6 to 8 carry a Proposed tag. Record screenshots under D5.
 - D6: The placeholder-output notice shows, because no AGRO release ships `agro node` yet (W8 depends on E1). The PR stays a draft.
-- D7: Runtime dependencies add only `motion`, unless the website already ships an equivalent. Name each added dependency and its reason under D7.
+- D7: Each added runtime dependency has a `/council` consensus of 3 members that it is the best decision. `motion` is the mock's only runtime dependency beyond React. Name each added dependency, its reason, and its Council Brief under D7.
 
 ## 4. Escalation triggers
 
 - A spec decision conflicts with the mock, and the mock README does not settle it.
-- The website stack cannot host the mock's engine without a new runtime dependency.
+- A council of 3 members (`/council`) reaches no consensus on a new runtime dependency. A new runtime dependency is allowed without escalation when the council reaches consensus that it is the best decision (operator decision, 2026-12-15). Record the Council Brief in the PR body under D7.
 - A criterion fails twice.
 - A guard blocks an action.
 
