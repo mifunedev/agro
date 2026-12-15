@@ -84,8 +84,8 @@ Fix brief, round 2: rubric v1. Targets: C4, C2, C6, C7, C3, C10.
 Verified findings: see Round 1.
 Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
 Growth allowed: README lines for any new known limit (C10); evidence `evidence/iter-9/` (C4, C6).
-Result: <pending>
-Words: <pending>. ste-check exit: not applicable.
+Result: all round 2 targets, the reinstated grader findings, and the chapter-jump fix done in 22eb7108145e2474b14d8dc2579390b1df7c1dc9. Skipped finding: "terminal mostly below the fold at 1000x700 and 390x844"; iter-8 already showed 7 or more lines, and the layout was tightened anyway. Chapter bug: the install step was tagged chapter brain (heroTerminal.ts:85); install is now a prelude with no chapter button.
+Words: README 942 → 1287 (growth allowed for C10). ste-check exit: not applicable.
 
 Operator direction during fix round 2: "graders take priority." These round 1 rejected findings are reinstated as fix targets:
 - Focus on the created element. The brain takes the focus when it is created; the "you are here" ring still follows the shell host.
