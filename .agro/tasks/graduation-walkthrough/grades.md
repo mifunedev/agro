@@ -80,3 +80,10 @@ Verified findings:
 Rejected findings:
 - "Console `n4` = 2 CPUs is supported at `.agro/tasks/microvm-validation/prd.md:96`" (R1-G3): not confirmed. Line 96 at fd4ad46e describes the console node model and names no CPU count.
 Decision: continue
+
+Fix brief, round 2: rubric v2. Targets: C2, C3, C5, C4, C10, C6, C7, C8.
+Verified findings: the eleven verified findings of round 1, plus O3 with one option only.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: new open items (PROPOSAL items, brain-to-brain rule, migration paths), two ADR inputs rows, enforcement points.
+Result: pending.
+Words: pending. ste-check exit: pending.
