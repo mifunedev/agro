@@ -90,7 +90,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - On docker, `n16` and `n64` give fewer CPUs per GB than the smaller sizes. That follows from the console table.
 - A brain cannot make a brain on docker. A hand that a brain made graduates from the host with `agro node recreate <name> --profile brain` (decision 12).
 - `base` has no sshd and no `agro`, so only the host or a brain can open it.
-- Console and exe.dev work depends on the console team: C1, C3, C4, and C6 each have a precondition, and C1–C8 land in the agro-console repository.
+- Console and exe.dev work depends on the console team: C1, C3, C4, and C6 each have a precondition, and C1–C8 land in the `mifunedev/agro-console` repository.
 - Operator credentials on a brain stay a documented risk, not a technical control (decision 9).
 - The node user changes (decision 22). 76 files under `.devcontainer`, `.agro/scripts`, `.agro/install`, `.agro/cli/src`, and `docs` name `/home/sandbox`. The harness bind mount moves from `/home/sandbox/harness` to `/home/mifunetu/harness`. The ssh destination and the `docker exec` user change from `sandbox` to `mifunetu`. Each stored git remote `sandbox@<host>` needs a new URL.
 - An existing node keeps the user `sandbox` until a recreate on the new image. The uid stays 1000, so the home volume keeps valid ownership. Absolute paths in the volume that name `/home/sandbox` break.

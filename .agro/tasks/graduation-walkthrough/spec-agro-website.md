@@ -152,7 +152,7 @@ Step 6 uses the form `agro app create <app> --node <node> --port <port>`. The `-
 | `n32` | 8 | 32 GB |
 | `n64` | 8 | 64 GB |
 
-- This table answers most of the precondition of decision 17 (epics C4 and E5). The agro-console team still confirms the table against the API.
+- This table answers most of the precondition of decision 17 (epics C4 and E5). The Mifune Console team still confirms the table against the API.
 - Revised decision 3 (operator-approved) adopts this table for docker. Docker maps `--spec` to `--cpus` and `--memory` from the table.
 
 ## Epics
@@ -160,7 +160,7 @@ Step 6 uses the form `agro app create <app> --node <node> --port <port>`. The `-
 | Epic | Scope | Depends on |
 |---|---|---|
 | W1 Landing | `BrainAndHandsGraphic.tsx` commands. | AGRO release with `agro node` (E1). |
-| W2 Console docs | `nodes.md`, `connect.md`, `snapshots.md`, `getting-started.md`. | E1, and C1 to C6 in agro-console. |
+| W2 Console docs | `nodes.md`, `connect.md`, `snapshots.md`, `getting-started.md`. | E1, and C1 to C6 in the `mifunedev/agro-console` repository. |
 | W3 Glossary | `glossary.md` entries. | E1. |
 | W4 FAQ | `faqs.ts` one sentence. | E1. |
 | W5 Posts | `agro-getting-started.md` rewrite and tape, `run-agro-on-mifune-console.md`, `first-sandbox-agent-auth.md`. | E1, E3 (brain setup). |
