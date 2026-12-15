@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { sessionSteps, type StageLinkId, type StageNodeId } from "../data/heroTerminal"
-import { deriveFocus, linkOpacity, nodeOpacity, OPACITY, regionOpacity, type FocusState } from "./focus"
+import { deriveFocus, hereOf, linkOpacity, nodeOpacity, OPACITY, regionOpacity, type FocusState } from "./focus"
 import { buildTimeline, type Frame } from "./sessionTimeline"
 import { deriveStage } from "./stage"
 
@@ -13,8 +13,8 @@ type Expected = { nodes: StageNodeId[]; links: StageLinkId[]; region: boolean; p
 
 const FOCUS_MAP: Expected[] = [
   { nodes: ["laptop"], links: [], region: false, packets: null },
-  { nodes: ["laptop", "brain"], links: ["laptop→brain"], region: false, packets: null },
-  { nodes: ["laptop", "brain"], links: ["laptop→brain"], region: false, packets: "laptop→brain" },
+  { nodes: ["laptop"], links: ["laptop→brain"], region: false, packets: null },
+  { nodes: ["brain"], links: ["laptop→brain"], region: false, packets: "laptop→brain" },
   { nodes: ["brain", "hand"], links: ["brain→hand"], region: false, packets: null },
   { nodes: ["brain", "hand"], links: ["brain→hand"], region: false, packets: "brain→hand" },
   { nodes: ["base"], links: [], region: false, packets: null },
@@ -29,7 +29,7 @@ const FOCUS_MAP: Expected[] = [
 ]
 
 const prompts = (frame: Frame) => frame.view.entries.filter((entry) => entry.kind === "prompt").length
-const focusOf = (frame: Frame) => deriveFocus(frame.view.entries, frame.view.draft)
+const focusOf = (frame: Frame) => deriveFocus(frame.view)
 const shape = (focus: FocusState | null) =>
   focus && { nodes: focus.nodes, links: focus.links, region: focus.region, packets: focus.packets }
 
@@ -47,16 +47,37 @@ describe("deriveFocus", () => {
   })
 
   it("starts the focus when Enter is pressed, before any output resolves, and marks it running under a spinner", () => {
-    FOCUS_MAP.forEach((expected, step) => {
+    sessionSteps.forEach((_, step) => {
       const [afterEnter] = framesOfStep(step).filter((frame) => frame.view.draft === null)
       const focus = focusOf(afterEnter)
       if (step === sessionSteps.length - 1) {
         expect(focus).toBeNull()
         return
       }
-      expect(focus?.nodes, `step ${step}`).toEqual(expected.nodes)
+      expect(focus?.nodes, `step ${step}`).toEqual(sessionSteps[step].focus.nodes)
       expect(focus?.running, `step ${step}`).toBe(Boolean(sessionSteps[step].output[0].spinnerMs))
     })
+  })
+
+  it("keeps the focus and the here ring on the laptop until the prompt host becomes agro-sbx-brain, then moves both to the brain", () => {
+    const upToShell = timeline.frames.filter((frame) => frame.view.stepIndex <= 2 && prompts(frame) >= 1 && !frame.view.draft)
+    const switchAt = upToShell.findIndex((frame) => frame.view.shell.host === "agro-sbx-brain")
+    expect(switchAt).toBeGreaterThan(0)
+    const before = upToShell.slice(0, switchAt)
+    const after = upToShell.slice(switchAt)
+    expect(before.some((frame) => frame.view.entries.some((entry) => entry.kind === "output" && !entry.spinning && entry.line.text === "Docker socket mounted"))).toBe(true)
+    for (const frame of before) {
+      expect(hereOf(frame.view.shell)).toBe("laptop")
+      expect(focusOf(frame)?.nodes).toEqual(["laptop"])
+    }
+    const switched = after[0]
+    expect(switched.view.stepIndex).toBe(2)
+    expect(shape(focusOf(switched))).toEqual({ nodes: ["brain"], links: ["laptop→brain"], region: false, packets: "laptop→brain" })
+    for (const frame of after) {
+      expect(hereOf(frame.view.shell)).toBe("brain")
+      expect(focusOf(frame)?.nodes).toEqual(["brain"])
+    }
+    for (const frame of timeline.frames.filter((frame) => frame.view.stepIndex > 2)) expect(hereOf(frame.view.shell)).toBe("brain")
   })
 
   it("returns to resting while the next command is typed and before the first command", () => {

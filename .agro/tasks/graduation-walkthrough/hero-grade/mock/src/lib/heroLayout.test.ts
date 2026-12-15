@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
-import type { StageNodeId } from "../data/heroTerminal"
-import { chipRects, layoutFull, layoutHero, NODE_W, nodeTextRects, sample, type HeroContent, type Point, type Rect } from "./heroLayout"
+import { consoleRegionLabel, type StageNodeId } from "../data/heroTerminal"
+import { layoutFull, layoutHero, NODE_W, sample, type HeroContent, type Point, type Rect } from "./heroLayout"
+import { chipRects, nodeTextRects, regionTitleRect } from "./heroLayout.testkit"
 import { buildTimeline } from "./sessionTimeline"
 import { deriveStage } from "./stage"
 
@@ -98,7 +99,7 @@ describe("layoutHero", () => {
         const rects: [string, Rect][] = [
           ...ORDER.map((id): [string, Rect] => [`node ${id}`, layout.nodes[id]]),
           ["region", layout.region!],
-          ["region title", layout.regionTitle!],
+          ["region title", regionTitleRect(layout, consoleRegionLabel)!],
           ...Object.entries(layout.linkLabels).map(([kind, r]): [string, Rect] => [`label ${kind}`, r]),
         ]
         for (const [name, r] of rects) expect(inside(r, hero.width, hero.height), `${name} inside`).toBe(true)
@@ -110,7 +111,7 @@ describe("layoutHero", () => {
           ...chipRects(layout, finalStage),
           ...Object.values(layout.linkLabels),
           layout.region!,
-          layout.regionTitle!,
+          regionTitleRect(layout, consoleRegionLabel)!,
         ]
         for (const [i, r] of labels.entries()) {
           expect(overlaps(r, content.text), `label ${i} vs text`).toBe(false)
@@ -151,6 +152,12 @@ describe("layoutHero", () => {
         expect(sample(layout.links.ssh).some((p) => within(p, gap))).toBe(true)
       })
 
+      it("quiets the links under the subtitle and the CTAs, and stops before the brain node", () => {
+        expect(contains(layout.quiet, content.subtitle)).toBe(true)
+        expect(layout.quiet.y + layout.quiet.h).toBeLessThanOrEqual(layout.nodes.brain.y)
+        expect(layout.quiet.y).toBeGreaterThan(content.title.y)
+      })
+
       it("keeps every link path inside the hero", () => {
         for (const cubics of Object.values(layout.links)) {
           for (const p of sample(cubics)) expect(p.x >= 0 && p.x <= hero.width && p.y >= 0 && p.y <= hero.height).toBe(true)
@@ -170,6 +177,7 @@ describe("layoutHero", () => {
         expect(layout.region).toBeNull()
         expect(layout.linkLabels).toEqual({})
         expect(chipRects(layout, finalStage)).toEqual([])
+        expect(contains(layout.quiet, content.subtitle)).toBe(true)
         for (const id of ORDER) {
           const dot = layout.nodes[id]
           expect(inside(dot, hero.width, hero.height), `${id} inside`).toBe(true)

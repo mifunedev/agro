@@ -16,7 +16,6 @@ export type SceneEvent =
   | { chip: StageNodeId; text: string }
   | { caption: StageNodeId; text: string }
   | { link: StageLinkId; kind: StageLinkKind; label: string }
-  | { here: StageNodeId }
   | { repo: StageNodeId; text: string }
   | { tests: StageNodeId; total: number }
   | { region: "console" }
@@ -41,6 +40,7 @@ export type SessionStep = {
   output: OutputLine[]
   focus: Focus
   enterShell?: Shell
+  shellFocus?: Focus
   holdMs: number
 }
 
@@ -66,6 +66,8 @@ export const laptopShell: Shell = { user: "you", host: "laptop", cwd: "~" }
 
 const brainShell: Shell = { user: "sandbox", host: "agro-sbx-brain", cwd: "~/harness" }
 
+export const shellNodes: Record<string, StageNodeId> = { [laptopShell.host]: "laptop", [brainShell.host]: "brain" }
+
 const ok = (text: string, spinnerMs: number, took: string, scene?: SceneEvent[]): OutputLine => ({
   text,
   style: "ok",
@@ -83,10 +85,10 @@ export const sessionSteps: SessionStep[] = [
     chapter: "brain",
     cmd: "npm install -g @mifune/agro",
     output: [
-      ok("Installed @mifune/agro", 1400, "2.1s", [{ add: "laptop" }, { here: "laptop" }, { badge: "laptop", text: "agro" }]),
+      ok("Installed @mifune/agro", 1400, "2.1s", [{ add: "laptop" }, { badge: "laptop", text: "agro" }]),
     ],
     focus: { nodes: ["laptop"], links: [] },
-    holdMs: 500,
+    holdMs: 700,
   },
   {
     chapter: "brain",
@@ -98,17 +100,19 @@ export const sessionSteps: SessionStep[] = [
       ]),
       ok("Workspace created: agro-sbx-brain", 800, "1.2s", [{ chip: "brain", text: "workspace" }]),
       ok("claude installed", 1200, "3.8s", [{ chip: "brain", text: "claude" }]),
+      dim("  size n4 (default)"),
     ],
-    focus: { nodes: ["laptop", "brain"], links: ["laptop→brain"] },
+    focus: { nodes: ["laptop"], links: ["laptop→brain"] },
     holdMs: 500,
   },
   {
     chapter: "brain",
     cmd: "agro sbx shell agro-sbx-brain",
-    output: [dim("Attached to agro-sbx-brain · Herdr session ready", [{ here: "brain" }])],
-    focus: { nodes: ["laptop", "brain"], links: ["laptop→brain"], packets: "laptop→brain" },
+    output: [dim("Attached to agro-sbx-brain · Herdr session ready")],
+    focus: { nodes: ["laptop"], links: ["laptop→brain"] },
     enterShell: brainShell,
-    holdMs: 700,
+    shellFocus: { nodes: ["brain"], links: ["laptop→brain"], packets: "laptop→brain" },
+    holdMs: 1500,
   },
   {
     chapter: "hand",
@@ -120,9 +124,10 @@ export const sessionSteps: SessionStep[] = [
         { repo: "hand", text: "mifunedev/website" },
       ]),
       ok("Hand agro-sbx-hand running", 900, "2.3s"),
+      dim("  profile hand · size n4 (defaults)"),
     ],
     focus: { nodes: ["brain", "hand"], links: ["brain→hand"] },
-    holdMs: 500,
+    holdMs: 1500,
   },
   {
     chapter: "hand",
@@ -137,6 +142,7 @@ export const sessionSteps: SessionStep[] = [
     output: [
       ok("Sandbox agro-sbx-base running", 700, "0.9s", [{ add: "base" }, { caption: "base", text: "no agro · no socket" }]),
       dim("  no agro, no Docker socket"),
+      dim("  size n4 (default)"),
     ],
     focus: { nodes: ["base"], links: [] },
     holdMs: 700,
@@ -157,9 +163,10 @@ export const sessionSteps: SessionStep[] = [
         { link: "brain→consoleHand", kind: "api", label: "api" },
       ]),
       dim("  n4 · 2 vCPU · 4 GB", [{ chip: "consoleHand", text: "n4 · 2 vCPU · 4 GB" }]),
+      dim("  profile hand (default)"),
     ],
     focus: { nodes: ["brain", "consoleHand"], links: ["brain→consoleHand"], region: true, packets: "brain→consoleHand" },
-    holdMs: 700,
+    holdMs: 2800,
   },
   {
     chapter: "fleet",

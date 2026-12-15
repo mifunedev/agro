@@ -1,5 +1,6 @@
-import { sessionSteps, type SessionStep, type StageLinkId, type StageNodeId } from "../data/heroTerminal"
-import type { SessionEntry } from "./sessionTimeline"
+import { sessionSteps, shellNodes, type SessionStep, type Shell, type StageLinkId, type StageNodeId } from "../data/heroTerminal"
+import type { SessionView } from "./sessionTimeline"
+import type { StageState } from "./stage"
 
 export type FocusState = {
   step: number
@@ -12,11 +13,23 @@ export type FocusState = {
 }
 
 export const OPACITY = {
-  full: { node: { rest: 0.62, dim: 0.35, focus: 1 }, link: { rest: 0.38, dim: 0.15, focus: 0.95, glow: 0.4 }, label: { rest: 0.72, dim: 0.25, focus: 1 } },
-  compact: { node: { rest: 0.6, dim: 0.3, focus: 1 }, link: { rest: 0.32, dim: 0.12, focus: 0.85, glow: 0.35 }, label: { rest: 0, dim: 0, focus: 0 } },
+  full: { node: { rest: 0.85, dim: 0.5, focus: 1 }, link: { rest: 0.4, dim: 0.18, focus: 0.95, glow: 0.4 }, label: { rest: 0.85, dim: 0.5, focus: 1 } },
+  compact: { node: { rest: 0.75, dim: 0.45, focus: 1 }, link: { rest: 0.32, dim: 0.14, focus: 0.85, glow: 0.35 }, label: { rest: 0, dim: 0, focus: 0 } },
 }
 
-export const FOCUS_EASE_S = 0.32
+export type Emphasis = {
+  birthStep: number | null
+  packets: StageLinkId | null
+  ring: "breathe" | "flash" | null
+}
+
+export function deriveEmphasis(focus: FocusState | null, stage: StageState): Emphasis {
+  if (!focus) return { birthStep: null, packets: null, ring: null }
+  const birth = stage.nodes.some((node) => node.step === focus.step)
+  const packets = focus.packets && stage.links.some((link) => link.id === focus.packets) ? focus.packets : null
+  const ring = birth || packets ? null : focus.running ? "breathe" : focus.flashKey != null ? "flash" : null
+  return { birthStep: birth ? focus.step : null, packets, ring }
+}
 
 type Level = { rest: number; dim: number; focus: number }
 
@@ -36,7 +49,12 @@ export const regionOpacity = (focus: FocusState | null, compact = false) =>
 
 const union = <T,>(a: T[], b: T[]) => [...a, ...b.filter((item) => !a.includes(item))]
 
-export function deriveFocus(entries: SessionEntry[], draft: string | null, steps: SessionStep[] = sessionSteps): FocusState | null {
+export const hereOf = (shell: Shell): StageNodeId | null => shellNodes[shell.host] ?? null
+
+export function deriveFocus(
+  { entries, draft, shell }: Pick<SessionView, "entries" | "draft" | "shell">,
+  steps: SessionStep[] = sessionSteps
+): FocusState | null {
   if (draft) return null
   let step = -1
   let start = 0
@@ -48,7 +66,9 @@ export function deriveFocus(entries: SessionEntry[], draft: string | null, steps
   })
   if (step < 0) return null
 
-  const { focus } = steps[step]
+  const prompt = entries[start]
+  const switched = prompt.kind === "prompt" && prompt.shell.host !== shell.host
+  const focus = (switched && steps[step].shellFocus) || steps[step].focus
   let nodes = [...focus.nodes]
   let links = [...focus.links]
   let region = focus.region ?? false

@@ -1,6 +1,8 @@
 @import "@fontsource-variable/montserrat";
 @import "tailwindcss";
 
+@custom-variant short (@media (min-width: 64rem) and (max-height: 760px));
+
 @theme {
   --radius-lg: 0.5rem;
   --radius-md: calc(0.5rem - 2px);
@@ -11,6 +13,8 @@
   --color-card: hsl(240 10% 3.9%);
   --color-muted: hsl(240 3.7% 15.9%);
   --color-muted-foreground: hsl(240 5% 64.9%);
+  --color-faint-foreground: hsl(240 4% 56%);
+  --color-stage-label: hsl(240 5% 78%);
   --color-border: hsl(240 3.7% 15.9%);
 
   --color-oh-accent: #4ade80;
@@ -25,7 +29,7 @@ body {
 }
 
 .caret-blink {
-  animation: caret-blink 1.05s steps(1, end) infinite;
+  animation: caret-blink var(--motion-caret) steps(1, end) infinite;
 }
 
 @keyframes caret-blink {
@@ -50,13 +54,12 @@ body {
 }
 
 .terminal-text {
-  --terminal-font-scale: 0.9;
-  font-size: calc(12px * var(--terminal-font-scale));
+  font-size: 11px;
 }
 
 @media (min-width: 40rem) {
   .terminal-text {
-    font-size: calc(13px * var(--terminal-font-scale));
+    font-size: 12px;
   }
 }
 
@@ -69,35 +72,45 @@ body {
 }
 
 .weave-draw {
-  animation: weave-draw 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+  animation: weave-draw var(--motion-draw) var(--ease-draw) both;
 }
 
 .weave-comet-tail {
-  animation: weave-comet-tail 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+  animation: weave-comet-tail var(--motion-draw) var(--ease-draw) both;
 }
 
 .weave-comet-core {
-  animation: weave-comet-core 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+  animation: weave-comet-core var(--motion-draw) var(--ease-draw) both;
 }
 
 .weave-packets {
-  animation: weave-packets 0.9s linear infinite;
+  animation: weave-packets var(--motion-packets) linear infinite;
+}
+
+.weave-appear {
+  animation: weave-appear var(--motion-focus) var(--ease-enter) both;
+}
+
+@keyframes weave-appear {
+  from {
+    opacity: 0;
+  }
 }
 
 .weave-drift {
-  animation: weave-drift 4s linear infinite;
+  animation: weave-drift var(--motion-drift) linear infinite;
 }
 
 .weave-ripple {
-  animation: weave-ripple 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: weave-ripple var(--motion-ripple) var(--ease-spawn) both;
 }
 
 .weave-breathe {
-  animation: weave-breathe 1.4s ease-in-out infinite;
+  animation: weave-breathe var(--motion-breathe) var(--ease-focus) infinite;
 }
 
 .weave-flash {
-  animation: weave-flash 0.8s ease-out both;
+  animation: weave-flash var(--motion-flash) var(--ease-enter) both;
 }
 
 @keyframes weave-draw {

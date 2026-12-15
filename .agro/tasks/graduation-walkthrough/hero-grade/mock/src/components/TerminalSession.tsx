@@ -1,10 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react"
+import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type FocusEvent, type ReactNode } from "react"
 import { createPortal } from "react-dom"
-import { chapters, type OutputLine, type OutputStyle, type Shell } from "../data/heroTerminal"
-import { buildTimeline, type SessionEntry } from "../lib/sessionTimeline"
+import { chapters, type OutputLine, type Shell } from "../data/heroTerminal"
+import { SPINNER_FRAME_MS } from "../lib/motion"
+import type { SessionEntry } from "../lib/sessionTimeline"
 import { useTerminalSession } from "../lib/useTerminalSession"
 import { deriveStage } from "../lib/stage"
-import { deriveFocus } from "../lib/focus"
+import { deriveFocus, hereOf } from "../lib/focus"
 import { HeroStage } from "./HeroStage"
 import { cn } from "../lib/utils"
 
@@ -32,49 +33,62 @@ function Caret({ blink }: { blink: boolean }) {
   )
 }
 
-const OUTPUT_TONE: Record<OutputStyle, string> = {
-  plain: "text-muted-foreground",
-  ok: "text-muted-foreground",
-  dim: "text-muted-foreground",
-  tableRow: "text-muted-foreground",
-  tableHead: "text-muted-foreground/60",
+function Words({ text }: { text: string }) {
+  return text.split(" ").map((word, i) => (
+    <Fragment key={i}>
+      {i > 0 ? " " : null}
+      <span className="whitespace-nowrap">{word}</span>
+    </Fragment>
+  ))
+}
+
+function CommandLine({ shell, children }: { shell: Shell; children: ReactNode }) {
+  return (
+    <div className="pl-[4ch] -indent-[4ch]">
+      <span className="whitespace-nowrap">
+        <Prompt shell={shell} />
+      </span>
+      {children}
+    </div>
+  )
 }
 
 function Output({ line, spinning, frame }: { line: OutputLine; spinning: boolean; frame: number }) {
-  const tone = OUTPUT_TONE[line.style ?? "plain"]
   if (line.style === "ok") {
     return (
-      <div className={tone}>
+      <div className="text-muted-foreground">
         <span className="text-oh-accent">{spinning ? SPINNER[frame % SPINNER.length] : "✔"}</span> {line.text}
-        {spinning ? "…" : line.took ? <span className="text-muted-foreground/60"> ({line.took})</span> : null}
+        {spinning ? "…" : line.took ? <span className="text-faint-foreground"> ({line.took})</span> : null}
       </div>
     )
   }
   if (line.style === "tableRow") {
     const status = line.text.match(/(\S+)$/)?.[1] ?? ""
     return (
-      <div className={tone}>
+      <div className="text-muted-foreground">
         {line.text.slice(0, line.text.length - status.length)}
         <span className="text-oh-accent">{status}</span>
       </div>
     )
   }
-  return <div className={tone}>{line.text}</div>
+  return <div className={line.style === "tableHead" ? "text-faint-foreground" : "text-muted-foreground"}>{line.text}</div>
 }
 
 function Entry({ entry, frame }: { entry: SessionEntry; frame: number }) {
   if (entry.kind === "prompt") {
     return (
       <div data-chapter={entry.chapter}>
-        <Prompt shell={entry.shell} />
-        <span className="text-foreground">{entry.text}</span>
+        <CommandLine shell={entry.shell}>
+          <span className="text-foreground">
+            <Words text={entry.text} />
+          </span>
+        </CommandLine>
       </div>
     )
   }
   return <Output line={entry.line} spinning={entry.spinning} frame={frame} />
 }
 
-const finalStage = deriveStage(buildTimeline().frames.at(-1)?.view.entries ?? [])
 
 export function TerminalSession({
   reduceMotion,
@@ -88,17 +102,24 @@ export function TerminalSession({
   const [userPaused, setUserPaused] = useState(frozenStep !== null)
   const [hovered, setHovered] = useState(false)
   const [keyboardFocused, setKeyboardFocused] = useState(false)
-  const paused = userPaused || hovered || keyboardFocused
+  const held = !userPaused && (hovered || keyboardFocused)
+  const paused = userPaused || held
   const { view, jumpTo, chapter } = useTerminalSession({ reducedMotion: reduceMotion, paused, frozenStep })
   const stage = useMemo(() => deriveStage(view.entries), [view.entries])
-  const focus = useMemo(() => deriveFocus(view.entries, view.draft), [view.entries, view.draft])
+  const focus = useMemo(() => deriveFocus(view), [view])
+  const here = hereOf(view.shell)
+  const [restored, setRestored] = useState(frozenStep !== null)
   const [frame, setFrame] = useState(0)
+
+  useEffect(() => {
+    if (view.draft) setRestored(false)
+  }, [view.draft])
   const scrollRef = useRef<HTMLDivElement>(null)
   const spinning = view.entries.some((entry) => entry.kind === "output" && entry.spinning)
 
   useEffect(() => {
     if (!spinning || paused || reduceMotion) return
-    const timer = setInterval(() => setFrame((f) => f + 1), 80)
+    const timer = setInterval(() => setFrame((f) => f + 1), SPINNER_FRAME_MS)
     return () => clearInterval(timer)
   }, [spinning, paused, reduceMotion])
 
@@ -115,24 +136,44 @@ export function TerminalSession({
         className="pointer-events-none absolute -inset-6 bg-[radial-gradient(closest-side,rgba(34,197,94,0.2),rgba(16,185,129,0.1)_60%,transparent)]"
         aria-hidden="true"
       />
-      <div className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_28px_80px_-30px_rgba(0,0,0,0.72)]">
-        <div className="order-0 flex min-h-11 min-w-0 items-center gap-2 border-b border-border py-1.5 pl-4 pr-2">
+      <div
+        className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_28px_80px_-30px_rgba(0,0,0,0.72)]"
+        onMouseEnter={() => setHovered(true)}
+        onMouseLeave={() => setHovered(false)}
+        onFocus={(event) => setKeyboardFocused((event.target as HTMLElement).matches(":focus-visible"))}
+        onBlur={(event: FocusEvent<HTMLDivElement>) => {
+          if (!event.currentTarget.contains(event.relatedTarget)) setKeyboardFocused(false)
+        }}
+      >
+        <div className="flex min-h-11 min-w-0 items-center gap-2 border-b border-border py-1.5 pl-4 pr-2">
           <span className="h-3 w-3 shrink-0 rounded-full bg-red-500/80" />
           <span className="h-3 w-3 shrink-0 rounded-full bg-yellow-500/80" />
           <span className="h-3 w-3 shrink-0 rounded-full bg-green-500/80" />
           <span className="ml-2 min-w-0 flex-1 truncate text-center font-mono text-[11px] text-muted-foreground sm:text-xs">
             {title}
           </span>
+          {held ? (
+            <span aria-hidden="true" className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-faint-foreground">
+              held
+            </span>
+          ) : null}
           <button
             type="button"
-            onClick={() => setUserPaused((value) => !value)}
-            aria-label={userPaused ? "Play session" : "Pause session"}
-            className="inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border border-border px-2 font-mono text-[10px] uppercase tracking-wider text-muted-foreground transition-colors hover:border-green-500/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus"
+            aria-pressed={userPaused}
+            onClick={() => {
+              setUserPaused((value) => !value)
+              setHovered(false)
+              setKeyboardFocused(false)
+            }}
+            className={cn(
+              "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 font-mono text-[10px] uppercase tracking-wider transition-colors hover:border-green-500/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus",
+              userPaused ? "border-green-500/60 bg-green-500/10 text-foreground" : "border-border text-muted-foreground"
+            )}
           >
             <span aria-hidden="true" className="text-oh-accent">
               {userPaused ? "▶" : "❚❚"}
             </span>
-            {userPaused ? "Play" : paused ? "Held" : "Pause"}
+            Pause<span className="sr-only"> session</span>
           </button>
         </div>
         <div
@@ -141,22 +182,17 @@ export function TerminalSession({
           aria-label="agro CLI session"
           aria-live="off"
           tabIndex={0}
-          onMouseEnter={() => setHovered(true)}
-          onMouseLeave={() => setHovered(false)}
-          onFocus={(event) => setKeyboardFocused(event.currentTarget.matches(":focus-visible"))}
-          onBlur={() => setKeyboardFocused(false)}
-          className="terminal-scroll order-2 h-[20rem] lg:h-[24rem] overflow-y-auto px-4 py-4 terminal-text font-mono leading-[1.6] text-foreground focus-visible:outline-2 focus-visible:outline-oh-focus sm:h-[22rem] sm:px-5"
+          className="terminal-scroll h-[19rem] overflow-y-auto px-4 py-4 terminal-text font-mono leading-[1.6] text-foreground focus-visible:outline-2 focus-visible:outline-oh-focus sm:h-[22rem] sm:px-5 lg:h-[24rem] short:h-[18rem]"
         >
           <div className="whitespace-pre-wrap break-words">
             {view.entries.map((entry, i) => (
               <Entry key={i} entry={entry} frame={frame} />
             ))}
             {view.draft !== null ? (
-              <div>
-                <Prompt shell={view.shell} />
-                <span>{view.draft}</span>
+              <CommandLine shell={view.shell}>
+                <Words text={view.draft} />
                 <Caret blink={!reduceMotion && !paused} />
-              </div>
+              </CommandLine>
             ) : null}
           </div>
         </div>
@@ -165,9 +201,11 @@ export function TerminalSession({
         ? createPortal(
             <HeroStage
               host={stageHost}
-              stage={reduceMotion ? finalStage : stage}
+              stage={stage}
               focus={focus}
+              here={here}
               animate={!reduceMotion}
+              births={!reduceMotion && !restored}
               paused={paused}
             />,
             stageHost
@@ -183,13 +221,13 @@ export function TerminalSession({
               aria-pressed={active}
               onClick={() => jumpTo(c.id)}
               className={cn(
-                "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 font-mono text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus disabled:cursor-default",
+                "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 font-mono text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus",
                 active
                   ? "border-green-500/60 bg-green-500/10 text-foreground"
                   : "border-border text-muted-foreground hover:border-green-500/40 hover:text-foreground"
               )}
             >
-              <span className={active ? "text-oh-accent" : "text-muted-foreground/70"}>{String(i + 1).padStart(2, "0")}</span>
+              <span className={active ? "text-oh-accent" : "text-faint-foreground"}>{String(i + 1).padStart(2, "0")}</span>
               {c.label}
             </button>
           )

@@ -2,14 +2,16 @@ import { useLayoutEffect, useState, type CSSProperties, type ReactNode } from "r
 import { AnimatePresence, motion } from "motion/react"
 import { consoleRegionLabel, stageNodes, type StageLinkKind, type StageNodeId } from "../data/heroTerminal"
 import {
-  FOCUS_EASE_S,
+  deriveEmphasis,
   labelOpacity,
   linkOpacity,
   nodeOpacity,
   OPACITY,
   regionOpacity,
+  type Emphasis,
   type FocusState,
 } from "../lib/focus"
+import { BIRTH, cssTransition, highlightStartS, DURATION_S, EASE, transition } from "../lib/motion"
 import {
   CHIP_GAP,
   COLUMN_GAP,
@@ -41,11 +43,28 @@ const linkColor: Record<StageLinkKind, string> = {
 
 const CONTENT_PARTS = ["text", "title", "subtitle", "card"] as const
 
-type Motion = { animate: boolean; paused: boolean; compact: boolean; focus: FocusState | null }
+const QUIET_DIM = 0.85
 
-const play = (paused: boolean): CSSProperties => ({ animationPlayState: paused ? "paused" : "running" })
+type Motion = {
+  animate: boolean
+  births: boolean
+  paused: boolean
+  compact: boolean
+  focus: FocusState | null
+  here: StageNodeId | null
+  emphasis: Emphasis
+}
 
-const ease = (animate: boolean) => ({ duration: animate ? FOCUS_EASE_S : 0, ease: "easeInOut" as const })
+const play = (paused: boolean, delayS = 0): CSSProperties => ({
+  animationPlayState: paused ? "paused" : "running",
+  animationDelay: delayS ? `${delayS}s` : undefined,
+})
+
+const ease = (animate: boolean) => transition(DURATION_S.focus, EASE.focus, animate)
+
+const highlight = (animate: boolean, delay: number) => transition(DURATION_S.focus, EASE.focus, animate, delay)
+
+const exit = { opacity: 0, transition: transition(DURATION_S.exit, EASE.focus) }
 
 function useHeroMeasure(host: HTMLElement) {
   const [measure, setMeasure] = useState<{ width: number; height: number; content: HeroContent } | null>(null)
@@ -79,7 +98,7 @@ function Chip({ children, strong }: { children: ReactNode; strong?: boolean }) {
     <span
       className={cn(
         "inline-block max-w-full whitespace-nowrap rounded-md px-1.5 py-px font-mono text-[11px] leading-[14px]",
-        strong ? "bg-oh-solid font-bold text-black" : "border border-white/10 bg-white/5 text-muted-foreground"
+        strong ? "bg-oh-solid font-bold text-black" : "border border-white/15 bg-white/[0.07] text-stage-label"
       )}
     >
       {children}
@@ -96,7 +115,7 @@ function TestBar({ tests, paused }: { tests: NonNullable<StageState["tests"]>; p
           style={tests.passed ? undefined : { animationDuration: `${Math.round(tests.runMs)}ms`, ...play(paused) }}
         />
       </div>
-      <span className={cn("font-mono text-[11px] leading-3", tests.passed ? "text-oh-accent" : "text-muted-foreground")}>
+      <span className={cn("font-mono text-[11px] leading-3", tests.passed ? "text-oh-accent" : "text-stage-label")}>
         {tests.passed ? `${tests.total}/${tests.total} ✔` : "…"}
       </span>
     </div>
@@ -117,7 +136,7 @@ function nodeChips(id: StageNodeId, stage: StageState, animate: boolean) {
       key={key}
       initial={animate ? { opacity: 0, x: -6 } : false}
       animate={{ opacity: 1, x: 0 }}
-      transition={{ duration: 0.35, ease: "easeOut", delay: 0.12 }}
+      transition={transition(DURATION_S.chip, EASE.enter, animate, DURATION_S.chipDelay)}
     >
       <Chip strong={strong}>{text}</Chip>
     </motion.span>
@@ -135,16 +154,18 @@ function Ring({ id, compact, className, paused }: { id: StageNodeId; compact: bo
 
 function NodeView({ node, box, stage, m }: { node: StageNode; box: Rect; stage: StageState; m: Motion }) {
   const { id } = node
-  const { focus, animate, paused, compact } = m
+  const { focus, animate, births, paused, compact, emphasis } = m
   const lit = Boolean(focus?.nodes.includes(id))
-  const born = animate && focus?.step === node.step
-  const here = stage.here === id
+  const born = births && focus?.step === node.step
+  const here = m.here === id
+  const traced = stage.links.some((link) => link.to === id && link.step === node.step)
+  const highlightDelay = born ? `${highlightStartS(traced)}s` : undefined
   const tests = stage.tests?.node === id ? stage.tests : null
   const rings = animate ? (
     <>
       {born ? <Ring id={id} compact={compact} className="weave-ripple" paused={paused} /> : null}
-      {lit && focus?.running ? <Ring id={id} compact={compact} className="weave-breathe" paused={paused} /> : null}
-      {lit && focus?.flashKey != null ? <Ring key={focus.flashKey} id={id} compact={compact} className="weave-flash" paused={paused} /> : null}
+      {lit && emphasis.ring === "breathe" ? <Ring id={id} compact={compact} className="weave-breathe" paused={paused} /> : null}
+      {lit && emphasis.ring === "flash" ? <Ring key={focus?.flashKey} id={id} compact={compact} className="weave-flash" paused={paused} /> : null}
     </>
   ) : null
   const shadows = [
@@ -156,15 +177,23 @@ function NodeView({ node, box, stage, m }: { node: StageNode; box: Rect; stage: 
     <motion.div
       className="absolute"
       style={{ left: box.x, top: box.y, width: box.w, height: box.h }}
-      initial={born ? { opacity: 0, scale: 0.9 } : false}
+      initial={animate ? { opacity: 0, scale: 0.9 } : false}
       animate={{ opacity: nodeOpacity(id, focus, compact), scale: 1 }}
-      exit={{ opacity: 0, transition: { duration: 0.3 } }}
-      transition={{ opacity: ease(animate), scale: { duration: 0.5, ease: [0.2, 0.8, 0.2, 1] } }}
+      exit={exit}
+      transition={{
+        opacity: born ? transition(DURATION_S.spawn, EASE.spawn, animate) : ease(animate),
+        scale: transition(DURATION_S.spawn, EASE.spawn, animate),
+      }}
     >
       {compact ? (
         <div
           className="relative h-full w-full rounded-full"
-          style={{ backgroundColor: accent[id], boxShadow: `0 0 ${lit ? 14 : 8}px ${accent[id]}${lit ? "" : "80"}` }}
+          style={{
+            backgroundColor: accent[id],
+            boxShadow: `0 0 ${lit ? 14 : 8}px ${accent[id]}${lit ? "" : "80"}`,
+            transition: cssTransition("box-shadow"),
+            transitionDelay: highlightDelay,
+          }}
         >
           {rings}
         </div>
@@ -176,7 +205,8 @@ function NodeView({ node, box, stage, m }: { node: StageNode; box: Rect; stage: 
             columnGap: COLUMN_GAP,
             borderColor: here ? "var(--color-oh-accent)" : lit ? accent[id] : `${accent[id]}55`,
             boxShadow: shadows.length ? shadows.join(", ") : undefined,
-            transition: `border-color ${FOCUS_EASE_S}s ease-in-out, box-shadow ${FOCUS_EASE_S}s ease-in-out`,
+            transition: cssTransition("border-color", "box-shadow"),
+            transitionDelay: highlightDelay,
           }}
         >
           <div className="flex shrink-0 flex-col justify-center" style={{ width: TEXT_COLUMN[id] }}>
@@ -184,7 +214,7 @@ function NodeView({ node, box, stage, m }: { node: StageNode; box: Rect; stage: 
               <span className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ backgroundColor: accent[id], boxShadow: `0 0 6px ${accent[id]}` }} />
               <span className="font-montserrat text-sm font-bold leading-tight text-foreground">{stageNodes[id].name}</span>
             </div>
-            <div className="mt-0.5 whitespace-nowrap font-mono text-[11px] leading-tight text-muted-foreground">{stageNodes[id].label}</div>
+            <div className="mt-0.5 whitespace-nowrap font-mono text-[11px] leading-tight text-stage-label">{stageNodes[id].label}</div>
           </div>
           <div className="flex min-w-0 flex-1 flex-col items-start justify-center" style={{ rowGap: CHIP_GAP }}>
             {nodeChips(id, stage, animate)}
@@ -198,18 +228,20 @@ function NodeView({ node, box, stage, m }: { node: StageNode; box: Rect; stage: 
 }
 
 function LinkView({ link, d, m }: { link: StageLink; d: string; m: Motion }) {
-  const { focus, animate, paused, compact } = m
+  const { focus, animate, births, paused, compact, emphasis } = m
   const lit = Boolean(focus?.links.includes(link.id))
-  const born = animate && focus?.step === link.step
-  const packets = animate && focus?.packets === link.id
+  const born = births && focus?.step === link.step
+  const packets = animate && emphasis.packets === link.id
+  const drawDelay = born ? BIRTH.trace.start : 0
+  const highlightDelay = born ? BIRTH.highlight.start : 0
   const color = linkColor[link.kind]
   const width = compact ? 1.25 : 1.5
   const glow = OPACITY[compact ? "compact" : "full"].link.glow
   const common = { d, fill: "none", strokeLinecap: "round" as const }
 
   return (
-    <motion.g exit={{ opacity: 0, transition: { duration: 0.3 } }}>
-      <motion.path {...common} stroke={color} strokeWidth={compact ? 5 : 7} filter="url(#weave-glow)" initial={false} animate={{ opacity: lit ? glow : 0 }} transition={ease(animate)} />
+    <motion.g exit={exit}>
+      <motion.path {...common} stroke={color} strokeWidth={compact ? 5 : 7} filter="url(#weave-glow)" initial={born ? { opacity: 0 } : false} animate={{ opacity: lit ? glow : 0 }} transition={highlight(animate, highlightDelay)} />
       <motion.path
         {...common}
         pathLength={100}
@@ -217,7 +249,7 @@ function LinkView({ link, d, m }: { link: StageLink; d: string; m: Motion }) {
         strokeWidth={width}
         strokeDasharray="100 100"
         className={born ? "weave-draw" : undefined}
-        style={play(paused)}
+        style={play(paused, drawDelay)}
         initial={false}
         animate={{ opacity: linkOpacity(link.id, focus, compact) }}
         transition={ease(animate)}
@@ -230,22 +262,22 @@ function LinkView({ link, d, m }: { link: StageLink; d: string; m: Motion }) {
           strokeDasharray="2 12"
           className="weave-drift"
           style={play(paused)}
-          initial={false}
+          initial={born ? { opacity: 0 } : false}
           animate={{ opacity: !focus ? 0.16 : lit ? 0.3 : 0 }}
-          transition={ease(animate)}
+          transition={highlight(animate, highlightDelay)}
         />
       ) : null}
       {born ? (
-        <>
-          <path {...common} pathLength={100} stroke={color} strokeWidth={compact ? 4 : 5} strokeDasharray="14 200" filter="url(#weave-glow)" className="weave-comet-tail" style={play(paused)} />
-          <path {...common} pathLength={100} stroke="#fafafa" strokeWidth={compact ? 2 : 2.5} strokeDasharray="3 200" className="weave-comet-core" style={play(paused)} />
-        </>
+        <g className="weave-appear" style={play(paused, drawDelay)}>
+          <path {...common} pathLength={100} stroke={color} strokeWidth={compact ? 4 : 5} strokeDasharray="14 200" filter="url(#weave-glow)" className="weave-comet-tail" style={play(paused, drawDelay)} />
+          <path {...common} pathLength={100} stroke="#fafafa" strokeWidth={compact ? 2 : 2.5} strokeDasharray="3 200" className="weave-comet-core" style={play(paused, drawDelay)} />
+        </g>
       ) : null}
       {packets ? (
-        <>
+        <g className="weave-appear" style={play(paused, highlightDelay)}>
           <path {...common} pathLength={100} stroke={color} strokeWidth={compact ? 6 : 9} strokeDasharray="0 20" filter="url(#weave-glow)" className="weave-packets" style={play(paused)} />
           <path {...common} pathLength={100} stroke="#fafafa" strokeWidth={compact ? 2.5 : 3.5} strokeDasharray="0 20" className="weave-packets" style={play(paused)} />
-        </>
+        </g>
       ) : null}
     </motion.g>
   )
@@ -267,12 +299,12 @@ function StageLayer({ layout, stage, m }: { layout: HeroLayout; stage: StageStat
               height: layout.region.h,
               borderColor: focus?.region ? "#a78bfa" : "#a78bfa59",
               backgroundColor: focus?.region ? "#a78bfa14" : "#a78bfa0a",
-              transition: `border-color ${FOCUS_EASE_S}s ease-in-out, background-color ${FOCUS_EASE_S}s ease-in-out`,
+              transition: cssTransition("border-color", "background-color"),
             }}
             initial={animate ? { opacity: 0, scale: 0.96 } : false}
             animate={{ opacity: regionOpacity(focus, compact), scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={{ opacity: ease(animate), scale: { duration: 0.5 } }}
+            exit={exit}
+            transition={{ opacity: ease(animate), scale: transition(DURATION_S.spawn, EASE.spawn, animate) }}
           >
             <span className="absolute left-2 top-[3px] font-mono text-[11px] leading-4 text-[#c4b5fd]">{consoleRegionLabel}</span>
           </motion.div>
@@ -284,18 +316,28 @@ function StageLayer({ layout, stage, m }: { layout: HeroLayout; stage: StageStat
           <filter id="weave-glow" x="-20%" y="-20%" width="140%" height="140%">
             <feGaussianBlur stdDeviation="4" />
           </filter>
+          <filter id="weave-feather" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="6" />
+          </filter>
+          <mask id="weave-quiet" maskUnits="userSpaceOnUse" x="-50%" y="-50%" width="200%" height="200%">
+            <rect x="-50%" y="-50%" width="200%" height="200%" fill="white" />
+            <rect x={layout.quiet.x} y={layout.quiet.y} width={layout.quiet.w} height={layout.quiet.h} rx={16} fill="black" fillOpacity={QUIET_DIM} filter="url(#weave-feather)" />
+          </mask>
         </defs>
-        <AnimatePresence initial={false}>
-          {stage.links.map((link) => (
-            <LinkView key={link.id} link={link} d={pathOf(layout.links[link.kind])} m={m} />
-          ))}
-        </AnimatePresence>
+        <g mask="url(#weave-quiet)">
+          <AnimatePresence initial={false}>
+            {stage.links.map((link) => (
+              <LinkView key={link.id} link={link} d={pathOf(layout.links[link.kind])} m={m} />
+            ))}
+          </AnimatePresence>
+        </g>
       </svg>
 
       <AnimatePresence initial={false}>
         {stage.links.map((link) => {
           const at = layout.linkLabels[link.kind]
           if (!at) return null
+          const born = m.births && focus?.step === link.step
           return (
             <motion.span
               key={`label-${link.id}`}
@@ -303,8 +345,8 @@ function StageLayer({ layout, stage, m }: { layout: HeroLayout; stage: StageStat
               style={{ left: at.x, top: at.y, width: at.w, height: at.h, color: linkColor[link.kind] }}
               initial={animate ? { opacity: 0 } : false}
               animate={{ opacity: labelOpacity(link.id, focus, compact) }}
-              exit={{ opacity: 0 }}
-              transition={ease(animate)}
+              exit={exit}
+              transition={born ? transition(DURATION_S.label, EASE.enter, animate, BIRTH.link.start) : ease(animate)}
             >
               {link.label}
             </motion.span>
@@ -325,17 +367,22 @@ export function HeroStage({
   host,
   stage,
   focus,
+  here,
   animate,
+  births,
   paused,
 }: {
   host: HTMLElement
   stage: StageState
   focus: FocusState | null
+  here: StageNodeId | null
   animate: boolean
+  births: boolean
   paused: boolean
 }) {
   const measure = useHeroMeasure(host)
   const layout = measure ? layoutHero(measure, measure.content) : null
   if (!layout) return null
-  return <StageLayer layout={layout} stage={stage} m={{ focus, animate, paused, compact: layout.compact }} />
+  const emphasis = deriveEmphasis(focus, stage)
+  return <StageLayer layout={layout} stage={stage} m={{ focus, here, animate, births, paused, compact: layout.compact, emphasis }} />
 }

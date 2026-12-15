@@ -1,5 +1,4 @@
 import type { StageLinkKind, StageNodeId } from "../data/heroTerminal"
-import type { StageState } from "./stage"
 
 export type Rect = { x: number; y: number; w: number; h: number }
 
@@ -15,7 +14,7 @@ export type HeroLayout = {
   compact: boolean
   nodes: Record<StageNodeId, Rect>
   region: Rect | null
-  regionTitle: Rect | null
+  quiet: Rect
   linkLabels: Partial<Record<StageLinkKind, Rect>>
   links: Record<StageLinkKind, Cubic[]>
 }
@@ -31,9 +30,10 @@ export const DOT = 8
 
 const EDGE = 8
 const GAP = 14
-const REGION_PAD = 8
-const REGION_TITLE_H = 22
-const LABEL_H = 16
+export const REGION_PAD = 8
+export const REGION_TITLE_H = 22
+export const LABEL_H = 16
+const QUIET_PAD = 14
 const STACK_GAP = 8
 export const FULL_MIN_WIDTH = 1024
 
@@ -99,6 +99,13 @@ export function sample(cubics: Cubic[], perCubic = 12): Point[] {
   return points
 }
 
+const quietZone =(subtitle: Rect, until: number): Rect => ({
+  x: subtitle.x - QUIET_PAD,
+  y: subtitle.y - QUIET_PAD,
+  w: subtitle.w + 2 * QUIET_PAD,
+  h: until - subtitle.y + QUIET_PAD,
+})
+
 const fits = (r: Rect, hero: HeroSize) =>
   r.x >= EDGE && r.y >= EDGE && right(r) <= hero.width - EDGE && bottom(r) <= hero.height - EDGE
 
@@ -160,7 +167,7 @@ export function layoutFull(hero: HeroSize, { text, title, subtitle, card }: Hero
     compact: false,
     nodes,
     region,
-    regionTitle: { x: region.x + REGION_PAD, y: region.y + 3, w: 12 * CHAR_11 + 4, h: LABEL_H },
+    quiet: quietZone(subtitle, bottom(text)),
     linkLabels: {
       socket: labelAt(LINK_TEXT.socket, { x: socketStart.x + 58, y: socketStart.y - 14 }),
       ssh: labelAt(LINK_TEXT.ssh, { x: gutter, y: mid(card).y }),
@@ -190,7 +197,7 @@ export function layoutCompact(hero: HeroSize, { text, title, subtitle }: HeroCon
     compact: true,
     nodes,
     region: null,
-    regionTitle: null,
+    quiet: quietZone(subtitle, bottom(subtitle) + QUIET_PAD),
     linkLabels: {},
     links: {
       socket: weave([c("laptop"), c("brain")], { x: sweep, y: 0 }, { x: sweep, y: 0 }),
@@ -198,32 +205,4 @@ export function layoutCompact(hero: HeroSize, { text, title, subtitle }: HeroCon
       api: weave([c("brain"), c("consoleHand")], { x: -40, y: 60 }, { x: 40, y: 60 }),
     },
   }
-}
-
-export function chipRects(layout: HeroLayout, stage: StageState): Rect[] {
-  if (layout.compact) return []
-  const rects: Rect[] = []
-  for (const { id } of stage.nodes) {
-    const box = layout.nodes[id]
-    const texts = [stage.badges[id], ...(stage.chips[id] ?? []), stage.captions[id], stage.repos[id]]
-      .filter((text): text is string => Boolean(text))
-      .slice(0, 2)
-    texts.forEach((text, i) => {
-      rects.push({
-        x: box.x + NODE_BORDER + NODE_PAD_X + TEXT_COLUMN[id] + COLUMN_GAP,
-        y: box.y + NODE_BORDER + NODE_PAD_Y + i * (CHIP_H + CHIP_GAP),
-        w: text.length * CHAR_11 + 12,
-        h: CHIP_H,
-      })
-    })
-  }
-  return rects
-}
-
-export function nodeTextRects(layout: HeroLayout): Rect[] {
-  if (layout.compact) return []
-  return (Object.keys(layout.nodes) as StageNodeId[]).map((id) => {
-    const box = layout.nodes[id]
-    return { x: box.x + NODE_BORDER + NODE_PAD_X, y: box.y + NODE_BORDER + NODE_PAD_Y, w: TEXT_COLUMN[id], h: 2 * CHIP_H + CHIP_GAP }
-  })
 }

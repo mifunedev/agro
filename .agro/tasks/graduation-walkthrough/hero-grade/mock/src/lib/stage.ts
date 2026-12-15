@@ -14,7 +14,6 @@ export type StageState = {
   captions: Partial<Record<StageNodeId, string>>
   repos: Partial<Record<StageNodeId, string>>
   links: StageLink[]
-  here: StageNodeId | null
   consoleRegion: boolean
   tests: StageTests | null
 }
@@ -27,7 +26,6 @@ export function deriveStage(entries: SessionEntry[]): StageState {
     captions: {},
     repos: {},
     links: [],
-    here: null,
     consoleRegion: false,
     tests: null,
   }
@@ -51,7 +49,6 @@ export function deriveStage(entries: SessionEntry[]): StageState {
       else if ("chip" in event) stage.chips[event.chip] = [...(stage.chips[event.chip] ?? []), event.text]
       else if ("caption" in event) stage.captions[event.caption] = event.text
       else if ("repo" in event) stage.repos[event.repo] = event.text
-      else if ("here" in event) stage.here = event.here
       else if ("region" in event) stage.consoleRegion = true
       else if ("tests" in event)
         stage.tests = { node: event.tests, total: event.total, runMs: entry.line.spinnerMs ?? 0, passed: true }
