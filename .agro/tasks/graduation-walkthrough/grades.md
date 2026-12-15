@@ -167,3 +167,31 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: open items for the `hand` and `--harness claude` defaults and for the operator-credential rule (C3, C10); enforcement points per option in O6 and O7 (C5); three Migration lines (C7). Other edits must not grow the files.
 Result: commit `519aa866`. All eleven findings done, none skipped. Advisor amendment: finding 7 (epic owners, C4) needs added text in E1, E5 and E6, and the brief omitted it from the growth line. That was an advisor error, so the growth is accepted as a named C4 gap rather than returned. E4 dropped "or agro", which the evidence does not support. The worker disclosed one guard block (a `python3 -` heredoc), not retried.
 Words: 3371 → 3727 (spec-agro.md 2397 → 2741, spec-agro-console.md 974 → 986). ste-check exit: 0 on both files.
+
+## Round 4 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `519aa866cab2e214c294d915b6471c8ca7d3c922`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 4 (console decision 1 into O2, O9 and O10 added, per-option enforcement in O6 and O7, epic owners, citations, repetition cuts, three Migration lines).
+Graders so far: 15
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R4-G1 | 1 | 0.854 |
+| R4-G2 | 1 | 0.879 |
+| R4-G3 | 1 | 0.887 |
+
+n: 3 · mean: 0.873 · min: 0.854 · max: 0.887 · sd: 0.017 · mean_prev: 0.880 · sd_prev: 0.018 · spread: 0.018 · delta: -0.007 · decision: stop
+
+Arithmetic check: all ok. No outlier: the median is 0.879, and each total is within 0.050 of it.
+Mean per criterion: C1 0.983 · C2 0.890 · C3 0.817 · C4 0.867 · C5 0.823 · C6 0.863 · C7 0.827 · C8 0.933 · C9 0.867 · C10 0.927
+First-gap counts: C3 1/3, C5 1/3, C7 1/3
+Top gaps: C3 (0.022), C5 (0.021), C7 (0.017), C2 (0.016), C6 (0.015), C4 (0.016), C9 (0.007), C8 (0.005), C10 (0.005), C1 (0.001)
+Verified findings:
+- The 0.51.0 refusals for `stop` and `ps` point to `agro hands` (retired-verbs.ts:31, 41 at fd4ad46e); no epic or migration step updates them.
+- Console decision numbers 2 and 3 collide with docker decisions 2 and 3; "(decision 3)" in the console Authority table is ambiguous.
+- Console examples use `--spec n4`/`n8` while O1 is open; Migration and the ADR row apply the O2 recommendation.
+- exe.dev operator authority has no detection or enforcement point; no spec rule for destroying a brain on console or exe.dev.
+- E1 omits `exec` and `fetch`; old `agro sandbox install`/`upgrade` callers have no stated outcome.
+Rejected findings: none
+Decision: stop: STOP-CONVERGED — delta −0.007 ≤ spread 0.018. The operator target 0.920 is not reached. The best round is round 3 (0.880). The largest remaining gaps (C3, C5, C6) come from open items that only the operator can decide: O1, O2, O6, O7, and exe.dev operator authority.

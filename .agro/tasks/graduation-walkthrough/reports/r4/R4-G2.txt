@@ -1,0 +1,17 @@
+grader: R4-G2
+score: 0.879
+C1: 0.950 — spec-agro.md states the goal, the in-scope surfaces (verbs, flags, profiles, docker/console/exe.dev providers, console API, docs) and four explicit non-goals; the console spec relies on it and adds no scope of its own.
+C2: 0.850 — 50+ citations checked at fd4ad46e, all accurate in substance; but "No creator check exists" cites only docker-provider.ts:846 (the nonce label), not an absence, and the "exit 1" for no terminal and no --yes cites lifecycle-commands.md:1254-1255, which says only "refuses outright".
+C3: 0.850 — decisions are labeled and give reasons; but console decision 2's reason is a current-state fact, not a rationale; the console examples use `--spec n4/n8` while O1 leaves size names open; E1's spec state includes `destroy --keep-volume` even though O8 is open.
+C4: 0.900 — E0–E10 and C1–C8 each give current state, spec state, dependencies and an order; minor gaps: no epic writes a profile label on create (E6 only derives one), and the fate of `agro sandbox install/upgrade` subcommands has no epic.
+C5: 0.800 — socket = host root, brain-only socket, typed-name destroy, `recreate --profile brain` (O6), brain-to-brain (O7), `base` exec via `docker exec`, operator vs brain authority and the credential caveat (O10) are all named; but several enforcement points are still open, and "operator authority" on exe.dev (SSH key, no token) has no defined enforcement point.
+C6: 0.880 — profile names, default `hand`, size deferral to O1, flag scopes and E9=C1 numbering agree; small mismatch: the CLI profile mapping uses the alias window while the API map uses "one release" (C1), and the two are not tied together; the console list example has no header.
+C7: 0.880 — covers the alias window and its end (O4), the refusal after the alias (O5), docker hands and brains, registry sandboxes, console profile mapping, existing console and exe.dev nodes, and scripts; but no path for the retired `agro sandbox install`/`upgrade` subcommands once `sandbox` becomes a noun.
+C8: 0.950 — the ADR inputs table gives, for each decision, the #1756 part it supersedes, a rejected alternative with reason, and the main consequence; decision numbers and ALT-12 match the issue.
+C9: 0.850 — mostly tight; current-state facts repeat across the command map, the safety table and the epic tables, and console "Decision 1" is an open item filed under Decisions.
+C10: 0.950 — O1–O10 sit in one table with options, a recommendation, the epics they block, and inline facts to confirm; O3's options are loosely stated.
+top_gaps:
+1. C5 — The O6, O7 and O10 boundaries have no chosen enforcement point; exe.dev "operator authority" for `--profile brain` has no defined mechanism, since exe.dev has no token and any SSH-key holder can `rm`.
+2. C2 — "No creator check exists" and the "exit 1" for non-interactive destroy rest on cited lines that do not directly support them.
+3. C3 — The console examples and decision 3 assume O1(b) size naming while O1 is open; console decision 2's reason is a current-state fact, not a justification.
+citation_errors: none wrong; weakly supported: docker-provider.ts:846 cited for "No creator check exists" (shows only the random-nonce owner label; recreate checks at lifecycle-commands.md:986-988 confirm there is a mode check but no creator check); lifecycle-commands.md:1254-1255 cited for "exit 1" (text says "refuses outright", no exit code).
