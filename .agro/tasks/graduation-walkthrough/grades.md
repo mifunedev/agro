@@ -327,3 +327,7 @@ Reason for no graded round: the run stopped at STOP-CONVERGED after round 7; the
 
 Revision: `acfdb6d5`. Operator decision applied (decision 12): the host recreates a docker hand of either mode; this closes the round 7 gap where decision 7 made graduation host-only while host `recreate` refused a brain-created hand (lifecycle-commands.md:986-988). Added: decision 12, ADR row 12, E7 spec state, one Migration line.
 Reason for no graded round: the operator accepted the advisor recommendation to stop grading at the rubric v2 plateau. Words: 3929 → 4020. ste-check exit: 0 on both files.
+
+## Post-final edit (ungraded)
+
+Revision: `266a724f`. Operator decision: the CLI noun is `agro sbx`, not `agro sandbox`. `agro sandbox` stays on the retired list; its refusal now names `agro sbx`. Decision 6 and ADR row 6 record the reason and the #1710 `agro shell` supersession. Words: 4020 → 4101. ste-check exit: 0 on both files.
