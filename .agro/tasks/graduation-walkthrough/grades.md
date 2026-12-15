@@ -165,5 +165,5 @@ Fix brief, round 4: rubric v2. Targets: C3, C5, C4, C2, C9, C6, C7, C10.
 Verified findings: the round 3 findings, plus: `--operator` on docker is refused today (lifecycle-commands.md:738-739); E9 is missing from the docker order; the console brain rule repeats in four places; the retired-verbs refusal repeats in E1 and Migration; Migration does not cover console nodes after the API mapping ends, `--docker-socket` after the alias ends, or existing exe.dev nodes.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: open items for the `hand` and `--harness claude` defaults and for the operator-credential rule (C3, C10); enforcement points per option in O6 and O7 (C5); three Migration lines (C7). Other edits must not grow the files.
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `519aa866`. All eleven findings done, none skipped. Advisor amendment: finding 7 (epic owners, C4) needs added text in E1, E5 and E6, and the brief omitted it from the growth line. That was an advisor error, so the growth is accepted as a named C4 gap rather than returned. E4 dropped "or agro", which the evidence does not support. The worker disclosed one guard block (a `python3 -` heredoc), not retried.
+Words: 3371 → 3727 (spec-agro.md 2397 → 2741, spec-agro-console.md 974 → 986). ste-check exit: 0 on both files.
