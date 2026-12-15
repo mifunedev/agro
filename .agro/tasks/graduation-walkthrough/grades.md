@@ -85,5 +85,5 @@ Fix brief, round 2: rubric v2. Targets: C2, C3, C5, C4, C10, C6, C7, C8.
 Verified findings: the eleven verified findings of round 1, plus O3 with one option only.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: new open items (PROPOSAL items, brain-to-brain rule, migration paths), two ADR inputs rows, enforcement points.
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `efab9a78`. All twelve verified findings and the O3 fix done, none skipped. No tracked file at fd4ad46e holds the #1756 decisions, so the heading labels them "from issue #1756". The overlay2/ext4 claim had no source and was replaced by the cited "Docker hands have no disk or IO caps" (lifecycle-commands.md:1219). PROPOSAL items became O4–O6; O7 (brain-to-brain) and O8 (top-level `agro shell` and `agro destroy`) were added. Growth in the decision 3 reason and the E4, E10, C1 and O1 cells comes from added citations (target C2); accepted.
+Words: 2938 → 3300 (spec-agro.md 1991 → 2326, spec-agro-console.md 947 → 974). ste-check exit: 0 on both files.
