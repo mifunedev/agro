@@ -7,12 +7,14 @@ Status: PROPOSAL. The operator decided each item under "Decisions". No open deci
 A user states an intent, and one command meets it:
 
 ```
-"I want a sandbox"  ──►  agro node create s1 --profile base
-"I want a hand"     ──►  agro node create h1 --profile hand
+"I want a sandbox"  ──►  agro node create s1 --profile base    (build and test; disposable)
+"I want a hand"     ──►  agro node create h1 --profile hand    (dev environment)
 "I want a brain"    ──►  agro node create b1 --profile brain
                            │
                            └─► agro node shell b1 ──► herdr ──► claude (login)
 ```
+
+Decision 21 gives the role of each profile.
 
 ## Scope
 
@@ -43,6 +45,14 @@ brain   ┌───────────────┐
         │ + agro + guard│
         │ mifunetu      │
         └───────────────┘
+```
+
+Roles (decision 21, guidance only): a hand serves a dev environment. A base runs build and test, then the user destroys the base. A brain holds the socket and creates the other nodes.
+
+```
+hand h1   pnpm dev                    (stays up; agro CLI)
+base ci   pnpm build && pnpm test     (docker exec; no agro CLI)
+          agro node destroy ci --yes  (disposable)
 ```
 
 ## Command shape
@@ -128,7 +138,7 @@ The docker socket gives host root (#1756 decision 8).
 
    This decision supersedes the earlier noun `sbx` and the earlier rejection of `agro node`, which argued that a docker container is a process, not a machine. The machine names keep the prefix `agro-sbx-<profile>[-<n>]`, for example `agro-sbx-brain` and `agro-sbx-hand-2`. Only the command noun changes. `agro node` does not reuse `agro sandbox`, which 0.51.0 retired with another meaning. `agro sandbox` stays on the retired-verb list, and `agro hands` joins the list when the alias ends (decision 15). Each retired-verb refusal names `agro node …`. 0.40.0 removed the console verbs `agro node create|list|delete` (CHANGELOG.md:200), so an old `agro node create` script without `--provider console` makes a docker hand. `agro node shell` supersedes #1710 option 3 (top-level `agro shell` as the one interactive door); decision 16 covers the alias.
 7. Docker brain authority (decided): host only. Inside a brain, the CLI refuses `create --profile brain`, `recreate --profile brain`, and the `destroy` of a brain. The CLI detects a brain by `/var/run/docker.sock` plus the `agro` install (.devcontainer/mifunetu/tier-banner.sh:25-33). The refusal guards against mistakes and is not a boundary (#1756 decision 8). Reason: one rule across providers; console brain authority forces the profile `sandbox`, so a console brain cannot request a brain-capable profile today (lifecycle-commands.md:780-782).
-8. Defaults (decided): profile `hand`, harness `claude`. Reason: `agro hands create` without `--docker-socket` makes a hand today (lifecycle-commands.md:49), and the Goal flow logs in to `claude`.
+8. Defaults (decided): profile `hand`, harness `claude`. Reason: `agro hands create` without `--docker-socket` makes a hand today (lifecycle-commands.md:49), and the Goal flow logs in to `claude`. Decision 21 gives the role of each profile.
 9. Operator credentials on a brain (decided): a documented rule only, with no CLI refusal. Today the `agro auth login` credentials give operator authority (lifecycle-commands.md:740-742, 749-750). Reason: a CLI refusal inside a socket holder is not a boundary (#1756 decision 8).
 10. Console brain destroy (decided): the console API refuses the destroy of a brain that `--operator` created when a brain token sends it. Reason: it matches K2.
 11. `base` (decided): `base` skips sshd and `agro`. `shell` and `exec` on `base` use `docker exec` from the host or a brain. Reason: it matches the #1756 tier `sandbox`.
@@ -141,6 +151,13 @@ The docker socket gives host root (#1756 decision 8).
 18. Old console profiles (decided): K1 stands. Reason: neither old profile gives the host socket.
 19. Console dockerd (decided): each console VM runs its own dockerd with no host socket, so the console diagram stands. Reason: the VM is the boundary.
 20. Console brain destroy test (decided): the console API refuses (decision 10), and C6 adds a test. Reason: a test holds decision 10.
+21. Roles (decided; operator decision on 2026-12-15): guidance for users and docs, not a CLI rule.
+   - A hand serves a dev environment, for example `pnpm dev`. A hand has the `agro` CLI.
+   - A base runs build and test, for example `pnpm build && pnpm test`. A base needs no `agro` CLI, because a brain or the host reaches the base through `docker exec` (decision 11).
+   - A base is disposable. Create the base, run the build and the test, then run `agro node destroy <name> --yes`.
+   - If the host has the capacity, run build and test on a separate base. Then the build and the test do not starve the dev server of the hand of CPUs and memory.
+
+   Reason: the build and the test need no `agro` CLI and keep no state, so a short-lived base fits them.
 
 ## ADR inputs (decision numbers and ALT-12 from issue #1756)
 
@@ -169,6 +186,7 @@ The docker socket gives host root (#1756 decision 8).
 | 18 K1 stands | None. | Remap an old profile: no evidence shows one exceeds `hand`. | If one exceeds `hand`, C1 stops (precondition in C1). |
 | 19 console dockerd | None. | Drop dockerd from the diagram: it contradicts the console design. | The console team confirms before C3 (precondition in C3). |
 | 20 console destroy test | None. | C6 changes the API: decision 10 needs a change only if the API permits the destroy. | C6 adds a test; if the API permits the destroy, C6 changes the API (precondition in C6). |
+| 21 roles | None. | Build and test on the hand: they compete with the dev server for the CPUs and memory of the hand. A CLI rule that refuses a test on a hand: the CLI cannot see the intent of a command. | The docs show a base for build and test and a hand for the dev server (E10). |
 
 ## Evidence for the change
 
@@ -184,7 +202,7 @@ Each epic maps one gap between the current CLI and this spec.
 |---|---|---|---|
 | E0 ADR | #1756 decisions 7, 9, and 10 name `agro hands` and `--docker-socket`. | An ADR supersedes them (ADR inputs). | none |
 | E1 Noun | The `agro sandbox` refusal names `agro hands` (retired-verbs.ts:1, 9-22). `agro hands` holds the node verbs (lifecycle-commands.md:87). `agro shell` is a top-level verb (lifecycle-commands.md:105). The `stop` and `ps` refusals name `agro hands` (retired-verbs.ts:31, 41). | `agro sandbox` stays on the retired list (decision 6). `agro node <verb>` holds every node verb: `shell`, `exec`, `fetch`, `destroy --keep-volume` (decision 16), `fork`, `describe`, `pause`, `resume`, `update`, and `check`. Alias: decision 4. The `stop` and `ps` refusals name `agro node pause`, `agro node resume`, and `agro node list`. The `agro sandbox` refusals name `agro node create <name> --profile brain` (`install`), `agro node list` (`list`), and `agro node recreate <name>` (`upgrade`). | E0 |
-| E2 Profiles | Docker refuses `--profile` (lifecycle-commands.md:1215-1218). `--docker-socket` makes a brain (lifecycle-commands.md:47). `create` always installs `agro` (docker-provider.ts:961). | `--profile base\|hand\|brain`, default `hand` (decision 8). `base` uses `docker exec` (decision 11). | E1 |
+| E2 Profiles | Docker refuses `--profile` (lifecycle-commands.md:1215-1218). `--docker-socket` makes a brain (lifecycle-commands.md:47). `create` always installs `agro` (docker-provider.ts:961). | `--profile base\|hand\|brain`, default `hand` (decision 8). `base` uses `docker exec` (decision 11). Role guidance: a hand serves the dev environment; a disposable base runs build and test (decision 21). | E1 |
 | E3 Brain setup | The user runs `agro workspace create` and `agro harness install` in the brain (lifecycle-commands.md:48). | `--profile brain` runs both. `--harness` picks the harness, default `claude` (decision 8). | E2 |
 | E4 Profile change | `recreate` takes only `--discard-container-changes` and `--docker-socket` (lifecycle-commands.md:87), so no flag removes the socket. | `recreate --profile <p>` moves in each direction and keeps the name and the home volume. | E2 |
 | E5 Sizes | Docker and console `--spec` use two scales (lifecycle-commands.md:1091-1092, 784-786). The docker default is `n2`. | Docker maps `--spec` to `--cpus` and `--memory` from the console table (decision 3). Default `n2` → `n4` (a change for docker users; decision 3). New `--memory` and `--cpus` override it. For one release, docker `--spec` prints the old and the new meaning on stderr. Console sizes: decision 17 (precondition in C4). | E0 |
@@ -213,4 +231,4 @@ Order: E0, then E1, E5, and E8 in parallel, then E2, then E3, E4, E6, and E7, th
 
 ## Open decisions
 
-None. Each former open item is a decision (13–20). Preconditions sit in their epics.
+None. Each former open item is a decision (13–21). Preconditions sit in their epics.

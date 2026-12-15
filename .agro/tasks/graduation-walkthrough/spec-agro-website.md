@@ -7,10 +7,12 @@ Status: PROPOSAL. This file maps the change surface in `mifunedev/website` for t
 The site teaches one command per intent, the same as the CLI:
 
 ```
-"I want a bare sandbox"  → agro node create X --profile base
-"I want a hand"          → agro node create X
+"I want a bare sandbox"  → agro node create X --profile base   (build and test; disposable)
+"I want a hand"          → agro node create X                  (dev environment)
 "I want a brain"         → agro node create X --profile brain
 ```
+
+The site follows the role guidance of `spec-agro.md` decision 21: the hand runs `pnpm dev`, and a disposable base runs `pnpm build && pnpm test`.
 
 The site keeps "brain" and "hands" as product words. The profiles use the same names (`spec-agro.md` decision 5), so the marketing story does not change. Only the commands and the size facts change.
 
@@ -99,8 +101,8 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 | Pill | Typed commands | Output lines |
 |---|---|---|
 | Brain | `npm install -g @mifune/agro`, `agro node create brain --profile brain`, `agro node shell brain` | Socket mounted. Workspace created. `claude` installed. |
-| Hand | `agro node create api --project mifunedev/agro`, `agro node exec api --project mifunedev/agro -- pnpm test` | Hand `api` running. Tests passed. |
-| Base | `agro node create scratch --profile base`, `agro node shell scratch` | No `agro`, no socket. |
+| Hand | `agro node create api --project mifunedev/agro`, `agro node exec api --project mifunedev/agro -- pnpm dev` | Hand `api` running. Dev server on port `<port>`. |
+| Base | `agro node create ci --profile base`, `agro node exec ci --project mifunedev/agro -- sh -c 'pnpm build && pnpm test'`, `agro node destroy ci --yes` | No `agro`, no socket. Build passed. Tests passed. Node `ci` destroyed. |
 | Console | `agro auth login`, `agro node create demo --provider console --spec n4 --operator` | Node `demo` running, `n4` (2 vCPU, 4 GB). |
 | Fleet | `agro node list` | The table `NAME PROVIDER PROFILE SIZE STATUS` with one brain and two hands. |
 
@@ -110,6 +112,26 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 - The terminal has an accessible name, for example `aria-label="agro CLI examples"`. Each pill is a button with `aria-pressed`.
 - The terminal keeps a fixed height, so the hero does not shift while lines appear.
 - Keep the scenario data in one file, for example `src/data/heroTerminal.ts`, so W6 can scan the commands for drift.
+
+#### Node lifecycle scroll section (W8a)
+
+A new section sits below the hero. The section uses sticky scrollytelling: a terminal stays pinned in one column while the steps scroll past in the other column. Each step that enters the viewport replaces the terminal content with the commands of that step.
+
+| Step | Story | Typed commands | Output lines |
+|---|---|---|---|
+| 1 | Create a hand. | `agro node create api --project mifunedev/agro`, `agro node exec api --project mifunedev/agro -- pnpm dev` | Hand `api` running. Dev server on port `<port>`. |
+| 2 | Pause the hand. | `agro node pause api` | Hand `api` paused. |
+| 3 | Resume the hand. | `agro node resume api` | Hand `api` running. |
+| 4 | Fork the hand. | `agro node fork api <fork-name>` | Hand `<fork-name>` running. |
+| 5 | Destroy a disposable base. | `agro node create ci --profile base`, `agro node exec ci --project mifunedev/agro -- sh -c 'pnpm build && pnpm test'`, `agro node destroy ci --yes` | Build passed. Tests passed. Node `ci` destroyed. |
+| 6 | Create an app (proposed). | `agro app create <app>` | `<output>` |
+| 7 | Configure a domain (proposed). | `agro domain add <domain>` | `<output>` |
+| 8 | Promote (proposed). | `agro promote <app>` | `<output>` |
+
+**Rules.**
+- The W8 rules apply: real transcripts, reduced motion, an accessible name, a fixed height, and one data file, for example `src/data/nodeLifecycleScroll.ts`.
+- With `prefers-reduced-motion`, the terminal does not pin. Each step renders its final terminal state inline.
+- Steps 6 to 8 show proposed verbs. The section ships steps 6 to 8 only after the operator accepts each verb (Open items). Until then, the section shows steps 1 to 5.
 
 ## Finding for spec-agro.md
 
@@ -137,7 +159,7 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 | W4 FAQ | `faqs.ts` one sentence. | E1. |
 | W5 Posts | `agro-getting-started.md` rewrite and tape, `run-agro-on-mifune-console.md`, `first-sandbox-agent-auth.md`. | E1, E3 (brain setup). |
 | W6 Drift check | `check-docs-drift.mjs` and its tests. | Can land now for the 0.51.0 staleness; the `agro hands` rule lands after decision 14. |
-| W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. | E1 release transcripts for the output lines. |
+| W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. W8a: the node lifecycle scroll section below the hero. | E1 release transcripts for the output lines. W8a steps 6 to 8: the Open items. |
 | W7 Rebuild | Rebuild the site after the AGRO release, so `/docs/agro/*`, `get-agro.sh`, and `agro.js` pick up E10. | The AGRO release. |
 
 Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder output. Then merge W1 to W5 and W8 in one PR after the AGRO release that adds `agro node`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
@@ -149,6 +171,15 @@ Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder outp
 - An agent-browser journey shows the landing graphic, `/docs/console/nodes#brain-and-hands`, the glossary, and the getting-started post with `agro node` commands.
 - After W7, `/docs/agro/lifecycle-commands` shows `agro node`.
 - W8: an agent-browser recording of the hero at desktop and mobile widths shows each pill, the auto-advance, and the reduced-motion final state. Lighthouse shows no layout shift from the terminal.
+- W8a: an agent-browser recording at desktop and mobile widths scrolls through each step of the scroll section and shows the reduced-motion inline state.
+
+## Open items
+
+These verbs appear only in W8a. `spec-agro.md` does not define them.
+
+1. `agro app create <app>` (proposed): the operator decides the verb, its arguments, and its output.
+2. `agro domain add <domain>` (proposed): the operator decides the verb, its arguments, and how a domain attaches to an app.
+3. `agro promote <app>` (proposed): the operator decides the verb, its source, and its target.
 
 ## Out of scope
 
