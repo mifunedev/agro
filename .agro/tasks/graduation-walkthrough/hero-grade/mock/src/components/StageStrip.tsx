@@ -1,6 +1,7 @@
 import { Fragment } from "react"
 import type { StageNodeId } from "../data/heroTerminal"
 import { isLit, isPreviewed, nodeOpacity, nodeTextOpacity, type FocusState } from "../lib/focus"
+import { cssTransition } from "../lib/motion"
 import { accent, STAGE_TEXT } from "../lib/palette"
 import type { StageState } from "../lib/stage"
 import { cn } from "../lib/utils"
@@ -50,13 +51,14 @@ export function StageStrip({
             <span
               data-lit={lit || undefined}
               className={cn(
-                "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-1.5 transition-[border-color,background-color,box-shadow] duration-300",
+                "inline-flex h-6 shrink-0 items-center gap-1 rounded-full border px-1.5",
                 animate && "weave-spawn"
               )}
               style={{
                 borderColor: lit ? accent[id] : previewed ? `${accent[id]}8c` : "rgba(255,255,255,0.1)",
                 backgroundColor: lit ? `${accent[id]}26` : "transparent",
                 boxShadow: lit ? `0 0 14px -4px ${accent[id]}` : undefined,
+                transition: cssTransition("border-color", "background-color", "box-shadow"),
                 ...motionStyle,
               }}
             >
