@@ -1,0 +1,17 @@
+grader: R1-G1
+score: 0.754
+C1: 0.800 — Goal, command shape, profiles, providers, console API and docs epics are stated; the "Out of scope" section has only two thin exclusions and no real non-goals.
+C2: 0.600 — Most current-state cells cite fd4ad46e, and 20+ spot checks largely hold. Decision-bearing claims about ADR #1756 decision numbers, the 15 USD replay cap and the overlay2/ext4 disk cap have no citation, and CHANGELOG.md:21 does not support its claim.
+C3: 0.750 — Decisions are labeled and give reasons. Decision 3 is "decided" with n4 = 2 CPUs/4 GB, but the scale is open in O1, whose option (a) contradicts it. Migration maps `--profile agro` to `hand` unconditionally, while console decision 1 depends on O2.
+C4: 0.800 — Epics E0–E10 and C1–C8 give current state, spec state, dependencies and an order. E9 and C1 describe the same console API profile change without cross-reference, and list profile derivation for unlabeled nodes has no epic.
+C5: 0.750 — Covers the socket as host root, brain destroy prompt, recreate-to-brain creator label (proposal), docker exec on `base`, console token rules and the credential caveat. Not stated: who may create a docker brain (host only, or a brain through the socket), who may destroy a console brain, and the failure when the socket is requested without `brain`.
+C6: 0.800 — Profile names, default `hand`, `n4` and epic cross-references agree, and the docker `nN` conflict is flagged in O1. The C1 API mapping and the spec-agro CLI mapping of old console profiles are two unreconciled mechanisms, and E9/C1 overlap is not flagged.
+C7: 0.800 — Covers the alias window and its end, the refusal text removal and new refusal, existing docker nodes, registry sandboxes, the console rename window and existing console nodes. The top-level `agro shell` and `agro destroy` users have no stated path, nor do existing hands that lack the `agro.hand.creator` label under `recreate --profile brain`.
+C8: 0.800 — The ADR inputs table gives supersession, a rejected alternative and a consequence for docker decisions 1–6. Console decisions 2 and 3 and the creator-label safety proposal have no ADR inputs.
+C9: 0.850 — Compact tables and diagrams. Small repeats only: decision 3 restated in Command shape and O1, and the console List repeats spec-agro List.
+C10: 0.700 — O1–O4 are in one table with recommendations and the epics they block. PROPOSAL items (alias end, new refusal text, creator label) sit in Migration and Safety outside the table, and O3 has no real options.
+top_gaps:
+1. C2 — Decision-bearing claims about ADR #1756 decisions 1/7/8/9/10/12, the replay cost cap and the disk cap have no checkable citation; CHANGELOG.md:21 does not support the "raw docker exec" claim.
+2. C3 — Decision 3 is marked decided but depends on open O1, whose option (a) contradicts it; migration fixes the `agro` → `hand` mapping while O2 is open.
+3. C5 — Missing rules for who may create a docker brain (brain-to-brain through the socket), who may destroy a console brain, and the failure for a socket request without `--profile brain`.
+citation_errors: CHANGELOG.md:21 (cited in spec-agro.md "Evidence for the change") covers zsh LANG/LC_*/TERM normalization and does not mention `docker exec`; only CHANGELOG.md:15 supports the claim. docs/lifecycle-commands.md:87 (cited in spec-agro.md E4 "`recreate` takes only `--docker-socket`") also lists `--discard-container-changes` for recreate, as does .agro/cli/src/commands/hands.ts:219.

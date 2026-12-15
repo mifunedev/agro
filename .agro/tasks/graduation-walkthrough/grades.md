@@ -45,3 +45,38 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: C2 citations; new "ADR inputs" (C8), "Migration" (C7), and consolidated "Open decisions" (C10) sections; C5 enforcement points.
 Result: commit `e9f040b7`. All six verified findings done, none skipped. Decision 6 (the noun) and the one-line reasons add text outside the growth list; accepted because each maps to target C3. The worker dropped two uncitable claims ("about seven meanings", "about 10 USD") and marked the creator check a PROPOSAL, because `agro.hand.owner` is a random value, not the creating brain (`docker-provider.ts:684`, `:846`).
 Words: 2284 → 2938 (spec-agro.md 1197 → 1991, spec-agro-console.md 1087 → 947). ste-check exit: 0 on both files.
+
+## Round 1 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `e9f040b7`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 1 (citations, decision reasons, ADR inputs, Migration, one Open decisions table, Safety enforcement points).
+Graders so far: 6
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R1-G1 | 1 | 0.754 |
+| R1-G2 | 1 | 0.742 |
+| R1-G3 | 1 | 0.797 |
+
+n: 3 · mean: 0.764 · min: 0.742 · max: 0.797 · sd: 0.029 · mean_prev: 0.481 · sd_prev: 0.015 · spread: 0.029 · delta: 0.283 · decision: continue
+
+Arithmetic check: all ok. No outlier: the median is 0.754, and each total is within 0.050 of it.
+Mean per criterion: C1 0.833 · C2 0.667 · C3 0.683 · C4 0.817 · C5 0.767 · C6 0.817 · C7 0.800 · C8 0.800 · C9 0.850 · C10 0.700
+First-gap counts: C2 2/3, C3 1/3
+Top gaps: C2 (0.050), C3 (0.038), C5 (0.028), C4 (0.022), C10 (0.021), C6 (0.020), C7 (0.020), C8 (0.016), C1 (0.013), C9 (0.008)
+Verified findings:
+- `CHANGELOG.md:21` (the LANG and TERM fix) does not mention `docker exec`; only `CHANGELOG.md:15` supports the claim.
+- E4 says `recreate` takes only `--docker-socket`; `docs/lifecycle-commands.md:87` also lists `--discard-container-changes`.
+- The typed-name citation `docs/lifecycle-commands.md:1256-1258` is off by about one line.
+- The replay cap "15 USD" is uncited; `.agro/tasks/tier-model/brief.md:27` at fd4ad46e records 12 USD per run and OQ-14 A at 15 USD.
+- The #1756 decision numbers are uncited.
+- Decision 3 is "decided" while the scale is open in O1. Both O1 options give 2 CPUs and 4 GB as the default, so only the size name is open.
+- PROPOSAL items (alias end, new refusal text, creator label) sit outside the Open decisions table.
+- No rule covers a docker brain that creates or destroys another brain; the console forbids a brain to create a brain. The exe.dev brain rule has no enforcement point.
+- E9 and C1 describe the same console API change with different dependencies and no cross-reference.
+- Console decisions 2 and 3 have no ADR inputs row.
+- Migration has no path for `agro hands create --docker-socket` during the alias window, the top-level `agro shell` and `agro destroy`, docker `--spec` users under O1(b), or scripts that parse `list` text.
+Rejected findings:
+- "Console `n4` = 2 CPUs is supported at `.agro/tasks/microvm-validation/prd.md:96`" (R1-G3): not confirmed. Line 96 at fd4ad46e describes the console node model and names no CPU count.
+Decision: continue
