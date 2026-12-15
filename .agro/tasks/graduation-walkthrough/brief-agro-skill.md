@@ -1,6 +1,6 @@
 # Advisor brief: finish and grade spec-agro-skill.md
 
-Status: ready for handoff. Date: 2026-12-15. The supervisor wrote this brief for an advisor session that starts at `/home/sandbox/harness`.
+Status: paused. The 7-day usage limit was at 99% on 2026-12-15. The advisor stopped before any change. Resume after the reset on Thu Dec 17 18:00. Date: 2026-12-15. The supervisor wrote this brief for an advisor session that starts at `/home/sandbox/harness`.
 
 ## 1. Contract
 
