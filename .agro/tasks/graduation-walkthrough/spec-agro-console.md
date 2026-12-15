@@ -69,12 +69,12 @@ Today `--operator` selects operator authority, and the brain token gives brain a
 | A brain token cannot create a brain. | The CLI checks `--profile brain` before the request. The console API refuses a brain request with a brain token. | Exit 1. The message names `--operator`. |
 | A brain token lists only its own sandboxes. | The console API filters the list by token, as today (lifecycle-commands.md:663). | The list omits each sandbox that `--operator` created. |
 | Operator credentials stay off a brain. | No code enforces this rule. If the operator runs `agro auth login` inside a brain, an agent in that brain can use `--operator`. | The brain gains operator authority. |
-| exe.dev creates a brain only with operator authority. | The exe.dev provider refuses `--profile brain` without operator authority (`spec-agro.md` O7). | Exit 1. |
+| exe.dev creates a brain only with operator authority. | The exe.dev provider refuses `--profile brain` without operator authority (decision 3). | Exit 1. |
 
 ## Decisions
 
 1. Old console profiles (decided, conditional on O2): `sandbox` and `agro` both become `hand`. Reason: if O2 confirms, both give a node with `agro` and no host socket.
-2. Console brain (decided): `--profile brain` needs `--operator`. Reason: a brain cannot create a peer brain.
+2. Console brain (decided): `--profile brain` needs `--operator`. Reason: brain authority forces the profile `sandbox` today (lifecycle-commands.md:780-782).
 3. exe.dev (decided, a change): the same profiles apply, and `--profile brain` needs operator authority. Today exe.dev refuses `--operator` (lifecycle-commands.md:738-739) and `--profile` (lifecycle-commands.md:856-858). Reason: one vocabulary covers every provider. O3 holds the exe.dev sizes.
 
 ## Delta as epics
@@ -83,10 +83,10 @@ Each epic maps one gap between the current console provider and this spec. Each 
 
 | Epic | Current state (v0.51.2) | Spec state | Depends on |
 |---|---|---|---|
-| C1 Console API profiles | The console API accepts the profiles `agro` and `sandbox` (lifecycle-commands.md:774). This epic belongs to the agro-console repository. | The console API accepts `base`, `hand`, and `brain`. The API maps `agro` and `sandbox` for one release, so existing console nodes keep working. The sizes use the O1 names. This epic is `spec-agro.md` E9. | E0, E5, O1, O2 |
+| C1 Console API profiles | The CLI sends the console API the profile `agro` or `sandbox` (lifecycle-commands.md:774). This epic belongs to the agro-console repository. | The console API accepts `base`, `hand`, and `brain`. The API maps `agro` and `sandbox` for one release, so existing console nodes keep working. The sizes use the O1 names. This epic is `spec-agro.md` E9. | E0, E5, O1, O2 |
 | C2 CLI profiles | `--profile agro\|sandbox`. `--docker`, `--t3`, and `--code-server` require `agro` (lifecycle-commands.md:774-776). | `--profile base\|hand\|brain`, default `hand`. The three flags need `hand` or `brain`. `base` refuses them. | C1, E2 |
 | C3 Console brain | With brain authority, the console forces the profile `sandbox` (lifecycle-commands.md:780-782). The user equips a brain by hand (lifecycle-commands.md:48). | `--profile brain --operator` creates the VM, then runs `agro workspace create` and the harness install, as E3 does. | C2, E3 |
-| C4 Sizes | Console `n4` is 4 GB and the default (lifecycle-commands.md:784-786). Outside the free tier, the CLI falls back to `n4` (lifecycle-commands.md:771-773). The desktop needs `n4` or larger (lifecycle-commands.md:782-787). | `--spec` uses the O1 scale. The CLI refuses `--memory` and `--cpus`. The free-tier and desktop rules use the O1 scale. | E5, C1, O1 |
+| C4 Sizes | The console default is `n4` (O1). Outside the free tier, the CLI falls back to `n4` (lifecycle-commands.md:771-773). The desktop needs `n4` or larger (lifecycle-commands.md:782-787). | `--spec` uses the O1 scale. The CLI refuses `--memory` and `--cpus`. The free-tier and desktop rules use the O1 scale. | E5, C1, O1 |
 | C5 List | Rows show NAME, PROVIDER, STATUS, and DESC (lifecycle-commands.md:625-626). | Rows show PROFILE and SIZE. The console API returns the profile. | C1, E6 |
 | C6 Authority | Brain authority forces the tools of the profile `sandbox` (lifecycle-commands.md:780-782). Operator authority creates each profile. | The Authority table. | C1, E7 |
 | C7 exe.dev | exe.dev refuses `--operator` and `--profile` (lifecycle-commands.md:738-739, 856-858). | Decision 3. | E0, E2, O3 |

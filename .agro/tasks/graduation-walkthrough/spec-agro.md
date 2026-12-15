@@ -14,6 +14,17 @@ A user states an intent, and one command meets it:
                            └─► agro sandbox shell b1 ──► herdr ──► claude (login)
 ```
 
+## Scope
+
+In scope: the `agro sandbox` verbs and flags, the profiles, the docker, console, and exe.dev providers, the console API, and the docs.
+
+Not in scope:
+
+- Implementation before the ADR is accepted.
+- A change to the image `mifunetu`. Each profile uses the image as it is.
+- A rename of the other uses of "sandbox" (decision 5).
+- A new provider.
+
 ## Profiles
 
 Each profile uses the one image `mifunetu`. The profile sets the installs and the mounts.
@@ -40,7 +51,7 @@ brain   ┌───────────────┐
 agro sandbox create <name>
       --provider docker | console | exedev
       --profile  base | hand | brain        (default: hand)
-      --spec <size>                         (all providers; decision 3; size names: O1)
+      --spec <size>                         (providers with sizes; decision 3; O1, O3)
       --memory 6g --cpus 3                  (new; docker only; overrides --spec)
       --harness claude                      (brain only; default claude)
       --operator                            (console and exe.dev; see spec-agro-console.md)
@@ -57,7 +68,7 @@ agro workspace create
 agro harness install claude                  (done by --profile brain)
 agro hands recreate X --docker-socket        agro sandbox recreate X --profile brain
 agro hands list                              agro sandbox list
-agro shell X                                 agro sandbox shell X
+agro shell X                                 agro sandbox shell X (O8)
 agro hands exec X --project o/r -- cmd       agro sandbox exec X --project o/r -- cmd
 agro hands destroy X                         agro sandbox destroy X
 agro hands …                                 alias for one release (see Migration)
@@ -93,9 +104,9 @@ The docker socket gives host root (#1756 decision 8). Each rule names its enforc
 |---|---|---|
 | Only `brain` gets the socket. | `create` and `recreate` mount `/var/run/docker.sock` only for `--profile brain`. Today `--docker-socket` sets the mount (lifecycle-commands.md:1048-1050). | A Docker endpoint other than the default unix socket: exit 1, no node. |
 | Destroy a brain. | `agro sandbox destroy` asks for the typed name, as `agro destroy` does today (lifecycle-commands.md:1243-1245, 1257-1259). `--yes` skips the prompt. | Wrong name: no change. No terminal and no `--yes`: exit 1 (lifecycle-commands.md:1254-1255). |
-| A brain creates or destroys a brain. | Open: O7. Recommended: the CLI refuses `--profile brain` and the `destroy` of a brain when it runs inside a brain without `--operator`. | Exit 1. |
-| `recreate --profile brain` | Open: O6. Recommended: the O7 refusal. Today `agro.hand.owner` is a random nonce, not a creator (docker-provider.ts:684, 846). | Exit 1. |
-| `shell` and `exec` on `base`. | `base` has no `agro` and no sshd, so both verbs use `docker exec`. `docker exec` needs the Docker endpoint, so only the host or a brain can run `shell` and `exec` on `base`. The caller gains no privilege. | No Docker endpoint: exit 1. |
+| A docker brain creates or destroys a brain. | Open: O7. | Exit 1. |
+| `recreate --profile brain` | Open: O6. Today `agro.hand.owner` is a random nonce, not a creator (docker-provider.ts:684, 846). | Exit 1. |
+| `shell` and `exec` on `base`. | Today `create` starts sshd (docker-provider.ts:51-60) and installs `agro` (docker-provider.ts:961). Proposal: `base` skips both, so both verbs use `docker exec`. `docker exec` needs the Docker endpoint, so only the host or a brain can run the verbs on `base`. The caller gains no privilege. | No Docker endpoint: exit 1. |
 | `--desktop` | Console only. Docker refuses `--desktop` today (lifecycle-commands.md:1215-1218). | Exit 1. |
 | Console and exe.dev brain authority | See `spec-agro-console.md` § Authority. | See there. |
 
@@ -103,7 +114,7 @@ The docker socket gives host root (#1756 decision 8). Each rule names its enforc
 
 1. Bare profile name (decided): `base`. Reason: "a sandbox with the sandbox profile" is a tautology.
 2. Scope of `--profile brain` (decided): the socket, `agro workspace create`, and the harness install. Reason: a brain takes one command.
-3. Sizes (decided): one `--spec` flag on every provider, default 2 CPUs and 4 GB. The size name of that default is open (O1). `--memory` and `--cpus` are new docker-only overrides; `agro hands create` has no such flags today (hands.ts:217, 808-819). Docker has no disk cap (lifecycle-commands.md:1219). Reason: the docker default `n2` gives 2 CPUs and 4 GiB (lifecycle-commands.md:1091-1092), and the console default `n4` gives 4 GB (lifecycle-commands.md:784-786).
+3. Sizes (decided): one `--spec` flag on each provider that offers sizes (exe.dev: O3), default 2 CPUs and 4 GB. O1 holds the size names. `--memory` and `--cpus` are new docker-only overrides; `agro hands create` has no such flags today (hands.ts:217, 808-819). Docker has no disk cap (lifecycle-commands.md:1219). Reason: both current defaults give 4 GB (O1).
 4. Alias (decided): `agro hands` stays an alias for one release. Reason: users do not break twice right after 0.51.0.
 5. Vocabulary (decided): `base`, `hand`, and `brain` name the profiles on every provider. The ADR gives each other use of "sandbox" one meaning: the registry sandboxes, the `--sandbox` flag, the `/etc/agro/sandbox` marker, and the `sandbox` user. Reason: one vocabulary covers every provider.
 6. Noun (decided): `agro sandbox <verb>` holds every node verb, `shell` included. Reason: one command meets each intent.
@@ -115,6 +126,7 @@ The docker socket gives host root (#1756 decision 8). Each rule names its enforc
 | 1 `base` | Decision 1, the tier name `sandbox`. | `--profile sandbox`: a tautology. | The banner and the docs rename the tier (E8). |
 | 2 brain scope | Decision 9, the manual `agro workspace create` and `agro harness install` steps. Decision 7, the flag `--docker-socket`. | `--profile brain` as the socket only: the manual steps stay. | A brain create needs the network for the harness install. |
 | 3 sizes | None. #1756 has no size decision. | Separate size flags per provider: two size vocabularies. | O1(b) changes the meaning of docker `--spec`. |
+| Console 1 old profiles | None. #1756 covers docker nodes. | Keep `agro` and `sandbox` as console profiles: two vocabularies. | Existing console nodes become `hand`, and the API maps the old names for one release (C1). |
 | Console 2 brain | None. #1756 covers docker nodes. | A brain token creates a brain: a brain then multiplies its authority without the operator. | The console API refuses a brain request with a brain token (C6). |
 | Console 3 exe.dev | None. #1756 covers docker nodes. | Keep exe.dev outside the profiles: two vocabularies. | exe.dev gains `--profile` and operator authority (C7). |
 | 4 alias | Decision 10, the rule "no deprecation window", for this rename only. | No window: users break twice in two releases. | The CLI keeps the `agro hands` parser for one release. |
@@ -127,11 +139,6 @@ The docker socket gives host root (#1756 decision 8). Each rule names its enforc
 - "Hand" names a relation (a node that a brain made). `agro hands create` also creates a brain (lifecycle-commands.md:47).
 - `agro hands exec <hand> --project <o/r> -- <cmd>` already has the proposed `exec` shape (lifecycle-commands.md:87).
 
-## Out of scope
-
-- Implementation before the ADR is accepted.
-- The console and exe.dev details. See `spec-agro-console.md`.
-
 ## Delta as epics
 
 Each epic maps one gap between the current CLI and this spec.
@@ -143,7 +150,7 @@ Each epic maps one gap between the current CLI and this spec.
 | E2 Profiles | Docker refuses `--profile` (lifecycle-commands.md:1215-1218). `--docker-socket` makes a brain (lifecycle-commands.md:47). `create` always installs `agro` (docker-provider.ts:961). | `--profile base\|hand\|brain`, default `hand`. `base` uses `docker exec` (Safety rules). | E1 |
 | E3 Brain setup | The user runs `agro workspace create` and `agro harness install` in the brain (lifecycle-commands.md:48). | `--profile brain` runs both. `--harness` picks the harness, default `claude`. | E2 |
 | E4 Profile change | `recreate` takes `--discard-container-changes` and `--docker-socket` (lifecycle-commands.md:87). No verb removes the socket or `agro`. | `recreate --profile <p>` moves in each direction and keeps the name and the home volume. | E2 |
-| E5 Sizes | Docker `--spec nN` gives N CPUs and 2N GiB, default `n2` (lifecycle-commands.md:1091-1092, docker-provider.ts:26, 831). Console `n4` is 4 GB (lifecycle-commands.md:784). | One `--spec` scale (O1). New `--memory` and `--cpus` override it on docker. | E0, O1 |
+| E5 Sizes | Docker and console `--spec` use two scales (O1 cites both). | One `--spec` scale (O1). New `--memory` and `--cpus` override it on docker. | E0, O1 |
 | E6 List | Columns NAME, PROVIDER, STATUS, DESC (lifecycle-commands.md:625-626). | Columns NAME, PROVIDER, PROFILE, SIZE, STATUS. | E2, E5 |
 | E7 Safety | `agro hands destroy` refuses a brain (lifecycle-commands.md:1072-1075). `agro destroy` asks for the brain name (lifecycle-commands.md:1257-1259). No creator check exists (docker-provider.ts:846). | `agro sandbox destroy` asks for the typed name of a brain. The O6 and O7 refusals (Safety rules). | E1, E2, O6, O7 |
 | E8 Vocabulary | The banner prints the tiers `sandbox`, `hand`, and `brain` (tier-banner.sh:26-39). | The banner prints `base`, `hand`, and `brain`. The `AGENTS.md` glossary applies decision 5. | E0 |
@@ -169,11 +176,11 @@ Order: E0, then E1, E5, and E8 in parallel, then E2, then E3, E4, E6, and E7, th
 
 | ID | Item | Options | Recommendation | Blocks |
 |---|---|---|---|---|
-| O1 | Size names. Docker `n4` gives 4 CPUs and 8 GiB today (lifecycle-commands.md:1091-1092). Console `n4` gives 4 GB (lifecycle-commands.md:784). Fact to confirm with the console API: the CPUs of each console size and the memory of `n2` and `n8`. | (a) Keep docker `nN` = N CPUs and 2N GiB, default `n2`; the console adopts it. (b) Adopt the console names, default `n4`; docker reads `nN` as N GB with N/2 CPUs, a break for docker `--spec` users. | (b): the console names stay, and only docker changes. Confirm the console fact first. | E5, E6, C1, C4, C5 |
+| O1 | Size names. Docker `nN` gives N CPUs and 2N GiB, default `n2` (lifecycle-commands.md:1091-1092, docker-provider.ts:26, 831). The console default `n4` gives 4 GB (lifecycle-commands.md:784-786). Fact to confirm with the console API: the CPUs of each console size and the memory of `n2` and `n8`. | (a) Keep docker `nN` = N CPUs and 2N GiB, default `n2`; the console adopts it. (b) Adopt the console names, default `n4`; docker reads `nN` as N GB with N/2 CPUs, a break for docker `--spec` users. | (b): the console names stay, and only docker changes. Confirm the console fact first. | E5, E6, C1, C4, C5 |
 | O2 | What the console profile `agro` installs. | Map it to `hand`, or to `brain` if it gives a brain. | `hand`, unless the console team finds a brain. | C1, console decision 1 |
 | O3 | The create flags and sizes of exe.dev. | exe.dev offers sizes: the ADR lists the sizes. No sizes: `--spec` refuses. | `--spec` refuses until the operator confirms the sizes. | C7 |
 | O4 | Alias end. | (a) The first release after the release that adds `agro sandbox` removes the alias. (b) A later named release removes it. | (a): decision 4 gives one release. | E1, E10 |
 | O5 | `agro hands` after the alias ends. | (a) `agro hands: removed. Use agro sandbox <verb>.` Exit 1. (b) The generic unknown-verb error. | (a): it names the new door, as retired-verbs.ts:9-23 does. | E1, E10 |
 | O6 | Who runs `recreate --profile brain`. | (a) `create` writes the label `agro.hand.creator` with the creator brain container id; the host or the creator brain recreates. (b) The O7 rule. | (b): one rule for each path to a brain. | E4, E7 |
-| O7 | May a brain create or destroy another brain? | (a) Only the host or `--operator` creates or destroys a brain, on every provider. (b) Docker allows brain-to-brain through the socket. | (a): one rule across providers. The CLI refuses `--profile brain` and the `destroy` of a brain inside a brain without `--operator`, exit 1. The exe.dev provider refuses `--profile brain` without operator authority, exit 1. | E7, C6, C7 |
+| O7 | May a docker brain create or destroy another brain? The console already refuses brain-to-brain (console decision 2). | (a) Only the host creates or destroys a docker brain. (b) A brain does both through the socket. | (a): the console rule. Inside a brain, the CLI refuses `--profile brain` and the `destroy` of a brain, exit 1. The CLI detects a brain by `/var/run/docker.sock` plus the `agro` install (tier-banner.sh:25-33). The refusal guards against mistakes and is not a boundary, because the socket gives host root (#1756 decision 8). | E7 |
 | O8 | Top-level `agro shell` and `agro destroy` (lifecycle-commands.md:105-106). | (a) Both become aliases of `agro sandbox shell` and `agro sandbox destroy` for one release; `agro sandbox destroy` takes `--keep-volume`. (b) Both stay. | (a): decision 6 puts every node verb under `agro sandbox`. | E1, E7, E10 |
