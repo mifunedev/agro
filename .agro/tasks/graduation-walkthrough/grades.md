@@ -38,3 +38,10 @@ Verified findings:
 Rejected findings:
 - "The banner tiers `sandbox`, `hand`, `brain` are unsupported" (R0-G2): false. `.devcontainer/mifunetu/tier-banner.sh:26`, `:33`, `:36` at fd4ad46e set the three tiers. R0-G3 confirmed the same lines.
 Decision: continue
+
+Fix brief, round 1: rubric v2. Targets: C2, C3, C8, C7, C5, C10, C6, C9.
+Verified findings: the six verified findings of round 0.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: C2 citations; new "ADR inputs" (C8), "Migration" (C7), and consolidated "Open decisions" (C10) sections; C5 enforcement points.
+Result: pending.
+Words: pending. ste-check exit: pending.
