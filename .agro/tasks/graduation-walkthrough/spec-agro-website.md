@@ -86,6 +86,31 @@ Two posts are already stale today. 0.51.0 retired `agro sandbox install` and `ag
 | Add rules that flag `agro sandbox install`, `agro node create`, `--docker-socket`, and `agro hands` (the last one after the alias ends, decision 14). | New entries |
 | Update the fixtures. | `scripts/check-docs-drift.test.mjs:142`, `scripts/sync-agro-docs.test.mjs:48` |
 
+### Hero terminal (W8)
+
+The operator wants an animated terminal in the hero, in the style of the Magic UI Terminal (https://magicui.design/docs/components/terminal). The terminal shows one command per intent.
+
+**Component.** Install the Magic UI component with the shadcn CLI: `pnpm dlx shadcn@latest add @magicui/terminal`. The site already has `components.json`, Tailwind 4, and `framer-motion` 12 (`package.json:30, 63`). The component exports `Terminal`, `TypingAnimation`, and `AnimatedSpan`. With `sequence` (default `true`), each line starts after the previous line ends. With `startOnView` (default `true`), the animation starts when the terminal enters the viewport. The CLI adds the component at `src/components/ui/terminal.tsx`. Check the dependencies that the CLI adds, and keep one motion library.
+
+**Placement.** `src/sections/HeroSection.tsx:278` holds a two-column grid. The right column holds `ConsoleHeroPreview` (`HeroSection.tsx:109-260`), the console node cards. Recommended: a two-tab switch in the right column, **Terminal** (default) and **Console**. The tab switch keeps the console preview and adds no height. Alternative: replace `ConsoleHeroPreview` with the terminal. The alternative removes the console price sample from the first screen.
+
+**Scenarios.** A row of pills above the terminal selects one scenario. The terminal advances to the next scenario after the last line, and a pill click restarts the terminal at that scenario.
+
+| Pill | Typed commands | Output lines |
+|---|---|---|
+| Brain | `npm install -g @mifune/agro`, `agro sbx create brain --profile brain`, `agro sbx shell brain` | Socket mounted. Workspace created. `claude` installed. |
+| Hand | `agro sbx create api --project mifunedev/agro`, `agro sbx exec api --project mifunedev/agro -- pnpm test` | Hand `api` running. Tests passed. |
+| Base | `agro sbx create scratch --profile base`, `agro sbx shell scratch` | No `agro`, no socket. |
+| Console | `agro auth login`, `agro sbx create demo --provider console --spec n4 --operator` | Node `demo` running, `n4` (2 vCPU, 4 GB). |
+| Fleet | `agro sbx list` | The table `NAME PROVIDER PROFILE SIZE STATUS` with one brain and two hands. |
+
+**Rules.**
+- Copy each output line from a real transcript of the AGRO release that adds `agro sbx`. Until that release, label each output line as a placeholder in the PR, and do not merge.
+- With `prefers-reduced-motion`, render the final state of the selected scenario with no animation. `HeroSection.tsx` already reads `useReducedMotion` (line 5).
+- The terminal has an accessible name, for example `aria-label="agro CLI examples"`. Each pill is a button with `aria-pressed`.
+- The terminal keeps a fixed height, so the hero does not shift while lines appear.
+- Keep the scenario data in one file, for example `src/data/heroTerminal.ts`, so W6 can scan the commands for drift.
+
 ## Finding for spec-agro.md
 
 `content/docs/console/nodes.md:53-60` publishes the console CPU count of each size:
@@ -112,9 +137,10 @@ Two posts are already stale today. 0.51.0 retired `agro sandbox install` and `ag
 | W4 FAQ | `faqs.ts` one sentence. | E1. |
 | W5 Posts | `agro-getting-started.md` rewrite and tape, `run-agro-on-mifune-console.md`, `first-sandbox-agent-auth.md`. | E1, E3 (brain setup). |
 | W6 Drift check | `check-docs-drift.mjs` and its tests. | Can land now for the 0.51.0 staleness; the `agro hands` rule lands after decision 14. |
+| W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. | E1 release transcripts for the output lines. |
 | W7 Rebuild | Rebuild the site after the AGRO release, so `/docs/agro/*`, `get-agro.sh`, and `agro.js` pick up E10. | The AGRO release. |
 
-Order: W6 (the 0.51.0 part) now. Then W1 to W5 in one PR after the AGRO release that adds `agro sbx`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
+Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder output. Then merge W1 to W5 and W8 in one PR after the AGRO release that adds `agro sbx`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
 
 ## Verification
 
@@ -122,6 +148,7 @@ Order: W6 (the 0.51.0 part) now. Then W1 to W5 in one PR after the AGRO release 
 - `pnpm test` passes, including `scripts/check-docs-drift.test.mjs` and `scripts/sync-agro-docs.test.mjs`.
 - An agent-browser journey shows the landing graphic, `/docs/console/nodes#brain-and-hands`, the glossary, and the getting-started post with `agro sbx` commands.
 - After W7, `/docs/agro/lifecycle-commands` shows `agro sbx`.
+- W8: an agent-browser recording of the hero at desktop and mobile widths shows each pill, the auto-advance, and the reduced-motion final state. Lighthouse shows no layout shift from the terminal.
 
 ## Out of scope
 
