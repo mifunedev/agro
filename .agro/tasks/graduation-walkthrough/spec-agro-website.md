@@ -42,7 +42,7 @@ The site keeps "brain" and "hands" as product words. The profiles use the same n
 |---|---|---|
 | `content/docs/console/nodes.md:90-110` (§ Brain and hands) | `agro hands create --spec n4`, `agro hands exec`, `agro hands destroy --yes`, `agro hands pause`, `resume`, `fork` | `agro sbx create <name> --spec n4`, `agro sbx exec`, `agro sbx destroy --yes`, `agro sbx pause`, `resume`, `fork`. Add one line: `--profile base \| hand \| brain`, default `hand`. Add the authority rule: a brain creates hands; only `--operator` creates a brain (K2). |
 | `content/docs/console/nodes.md:102` | "add `--operator` to each `agro hands` command" | "add `--operator` to each `agro sbx` command". |
-| `content/docs/console/nodes.md:49-63` (§ Node specs) | The size table (`n2` to `n64`, vCPU, RAM) | No change to the values. Add one sentence: the same `--spec` names apply to docker nodes (decision 3). |
+| `content/docs/console/nodes.md:42-49` (§ Node specs) | The size table (`n2` to `n64`, vCPU, RAM) | No change to the values. Add one sentence: the same `--spec` names and values apply to docker nodes, and docker maps `--spec` to `--cpus` and `--memory` from this table (decision 3). |
 | `content/docs/console/connect.md:223` | "From the brain, `agro hands` connects to a console hand" | "From the brain, `agro sbx` connects …". |
 | `content/docs/console/snapshots.md:111` | "`agro hands` can reach a hand over Tailscale" | "`agro sbx` can reach a hand …". |
 | `content/docs/console/getting-started.md:85-88` | `agro harness install claude --host` | Check against decision 2 and #1710. If the brain profile installs the harness, show the profile path first. Keep `--host` only if the console node still supports `--host`. |
@@ -113,7 +113,7 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 
 ## Finding for spec-agro.md
 
-`content/docs/console/nodes.md:53-60` publishes the console CPU count of each size:
+`content/docs/console/nodes.md:42-49` publishes the console CPU count of each size:
 
 | Spec | vCPU | RAM |
 |---|---|---|
@@ -125,7 +125,7 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 | `n64` | 8 | 64 GB |
 
 - This table answers most of the precondition of decision 17 (epics C4 and E5). The agro-console team still confirms the table against the API.
-- Decision 3 gives docker `nN` = N GB with N/2 CPUs. That rule matches the console for `n2`, `n4`, and `n8` only. For `n16` to `n64`, the console gives fewer CPUs (4, 8, 8 against 8, 16, 32). Decision 3 must either adopt the console table for each size or limit docker to `n2` to `n8`.
+- Revised decision 3 (operator-approved) adopts this table for docker. Docker maps `--spec` to `--cpus` and `--memory` from the table.
 
 ## Epics
 
