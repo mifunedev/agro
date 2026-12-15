@@ -246,5 +246,5 @@ Fix brief, round 6: rubric v2. Targets: C10, C2, C3, C6, C7, C4.
 Verified findings: the round 5 findings above.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: none. Moving facts into the Open decisions table must replace their text elsewhere with pointers.
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `360fbd3f`. All six findings done, none skipped. Facts to confirm and proposals are now O6–O10 in the one table, with pointers at the old places. The console Sizes and List sections were removed as repetition.
+Words: 3833 → 3833 (spec-agro.md 2753 → 2863, spec-agro-console.md 1080 → 970). ste-check exit: 0 on both files.
