@@ -1,0 +1,18 @@
+grader: R3-G4
+score: 0.908
+C1: 0.930 — Has window chrome with a title that follows the shell, a colored prompt, a caret, seeded keystroke cadence, spinners that resolve to ✔ lines with timings, a fixed-height auto-scroll and a loop that clears; long create commands wrap to an indented line (README item 8).
+C2: 0.900 — deriveFocus works from session state, with a typing preview and Enter promotion; dimmed parts drop to 35%/12%; step4 lights hand and step7 brain; chapter jumps restore without a birth; the settled final frame shows no focus by design.
+C3: 0.880 — Every duration and easing is in motion.ts; births run appear→trace→link→highlight; deriveEmphasis allows one emphasized beat; the paused-birth frames show mid-spawn; the stills cannot show smoothness.
+C4: 0.880 — Node names are 14px Montserrat and labels 11px; the README says dimmed diagram text is tested at 4.5:1 or more; no collisions; the laptop node above the headline at the top left pulls the eye slightly before the headline.
+C5: 0.900 — The headline is plain, the install command copies with "Copied" feedback and a polite live region, and "Read the docs" is above the fold at 1440x900; the amber placeholder pill is small and calm; the README names the brand sources.
+C6: 0.900 — Evidence covers 1280/1440/1920 wide, 650–760 tall laptops, 1000x700 and 390x844, and narrow views use the step strip; at 1000x700 and 390 most of the terminal sits below the fold (the README lists this).
+C7: 0.920 — Under reduced motion the session still plays and loops, with whole-line commands and instant phases (tested); there is a visible Pause/Play button; hover and focus-visible hold the session; the stage and strip are aria-hidden; the terminal is a named region with aria-live off; chapters use aria-current; the "held" state is aria-hidden, so it is not announced; the pause target is 32px tall.
+C8: 0.920 — Runtime dependencies are only react, react-dom and motion; the README gives a reason for every devDependency; timeline, player, focus, stage, layout and palette are pure and tested; one data file holds the session; build and test commands are documented.
+C9: 0.930 — The story runs install, brain, a hand for mifunedev/website, test, base, auth, console node, list; the names are unique agro-sbx-<profile>[-n]; the fleet table matches all four nodes; only the console create uses --spec, and the other creates print a default.
+C10: 0.950 — 15 open decisions and known limits, each with a recommendation, including placeholder output, fold limits, the strip fallback, deviations from W8 and the contrast model.
+top_gaps:
+1. C4 — The laptop node and the docker.sock wire sit above the headline at the top left and compete with it for the first read.
+2. C2 — The final settle state and the `agro auth login` beat light little or nothing, so a few beats have weak or no focus.
+3. C3 — No frame sequence shows edge draw or packet motion, so the smoothness claims rest on the source.
+citation_errors: none
+naming: switch to node — The hero copy and the diagram already say "node", the output mixes "Sandbox" and "Node", and "sbx" is an opaque abbreviation that screen readers spell out letter by letter; `agro node create` reads as plain language.

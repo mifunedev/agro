@@ -1,0 +1,18 @@
+grader: R3-G5
+score: 0.891
+C1: 0.940 — The session runs as one continuous shell. The title follows the shell, the prompt is colored, the caret blinks, typing uses seeded varied cadence, spinners resolve to ✔ lines with timings, and the view auto-scrolls in a fixed height and loops. Long commands wrap with an indent, which slightly weakens the illusion.
+C2: 0.900 — `deriveFocus` builds the focus from session state, with a typing preview, a shell switch and a final settle. Chapter jumps and pause stay in sync. The 35% dim on the bordered nodes is subtle in some frames, such as `1366x657-step7`.
+C3: 0.900 — Births run four named phases (appear with ripple, comet trace, label, highlight), packets move along edges in use, and `deriveEmphasis` allows one effect per beat. `StageStrip` uses a hard-coded Tailwind `duration-300` outside `motion.ts`.
+C4: 0.850 — The headline reads first, the terminal second and the diagram third. Desktop names are 14px, labels 11px and pills 12px. The docker.sock lane runs about 19px from the end of the subhead line at 1440. Strip names on narrow views are 11px, and the brain node floats far below the text column.
+C5: 0.850 — The page follows the brand, both CTAs (copy with feedback, docs) sit above the fold at 1440x900, and the amber notice is small. The subhead uses "brain", "hand" and "console node" without defining them, which blurs the value message for a first-time visitor.
+C6: 0.880 — The evidence covers 1280, 1366, 1440 and 1920 wide, short heights of 650–760, 1000x700 and 390x844. The strip fallback is deliberate. At 390 and 1000x700 most of the terminal falls below the fold.
+C7: 0.900 — Under reduced motion the session still advances with instant phases. There is a visible Pause/Play control, and hover and keyboard focus hold the session. The stage and strip are `aria-hidden`, the region is labelled, chapters use `aria-current`, and a test checks contrast. The toggle uses a label change instead of `aria-pressed`.
+C8: 0.880 — Runtime dependencies are only react, react-dom and motion. Every devDependency has a reason, the timeline, focus, stage, layout and palette are pure and have 67 tests, one data file holds the session, and the commands are documented. `motion` is used only for opacity tweens that CSS already covers.
+C9: 0.880 — The story is coherent, names are unique `agro-sbx-<profile>[-n]`, the fleet table matches the session, and `--profile`/`--spec` and `PLACEHOLDER_OUTPUT` are present. The output nouns vary (Sandbox, Hand, Node). The docker-provider hand gets an "ssh" edge, and base has no edge from the brain that created it.
+C10: 0.930 — The README lists 15 open items, each with a recommendation. It does not list the 11px strip names on narrow views or the hard-coded strip duration.
+top_gaps:
+1. C4 — The docker.sock lane passes close to the subhead, the brain node is isolated far below the text column, and narrow-view strip names are 11px, below the 14px name floor.
+2. C5 — The subhead relies on unexplained product nouns (brain, hand, console node), so the plain-words value message is weaker than the headline.
+3. C2 — The dim level on bordered nodes is subtle in some stills, so the active part does not always read at a glance.
+citation_errors: README.md § Motion says "`src/lib/motion.ts` is the single source for every duration and easing", but `src/components/StageStrip.tsx` uses a hard-coded Tailwind `duration-300` transition.
+naming: switch to node — The hero copy already says "console node" and the output prints "Node … running". "sbx" is an opaque abbreviation, and `agro node create` tells a visitor what the command makes, while the instance names can keep the `agro-sbx-` prefix.

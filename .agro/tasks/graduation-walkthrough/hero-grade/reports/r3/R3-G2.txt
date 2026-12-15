@@ -1,0 +1,18 @@
+grader: R3-G2
+score: 0.900
+C1: 0.920 — The session reads as one real shell. The title follows the shell, the prompt is colored, and the caret, seeded typing cadence, spinners resolving to ✔ lines with timings, auto-scroll and loop restart are all present; but in the step7 and step9 screenshots the top line is cut in half at the scroll edge.
+C2: 0.920 — `deriveFocus` builds each step's focus from session state and dims everything else. It previews while a command is typed and runs the fleet rows one by one. The step1/4/7/9 screenshots each show a different focus, and chapter jumps restore the diagram; one mid-birth frame shows only part of the focus.
+C3: 0.900 — Timings and easings live in one file (`motion.ts`). Each birth runs four phases in order: spawn with ripple, a source-to-target trace (seen in the 5450ms frame), the label pill, then the glow. Packets move on edges in use, and `deriveEmphasis` allows one emphasized beat at a time; the motion is good but the easings are standard choices.
+C4: 0.850 — The order is headline, then terminal, then diagram. Names are 14px and labels 11px, and wires route around the text. But the half-clipped top terminal line, an 11px faint resting `base` node, and 11px terminal text on phones weaken legibility.
+C5: 0.880 — The Montserrat/grid/green-glow look matches the named brand sources. The headline is plain and strong, and the copy CTA with feedback and the docs CTA both sit above the fold at 1440x900. The subhead runs long (5 lines), and the bright amber placeholder pill at top center pulls the eye.
+C6: 0.850 — Evidence covers 1280, 1440 and 1920 wide, heights of 650, 657 and 760, and 390x844, with a deliberate step strip on narrow views. At 390x844 and 1000x700 most of the terminal sits below the fold; the README notes this but it still weakens the first view.
+C7: 0.920 — With reduced motion the session still advances with no animation (14s screenshot). Pause/Play has an accessible name, and hover or keyboard focus holds the session. The stage is `aria-hidden`, the terminal region is named "agro CLI session", chapters use `aria-current`, and a test checks 4.9:1 contrast for dimmed labels. The pause control uses a label swap, not a pressed state.
+C8: 0.920 — The only runtime dependencies are react, react-dom and motion, and every devDependency has a reason in the README. The session data lives in one file, and the timeline, player, focus, stage, layout and palette are pure functions with tests. Build and test commands are documented.
+C9: 0.930 — The story runs install → brain → hand for mifunedev/website → base → console node with `--spec n4` → fleet list, and the fleet table matches the four created nodes. Names follow `agro-sbx-<profile>`, with the `-2` suffix for the second hand. `PLACEHOLDER_OUTPUT` flags the invented output; the result lines mix "Sandbox", "Hand" and "Node".
+C10: 0.930 — The README lists 15 open decisions or known limits, each with a recommendation. It omits the half-clipped top terminal line that shows in the evidence.
+top_gaps:
+1. C4 — The top terminal line is cut in half at the scroll edge in the mid-session and final screenshots, and the dimmed 11px labels are faint against the grid.
+2. C6 — At 390x844 and 1000x700 most of the terminal falls below the fold, so a phone visitor sees copy and chips but little of the running session.
+3. C5 — The 5-line subhead dilutes the value message, and the amber placeholder pill at top center competes with the headline for first glance.
+citation_errors: none
+naming: switch to node — The hero copy already says "console node" and the session prints "Node … running", while "sbx" is an opaque abbreviation; `agro node create` reads plainly to a first-time visitor and matches the diagram's language.

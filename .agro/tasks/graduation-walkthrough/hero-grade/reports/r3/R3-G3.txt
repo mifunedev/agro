@@ -1,0 +1,18 @@
+grader: R3-G3
+score: 0.892
+C1: 0.930 — The window title follows the shell from laptop to brain, the prompt is colored with a block caret, spinners resolve into ✔ lines with timings, wrapped commands get an indent, and the session auto-scrolls and loops; the top scroll line is cut mid-glyph in the step7 and step9 shots.
+C2: 0.900 — `deriveFocus` derives focus from session state, with a typing preview, shell-switch focus and a settle step; screenshots at steps 4, 7 and 9 each show a distinct lit and dimmed set; the 70% dim text keeps the focus contrast modest at a glance.
+C3: 0.880 — There is one named source (`motion.ts`, `PHASE_S`/`EASE`), a four-phase birth (appear, trace, link, highlight), and `deriveEmphasis` limits each beat to one effect; I judged pulse quality from the source only, because no frame shows packets clearly.
+C4: 0.820 — The order headline, terminal, diagram holds, but the brain node sits far below the CTAs, away from the laptop, so the docker.sock wire wraps the whole text column; the ssh pill floats alone in the gap; and sub-labels such as you@laptop and agro-sbx-brain render at the 11px floor.
+C5: 0.900 — The headline and subhead are clear, the copy CTA has feedback and the docs CTA is visible at 1440x900, the brand sources are named, and the amber notice is small; the bundled JetBrains Mono departs from the website's system mono.
+C6: 0.850 — The evidence covers 1280/1440/1920 wide, short viewports at 650–760 tall, 1000x700, and 390 with a deliberate step strip; at 390x844 most of the terminal sits below the fold and the title truncates to "~/…".
+C7: 0.880 — Reduced motion keeps the session advancing without animation, Pause/Play is visible, hover and keyboard focus hold the session, the stage host is `aria-hidden`, the terminal region is named, and chapters use `aria-current`; the session button changes its label instead of exposing a pressed state.
+C8: 0.920 — Runtime deps are exactly react, react-dom and motion, each devDependency has a reason in the README, timeline, player, focus, stage, layout and palette are pure and have 67 tests, one data file holds the session, and the commands are documented.
+C9: 0.930 — One coherent story runs from install to brain to hand on mifunedev/website, then base, console hand-2 and fleet; names are unique `agro-sbx-<profile>[-n]` and the fleet rows match the created nodes; only the console create uses `--spec`, the others print a default.
+C10: 0.950 — The README lists 15 open decisions or limits, each with a recommendation, including placeholder output, short and narrow viewports, W8 deviations and the contrast model.
+top_gaps:
+1. C4 — The diagram's spatial layout fights the story: brain is parked under the CTAs, far from laptop, long wires wrap the text block, the ssh pill is orphaned, and secondary labels sit at the 11px minimum.
+2. C6 — On a 390x844 phone the terminal, the product's proof, starts at the fold and shows only about 11 lines, and the window title truncates.
+3. C2 — Dimmed elements stay at 70% text and 35% shape, so the gap between lit and unlit is subtle at the 1440 desktop size, and the active part reads mainly through the green glow.
+citation_errors: none
+naming: switch to node — The visitor-facing copy already says "console node", output mixes "Sandbox", "Hand" and "Node … running", and `agro sbx create agro-sbx-brain` stutters; `agro node create` reads plainly and gives one term for every created machine.

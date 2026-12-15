@@ -136,3 +136,33 @@ Result: all round 3 targets and the operator brain-command change (--harness cla
 Words: README 1287 → 1793 (growth allowed for C10). ste-check exit: not applicable.
 
 Operator request during fix round 3: ask the graders whether `agro sbx` should switch to `agro node`. Round 3 grader briefs add one unscored question after `citation_errors:`, as a `naming:` line. The question does not change the rubric, the anchors, or the score lines. reports.mjs reads only the score lines. Context: spec decision 6 rejected `agro node` (a docker container is a process, not a machine), and ADR #1766 records that rejection.
+
+## Round 3 (rubric v1)
+
+Artifact: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`@`4b13d75a79943307d72401a70d59e8ed9bf1b42c`. Rubric: v1 at `2bf8618c8fac0ae8b786100f7af19add358ea777`.
+Personas: G1 Motion designer · G2 Brand and visual designer · G3 Product and UX designer · G4 Accessibility designer · G5 Front-end design engineer from `personas.md` at `2bf8618c8fac0ae8b786100f7af19add358ea777`
+Edits since the previous round: fix round 3 (round 2 targets) plus the operator brain command `--harness claude`. The briefs added one unscored `naming:` question.
+Graders so far: 20
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R3-G1 | 1 | 0.899 |
+| R3-G2 | 1 | 0.900 |
+| R3-G3 | 1 | 0.892 |
+| R3-G4 | 1 | 0.908 |
+| R3-G5 | 1 | 0.891 |
+
+n: 5 · mean: 0.898 · min: 0.891 · max: 0.908 · sd: 0.007 · mean_prev: 0.905 · sd_prev: 0.010 · spread: 0.010 · delta: -0.007 · decision: stop
+
+Arithmetic check: all ok. No outlier.
+Mean per criterion: C1 0.928 · C2 0.908 · C3 0.888 · C4 0.850 · C5 0.886 · C6 0.870 · C7 0.900 · C8 0.914 · C9 0.918 · C10 0.942
+First-gap counts: C4 4/5, C6 0/5, C5 0/5 (G2: C4; G5: C4; G3: C4; G1: C4; G4: C4)
+Top gaps: C4 (0.018), C6 (0.013), C3 (0.011), C5 (0.011), C2 (0.013), C7 (0.010)
+Verified findings:
+- Citation error: README § Motion claims `motion.ts` is the single source of every duration, but `mock/src/components/StageStrip.tsx:53` hard-codes `duration-300`. This is a defect (a false claim).
+- The top terminal line is half-clipped at the scroll edge (iter-10 step7 and step9).
+- The brain node sits far below the text column; the docker.sock lane runs close to the subhead (iter-10).
+- At 390x844 and 1000x700 most of the terminal is below the fold.
+Rejected findings: none new.
+Unscored naming question (`agro sbx` vs `agro node`): 5/5 "switch to node". Reasons given: the hero copy and the output already say "node"; "sbx" is an opaque abbreviation; screen readers spell "sbx" letter by letter; `agro sbx create agro-sbx-brain` stutters. Graders did not see spec decision 6, which rejected `agro node`.
+Decision: stop: STOP-CONVERGED (delta -0.007 ≤ spread 0.010). The --rounds 3 cap is also reached.

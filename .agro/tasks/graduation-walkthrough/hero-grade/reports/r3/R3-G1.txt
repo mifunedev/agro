@@ -1,0 +1,18 @@
+grader: R3-G1
+score: 0.899
+C1: 0.920 — Title follows shell (you@laptop to sandbox@agro-sbx-brain), colored prompt, caret, seeded variable keystrokes, braille spinners resolve to ✔ with timings, muted output; long commands wrap and the top line is half-clipped at scroll edge.
+C2: 0.920 — deriveFocus derives focus from entries/draft/shell; typing preview, Enter promotion, shellFocus, per-row fleet focus and settle are distinct in 1440x900 step4/7/9 and typing-preview shots; jump/loop covered by sessionPlayer tests.
+C3: 0.880 — Spawn scale+fade+ripple, comet-led draw, label fade, highlight in strict birthSchedule order, packets on used edges, all timings/easings in motion.ts, deriveEmphasis caps one beat; long elbow lanes make brain traces travel far.
+C4: 0.850 — Headline, terminal, diagram order holds; names 14px, labels 11–12px; but brain sits under the footnote at the bottom of the text column and the docker.sock lane runs close to the subtitle edge at 1920x1080/1280x650.
+C5: 0.900 — Brand sources named, plain value headline/subhead, copyable install with Copied feedback and docs CTA above fold at 1440x900, small amber placeholder pill.
+C6: 0.870 — Evidence covers 1280/1366/1440/1920 desktop, 650–760 short heights, 1000x700 and 390x844 with a deliberate StageStrip; at 390x844 most of the terminal sits below the fold.
+C7: 0.880 — Reduced motion keeps the story with instant phases, visible Pause/Play, hover and focus-visible hold, aria-hidden stage host, named region, aria-current chapters; the play toggle uses a label change, not a pressed state.
+C8: 0.930 — Runtime deps react, react-dom and motion only; every devDependency has a reason; pure timeline/player/focus/stage/layout/palette with ~71 tests; one data file; build/test documented.
+C9: 0.920 — Install, brain, hand for mifunedev/website, base, console hand-2, and list stay coherent; names are unique; table matches; PLACEHOLDER_OUTPUT is flagged; table order puts hand-2 before base, against creation order.
+C10: 0.950 — README lists 15 open decisions and limits, each with a recommendation, including placeholder output, short viewports, W8 deviations, and the font.
+top_gaps:
+1. C4 — Brain hub is parked below the footnote, so the docker.sock and ssh lanes run long verticals next to the subtitle and the diagram reads top-left, then bottom, then top-right instead of one flow.
+2. C6 — On 390x844 the session is mostly below the fold, and the strip chips are small, so the phone story starts late.
+3. C3 — Elbow lanes stretch the 0.8s trace across most of the viewport height, so the edge draw reads slow and detached from the terminal line that caused it.
+citation_errors: none
+naming: switch to node — The hero copy and output already say "console node" and "Node … running", while "sbx" is jargon a visitor must decode; `agro node create` reads as plain intent.
