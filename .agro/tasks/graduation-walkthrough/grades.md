@@ -156,3 +156,14 @@ Verified findings (not fixed; the cap leaves no round):
 Rejected findings: none
 Correctness channel: no verified false claim, contradiction, or security hole needs a fix. The console decision 1 reason is conditional on O2 and states no false fact.
 Decision: stop: STOP-OPERATOR — the `--rounds 3` cap is reached. Remaining top gaps: C3, C5, C4. C3 and C5 need operator decisions (O1, O2, O6, O7, and the `hand` and `--harness claude` defaults).
+
+## Operator direction after round 3
+
+The operator raised the target: continue rounds until the mean is at least 0.920. The rounds cap no longer applies. The run continues from round 3 under rubric v2 (Rule 3: deltas stay under one version). New stop condition: mean ≥ 0.920, or STOP-OPERATOR when the remaining gaps need operator decisions, or BLOCKED.
+
+Fix brief, round 4: rubric v2. Targets: C3, C5, C4, C2, C9, C6, C7, C10.
+Verified findings: the round 3 findings, plus: `--operator` on docker is refused today (lifecycle-commands.md:738-739); E9 is missing from the docker order; the console brain rule repeats in four places; the retired-verbs refusal repeats in E1 and Migration; Migration does not cover console nodes after the API mapping ends, `--docker-socket` after the alias ends, or existing exe.dev nodes.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: open items for the `hand` and `--harness claude` defaults and for the operator-credential rule (C3, C10); enforcement points per option in O6 and O7 (C5); three Migration lines (C7). Other edits must not grow the files.
+Result: pending.
+Words: pending. ste-check exit: pending.
