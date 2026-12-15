@@ -86,3 +86,11 @@ Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
 Growth allowed: README lines for any new known limit (C10); evidence `evidence/iter-9/` (C4, C6).
 Result: <pending>
 Words: <pending>. ste-check exit: not applicable.
+
+Operator direction during fix round 2: "graders take priority." These round 1 rejected findings are reinstated as fix targets:
+- Focus on the created element. The brain takes the focus when it is created; the "you are here" ring still follows the shell host.
+- `--profile hand` is now explicit on the hand and console creates.
+- The `agro-sbx-<profile>[-<n>]` convention is documented, and the hand-2 diagram label is aligned with the table.
+- The README now gives the reason for `pnpm-workspace.yaml`.
+The `agro auth login` finding stays rejected (the real verb).
+Open items approved by the operator per advisor recommendation: transfer the graded copy to the live mock after the run ends; launch the website advisor after the transfer.
