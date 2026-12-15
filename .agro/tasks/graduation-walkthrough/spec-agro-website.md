@@ -1,4 +1,4 @@
-# Spec: agro sbx on the website (mifunedev/website)
+# Spec: agro node on the website (mifunedev/website)
 
 Status: PROPOSAL. This file maps the change surface in `mifunedev/website` for the decisions in `spec-agro.md` and `spec-agro-console.md`. Evidence base: `mifunedev/website` at `ff8e05a6` (`origin/master`, 2026-12-12). Every path below is relative to that repository. Each `path:line` refers to that commit.
 
@@ -7,9 +7,9 @@ Status: PROPOSAL. This file maps the change surface in `mifunedev/website` for t
 The site teaches one command per intent, the same as the CLI:
 
 ```
-"I want a bare sandbox"  → agro sbx create X --profile base
-"I want a hand"          → agro sbx create X
-"I want a brain"         → agro sbx create X --profile brain
+"I want a bare sandbox"  → agro node create X --profile base
+"I want a hand"          → agro node create X
+"I want a brain"         → agro node create X --profile brain
 ```
 
 The site keeps "brain" and "hands" as product words. The profiles use the same names (`spec-agro.md` decision 5), so the marketing story does not change. Only the commands and the size facts change.
@@ -31,7 +31,7 @@ The site keeps "brain" and "hands" as product words. The profiles use the same n
 
 | File | Today | Change |
 |---|---|---|
-| `src/components/mocks/BrainAndHandsGraphic.tsx:22, 33, 44` | `agro hands exec …`, `agro hands fork …`, `agro hands resume …` | `agro sbx exec …`, `agro sbx fork …`, `agro sbx resume …` |
+| `src/components/mocks/BrainAndHandsGraphic.tsx:22, 33, 44` | `agro hands exec …`, `agro hands fork …`, `agro hands resume …` | `agro node exec …`, `agro node fork …`, `agro node resume …` |
 | `src/sections/HeroSection.tsx:84-100` | Node cards `brain-main` "4 GB RAM · Brain", `hand-dev-api` "8 GB RAM · Hand" | No change. The words match the profiles. |
 | `src/sections/AgentPickerSection.tsx:245` | `agro harness install <id>` | No change. A brain now gets its harness from `--profile brain` (decision 2), but `agro harness install` stays for other harnesses. |
 | `src/sections/ConsoleFactorySection.tsx:17-18` | Labels "Brain", "Hands" | No change. |
@@ -40,19 +40,19 @@ The site keeps "brain" and "hands" as product words. The profiles use the same n
 
 | File | Today | Change |
 |---|---|---|
-| `content/docs/console/nodes.md:90-110` (§ Brain and hands) | `agro hands create --spec n4`, `agro hands exec`, `agro hands destroy --yes`, `agro hands pause`, `resume`, `fork` | `agro sbx create <name> --spec n4`, `agro sbx exec`, `agro sbx destroy --yes`, `agro sbx pause`, `resume`, `fork`. Add one line: `--profile base \| hand \| brain`, default `hand`. Add the authority rule: a brain creates hands; only `--operator` creates a brain (K2). |
-| `content/docs/console/nodes.md:102` | "add `--operator` to each `agro hands` command" | "add `--operator` to each `agro sbx` command". |
+| `content/docs/console/nodes.md:90-110` (§ Brain and hands) | `agro hands create --spec n4`, `agro hands exec`, `agro hands destroy --yes`, `agro hands pause`, `resume`, `fork` | `agro node create <name> --spec n4`, `agro node exec`, `agro node destroy --yes`, `agro node pause`, `resume`, `fork`. Add one line: `--profile base \| hand \| brain`, default `hand`. Add the authority rule: a brain creates hands; only `--operator` creates a brain (K2). |
+| `content/docs/console/nodes.md:102` | "add `--operator` to each `agro hands` command" | "add `--operator` to each `agro node` command". |
 | `content/docs/console/nodes.md:42-49` (§ Node specs) | The size table (`n2` to `n64`, vCPU, RAM) | No change to the values. Add one sentence: the same `--spec` names and values apply to docker nodes, and docker maps `--spec` to `--cpus` and `--memory` from this table (decision 3). |
-| `content/docs/console/connect.md:223` | "From the brain, `agro hands` connects to a console hand" | "From the brain, `agro sbx` connects …". |
-| `content/docs/console/snapshots.md:111` | "`agro hands` can reach a hand over Tailscale" | "`agro sbx` can reach a hand …". |
+| `content/docs/console/connect.md:223` | "From the brain, `agro hands` connects to a console hand" | "From the brain, `agro node` connects …". |
+| `content/docs/console/snapshots.md:111` | "`agro hands` can reach a hand over Tailscale" | "`agro node` can reach a hand …". |
 | `content/docs/console/getting-started.md:85-88` | `agro harness install claude --host` | Check against decision 2 and #1710. If the brain profile installs the harness, show the profile path first. Keep `--host` only if the console node still supports `--host`. |
 
 ### Glossary and docs index (W3)
 
 | File | Today | Change |
 |---|---|---|
-| `content/docs/glossary.md:9` | "`agro` CLI — The one command for the sandbox lifecycle." | Name `agro sbx` as the node noun. |
-| `content/docs/glossary.md:51` | "sandbox — The Docker container where the agent works." | "sandbox — a node of any profile. The CLI spells it `sbx`." (decision 5). |
+| `content/docs/glossary.md:9` | "`agro` CLI — The one command for the sandbox lifecycle." | Name `agro node` as the noun of each node verb. |
+| `content/docs/glossary.md:51` | "sandbox — The Docker container where the agent works." | "sandbox — a node of any profile. The CLI noun is `node`." (decisions 5 and 6). |
 | `content/docs/glossary.md` | No entries for the profiles | Add **profile**, **base**, **hand**, and **brain**, one line each, with the socket rule for `brain`. |
 | `content/docs/index.md:25` | Free tier: "`n2` or `n4`" | No change. |
 
@@ -60,20 +60,20 @@ The site keeps "brain" and "hands" as product words. The profiles use the same n
 
 | File | Today | Change |
 |---|---|---|
-| `src/data/faqs.ts:81-83` | "What is a brain and hands setup?" with the console model | Add one sentence: the CLI creates both with `agro sbx create`, with `--profile brain` for the brain. |
+| `src/data/faqs.ts:81-83` | "What is a brain and hands setup?" with the console model | Add one sentence: the CLI creates both with `agro node create`, with `--profile brain` for the brain. |
 | `src/config/pricing-copy.ts:347-363` | "One brain plans. Hands do the work." | No change. |
 | `src/components/pricing/FleetCalculator.tsx`, `src/config/billing-scenarios.ts` | Brain and hand sizes by `n*` spec | No change. The console size names and values stay (decision 3). |
 
 ### Blog posts (W5)
 
-Two posts are already stale today. 0.51.0 retired `agro sandbox install` and `agro node create`.
+Two posts are already stale today. 0.51.0 retired `agro sandbox install`. AGRO 0.40.0 removed the old console form `agro node create --name <name>` (agro CHANGELOG.md:200). The new `agro node create <name>` takes the name as an argument.
 
 | File | Today | Change |
 |---|---|---|
-| `posts/agro-getting-started.md:23, 56, 61, 70-73, 145-156` | `agro sandbox install docker`, `agro shell`, `agro sandbox list`, `agro destroy` | Rewrite the commands to the 4-step brain path: `npm install -g @mifune/agro`, `agro sbx create demo --profile brain`, `agro sbx shell demo`, `agro tool install herdr`. Re-record `media/agro-getting-started/agro-cli.tape` (`.agro/tasks/agro-console-blog-refresh/media/`). |
-| `posts/run-agro-on-mifune-console.md:147` | `agro node create --spec n4 --free-tier --name demo` | `agro sbx create demo --provider console --spec n4 --free-tier`. First confirm that `--free-tier` stays a console flag. |
+| `posts/agro-getting-started.md:23, 56, 61, 70-73, 145-156` | `agro sandbox install docker`, `agro shell`, `agro sandbox list`, `agro destroy` | Rewrite the commands to the 4-step brain path: `npm install -g @mifune/agro`, `agro node create demo --profile brain`, `agro node shell demo`, `agro tool install herdr`. Re-record `media/agro-getting-started/agro-cli.tape` (`.agro/tasks/agro-console-blog-refresh/media/`). |
+| `posts/run-agro-on-mifune-console.md:147` | `agro node create --spec n4 --free-tier --name demo` | `agro node create demo --provider console --spec n4 --free-tier`. First confirm that `--free-tier` stays a console flag. |
 | `posts/byoh.md:32-34, 84-94` | `agro sandbox install docker` under an "Archived" banner (line 15) | No command change. The banner already marks the post as history. |
-| `posts/first-sandbox-agent-auth.md:20` | "The usual path is `agro sandbox install docker`" | Replace with `agro sbx create <name> --profile brain`, or add an "Archived" banner as in `posts/byoh.md:15`. |
+| `posts/first-sandbox-agent-auth.md:20` | "The usual path is `agro sandbox install docker`" | Replace with `agro node create <name> --profile brain`, or add an "Archived" banner as in `posts/byoh.md:15`. |
 | `posts/voice-control-coding-agents-tailscale-ssh.md:25-35, 102` | "`mifunetu` is my default Hand" | No change. The post describes the author's own setup. |
 
 ### Docs drift check (W6)
@@ -82,8 +82,8 @@ Two posts are already stale today. 0.51.0 retired `agro sandbox install` and `ag
 
 | Change | Lines |
 |---|---|
-| Replace each `instead:` text that names `agro sandbox install docker`, `agro sandbox list`, or `agro sandbox upgrade` with the `agro sbx` door. | 61, 66, 71, 113, 154, 159 |
-| Add rules that flag `agro sandbox install`, `agro node create`, `--docker-socket`, and `agro hands` (the last one after the alias ends, decision 14). | New entries |
+| Replace each `instead:` text that names `agro sandbox install docker`, `agro sandbox list`, or `agro sandbox upgrade` with the `agro node` door. | 61, 66, 71, 113, 154, 159 |
+| Add rules that flag `agro sandbox install`, `agro node create --name`, `--docker-socket`, and `agro hands` (the last one after the alias ends, decision 14). No rule flags `agro node create <name>`, the new door. | New entries |
 | Update the fixtures. | `scripts/check-docs-drift.test.mjs:142`, `scripts/sync-agro-docs.test.mjs:48` |
 
 ### Hero terminal (W8)
@@ -98,14 +98,14 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 
 | Pill | Typed commands | Output lines |
 |---|---|---|
-| Brain | `npm install -g @mifune/agro`, `agro sbx create brain --profile brain`, `agro sbx shell brain` | Socket mounted. Workspace created. `claude` installed. |
-| Hand | `agro sbx create api --project mifunedev/agro`, `agro sbx exec api --project mifunedev/agro -- pnpm test` | Hand `api` running. Tests passed. |
-| Base | `agro sbx create scratch --profile base`, `agro sbx shell scratch` | No `agro`, no socket. |
-| Console | `agro auth login`, `agro sbx create demo --provider console --spec n4 --operator` | Node `demo` running, `n4` (2 vCPU, 4 GB). |
-| Fleet | `agro sbx list` | The table `NAME PROVIDER PROFILE SIZE STATUS` with one brain and two hands. |
+| Brain | `npm install -g @mifune/agro`, `agro node create brain --profile brain`, `agro node shell brain` | Socket mounted. Workspace created. `claude` installed. |
+| Hand | `agro node create api --project mifunedev/agro`, `agro node exec api --project mifunedev/agro -- pnpm test` | Hand `api` running. Tests passed. |
+| Base | `agro node create scratch --profile base`, `agro node shell scratch` | No `agro`, no socket. |
+| Console | `agro auth login`, `agro node create demo --provider console --spec n4 --operator` | Node `demo` running, `n4` (2 vCPU, 4 GB). |
+| Fleet | `agro node list` | The table `NAME PROVIDER PROFILE SIZE STATUS` with one brain and two hands. |
 
 **Rules.**
-- Copy each output line from a real transcript of the AGRO release that adds `agro sbx`. Until that release, label each output line as a placeholder in the PR, and do not merge.
+- Copy each output line from a real transcript of the AGRO release that adds `agro node`. Until that release, label each output line as a placeholder in the PR, and do not merge.
 - With `prefers-reduced-motion`, render the final state of the selected scenario with no animation. `HeroSection.tsx` already reads `useReducedMotion` (line 5).
 - The terminal has an accessible name, for example `aria-label="agro CLI examples"`. Each pill is a button with `aria-pressed`.
 - The terminal keeps a fixed height, so the hero does not shift while lines appear.
@@ -131,7 +131,7 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 
 | Epic | Scope | Depends on |
 |---|---|---|
-| W1 Landing | `BrainAndHandsGraphic.tsx` commands. | AGRO release with `agro sbx` (E1). |
+| W1 Landing | `BrainAndHandsGraphic.tsx` commands. | AGRO release with `agro node` (E1). |
 | W2 Console docs | `nodes.md`, `connect.md`, `snapshots.md`, `getting-started.md`. | E1, and C1 to C6 in agro-console. |
 | W3 Glossary | `glossary.md` entries. | E1. |
 | W4 FAQ | `faqs.ts` one sentence. | E1. |
@@ -140,14 +140,14 @@ The operator wants an animated terminal in the hero, in the style of the Magic U
 | W8 Hero terminal | Magic UI Terminal in the hero right column, five scenario pills, reduced-motion final state. | E1 release transcripts for the output lines. |
 | W7 Rebuild | Rebuild the site after the AGRO release, so `/docs/agro/*`, `get-agro.sh`, and `agro.js` pick up E10. | The AGRO release. |
 
-Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder output. Then merge W1 to W5 and W8 in one PR after the AGRO release that adds `agro sbx`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
+Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder output. Then merge W1 to W5 and W8 in one PR after the AGRO release that adds `agro node`. Then W7. During the alias release (decision 14), old `agro hands` commands still work, so the site does not break before the PR merges.
 
 ## Verification
 
-- `pnpm check:docs-drift` reports no `agro sandbox install`, `agro node create`, `agro hands`, or `--docker-socket` outside archived posts.
+- `pnpm check:docs-drift` reports no `agro sandbox install`, `agro node create --name`, `agro hands`, or `--docker-socket` outside archived posts.
 - `pnpm test` passes, including `scripts/check-docs-drift.test.mjs` and `scripts/sync-agro-docs.test.mjs`.
-- An agent-browser journey shows the landing graphic, `/docs/console/nodes#brain-and-hands`, the glossary, and the getting-started post with `agro sbx` commands.
-- After W7, `/docs/agro/lifecycle-commands` shows `agro sbx`.
+- An agent-browser journey shows the landing graphic, `/docs/console/nodes#brain-and-hands`, the glossary, and the getting-started post with `agro node` commands.
+- After W7, `/docs/agro/lifecycle-commands` shows `agro node`.
 - W8: an agent-browser recording of the hero at desktop and mobile widths shows each pill, the auto-advance, and the reduced-motion final state. Lighthouse shows no layout shift from the terminal.
 
 ## Out of scope

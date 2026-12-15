@@ -1,16 +1,16 @@
-# Spec: one sandbox noun with profiles (console provider)
+# Spec: one node noun with profiles (console provider)
 
 Status: PROPOSAL. The operator decided each item under "Decisions". An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. `spec-agro.md` holds the shared shape, the docker provider, the ADR inputs, the migration, and decisions 1 to 20. No open decision remains. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
 
 ## Same verbs, other provider
 
 ```
-agro sbx create v1 --provider console --profile hand  --spec n4
-agro sbx create v2 --provider console --profile brain --spec n8 --operator
-agro sbx create v3 --provider console --profile hand  --spec n8 --desktop
-agro sbx exec   v1 --project mifunedev/agro -- pwd
-agro sbx shell  v2
-agro sbx destroy v1
+agro node create v1 --provider console --profile hand  --spec n4
+agro node create v2 --provider console --profile brain --spec n8 --operator
+agro node create v3 --provider console --profile hand  --spec n8 --desktop
+agro node exec   v1 --project mifunedev/agro -- pwd
+agro node shell  v2
+agro node destroy v1
 ```
 
 ## Brain per provider
@@ -33,11 +33,11 @@ The docker column is #1756 decision 8. The console column is decision 19 (precon
 
 ```
 NOW                                                     NEW
-agro hands create --provider console --profile sandbox  agro sbx create X --provider console --profile hand   (K1)
-agro hands create --provider console --profile agro     agro sbx create X --provider console --profile hand   (K1)
+agro hands create --provider console --profile sandbox  agro node create X --provider console --profile hand   (K1)
+agro hands create --provider console --profile agro     agro node create X --provider console --profile hand   (K1)
 agro hands create … --docker / --t3 / --code-server     same flags (tools, not profiles)
-agro hands create … --operator                          agro sbx create … --operator
-agro hands fetch X --project o/r                        agro sbx fetch X --project o/r
+agro hands create … --operator                          agro node create … --operator
+agro hands fetch X --project o/r                        agro node fetch X --project o/r
 ```
 
 ## Authority
