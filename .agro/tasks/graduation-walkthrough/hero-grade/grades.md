@@ -94,3 +94,43 @@ Operator direction during fix round 2: "graders take priority." These round 1 re
 - The README now gives the reason for `pnpm-workspace.yaml`.
 The `agro auth login` finding stays rejected (the real verb).
 Open items approved by the operator per advisor recommendation: transfer the graded copy to the live mock after the run ends; launch the website advisor after the transfer.
+
+## Round 2 (rubric v1)
+
+Artifact: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`@`22eb7108145e2474b14d8dc2579390b1df7c1dc9`. Rubric: v1 at `2bf8618c8fac0ae8b786100f7af19add358ea777`.
+Personas: G1 Motion designer · G2 Brand and visual designer · G3 Product and UX designer · G4 Accessibility designer · G5 Front-end design engineer from `personas.md` at `2bf8618c8fac0ae8b786100f7af19add358ea777`
+Edits since the previous round: fix round 2 (round 1 targets, the reinstated grader findings, and the chapter-jump fix).
+Graders so far: 15
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R2-G1 | 1 | 0.917 |
+| R2-G2 | 1 | 0.889 |
+| R2-G3 | 1 | 0.906 |
+| R2-G4 | 1 | 0.908 |
+| R2-G5 | 1 | 0.903 |
+
+n: 5 · mean: 0.905 · min: 0.889 · max: 0.917 · sd: 0.010 · mean_prev: 0.884 · sd_prev: 0.006 · spread: 0.010 · delta: 0.021 · decision: continue
+
+Arithmetic check: all ok. No outlier (median 0.906).
+Mean per criterion: C1 0.950 · C2 0.908 · C3 0.892 · C4 0.836 · C5 0.908 · C6 0.880 · C7 0.914 · C8 0.910 · C9 0.934 · C10 0.928
+First-gap counts: C4 5/5
+Top gaps: C4 (0.020), C2 (0.013), C6 (0.012), C3 (0.011), C5 (0.009), C7 (0.009), C8 (0.007), C1 (0.007), C9 (0.005), C10 (0.004)
+Verified findings:
+- The focus returns to rest while each command is typed — `mock/src/lib/focus.ts:110`.
+- The stage-bar fill animation is not gated under reduced motion — `mock/src/components/StageNode.tsx:35`, `mock/src/index.css:41-47`.
+- `PLACEHOLDER_OUTPUT` does not drive the placeholder notice; `SessionPlayer.isPaused` has no caller — `mock/src/data/heroTerminal.ts:1`, `mock/src/lib/sessionPlayer.ts:33`.
+- The README says `?step` takes 0–9, but there are 9 steps (0–8) — `mock/README.md:10`.
+- The hand node nearly touches the top edge of the terminal card at 1280x650, 1366x657, and 1440x900; the docker.sock and ssh labels read faint; the docker.sock draw hides under the quiet mask; the ssh path hooks at 1920x1080 (iter-9).
+- The terminal renders in a fallback Courier-like monospace at 11–12px (iter-9).
+- At 1000x700 the chapter row and the lower terminal are below the fold; the compact dot weave carries little meaning; 1920x1080 leaves an empty band (iter-9).
+- Spawn and highlight transitions do not freeze on pause.
+Rejected findings: "`agro auth login` sits outside `agro sbx`" (G5) — the real verb.
+Decision: continue
+
+Fix brief, round 3: rubric v1. Targets: C4, C2, C6, C3, C5, C7, C8.
+Verified findings: see Round 2.
+Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
+Growth allowed: README lines for new limits (C10); evidence `evidence/iter-10/` including a frame sequence (C3).
+Result: <pending>
+Words: <pending>. ste-check exit: not applicable.

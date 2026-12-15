@@ -1,0 +1,30 @@
+grader: R2-G3
+score: 0.906
+C1: 0.950 — The terminal reads as one continuous shell. The title follows the shell host, the prompt is colored, the caret blinks, typing cadence is seeded and varied, and spinners resolve into ✔ lines with timings. Output is muted and commands use the foreground tone. The fixed-height card auto-scrolls and the session loops. Wrapped long commands use a hanging indent, which is deliberate but slightly breaks the shell illusion.
+C2: 0.920 — `deriveFocus` builds the focus from session state, and iter-9 screenshots at steps 1, 4, 7 and 9 show a distinct lit node and edge for each step, with the rest dimmed and a calm settle at the end. Pause, jump and loop read the same player frame. Focus is null while a command is typing, so the diagram rests at that point and does not anticipate the command.
+C3: 0.900 — The motion is strong: each birth runs appear, ripple, trace, label and highlight phases in order (`birthSchedule`). Edges in use carry packets, and `deriveEmphasis` allows one emphasized beat at a time. All timings and easings live in `motion.ts` and are exposed as CSS variables. Smoothness can only be judged from the source and still frames.
+C4: 0.800 — The order holds: headline, then terminal, then diagram. Some text is small or faint:
+  - Terminal text is 11–12px.
+  - Node sub-labels and the edge labels (docker.sock, ssh, api) are 11px and faint.
+  - The laptop node sits above the headline.
+  - At 1280x650 the brain node crowds the footnote and the bottom edge of the viewport.
+C5: 0.920 — The brand sources are named, and the Montserrat type, green accent and grid glow match them. The headline states the value plainly. At 1440x900 the copyable install command (with Copied feedback and a live region) and the docs CTA are both above the fold. The amber placeholder pill is visible but quiet.
+C6: 0.880 — The evidence covers 1280x650, 1366x657, 1440x900, 1920x1080, 1000x700 and 390x844, and each shows an intentional layout with no overflow. Three weaknesses:
+  - Below 1024px the dot weave is so faint it barely reads as a diagram.
+  - At 1920x1080 the 38rem terminal leaves a large empty band in early steps.
+  - At 1000x700 the terminal falls partly below the fold.
+C7: 0.930 — Reduced motion keeps the story: the iter-9 12s screenshot shows the session advancing. Other checks pass:
+  - A visible Pause/Play button.
+  - Hover and focus-visible hold the session.
+  - The stage host is `aria-hidden`, and the region has the label "agro CLI session".
+  - Chapter buttons use `aria-pressed`.
+  - Contrast is tested in `palette.test.ts`.
+  The pause button shows its state through a label change instead of `aria-pressed`.
+C8: 0.920 — Runtime dependencies are only react, react-dom and motion, and the README gives a reason for every devDependency. The timeline, player, focus, stage, layout and palette are pure and have tests. One data file holds the session, and the build and test commands are documented.
+C9: 0.930 — The story is coherent: install, brain, a hand for mifunedev/website, test, base, auth, console node, then the fleet list. The fleet table aligns and matches the four nodes the session created. Commands use `agro sbx` with `--profile`, and the console command adds `--spec`. `PLACEHOLDER_OUTPUT` flags the placeholder output. The console node `agro-sbx-hand-2` extends the naming pattern with a numeric suffix.
+C10: 0.930 — The README lists 13 open decisions and limits, each with a recommendation. It covers placeholder output, short and tall viewports, the compact diagram, wrapped commands, and deviations from spec W8. It does not list the small (11–12px) terminal and label type.
+top_gaps:
+1. C4 — Diagram labels are small and faint: the 11px edge labels (docker.sock, ssh, api) and node sub-labels. The laptop node above the headline and the brain node crowding the footnote and the bottom edge of the viewport at short heights weaken the hierarchy.
+2. C6 — Below 1024px the diagram is only a few faint dots and does not communicate the process. At 1920x1080 the tall terminal leaves a large empty area in early steps.
+3. C2 — While a command is typing, focus drops to the resting state, so the diagram does not show which part the upcoming command touches until Enter.
+citation_errors: none
