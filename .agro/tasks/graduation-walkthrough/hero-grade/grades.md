@@ -134,3 +134,5 @@ Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
 Growth allowed: README lines for new limits (C10); evidence `evidence/iter-10/` including a frame sequence (C3).
 Result: <pending>
 Words: <pending>. ste-check exit: not applicable.
+
+Operator request during fix round 3: ask the graders whether `agro sbx` should switch to `agro node`. Round 3 grader briefs add one unscored question after `citation_errors:`, as a `naming:` line. The question does not change the rubric, the anchors, or the score lines. reports.mjs reads only the score lines. Context: spec decision 6 rejected `agro node` (a docker container is a process, not a machine), and ADR #1766 records that rejection.
