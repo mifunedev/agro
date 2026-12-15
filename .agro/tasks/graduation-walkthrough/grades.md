@@ -2,7 +2,7 @@
 
 Artifact set: `spec-agro.md` and `spec-agro-console.md` in this folder, on branch `task/grade-sandbox-spec`.
 Source: `.agro/tasks/graduation-walkthrough/` in the main checkout (gitignored, uncommitted), copied at the start of the run.
-Council: 3 graders × 1 batch. Rounds cap: 2. Personas: none.
+Council: 3 graders × 1 batch. Rounds cap: 3 (the operator raised it from 2 after round 0). Personas: none.
 
 ## Rubric versions
 
@@ -43,5 +43,5 @@ Fix brief, round 1: rubric v2. Targets: C2, C3, C8, C7, C5, C10, C6, C9.
 Verified findings: the six verified findings of round 0.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: C2 citations; new "ADR inputs" (C8), "Migration" (C7), and consolidated "Open decisions" (C10) sections; C5 enforcement points.
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `e9f040b7`. All six verified findings done, none skipped. Decision 6 (the noun) and the one-line reasons add text outside the growth list; accepted because each maps to target C3. The worker dropped two uncitable claims ("about seven meanings", "about 10 USD") and marked the creator check a PROPOSAL, because `agro.hand.owner` is a random value, not the creating brain (`docker-provider.ts:684`, `:846`).
+Words: 2284 → 2938 (spec-agro.md 1197 → 1991, spec-agro-console.md 1087 → 947). ste-check exit: 0 on both files.
