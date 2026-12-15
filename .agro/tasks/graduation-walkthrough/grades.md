@@ -209,5 +209,5 @@ Fix brief, round 5: rubric v2. Targets: C3, C5, C7, C6, C4, C2.
 Verified findings: the round 4 findings, plus the operator decisions above.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: two migration and epic items for the `stop` and `ps` refusals and old `agro sandbox install`/`upgrade` callers (C7, C4); the exe.dev enforcement point (C5). Moving decided items from Open decisions to Decisions must shrink the files.
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `5dc88cb7`. All operator decisions applied (decisions 3, 7, 8; K1, K3); open items renumbered O1–O5. All ten findings done. Finding 2 adjusted to the real pointers at retired-verbs.ts:10-16. Finding 6 labeled a proposal: no fd4ad46e doc names a console dockerd. Net growth +106 against a brief that asked for a shrink; accepted, because each addition maps to a finding or to a new decision that needs an ADR inputs row (the brief omitted that row growth, an advisor error).
+Words: 3727 → 3833 (spec-agro.md 2741 → 2753, spec-agro-console.md 986 → 1080). ste-check exit: 0 on both files.
