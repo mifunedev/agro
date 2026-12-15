@@ -39,5 +39,5 @@ Fix brief, round 1: rubric v1. Targets: C10, C4, C3, C8, C6, C5, C7, C9.
 Verified findings: see Round 0.
 Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
 Growth allowed: README sections for open decisions and known limits, brand sources, devDependency reasons, and build and test commands (C10, C8, C5 need this text); new evidence screenshots in `evidence/iter-8/` (C4, C6).
-Result: <pending>
-Words: <pending>. ste-check exit: not applicable (app source); README prose follows /ste.
+Result: all targets done in e06cf234f40775352e07cd0fc8757efd68a123a1; no finding skipped. Operator requests added mid-round: the focus and the "you are here" ring stay on the laptop until the prompt switches to the brain; the diagram starts empty and each element appears, traces, links, then highlights.
+Words: README 195 → 942 (growth allowed for C10, C8, C5). ste-check exit: not applicable (app source).
