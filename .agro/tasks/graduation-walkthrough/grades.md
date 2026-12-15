@@ -331,3 +331,7 @@ Reason for no graded round: the operator accepted the advisor recommendation to 
 ## Post-final edit (ungraded)
 
 Revision: `266a724f`. Operator decision: the CLI noun is `agro sbx`, not `agro sandbox`. `agro sandbox` stays on the retired list; its refusal now names `agro sbx`. Decision 6 and ADR row 6 record the reason and the #1710 `agro shell` supersession. Words: 4020 → 4101. ste-check exit: 0 on both files.
+
+## Post-final edit (ungraded)
+
+Revision: `86c886c7`. Operator decision: adopt the advisor recommendation for each open item. O1–O8 became decisions 13–20; the facts to confirm became preconditions in C1, C3, C4 (E5 points to it), C6 and C7. No open operator decision remains. Words: 4101 → 4311. ste-check exit: 0 on both files.
