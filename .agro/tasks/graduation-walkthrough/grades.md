@@ -276,3 +276,17 @@ Verified findings (not fixed; run stopped):
 - lifecycle-commands.md:865-867 only weakly supports "exe.dev itself has no check".
 Rejected findings: none
 Decision: stop: STOP-CONVERGED. Rounds 3–6 plateau at 0.841–0.880 under rubric v2; the operator target 0.920 is not reached. The top gaps C3 and C5 rest on open items O5, O8 and O9, which need operator decisions. Best revision: round 3 (`a8291781`, 0.880); latest revision: round 6 (`360fbd3f`, 0.876) carries the operator decisions.
+
+## Operator direction after round 6
+
+The operator approved the advisor recommendation: decide O5, O8 and O9 by their recommendations, fix the small findings, and measure one more round under rubric v2.
+- O5 → decided (a): a documented rule only; no CLI refusal, because a CLI refusal inside a socket holder is not a boundary (#1756 decision 8).
+- O8 → decided (a): the console API refuses destroy of an operator-created brain with a brain token. Confirming today's API behavior becomes part of epic C6.
+- O9 → decided (a): `base` skips sshd and `agro`; `shell` and `exec` use `docker exec`.
+
+Fix brief, round 7: rubric v2. Targets: C3, C6, C5, C4, C2.
+Verified findings: the round 6 findings.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: one ADR inputs row each for the three new decisions (C8). Moving O5, O8 and O9 out of Open decisions must offset that growth.
+Result: pending.
+Words: pending. ste-check exit: pending.
