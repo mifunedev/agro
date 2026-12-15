@@ -125,11 +125,13 @@ A new section sits below the hero. The section uses sticky scrollytelling: a ter
 | 3 | Pause the hand. | `agro node pause agro-hand` | Hand `agro-hand` paused. |
 | 4 | Fork the paused hand. | `agro node fork agro-hand --name agro-hand-2` | `<output>` |
 | 5 | Resume the hand. | `agro node resume agro-hand` | Hand `agro-hand` running. |
-| 6 | Create an app (adopted proposal). | `agro app create <app>` | `<output>` |
+| 6 | Create an app (adopted proposal). | `agro app create web --node agro-hand --port 3000` | `<output>` |
 | 7 | Add a domain (adopted proposal). | `agro domain add <domain>` | TLS certificate issued. (Open item 4.) |
 | 8 | Promote the app to production (adopted proposal). | `agro app promote <app> --to production` | `<output>` |
 
 Step 4 comes after step 3, because a docker fork needs a stopped source. The docker provider refuses a running source with `fork needs a stopped source; run agro hands pause <source> first` (`mifunedev/agro` `development` at `fd4ad46e`, `.agro/cli/src/lib/hands/docker-provider.ts:970`). The help text of `agro hands` states the same rule (`.agro/cli/src/commands/hands.ts:428-429`). On docker, `pause` runs `docker stop` (`hands.ts:430`).
+
+Step 6 uses the form `agro app create <app> --node <node> --port <port>`. The `--port` value is the port that the app listens on. In the example, port `3000` is the port of the `pnpm dev` server of the hand from step 1.
 
 **Rules.**
 - The W8 rules apply: real transcripts, reduced motion, an accessible name, a fixed height, and one data file, for example `src/data/nodeLifecycleScroll.ts`.
@@ -181,7 +183,7 @@ Order: W6 (the 0.51.0 part) now. Build W8 on a branch now, with placeholder outp
 
 The operator adopted three verbs as proposals on 2026-12-15. The verbs appear only in W8a. `spec-agro.md` does not define them, and no AGRO release implements them. Each verb needs CLI work before W8a ships steps 6 to 8.
 
-1. `agro app create <app>` (adopted proposal): the CLI work defines its arguments and its output.
+1. `agro app create <app> --node <node> --port <port>` (adopted proposal): the command requires `--port`, and its value is the port that the app listens on (operator decision, 2026-12-15). The CLI work defines the other arguments and the output.
 2. `agro domain add <domain>` (adopted proposal): the CLI work defines its arguments and how a domain attaches to an app.
 3. `agro app promote <app> --to production` (adopted proposal): this form replaces the earlier `agro promote <app>`. The CLI work defines the source of the promotion and each other target.
 
