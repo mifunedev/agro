@@ -1,6 +1,6 @@
 # Spec: one sandbox noun with profiles (console provider)
 
-Status: PROPOSAL. The operator decided each item under "Decisions". An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. `spec-agro.md` holds the shared shape and the docker provider.
+Status: PROPOSAL. The operator decided each item under "Decisions", except where an item names an open decision. An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. `spec-agro.md` holds the shared shape, the docker provider, the ADR inputs, the migration, and every open decision (O1 to O4). Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
 
 ## Same verbs, other provider
 
@@ -15,14 +15,7 @@ agro sandbox destroy v1
 
 ## Sizes
 
-One size flag works on every provider. Docker keeps two overrides.
-
-```
---spec n2 | n4 | n8        all providers   (default n4 = 2 CPUs / 4 GB)
---memory 6g --cpus 3       docker only     (overrides --spec)
-```
-
-The console refuses `--memory` and `--cpus` and names `--spec`.
+`spec-agro.md` decision 3 sets the sizes, and open decision O1 sets the scale. The console refuses `--memory` and `--cpus` and names `--spec`.
 
 ## Brain per provider
 
@@ -43,7 +36,7 @@ docker brain                          console brain
 ```
 NOW                                                     NEW
 agro hands create --provider console --profile sandbox  agro sandbox create X --provider console --profile hand
-agro hands create --provider console --profile agro     agro sandbox create X --provider console --profile hand
+agro hands create --provider console --profile agro     agro sandbox create X --provider console --profile hand   (O2)
 agro hands create … --docker / --t3 / --code-server     same flags (tools, not profiles)
 agro hands create … --operator                          agro sandbox create … --operator
 agro hands fetch X --project o/r                        agro sandbox fetch X --project o/r
@@ -51,13 +44,9 @@ agro hands fetch X --project o/r                        agro sandbox fetch X --p
 
 ## List
 
-One table holds the sandboxes of each provider:
+`agro sandbox list` shows the sandboxes of each provider in one table, with the columns of `spec-agro.md` § List:
 
 ```
-$ agro sandbox list
-NAME  PROVIDER  PROFILE  SIZE    STATUS
-b1    docker    brain    n4      running
-h1    docker    hand     n4      running
 v1    console   hand     n4      running
 v2    console   brain    n8      running
 ```
@@ -73,44 +62,33 @@ operator authority   agro auth login            base, hand, brain
 (--operator)         the whole operator account
 ```
 
-- A brain token does not list the sandboxes that `--operator` created.
-- The boundary holds only while the operator credentials stay off the brain. If the operator runs `agro auth login` inside a brain, an agent in that brain can use `--operator`.
+Today `--operator` selects operator authority, and the brain token gives brain authority (lifecycle-commands.md:737-752).
+
+| Boundary | Enforcement point | Failure |
+|---|---|---|
+| A brain token cannot create a brain. | The CLI checks `--profile brain` before the request. The console API refuses a brain request with a brain token. | Exit 1. The message names `--operator`. |
+| A brain token lists only its own sandboxes. | The console API filters the list by token, as today (lifecycle-commands.md:663). | The list omits each sandbox that `--operator` created. |
+| Operator credentials stay off a brain. | No code enforces this rule. If the operator runs `agro auth login` inside a brain, an agent in that brain can use `--operator`. | The brain gains operator authority. |
 
 ## Decisions
 
-1. Console profile names: the console adopts `base`, `hand`, and `brain`, and the console API renames its profiles. The current profiles `sandbox` and `agro` both become `hand`, because both give a node with `agro` and no host socket. One image with tiers by install (ADR #1756) replaces the image split.
-2. Console brain: `--profile brain` needs `--operator`. A brain token creates only `base` and `hand`, so a brain cannot create a peer brain.
-3. Sizes: `--spec n2|n4|n8` on every provider, default `n4` (2 CPUs, 4 GB). `--memory` and `--cpus` stay as docker-only overrides.
-4. exe.dev: the same profiles apply. `--profile brain` needs operator authority. The ADR lists the `--spec` values that exe.dev supports. If exe.dev has no size choice, `--spec` refuses.
-
-## Facts to confirm before the ADR
-
-- What the current console profile `agro` installs. If it gives a brain, map it to `brain`, not `hand`.
-- The CPUs and memory of `n2` and `n8` on the console. Docker copies the same values.
-
-## Source
-
-`docs/lifecycle-commands.md` lines 737 to 755 give the console authority rules. Lines 774 to 790 give the current console profiles, tools, and specs.
+1. Console profile names (decided, conditional on O2): the console API renames its profiles to `base`, `hand`, and `brain` (`spec-agro.md` decision 5). The profiles `sandbox` and `agro` both become `hand`. Reason: if O2 confirms, both give a node with `agro` and no host socket.
+2. Console brain (decided): `--profile brain` needs `--operator`. Reason: a brain cannot create a peer brain.
+3. exe.dev (decided, a change): the same profiles apply, and `--profile brain` needs operator authority. Today exe.dev refuses `--operator` (lifecycle-commands.md:738-739) and `--profile` (lifecycle-commands.md:856-858). Reason: one vocabulary covers every provider. O4 holds the exe.dev sizes.
 
 ## Delta as epics
 
-Current state: v0.51.2 (`fd4ad46e`). Each epic maps one gap between the current console provider and this spec. `spec-agro.md` holds the shared epics E0 to E10. Each console epic names the shared epic that it extends.
+Each epic maps one gap between the current console provider and this spec. Each console epic names the shared epic in `spec-agro.md` that it extends.
 
 | Epic | Current state (v0.51.2) | Spec state | Depends on |
 |---|---|---|---|
-| C1 Console API profiles | The console API accepts the profiles `agro` and `sandbox`. This epic belongs to the agro-console repository. | The console API accepts `base`, `hand`, and `brain`. The API maps `agro` and `sandbox` to `hand` for one release. | E0 |
-| C2 CLI profiles | `--profile agro\|sandbox`. `--docker`, `--t3`, and `--code-server` require the profile `agro`. | `--profile base\|hand\|brain`, default `hand`. `--docker`, `--t3`, and `--code-server` need `hand` or `brain`. `base` refuses them. | C1, E2 |
-| C3 Console brain | With brain authority, the console forces the profile `sandbox`. No verb sets up a workspace and a harness on a console VM. | `--profile brain --operator` creates the VM, then runs `agro workspace create` and the harness install in it, as E3 does for docker. | C2, E3 |
-| C4 Sizes | `--spec nN` gives N GB, default `n4`. Outside the free tier, the CLI falls back to `n4`. The desktop needs `n4` or larger. | `--spec` uses the one E5 scale. The CLI refuses `--memory` and `--cpus` and names `--spec`. The free-tier and desktop rules use the new scale. | E5, C1 |
-| C5 List | Console rows show NAME, PROVIDER, STATUS, and DESC. A brain token does not list the nodes that `--operator` created. | Console rows show PROFILE and SIZE. The console API returns the profile. The token rule stays. | C1, E6 |
-| C6 Authority | Brain authority forces the console tools of the profile `sandbox`. Operator authority creates each profile. | A brain token creates only `base` and `hand`. `--profile brain` without `--operator` exits 1 and names `--operator`. | C1, E7 |
-| C7 exe.dev | The exe.dev provider has its own create flags. The profiles and the sizes that exe.dev supports are not recorded. | exe.dev takes `base`, `hand`, and `brain`. `--profile brain` needs operator authority. The ADR lists the exe.dev sizes. | E0, E2 |
-| C8 Docs and tests | `docs/lifecycle-commands.md` lines 737 to 790 describe the console profiles `agro` and `sandbox`. | The docs and the console provider tests use the new profiles, sizes, and authority rules. This epic is part of E10. | C2 to C7 |
+| C1 Console API profiles | The console API accepts the profiles `agro` and `sandbox` (lifecycle-commands.md:774). This epic belongs to the agro-console repository. | The console API accepts `base`, `hand`, and `brain`. The API maps `agro` and `sandbox` for one release, so existing console nodes keep working. | E0, O2 |
+| C2 CLI profiles | `--profile agro\|sandbox`. `--docker`, `--t3`, and `--code-server` require `agro` (lifecycle-commands.md:774-776). | `--profile base\|hand\|brain`, default `hand`. The three flags need `hand` or `brain`. `base` refuses them. | C1, E2 |
+| C3 Console brain | With brain authority, the console forces the profile `sandbox` (lifecycle-commands.md:780-782). The user equips a brain by hand (lifecycle-commands.md:48). | `--profile brain --operator` creates the VM, then runs `agro workspace create` and the harness install, as E3 does. | C2, E3 |
+| C4 Sizes | Console `n4` is 4 GB and the default (lifecycle-commands.md:784-786). Outside the free tier, the CLI falls back to `n4` (lifecycle-commands.md:771-773). The desktop needs `n4` or larger (lifecycle-commands.md:782-787). | `--spec` uses the O1 scale. The CLI refuses `--memory` and `--cpus`. The free-tier and desktop rules use the O1 scale. | E5, C1, O1 |
+| C5 List | Rows show NAME, PROVIDER, STATUS, and DESC (lifecycle-commands.md:625-626). | Rows show PROFILE and SIZE. The console API returns the profile. | C1, E6 |
+| C6 Authority | Brain authority forces the tools of the profile `sandbox` (lifecycle-commands.md:780-782). Operator authority creates each profile. | The Authority table. | C1, E7 |
+| C7 exe.dev | exe.dev refuses `--operator` and `--profile` (lifecycle-commands.md:738-739, 856-858). | Decision 3. | E0, E2, O4 |
+| C8 Docs and tests | `docs/lifecycle-commands.md` lines 737 to 790 describe the profiles `agro` and `sandbox`. | The docs and the console provider tests use the new profiles, sizes, and authority rules. This epic is part of E10. | C2 to C7 |
 
 Order: C1 and C7 after E0. C2 after C1 and E2. C4 after E5. C3, C5, and C6 after C2. C8 last, with E10.
-
-Facts to confirm before C1 starts:
-
-- What the current console profile `agro` installs. If it gives a brain, C1 maps it to `brain`, not `hand`.
-- The CPUs and memory of each console `nN`. The answer decides the E5 scale.
-- Which create flags and sizes exe.dev supports today. The answer sets the scope of C7.
