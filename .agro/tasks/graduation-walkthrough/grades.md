@@ -124,5 +124,5 @@ Fix brief, round 3: rubric v2. Targets: C3, C2, C5, C1, C6, C9.
 Verified findings: the nine verified findings of round 2, plus the size-fact repetition.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: one sentence on brain detection and the guard-not-boundary rule (C5); one ADR inputs row for console decision 1 (C8); a short Scope section (C1).
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `a8291781`. All nine findings and the size-repetition fix done, none skipped. Finding 5 was reworded: docker `create` starts sshd (docker-provider.ts:51-60) and installs agro (docker-provider.ts:961) today, so "`base` skips both" is now labeled a proposal. One change beyond the brief, accepted as a contradiction fix: O7 option (a) now says "only the host", because docker refuses `--operator` (lifecycle-commands.md:738-739).
+Words: 3300 → 3371 (spec-agro.md 2326 → 2397, spec-agro-console.md 974 → 974). Growth is inside the allowed items. ste-check exit: 0 on both files.
