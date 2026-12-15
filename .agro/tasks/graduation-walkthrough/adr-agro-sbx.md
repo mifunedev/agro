@@ -45,14 +45,14 @@ ARCHITECTURAL. This change alters a public CLI contract (the noun and its verbs)
 - Destroy of a brain needs the typed name (#1756 decision 6; lifecycle-commands.md:1243-1245, 1257-1259).
 - `recreate` keeps the name and the home volume.
 - A console brain token cannot make a brain. Operator authority can (K2).
-- The machine names keep the prefix `agro-sbx-<profile>[-<n>]`, for example `agro-sbx-brain` and `agro-sbx-hand-2`. Only the command noun changes.
+- A machine name follows the convention `agro-<profile>[-<n>]`, for example `agro-brain`, `agro-hand`, `agro-base`, and `agro-hand-2` (operator decision on 2026-12-15, spec-agro.md decision 6). Every AGRO machine name matches `agro-*`, so `docker ps | grep agro-` finds each one. Existing machines, for example `agro-sbx-local`, keep their names, because their names still match `agro-*`. No code generates the prefix.
 
 ### Options Considered
 
 1. Do nothing. Keep `agro hands` and `--docker-socket`. No churn, but the intent and the command do not match, and the providers keep two vocabularies.
 2. Profiles under the `agro hands` noun. Add `--profile base|hand|brain` and the shared size scale, and retire `--docker-socket`. No rename and no alias. But `agro hands create --profile brain` keeps the relation-versus-capability problem.
 3. The spec as decided: `agro node <verb>` with `--profile base|hand|brain`, one `--spec` scale, host-only docker brain authority, and a one-release `agro hands` alias (decisions 1–20, K1–K3).
-4. The noun `sbx`. Five independent design graders recommended `node`, and the operator rejected `sbx` on 2026-12-14. "sbx" is an opaque abbreviation that a screen reader spells letter by letter. The noun stutters next to a machine name (`… sbx create agro-sbx-brain`). This decision supersedes the earlier choice of `sbx`. It also supersedes the earlier rejection of `agro node`, which argued that a docker container is a process, not a machine (spec-agro.md decision 6).
+4. The noun `sbx`. Five independent design graders recommended `node`, and the operator rejected `sbx` on 2026-12-14. "sbx" is an opaque abbreviation that a screen reader spells letter by letter. The noun stuttered next to the earlier machine names (`… sbx create agro-sbx-brain`). This decision supersedes the earlier choice of `sbx`. It also supersedes the earlier rejection of `agro node`, which argued that a docker container is a process, not a machine (spec-agro.md decision 6).
 5. `agro sandbox <verb>`. Rejected: 0.51.0 retired `agro sandbox` with another meaning, so old scripts would run new behavior (decision 6).
 
 ### Recommendation
@@ -60,6 +60,7 @@ ARCHITECTURAL. This change alters a public CLI contract (the noun and its verbs)
 Option 3, in the epic order of spec-agro.md § Delta as epics.
 
 - Noun (decision 6): `agro node <verb>` holds each node verb, `shell` included. `agro sandbox` keeps its refusal, and the refusal names `agro node`. `agro hands` joins the retired-verb list when the alias ends. The noun `sbx` gets no alias, because no release shipped it (decision 4).
+- Machine names (decision 6, operator decision on 2026-12-15): `agro-<profile>[-<n>]`, for example `agro-brain` and `agro-hand-2`. This convention replaces `agro-sbx-<profile>[-<n>]`. Reasons: the prefix sets AGRO machines apart from other resources (`docker ps | grep agro-`), the name does not stutter as `agro node create agro-node-brain` does, and the name drops the retired noun "sbx".
 - Alias (decisions 4, 14, 15, 16): `agro hands`, `agro shell`, and `agro destroy` stay as aliases for one release. The next release removes them. After that, `agro hands` and `--docker-socket` exit 1 and name the new form.
 - Profiles (decisions 1, 2, 8, 11): `--profile base|hand|brain`, default `hand`. `base` has no sshd and no `agro`; `shell` and `exec` on `base` use `docker exec` from the host or a brain. `brain` adds the socket, `agro workspace create`, and the harness install (`--harness`, default `claude`).
 - Sizes (decisions 3, 13, 17): one `--spec` scale with the console size names, default `n4`. Docker maps `--spec` to `--cpus` and `--memory` from the console table (mifunedev/website content/docs/console/nodes.md:42-49):
@@ -127,7 +128,8 @@ Existing docker hands and brains need no recreate. `list` derives the profile fr
 - Implementation before this ADR is accepted.
 - A change to `mifunetu`.
 - A rename of the other uses of "sandbox" (decision 5).
-- A rename of the machine names `agro-sbx-<profile>[-<n>]`.
+- A rename of existing machines, for example `agro-sbx-local`. Their names still match `agro-*`.
+- Code that generates the `agro-` prefix. The machine name convention is a naming rule only.
 - A new provider.
 - An egress policy for hands.
 - The retirement of the `agro` image (#1755).
