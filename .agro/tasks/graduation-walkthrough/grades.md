@@ -317,3 +317,8 @@ Verified findings:
 - The safety row says "upgrade" where decision 7 says recreate.
 Rejected findings: none
 Decision: stop: STOP-CONVERGED. Measured result of the advisor recommendation: no improvement (0.876 → 0.873, inside the spread 0.014). Deciding O5, O8 and O9 raised C3, but the graders found new C7, C10 and C9 gaps of similar weight. The correctness channel fixes the two verified defects as an ungraded post-final edit.
+
+## Post-final edit (ungraded)
+
+Revision: `51af3ac30962ea7765e7751d51a022ff845df4a6`. Defect: spec-agro.md:108 merged two Safety rows; the Open decisions table omitted the console C6 fact to confirm while the status line claims it lists every open item (now O8); the safety row said "upgrade" where decision 7 says recreate.
+Reason for no graded round: the run stopped at STOP-CONVERGED after round 7; the operator target 0.920 is not reachable under rubric v2 (rounds 3–7 plateau at 0.841–0.880). Words: 3892 → 3929. ste-check exit: 0 on both files.
