@@ -1,0 +1,17 @@
+grader: R5-G2
+score: 0.871
+C1: 1.000 — The Goal, an explicit in-scope list (verbs, flags, profiles, docker/console/exe.dev providers, console API, docs) and a four-item "Not in scope" list are all stated.
+C2: 0.900 — I spot-checked more than 20 fd4ad46e citations and all were accurate, but decision 3 states "n4 = 2 CPUs" as fact without a citation, while E5 and C4 list console CPUs as a fact to confirm.
+C3: 0.800 — Decisions are labeled and give reasons, but the "`base` without sshd and `agro`" proposal is neither decided nor open, decision 3 asserts a CPU count that E5 leaves unconfirmed, and decision 7's reason cites K2, a new decision, as existing console behavior.
+C4: 0.900 — E0–E10 and C1–C8 each give current state, spec state, dependencies and an execution order, but E10 depends on "E1 to E8" while C8 (part of E10) depends on C2–C7, so the cross-file ordering is loose.
+C5: 0.850 — The socket as host root, brain-only socket, host-only create/recreate/destroy, brain vs operator authority, K2/K3 and `exec` on base each have an enforcement point and a failure. Gaps: the credential caveat's enforcement is "Open" (O5), and console brain destroy by a brain token is an unconfirmed fact.
+C6: 0.900 — Profile names, default n4, list columns, epic links (E9 = C1, C8 ⊂ E10) and K1 mapping agree. The docker n2→n4 conflict is flagged, but the CPUs of the n4 default are firm in decision 3 and "to confirm" in E5/C4.
+C7: 0.900 — Covers the alias window (O2), the refusal update and the post-alias refusal (O3), existing docker hands and brains via derived profile, registry sandboxes, the console K1 window and after, exe.dev nodes, `--spec` users and list-parsing scripts. No path is stated for existing brains that a brain graduated, now that decision 7 makes brain authority host-only.
+C8: 0.950 — The ADR inputs table gives, for every decision plus K1–K3 and the `base` proposal, the #1756 part superseded, the rejected alternatives with reasons, and the main consequence.
+C9: 0.860 — Compact, but the command map, list example and sizes are partly restated across both files, and the `--spec` default appears in both the command shape and decision 3.
+C10: 0.600 — O1–O5 have options, a recommendation and blocked epics, but several facts to confirm sit outside the table: console CPUs and n2/n8 memory (E5/C4), what the old profiles install (C1), brain-token destroy of an operator brain (Authority), and the `base` proposal.
+top_gaps:
+1. C10 — Facts to confirm are scattered across E5, C1, C4, K1 and the Authority table instead of the single open-decisions table, and the `base`-without-sshd proposal has no O entry with options and blocked epics.
+2. C3 — The `base` sshd/agro choice has no decided-or-open status, and decision 3 states "n4 = 2 CPUs" as decided while E5/C4 mark it unconfirmed.
+3. C5 — The operator-credential boundary on a brain has no enforcement point (O5 open), and console destroy of an operator-created brain by a brain token is left as a fact to confirm.
+citation_errors: none

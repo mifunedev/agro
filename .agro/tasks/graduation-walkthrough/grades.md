@@ -211,3 +211,40 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: two migration and epic items for the `stop` and `ps` refusals and old `agro sandbox install`/`upgrade` callers (C7, C4); the exe.dev enforcement point (C5). Moving decided items from Open decisions to Decisions must shrink the files.
 Result: commit `5dc88cb7`. All operator decisions applied (decisions 3, 7, 8; K1, K3); open items renumbered O1–O5. All ten findings done. Finding 2 adjusted to the real pointers at retired-verbs.ts:10-16. Finding 6 labeled a proposal: no fd4ad46e doc names a console dockerd. Net growth +106 against a brief that asked for a shrink; accepted, because each addition maps to a finding or to a new decision that needs an ADR inputs row (the brief omitted that row growth, an advisor error).
 Words: 3727 → 3833 (spec-agro.md 2741 → 2753, spec-agro-console.md 986 → 1080). ste-check exit: 0 on both files.
+
+## Round 5 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `5dc88cb7830a54d0104a334ecf9662b27fd4388f`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 5 (operator decisions applied as decisions 3, 7, 8 and K1–K3; open items renumbered O1–O5; refusal-text epics; decision 5 meanings; citations).
+Graders so far: 18
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R5-G1 | 1 | 0.855 |
+| R5-G2 | 1 | 0.871 |
+| R5-G3 | 1 | 0.796 |
+
+n: 3 · mean: 0.841 · min: 0.796 · max: 0.871 · sd: 0.040 · mean_prev: 0.873 · sd_prev: 0.017 · spread: 0.040 · delta: -0.032 · decision: stop
+
+Arithmetic check: all ok. Outlier: R5-G3 (0.796) is 0.059 below the median 0.855. Its reasons do not break the rubric: its citation error is confirmed, so the report stands.
+Mean per criterion: C1 0.983 · C2 0.817 · C3 0.783 · C4 0.850 · C5 0.850 · C6 0.867 · C7 0.877 · C8 0.933 · C9 0.837 · C10 0.600
+First-gap counts: C10 2/3, C2 1/3
+Top gaps: C10 (0.028), C3 (0.026), C2 (0.027), C4 (0.018), C5 (0.018), C6 (0.015), C7 (0.012), C9 (0.008), C8 (0.005), C1 (0.001)
+Verified findings:
+- Defect: spec-agro.md:143 says #1756 decision 1's tier `sandbox` "runs sshd and `agro` today", citing docker-provider.ts:51-60, 961. Those lines show only that `hands create` adds sshd and agro; #1756 decision 1 defines the tier `sandbox` without agro, and tier-banner.sh:25-26 sets tier `sandbox` when agro is absent.
+- Regression caused by the round 5 brief: facts to confirm moved out of the Open decisions table into E5, C1, C4, K1 and the console Authority table, so C10 fell from 0.927 to 0.600.
+- The `base` without sshd and agro proposal is neither decided nor open.
+- Decision 3 states n4 = 2 CPUs while E5 and C4 list console CPUs as a fact to confirm.
+- Decision 7's "the console already refuses brain-to-brain" needs a citation: lifecycle-commands.md:780-782 (brain authority forces the profile `sandbox`).
+- The SIZE that `list` shows for docker nodes created under the old nN meaning is unstated.
+- The console order omits C4's dependency on C1.
+Rejected findings: none
+Decision: stop: STOP-CONVERGED by the stats rule (delta −0.032 ≤ spread 0.040). The operator target 0.920 stands, and a verified defect exists, so the correctness channel and the operator direction allow one more round (round 6) that fixes the defect and the round 5 regression.
+
+Fix brief, round 6: rubric v2. Targets: C10, C2, C3, C6, C7, C4.
+Verified findings: the round 5 findings above.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: none. Moving facts into the Open decisions table must replace their text elsewhere with pointers.
+Result: pending.
+Words: pending. ste-check exit: pending.
