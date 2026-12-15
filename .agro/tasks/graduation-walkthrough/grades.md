@@ -248,3 +248,31 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: none. Moving facts into the Open decisions table must replace their text elsewhere with pointers.
 Result: commit `360fbd3f`. All six findings done, none skipped. Facts to confirm and proposals are now O6–O10 in the one table, with pointers at the old places. The console Sizes and List sections were removed as repetition.
 Words: 3833 → 3833 (spec-agro.md 2753 → 2863, spec-agro-console.md 1080 → 970). ste-check exit: 0 on both files.
+
+## Round 6 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `360fbd3fcfa00c75e8815d82d4e984463a716341`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 6 (citation defect fixed; facts to confirm and proposals moved into O6–O10; decision 3 and 7 reasons; E6 SIZE; console order).
+Graders so far: 21
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R6-G1 | 1 | 0.878 |
+| R6-G2 | 1 | 0.863 |
+| R6-G3 | 1 | 0.887 |
+
+n: 3 · mean: 0.876 · min: 0.863 · max: 0.887 · sd: 0.012 · mean_prev: 0.841 · sd_prev: 0.040 · spread: 0.040 · delta: 0.035 · decision: stop
+
+Arithmetic check: all ok. No outlier: the median is 0.878, and each total is within 0.050 of it.
+Mean per criterion: C1 0.983 · C2 0.917 · C3 0.800 · C4 0.867 · C5 0.850 · C6 0.833 · C7 0.883 · C8 0.917 · C9 0.833 · C10 0.893
+First-gap counts: C3 2/3, C6 1/3
+Top gaps: C3 (0.024), C6 (0.018), C5 (0.018), C4 (0.016), C2 (0.012), C7 (0.012), C9 (0.008), C10 (0.007), C8 (0.007), C1 (0.001)
+Verified findings (not fixed; run stopped):
+- The Profiles diagram, E2 and the Safety rules present O9 option (a) (`base` without sshd and agro, `docker exec`) as settled while O9 is open.
+- Decision 3 and E5 do not flag the docker default change from `n2` (lifecycle-commands.md:1092) to `n4`.
+- The console order line disagrees with C5's dependencies.
+- O5 (operator credentials on a brain) and O8 (console brain destroy) have no decided enforcement point.
+- lifecycle-commands.md:865-867 only weakly supports "exe.dev itself has no check".
+Rejected findings: none
+Decision: stop: STOP-CONVERGED. Rounds 3–6 plateau at 0.841–0.880 under rubric v2; the operator target 0.920 is not reached. The top gaps C3 and C5 rest on open items O5, O8 and O9, which need operator decisions. Best revision: round 3 (`a8291781`, 0.880); latest revision: round 6 (`360fbd3f`, 0.876) carries the operator decisions.
