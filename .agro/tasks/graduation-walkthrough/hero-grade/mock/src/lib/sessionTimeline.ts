@@ -107,6 +107,8 @@ export function frameAt(timeline: Timeline, t: number): Frame {
   return frames[lo]
 }
 
+export const activeChapter = (view: SessionView, steps: SessionStep[] = sessionSteps) => steps[view.stepIndex].chapter
+
 export function firstStepOf(chapter: ChapterId, steps: SessionStep[] = sessionSteps) {
   return Math.max(0, steps.findIndex((step) => step.chapter === chapter))
 }

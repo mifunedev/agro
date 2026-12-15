@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react"
-import { sessionSteps, type ChapterId } from "../data/heroTerminal"
+import type { ChapterId } from "../data/heroTerminal"
 import { SessionPlayer } from "./sessionPlayer"
-import { buildTimeline, firstStepOf } from "./sessionTimeline"
+import { activeChapter, buildTimeline, firstStepOf } from "./sessionTimeline"
 
 export function useTerminalSession({
   reducedMotion,
@@ -31,5 +31,5 @@ export function useTerminalSession({
 
   const jumpTo = useCallback((chapter: ChapterId) => player.jumpToStep(firstStepOf(chapter)), [player])
 
-  return { view: frame.view, jumpTo, chapter: sessionSteps[frame.view.stepIndex].chapter }
+  return { view: frame.view, jumpTo, chapter: activeChapter(frame.view) }
 }

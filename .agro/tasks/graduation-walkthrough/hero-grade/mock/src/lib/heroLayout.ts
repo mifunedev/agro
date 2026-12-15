@@ -34,6 +34,7 @@ export const REGION_PAD = 8
 export const REGION_TITLE_H = 22
 export const LABEL_H = 16
 const QUIET_PAD = 14
+export const HEADLINE_CLEARANCE = 24
 const STACK_GAP = 8
 export const FULL_MIN_WIDTH = 1024
 
@@ -99,12 +100,11 @@ export function sample(cubics: Cubic[], perCubic = 12): Point[] {
   return points
 }
 
-const quietZone =(subtitle: Rect, until: number): Rect => ({
-  x: subtitle.x - QUIET_PAD,
-  y: subtitle.y - QUIET_PAD,
-  w: subtitle.w + 2 * QUIET_PAD,
-  h: until - subtitle.y + QUIET_PAD,
-})
+const quietZone = (title: Rect, subtitle: Rect, until: number): Rect => {
+  const x = Math.min(title.x, subtitle.x) - QUIET_PAD
+  const y = title.y - QUIET_PAD
+  return { x, y, w: Math.max(right(title), right(subtitle)) + QUIET_PAD - x, h: until - y }
+}
 
 const fits = (r: Rect, hero: HeroSize) =>
   r.x >= EDGE && r.y >= EDGE && right(r) <= hero.width - EDGE && bottom(r) <= hero.height - EDGE
@@ -118,7 +118,7 @@ export function layoutFull(hero: HeroSize, { text, title, subtitle, card }: Hero
   const node = (id: StageNodeId, x: number, y: number): Rect => ({ x, y, w: NODE_W[id], h: NODE_H })
   const gutter = (right(text) + card.x) / 2
 
-  const laptop = node("laptop", text.x, text.y - GAP - NODE_H)
+  const laptop = node("laptop", text.x, title.y - HEADLINE_CLEARANCE - NODE_H)
   const brain = node("brain", right(text) - NODE_W.brain, bottom(text) + GAP)
   const hand = node("hand", card.x + 20, card.y - GAP - NODE_H)
   const baseX = right(card) - 20 - NODE_W.base
@@ -167,7 +167,7 @@ export function layoutFull(hero: HeroSize, { text, title, subtitle, card }: Hero
     compact: false,
     nodes,
     region,
-    quiet: quietZone(subtitle, bottom(text)),
+    quiet: quietZone(title, subtitle, bottom(text) + QUIET_PAD),
     linkLabels: {
       socket: labelAt(LINK_TEXT.socket, { x: socketStart.x + 58, y: socketStart.y - 14 }),
       ssh: labelAt(LINK_TEXT.ssh, { x: gutter, y: mid(card).y }),
@@ -197,7 +197,7 @@ export function layoutCompact(hero: HeroSize, { text, title, subtitle }: HeroCon
     compact: true,
     nodes,
     region: null,
-    quiet: quietZone(subtitle, bottom(subtitle) + QUIET_PAD),
+    quiet: quietZone(title, subtitle, bottom(subtitle) + 2 * QUIET_PAD),
     linkLabels: {},
     links: {
       socket: weave([c("laptop"), c("brain")], { x: sweep, y: 0 }, { x: sweep, y: 0 }),

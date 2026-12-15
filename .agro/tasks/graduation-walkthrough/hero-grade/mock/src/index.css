@@ -2,6 +2,7 @@
 @import "tailwindcss";
 
 @custom-variant short (@media (min-width: 64rem) and (max-height: 760px));
+@custom-variant tall (@media (min-width: 64rem) and (min-height: 960px));
 
 @theme {
   --radius-lg: 0.5rem;
@@ -14,7 +15,6 @@
   --color-muted: hsl(240 3.7% 15.9%);
   --color-muted-foreground: hsl(240 5% 64.9%);
   --color-faint-foreground: hsl(240 4% 56%);
-  --color-stage-label: hsl(240 5% 78%);
   --color-border: hsl(240 3.7% 15.9%);
 
   --color-oh-accent: #4ade80;
@@ -97,10 +97,6 @@ body {
   }
 }
 
-.weave-drift {
-  animation: weave-drift var(--motion-drift) linear infinite;
-}
-
 .weave-ripple {
   animation: weave-ripple var(--motion-ripple) var(--ease-spawn) both;
 }
@@ -153,12 +149,6 @@ body {
 @keyframes weave-packets {
   to {
     stroke-dashoffset: -20;
-  }
-}
-
-@keyframes weave-drift {
-  to {
-    stroke-dashoffset: -28;
   }
 }
 

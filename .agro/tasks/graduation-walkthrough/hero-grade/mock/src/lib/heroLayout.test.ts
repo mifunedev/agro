@@ -1,17 +1,20 @@
 import { describe, expect, it } from "vitest"
 import { consoleRegionLabel, type StageNodeId } from "../data/heroTerminal"
-import { layoutFull, layoutHero, NODE_W, sample, type HeroContent, type Point, type Rect } from "./heroLayout"
+import { HEADLINE_CLEARANCE, layoutFull, layoutHero, NODE_W, sample, type HeroContent, type Point, type Rect } from "./heroLayout"
 import { chipRects, nodeTextRects, regionTitleRect } from "./heroLayout.testkit"
 import { buildTimeline } from "./sessionTimeline"
 import { deriveStage } from "./stage"
 
 const SIDE_PADDING = 16
-const PAD_Y = 80
+const PAD_TOP = 96
+const PAD_BOTTOM = 80
 const CONTAINER_MAX = 1280
 const COLUMN_GAP = 56
 const TITLE_GAP = 24
 const BELOW_SUBTITLE = 254
 const CARD_H = 483
+const TALL_HEIGHT = 960
+const TALL_EXTRA = 224
 
 function desktopHero(width: number, viewportHeight: number) {
   const container = Math.min(width - 2 * SIDE_PADDING, CONTAINER_MAX)
@@ -20,13 +23,14 @@ function desktopHero(width: number, viewportHeight: number) {
   const titleH = textW < 440 ? 240 : 180
   const subtitleH = textW < 470 ? 168 : 140
   const textH = titleH + TITLE_GAP + subtitleH + BELOW_SUBTITLE
-  const height = Math.max(viewportHeight, textH + 2 * PAD_Y)
-  const top = PAD_Y + (height - 2 * PAD_Y - textH) / 2
+  const cardH = CARD_H + (viewportHeight >= TALL_HEIGHT ? TALL_EXTRA : 0)
+  const height = Math.max(viewportHeight, Math.max(textH, cardH) + PAD_TOP + PAD_BOTTOM)
+  const top = PAD_TOP + (height - PAD_TOP - PAD_BOTTOM - textH) / 2
   const content: HeroContent = {
     text: { x: x0, y: top, w: textW, h: textH },
     title: { x: x0, y: top, w: textW, h: titleH },
     subtitle: { x: x0, y: top + titleH + TITLE_GAP, w: textW, h: subtitleH },
-    card: { x: x0 + textW + COLUMN_GAP, y: top + (textH - CARD_H) / 2, w: (container - COLUMN_GAP) * 0.55, h: CARD_H },
+    card: { x: x0 + textW + COLUMN_GAP, y: top + (textH - cardH) / 2, w: (container - COLUMN_GAP) * 0.55, h: cardH },
   }
   return { hero: { width, height }, content }
 }
@@ -152,10 +156,15 @@ describe("layoutHero", () => {
         expect(sample(layout.links.ssh).some((p) => within(p, gap))).toBe(true)
       })
 
-      it("quiets the links under the subtitle and the CTAs, and stops before the brain node", () => {
-        expect(contains(layout.quiet, content.subtitle)).toBe(true)
+      it("quiets the links under the headline, the subtitle, and the CTAs, and stops before the brain node", () => {
+        expect(contains(layout.quiet, content.text)).toBe(true)
         expect(layout.quiet.y + layout.quiet.h).toBeLessThanOrEqual(layout.nodes.brain.y)
-        expect(layout.quiet.y).toBeGreaterThan(content.title.y)
+        expect(layout.quiet.y).toBeGreaterThan(layout.nodes.laptop.y + layout.nodes.laptop.h)
+      })
+
+      it("keeps the laptop node at least 24px above the headline", () => {
+        expect(content.title.y - (layout.nodes.laptop.y + layout.nodes.laptop.h)).toBeGreaterThanOrEqual(HEADLINE_CLEARANCE)
+        expect(HEADLINE_CLEARANCE).toBeGreaterThanOrEqual(24)
       })
 
       it("keeps every link path inside the hero", () => {
@@ -178,6 +187,7 @@ describe("layoutHero", () => {
         expect(layout.linkLabels).toEqual({})
         expect(chipRects(layout, finalStage)).toEqual([])
         expect(contains(layout.quiet, content.subtitle)).toBe(true)
+        expect(contains(layout.quiet, content.title)).toBe(true)
         for (const id of ORDER) {
           const dot = layout.nodes[id]
           expect(inside(dot, hero.width, hero.height), `${id} inside`).toBe(true)

@@ -23,6 +23,7 @@ const focusAt = (step: number, extra: Partial<FocusState> = {}): FocusState => (
   packets: null,
   running: false,
   flashKey: null,
+  calm: false,
   ...extra,
 })
 
@@ -190,5 +191,9 @@ describe("deriveEmphasis", () => {
 
   it("names packets on exactly the shell, test, and console steps", () => {
     expect(packetSteps).toEqual([2, 4, 7])
+  })
+
+  it("drops every effect once the fleet settles", () => {
+    expect(deriveEmphasis(focusAt(8, { calm: true, flashKey: 4 }), finalStage)).toEqual({ birthStep: null, packets: null, ring: null })
   })
 })

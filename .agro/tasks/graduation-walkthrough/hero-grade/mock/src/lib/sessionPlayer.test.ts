@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
-import { chapters, sessionSteps, stageNodes } from "../data/heroTerminal"
+import { chapters, sandboxName, sessionSteps, stageNodes, type ChapterId } from "../data/heroTerminal"
 import { SessionPlayer } from "./sessionPlayer"
-import { buildTimeline, firstStepOf, SESSION_SPEED, type Frame } from "./sessionTimeline"
+import { activeChapter, buildTimeline, firstStepOf, SESSION_SPEED, type Frame } from "./sessionTimeline"
 import { deriveStage } from "./stage"
 
 const ALL_NODES = ["laptop", "brain", "hand", "base", "consoleHand"]
@@ -11,9 +11,27 @@ describe("console node and fleet table", () => {
 
   it("names the console node agro-sbx-hand-2 in the command, its output, and the stage", () => {
     const create = sessionSteps.find((step) => step.cmd.includes("--provider console"))!
-    expect(create.cmd).toBe("agro sbx create agro-sbx-hand-2 --provider console --spec n4 --operator")
+    expect(create.cmd).toBe("agro sbx create agro-sbx-hand-2 --provider console --profile hand --spec n4 --operator")
     expect(create.output[0].text).toBe("Node agro-sbx-hand-2 running")
-    expect(stageNodes.consoleHand.label).toBe("agro-sbx-hand-2")
+    expect(stageNodes.consoleHand).toEqual({ name: "hand-2", label: "agro-sbx-hand-2" })
+    expect(create.output[0].scene).toContainEqual({ chip: "consoleHand", text: "console" })
+  })
+
+  it("names every sandbox agro-sbx-<profile>[-<n>] and matches the fleet table to the stage labels", () => {
+    expect(sandboxName("brain")).toBe("agro-sbx-brain")
+    expect(sandboxName("hand", 2)).toBe("agro-sbx-hand-2")
+    const tableNames = fleet.output.slice(1).map((line) => line.text.split(/\s+/)[0])
+    const stageLabels = (["brain", "hand", "consoleHand", "base"] as const).map((id) => stageNodes[id].label)
+    expect(tableNames).toEqual(stageLabels)
+  })
+
+  it("passes --profile to every create and prints a size default only where --spec is absent", () => {
+    for (const step of sessionSteps.filter((step) => step.cmd.startsWith("agro sbx create"))) {
+      expect(step.cmd, step.cmd).toMatch(/--profile \w+/)
+      const texts = step.output.map((line) => line.text.trim())
+      expect(texts.some((text) => text.includes("profile")), step.cmd).toBe(false)
+      expect(texts.includes("size n4 (default)"), step.cmd).toBe(!step.cmd.includes("--spec"))
+    }
   })
 
   it("lists four running n4 sandboxes in row order with aligned columns", () => {
@@ -161,6 +179,38 @@ describe("SessionPlayer", () => {
         expect(view.draft).toBe("")
         expect(view.entries.filter((e) => e.kind === "prompt")).toHaveLength(target)
       }
+    })
+  }
+
+  const CHAPTER_COMMANDS: Record<Exclude<ChapterId, "install">, string> = {
+    brain: "agro sbx create agro-sbx-brain --profile brain",
+    hand: "agro sbx create agro-sbx-hand --profile hand --project mifunedev/website",
+    base: "agro sbx create agro-sbx-base --profile base",
+    console: "agro auth login",
+    fleet: "agro sbx list",
+  }
+
+  it("plays the install as a prelude before the Brain chapter, with no chapter button active", () => {
+    const view = new SessionPlayer(buildTimeline()).getSnapshot().view
+    expect(sessionSteps[view.stepIndex].cmd).toBe("npm install -g @mifune/agro")
+    expect(chapters.some((chapter) => chapter.id === activeChapter(view))).toBe(false)
+    expect(firstStepOf("brain")).toBe(1)
+  })
+
+  for (const chapter of chapters) {
+    it(`types the ${chapter.label} chapter's own first command after its button jump, with ${chapter.label} active`, () => {
+      const player = new SessionPlayer(buildTimeline())
+      const seen = record(player)
+      player.start()
+      vi.advanceTimersByTime(3000)
+      player.jumpToStep(firstStepOf(chapter.id))
+      const fromJump = seen.length - 1
+      expect(activeChapter(player.getSnapshot().view)).toBe(chapter.id)
+      vi.advanceTimersByTime(1200)
+      const typing = seen.slice(fromJump).find((frame) => frame.view.draft)!
+      expect(CHAPTER_COMMANDS[chapter.id].startsWith(typing.view.draft!)).toBe(true)
+      expect(sessionSteps[typing.view.stepIndex].cmd).toBe(CHAPTER_COMMANDS[chapter.id])
+      expect(activeChapter(typing.view)).toBe(chapter.id)
     })
   }
 

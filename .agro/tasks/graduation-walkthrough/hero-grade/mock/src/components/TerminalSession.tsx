@@ -89,7 +89,6 @@ function Entry({ entry, frame }: { entry: SessionEntry; frame: number }) {
   return <Output line={entry.line} spinning={entry.spinning} frame={frame} />
 }
 
-
 export function TerminalSession({
   reduceMotion,
   frozenStep,
@@ -153,27 +152,27 @@ export function TerminalSession({
             {title}
           </span>
           {held ? (
-            <span aria-hidden="true" className="shrink-0 font-mono text-[10px] uppercase tracking-wider text-faint-foreground">
+            <span aria-hidden="true" className="shrink-0 font-mono text-[11px] uppercase tracking-wider text-faint-foreground">
               held
             </span>
           ) : null}
           <button
             type="button"
-            aria-pressed={userPaused}
             onClick={() => {
               setUserPaused((value) => !value)
               setHovered(false)
               setKeyboardFocused(false)
             }}
             className={cn(
-              "inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-md border px-2 font-mono text-[10px] uppercase tracking-wider transition-colors hover:border-green-500/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus",
+              "inline-flex min-h-8 min-w-[4.75rem] shrink-0 items-center justify-center gap-1.5 rounded-md border px-2 font-mono text-[11px] uppercase tracking-wider transition-colors hover:border-green-500/50 hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus",
               userPaused ? "border-green-500/60 bg-green-500/10 text-foreground" : "border-border text-muted-foreground"
             )}
           >
             <span aria-hidden="true" className="text-oh-accent">
               {userPaused ? "▶" : "❚❚"}
             </span>
-            Pause<span className="sr-only"> session</span>
+            {userPaused ? "Play" : "Pause"}
+            <span className="sr-only"> session</span>
           </button>
         </div>
         <div
@@ -182,7 +181,7 @@ export function TerminalSession({
           aria-label="agro CLI session"
           aria-live="off"
           tabIndex={0}
-          className="terminal-scroll h-[19rem] overflow-y-auto px-4 py-4 terminal-text font-mono leading-[1.6] text-foreground focus-visible:outline-2 focus-visible:outline-oh-focus sm:h-[22rem] sm:px-5 lg:h-[24rem] short:h-[18rem]"
+          className="terminal-scroll h-[19rem] overflow-y-auto px-4 py-4 terminal-text font-mono leading-[1.6] text-foreground focus-visible:outline-2 focus-visible:outline-oh-focus sm:h-[22rem] sm:px-5 lg:h-[24rem] short:h-[18rem] tall:h-[38rem]"
         >
           <div className="whitespace-pre-wrap break-words">
             {view.entries.map((entry, i) => (
