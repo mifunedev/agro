@@ -5,12 +5,12 @@ Status: PROPOSAL. The operator decided each item under "Decisions". An ADR must 
 ## Same verbs, other provider
 
 ```
-agro sandbox create v1 --provider console --profile hand  --spec n4
-agro sandbox create v2 --provider console --profile brain --spec n8 --operator
-agro sandbox create v3 --provider console --profile hand  --spec n8 --desktop
-agro sandbox exec   v1 --project mifunedev/agro -- pwd
-agro sandbox shell  v2
-agro sandbox destroy v1
+agro sbx create v1 --provider console --profile hand  --spec n4
+agro sbx create v2 --provider console --profile brain --spec n8 --operator
+agro sbx create v3 --provider console --profile hand  --spec n8 --desktop
+agro sbx exec   v1 --project mifunedev/agro -- pwd
+agro sbx shell  v2
+agro sbx destroy v1
 ```
 
 ## Brain per provider
@@ -33,11 +33,11 @@ The docker column is #1756 decision 8. The console column is console design, to 
 
 ```
 NOW                                                     NEW
-agro hands create --provider console --profile sandbox  agro sandbox create X --provider console --profile hand   (K1)
-agro hands create --provider console --profile agro     agro sandbox create X --provider console --profile hand   (K1)
+agro hands create --provider console --profile sandbox  agro sbx create X --provider console --profile hand   (K1)
+agro hands create --provider console --profile agro     agro sbx create X --provider console --profile hand   (K1)
 agro hands create … --docker / --t3 / --code-server     same flags (tools, not profiles)
-agro hands create … --operator                          agro sandbox create … --operator
-agro hands fetch X --project o/r                        agro sandbox fetch X --project o/r
+agro hands create … --operator                          agro sbx create … --operator
+agro hands fetch X --project o/r                        agro sbx fetch X --project o/r
 ```
 
 ## Authority
