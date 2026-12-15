@@ -288,5 +288,5 @@ Fix brief, round 7: rubric v2. Targets: C3, C6, C5, C4, C2.
 Verified findings: the round 6 findings.
 Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: one ADR inputs row each for the three new decisions (C8). Moving O5, O8 and O9 out of Open decisions must offset that growth.
-Result: pending.
-Words: pending. ste-check exit: pending.
+Result: commit `455386b9`. O5, O8, O9 became decisions 9, 10, 11 with ADR rows; open items renumbered O1–O7. Findings 1, 2, 3, 5 done; finding 4 skipped (the Command shape already says "providers with sizes").
+Words: 3833 → 3892 (spec-agro.md 2863 → 2881, spec-agro-console.md 970 → 1011), inside the 60-word limit. ste-check exit: 0 on both files.
