@@ -132,7 +132,7 @@ Fix brief, round 3: rubric v1. Targets: C4, C2, C6, C3, C5, C7, C8.
 Verified findings: see Round 2.
 Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
 Growth allowed: README lines for new limits (C10); evidence `evidence/iter-10/` including a frame sequence (C3).
-Result: <pending>
-Words: <pending>. ste-check exit: not applicable.
+Result: all round 3 targets and the operator brain-command change (--harness claude) done in 4b13d75a79943307d72401a70d59e8ed9bf1b42c. Deviations: 11px terminal text below 640px (a 12px fleet table wraps at 390); column gap 72px; short-height top padding 80px. No finding skipped.
+Words: README 1287 → 1793 (growth allowed for C10). ste-check exit: not applicable.
 
 Operator request during fix round 3: ask the graders whether `agro sbx` should switch to `agro node`. Round 3 grader briefs add one unscored question after `citation_errors:`, as a `naming:` line. The question does not change the rubric, the anchors, or the score lines. reports.mjs reads only the score lines. Context: spec decision 6 rejected `agro node` (a docker container is a process, not a machine), and ADR #1766 records that rejection.
