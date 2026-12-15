@@ -1,0 +1,17 @@
+grader: R7-G2
+score: 0.878
+C1: 1.000 — The Goal, the in-scope surfaces (verbs, flags, profiles, docker, console and exe.dev providers, console API, docs) and four explicit non-goals are all in spec-agro.md § Scope.
+C2: 0.920 — I checked about 20 citations at fd4ad46e and all were accurate. One decision-bearing claim is uncited and ambiguous: ADR inputs row 10 says "C6 confirms the API behavior today", while C6 lists that behavior as a fact to confirm.
+C3: 0.820 — Decisions are labeled and each has a reason. But decision 3 bundles several sub-decisions (scale, default, overrides, console CPUs). The Safety rules row "Create, upgrade, or destroy" uses different wording from decision 7 ("create/recreate --profile brain, destroy"). Decision 10 rests on API behavior that is still unconfirmed.
+C4: 0.880 — E0–E10 and C1–C8 each give current state, spec state and dependencies, with an execution order. Some console epics do not name the shared epic they extend, although the console spec says each one does. Some features appear in both files (E6/C5, E5/C4).
+C5: 0.850 — The table covers the socket, brain-only mount, host-only brain authority, typed-name destroy, exec on `base`, operator vs brain token, exe.dev `--operator` and the credential caveat, each with enforcement and failure. No rule covers `recreate --profile base` of a brain from inside a brain. "Upgrade" of a brain has no defined verb.
+C6: 0.800 — Profile names, defaults, size names and epic cross-references (E9 = C1, C8 ⊂ E10) agree. But spec-agro.md says "Open decisions" lists each open item of both files, and the console C6 fact to confirm (the API meets decision 10) is not in O1–O7 and is not flagged.
+C7: 0.880 — The spec covers the alias window (O2), the post-alias refusal (O3), the retired-verb refusal update (E1), existing docker hands and brains, registry sandboxes, exe.dev nodes, console nodes, `--spec` users and list parsers. The end of the console API profile map is not tied to a release.
+C8: 0.950 — The ADR inputs table gives, for decisions 1–11 and K1–K3, the #1756 part superseded, the rejected alternatives with reasons, and the main consequence. Every supersession I checked matches the #1756 text.
+C9: 0.850 — The files are compact and each decision is findable. One Safety rules table row is broken (the `shell`/`exec` row and the `--desktop` row merge at "exit 1. ||"). Some decision content repeats across Command shape, Decisions and the epics.
+C10: 0.850 — O1–O7 each give options, a recommendation and the epics they block. The decision 10 API fact to confirm (C6) and the timing of the console profile-map end are missing from the list.
+top_gaps:
+1. C6 — The console C6 fact to confirm (the API refuses a brain-token destroy of an operator brain, decision 10) is not in the O list. spec-agro.md claims that list holds every open item, and ADR inputs row 10 presents the behavior as confirmed.
+2. C3 — Decision 3 packs several sub-decisions into one item. The Safety rules wording ("Create, upgrade, or destroy") differs from decision 7, and decision 10 depends on unconfirmed API behavior.
+3. C5 — No rule or enforcement point covers recreating a brain to `base` or `hand` from inside a brain. The "upgrade a docker brain" path that the safety table refuses is not defined.
+citation_errors: none

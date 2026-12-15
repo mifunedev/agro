@@ -290,3 +290,30 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: one ADR inputs row each for the three new decisions (C8). Moving O5, O8 and O9 out of Open decisions must offset that growth.
 Result: commit `455386b9`. O5, O8, O9 became decisions 9, 10, 11 with ADR rows; open items renumbered O1–O7. Findings 1, 2, 3, 5 done; finding 4 skipped (the Command shape already says "providers with sizes").
 Words: 3833 → 3892 (spec-agro.md 2863 → 2881, spec-agro-console.md 970 → 1011), inside the 60-word limit. ste-check exit: 0 on both files.
+
+## Round 7 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `455386b91387ab1d3b74c32697bcd231132058a9`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 7 (O5, O8, O9 decided as decisions 9–11; n2 → n4 default flagged; console order aligned; exe.dev citation reworded; decision 7 restatements cut).
+Graders so far: 24
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R7-G1 | 1 | 0.883 |
+| R7-G2 | 1 | 0.878 |
+| R7-G3 | 1 | 0.857 |
+
+n: 3 · mean: 0.873 · min: 0.857 · max: 0.883 · sd: 0.014 · mean_prev: 0.876 · sd_prev: 0.012 · spread: 0.014 · delta: -0.003 · decision: stop
+
+Arithmetic check: all ok. No outlier: the median is 0.878, and each total is within 0.050 of it.
+Mean per criterion: C1 0.983 · C2 0.917 · C3 0.840 · C4 0.860 · C5 0.857 · C6 0.833 · C7 0.837 · C8 0.933 · C9 0.817 · C10 0.840
+Change from round 6: C3 +0.040, C5 +0.007, C4 −0.007, C6 0, C7 −0.046, C9 −0.016, C10 −0.053, C8 +0.016.
+First-gap counts: C3 1/3, C6 1/3, C7 1/3
+Verified findings:
+- Defect: spec-agro.md:108 merges the `shell`/`exec` on `base` row and the `--desktop` row ("exit 1. ||").
+- Defect: spec-agro.md's status line says Open decisions lists every open item of both files, but the console C6 fact to confirm (the API meets decision 10 today) is not in O1–O7.
+- Gap: decision 7 moves graduation to the host, but host-mode recreate of a hand that a brain created exits 1 today (lifecycle-commands.md:986-988); no migration path or epic covers it.
+- The safety row says "upgrade" where decision 7 says recreate.
+Rejected findings: none
+Decision: stop: STOP-CONVERGED. Measured result of the advisor recommendation: no improvement (0.876 → 0.873, inside the spread 0.014). Deciding O5, O8 and O9 raised C3, but the graders found new C7, C10 and C9 gaps of similar weight. The correctness channel fixes the two verified defects as an ungraded post-final edit.
