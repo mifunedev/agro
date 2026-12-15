@@ -87,3 +87,42 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: new open items (PROPOSAL items, brain-to-brain rule, migration paths), two ADR inputs rows, enforcement points.
 Result: commit `efab9a78`. All twelve verified findings and the O3 fix done, none skipped. No tracked file at fd4ad46e holds the #1756 decisions, so the heading labels them "from issue #1756". The overlay2/ext4 claim had no source and was replaced by the cited "Docker hands have no disk or IO caps" (lifecycle-commands.md:1219). PROPOSAL items became O4–O6; O7 (brain-to-brain) and O8 (top-level `agro shell` and `agro destroy`) were added. Growth in the decision 3 reason and the E4, E10, C1 and O1 cells comes from added citations (target C2); accepted.
 Words: 2938 → 3300 (spec-agro.md 1991 → 2326, spec-agro-console.md 947 → 974). ste-check exit: 0 on both files.
+
+## Round 2 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `efab9a78a43e4e5225e0cb87315c348fcb25fb9b`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 2 (citation corrections, decision 3 split, open items O1–O8, ADR rows for console decisions 2–3, E9 folded into C1, migration paths).
+Graders so far: 9
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R2-G1 | 1 | 0.822 |
+| R2-G2 | 1 | 0.828 |
+| R2-G3 | 1 | 0.838 |
+
+n: 3 · mean: 0.829 · min: 0.822 · max: 0.838 · sd: 0.008 · mean_prev: 0.764 · sd_prev: 0.029 · spread: 0.029 · delta: 0.065 · decision: continue
+
+Arithmetic check: all ok. No outlier: the median is 0.828, and each total is within 0.050 of it.
+Mean per criterion: C1 0.767 · C2 0.833 · C3 0.767 · C4 0.850 · C5 0.800 · C6 0.833 · C7 0.883 · C8 0.883 · C9 0.783 · C10 0.900
+First-gap counts: C3 2/3, C5 1/3
+Top gaps: C3 (0.028), C2 (0.025), C5 (0.024), C1 (0.019), C6 (0.018), C4 (0.018), C7 (0.012), C9 (0.011), C8 (0.009), C10 (0.007)
+Verified findings:
+- Console decisions 2 and 3 are "decided" (spec-agro-console.md:77-78), while O7 (spec-agro.md:178) leaves brain-to-brain authority open; console decision 2's reason states the O7 rule as settled.
+- Decision 3 says one `--spec` flag on every provider (spec-agro.md:106), while O3 recommends that exe.dev `--spec` refuses (spec-agro.md:174).
+- The command map moves `agro shell X` to `agro sandbox shell X` (spec-agro.md:60) as settled, while O8 leaves it open (spec-agro.md:179).
+- The O7 rule repeats in Safety rules, O6, O7 and the console Authority table.
+- The claim "`base` has no `agro` and no sshd" (spec-agro.md:98) is uncited.
+- The proposed in-brain CLI refusal names no detection method, and the spec does not state that a socket holder can bypass a CLI refusal with raw `docker run` (#1756 decision 8, guards are not a security boundary).
+- Console decision 1 has no ADR inputs row.
+- C1 cites the CLI `--profile` doc (lifecycle-commands.md:774) for a console API claim.
+- The in-scope surfaces are not listed together, and the non-goals are thin.
+Rejected findings: none
+Decision: continue (cap 3 allows one more round)
+
+Fix brief, round 3: rubric v2. Targets: C3, C2, C5, C1, C6, C9.
+Verified findings: the nine verified findings of round 2, plus the size-fact repetition.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: one sentence on brain detection and the guard-not-boundary rule (C5); one ADR inputs row for console decision 1 (C8); a short Scope section (C1).
+Result: pending.
+Words: pending. ste-check exit: pending.
