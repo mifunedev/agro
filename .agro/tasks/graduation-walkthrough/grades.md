@@ -322,3 +322,8 @@ Decision: stop: STOP-CONVERGED. Measured result of the advisor recommendation: n
 
 Revision: `51af3ac30962ea7765e7751d51a022ff845df4a6`. Defect: spec-agro.md:108 merged two Safety rows; the Open decisions table omitted the console C6 fact to confirm while the status line claims it lists every open item (now O8); the safety row said "upgrade" where decision 7 says recreate.
 Reason for no graded round: the run stopped at STOP-CONVERGED after round 7; the operator target 0.920 is not reachable under rubric v2 (rounds 3–7 plateau at 0.841–0.880). Words: 3892 → 3929. ste-check exit: 0 on both files.
+
+## Post-final edit (ungraded)
+
+Revision: `acfdb6d5`. Operator decision applied (decision 12): the host recreates a docker hand of either mode; this closes the round 7 gap where decision 7 made graduation host-only while host `recreate` refused a brain-created hand (lifecycle-commands.md:986-988). Added: decision 12, ADR row 12, E7 spec state, one Migration line.
+Reason for no graded round: the operator accepted the advisor recommendation to stop grading at the rubric v2 plateau. Words: 3929 → 4020. ste-check exit: 0 on both files.
