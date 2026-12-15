@@ -10,7 +10,7 @@ Superseded parts:
 - #1756 ALT-12: the rejected new verb.
 - #1710 option 3: the top-level `agro shell` as the one interactive door.
 
-Sources: `.agro/tasks/graduation-walkthrough/spec-agro.md` (decisions 1–20) and `.agro/tasks/graduation-walkthrough/spec-agro-console.md` (K1–K3). Both are on branch `task/grade-sandbox-spec`. Each `file:line` citation refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
+Sources: `.agro/tasks/graduation-walkthrough/spec-agro.md` (decisions 1–22) and `.agro/tasks/graduation-walkthrough/spec-agro-console.md` (K1–K3). Both are on branch `task/grade-sandbox-spec`. Each `file:line` citation refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
 
 ## Architecture Brief
 
@@ -40,7 +40,7 @@ ARCHITECTURAL. This change alters a public CLI contract (the noun and its verbs)
 ### Invariants
 
 - The socket gives host root (#1756 decision 8). Only `brain` gets the socket. A CLI refusal inside a brain guards against mistakes. It is not a security boundary.
-- `mifunetu` is the one docker image and does not change (spec-agro.md § Scope).
+- `mifunetu` is the one docker image. Only the login user changes (spec-agro.md § Scope, decision 22).
 - `agro` is the one lifecycle door. A raw `docker run` is not a supported path.
 - Destroy of a brain needs the typed name (#1756 decision 6; lifecycle-commands.md:1243-1245, 1257-1259).
 - `recreate` keeps the name and the home volume.
@@ -79,7 +79,8 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - Host recreate (decision 12): the host recreates a docker hand of either mode. The "other mode" refusal goes away.
 - Console and exe.dev (K1–K3, decisions 10, 18, 19, 20): the old console profiles `agro` and `sandbox` map to `hand` for one release. A console brain needs `--operator`. The console API refuses the destroy of an operator-made brain from a brain token. exe.dev gets the same profiles; a brain create or destroy needs `--operator`.
 - Operator credentials on a brain (decision 9): a documented rule only.
-- Vocabulary (decision 5): "sandbox" as a noun means a node of each profile, and the CLI noun is `node`. The other uses keep one meaning each (registry sandbox, `--sandbox` of `agro config`, the `.devcontainer/` sandbox, the `/etc/agro/sandbox` marker, the `sandbox` user).
+- Vocabulary (decision 5): "sandbox" as a noun means a node of each profile, and the CLI noun is `node`. The other uses keep one meaning each (registry sandbox, `--sandbox` of `agro config`, the `.devcontainer/` sandbox, the `/etc/agro/sandbox` marker). Decision 22 renames the `sandbox` user.
+- Node user (decision 22, operator decision on 2026-12-15): the login user of the image `mifunetu` is `mifunetu`, uid 1000 (unchanged), home `/home/mifunetu`. The prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`. Reason: the user name matches the image name, so the prompt names the image that a visitor is in. Today the user is `sandbox` (current: .devcontainer/Dockerfile:64, 107-108). Epic: E11.
 
 ### Tradeoffs / Consequences
 
@@ -91,6 +92,9 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - `base` has no sshd and no `agro`, so only the host or a brain can open it.
 - Console and exe.dev work depends on the console team: C1, C3, C4, and C6 each have a precondition, and C1–C8 land in the agro-console repository.
 - Operator credentials on a brain stay a documented risk, not a technical control (decision 9).
+- The node user changes (decision 22). 76 files under `.devcontainer`, `.agro/scripts`, `.agro/install`, `.agro/cli/src`, and `docs` name `/home/sandbox`. The harness bind mount moves from `/home/sandbox/harness` to `/home/mifunetu/harness`. The ssh destination and the `docker exec` user change from `sandbox` to `mifunetu`. Each stored git remote `sandbox@<host>` needs a new URL.
+- An existing node keeps the user `sandbox` until a recreate on the new image. The uid stays 1000, so the home volume keeps valid ownership. Absolute paths in the volume that name `/home/sandbox` break.
+- Recommended migration rule, open for the operator: new images create `mifunetu` and keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`.
 
 ### Retirement / Consolidation
 
@@ -100,12 +104,13 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - The manual `agro workspace create` and `agro harness install` steps for a new brain. The verbs stay for repair.
 - The "other mode" `recreate` refusal.
 - The docker scale "N CPUs and 2N GiB".
+- The user `sandbox` in new images, replaced by `mifunetu` (decision 22). If the operator keeps the symlink `/home/sandbox`, the next release removes the symlink.
 - The `agro sandbox` refusal stays. Its text, and the `stop` and `ps` refusals, name `agro node` (E1).
 
 ### Migration / Sequencing
 
 1. E0: accept this ADR.
-2. E1 (noun and aliases), E5 (sizes and the stderr notice), and E8 (vocabulary and banner) in parallel.
+2. E1 (noun and aliases), E5 (sizes and the stderr notice), E8 (vocabulary and banner), and E11 (node user) in parallel.
 3. E2: profiles and `base`.
 4. E3 (brain setup), E4 (profile change through `recreate`), E6 (`list` with PROFILE and SIZE), and E7 (safety and host-only authority).
 5. E10: docs, the hands skill, and one paid routing replay.
@@ -126,7 +131,7 @@ Existing docker hands and brains need no recreate. `list` derives the profile fr
 ### Non-Goals
 
 - Implementation before this ADR is accepted.
-- A change to `mifunetu`.
+- A change to `mifunetu` other than the login user (decision 22).
 - A rename of the other uses of "sandbox" (decision 5).
 - A rename of existing machines, for example `agro-sbx-local`. Their names still match `agro-*`.
 - Code that generates the `agro-` prefix. The machine name convention is a naming rule only.
