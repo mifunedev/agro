@@ -41,3 +41,48 @@ Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
 Growth allowed: README sections for open decisions and known limits, brand sources, devDependency reasons, and build and test commands (C10, C8, C5 need this text); new evidence screenshots in `evidence/iter-8/` (C4, C6).
 Result: all targets done in e06cf234f40775352e07cd0fc8757efd68a123a1; no finding skipped. Operator requests added mid-round: the focus and the "you are here" ring stay on the laptop until the prompt switches to the brain; the diagram starts empty and each element appears, traces, links, then highlights.
 Words: README 195 → 942 (growth allowed for C10, C8, C5). ste-check exit: not applicable (app source).
+
+## Round 1 (rubric v1)
+
+Artifact: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`@`e06cf234f40775352e07cd0fc8757efd68a123a1`. Rubric: v1 at `2bf8618c8fac0ae8b786100f7af19add358ea777`.
+Personas: G1 Motion designer · G2 Brand and visual designer · G3 Product and UX designer · G4 Accessibility designer · G5 Front-end design engineer from `personas.md` at `2bf8618c8fac0ae8b786100f7af19add358ea777`
+Edits since the previous round: fix round 1 (all round 0 targets) plus two operator requests (the laptop keeps the focus until the shell switch; elements appear, trace, link, then highlight).
+Graders so far: 10
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R1-G1 | 1 | 0.886 |
+| R1-G2 | 1 | 0.891 |
+| R1-G3 | 1 | 0.875 |
+| R1-G4 | 1 | 0.886 |
+| R1-G5 | 1 | 0.881 |
+
+n: 5 · mean: 0.884 · min: 0.875 · max: 0.891 · sd: 0.006 · mean_prev: 0.766 · sd_prev: 0.008 · spread: 0.008 · delta: 0.118 · decision: continue
+
+Arithmetic check: all ok. No outlier.
+Mean per criterion: C1 0.932 · C2 0.894 · C3 0.884 · C4 0.776 · C5 0.908 · C6 0.868 · C7 0.872 · C8 0.908 · C9 0.912 · C10 0.908
+First-gap counts: C4 5/5
+Top gaps: C4 (0.027), C2 (0.015), C6 (0.013), C7 (0.013), C3 (0.012), C1 (0.009), C5 (0.009), C8 (0.007), C9 (0.006), C10 (0.005)
+Verified findings:
+- The visible Pause label never changes to Play — `mock/src/components/TerminalSession.tsx:176`.
+- The placeholder pill and the pause/held labels are 10px — `mock/src/App.tsx:78`, `mock/src/components/TerminalSession.tsx:156,169`.
+- The quiet mask covers the subtitle and CTAs, not the headline; the docker.sock curve still crosses the headline — `mock/src/components/HeroStage.tsx:322-327`, iter-8 1440x900 and 1920x1080.
+- Dimmed labels and nodes at 0.5 are faint and likely below AA (4/5 graders; iter-8 step 4 and step 7).
+- The laptop node crowds the headline top at 1280x650 and 1920x1080 (iter-8).
+- The fleet step ends with every node lit; the auth beat lights an empty console region (iter-8 step 7 and step 9).
+- At 1000x700 and 390x844 the terminal sits mostly below the fold; 1920x1080 leaves an empty band (iter-8).
+- Stray blank line in TerminalSession.tsx; HeroStage.tsx is dense.
+Rejected findings:
+- "The brain stays dimmed during create brain" (G3) — operator decision: the laptop keeps the focus until the prompt switches.
+- "`agro-sbx-hand-2` breaks `agro-sbx-<profile>`" (G3, G5) — operator-approved name.
+- "`agro auth login` sits outside `agro sbx`" (G3) — the real auth verb.
+- "The empty pnpm-workspace.yaml remains" (G3) — required to isolate the mock from the harness root workspace.
+- "The hand and console creates omit `--profile`" (G3, G5) — the defaults are intentional and printed on screen (round 0 fix).
+Decision: continue
+
+Fix brief, round 2: rubric v1. Targets: C4, C2, C6, C7, C3, C10.
+Verified findings: see Round 1.
+Owned write path: `.agro/tasks/graduation-walkthrough/hero-grade/mock/`.
+Growth allowed: README lines for any new known limit (C10); evidence `evidence/iter-9/` (C4, C6).
+Result: <pending>
+Words: <pending>. ste-check exit: not applicable.

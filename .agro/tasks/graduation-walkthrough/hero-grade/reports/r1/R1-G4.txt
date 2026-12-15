@@ -1,0 +1,17 @@
+grader: R1-G4
+score: 0.886
+C1: 0.920 — One continuous session with a title that follows the shell, a colored prompt, a caret, seeded keystroke timing, spinners that resolve to ✔ lines with timings, muted output, a fixed-height auto-scroll and a loop; the hand-create and console-create commands wrap across two lines.
+C2: 0.900 — Each step's `focus`, `shellFocus` and row focus feed `deriveFocus`, which reads session state, so pause, jump and loop stay in sync; screenshots at steps 4, 7 and 9 show a distinct focus each time. The fleet step's own focus is empty and only lights up through the table-row union.
+C3: 0.880 — `motion.ts` names every duration and easing, `birthSchedule` runs appear, trace, link and highlight in order, packets run on edges in use, and `deriveEmphasis` limits each beat to one emphasized effect. The motion is judged only from source and static frames.
+C4: 0.800 — The order is headline, then terminal, then diagram, and node names are 14px. But labels dimmed to 0.5 opacity (for example "you@laptop" and "docker.sock" at 1440x900 step 7) are hard to read. The laptop→brain link crosses the headline, softened only by the halo, and the "ssh" chip sits against the subtitle.
+C5: 0.920 — The README names the brand sources, the value message is plain, the copyable install command (with Copied feedback and a live region) and the docs CTA are both above the fold at 1440x900, and the placeholder notice is small.
+C6: 0.880 — The evidence covers 1280, 1440 and 1920 wide, short heights of 650–760, 1000x700 and 390x844, with no overflow or overlap, and narrow views use a dot weave. At 1000x700 and 390x844 the terminal sits mostly below the fold; the README documents this.
+C7: 0.850 — Reduced motion keeps the story going, a visible Pause control has `aria-pressed`, hover and `:focus-visible` hold the session, the stage host is `aria-hidden`, the terminal region is named "agro CLI session", and the chapters have pressed states. The dimmed diagram labels fall below AA contrast, the Pause label stays "Pause" while paused (only the icon changes), and the pause and held text is 10px.
+C8: 0.900 — Runtime dependencies are only react, react-dom and motion; every devDependency has a reason in the README; the timeline, player, focus, stage and layout are pure functions with Vitest tests; one data file holds the session; build and test commands are documented. There is a small leftover stray blank line in `TerminalSession.tsx`.
+C9: 0.930 — The story runs install → brain → hand for mifunedev/website → base → console node → fleet, the `agro-sbx-*` names are unique, the fleet table matches the created nodes, `--profile` and `--spec` are used, and `PLACEHOLDER_OUTPUT` is set to true. The placeholder notice is hardcoded and does not read the flag.
+C10: 0.900 — The README lists 9 open decisions and limits, each with a recommendation. It does not mention the low contrast of dimmed diagram labels, which the evidence shows.
+top_gaps:
+1. C4 — Diagram labels dimmed to 0.5 opacity are faint and hard to read, and diagram lines pass behind the headline and subtitle, with only a text-shadow halo for protection.
+2. C7 — Dimmed diagram text is below AA contrast, the pause control's visible label never changes to "Play", and the pause and held labels are 10px.
+3. C2 — The fleet step relies only on the table-row focus union and has no step-level focus of its own.
+citation_errors: none
