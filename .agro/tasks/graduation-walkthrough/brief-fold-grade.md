@@ -20,7 +20,7 @@ Status: ready for handoff. Date: 2026-12-15. The supervisor wrote this brief for
 7. Fix workers own only `projects/ryaneggz/pages/agro-website-hero/`. Each fix lands as one commit on `agro-website-hero`. Push each accepted fix commit to `origin agro-website-hero`. Do not merge PR #135.
 8. Add one `HISTORY.md` row for each accepted fix commit.
 
-9. Grade the blend of two sources (operator direction, 2026-12-15). The best result fits the visual language of `mifunedev/website` and keeps the content and behavior of the mock. Add a rubric criterion for this fit. Use the `mifunedev/website` clone at `projects/mifunedev/website` as an evidence base. Run `git fetch` in that clone. Do not pull, branch, or edit the clone. Pin the `origin/master` SHA. Graders read that SHA with `git show`, `git ls-tree`, and `git grep` only.
+9. Grade the blend of two sources (operator direction, 2026-12-15). The best result fits the visual language of `mifunedev/website` and keeps the content and behavior of the mock. Add a rubric criterion for this fit. Use the `mifunedev/website` clone at `projects/mifunedev/website` as an evidence base. Run `git fetch` in that clone. Do not pull, branch, or edit the clone. Pin the `origin/master` SHA. Graders read the website at the pinned SHA with `git show`, `git ls-tree`, and `git grep` only.
 10. Fixes stay in the mock. Do not port to `mifunedev/website`.
 
 Reference: the hero grade record is `.agro/tasks/graduation-walkthrough/hero-grade/grades.md` on branch `task/grade-sandbox-spec` (STOP-CONVERGED, mean 0.898, rubric v1). Use it as a shape example only.
