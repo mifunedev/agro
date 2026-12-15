@@ -7,6 +7,7 @@ import { useTerminalSession } from "../lib/useTerminalSession"
 import { deriveStage } from "../lib/stage"
 import { deriveFocus, hereOf } from "../lib/focus"
 import { HeroStage } from "./HeroStage"
+import { StageStrip } from "./StageStrip"
 import { cn } from "../lib/utils"
 
 const SPINNER = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"]
@@ -109,6 +110,7 @@ export function TerminalSession({
   const here = hereOf(view.shell)
   const [restored, setRestored] = useState(frozenStep !== null)
   const [frame, setFrame] = useState(0)
+  const [diagram, setDiagram] = useState<boolean | null>(null)
 
   useEffect(() => {
     if (view.draft) setRestored(false)
@@ -130,11 +132,21 @@ export function TerminalSession({
   const title = `${view.shell.user}@${view.shell.host}: ${view.shell.cwd} — zsh`
 
   return (
-    <div className="relative min-w-0" data-stage="card">
+    <div className="relative flex min-w-0 flex-col" data-stage="card">
       <div
         className="pointer-events-none absolute -inset-6 bg-[radial-gradient(closest-side,rgba(34,197,94,0.2),rgba(16,185,129,0.1)_60%,transparent)]"
         aria-hidden="true"
       />
+      {diagram ? null : (
+        <StageStrip
+          stage={stage}
+          focus={focus}
+          here={here}
+          animate={!reduceMotion && !restored}
+          paused={paused}
+          className={diagram === null ? "lg:hidden" : undefined}
+        />
+      )}
       <div
         className="relative flex flex-col overflow-hidden rounded-2xl border border-border bg-card/95 shadow-[0_28px_80px_-30px_rgba(0,0,0,0.72)]"
         onMouseEnter={() => setHovered(true)}
@@ -206,19 +218,23 @@ export function TerminalSession({
               animate={!reduceMotion}
               births={!reduceMotion && !restored}
               paused={paused}
+              onFit={setDiagram}
             />,
             stageHost
           )
         : null}
-      <nav aria-label="Session chapters" className="relative mt-4 flex flex-wrap justify-center gap-2 lg:justify-start">
+      <nav aria-label="Session chapters" className="relative order-first mb-3 flex flex-wrap justify-center gap-2 lg:order-none lg:mb-0 lg:mt-4 lg:justify-start">
         {chapters.map((c, i) => {
           const active = c.id === chapter
           return (
             <button
               key={c.id}
               type="button"
-              aria-pressed={active}
-              onClick={() => jumpTo(c.id)}
+              aria-current={active ? "step" : undefined}
+              onClick={() => {
+                setRestored(true)
+                jumpTo(c.id)
+              }}
               className={cn(
                 "inline-flex min-h-9 items-center gap-2 rounded-full border px-3 font-mono text-xs transition-colors focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-oh-focus",
                 active
@@ -226,7 +242,9 @@ export function TerminalSession({
                   : "border-border text-muted-foreground hover:border-green-500/40 hover:text-foreground"
               )}
             >
-              <span className={active ? "text-oh-accent" : "text-faint-foreground"}>{String(i + 1).padStart(2, "0")}</span>
+              <span aria-hidden="true" className={cn("hidden sm:inline", active ? "text-oh-accent" : "text-faint-foreground")}>
+                {String(i + 1).padStart(2, "0")}
+              </span>
               {c.label}
             </button>
           )

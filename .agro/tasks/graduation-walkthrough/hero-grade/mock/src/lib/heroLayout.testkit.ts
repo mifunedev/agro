@@ -4,7 +4,6 @@ import {
   CHIP_GAP,
   CHIP_H,
   COLUMN_GAP,
-  LABEL_H,
   NODE_BORDER,
   NODE_PAD_X,
   NODE_PAD_Y,
@@ -15,8 +14,9 @@ import {
 } from "./heroLayout"
 import type { StageState } from "./stage"
 
+const REGION_TITLE_LINE = 16
+
 export function chipRects(layout: HeroLayout, stage: StageState): Rect[] {
-  if (layout.compact) return []
   const rects: Rect[] = []
   for (const { id } of stage.nodes) {
     const box = layout.nodes[id]
@@ -36,14 +36,12 @@ export function chipRects(layout: HeroLayout, stage: StageState): Rect[] {
 }
 
 export function nodeTextRects(layout: HeroLayout): Rect[] {
-  if (layout.compact) return []
   return (Object.keys(layout.nodes) as StageNodeId[]).map((id) => {
     const box = layout.nodes[id]
     return { x: box.x + NODE_BORDER + NODE_PAD_X, y: box.y + NODE_BORDER + NODE_PAD_Y, w: TEXT_COLUMN[id], h: 2 * CHIP_H + CHIP_GAP }
   })
 }
 
-export function regionTitleRect(layout: HeroLayout, title: string): Rect | null {
-  if (!layout.region) return null
-  return { x: layout.region.x + REGION_PAD, y: layout.region.y + 3, w: title.length * CHAR_11 + 4, h: LABEL_H }
+export function regionTitleRect(layout: HeroLayout, title: string): Rect {
+  return { x: layout.region.x + REGION_PAD, y: layout.region.y + 3, w: title.length * CHAR_11 + 4, h: REGION_TITLE_LINE }
 }

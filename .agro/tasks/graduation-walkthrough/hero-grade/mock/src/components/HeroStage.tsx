@@ -9,9 +9,7 @@ import { StageNode } from "./StageNode"
 import { StageRegion } from "./StageRegion"
 import type { StageMotion } from "./stageMotion"
 
-const CONTENT_PARTS = ["text", "title", "subtitle", "card"] as const
-
-const QUIET_DIM = 0.85
+const CONTENT_PARTS = ["text", "title", "card"] as const
 
 function useHeroMeasure(host: HTMLElement) {
   const [measure, setMeasure] = useState<{ width: number; height: number; content: HeroContent } | null>(null)
@@ -27,8 +25,8 @@ function useHeroMeasure(host: HTMLElement) {
         const r = el.getBoundingClientRect()
         return { x: r.left - origin.left, y: r.top - origin.top, w: r.width, h: r.height }
       }
-      const [text, title, subtitle, card] = parts.map((el) => rectOf(el!))
-      setMeasure({ width: origin.width, height: origin.height, content: { text, title, subtitle, card } })
+      const [text, title, card] = parts.map((el) => rectOf(el!))
+      setMeasure({ width: origin.width, height: origin.height, content: { text, title, card } })
     }
     read()
     const observer = new ResizeObserver(read)
@@ -40,46 +38,30 @@ function useHeroMeasure(host: HTMLElement) {
   return measure
 }
 
-function StageDefs({ quiet }: { quiet: Rect }) {
-  return (
-    <defs>
-      <filter id="weave-glow" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="4" />
-      </filter>
-      <filter id="weave-feather" x="-20%" y="-20%" width="140%" height="140%">
-        <feGaussianBlur stdDeviation="6" />
-      </filter>
-      <mask id="weave-quiet" maskUnits="userSpaceOnUse" x="-50%" y="-50%" width="200%" height="200%">
-        <rect x="-50%" y="-50%" width="200%" height="200%" fill="white" />
-        <rect x={quiet.x} y={quiet.y} width={quiet.w} height={quiet.h} rx={16} fill="black" fillOpacity={QUIET_DIM} filter="url(#weave-feather)" />
-      </mask>
-    </defs>
-  )
-}
-
 function StageLayer({ layout, stage, m }: { layout: HeroLayout; stage: StageState; m: StageMotion }) {
   return (
     <>
       <AnimatePresence initial={false}>
-        {stage.consoleRegion && layout.region ? <StageRegion key="region" box={layout.region} m={m} /> : null}
+        {stage.consoleRegion ? <StageRegion key="region" box={layout.region} m={m} /> : null}
       </AnimatePresence>
 
       <svg className="absolute inset-0 h-full w-full overflow-visible">
-        <StageDefs quiet={layout.quiet} />
-        <g mask="url(#weave-quiet)">
-          <AnimatePresence initial={false}>
-            {stage.links.map((link) => (
-              <StageLink key={link.id} link={link} d={pathOf(layout.links[link.kind])} m={m} />
-            ))}
-          </AnimatePresence>
-        </g>
+        <defs>
+          <filter id="weave-glow" x="-20%" y="-20%" width="140%" height="140%">
+            <feGaussianBlur stdDeviation="4" />
+          </filter>
+        </defs>
+        <AnimatePresence initial={false}>
+          {stage.links.map((link) => (
+            <StageLink key={link.id} link={link} d={pathOf(layout.links[link.kind])} m={m} />
+          ))}
+        </AnimatePresence>
       </svg>
 
       <AnimatePresence initial={false}>
-        {stage.links.map((link) => {
-          const at = layout.linkLabels[link.kind]
-          return at ? <StageLinkLabel key={`label-${link.id}`} link={link} at={at} m={m} /> : null
-        })}
+        {stage.links.map((link) => (
+          <StageLinkLabel key={`label-${link.id}`} link={link} at={layout.linkLabels[link.kind]} m={m} />
+        ))}
       </AnimatePresence>
 
       <AnimatePresence initial={false}>
@@ -99,6 +81,7 @@ export function HeroStage({
   animate,
   births,
   paused,
+  onFit,
 }: {
   host: HTMLElement
   stage: StageState
@@ -107,10 +90,15 @@ export function HeroStage({
   animate: boolean
   births: boolean
   paused: boolean
+  onFit: (fits: boolean) => void
 }) {
   const measure = useHeroMeasure(host)
   const layout = measure ? layoutHero(measure, measure.content) : null
+  const fits = layout !== null
+  useLayoutEffect(() => {
+    if (measure) onFit(fits)
+  }, [measure, fits, onFit])
   if (!layout) return null
   const emphasis = deriveEmphasis(focus, stage)
-  return <StageLayer layout={layout} stage={stage} m={{ focus, here, animate, births, paused, compact: layout.compact, emphasis }} />
+  return <StageLayer layout={layout} stage={stage} m={{ focus, here, animate, births, paused, emphasis }} />
 }

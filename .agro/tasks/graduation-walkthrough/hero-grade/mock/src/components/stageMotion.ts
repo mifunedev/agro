@@ -7,7 +7,6 @@ export type StageMotion = {
   animate: boolean
   births: boolean
   paused: boolean
-  compact: boolean
   focus: FocusState | null
   here: StageNodeId | null
   emphasis: Emphasis
@@ -19,7 +18,5 @@ export const play = (paused: boolean, delayS = 0): CSSProperties => ({
 })
 
 export const ease = (animate: boolean) => transition(DURATION_S.focus, EASE.focus, animate)
-
-export const highlight = (animate: boolean, delay: number) => transition(DURATION_S.focus, EASE.focus, animate, delay)
 
 export const exit = { opacity: 0, transition: transition(DURATION_S.exit, EASE.focus) }

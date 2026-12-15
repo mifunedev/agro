@@ -1,7 +1,7 @@
 import { useState } from "react"
 import { useReducedMotion } from "motion/react"
 import { TerminalSession } from "./components/TerminalSession"
-import { sessionSteps } from "./data/heroTerminal"
+import { PLACEHOLDER_OUTPUT, sessionSteps } from "./data/heroTerminal"
 import { COPY_FEEDBACK_MS, motionCssVars } from "./lib/motion"
 import { cn } from "./lib/utils"
 
@@ -83,20 +83,22 @@ export default function App() {
   const [stageHost, setStageHost] = useState<HTMLElement | null>(null)
 
   return (
-    <main style={motionCssVars} className="relative flex min-h-svh min-w-0 flex-col overflow-x-clip px-4 pb-12 pt-14 sm:pt-16 lg:pb-20 lg:pt-24 short:pb-12 short:pt-24">
-      <span className="absolute left-1/2 top-4 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-300">
-        Mock — placeholder output
-      </span>
+    <main style={motionCssVars} className="relative flex min-h-svh min-w-0 flex-col overflow-x-clip px-4 pb-12 pt-14 sm:pt-16 lg:pb-20 lg:pt-24 short:pb-12 short:pt-20">
+      {PLACEHOLDER_OUTPUT ? (
+        <span className="absolute left-1/2 top-4 z-20 -translate-x-1/2 whitespace-nowrap rounded-full border border-amber-400/30 bg-amber-400/10 px-2.5 py-1 font-mono text-[11px] uppercase tracking-wider text-amber-300">
+          Mock — placeholder output
+        </span>
+      ) : null}
       <div className="absolute inset-0 bg-[radial-gradient(ellipse_90%_60%_at_50%_0%,transparent_65%,var(--color-background)_100%),linear-gradient(to_right,#80808024_1px,transparent_1px),linear-gradient(to_bottom,#80808024_1px,transparent_1px)] bg-size-[100%_100%,24px_24px,24px_24px]" />
       <div className="absolute left-1/2 top-1/4 h-112 w-[min(50rem,100%)] -translate-x-1/2 -translate-y-1/2 bg-[radial-gradient(closest-side,rgba(34,197,94,0.16),rgba(16,185,129,0.07)_55%,transparent)]" />
       <div ref={setStageHost} className="pointer-events-none absolute inset-0" aria-hidden="true" />
 
-      <div className="relative mx-auto my-auto grid w-full min-w-0 max-w-7xl items-center gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-14">
+      <div className="relative mx-auto my-auto grid w-full min-w-0 max-w-7xl items-center gap-6 lg:grid-cols-[0.9fr_1.1fr] lg:gap-18">
         <div className="weave-halo min-w-0 text-center lg:text-left" data-stage="text">
           <h1 data-stage="title" className="mb-3 text-balance text-4xl font-bold leading-[1.06] tracking-tight sm:mb-4 sm:text-5xl sm:leading-none lg:mb-6 lg:text-6xl lg:leading-none short:mb-4 short:text-5xl">
             From one laptop to a fleet of agents.
           </h1>
-          <p data-stage="subtitle" className="mx-auto mb-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg lg:mx-0 lg:mb-8 lg:text-xl lg:leading-7 short:mb-5 short:text-lg short:leading-relaxed">
+          <p className="mx-auto mb-5 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg lg:mx-0 lg:mb-8 lg:text-xl lg:leading-7 short:mb-5 short:text-lg short:leading-relaxed">
             One command per intent. Start a brain for your coding agent, give each repository an isolated hand, and
             move work to a console node when your laptop is not enough. Every workspace keeps working after you
             disconnect.

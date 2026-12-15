@@ -15,6 +15,7 @@
     "react-dom": "^19.3.1"
   },
   "devDependencies": {
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource-variable/montserrat": "^5.3.1",
     "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",

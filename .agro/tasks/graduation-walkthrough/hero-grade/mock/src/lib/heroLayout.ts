@@ -8,34 +8,36 @@ export type Cubic = { from: Point; c1: Point; c2: Point; to: Point }
 
 export type HeroSize = { width: number; height: number }
 
-export type HeroContent = { text: Rect; title: Rect; subtitle: Rect; card: Rect }
+export type HeroContent = { text: Rect; title: Rect; card: Rect }
 
 export type HeroLayout = {
-  compact: boolean
   nodes: Record<StageNodeId, Rect>
-  region: Rect | null
-  quiet: Rect
-  linkLabels: Partial<Record<StageLinkKind, Rect>>
+  region: Rect
+  linkLabels: Record<StageLinkKind, Rect>
   links: Record<StageLinkKind, Cubic[]>
 }
 
 export const CHAR_11 = 6.7
+export const CHAR_12 = 7.3
 export const NODE_PAD_X = 10
 export const NODE_PAD_Y = 5
 export const NODE_BORDER = 1
 export const CHIP_H = 18
 export const CHIP_GAP = 4
 export const COLUMN_GAP = 10
-export const DOT = 8
 
 const EDGE = 8
 const GAP = 14
+export const CARD_CLEARANCE = 24
 export const REGION_PAD = 8
 export const REGION_TITLE_H = 22
-export const LABEL_H = 16
-const QUIET_PAD = 14
+export const LABEL_H = 20
+const LABEL_PAD_X = 16
 export const HEADLINE_CLEARANCE = 24
 const STACK_GAP = 8
+const CORNER = 16
+const SOCKET_LANE = 16
+const SSH_LANE = 24
 export const FULL_MIN_WIDTH = 1024
 
 export const TEXT_COLUMN: Record<StageNodeId, number> = { laptop: 72, brain: 96, hand: 96, base: 96, consoleHand: 104 }
@@ -58,8 +60,8 @@ const bottom = (r: Rect) => r.y + r.h
 const mid = (r: Rect): Point => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 })
 const centerX = (r: Rect) => r.x + r.w / 2
 
-const labelAt = (text: string, center: Point): Rect => {
-  const w = text.length * CHAR_11 + 10
+export const labelAt = (text: string, center: Point): Rect => {
+  const w = text.length * CHAR_12 + LABEL_PAD_X
   return { x: center.x - w / 2, y: center.y - LABEL_H / 2, w, h: LABEL_H }
 }
 
@@ -82,6 +84,31 @@ export function weave(points: Point[], startDir: Point, endDir: Point): Cubic[] 
   return cubics
 }
 
+const lerp = (a: Point, b: Point, t: number): Point => ({ x: a.x + (b.x - a.x) * t, y: a.y + (b.y - a.y) * t })
+
+const toward = (from: Point, to: Point, distance: number): Point => {
+  const length = Math.hypot(to.x - from.x, to.y - from.y)
+  return length === 0 ? from : lerp(from, to, distance / length)
+}
+
+const line = (from: Point, to: Point): Cubic => ({ from, c1: lerp(from, to, 1 / 3), c2: lerp(from, to, 2 / 3), to })
+
+export function elbow(points: Point[], radius = CORNER): Cubic[] {
+  const cubics: Cubic[] = []
+  let cursor = points[0]
+  for (let i = 1; i < points.length - 1; i++) {
+    const [prev, corner, next] = [points[i - 1], points[i], points[i + 1]]
+    const r = Math.min(radius, Math.hypot(corner.x - prev.x, corner.y - prev.y) / 2, Math.hypot(next.x - corner.x, next.y - corner.y) / 2)
+    const enter = toward(corner, prev, r)
+    const leave = toward(corner, next, r)
+    cubics.push(line(cursor, enter))
+    cubics.push({ from: enter, c1: lerp(enter, corner, 0.55), c2: lerp(leave, corner, 0.55), to: leave })
+    cursor = leave
+  }
+  cubics.push(line(cursor, points[points.length - 1]))
+  return cubics
+}
+
 export const pathOf = (cubics: Cubic[]) =>
   cubics
     .map((c, i) => `${i === 0 ? `M ${c.from.x} ${c.from.y} ` : ""}C ${c.c1.x} ${c.c1.y} ${c.c2.x} ${c.c2.y} ${c.to.x} ${c.to.y}`)
@@ -100,33 +127,28 @@ export function sample(cubics: Cubic[], perCubic = 12): Point[] {
   return points
 }
 
-const quietZone = (title: Rect, subtitle: Rect, until: number): Rect => {
-  const x = Math.min(title.x, subtitle.x) - QUIET_PAD
-  const y = title.y - QUIET_PAD
-  return { x, y, w: Math.max(right(title), right(subtitle)) + QUIET_PAD - x, h: until - y }
-}
-
 const fits = (r: Rect, hero: HeroSize) =>
   r.x >= EDGE && r.y >= EDGE && right(r) <= hero.width - EDGE && bottom(r) <= hero.height - EDGE
 
-export function layoutHero(hero: HeroSize, content: HeroContent): HeroLayout | null {
-  return (hero.width >= FULL_MIN_WIDTH ? layoutFull(hero, content) : null) ?? layoutCompact(hero, content)
+export function clearance(a: Rect, b: Rect) {
+  const dx = Math.max(b.x - right(a), a.x - right(b), 0)
+  const dy = Math.max(b.y - bottom(a), a.y - bottom(b), 0)
+  return Math.hypot(dx, dy)
 }
 
-export function layoutFull(hero: HeroSize, { text, title, subtitle, card }: HeroContent): HeroLayout | null {
-  if (card.x <= right(text)) return null
+export function layoutHero(hero: HeroSize, { text, title, card }: HeroContent): HeroLayout | null {
+  if (hero.width < FULL_MIN_WIDTH || card.x <= right(text)) return null
   const node = (id: StageNodeId, x: number, y: number): Rect => ({ x, y, w: NODE_W[id], h: NODE_H })
-  const gutter = (right(text) + card.x) / 2
 
   const laptop = node("laptop", text.x, title.y - HEADLINE_CLEARANCE - NODE_H)
   const brain = node("brain", right(text) - NODE_W.brain, bottom(text) + GAP)
-  const hand = node("hand", card.x + 20, card.y - GAP - NODE_H)
+  const hand = node("hand", card.x + 20, card.y - CARD_CLEARANCE - NODE_H)
   const baseX = right(card) - 20 - NODE_W.base
   const sideBySide = right(hand) + 2 * GAP <= baseX
   const base = node("base", baseX, sideBySide ? hand.y : hand.y - STACK_GAP - NODE_H)
   const region: Rect = {
     x: right(card) - NODE_W.consoleHand - 2 * REGION_PAD,
-    y: bottom(card) + GAP,
+    y: bottom(card) + CARD_CLEARANCE,
     w: NODE_W.consoleHand + 2 * REGION_PAD,
     h: REGION_TITLE_H + NODE_H + REGION_PAD,
   }
@@ -136,73 +158,43 @@ export function layoutFull(hero: HeroSize, { text, title, subtitle, card }: Hero
   if (![...Object.values(nodes), region].every((r) => fits(r, hero))) return null
   if (right(brain) + 2 * GAP > region.x || centerX(base) >= centerX(region)) return null
 
-  const socketStart = { x: right(laptop), y: mid(laptop).y }
-  const socket = weave(
-    [
-      socketStart,
-      { x: text.x + text.w * 0.9, y: title.y + title.h * 0.5 },
-      { x: text.x + text.w * 0.42, y: subtitle.y + subtitle.h * 0.45 },
-      { x: mid(brain).x, y: brain.y },
-    ],
-    { x: 140, y: 30 },
-    { x: 0, y: 200 }
-  )
+  const socketLane = right(text) + SOCKET_LANE
+  const sshLane = card.x - SSH_LANE
+  const socketIn = brain.y + 12
+  const sshOut = mid(brain).y
+  const apiOut = bottom(brain) - 12
 
-  const ssh = weave(
-    [
-      { x: right(brain), y: mid(brain).y },
-      { x: gutter, y: bottom(card) - 60 },
-      { x: gutter, y: card.y + 60 },
-      { x: hand.x, y: mid(hand).y },
-    ],
-    { x: 60, y: 0 },
-    { x: 60, y: 0 }
-  )
+  const socket = elbow([
+    { x: right(laptop), y: mid(laptop).y },
+    { x: socketLane, y: mid(laptop).y },
+    { x: socketLane, y: socketIn },
+    { x: right(brain), y: socketIn },
+  ])
 
-  const apiStart = { x: right(brain), y: mid(brain).y + 10 }
-  const apiEnd = { x: region.x, y: mid(consoleHand).y }
-  const api = weave([apiStart, apiEnd], { x: 240, y: 60 }, { x: 240, y: -60 })
+  const ssh = elbow([
+    { x: right(brain), y: sshOut },
+    { x: sshLane, y: sshOut },
+    { x: sshLane, y: mid(hand).y },
+    { x: hand.x, y: mid(hand).y },
+  ])
+
+  const api = weave(
+    [
+      { x: right(brain), y: apiOut },
+      { x: region.x, y: mid(consoleHand).y },
+    ],
+    { x: 160, y: 120 },
+    { x: 240, y: -40 }
+  )
 
   return {
-    compact: false,
     nodes,
     region,
-    quiet: quietZone(title, subtitle, bottom(text) + QUIET_PAD),
     linkLabels: {
-      socket: labelAt(LINK_TEXT.socket, { x: socketStart.x + 58, y: socketStart.y - 14 }),
-      ssh: labelAt(LINK_TEXT.ssh, { x: gutter, y: mid(card).y }),
+      socket: labelAt(LINK_TEXT.socket, { x: (right(laptop) + socketLane) / 2, y: mid(laptop).y }),
+      ssh: labelAt(LINK_TEXT.ssh, { x: sshLane, y: (sshOut + mid(hand).y) / 2 }),
       api: labelAt(LINK_TEXT.api, sample(api, 2)[1]),
     },
     links: { socket, ssh, api },
-  }
-}
-
-export function layoutCompact(hero: HeroSize, { text, title, subtitle }: HeroContent): HeroLayout | null {
-  const dot = (p: Point): Rect => ({ x: p.x - DOT / 2, y: p.y - DOT / 2, w: DOT, h: DOT })
-  const seam = (bottom(title) + subtitle.y) / 2
-  const inset = EDGE + DOT / 2 + 2
-  const left = Math.max(inset, text.x - 2)
-  const far = Math.min(hero.width - inset, right(text) + 12)
-  const nodes = {
-    laptop: dot({ x: left, y: title.y - 20 }),
-    brain: dot({ x: far, y: seam }),
-    hand: dot({ x: left, y: bottom(subtitle) + 18 }),
-    base: dot({ x: far, y: title.y - 40 }),
-    consoleHand: dot({ x: far, y: bottom(subtitle) + 34 }),
-  }
-  if (!Object.values(nodes).every((r) => fits(r, hero))) return null
-  const c = (id: StageNodeId) => mid(nodes[id])
-  const sweep = (far - left) * 0.45
-  return {
-    compact: true,
-    nodes,
-    region: null,
-    quiet: quietZone(title, subtitle, bottom(subtitle) + 2 * QUIET_PAD),
-    linkLabels: {},
-    links: {
-      socket: weave([c("laptop"), c("brain")], { x: sweep, y: 0 }, { x: sweep, y: 0 }),
-      ssh: weave([c("brain"), c("hand")], { x: -sweep, y: 0 }, { x: -sweep, y: 0 }),
-      api: weave([c("brain"), c("consoleHand")], { x: -40, y: 60 }, { x: 40, y: 60 }),
-    },
   }
 }

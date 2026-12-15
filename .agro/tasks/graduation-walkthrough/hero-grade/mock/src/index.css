@@ -1,4 +1,5 @@
 @import "@fontsource-variable/montserrat";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 
 @custom-variant short (@media (min-width: 64rem) and (max-height: 760px));
@@ -22,6 +23,7 @@
   --color-oh-solid: #22c55e;
 
   --font-montserrat: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 }
 
 body {
@@ -60,6 +62,49 @@ body {
 @media (min-width: 40rem) {
   .terminal-text {
     font-size: 12px;
+  }
+}
+
+@media (min-width: 64rem) {
+  .terminal-text {
+    font-size: 13px;
+  }
+}
+
+.weave-spawn {
+  animation: weave-spawn var(--motion-spawn) var(--ease-spawn) both;
+}
+
+.weave-chip {
+  animation: weave-chip var(--motion-chip) var(--ease-enter) both;
+}
+
+.weave-fade {
+  animation: weave-appear var(--motion-focus) var(--ease-enter) both;
+}
+
+.weave-highlight {
+  animation: weave-highlight var(--motion-focus) var(--ease-focus) both;
+}
+
+@keyframes weave-spawn {
+  from {
+    opacity: 0;
+    transform: scale(0.9);
+  }
+}
+
+@keyframes weave-chip {
+  from {
+    opacity: 0;
+    transform: translateX(-6px);
+  }
+}
+
+@keyframes weave-highlight {
+  from {
+    border-color: var(--from-border);
+    box-shadow: none;
   }
 }
 

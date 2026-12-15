@@ -58,6 +58,8 @@ const bezier = ([a, b, c, d]: CubicBezier) => `cubic-bezier(${a}, ${b}, ${c}, ${
 
 export const motionCssVars = {
   "--motion-focus": `${DURATION_S.focus}s`,
+  "--motion-spawn": `${DURATION_S.spawn}s`,
+  "--motion-chip": `${DURATION_S.chip}s`,
   "--motion-ripple": `${DURATION_S.ripple}s`,
   "--motion-draw": `${DURATION_S.draw}s`,
   "--motion-packets": `${DURATION_S.packets}s`,

@@ -30,10 +30,6 @@ export class SessionPlayer {
     return this.t
   }
 
-  get isPaused() {
-    return this.paused
-  }
-
   start() {
     if (this.timer !== null) return
     this.last = this.now()

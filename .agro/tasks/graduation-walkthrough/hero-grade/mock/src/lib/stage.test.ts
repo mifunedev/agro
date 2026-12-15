@@ -24,6 +24,7 @@ const focusAt = (step: number, extra: Partial<FocusState> = {}): FocusState => (
   running: false,
   flashKey: null,
   calm: false,
+  preview: false,
   ...extra,
 })
 

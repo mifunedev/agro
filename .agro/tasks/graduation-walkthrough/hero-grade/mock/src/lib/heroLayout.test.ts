@@ -1,6 +1,18 @@
 import { describe, expect, it } from "vitest"
 import { consoleRegionLabel, type StageNodeId } from "../data/heroTerminal"
-import { HEADLINE_CLEARANCE, layoutFull, layoutHero, NODE_W, sample, type HeroContent, type Point, type Rect } from "./heroLayout"
+import {
+  CARD_CLEARANCE,
+  clearance,
+  elbow,
+  HEADLINE_CLEARANCE,
+  LABEL_H,
+  layoutHero,
+  NODE_W,
+  sample,
+  type HeroContent,
+  type Point,
+  type Rect,
+} from "./heroLayout"
 import { chipRects, nodeTextRects, regionTitleRect } from "./heroLayout.testkit"
 import { buildTimeline } from "./sessionTimeline"
 import { deriveStage } from "./stage"
@@ -9,7 +21,7 @@ const SIDE_PADDING = 16
 const PAD_TOP = 96
 const PAD_BOTTOM = 80
 const CONTAINER_MAX = 1280
-const COLUMN_GAP = 56
+const COLUMN_GAP = 72
 const TITLE_GAP = 24
 const BELOW_SUBTITLE = 254
 const CARD_H = 483
@@ -29,30 +41,9 @@ function desktopHero(width: number, viewportHeight: number) {
   const content: HeroContent = {
     text: { x: x0, y: top, w: textW, h: textH },
     title: { x: x0, y: top, w: textW, h: titleH },
-    subtitle: { x: x0, y: top + titleH + TITLE_GAP, w: textW, h: subtitleH },
     card: { x: x0 + textW + COLUMN_GAP, y: top + (textH - cardH) / 2, w: (container - COLUMN_GAP) * 0.55, h: cardH },
   }
   return { hero: { width, height }, content }
-}
-
-const MOBILE: { hero: { width: number; height: number }; content: HeroContent } = {
-  hero: { width: 390, height: 1178 },
-  content: {
-    text: { x: 16, y: 80, w: 358, h: 523 },
-    title: { x: 16, y: 80, w: 358, h: 76 },
-    subtitle: { x: 16, y: 180, w: 358, h: 176 },
-    card: { x: 16, y: 651, w: 358, h: 463 },
-  },
-}
-
-const SINGLE_COLUMN_1000: { hero: { width: number; height: number }; content: HeroContent } = {
-  hero: { width: 1000, height: 1095 },
-  content: {
-    text: { x: 16, y: 112, w: 968, h: 420 },
-    title: { x: 16, y: 112, w: 968, h: 48 },
-    subtitle: { x: 164, y: 184, w: 672, h: 117 },
-    card: { x: 16, y: 580, w: 968, h: 451 },
-  },
 }
 
 const DESKTOP = [
@@ -96,17 +87,22 @@ describe("layoutHero", () => {
 
       it("produces the full layout", () => {
         expect(layout).not.toBeNull()
-        expect(layout.compact).toBe(false)
       })
 
       it("keeps every node, the region, and every label inside the hero", () => {
         const rects: [string, Rect][] = [
           ...ORDER.map((id): [string, Rect] => [`node ${id}`, layout.nodes[id]]),
-          ["region", layout.region!],
-          ["region title", regionTitleRect(layout, consoleRegionLabel)!],
+          ["region", layout.region],
+          ["region title", regionTitleRect(layout, consoleRegionLabel)],
           ...Object.entries(layout.linkLabels).map(([kind, r]): [string, Rect] => [`label ${kind}`, r]),
         ]
         for (const [name, r] of rects) expect(inside(r, hero.width, hero.height), `${name} inside`).toBe(true)
+      })
+
+      it("keeps every node and the console region at least 24px from the terminal card and the chapter row", () => {
+        expect(CARD_CLEARANCE).toBeGreaterThanOrEqual(24)
+        for (const id of ORDER) expect(clearance(layout.nodes[id], content.card), id).toBeGreaterThanOrEqual(CARD_CLEARANCE)
+        expect(clearance(layout.region, content.card)).toBeGreaterThanOrEqual(CARD_CLEARANCE)
       })
 
       it("keeps node labels, chips, link labels, and the region off the text block and the card", () => {
@@ -114,8 +110,8 @@ describe("layoutHero", () => {
           ...nodeTextRects(layout),
           ...chipRects(layout, finalStage),
           ...Object.values(layout.linkLabels),
-          layout.region!,
-          regionTitleRect(layout, consoleRegionLabel)!,
+          layout.region,
+          regionTitleRect(layout, consoleRegionLabel),
         ]
         for (const [i, r] of labels.entries()) {
           expect(overlaps(r, content.text), `label ${i} vs text`).toBe(false)
@@ -128,14 +124,16 @@ describe("layoutHero", () => {
         for (const chip of chipRects(layout, finalStage)) expect(boxes.some((box) => contains(box, chip))).toBe(true)
       })
 
-      it("keeps nodes apart and link labels off every node", () => {
+      it("keeps nodes apart and link labels off every node and each other", () => {
         for (let i = 0; i < ORDER.length; i++) {
           for (let j = i + 1; j < ORDER.length; j++) {
             expect(overlaps(layout.nodes[ORDER[i]], layout.nodes[ORDER[j]]), `${ORDER[i]} vs ${ORDER[j]}`).toBe(false)
           }
         }
-        for (const [kind, label] of Object.entries(layout.linkLabels)) {
+        const labels = Object.entries(layout.linkLabels)
+        for (const [kind, label] of labels) {
           for (const id of ORDER) expect(overlaps(label, layout.nodes[id]), `${kind} vs ${id}`).toBe(false)
+          for (const [other, rect] of labels) if (other !== kind) expect(overlaps(label, rect), `${kind} vs ${other}`).toBe(false)
         }
       })
 
@@ -145,21 +143,34 @@ describe("layoutHero", () => {
         }
       })
 
-      it("weaves the socket link behind the headline and the subtitle", () => {
-        const points = sample(layout.links.socket)
-        expect(points.some((p) => within(p, content.title))).toBe(true)
-        expect(points.some((p) => within(p, content.subtitle))).toBe(true)
+      it("routes every link around the headline, the subtitle, the CTAs, and the card", () => {
+        for (const [kind, cubics] of Object.entries(layout.links)) {
+          for (const p of sample(cubics)) {
+            expect(within(p, content.text), `${kind} vs text`).toBe(false)
+            expect(within(p, content.card), `${kind} vs card`).toBe(false)
+          }
+        }
       })
 
-      it("threads the ssh link through the gap between the text and the card", () => {
-        const gap = { x: content.text.x + content.text.w, y: content.card.y, w: content.card.x - content.text.x - content.text.w, h: content.card.h }
-        expect(sample(layout.links.ssh).some((p) => within(p, gap))).toBe(true)
+      it("threads the socket and ssh links through the gap between the text and the card in separate lanes", () => {
+        const gap = { x: content.text.x + content.text.w, y: 0, w: content.card.x - content.text.x - content.text.w, h: hero.height }
+        const aboveBrain = layout.nodes.brain.y - 20
+        const lane = (kind: "socket" | "ssh") =>
+          sample(layout.links[kind], 24)
+            .filter((p) => within(p, gap) && p.y < aboveBrain)
+            .map((p) => p.x)
+        expect(lane("socket").length).toBeGreaterThan(0)
+        expect(lane("ssh").length).toBeGreaterThan(0)
+        expect(Math.min(...lane("ssh")) - Math.max(...lane("socket"))).toBeGreaterThanOrEqual(12)
+        expect(layout.linkLabels.ssh.x - Math.max(...lane("socket")), "ssh label clears the socket lane").toBeGreaterThanOrEqual(8)
       })
 
-      it("quiets the links under the headline, the subtitle, and the CTAs, and stops before the brain node", () => {
-        expect(contains(layout.quiet, content.text)).toBe(true)
-        expect(layout.quiet.y + layout.quiet.h).toBeLessThanOrEqual(layout.nodes.brain.y)
-        expect(layout.quiet.y).toBeGreaterThan(layout.nodes.laptop.y + layout.nodes.laptop.h)
+      it("draws the ssh link without a hook: it only moves right and up from the brain to the hand", () => {
+        const points = sample(layout.links.ssh)
+        for (let i = 1; i < points.length; i++) {
+          expect(points[i].x).toBeGreaterThanOrEqual(points[i - 1].x - 1e-6)
+          expect(points[i].y).toBeLessThanOrEqual(points[i - 1].y + 1e-6)
+        }
       })
 
       it("keeps the laptop node at least 24px above the headline", () => {
@@ -175,48 +186,38 @@ describe("layoutHero", () => {
     })
   }
 
-  describe("compact weave", () => {
-    for (const [name, { hero, content }] of [
-      ["390x844", MOBILE],
-      ["1000x700", SINGLE_COLUMN_1000],
-    ] as const) {
-      it(`uses label-free dots at ${name}, inside the hero, apart, and off the headline and subtitle`, () => {
-        const layout = layoutHero(hero, content)!
-        expect(layout.compact).toBe(true)
-        expect(layout.region).toBeNull()
-        expect(layout.linkLabels).toEqual({})
-        expect(chipRects(layout, finalStage)).toEqual([])
-        expect(contains(layout.quiet, content.subtitle)).toBe(true)
-        expect(contains(layout.quiet, content.title)).toBe(true)
-        for (const id of ORDER) {
-          const dot = layout.nodes[id]
-          expect(inside(dot, hero.width, hero.height), `${id} inside`).toBe(true)
-          expect(overlaps(dot, content.title), `${id} vs title`).toBe(false)
-          expect(overlaps(dot, content.subtitle), `${id} vs subtitle`).toBe(false)
-          for (const other of ORDER) if (other !== id) expect(overlaps(dot, layout.nodes[other])).toBe(false)
-        }
-      })
-    }
-
+  it("draws no background diagram below 1024 wide, where the step strip takes over", () => {
+    const { hero, content } = desktopHero(1440, 900)
+    expect(layoutHero({ ...hero, width: 1023 }, content)).toBeNull()
+    expect(layoutHero(hero, content)).not.toBeNull()
   })
 
-  it("falls back to the compact weave only below 1024 wide", () => {
-    const { hero, content } = desktopHero(1440, 900)
-    expect(layoutHero({ ...hero, width: 1023 }, content)!.compact).toBe(true)
-    expect(layoutHero(hero, content)!.compact).toBe(false)
+  it("sizes link label pills for 12px text", () => {
+    expect(LABEL_H).toBeGreaterThanOrEqual(18)
+  })
+
+  it("rounds elbow corners and keeps the end points", () => {
+    const path = elbow([
+      { x: 0, y: 0 },
+      { x: 100, y: 0 },
+      { x: 100, y: -100 },
+    ])
+    expect(path[0].from).toEqual({ x: 0, y: 0 })
+    expect(path.at(-1)!.to).toEqual({ x: 100, y: -100 })
+    for (const p of sample(path)) expect(Math.hypot(p.x - 100, p.y)).toBeGreaterThan(4)
   })
 
   it("stacks base above hand when the card is too narrow to hold both side by side", () => {
     const { hero, content } = desktopHero(1024, 700)
     expect(content.card.w).toBeLessThan(NODE_W.hand + NODE_W.base + 68)
-    const { hand, base } = layoutFull(hero, content)!.nodes
+    const { hand, base } = layoutHero(hero, content)!.nodes
     expect(base.y + base.h).toBeLessThan(hand.y)
     expect(centerX(base)).toBeGreaterThan(centerX(hand))
   })
 
   it("keeps hand and base side by side when the card is wide enough", () => {
     const { hero, content } = desktopHero(1440, 900)
-    const { hand, base } = layoutFull(hero, content)!.nodes
+    const { hand, base } = layoutHero(hero, content)!.nodes
     expect(base.y).toBe(hand.y)
   })
 })

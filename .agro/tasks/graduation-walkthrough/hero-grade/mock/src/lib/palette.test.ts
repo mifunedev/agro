@@ -15,7 +15,7 @@ import {
 } from "./palette"
 
 const AA = 4.5
-const dim = OPACITY.full.text.dim
+const dim = OPACITY.text.dim
 
 describe("dimmed diagram text", () => {
   it("measures black on white at 21:1 and equal colors at 1:1", () => {

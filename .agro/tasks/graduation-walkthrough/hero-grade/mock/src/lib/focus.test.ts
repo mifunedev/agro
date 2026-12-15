@@ -9,7 +9,10 @@ import {
   linkOpacity,
   nodeOpacity,
   nodeTextOpacity,
+  deriveEmphasis,
+  isPreviewed,
   OPACITY,
+  previewOf,
   regionOpacity,
   type FocusState,
 } from "./focus"
@@ -117,9 +120,41 @@ describe("deriveFocus", () => {
     }
   })
 
-  it("returns to resting while the next command is typed and before the first command", () => {
+  it("rests before the first command", () => {
     expect(focusOf(timeline.frames[0])).toBeNull()
-    for (const frame of timeline.frames) if (frame.view.draft) expect(focusOf(frame)).toBeNull()
+  })
+
+  it("previews the parts each typed command touches, then promotes them to full focus on Enter", () => {
+    sessionSteps.forEach((step, index) => {
+      const typed = timeline.frames.filter((frame) => frame.view.stepIndex === index && frame.view.draft)
+      expect(typed.length, step.cmd).toBeGreaterThan(0)
+      const preview = previewOf(step)
+      for (const frame of typed) {
+        const focus = focusOf(frame)!
+        expect(focus.preview, step.cmd).toBe(true)
+        expect(focus.nodes).toEqual(preview.nodes)
+        expect(focus.links).toEqual(preview.links)
+        for (const id of focus.nodes) {
+          expect(isLit(id, focus)).toBe(false)
+          expect(isPreviewed(id, focus)).toBe(true)
+          expect(nodeOpacity(id, focus)).toBe(OPACITY.node.preview)
+        }
+        for (const id of ALL_NODES.filter((id) => !focus.nodes.includes(id))) expect(nodeOpacity(id, focus)).toBe(OPACITY.node.dim)
+        expect(deriveEmphasis(focus, finalStage)).toEqual({ birthStep: null, packets: null, ring: null })
+      }
+      const [afterEnter] = framesOfStep(index).filter((frame) => frame.view.draft === null)
+      const promoted = focusOf(afterEnter)
+      if (!step.settle) expect(promoted?.preview, step.cmd).toBe(false)
+    })
+  })
+
+  it("previews what the long create commands touch: the laptop while the brain is created, the brain while a hand is created", () => {
+    const brain = sessionSteps.findIndex((step) => step.cmd.startsWith("agro sbx create agro-sbx-brain"))
+    expect(sessionSteps[brain].cmd).toBe("agro sbx create agro-sbx-brain --profile brain --harness claude")
+    expect(previewOf(sessionSteps[brain]).nodes).toEqual(["laptop", "brain"])
+    const hand = sessionSteps.findIndex((step) => step.cmd.startsWith("agro sbx create agro-sbx-hand "))
+    expect(previewOf(sessionSteps[hand]).nodes).toEqual(["brain", "hand"])
+    expect(previewOf(sessionSteps.at(-1)!).nodes).toEqual(["brain", "hand", "consoleHand", "base"])
   })
 
   it("sweeps the fleet in row order, lighting each node with its edge", () => {
@@ -147,14 +182,14 @@ describe("deriveFocus", () => {
       expect(focus.calm).toBe(true)
       for (const id of ALL_NODES) {
         expect(isLit(id, focus), id).toBe(false)
-        expect(nodeOpacity(id, focus), id).toBe(OPACITY.full.node.rest)
-        expect(nodeTextOpacity(id, focus), id).toBe(OPACITY.full.text.rest)
+        expect(nodeOpacity(id, focus), id).toBe(OPACITY.node.rest)
+        expect(nodeTextOpacity(id, focus), id).toBe(OPACITY.text.rest)
       }
       for (const id of ALL_LINKS) {
-        expect(linkOpacity(id, focus), id).toBe(OPACITY.full.link.rest)
-        expect(labelOpacity(id, focus), id).toBe(OPACITY.full.text.rest)
+        expect(linkOpacity(id, focus), id).toBe(OPACITY.link.rest)
+        expect(labelOpacity(id, focus), id).toBe(OPACITY.text.rest)
       }
-      expect(regionOpacity(focus)).toBe(OPACITY.full.node.rest)
+      expect(regionOpacity(focus)).toBe(OPACITY.node.rest)
     }
   })
 
@@ -166,8 +201,8 @@ describe("deriveFocus", () => {
 
 describe("focus opacity", () => {
   it("rests every node and edge when nothing is in focus", () => {
-    for (const id of ALL_NODES) expect(nodeOpacity(id, null)).toBe(OPACITY.full.node.rest)
-    for (const id of ALL_LINKS) expect(linkOpacity(id, null)).toBe(OPACITY.full.link.rest)
+    for (const id of ALL_NODES) expect(nodeOpacity(id, null)).toBe(OPACITY.node.rest)
+    for (const id of ALL_LINKS) expect(linkOpacity(id, null)).toBe(OPACITY.link.rest)
   })
 
   FOCUS_MAP.forEach((expected, step) => {
@@ -176,26 +211,30 @@ describe("focus opacity", () => {
       const focus = focusOf(framesOfStep(step).at(-1)!)
       for (const { id } of finalStage.nodes) {
         const lit = expected.nodes.includes(id)
-        expect(nodeOpacity(id, focus), id).toBe(lit ? OPACITY.full.node.focus : OPACITY.full.node.dim)
-        expect(nodeTextOpacity(id, focus), id).toBe(lit ? OPACITY.full.text.focus : OPACITY.full.text.dim)
-        expect(nodeOpacity(id, focus, true), id).toBe(lit ? OPACITY.compact.node.focus : OPACITY.compact.node.dim)
+        expect(nodeOpacity(id, focus), id).toBe(lit ? OPACITY.node.focus : OPACITY.node.dim)
+        expect(nodeTextOpacity(id, focus), id).toBe(lit ? OPACITY.text.focus : OPACITY.text.dim)
       }
       for (const { id } of finalStage.links) {
-        expect(linkOpacity(id, focus), id).toBe(expected.links.includes(id) ? OPACITY.full.link.focus : OPACITY.full.link.dim)
+        expect(linkOpacity(id, focus), id).toBe(expected.links.includes(id) ? OPACITY.link.focus : OPACITY.link.dim)
       }
-      expect(regionOpacity(focus)).toBe(expected.region ? OPACITY.full.node.focus : OPACITY.full.node.dim)
+      expect(regionOpacity(focus)).toBe(expected.region ? OPACITY.node.focus : OPACITY.node.dim)
     })
   })
 
-  it("dims below resting and lights above it, and keeps dimmed text brighter than dimmed shapes", () => {
-    for (const mode of [OPACITY.full, OPACITY.compact]) {
-      expect(mode.node.dim).toBeLessThan(mode.node.rest)
-      expect(mode.link.dim).toBeLessThan(mode.link.rest)
-      expect(mode.node.focus).toBeGreaterThan(mode.node.rest)
-      expect(mode.link.focus).toBeGreaterThan(mode.link.rest)
+  it("dims below resting, previews between dim and focus, and lights above resting", () => {
+    for (const level of [OPACITY.node, OPACITY.link, OPACITY.text]) {
+      expect(level.dim).toBeLessThan(level.rest)
+      expect(level.preview).toBeGreaterThan(level.dim)
+      expect(level.preview).toBeLessThan(level.focus)
+      expect(level.focus).toBeGreaterThan(level.rest)
     }
-    expect(OPACITY.full.text.dim).toBeGreaterThan(OPACITY.full.node.dim)
-    expect(OPACITY.compact.link.rest).toBeGreaterThanOrEqual(0.3)
-    expect(OPACITY.compact.node.rest).toBeGreaterThanOrEqual(0.55)
+    expect(OPACITY.text.dim).toBeGreaterThan(OPACITY.node.dim)
+  })
+
+  it("separates lit shapes at full strength from dimmed shapes at 0.4 or lower", () => {
+    expect(OPACITY.node.focus).toBe(1)
+    expect(OPACITY.node.dim).toBeLessThanOrEqual(0.4)
+    expect(OPACITY.link.focus).toBeGreaterThanOrEqual(0.95)
+    expect(OPACITY.link.dim).toBeLessThanOrEqual(0.4)
   })
 })

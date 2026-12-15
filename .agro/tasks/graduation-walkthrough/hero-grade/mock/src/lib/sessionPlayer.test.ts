@@ -183,7 +183,7 @@ describe("SessionPlayer", () => {
   }
 
   const CHAPTER_COMMANDS: Record<Exclude<ChapterId, "install">, string> = {
-    brain: "agro sbx create agro-sbx-brain --profile brain",
+    brain: "agro sbx create agro-sbx-brain --profile brain --harness claude",
     hand: "agro sbx create agro-sbx-hand --profile hand --project mifunedev/website",
     base: "agro sbx create agro-sbx-base --profile base",
     console: "agro auth login",

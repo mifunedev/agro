@@ -105,7 +105,7 @@ export const sessionSteps: SessionStep[] = [
   },
   {
     chapter: "brain",
-    cmd: `agro sbx create ${BRAIN} --profile brain`,
+    cmd: `agro sbx create ${BRAIN} --profile brain --harness claude`,
     output: [
       ok("Docker socket mounted", 500, "0.4s", [
         { add: "brain", from: "laptop" },
