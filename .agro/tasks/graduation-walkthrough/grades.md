@@ -195,3 +195,19 @@ Verified findings:
 - E1 omits `exec` and `fetch`; old `agro sandbox install`/`upgrade` callers have no stated outcome.
 Rejected findings: none
 Decision: stop: STOP-CONVERGED — delta −0.007 ≤ spread 0.018. The operator target 0.920 is not reached. The best round is round 3 (0.880). The largest remaining gaps (C3, C5, C6) come from open items that only the operator can decide: O1, O2, O6, O7, and exe.dev operator authority.
+
+## Operator decisions after round 4
+
+The operator decided, so the run continues toward 0.920 under rubric v2:
+- O1: console size names. `n4` = 2 CPUs and 4 GB is the default on every provider with sizes; docker `--spec` changes meaning, with a one-release notice.
+- O6 and O7: host only. Only the host creates, upgrades to, or destroys a docker brain. The CLI refuses inside a brain; the refusal guards against mistakes and is not a boundary.
+- O2: `sandbox` and `agro` both map to `hand` for one release; the console team confirms the install.
+- O9: default profile `hand`, default harness `claude`.
+- exe.dev: `--profile brain` requires `--operator` with `agro auth login` credentials, else exit 1.
+
+Fix brief, round 5: rubric v2. Targets: C3, C5, C7, C6, C4, C2.
+Verified findings: the round 4 findings, plus the operator decisions above.
+Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
+Growth allowed: two migration and epic items for the `stop` and `ps` refusals and old `agro sandbox install`/`upgrade` callers (C7, C4); the exe.dev enforcement point (C5). Moving decided items from Open decisions to Decisions must shrink the files.
+Result: pending.
+Words: pending. ste-check exit: pending.
