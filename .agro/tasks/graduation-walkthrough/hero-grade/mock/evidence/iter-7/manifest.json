@@ -1,0 +1,35 @@
+{
+  "task": "hero-weave",
+  "run": "loop",
+  "profile": "desktop",
+  "purpose": "evidence",
+  "session": "hero-weave-loop-desktop",
+  "commit": "fd4ad46e9d261e67677c35f9644dbb305d2db107",
+  "dirty": true,
+  "scenario": "One full loop of the hero terminal session with the focus-highlighted diagram",
+  "url": "http://localhost:3500/",
+  "criteria": "focus per beat, edge and node animation",
+  "selectionReason": "animation and timing-dependent behavior",
+  "rerun": null,
+  "cssViewport": {
+    "width": 1440,
+    "height": 900
+  },
+  "requestedScale": 1,
+  "effectiveScale": 1,
+  "encodedSize": {
+    "width": 1440,
+    "height": 900
+  },
+  "exportCanvas": null,
+  "emulation": "viewport-only",
+  "fps": 30,
+  "codec": "h264",
+  "contactSheet": "video.contact-sheet.png",
+  "agentBrowserVersion": "0.38.1",
+  "ffmpegVersion": "7.0.2-static",
+  "startedAt": "2026-12-15T05:31:27Z",
+  "stoppedAt": "2026-12-15T05:32:16Z",
+  "captureStatus": "complete",
+  "assertionStatus": "none"
+}

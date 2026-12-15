@@ -1,0 +1,192 @@
+@import "@fontsource-variable/montserrat";
+@import "tailwindcss";
+
+@theme {
+  --radius-lg: 0.5rem;
+  --radius-md: calc(0.5rem - 2px);
+  --radius-sm: calc(0.5rem - 4px);
+
+  --color-background: hsl(240 10% 3.9%);
+  --color-foreground: hsl(0 0% 98%);
+  --color-card: hsl(240 10% 3.9%);
+  --color-muted: hsl(240 3.7% 15.9%);
+  --color-muted-foreground: hsl(240 5% 64.9%);
+  --color-border: hsl(240 3.7% 15.9%);
+
+  --color-oh-accent: #4ade80;
+  --color-oh-focus: #86efac;
+  --color-oh-solid: #22c55e;
+
+  --font-montserrat: "Montserrat Variable", ui-sans-serif, system-ui, sans-serif;
+}
+
+body {
+  @apply bg-background font-montserrat text-foreground antialiased;
+}
+
+.caret-blink {
+  animation: caret-blink 1.05s steps(1, end) infinite;
+}
+
+@keyframes caret-blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+.stage-bar {
+  animation-name: stage-bar-fill;
+  animation-timing-function: linear;
+  animation-fill-mode: both;
+}
+
+@keyframes stage-bar-fill {
+  from {
+    width: 0%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+.terminal-text {
+  --terminal-font-scale: 0.9;
+  font-size: calc(12px * var(--terminal-font-scale));
+}
+
+@media (min-width: 40rem) {
+  .terminal-text {
+    font-size: calc(13px * var(--terminal-font-scale));
+  }
+}
+
+.weave-halo {
+  text-shadow:
+    0 0 1px var(--color-background),
+    0 0 4px var(--color-background),
+    0 0 10px var(--color-background),
+    0 0 18px var(--color-background);
+}
+
+.weave-draw {
+  animation: weave-draw 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+.weave-comet-tail {
+  animation: weave-comet-tail 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+.weave-comet-core {
+  animation: weave-comet-core 0.9s cubic-bezier(0.45, 0, 0.2, 1) both;
+}
+
+.weave-packets {
+  animation: weave-packets 0.9s linear infinite;
+}
+
+.weave-drift {
+  animation: weave-drift 4s linear infinite;
+}
+
+.weave-ripple {
+  animation: weave-ripple 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.weave-breathe {
+  animation: weave-breathe 1.4s ease-in-out infinite;
+}
+
+.weave-flash {
+  animation: weave-flash 0.8s ease-out both;
+}
+
+@keyframes weave-draw {
+  from {
+    stroke-dashoffset: 100;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes weave-comet-tail {
+  0% {
+    stroke-dashoffset: 14;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -86;
+    opacity: 0;
+  }
+}
+
+@keyframes weave-comet-core {
+  0% {
+    stroke-dashoffset: 3;
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: -97;
+    opacity: 0;
+  }
+}
+
+@keyframes weave-packets {
+  to {
+    stroke-dashoffset: -20;
+  }
+}
+
+@keyframes weave-drift {
+  to {
+    stroke-dashoffset: -28;
+  }
+}
+
+@keyframes weave-ripple {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.22);
+    opacity: 0;
+  }
+}
+
+@keyframes weave-breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.25;
+  }
+  50% {
+    transform: scale(1.05);
+    opacity: 0.9;
+  }
+}
+
+@keyframes weave-flash {
+  0% {
+    transform: scale(0.98);
+    opacity: 0;
+  }
+  30% {
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+}
+
+.terminal-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: hsl(240 3.7% 22%) transparent;
+}
