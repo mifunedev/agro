@@ -1,0 +1,17 @@
+grader: R3-G1
+score: 0.887
+C1: 1.000 — The goal (one command for each intent) is stated. The in-scope surfaces (verbs, flags, profiles, the docker, console and exe.dev providers, the console API, docs) are listed, and four explicit non-goals are given.
+C2: 0.900 — About 30 citations were spot-checked at fd4ad46e and all are accurate. Some decision-bearing claims have no citation: E4 "No verb removes the socket or agro", C6 "Operator authority creates each profile", and E10's claim about `.agro/skills/hands/SKILL.md` (no line range).
+C3: 0.800 — Decisions are labeled and give reasons. Console decision 1 is "decided, conditional on O2", which mixes decided and open. The reason for console decision 2 restates current behavior instead of justifying the `--operator` requirement. The List and recreate-diagram examples depend on open O1 and O6.
+C4: 0.850 — E0–E10 and C1–C8 each give current state, spec state, dependencies and an order. Some spec features have no clear epic: the profile diagram adds "+ guard" to `hand`, but today only a brain installs the guards at start (lifecycle-commands.md:1051). The `--json` `profile`/`size` fields and the O1(b) `--spec` stderr notice are also not assigned.
+C5: 0.850 — These boundaries are named, each with a failure behavior: socket as host root, brain-only socket, typed-name destroy, `exec` on `base` through `docker exec`, brain-token refusal, exe.dev operator rule, and the credential caveat. The enforcement points for docker brain-to-brain create/destroy and `recreate --profile brain` are only "Open: O6/O7" recommendations.
+C6: 0.900 — Profile names, the `hand` default, the O1 scale, the E9↔C1 and C8⊂E10 mapping, and the decision numbering agree across both files. The docker/console default conflict is flagged in O1. C4's wording "Outside the free tier" slightly misstates lifecycle-commands.md:771-773.
+C7: 0.900 — Covered: alias window (O4), removal of the 0.51.0 refusal text, after-alias refusal (O5), existing docker hands and brains via label derivation, registry sandbox path, console profile mapping, and docker `--spec` users. Not covered: existing exe.dev nodes, and which release (agro-console or CLI) ends the API mapping window.
+C8: 0.950 — The ADR inputs table gives each of the 9 decisions the part of #1756 it supersedes, a rejected alternative with a reason, and a consequence. The supersession claims match #1756 decisions 1, 7, 8, 9, 10 and 12 and ALT-12.
+C9: 0.850 — The text is compact, but some facts repeat: authority rules appear in the console Authority table, console decision 2 and O7; size rules appear in decision 3, console Sizes and C4; E9 only points to C1.
+C10: 0.920 — O1–O8 are in one table with options, a recommendation and the epics each blocks, plus one fact to confirm. Not listed: the unenforced operator-credential caveat, and the cross-repo end of the console API mapping window.
+top_gaps:
+1. C3 — Console decision 1 is "decided, conditional on O2", and its reason ("both give a node with agro") is doubtful: per lifecycle-commands.md:779-780 the `agro` profile request sends no `agro` tool. Examples (List SIZE `n4`, the recreate diagram) depend on open O1 and O6.
+2. C4 — Several spec features have no epic: the guard install on `hand`, the new `list --json` fields, and the O1(b) `--spec` stderr notice.
+3. C5 — Docker brain-to-brain create/destroy and `recreate --profile brain` have no decided enforcement point (only O6/O7 recommendations). The operator-credential caveat has no enforcement point at all.
+citation_errors: none

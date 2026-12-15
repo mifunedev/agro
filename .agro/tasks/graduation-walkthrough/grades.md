@@ -126,3 +126,33 @@ Owned write path: `spec-agro.md` and `spec-agro-console.md` in this folder.
 Growth allowed: one sentence on brain detection and the guard-not-boundary rule (C5); one ADR inputs row for console decision 1 (C8); a short Scope section (C1).
 Result: commit `a8291781`. All nine findings and the size-repetition fix done, none skipped. Finding 5 was reworded: docker `create` starts sshd (docker-provider.ts:51-60) and installs agro (docker-provider.ts:961) today, so "`base` skips both" is now labeled a proposal. One change beyond the brief, accepted as a contradiction fix: O7 option (a) now says "only the host", because docker refuses `--operator` (lifecycle-commands.md:738-739).
 Words: 3300 → 3371 (spec-agro.md 2326 → 2397, spec-agro-console.md 974 → 974). Growth is inside the allowed items. ste-check exit: 0 on both files.
+
+## Round 3 (rubric v2)
+
+Artifact: `spec-agro.md` and `spec-agro-console.md` @ `a8291781f63078daf5248eab6c34de98e8bc80ef`. Rubric: v2 at `b4bbfecff0c32dfe4a23fe4ad00d7defc25239fa`.
+Personas: none
+Edits since the previous round: fix round 3 (contradictions with O3, O7 and O8 resolved, O7 rule stated once, brain detection and guard-not-boundary sentence, `base` claim cited and labeled a proposal, ADR row for console decision 1, Scope section, size facts moved to O1).
+Graders so far: 12
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R3-G1 | 1 | 0.887 |
+| R3-G2 | 1 | 0.860 |
+| R3-G3 | 1 | 0.893 |
+
+n: 3 · mean: 0.880 · min: 0.860 · max: 0.893 · sd: 0.018 · mean_prev: 0.829 · sd_prev: 0.008 · spread: 0.018 · delta: 0.051 · decision: continue
+
+Arithmetic check: all ok. No outlier: the median is 0.887, and each total is within 0.050 of it.
+Mean per criterion: C1 1.000 · C2 0.893 · C3 0.783 · C4 0.860 · C5 0.823 · C6 0.890 · C7 0.900 · C8 0.950 · C9 0.833 · C10 0.917
+First-gap counts: C3 2/3, C5 1/3
+Top gaps: C3 (0.026), C5 (0.021), C4 (0.017), C2 (0.016), C6 (0.012), C7 (0.010), C9 (0.008), C10 (0.006), C8 (0.004), C1 (0.000)
+Verified findings (not fixed; the cap leaves no round):
+- Console decision 1 is "decided, conditional on O2" (spec-agro-console.md:76); its reason depends on O2, and lifecycle-commands.md:779-780 shows the `agro` profile request sends the tools `docker` and `desktop` only. O2 owns the answer.
+- The List example shows O1(b) size names while O1 is open.
+- O6 and O7 leave the docker enforcement points for brain-to-brain and recreate-to-brain open.
+- The `hand` default profile and the `--harness claude` default have no labeled decision.
+- Some epics lack owners: legacy profile derivation in `list`, the `--spec` notice, `--json` fields, `destroy --keep-volume`.
+- Uncited: E4 "No verb removes the socket or agro"; C6 "Operator authority creates each profile"; E10 hands SKILL.md usage (no line).
+Rejected findings: none
+Correctness channel: no verified false claim, contradiction, or security hole needs a fix. The console decision 1 reason is conditional on O2 and states no false fact.
+Decision: stop: STOP-OPERATOR — the `--rounds 3` cap is reached. Remaining top gaps: C3, C5, C4. C3 and C5 need operator decisions (O1, O2, O6, O7, and the `hand` and `--harness claude` defaults).
