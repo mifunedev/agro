@@ -87,10 +87,10 @@ agro gateway pi --headless --attach    # start headless if needed, then attach (
 agro gateway status                    # report foreground or headless Slack owner, plus hermes/openclaw
 ```
 
-> **Deprecation:** `agro gateway slack` and `agro gateway msg-bridge`
-> (`msgbridge`) are deprecated aliases that route to `agro gateway pi` and
-> print a migration warning to `stderr`. Both aliases remain available until
-> the next major release.
+> **Deprecation:** AGRO deprecates `agro gateway slack` and
+> `agro gateway msg-bridge` (`msgbridge`). Both aliases route to
+> `agro gateway pi`, print a migration warning to `stderr`, and remain
+> available until the next major release.
 
 `agro gateway pi` does these steps:
 
