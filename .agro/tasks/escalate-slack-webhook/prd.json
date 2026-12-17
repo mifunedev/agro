@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1769-escalate-slack-webhook",
+  "description": "Replace Slack bot-token and msg-bridge.json delivery in escalate.sh with a single Incoming Webhook URL (AGRO_ESCALATE_SLACK_WEBHOOK_URL).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Replace Slack bot-token delivery with Incoming Webhook",
+      "description": "As an operator, I want escalate.sh to send Slack escalations through one Incoming Webhook URL so that escalation delivery does not depend on PI_SLACK_BOT_TOKEN or ~/.pi/msg-bridge.json.",
+      "acceptanceCriteria": [
+        ".agro/cli/src/lib/secrets.ts includes AGRO_ESCALATE_SLACK_WEBHOOK_URL in SECRET_KEYS, and pnpm test -- .agro/cli/src/lib/__tests__/secrets.test.ts exits 0.",
+        ".agro/skills/escalate/scripts/escalate.sh resolves AGRO_ESCALATE_SLACK_WEBHOOK_URL from the environment first and then from agro_env_file \"$HARNESS\", with no reference to BRIDGE_CONFIG, ESCALATE_BRIDGE_CONFIG, msg-bridge.json, or PI_SLACK_BOT_TOKEN.",
+        ".agro/skills/escalate/scripts/escalate.sh posts {\"text\": ...} to the webhook URL without passing the URL on the curl command line and without printing the URL to stdout, stderr, --dry-run, or escalations.jsonl.",
+        ".agro/skills/escalate/scripts/escalate.sh preserves supervisor-first delivery (--supervisor and AGRO_SUPERVISOR_PANE), quiet-window dedupe (--key and --force), --dry-run, and exit-0 no-op JSON output (.ok, .skipped, .destinations).",
+        "pnpm test -- .agro/scripts/__tests__/escalate-env.test.ts, bash .agro/skills/escalate/scripts/test-escalate-decision.sh, and shellcheck -S warning .agro/skills/escalate/scripts/*.sh exit 0.",
+        "CHANGELOG.md includes one entry under ## [Unreleased] describing the webhook change."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/escalate/scripts/escalate.sh",
+        ".agro/cli/src/lib/secrets.ts",
+        ".agro/cli/src/lib/__tests__/secrets.test.ts",
+        ".agro/scripts/__tests__/escalate-env.test.ts",
+        ".agro/skills/escalate/scripts/test-escalate-decision.sh",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Update escalate skill, config PRD, and user-facing docs",
+      "description": "As an operator, I want the skill reference, config PRD, .example.env, and Slack docs to match webhook delivery so that I can configure /escalate.",
+      "acceptanceCriteria": [
+        ".agro/skills/escalate/SKILL.md documents AGRO_ESCALATE_SLACK_WEBHOOK_URL, webhook-only delivery, redacted --dry-run output, and no msg-bridge.json dependency for escalate.sh.",
+        ".agro/tasks/escalation-config/prd.md references AGRO_ESCALATE_SLACK_WEBHOOK_URL instead of BRIDGE_CONFIG, bot token, and channel resolution.",
+        ".example.env, docs/configuration.md, and docs/integrations/slack.md document AGRO_ESCALATE_SLACK_WEBHOOK_URL setup and troubleshooting for /escalate.",
+        "bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/escalate/SKILL.md .agro/tasks/escalation-config/prd.md exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".agro/skills/escalate/SKILL.md",
+        ".agro/tasks/escalation-config/prd.md",
+        ".example.env",
+        "docs/configuration.md",
+        "docs/integrations/slack.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Capture manual review evidence",
+      "description": "As a reviewer, I want a command transcript of escalate.sh from fresh state so that I can verify redaction, no-op JSON, and dedupe.",
+      "acceptanceCriteria": [
+        ".agro/tasks/escalate-slack-webhook/evidence/manual-review.md records commands run from fresh temporary state with inline environment variables and no real webhook URL.",
+        "The transcript proves --dry-run redaction, missing-webhook exit-0 no-op JSON, and stubbed webhook delivery with --key suppression and --force override."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002"],
+      "files": [
+        ".agro/tasks/escalate-slack-webhook/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
