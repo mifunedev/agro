@@ -680,7 +680,7 @@ function slackFixture({ includePi = true } = {}) {
   const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
     spawnBashAsync([GATEWAY, ...args], { env: { ...baseEnv, ...extra }, cwd: temp });
 
-  return { harness, home, npmLog, tmuxLog, piEnv, run };
+  return { harness, home, bin, npmLog, tmuxLog, piEnv, run };
 }
 
 describe("gateway slack: routes Slack to Pi", () => {
@@ -1230,5 +1230,146 @@ describe("gateway US-005: pre-launch Slack preflight checks", () => {
     expect(existsSync(t.piEnv)).toBe(false);
     const tmuxCalls = existsSync(t.tmuxLog) ? readFileSync(t.tmuxLog, "utf8") : "";
     expect(tmuxCalls).not.toContain("new-session");
+  });
+});
+
+const FORK_PIN = "github:ryaneggz/pi-messenger-bridge#c8b96e9d0fb69611c4e67ae298d1d10d83792a26";
+
+describe("gateway US-010: foreground Pi launch, bridge pin check, and failure lock release", () => {
+  it("skips npm install when bridge entry exists and .agro-pin matches FORK_PIN", async () => {
+    const t = slackFixture();
+    const bridgeDir = join(t.harness, ".pi", "bridge");
+    const bridgeEntry = join(bridgeDir, "node_modules", "pi-messenger-bridge", "dist", "index.js");
+    mkdirSync(join(bridgeDir, "node_modules", "pi-messenger-bridge", "dist"), { recursive: true });
+    writeFileSync(bridgeEntry, "export {};\n");
+    writeFileSync(join(bridgeDir, ".agro-pin"), `${FORK_PIN}\n`);
+
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-pin-skip",
+      PI_SLACK_BOT_TOKEN: "xoxb-pin-skip",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(result.stdout).not.toContain("client-slack-pi started");
+  });
+
+  it("installs bridge at FORK_PIN and writes .agro-pin when bridge entry is absent", async () => {
+    const t = slackFixture();
+    const bridgeDir = join(t.harness, ".pi", "bridge");
+    mkdirSync(bridgeDir, { recursive: true });
+    writeFileSync(join(bridgeDir, ".agro-pin"), `${FORK_PIN}\n`);
+
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-pin-missing-entry",
+      PI_SLACK_BOT_TOKEN: "xoxb-pin-missing-entry",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(t.npmLog)).toBe(true);
+    expect(readFileSync(t.npmLog, "utf8")).toContain(`install --prefix ${bridgeDir} --no-fund --no-audit ${FORK_PIN}`);
+    expect(readFileSync(join(bridgeDir, ".agro-pin"), "utf8").trim()).toBe(FORK_PIN);
+  });
+
+  it("reinstalls bridge at FORK_PIN and updates .agro-pin when .agro-pin mismatches", async () => {
+    const t = slackFixture();
+    const bridgeDir = join(t.harness, ".pi", "bridge");
+    const bridgeEntry = join(bridgeDir, "node_modules", "pi-messenger-bridge", "dist", "index.js");
+    mkdirSync(join(bridgeDir, "node_modules", "pi-messenger-bridge", "dist"), { recursive: true });
+    writeFileSync(bridgeEntry, "export {};\n");
+    writeFileSync(join(bridgeDir, ".agro-pin"), "github:ryaneggz/pi-messenger-bridge#oldpin0000\n");
+
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-pin-mismatch",
+      PI_SLACK_BOT_TOKEN: "xoxb-pin-mismatch",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(t.npmLog)).toBe(true);
+    expect(readFileSync(t.npmLog, "utf8")).toContain(`install --prefix ${bridgeDir} --no-fund --no-audit ${FORK_PIN}`);
+    expect(readFileSync(join(bridgeDir, ".agro-pin"), "utf8").trim()).toBe(FORK_PIN);
+  });
+
+  it("passes exact --extension BRIDGE_ENTRY --extension RECOVERY_ENTRY --approve args to pi in foreground without tmux", async () => {
+    const t = slackFixture();
+    const piArgsFile = join(t.harness, "pi-args.txt");
+    writeFileSync(
+      join(t.bin, "pi"),
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$@" > "${piArgsFile}"\nexit 0\n`,
+      { mode: 0o755 },
+    );
+
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-args-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-args-test",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(result.stdout).not.toContain("client-slack-pi started");
+    expect(readFileSync(piArgsFile, "utf8").trim().split("\n")).toEqual([
+      "--extension",
+      join(t.harness, ".pi", "bridge", "node_modules", "pi-messenger-bridge", "dist", "index.js"),
+      "--extension",
+      join(t.harness, ".pi", "bridge-recovery", "index.ts"),
+      "--approve",
+    ]);
+  });
+
+  it("prints failure to stderr, releases slack.owner.lock, exits nonzero, and prints no readiness message when npm install fails", async () => {
+    const t = slackFixture();
+    const lockDuringNpm = join(t.harness, "lock-during-npm");
+    writeFileSync(
+      join(t.bin, "npm"),
+      [
+        "#!/usr/bin/env bash",
+        `[ -d "$HOME/.pi/gateway/slack.owner.lock" ] && echo yes > "${lockDuringNpm}" || echo no > "${lockDuringNpm}"`,
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-npm-fail",
+      PI_SLACK_BOT_TOKEN: "xoxb-npm-fail",
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("npm install failed");
+    expect(result.stdout + result.stderr).not.toContain("client-slack-pi started");
+    expect(readFileSync(lockDuringNpm, "utf8").trim()).toBe("yes");
+    expect(existsSync(join(t.home, ".pi", "gateway", "slack.owner.lock"))).toBe(false);
+    expect(existsSync(join(t.harness, ".pi", "bridge", ".agro-pin"))).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+    expect(existsSync(t.tmuxLog)).toBe(false);
+  });
+
+  it("prints failure to stderr, releases slack.owner.lock, exits nonzero, and prints no readiness message when foreground pi exits nonzero", async () => {
+    const t = slackFixture();
+    const lockDuringPi = join(t.harness, "lock-during-pi");
+    writeFileSync(
+      join(t.bin, "pi"),
+      [
+        "#!/usr/bin/env bash",
+        `[ -d "$HOME/.pi/gateway/slack.owner.lock" ] && echo yes > "${lockDuringPi}" || echo no > "${lockDuringPi}"`,
+        "exit 42",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-pi-fail",
+      PI_SLACK_BOT_TOKEN: "xoxb-pi-fail",
+    });
+
+    expect(result.status).toBe(42);
+    expect(result.stderr).toContain("42");
+    expect(result.stdout + result.stderr).not.toContain("client-slack-pi started");
+    expect(readFileSync(lockDuringPi, "utf8").trim()).toBe("yes");
+    expect(existsSync(join(t.home, ".pi", "gateway", "slack.owner.lock"))).toBe(false);
+    expect(existsSync(t.tmuxLog)).toBe(false);
   });
 });

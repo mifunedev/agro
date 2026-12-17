@@ -172,18 +172,6 @@ start_pi() {
   [ -f "$preflight_script" ] || preflight_script="$SCRIPT_DIR/slack-preflight.mjs"
   node "$preflight_script" || return 1
 
-  local installed_pin=""
-  mkdir -p "$bridge_dir"
-  [ -f "$bridge_pin_file" ] && installed_pin="$(cat "$bridge_pin_file" 2>/dev/null || true)"
-  if [ ! -f "$bridge_entry" ] || [ "$installed_pin" != "$FORK_PIN" ]; then
-    echo "[gateway] installing pi-messenger-bridge ($FORK_PIN) …"
-    npm install --prefix "$bridge_dir" --no-fund --no-audit "$FORK_PIN" \
-      || { echo "[gateway] npm install failed" >&2; return 1; }
-    printf '%s\n' "$FORK_PIN" >"$bridge_pin_file"
-  fi
-
-  bash "$HARNESS/.devcontainer/seed-msg-bridge.sh" "$HARNESS/.pi/msg-bridge.json" || return 1
-
   if [ "${headless:-0}" -eq 0 ]; then
     if ! slack_lock_acquire foreground "$$"; then
       return 1
@@ -192,10 +180,34 @@ start_pi() {
     trap 'slack_lock_release "$$"; exit 130' INT
     trap 'slack_lock_release "$$"; exit 143' TERM
     trap 'slack_lock_release "$$"; exit 129' HUP
+  fi
+
+  local installed_pin=""
+  mkdir -p "$bridge_dir"
+  [ -f "$bridge_pin_file" ] && installed_pin="$(cat "$bridge_pin_file" 2>/dev/null || true)"
+  if [ ! -f "$bridge_entry" ] || [ "$installed_pin" != "$FORK_PIN" ]; then
+    echo "[gateway] installing pi-messenger-bridge ($FORK_PIN) …"
+    if ! npm install --prefix "$bridge_dir" --no-fund --no-audit "$FORK_PIN"; then
+      echo "[gateway] npm install failed" >&2
+      [ "${headless:-0}" -eq 0 ] && slack_lock_release "$$"
+      return 1
+    fi
+    printf '%s\n' "$FORK_PIN" >"$bridge_pin_file"
+  fi
+
+  if ! bash "$HARNESS/.devcontainer/seed-msg-bridge.sh" "$HARNESS/.pi/msg-bridge.json"; then
+    [ "${headless:-0}" -eq 0 ] && slack_lock_release "$$"
+    return 1
+  fi
+
+  if [ "${headless:-0}" -eq 0 ]; then
     rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
     pi --extension "$bridge_entry" --extension "$recovery_entry" --approve
     local pi_rc=$?
     slack_lock_release "$$"
+    if [ "$pi_rc" -ne 0 ]; then
+      echo "[gateway] pi exited with status $pi_rc" >&2
+    fi
     return "$pi_rc"
   fi
 

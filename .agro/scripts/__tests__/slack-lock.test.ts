@@ -478,3 +478,139 @@ describe("US-009: client-slack-supervise.sh supervisor PID lock and signal traps
     expect(readFileSync(join(home, ".pi", "msg-bridge.lock"), "utf8")).toBe("do-not-delete\n");
   });
 });
+
+describe("US-010: EXIT, INT, and TERM traps release slack.owner.lock only when recorded pid matches", () => {
+  it("preserves slack.owner.lock on foreground gateway.sh exit if a different PID owns the lock", async () => {
+    const t = gatewayLockFixture();
+    const otherMeta = `mode=foreground\npid=${process.pid}\nowner=herdr:other-owner\nstarted_at=2026-04-16T12:00:00Z\n`;
+    writeFileSync(
+      join(t.bin, "pi"),
+      [
+        "#!/usr/bin/env bash",
+        `printf 'mode=foreground\\npid=%s\\nowner=herdr:other-owner\\nstarted_at=2026-04-16T12:00:00Z\\n' "${process.pid}" > "$HOME/.pi/gateway/slack.owner.lock/meta"`,
+        "exit 0",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const result = await spawnBash(`bash "${GATEWAY}" slack`, t.env);
+    expect(result.status, result.stderr).toBe(0);
+    const metaPath = join(t.home, ".pi", "gateway", "slack.owner.lock", "meta");
+    expect(existsSync(metaPath)).toBe(true);
+    expect(readFileSync(metaPath, "utf8")).toBe(otherMeta);
+  });
+
+  it.each(["EXIT", "SIGINT", "SIGTERM"] as const)(
+    "releases slack.owner.lock on %s when recorded pid matches owning process",
+    async (trigger) => {
+      const home = makeTempDir("slack-trap-own-");
+      const lockDir = join(home, ".pi", "gateway", "slack.owner.lock");
+      const metaPath = join(lockDir, "meta");
+      const readyFile = join(home, "ready");
+
+      const script =
+        trigger === "EXIT"
+          ? `
+            . "${SLACK_LOCK}"
+            slack_lock_acquire foreground "$$" || exit 1
+            trap 'slack_lock_release "$$"' EXIT
+            trap 'slack_lock_release "$$"; exit 130' INT
+            trap 'slack_lock_release "$$"; exit 143' TERM
+            exit 0
+          `
+          : `
+            . "${SLACK_LOCK}"
+            slack_lock_acquire foreground "$$" || exit 1
+            trap 'kill "$S" 2>/dev/null || true; slack_lock_release "$$"' EXIT
+            trap 'kill "$S" 2>/dev/null || true; slack_lock_release "$$"; exit 130' INT
+            trap 'kill "$S" 2>/dev/null || true; slack_lock_release "$$"; exit 143' TERM
+            touch "${readyFile}"
+            sleep 30 </dev/null >/dev/null 2>&1 &
+            S=$!
+            wait "$S"
+          `;
+
+      if (trigger === "EXIT") {
+        const res = await spawnBash(script, { ...process.env, HOME: home });
+        expect(res.status, res.stderr).toBe(0);
+        expect(existsSync(lockDir)).toBe(false);
+        return;
+      }
+
+      const child = spawn("bash", ["-c", script], {
+        env: { ...process.env, HOME: home },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (child.pid) spawnedPids.push(child.pid);
+
+      expect(await waitForCondition(() => existsSync(readyFile) && existsSync(metaPath), 5000)).toBe(true);
+      expect(parseMeta(metaPath).pid).toBe(String(child.pid));
+
+      const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
+      child.kill(trigger);
+      const code = await exited;
+      expect(code).toBe(trigger === "SIGINT" ? 130 : 143);
+      expect(existsSync(lockDir)).toBe(false);
+    },
+  );
+
+  it.each(["EXIT", "SIGINT", "SIGTERM"] as const)(
+    "preserves slack.owner.lock on %s when recorded pid belongs to a different owner",
+    async (trigger) => {
+      const home = makeTempDir("slack-trap-foreign-");
+      const lockDir = join(home, ".pi", "gateway", "slack.owner.lock");
+      const metaPath = join(lockDir, "meta");
+      const readyFile = join(home, "ready");
+      const foreignMeta = `mode=foreground\npid=${process.pid}\nowner=herdr:foreign\nstarted_at=2026-04-16T12:00:00Z\n`;
+      const writeForeign = `printf 'mode=foreground\\npid=%s\\nowner=herdr:foreign\\nstarted_at=2026-04-16T12:00:00Z\\n' "${process.pid}" > "${metaPath}"`;
+
+      const script =
+        trigger === "EXIT"
+          ? `
+            . "${SLACK_LOCK}"
+            slack_lock_acquire foreground "$$" || exit 1
+            trap 'slack_lock_release "$$"' EXIT
+            trap 'slack_lock_release "$$"; exit 130' INT
+            trap 'slack_lock_release "$$"; exit 143' TERM
+            ${writeForeign}
+            exit 0
+          `
+          : `
+            . "${SLACK_LOCK}"
+            slack_lock_acquire foreground "$$" || exit 1
+            trap 'kill "$S" 2>/dev/null || true; slack_lock_release "$$"' EXIT
+            trap 'kill "$S" 2>/dev/null || true; slack_lock_release "$$"; exit 130' INT
+            trap 'kill "$S" 2>/dev/null || true; slack_lock_release "$$"; exit 143' TERM
+            ${writeForeign}
+            touch "${readyFile}"
+            sleep 30 </dev/null >/dev/null 2>&1 &
+            S=$!
+            wait "$S"
+          `;
+
+      if (trigger === "EXIT") {
+        const res = await spawnBash(script, { ...process.env, HOME: home });
+        expect(res.status, res.stderr).toBe(0);
+        expect(existsSync(metaPath)).toBe(true);
+        expect(readFileSync(metaPath, "utf8")).toBe(foreignMeta);
+        return;
+      }
+
+      const child = spawn("bash", ["-c", script], {
+        env: { ...process.env, HOME: home },
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (child.pid) spawnedPids.push(child.pid);
+
+      expect(await waitForCondition(() => existsSync(readyFile), 5000)).toBe(true);
+
+      const exited = new Promise<number | null>((resolve) => child.on("close", resolve));
+      child.kill(trigger);
+      const code = await exited;
+      expect(code).toBe(trigger === "SIGINT" ? 130 : 143);
+      expect(existsSync(metaPath)).toBe(true);
+      expect(readFileSync(metaPath, "utf8")).toBe(foreignMeta);
+    },
+  );
+});
