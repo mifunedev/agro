@@ -19,8 +19,8 @@
         "`.agro/scripts/__tests__/agy-hooks.test.ts` verifies `deny-env-dump.sh`, `warn-devtcp.sh`, `deny-secret-paths.sh`, `cc-safety-net hook --agy-cli`, `CC_SAFETY_NET_OFF=1`, and adapter edge cases on `agy` `PreToolUse` payloads, and passes with `./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/agy-hooks.test.ts .agro/scripts/__tests__/standard-skills-link.test.ts .agro/scripts/__tests__/hermes-links.test.ts`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 70cf5b9f63dfb29a8895b569a5a9ac7d3ffb687f. Executed: bash -n .agro/hooks/agro-agy-hook.sh (exit 0), bash .agro/scripts/link-providers.sh --check (exit 0), ./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/agy-hooks.test.ts .agro/scripts/__tests__/standard-skills-link.test.ts .agro/scripts/__tests__/hermes-links.test.ts (exit 0, 3 files, 91 passed, 2 skipped).",
       "dependsOn": [],
       "files": [
         ".agro/hooks/agro-agy-hook.sh",
@@ -30,7 +30,8 @@
         ".agro/scripts/__tests__/agy-hooks.test.ts",
         ".agro/scripts/__tests__/hermes-links.test.ts",
         ".agro/scripts/__tests__/standard-skills-link.test.ts"
-      ]
+      ],
+      "commit": "70cf5b9f63dfb29a8895b569a5a9ac7d3ffb687f"
     },
     {
       "id": "US-002",
