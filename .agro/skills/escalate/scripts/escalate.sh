@@ -190,7 +190,7 @@ if [ -z "$resume" ]; then
   fi
 fi
 
-text=$(printf '*Escalation* (%s@%s · %s)\n%s\n\n*Needs:* %s' "$user" "$host" "$branch" "$summary" "$needs")
+text=$(printf '🚨 *Escalation* (%s@%s · %s)\n%s\n\n*Needs:* %s' "$user" "$host" "$branch" "$summary" "$needs")
 [ -n "$tried" ] && text=$(printf '%s\n*Tried:* %s' "$text" "$tried")
 [ -n "$formatted_response" ] && text=$(printf '%s\n*Response:* %s' "$text" "$formatted_response")
 [ -n "$herdr_location" ] && text=$(printf '%s\n*Where:* %s' "$text" "$herdr_location")

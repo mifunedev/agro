@@ -203,18 +203,18 @@ describe("escalate message formatting", () => {
       AGRO_HOST: "env-host",
       SANDBOX_NAME: "sbx-host",
     });
-    expect(withFlag).toMatch(/^\*Escalation\* \(alice@flag-host · /);
+    expect(withFlag).toMatch(/^🚨 \*Escalation\* \(alice@flag-host · /);
 
     const withAgroHost = runDry([], {
       AGRO_HOST: "env-host",
       SANDBOX_NAME: "sbx-host",
     });
-    expect(withAgroHost).toMatch(/^\*Escalation\* \(alice@env-host · /);
+    expect(withAgroHost).toMatch(/^🚨 \*Escalation\* \(alice@env-host · /);
 
     const withSandbox = runDry([], {
       SANDBOX_NAME: "sbx-host",
     });
-    expect(withSandbox).toMatch(/^\*Escalation\* \(alice@sbx-host · /);
+    expect(withSandbox).toMatch(/^🚨 \*Escalation\* \(alice@sbx-host · /);
   });
 
   it("auto-detects Herdr workspace, tab, and agent labels alongside IDs and derives resume command", () => {
