@@ -111,6 +111,32 @@ show_status() {
   done
 }
 
+_read_env_key() {
+  local file="$1" key="$2" line val
+  [ -f "$file" ] || return 1
+  line=$(grep -E "^[[:space:]]*(export[[:space:]]+)?${key}=" "$file" 2>/dev/null | tail -1) || return 1
+  [ -n "$line" ] || return 1
+  val="${line#*=}"
+  val="${val%$'\r'}"
+  case "$val" in
+    \"*\") val="${val#\"}"; val="${val%\"}" ;;
+    \'*\') val="${val#\'}"; val="${val%\'}" ;;
+  esac
+  printf '%s' "$val"
+}
+
+resolve_slack_tokens() {
+  local val
+  if [ -z "${PI_SLACK_APP_TOKEN:-}" ]; then
+    val=$(_read_env_key "$SLACK_ENV" PI_SLACK_APP_TOKEN) || val=""
+    [ -n "$val" ] && export PI_SLACK_APP_TOKEN="$val"
+  fi
+  if [ -z "${PI_SLACK_BOT_TOKEN:-}" ]; then
+    val=$(_read_env_key "$SLACK_ENV" PI_SLACK_BOT_TOKEN) || val=""
+    [ -n "$val" ] && export PI_SLACK_BOT_TOKEN="$val"
+  fi
+}
+
 start_pi() {
   local session="client-slack-pi" log="/tmp/client-slack-pi.log"
   local bridge_dir="$HARNESS/.pi/bridge"
@@ -121,13 +147,7 @@ start_pi() {
   command -v pi >/dev/null 2>&1 \
     || { echo "[gateway] 'pi' not found on PATH — run inside the sandbox" >&2; return 1; }
 
-  if [ -z "${PI_SLACK_BOT_TOKEN:-}" ] && [ -f "$SLACK_ENV" ]; then
-    local a b
-    a=$(grep -E '^PI_SLACK_APP_TOKEN=' "$SLACK_ENV" | tail -1 | cut -d= -f2-)
-    b=$(grep -E '^PI_SLACK_BOT_TOKEN=' "$SLACK_ENV" | tail -1 | cut -d= -f2-)
-    [ -n "$a" ] && export PI_SLACK_APP_TOKEN="$a"
-    [ -n "$b" ] && export PI_SLACK_BOT_TOKEN="$b"
-  fi
+  resolve_slack_tokens
   [ -n "${PI_SLACK_BOT_TOKEN:-}" ] \
     || echo "[gateway] no PI_SLACK_* tokens — bridge loads but stays disconnected"
 
@@ -141,7 +161,7 @@ start_pi() {
     printf '%s\n' "$FORK_PIN" >"$bridge_pin_file"
   fi
 
-  bash "$HARNESS/.devcontainer/seed-msg-bridge.sh" "$HARNESS/.pi/msg-bridge.json" || true
+  bash "$HARNESS/.devcontainer/seed-msg-bridge.sh" "$HARNESS/.pi/msg-bridge.json" || return 1
   rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
 
   local envf; envf=$(mktemp /tmp/client-slack-pi-env.XXXXXX) || return 1

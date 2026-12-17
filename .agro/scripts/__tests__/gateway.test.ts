@@ -937,3 +937,107 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     expect(readFileSync(t.tmuxLog, "utf8")).toContain("ls");
   });
 });
+
+describe("gateway US-004: independent Slack token resolution", () => {
+  it("resolves APP token from env and BOT token from secret file independently", () => {
+    const t = slackFixture();
+    writeFileSync(
+      join(t.harness, ".env"),
+      "PI_SLACK_BOT_TOKEN=xoxb-from-file\n",
+      { mode: 0o600 },
+    );
+    const result = t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-from-env",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-from-env", "PI_SLACK_BOT_TOKEN=xoxb-from-file", ""].join("\n"),
+    );
+  });
+
+  it("resolves APP token from secret file and BOT token from env independently", () => {
+    const t = slackFixture();
+    writeFileSync(
+      join(t.harness, ".env"),
+      "PI_SLACK_APP_TOKEN=xapp-from-file\n",
+      { mode: 0o600 },
+    );
+    const result = t.run(["slack"], {
+      PI_SLACK_BOT_TOKEN: "xoxb-from-env",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-from-file", "PI_SLACK_BOT_TOKEN=xoxb-from-env", ""].join("\n"),
+    );
+  });
+
+  it("overrides secret file values per key when process environment also defines them", () => {
+    const t = slackFixture();
+    writeFileSync(
+      join(t.harness, ".env"),
+      [
+        "PI_SLACK_APP_TOKEN=xapp-file-stale",
+        "PI_SLACK_BOT_TOKEN=xoxb-file-stale",
+        "",
+      ].join("\n"),
+      { mode: 0o600 },
+    );
+    const result = t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-env-override",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-env-override", "PI_SLACK_BOT_TOKEN=xoxb-file-stale", ""].join("\n"),
+    );
+  });
+
+  it("overrides both keys from env when both sources define both keys", () => {
+    const t = slackFixture();
+    writeFileSync(
+      join(t.harness, ".env"),
+      [
+        "PI_SLACK_APP_TOKEN=xapp-file-value",
+        "PI_SLACK_BOT_TOKEN=xoxb-file-value",
+        "",
+      ].join("\n"),
+      { mode: 0o600 },
+    );
+    const result = t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-env-value",
+      PI_SLACK_BOT_TOKEN: "xoxb-env-value",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-env-value", "PI_SLACK_BOT_TOKEN=xoxb-env-value", ""].join("\n"),
+    );
+  });
+
+  it("reads both tokens from secret file, stripping surrounding quotes and CR", () => {
+    const t = slackFixture();
+    writeFileSync(
+      join(t.harness, ".env"),
+      "PI_SLACK_APP_TOKEN=\"xapp-quoted-cr\"\r\nPI_SLACK_BOT_TOKEN='xoxb-quoted-cr'\r\n",
+      { mode: 0o600 },
+    );
+    const result = t.run(["slack"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-quoted-cr", "PI_SLACK_BOT_TOKEN=xoxb-quoted-cr", ""].join("\n"),
+    );
+  });
+
+  it("fails before launching Pi when ~/.pi/msg-bridge.json contains malformed JSON", () => {
+    const t = slackFixture();
+    const dest = join(t.home, ".pi", "msg-bridge.json");
+    mkdirSync(join(t.home, ".pi"), { recursive: true });
+    writeFileSync(dest, "{broken", { mode: 0o600 });
+    const result = t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-test",
+    });
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain(dest);
+    expect(readFileSync(dest, "utf8")).toBe("{broken");
+    expect(existsSync(t.piEnv)).toBe(false);
+  });
+});
