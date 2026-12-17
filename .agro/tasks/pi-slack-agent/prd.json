@@ -41,8 +41,9 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "8faecba67b5fb3848393f6c4872b3f0bef47f580",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/gateway.test.ts (exit 0, 52 tests); bash .agro/scripts/gateway.sh hermes (exit 0); bash .agro/scripts/gateway.sh openclaw (exit 0); bash -n .agro/scripts/gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-002/native-setup-guidance.md.",
       "dependsOn": [
         "US-001"
       ],
