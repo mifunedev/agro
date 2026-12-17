@@ -14,7 +14,7 @@ SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=slack-lock.sh
 . "$SCRIPT_DIR/slack-lock.sh"
 SLACK_ENV="$(agro_env_file "$HARNESS")"
-FORK_PIN="github:ryaneggz/pi-messenger-bridge#2a543d15235656aa2321310c1a0378df8dd3a6fa"
+FORK_PIN="github:ryaneggz/pi-messenger-bridge#468f02c8fc4a53779bb5dc737b3ecd63e7e24c21"
 
 usage() {
   echo "Usage:"
@@ -155,6 +155,7 @@ start_pi() {
   local bridge_entry="$bridge_dir/node_modules/pi-messenger-bridge/dist/index.js"
   local bridge_pin_file="$bridge_dir/.agro-pin"
   local recovery_entry="$HARNESS/.pi/bridge-recovery/index.ts"
+  local slack_prompt_file="$HARNESS/.pi/slack-prompt.md"
 
   if slack_lock_read; then
     slack_lock_print_active
@@ -224,7 +225,7 @@ start_pi() {
 
   if [ "${headless:-0}" -eq 0 ]; then
     rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
-    pi --extension "$bridge_entry" --extension "$recovery_entry" --approve <&0 &
+    pi --extension "$bridge_entry" --extension "$recovery_entry" --append-system-prompt "$slack_prompt_file" --approve <&0 &
     fg_pi_pid=$!
     local pi_rc=0
     wait "$fg_pi_pid" || pi_rc=$?
@@ -247,6 +248,7 @@ start_pi() {
     printf 'export HARNESS=%q\n'        "$HARNESS"
     printf 'export BRIDGE_ENTRY=%q\n'   "$bridge_entry"
     printf 'export RECOVERY_ENTRY=%q\n' "$recovery_entry"
+    printf 'export SLACK_PROMPT_FILE=%q\n' "$slack_prompt_file"
     printf 'export LOG=%q\n'            "$log"
     [ -n "${GATEWAY_STATE_DIR:-}" ] && printf 'export GATEWAY_STATE_DIR=%q\n' "$GATEWAY_STATE_DIR"
     [ -n "${PI_SLACK_APP_TOKEN:-}" ] && printf 'export PI_SLACK_APP_TOKEN=%q\n' "$PI_SLACK_APP_TOKEN"
