@@ -236,7 +236,6 @@ describe("devcontainer entrypoint control dir", () => {
       'bash "$CONTROL_DIR/scripts/link-providers.sh" --init',
       'bash "$CONTROL_DIR/scripts/provision-python.sh"',
       'BANNER_SOURCE_LINE="source ${CONTROL_DIR}/install/banner.sh 2>/dev/null"',
-      '\\"$CONTROL_DIR\\"/scripts/gateway.sh pi',
     ]) {
       expect(text.indexOf(use), use).toBeGreaterThan(assigned);
     }
@@ -305,24 +304,11 @@ describe("devcontainer entrypoint never runs control-plane scripts as root", () 
   });
 });
 
-describe("devcontainer entrypoint Slack restore (delegates to gateway.sh)", () => {
-
-  it("gates on both Slack tokens + pi, then hands off to gateway.sh pi (one launch path)", () => {
+describe("devcontainer entrypoint Slack boot policy (no autostart)", () => {
+  it("does not autostart gateway.sh pi or client-slack-pi on container boot", () => {
     const text = entrypoint();
-    expect(text).toContain("client-slack-pi");
-    expect(text).toMatch(/grep -qE '\^PI_SLACK_APP_TOKEN=\.'/);
-    expect(text).toMatch(/grep -qE '\^PI_SLACK_BOT_TOKEN=\.'/);
-    expect(text).toContain('\\"$CONTROL_DIR\\"/scripts/gateway.sh pi');
-  });
-
-  it("reads the tokens from the env file `agro secret set` writes", () => {
-    expect(entrypoint()).toContain('SLACK_ENV="$(agro_env_file "$HARNESS")"');
-  });
-
-  it("reads token presence with grep — never sources the Compose env file", () => {
-    const text = entrypoint();
-    expect(text).not.toContain("source $SLACK_ENV");
-    expect(text).not.toContain("set -a; source");
+    expect(text).not.toContain("gateway.sh pi");
+    expect(text).not.toContain("client-slack-pi");
   });
 
   it("no longer extracts tokens inline (that logic moved into gateway.sh)", () => {
@@ -357,10 +343,10 @@ describe("client-slack bridge supervisor", () => {
     expect(text).toContain("restarting in 3s");
   });
 
-  it("is referenced by gateway.sh, which the entrypoint delegates to", () => {
+  it("is referenced by gateway.sh and not autostarted by entrypoint", () => {
     const gateway = readFileSync(join(ROOT, ".agro/scripts/gateway.sh"), "utf8");
     expect(gateway).toContain(".devcontainer/client-slack-supervise.sh");
-    expect(entrypoint()).toContain('\\"$CONTROL_DIR\\"/scripts/gateway.sh pi');
+    expect(entrypoint()).not.toContain("gateway.sh pi");
   });
 });
 
@@ -547,9 +533,17 @@ describe("msg-bridge seed/merge (seed-msg-bridge.sh)", () => {
 
   it("leaves a malformed runtime file untouched (never clobbers on jq failure)", () => {
     const malformed = "{ not valid json ";
-    const { raw } = runSeed({ autoConnect: true, auth: { trustedUsers: [] } }, malformed) as {
-      raw: string;
-    };
-    expect(raw).toBe(malformed);
+    const home = mkdtempSync(join(tmpdir(), "seed-msg-bridge-"));
+    const seed = join(home, "seed.json");
+    writeFileSync(seed, JSON.stringify({ autoConnect: true, auth: { trustedUsers: [] } }));
+    const dest = join(home, ".pi/msg-bridge.json");
+    mkdirSync(join(home, ".pi"), { recursive: true });
+    writeFileSync(dest, malformed);
+    const result = spawnSync("bash", [SEED_SCRIPT, seed], {
+      env: { ...process.env, HOME: home },
+      encoding: "utf8",
+    });
+    expect(result.status).not.toBe(0);
+    expect(readFileSync(dest, "utf8")).toBe(malformed);
   });
 });

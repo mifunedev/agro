@@ -407,7 +407,7 @@ async function launchPi({ harness, home, bin, tmuxArgs, piEnv, pwned }: PiFixtur
   delete env.PI_SLACK_BOT_TOKEN;
   const path = `${bin}:${process.env.PATH ?? ""}`;
 
-  const launchResult = await spawnBashAsync([GATEWAY, "pi"], {
+  const launchResult = await spawnBashAsync([GATEWAY, "pi", "--headless"], {
     env: {
       ...env,
       HOME: home,
@@ -692,25 +692,27 @@ describe("gateway slack: routes Slack to Pi", () => {
     expect(result.stdout).toContain("--headless");
   });
 
-  it("routes `gateway slack` to Pi", async () => {
+  it("routes `gateway slack` to Pi in foreground without invoking tmux", async () => {
     const t = slackFixture();
     const result = await t.run(["slack"], {
       PI_SLACK_APP_TOKEN: "xapp-route-test",
       PI_SLACK_BOT_TOKEN: "xoxb-route-test",
     });
     expect(result.status, result.stderr).toBe(0);
+    expect(existsSync(t.tmuxLog)).toBe(false);
     expect(readFileSync(t.piEnv, "utf8")).toBe(
       ["PI_SLACK_APP_TOKEN=xapp-route-test", "PI_SLACK_BOT_TOKEN=xoxb-route-test", ""].join("\n"),
     );
   });
 
-  it("accepts `gateway slack --headless` and routes to Pi", async () => {
+  it("accepts `gateway slack --headless` and launches client-slack-pi in tmux", async () => {
     const t = slackFixture();
     const result = await t.run(["slack", "--headless"], {
       PI_SLACK_APP_TOKEN: "xapp-headless-test",
       PI_SLACK_BOT_TOKEN: "xoxb-headless-test",
     });
     expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.tmuxLog, "utf8")).toContain("new-session -d -s client-slack-pi");
     expect(readFileSync(t.piEnv, "utf8")).toBe(
       ["PI_SLACK_APP_TOKEN=xapp-headless-test", "PI_SLACK_BOT_TOKEN=xoxb-headless-test", ""].join("\n"),
     );

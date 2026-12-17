@@ -11,6 +11,8 @@ SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 . "$SCRIPT_DIR/hermes-workspace.sh"
 # shellcheck source=openclaw-workspace.sh
 . "$SCRIPT_DIR/openclaw-workspace.sh"
+# shellcheck source=slack-lock.sh
+. "$SCRIPT_DIR/slack-lock.sh"
 SLACK_ENV="$(agro_env_file "$HARNESS")"
 FORK_PIN="github:ryaneggz/pi-messenger-bridge#c8b96e9d0fb69611c4e67ae298d1d10d83792a26"
 
@@ -37,7 +39,6 @@ session_live() { tmux ls -F '#{session_name}' 2>/dev/null | grep -Fxq "$1"; }
 ANSI_STRIP="sed -u 's/\\x1b\\[[0-9;?]*[A-Za-z]//g; s/\\r//g'"
 
 STATE_DIR="${GATEWAY_STATE_DIR:-$HOME/.pi/gateway}"
-SLACK_OWNER_LOCK="$STATE_DIR/slack.owner.lock"
 STALE_AFTER="${GATEWAY_STALE_AFTER:-60}"
 
 _state_kv() {
@@ -70,21 +71,9 @@ backend_health() {
   fi
 }
 
-slack_owner_meta() {
-  local meta="$SLACK_OWNER_LOCK/meta"
-  [ -f "$meta" ] || return 1
-  SLACK_OWNER_MODE=$(_state_kv "$meta" mode) || return 1
-  SLACK_OWNER_PID=$(_state_kv "$meta" pid) || return 1
-  SLACK_OWNER_OWNER=$(_state_kv "$meta" owner) || SLACK_OWNER_OWNER=""
-  SLACK_OWNER_STARTED_AT=$(_state_kv "$meta" started_at) || SLACK_OWNER_STARTED_AT=""
-  case "$SLACK_OWNER_PID" in ''|*[!0-9]*) return 1 ;; esac
-  kill -0 "$SLACK_OWNER_PID" 2>/dev/null || return 1
-  return 0
-}
-
 show_status() {
   local b s health
-  if slack_owner_meta; then
+  if slack_lock_read; then
     if [ "$SLACK_OWNER_MODE" = "headless" ]; then
       echo "  ✓ slack  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)   (tmux attach -t client-slack-pi)"
     else
@@ -146,6 +135,11 @@ start_pi() {
   local bridge_pin_file="$bridge_dir/.agro-pin"
   local recovery_entry="$HARNESS/.pi/bridge-recovery/index.ts"
 
+  if slack_lock_read; then
+    slack_lock_print_active
+    return 1
+  fi
+
   command -v pi >/dev/null 2>&1 \
     || { echo "[gateway] 'pi' not found on PATH — run inside the sandbox" >&2; return 1; }
 
@@ -189,7 +183,26 @@ start_pi() {
   fi
 
   bash "$HARNESS/.devcontainer/seed-msg-bridge.sh" "$HARNESS/.pi/msg-bridge.json" || return 1
-  rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
+
+  if [ "${headless:-0}" -eq 0 ]; then
+    if ! slack_lock_acquire foreground "$$"; then
+      return 1
+    fi
+    trap 'slack_lock_release "$$"' EXIT
+    trap 'slack_lock_release "$$"; exit 130' INT
+    trap 'slack_lock_release "$$"; exit 143' TERM
+    trap 'slack_lock_release "$$"; exit 129' HUP
+    rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
+    pi --extension "$bridge_entry" --extension "$recovery_entry" --approve
+    local pi_rc=$?
+    slack_lock_release "$$"
+    return "$pi_rc"
+  fi
+
+  if slack_lock_read; then
+    slack_lock_print_active
+    return 1
+  fi
 
   local envf; envf=$(mktemp /tmp/client-slack-pi-env.XXXXXX) || return 1
   chmod 600 "$envf"
@@ -198,6 +211,7 @@ start_pi() {
     printf 'export BRIDGE_ENTRY=%q\n'   "$bridge_entry"
     printf 'export RECOVERY_ENTRY=%q\n' "$recovery_entry"
     printf 'export LOG=%q\n'            "$log"
+    [ -n "${GATEWAY_STATE_DIR:-}" ] && printf 'export GATEWAY_STATE_DIR=%q\n' "$GATEWAY_STATE_DIR"
     [ -n "${PI_SLACK_APP_TOKEN:-}" ] && printf 'export PI_SLACK_APP_TOKEN=%q\n' "$PI_SLACK_APP_TOKEN"
     [ -n "${PI_SLACK_BOT_TOKEN:-}" ] && printf 'export PI_SLACK_BOT_TOKEN=%q\n' "$PI_SLACK_BOT_TOKEN"
   } >>"$envf"
@@ -372,7 +386,7 @@ if [ "$is_slack" -eq 1 ] && { [ "$attach" -eq 1 ] || [ "$action" = "restart" ] |
     echo "[gateway] pass --headless for tmux sessions, or manage foreground sessions in their Herdr tab." >&2
     exit 2
   fi
-  if slack_owner_meta && [ "$SLACK_OWNER_MODE" = "foreground" ]; then
+  if slack_lock_read && [ "$SLACK_OWNER_MODE" = "foreground" ]; then
     echo "[gateway] active Slack session is running in foreground mode (pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER)." >&2
     echo "[gateway] --attach, --restart, and --stop only manage headless tmux sessions; manage the foreground session in its Herdr tab." >&2
     exit 1
@@ -396,12 +410,27 @@ case "$action" in
     else
       echo "[gateway] $session not running"
     fi
+    if [ "$is_slack" -eq 1 ]; then
+      slack_lock_release_headless
+    fi
     exit 0 ;;
   restart)
-    if session_live "$session"; then tmux kill-session -t "$session" 2>/dev/null; echo "[gateway] killed $session"; fi ;;
+    if session_live "$session"; then tmux kill-session -t "$session" 2>/dev/null; echo "[gateway] killed $session"; fi
+    if [ "$is_slack" -eq 1 ]; then
+      slack_lock_release_headless
+    fi ;;
 esac
 
 slack_canceled=0
+if [ "$is_slack" -eq 1 ] && [ "$headless" -eq 0 ]; then
+  start_pi || exit $?
+  exit 0
+fi
+
+if [ "$is_slack" -eq 1 ] && [ "$attach" -eq 0 ] && slack_lock_read; then
+  slack_lock_print_active
+  exit 1
+fi
 if session_live "$session"; then
   echo "[gateway] $session already running"
 else

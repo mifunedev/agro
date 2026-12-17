@@ -1052,11 +1052,12 @@ agro hands update web --json   # one JSON line
   1. Install the pinned `cc-safety-net` in `/usr/local` and the Claude Code
      managed settings in `/etc/claude-code`.
   2. Give the group `docker` access to the socket.
-  3. In the background, restore each gateway with a state file
-     `~/.pi/gateway/<gateway>.state`. The restore runs
-     `agro gateway <gateway>` as the user `sandbox` with the cached CLI in
-     `~/.agro/cli/current`. A failed gateway prints
-     `[brain] gateway <gateway> was not restored` to the container log.
+  3. In the background, restore `hermes` and `openclaw` gateways that have a
+     state file `~/.pi/gateway/<gateway>.state` (`pi` / `slack` is not
+     autostarted on boot). The restore runs `agro gateway <gateway>` as the
+     user `sandbox` with the cached CLI in `~/.agro/cli/current`. A failed
+     gateway prints `[brain] gateway <gateway> was not restored` to the
+     container log.
   4. Start sshd.
 
   When step 1 or step 2 fails, the start stops before sshd. User `sandbox`
