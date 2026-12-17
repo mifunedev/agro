@@ -1,0 +1,32 @@
+{
+  "title": "Remove Project Default Model from Pi Harness",
+  "slug": "remove-pi-default-model",
+  "issue": 1774,
+  "branchName": "task/1774-remove-pi-default-model",
+  "baseBranch": "development",
+  "review": false,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Remove project default model from Pi settings, tests, docs, and changelog",
+      "priority": 1,
+      "dependsOn": [],
+      "files": [
+        ".pi/settings.json",
+        ".pi/extensions/__tests__/settings.test.ts",
+        "docs/harnesses/pi.md",
+        "CHANGELOG.md"
+      ],
+      "acceptanceCriteria": [
+        "jq '{defaultProvider, defaultModel, defaultThinkingLevel}' .pi/settings.json outputs defaultProvider: null, defaultModel: null, defaultThinkingLevel: \"medium\", with no other keys changed",
+        "npx vitest run .pi/extensions/__tests__/settings.test.ts passes with defaultProvider and defaultModel asserted undefined and defaultThinkingLevel asserted \"medium\"",
+        "pnpm test and pnpm typecheck pass",
+        "docs/harnesses/pi.md states no project defaultProvider or defaultModel is pinned while keeping medium thinking",
+        "CHANGELOG.md has a concise entry under ## [Unreleased] citing #1774",
+        "rg 'gpt-6\\.3-astra' .pi/ docs/ returns no matches"
+      ],
+      "passes": false,
+      "rounds": 0
+    }
+  ]
+}
