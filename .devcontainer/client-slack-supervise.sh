@@ -18,6 +18,35 @@ LOG_MAX_BYTES="${GATEWAY_LOG_MAX_BYTES:-5242880}"
 mkdir -p "$STATE_DIR" 2>/dev/null || true
 rm -f "$STALE_FILE" 2>/dev/null || true
 
+PI_PID=""
+HB=""
+WD=""
+
+if [ "$BACKEND" = pi ]; then
+  SLACK_LOCK_SCRIPT="$HARNESS/.agro/scripts/slack-lock.sh"
+  if [ ! -f "$SLACK_LOCK_SCRIPT" ]; then
+    SLACK_LOCK_SCRIPT="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.agro/scripts/slack-lock.sh"
+  fi
+  # shellcheck source=../.agro/scripts/slack-lock.sh
+  . "$SLACK_LOCK_SCRIPT"
+
+  cleanup_supervisor() {
+    if [ -n "${PI_PID:-}" ]; then kill "$PI_PID" 2>/dev/null || true; fi
+    if [ -n "${HB:-}" ]; then kill "$HB" 2>/dev/null || true; pkill -P "$HB" 2>/dev/null || true; fi
+    if [ -n "${WD:-}" ]; then kill "$WD" 2>/dev/null || true; pkill -P "$WD" 2>/dev/null || true; fi
+    slack_lock_release "$$"
+  }
+
+  if ! slack_lock_acquire headless "$$" "${SLACK_OWNER_ID:-client-slack-pi}"; then
+    exit 1
+  fi
+  trap 'cleanup_supervisor' EXIT
+  trap 'cleanup_supervisor; exit 130' INT
+  trap 'cleanup_supervisor; exit 143' TERM
+  trap 'cleanup_supervisor; exit 129' HUP
+  rm -f "$LOCK" 2>/dev/null || true
+fi
+
 if [ "$BACKEND" = pi ] && [ -n "${PI_SLACK_BOT_TOKEN:-}" ]; then TOKEN_STATE=present
 elif [ "$BACKEND" = pi ]; then TOKEN_STATE=absent
 else TOKEN_STATE="n/a"; fi
@@ -74,8 +103,11 @@ while true; do
              pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
     WD=$!
 
-    pi --extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --approve 2>>"$LOG"
+    pi --extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --approve 2>>"$LOG" <&0 &
+    PI_PID=$!
+    wait "$PI_PID"
     rc=$?
+    PI_PID=""
   else
     if [ -z "$SUPERVISE_CMD" ]; then
       echo "[bridge-supervisor] no SUPERVISE_CMD for backend '$BACKEND' — exiting" >>"$LOG"

@@ -303,7 +303,7 @@ the pattern `<category>-<identifier>`:
 
 | Category | Examples | Purpose |
 |----------|----------|---------|
-| `client-` | `client-slack-pi`, `client-slack-hermes` | Messaging gateways ([Slack](integrations/slack.md)) |
+| `client-` | `client-slack-pi` (`--headless` opt-in), `client-slack-hermes` | Headless messaging gateways ([Slack](integrations/slack.md)) |
 | `agent-` | `agent-t3code`, `agent-tailscaled` | Headless agent services and daemons |
 | `app-` | `app-hermes-dashboard` | Headless application servers |
 

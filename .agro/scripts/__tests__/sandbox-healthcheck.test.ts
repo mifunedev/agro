@@ -191,7 +191,7 @@ describe("sandbox healthcheck", () => {
     expect(result.stderr).toContain("missing required tmux session: app-hermes-dashboard");
   });
 
-  it("checks Slack session when Slack credentials are configured", () => {
+  it("does not require client-slack-pi tmux session when Slack credentials are configured", () => {
     const { bin, harness, tmux, systemctl, pid1CommFile } = fixture();
     const pi = join(bin, "pi");
     writeFileSync(pi, "#!/usr/bin/env bash\nexit 0\n");
@@ -215,8 +215,8 @@ describe("sandbox healthcheck", () => {
       HEALTHCHECK_ACTIVE_UNITS: ALL_UNITS,
     });
 
-    expect(result.status).toBe(1);
-    expect(result.stderr).toContain("missing required tmux session: client-slack-pi");
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("sandbox healthcheck ok");
   });
 
   it("is wired into the devcontainer compose healthcheck", () => {

@@ -194,8 +194,9 @@ See the [contributing guide](docs/contributing.md) for the full workflow.
 ### 6. Configure messaging (optional)
 
 Run setup inside the sandbox from a Herdr pane. Use a separate Slack app and
-configuration for each gateway. We recommend opening another Herdr pane to
-attach to its tmux session; detach with `Ctrl-b d` to leave the gateway running.
+configuration for each gateway. `agro gateway slack` runs Pi in the current
+Herdr terminal (foreground); pass `--headless` for the opt-in `client-slack-pi`
+tmux session. Bare `agro gateway hermes` prints native setup guidance.
 
 #### Hermes
 
@@ -217,12 +218,9 @@ app-level token (`xapp-`) with `connections:write` scope.
 # Enter the Slack tokens and configure access rules
 hermes gateway setup
 
-# Start the Hermes gateway and check its status
+# Print native Hermes setup guidance or check status
 agro gateway hermes
 agro gateway status
-
-# Attach read-only from a Herdr pane; detach with Ctrl-b d
-tmux attach -r -t client-slack-hermes
 ```
 
 Send the bot a message and confirm a reply. See the
@@ -241,17 +239,15 @@ and collect its own `xapp-` (`connections:write`) and `xoxb-` tokens.
 agro harness install pi
 pi
 
-# Save Pi's Slack tokens using hidden input prompts
+# Start Pi with Slack in the current Herdr tab (prompts for missing tokens in a TTY)
 cd /home/sandbox/harness
+agro gateway slack
+
+# Or save tokens ahead of time and run the opt-in headless tmux session
 agro secret set PI_SLACK_APP_TOKEN
 agro secret set PI_SLACK_BOT_TOKEN
-
-# Start the Pi bridge and check its status
-agro gateway pi
+agro gateway slack --headless
 agro gateway status
-
-# Attach read-only from a Herdr pane; detach with Ctrl-b d
-tmux attach -r -t client-slack-pi
 ```
 
 Message the bot and complete the trust challenge shown in the bridge. See the

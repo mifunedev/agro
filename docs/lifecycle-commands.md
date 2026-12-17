@@ -79,7 +79,7 @@ default.
 | `agro config langfuse` | the interactive Langfuse tracing wizard — see below |
 | `agro langfuse apply` · `agro langfuse status` · `agro langfuse disable` | render, check, or remove the Langfuse tracing files — see below |
 | `agro clipboard start [--port <port>]` · `agro clipboard stop` | start or stop the project-scoped file upload service inside the sandbox; default port 3500 |
-| `agro gateway <pi\|hermes>` · `agro gateway status` | `.agro/scripts/gateway.sh` |
+| `agro gateway slack [--headless]` · `agro gateway <hermes\|openclaw>` · `agro gateway status` | `.agro/scripts/gateway.sh` (`slack` launches Pi in foreground or `--headless` tmux; bare `hermes`/`openclaw` print native setup guidance; `pi`/`msg-bridge` deprecated aliases) |
 | `agro harness` · `agro tool` | install and inspect harnesses and tooling |
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
@@ -1052,11 +1052,12 @@ agro hands update web --json   # one JSON line
   1. Install the pinned `cc-safety-net` in `/usr/local` and the Claude Code
      managed settings in `/etc/claude-code`.
   2. Give the group `docker` access to the socket.
-  3. In the background, restore each gateway with a state file
-     `~/.pi/gateway/<gateway>.state`. The restore runs
-     `agro gateway <gateway>` as the user `sandbox` with the cached CLI in
-     `~/.agro/cli/current`. A failed gateway prints
-     `[brain] gateway <gateway> was not restored` to the container log.
+  3. In the background, restore `hermes` and `openclaw` gateways that have a
+     state file `~/.pi/gateway/<gateway>.state` (`pi` / `slack` is not
+     autostarted on boot). The restore runs `agro gateway <gateway>` as the
+     user `sandbox` with the cached CLI in `~/.agro/cli/current`. A failed
+     gateway prints `[brain] gateway <gateway> was not restored` to the
+     container log.
   4. Start sshd.
 
   When step 1 or step 2 fails, the start stops before sshd. User `sandbox`

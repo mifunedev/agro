@@ -32,7 +32,7 @@ Format: `<category>-<identifier>` (kebab-case inside each segment).
 | `app-` | `app-docs`, `app-api` | User dev servers |
 | `cloudflared-` | `cloudflared-3000` | Cloudflare tunnels for shared previews |
 | `agent-` | `agent-watcher`, `agent-batch`, `agent-t3code`, `agent-tailscaled` | Headless / long-running agent processes, including the T3 Code server (`t3 serve`) and the userspace `tailscaled` that `agro tool setup t3-mobile enable` starts in front of it. Interactive CLIs (`claude`, `codex`, `opencode`) are normally foreground in a terminal or VS Code, not detached in tmux. |
-| `client-` | `client-slack-pi`, `client-slack-hermes`, `client-discord` | External-surface clients that bridge an in-sandbox agent to a third-party UI |
+| `client-` | `client-slack-pi` (opt-in `--headless` only), `client-slack-hermes`, `client-discord` | External-surface clients that bridge an in-sandbox agent to a third-party UI |
 
 Reserved prefix: `system-`. Do not use for user apps.
 
@@ -75,10 +75,13 @@ sessions into one is not.
 - No need for `nohup`, `systemd-user`, or ad-hoc backgrounding inside the
   sandbox — tmux is the single convention for everything above container init.
 
-## Gateway client sessions (`client-slack-*`) — why tmux, not a service
+## Gateway client sessions (`client-slack-*`) — why tmux for `--headless`, not a service
 
-The Slack gateway (`.agro/scripts/gateway.sh`) is the load-bearing case for the
-tmux rule, and the reason it is **not** a separate Docker Compose service or an
+`agro gateway slack` runs Pi in the caller's current Herdr terminal by default
+(not autostarted on boot). The opt-in headless fallback
+(`agro gateway slack --headless`, session `client-slack-pi`) and existing
+`client-slack-hermes` sessions are the load-bearing case for the tmux rule, and
+the reason they are **not** a separate Docker Compose service or an
 in-container `supervisord`/`systemd` unit:
 
 - **Interactive pty is required.** `pi` runs interactively on the pane's real TTY
@@ -96,8 +99,10 @@ in-container `supervisord`/`systemd` unit:
   bash supervisor and gain nothing.
 
 The supervisor also stamps non-secret health state under
-`~/.pi/gateway/<backend>.{state,heartbeat,stale}`, which `agro gateway status` reads to
-report **healthy / recovering / disconnected** rather than mere session existence.
+`~/.pi/gateway/<backend>.{state,heartbeat,stale}` (and `slack.owner.lock`
+tracks the active foreground or headless owner), which `agro gateway status`
+reads to report active mode and **healthy / recovering / disconnected** rather
+than mere session existence.
 The `hermes` backend runs under the same supervisor in a **generic** crash-restart
 mode (no pi-specific stale-ctx logic), giving it the same restart floor. See the
 decision analysis for the full trade-off; do not re-litigate tmux-vs-service

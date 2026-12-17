@@ -526,20 +526,6 @@ fi
 WORKTREES_PATH="$HARNESS/.worktrees"
 PROJECTS_PATH="$HARNESS/projects"
 mkdir -p "$WORKTREES_PATH" "$PROJECTS_PATH"
-SLACK_ENV="$(agro_env_file "$HARNESS")"
-if [ -f "$SLACK_ENV" ] \
-   && grep -qE '^PI_SLACK_APP_TOKEN=.' "$SLACK_ENV" \
-   && grep -qE '^PI_SLACK_BOT_TOKEN=.' "$SLACK_ENV" \
-   && command -v tmux &>/dev/null \
-   && gosu sandbox bash -lc 'command -v pi' &>/dev/null; then
-  if gosu sandbox bash -lc "exec bash \"$CONTROL_DIR\"/scripts/gateway.sh pi"; then
-    echo "[entrypoint] client-slack-pi started via gateway.sh"
-  else
-    echo "[entrypoint] client-slack-pi failed to start via gateway.sh"
-  fi
-else
-  echo "[entrypoint] Slack not configured (or pi missing) — skipping client-slack-pi"
-fi
 
 install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true
 start_tailscaled() {
