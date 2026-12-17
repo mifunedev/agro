@@ -1,0 +1,345 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1767-pi-slack-agent",
+  "description": "Pi Slack agent: move Slack to foreground agro gateway slack in Herdr, reserve tmux for --headless, add pre-launch probes, guided TTY setup, atomic ownership locking, and print-only native guidance for Hermes and OpenClaw.",
+  "pr": 1768,
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Route Slack to Pi",
+      "description": "As an operator, I want to start the Slack agent with one command so that I do not need a provider picker.",
+      "acceptanceCriteria": [
+        "E1: Route `agro gateway slack` to Pi. List `slack` and `--headless` in `agro --help` and `agro gateway --help` (`.agro/cli/src/cli.ts:149,390-403`, `.agro/scripts/gateway.sh:16-23`).",
+        "Reject any unknown provider or subcommand (for example `agro gateway foo`) by printing usage guidance to `stderr` and exiting with code `2` without starting a process.",
+        "If `pi` is absent from `PATH`, print an error naming `pi` to `stderr` and exit nonzero before bridge installation or launch.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "commit": "465543e6fedd436f24718f174aad426a61ca3a34",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm run build && pnpm test .agro/cli/src/__tests__/cli-first-help.test.ts .agro/cli/src/__tests__/lifecycle.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 101 tests); bash -n .agro/scripts/gateway.sh (exit 0); CLI help/unknown-provider/missing-pi checks verified. Evidence: .agro/tasks/pi-slack-agent/evidence/US-001/cli-help-dispatch.md, .agro/tasks/pi-slack-agent/evidence/US-001/unknown-and-missing-pi.md.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/scripts/gateway.sh",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/scripts/__tests__/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Print native setup commands",
+      "description": "As an operator, I want to see the native Hermes and OpenClaw setup commands so that I can configure either tool myself.",
+      "acceptanceCriteria": [
+        "E1 after US-001: Bare `agro gateway hermes` prints `hermes gateway setup` with the resolved `HERMES_HOME` and `HERMES_GATEWAY_CWD` workspace values (`.agro/scripts/gateway.sh:216-219`) and exits `0`.",
+        "Bare `agro gateway openclaw` prints `openclaw configure` with the resolved `OPENCLAW_STATE_DIR` workspace value (`.agro/scripts/gateway.sh:256`) and exits `0`.",
+        "Neither bare command installs packages, creates a tmux session, starts a process, or writes any file. Explicit `--attach`, `--restart`, and `--stop` on `hermes` or `openclaw` keep their existing tmux lifecycle handling (`.agro/scripts/gateway.sh:214-286,299-338`) so running sessions stay reachable.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "commit": "8faecba67b5fb3848393f6c4872b3f0bef47f580",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/gateway.test.ts (exit 0, 52 tests); bash .agro/scripts/gateway.sh hermes (exit 0); bash .agro/scripts/gateway.sh openclaw (exit 0); bash -n .agro/scripts/gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-002/native-setup-guidance.md.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/__tests__/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Account for existing gateway commands",
+      "description": "As an operator, I want to know what happens to my existing commands so that I can migrate without silently losing a running service.",
+      "acceptanceCriteria": [
+        "E1 after US-001: `agro gateway pi` routes to `agro gateway slack`, prints a deprecation notice naming `agro gateway slack` to `stderr`, and stays available until the next major release.",
+        "`agro gateway msg-bridge` routes directly to `agro gateway slack`, prints a deprecation notice naming `agro gateway slack` to `stderr`, and stays available until the next major release. Collapse `open_msg_bridge` (`.agro/scripts/gateway.sh:98-133,291`) into the deprecated alias path alongside `agro gateway pi`; callers wanting tmux pass `--headless`.",
+        "When a live owner holds `slack.owner.lock`, `agro gateway status` exits `0` and prints the active owner metadata and execution mode (`foreground` or `headless`). When no lock exists or `slack.owner.lock` records a dead PID (stale lock), `status` exits `0`, reports `stopped`, and prints no active owner. `agro gateway status` continues reporting live `hermes` and `openclaw` tmux sessions.",
+        "For `slack` and its deprecated aliases, `--attach`, `--restart`, and `--stop` require `--headless`. If a caller passes those flags without `--headless` or targets a foreground session, print guidance to `stderr`, exit nonzero, and leave the foreground process untouched. Explicit `--attach`, `--restart`, and `--stop` on `hermes` or `openclaw` keep their existing tmux lifecycle handling (`.agro/scripts/gateway.sh:214-286,299-338`).",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "commit": "528237aac708ad08cfcb0e1c58ad2c9487712817",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/cli/src/__tests__/lifecycle.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 110 tests); bash -n .agro/scripts/gateway.sh && shellcheck -S warning .agro/scripts/gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-003/alias-status-flags.md.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/scripts/__tests__/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Resolve settings without overwriting them",
+      "description": "As an operator, I want to reuse my existing configuration so that I only supply missing values.",
+      "acceptanceCriteria": [
+        "E2 after US-001: Resolve `PI_SLACK_APP_TOKEN` (`xapp-`) and `PI_SLACK_BOT_TOKEN` (`xoxb-`) independently from the process environment and AGRO secret storage (`agro_env_file` at `.agro/scripts/paths.sh:26-32`). Setting one key in the environment must not skip reading the other key from the secret file (fixes `.agro/scripts/gateway.sh:145-151`). When both sources define a key, the process environment overrides AGRO secret storage per key (matching `.agro/scripts/sandbox-healthcheck.sh:102-103`).",
+        "Preserve existing `auth.trustedUsers` and `auth.channels` in `~/.pi/msg-bridge.json` when merging seed defaults (`.devcontainer/seed-msg-bridge.sh:1-35`).",
+        "Accept an absent `~/.pi/msg-bridge.json` on first run and create it with mode `0600`.",
+        "Reject malformed JSON in `~/.pi/msg-bridge.json` by printing an error naming the file to `stderr`, exiting nonzero, and writing no file (replaces the silent exit `0` at `.devcontainer/seed-msg-bridge.sh:21-35`).",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "commit": "2382f909e0a2712388e4f45ed6e7cfb8028ed5e3",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/gateway.test.ts .agro/scripts/__tests__/seed-msg-bridge.test.ts (exit 0, 86 tests); bash -n & shellcheck -S warning on gateway.sh and seed-msg-bridge.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-004/token-resolution-and-seeding.md.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".devcontainer/seed-msg-bridge.sh",
+        ".agro/scripts/__tests__/gateway.test.ts",
+        ".agro/scripts/__tests__/seed-msg-bridge.test.ts"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "Check access before launch",
+      "description": "As an operator, I want to know why Slack cannot connect so that I can fix the right setting.",
+      "acceptanceCriteria": [
+        "E2 after US-004: Before starting Pi, validate resolved tokens with two bounded Slack probes `(Proposal)` using a `10s` connect/request timeout `(Proposal)`: POST https://slack.com/api/auth.test with PI_SLACK_BOT_TOKEN (xoxb-) classifying invalid_auth, token_revoked, or account_inactive as rejected credentials and comparing x-oauth-scopes against .pi/install/slack-manifest.yaml:38-54; POST https://slack.com/api/apps.connections.open with PI_SLACK_APP_TOKEN (xapp-) classifying invalid_auth or not_authed as rejected credentials and socket_mode_not_enabled or missing connections:write as unavailable Socket Mode (.pi/install/slack-manifest.yaml:65); classifying timeout, DNS, TLS, or transport failures as network errors; on any other unexpected Slack API error code printing that error code and a generic diagnostic remedy to stderr with zero token values, exiting nonzero, and not launching Pi.",
+        "On any failure, print the failed check name and a specific remedy to `stderr`, exit nonzero, and do not launch Pi.",
+        "Redact token values completely so zero `xapp-` or `xoxb-` substrings appear in `stdout`, `stderr`, or logs.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "commit": "72de87469cb4de8329cb99f0104549429f688b1a",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/slack-preflight.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 100 tests); bash -n & shellcheck -S warning on gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-005/slack-preflight-probes.md.",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/scripts/slack-preflight.mjs",
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/__tests__/slack-preflight.test.ts",
+        ".agro/scripts/__tests__/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Avoid unattended prompts",
+      "description": "As an operator, I want to get a nonzero exit for incomplete unattended setup so that automation never waits for input.",
+      "acceptanceCriteria": [
+        "E2 after US-004 and US-005: When tokens are missing in a foreground TTY (stdin and stdout), start the interactive setup wizard (US-007).",
+        "When one or both tokens are missing and stdin or stdout is not a TTY, print each missing key name (`PI_SLACK_APP_TOKEN`, `PI_SLACK_BOT_TOKEN`) and the `agro secret set` remedy to `stderr`, exit nonzero, and read nothing from stdin.",
+        "`agro gateway slack --headless` never prompts, even in a TTY. When tokens are missing in `--headless` mode, print the missing key names and the `agro secret set` remedy to `stderr`, and exit nonzero.",
+        "When both tokens are present and pass US-005 checks, skip the wizard without prompting in both TTY and non-TTY sessions.",
+        "When both tokens are present in a TTY and fail US-005 checks, print the failed check and remedy via US-005, exit nonzero without launching Pi, and leave stored secrets unchanged.",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": true,
+      "commit": "311e5688234ee2cce8fd88614dad442f6d5a2901",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/slack-wizard.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 97 tests); bash -n & shellcheck -S warning on gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-006/tty-and-headless-routing.md.",
+      "dependsOn": [
+        "US-004",
+        "US-005"
+      ],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/__tests__/slack-wizard.test.ts",
+        ".agro/scripts/__tests__/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "Guide first-time configuration",
+      "description": "As an operator, I want to see where to find each missing token so that I can finish setup in the active Herdr tab.",
+      "acceptanceCriteria": [
+        "E3 after US-005 and US-006: Prompt only for missing keys (`PI_SLACK_APP_TOKEN` and/or `PI_SLACK_BOT_TOKEN`).",
+        "Show step progress, the Slack settings path (`Basic Information -> App-Level Tokens` for `xapp-`; `OAuth & Permissions -> Bot User OAuth Token` for `xoxb-`, matching `docs/integrations/slack.md:51-52`), and masked input so typed tokens never echo.",
+        "Validate entered values with US-005 checks and let the operator retry a failed key without re-entering valid keys.",
+        "Support keyboard navigation (backspace, retry selection, and cancel) and honor `NO_COLOR` by emitting plain text with zero ANSI color escapes.",
+        "Typecheck passes"
+      ],
+      "priority": 7,
+      "passes": true,
+      "commit": "fa20896fb73389f9ba8a54656fba80268f8e3d62",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/slack-wizard.test.ts (exit 0, 21 tests). Evidence: .agro/tasks/pi-slack-agent/evidence/US-007/guided-setup-wizard.md.",
+      "dependsOn": [
+        "US-005",
+        "US-006"
+      ],
+      "files": [
+        ".agro/scripts/slack-wizard.mjs",
+        ".agro/scripts/__tests__/slack-wizard.test.ts"
+      ]
+    },
+    {
+      "id": "US-008",
+      "title": "Confirm or cancel setup",
+      "description": "As an operator, I want to review the destination before saving so that I can correct a mistake without changing stored secrets.",
+      "acceptanceCriteria": [
+        "E3 after US-007: Display the resolved storage file path (`agro_env_file`) and request explicit confirmation before writing.",
+        "Canceling at any prompt or confirmation exits cleanly (`0`) with zero writes to the secret file or `~/.pi/msg-bridge.json`.",
+        "On confirmation, `.agro/scripts/slack-wizard.mjs` `(Proposal)` persists validated keys through `agro secret set <KEY>` (backed by `setSecret` in `.agro/cli/src/lib/secrets.ts:14-15,57-67`) with mode `0600` instead of hand-editing `.env`, preserving unrelated keys.",
+        "After saving, continue directly to Pi launch without a second command. The next `agro gateway slack` run skips setup without prompting.",
+        "Typecheck passes"
+      ],
+      "priority": 8,
+      "passes": true,
+      "commit": "bfb66dbdafb38eb54819b1a946b56a628bb762bd",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/slack-wizard.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 115 tests); bash -n & shellcheck -S warning on gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-008/confirm-cancel-persist.md.",
+      "dependsOn": [
+        "US-007"
+      ],
+      "files": [
+        ".agro/scripts/slack-wizard.mjs",
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/__tests__/slack-wizard.test.ts",
+        ".agro/scripts/__tests__/gateway.test.ts"
+      ]
+    },
+    {
+      "id": "US-009",
+      "title": "Prevent duplicate Slack connections",
+      "description": "As an operator, I want to identify the session that owns Slack so that I do not interrupt a running agent.",
+      "acceptanceCriteria": [
+        "E4 after US-003: Remove the `gateway.sh pi` boot autostart from `.devcontainer/entrypoint.sh:529-542` and the default `client-slack-pi` tmux requirement from `.agro/scripts/sandbox-healthcheck.sh:102-110`. Update `GATEWAY_RESTORE_SCRIPT` (`.agro/cli/src/lib/hands/docker-provider.ts:86-89`) to skip `pi` on brain start to match the container boot no-autostart policy, and update `docs/lifecycle-commands.md:1055-1059`.",
+        "Start the named tmux session `client-slack-pi` only when the caller passes explicit `agro gateway slack --headless`.",
+        "In `--headless` mode, `slack.owner.lock` records the `client-slack-supervise.sh` supervisor PID with `EXIT`, `INT`, `TERM`, and `HUP` traps. If the killed supervisor exits before its trap runs after `tmux kill-session` (`.agro/scripts/gateway.sh:310-321`), `--stop` and `--restart` explicitly release `slack.owner.lock`.",
+        "Acquire a dedicated ownership lock directory `$HOME/.pi/gateway/slack.owner.lock` atomically with `mkdir` `(Proposal)`, separate from `$HOME/.pi/msg-bridge.lock` (`.agro/scripts/gateway.sh:166`, `.devcontainer/client-slack-supervise.sh:10,60`). Remove `$HOME/.pi/msg-bridge.lock` only after acquiring `slack.owner.lock`. Write owner metadata inside `slack.owner.lock`: `mode` (`foreground` or `headless`), `pid`, `owner` (Herdr tab or pane identifier, or `tty` / tmux session name fallback), and `started_at` (UTC timestamp).",
+        "When a live owner holds `slack.owner.lock`, print the active owner metadata to `stderr`, preserve `slack.owner.lock`, `$HOME/.pi/msg-bridge.lock`, and the running session, and exit nonzero.",
+        "When `slack.owner.lock` records a dead PID, reclaim the stale lock atomically and write the new owner metadata.",
+        "Typecheck passes"
+      ],
+      "priority": 9,
+      "passes": true,
+      "commit": "c59d5d5abf0d4cdc8af0659cea18151f6e423d49",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test slack-lock/gateway/entrypoint/sandbox-healthcheck/docker-provider/slack-wizard (exit 0, 6 files, 467 tests); bash -n & shellcheck -S warning (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-009/lock-and-no-autostart.md.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/scripts/slack-lock.sh",
+        ".agro/scripts/gateway.sh",
+        ".devcontainer/entrypoint.sh",
+        ".devcontainer/client-slack-supervise.sh",
+        ".agro/scripts/sandbox-healthcheck.sh",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/scripts/__tests__/slack-lock.test.ts",
+        ".agro/scripts/__tests__/gateway.test.ts",
+        ".agro/scripts/__tests__/entrypoint.test.ts",
+        ".agro/scripts/__tests__/sandbox-healthcheck.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        "docs/lifecycle-commands.md"
+      ]
+    },
+    {
+      "id": "US-010",
+      "title": "Launch Pi in the current tab",
+      "description": "As an operator, I want to run Pi in the active Herdr tab (for example `slack -> supervisor`) so that I stay in my open terminal.",
+      "acceptanceCriteria": [
+        "E4 after US-005, US-006 and US-009: Install or update `pi-messenger-bridge` at `FORK_PIN` (`.agro/scripts/gateway.sh:14,158-163`) only when the bridge entry is absent or `.agro-pin` does not match `FORK_PIN`.",
+        "Run `pi --extension \"$BRIDGE_ENTRY\" --extension \"$RECOVERY_ENTRY\" --approve` (`.devcontainer/client-slack-supervise.sh:77`) directly in the caller's current Herdr terminal without creating a tmux session.",
+        "Register `EXIT`, `INT`, and `TERM` traps to release `slack.owner.lock` only when its recorded `pid` matches the owning process. If installation or connection fails, print the failure to `stderr`, release `slack.owner.lock`, exit nonzero, and print no readiness message.",
+        "Typecheck passes"
+      ],
+      "priority": 10,
+      "passes": true,
+      "commit": "138fd1f7b98b7c76498c175f35ec174a2caf6b0d",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test gateway/slack-lock/slack-wizard (exit 0, 3 files, 142 tests); bash -n & shellcheck -S warning on gateway.sh and slack-lock.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-010/foreground-launch-and-traps.md.",
+      "dependsOn": [
+        "US-005",
+        "US-006",
+        "US-009"
+      ],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/slack-lock.sh",
+        ".agro/scripts/__tests__/gateway.test.ts",
+        ".agro/scripts/__tests__/slack-lock.test.ts"
+      ]
+    },
+    {
+      "id": "US-011",
+      "title": "Keep the session through disconnects",
+      "description": "As an operator, I want to return to the same Pi session so that I can leave Herdr without stopping the agent.",
+      "acceptanceCriteria": [
+        "E4 after US-010: Disconnecting and reconnecting a Herdr client keeps the same Pi PID and single Slack connection active without opening a second connection.",
+        "`agro gateway status` reports the active foreground owner (`mode`, `pid`, `owner`, `started_at`) both before and after Herdr reconnect.",
+        "Exiting Pi cleanly, on error, or on `SIGINT`/`SIGTERM` runs the trap to verify the owned `pid` and release `slack.owner.lock` so the next `agro gateway slack` starts cleanly.",
+        "Typecheck passes"
+      ],
+      "priority": 11,
+      "passes": true,
+      "commit": "ca74c69507f2f3ff07735b8e5a134d97a69d85cd",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test gateway/slack-lock/slack-wizard (exit 0, 3 files, 153 tests); bash -n & shellcheck -S warning on gateway.sh and slack-lock.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-011/reconnect-and-signal-cleanup.md.",
+      "dependsOn": [
+        "US-010"
+      ],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/slack-lock.sh",
+        ".agro/scripts/__tests__/gateway.test.ts",
+        ".agro/scripts/__tests__/slack-lock.test.ts"
+      ]
+    },
+    {
+      "id": "US-012",
+      "title": "Verify pairing and a channel reply",
+      "description": "As an operator, I want to confirm which session answers my mention so that I can verify the intended agent receives Slack messages.",
+      "acceptanceCriteria": [
+        "E5 after US-008 and US-011: Pair by DM against an authorized test Slack app. Confirm `/trusted` lists the operator and `/channels` lists the authorized test channel.",
+        "Post one unique `@mention` in the authorized test channel. Confirm the intended supervisor Pi session receives the mention and posts one matching threaded reply.",
+        "Save redacted transcripts for pairing, `/trusted`, `/channels`, and the mention/reply pair under `.agro/tasks/pi-slack-agent/evidence/US-012/`."
+      ],
+      "priority": 12,
+      "passes": true,
+      "commit": "982b3ab3b84cf6319a138a28d7e1c68d54fa385d",
+      "notes": "executed: live slack-preflight.mjs (exit 0); live foreground agro gateway slack DM pairing (trustedCount=1), leading-space DM /trusted, /channels, /enable (channelCount=1), unique channel @mention -> matching reply, duplicate-connection guard (exit 1), and clean SIGTERM lock release. Evidence: .agro/tasks/pi-slack-agent/evidence/US-012/pairing-and-channel-reply.md.",
+      "dependsOn": [
+        "US-008",
+        "US-011"
+      ],
+      "files": [
+        ".agro/tasks/pi-slack-agent/evidence/US-012/"
+      ]
+    },
+    {
+      "id": "US-013",
+      "title": "Verify restart and document migration",
+      "description": "As an operator, I want to repeat setup from the published instructions so that I can upgrade without losing my pairing.",
+      "acceptanceCriteria": [
+        "E5 after US-002 and US-012: Restart `agro gateway slack` and confirm `auth.trustedUsers` and `auth.channels` in `~/.pi/msg-bridge.json` stay intact without re-pairing.",
+        "Verify `agro gateway slack --headless` separately in isolation as the secondary tmux fallback, and record the transcript under `.agro/tasks/pi-slack-agent/evidence/US-013/`.",
+        "Record the manual verification transcript in `.agro/tasks/pi-slack-agent/evidence/manual-review.md`.",
+        "Update all docs listed in Key Integration Points and `CHANGELOG.md` under `## [Unreleased]`."
+      ],
+      "priority": 13,
+      "passes": true,
+      "commit": "70457795101a8d67fa59f4db542b3a663d999fa0",
+      "notes": "executed: foreground restart persistence (settings_hash_match=true, trustedCount=1, channelCount=1, lock_exists=no on stop); isolated agro gateway slack --headless tmux fallback + --headless --stop (exit 0, lock_exists=no); all 10 docs + CHANGELOG.md + docs/integrations/slack.md troubleshooting note updated (982b3ab3, 70457795); pnpm typecheck (exit 0) and targeted tests (exit 0, 162 tests). Evidence: .agro/tasks/pi-slack-agent/evidence/US-013/restart-and-headless.md, .agro/tasks/pi-slack-agent/evidence/manual-review.md.",
+      "dependsOn": [
+        "US-002",
+        "US-012"
+      ],
+      "files": [
+        ".agro/tasks/pi-slack-agent/evidence/US-013/",
+        ".agro/tasks/pi-slack-agent/evidence/manual-review.md",
+        "docs/integrations/slack.md",
+        "docs/lifecycle-commands.md",
+        "docs/harnesses/overview.md",
+        "docs/harnesses/pi.md",
+        "docs/harnesses/hermes.md",
+        "docs/harnesses/openclaw.md",
+        "docs/connecting.md",
+        "README.md",
+        ".agro/cli/README.md",
+        ".agro/skills/t3/references/sandbox-processes.md",
+        "CHANGELOG.md"
+      ]
+    }
+  ],
+  "reviewed": "1894dfabbbe3e38962b5e370003e1bcc8f5fe478"
+}
