@@ -47,13 +47,13 @@ Location: sandbox, local, at the worktree root.
    Output:
 
    ```text
-     315 docs/integrations/slack.md
+     317 docs/integrations/slack.md
      179 .agro/skills/escalate/SKILL.md
      112 .agro/skills/escalate/references/legacy-web-api.md
-     606 total
+     608 total
    ```
 
-   Compare against the baseline counts: `docs/integrations/slack.md` drops from 336 lines to 315 lines, and `.agro/skills/escalate/SKILL.md` drops from 287 lines to 179 lines. Exit status: `0`.
+   Compare against the baseline counts: `docs/integrations/slack.md` drops from 336 lines to 317 lines, and `.agro/skills/escalate/SKILL.md` drops from 287 lines to 179 lines. Exit status: `0`.
 
 **B. STE prose check and failure path**
 
