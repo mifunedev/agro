@@ -85,8 +85,9 @@
         "bash .agro/skills/ste/scripts/ste-check.sh .agro/tasks/align-slack-escalate-docs/evidence/manual-review.md exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "edeb7caaf8d1b5b91f95c9ca924ccb0bf180e2b8",
+      "notes": "Executed: ste-check.sh .agro/tasks/align-slack-escalate-docs/evidence/manual-review.md (exit 0). Reasoned: Evidence file follows Server, CLI, or API shape with observed outputs, exit codes, line counts, and failure paths.",
       "dependsOn": [
         "US-003"
       ],
