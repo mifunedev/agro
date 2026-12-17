@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# shellcheck source-path=SCRIPTDIR
 #   hermes    client-slack-hermes  `hermes gateway run` — Hermes' native messaging
 #   openclaw  client-openclaw      `openclaw gateway run --bind loopback` — OpenClaw's gateway
 set -u
@@ -18,12 +19,13 @@ FORK_PIN="github:ryaneggz/pi-messenger-bridge#468f02c8fc4a53779bb5dc737b3ecd63e7
 
 usage() {
   echo "Usage:"
-  echo "  gateway slack [--headless]                start the Pi Slack agent (--headless for tmux)"
-  echo "  gateway slack --headless [--attach|--restart|--stop]  manage headless Slack session"
-  echo "  gateway <pi|hermes|openclaw> [--attach]   start/manage client session (pi is deprecated)"
-  echo "  gateway <pi|hermes|openclaw> --restart    restart the session"
-  echo "  gateway <pi|hermes|openclaw> --stop       stop the session"
-  echo "  gateway msg-bridge [--headless]           deprecated alias for 'gateway slack'"
+  echo "  gateway pi [--headless] [--session <id|path>|--resume [id|path]|--continue]  start the Pi Slack agent (--headless for tmux)"
+  echo "  gateway pi --headless [--attach|--restart|--stop]  manage headless Pi session"
+  echo "  gateway <hermes|openclaw> [--attach]      start/manage client session"
+  echo "  gateway <hermes|openclaw> --restart       restart the session"
+  echo "  gateway <hermes|openclaw> --stop          stop the session"
+  echo "  gateway slack [--headless]                deprecated alias for 'gateway pi'"
+  echo "  gateway msg-bridge [--headless]           deprecated alias for 'gateway pi'"
   echo "  gateway status                            show all sessions"
 }
 
@@ -75,12 +77,12 @@ show_status() {
   local b s health
   if slack_lock_read; then
     if [ "$SLACK_OWNER_MODE" = "headless" ]; then
-      echo "  ✓ slack  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)   (tmux attach -t client-slack-pi)"
+      echo "  ✓ pi  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)   (tmux attach -t client-slack-pi)"
     else
-      echo "  ✓ slack  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)"
+      echo "  ✓ pi  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)"
     fi
   else
-    echo "  · client-slack-pi  stopped   (gateway slack)"
+    echo "  · client-slack-pi  stopped   (gateway pi)"
   fi
   for b in hermes openclaw; do
     s=$(session_name "$b")
@@ -225,7 +227,15 @@ start_pi() {
 
   if [ "${headless:-0}" -eq 0 ]; then
     rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
-    pi --extension "$bridge_entry" --extension "$recovery_entry" --append-system-prompt "$slack_prompt_file" --approve <&0 &
+    local pi_args=(--extension "$bridge_entry" --extension "$recovery_entry" --append-system-prompt "$slack_prompt_file" --approve)
+    if [ -n "${pi_session:-}" ]; then
+      pi_args+=(--session "$pi_session")
+    elif [ "${pi_resume_picker:-0}" -eq 1 ]; then
+      pi_args+=(--resume)
+    elif [ "${pi_continue:-0}" -eq 1 ]; then
+      pi_args+=(--continue)
+    fi
+    pi "${pi_args[@]}" <&0 &
     fg_pi_pid=$!
     local pi_rc=0
     wait "$fg_pi_pid" || pi_rc=$?
@@ -253,6 +263,9 @@ start_pi() {
     [ -n "${GATEWAY_STATE_DIR:-}" ] && printf 'export GATEWAY_STATE_DIR=%q\n' "$GATEWAY_STATE_DIR"
     [ -n "${PI_SLACK_APP_TOKEN:-}" ] && printf 'export PI_SLACK_APP_TOKEN=%q\n' "$PI_SLACK_APP_TOKEN"
     [ -n "${PI_SLACK_BOT_TOKEN:-}" ] && printf 'export PI_SLACK_BOT_TOKEN=%q\n' "$PI_SLACK_BOT_TOKEN"
+    printf 'unset PI_SESSION PI_CONTINUE\n'
+    [ -n "${pi_session:-}" ] && printf 'export PI_SESSION=%q\n' "$pi_session"
+    [ "${pi_continue:-0}" -eq 1 ] && printf 'export PI_CONTINUE=1\n'
   } >>"$envf"
 
   if tmux new-session -d -s "$session" \
@@ -332,6 +345,7 @@ start_hermes() {
   } >>"$envf"
 
   local supervisor_cmd
+  # shellcheck disable=SC2016
   printf -v supervisor_cmd '. %q; rm -f %q; exec bash "$HARNESS/.devcontainer/client-slack-supervise.sh"' "$envf" "$envf"
   printf -v supervisor_cmd 'bash -c %q' "$supervisor_cmd"
   if tmux new-session -d -s "$session" "$supervisor_cmd"; then
@@ -376,6 +390,7 @@ start_openclaw() {
   } >>"$envf"
 
   local supervisor_cmd
+  # shellcheck disable=SC2016
   printf -v supervisor_cmd '. %q; rm -f %q; exec bash "$HARNESS/.devcontainer/client-slack-supervise.sh"' "$envf" "$envf"
   printf -v supervisor_cmd 'bash -c %q' "$supervisor_cmd"
   if tmux new-session -d -s "$session" "$supervisor_cmd"; then
@@ -392,13 +407,9 @@ is_slack=0
 case "$cmd" in
   status|--status) show_status; exit 0 ;;
   -h|--help)       usage; exit 0 ;;
-  slack)           is_slack=1 ;;
-  pi)
-    echo "[gateway] warning: 'agro gateway pi' is deprecated; use 'agro gateway slack' instead (kept until the next major release)." >&2
-    is_slack=1
-    ;;
-  msg-bridge|msgbridge)
-    echo "[gateway] warning: 'agro gateway $cmd' is deprecated; use 'agro gateway slack' instead (kept until the next major release)." >&2
+  pi)              is_slack=1 ;;
+  slack|msg-bridge|msgbridge)
+    echo "[gateway] warning: 'agro gateway $cmd' is deprecated; use 'agro gateway pi' instead (kept until the next major release)." >&2
     is_slack=1
     ;;
   hermes|openclaw) ;;
@@ -409,19 +420,105 @@ backend="$cmd"; shift
 [ "$is_slack" -eq 1 ] && backend="pi"
 
 action="start"; attach=0; headless=0
-for arg in "$@"; do
-  case "$arg" in
-    --headless) headless=1 ;;
-    --attach)   attach=1 ;;
-    --restart)  action="restart" ;;
-    --stop)     action="stop" ;;
-    *)          echo "[gateway] unknown option: $arg" >&2; usage >&2; exit 2 ;;
+pi_session=""; pi_resume_picker=0; pi_continue=0; session_flag_count=0
+while [ "$#" -gt 0 ]; do
+  case "$1" in
+    --headless) headless=1; shift ;;
+    --attach)   attach=1; shift ;;
+    --restart)  action="restart"; shift ;;
+    --stop)     action="stop"; shift ;;
+    --session)
+      if [ "$#" -lt 2 ] || [ -z "$2" ] || [[ "$2" == -* ]]; then
+        echo "[gateway] --session requires a session ID or file path." >&2
+        exit 2
+      fi
+      if [ "$session_flag_count" -gt 0 ]; then
+        echo "[gateway] --session, --resume/-r, and --continue/-c are mutually exclusive and may only be specified once." >&2
+        exit 2
+      fi
+      pi_session="$2"
+      session_flag_count=$((session_flag_count + 1))
+      shift 2
+      ;;
+    --session=*)
+      session_val="${1#--session=}"
+      if [ -z "$session_val" ] || [[ "$session_val" == -* ]]; then
+        echo "[gateway] --session requires a non-empty session ID or file path." >&2
+        exit 2
+      fi
+      if [ "$session_flag_count" -gt 0 ]; then
+        echo "[gateway] --session, --resume/-r, and --continue/-c are mutually exclusive and may only be specified once." >&2
+        exit 2
+      fi
+      pi_session="$session_val"
+      session_flag_count=$((session_flag_count + 1))
+      shift
+      ;;
+    --resume=*)
+      session_val="${1#--resume=}"
+      if [ -z "$session_val" ] || [[ "$session_val" == -* ]]; then
+        echo "[gateway] --resume= requires a non-empty session ID or file path." >&2
+        exit 2
+      fi
+      if [ "$session_flag_count" -gt 0 ]; then
+        echo "[gateway] --session, --resume/-r, and --continue/-c are mutually exclusive and may only be specified once." >&2
+        exit 2
+      fi
+      pi_session="$session_val"
+      session_flag_count=$((session_flag_count + 1))
+      shift
+      ;;
+    --resume|-r)
+      if [ "$session_flag_count" -gt 0 ]; then
+        echo "[gateway] --session, --resume/-r, and --continue/-c are mutually exclusive and may only be specified once." >&2
+        exit 2
+      fi
+      if [ "$#" -ge 2 ] && [ -n "$2" ] && [[ "$2" != -* ]]; then
+        pi_session="$2"
+        session_flag_count=$((session_flag_count + 1))
+        shift 2
+      else
+        pi_resume_picker=1
+        session_flag_count=$((session_flag_count + 1))
+        shift
+      fi
+      ;;
+    --continue|-c)
+      if [ "$session_flag_count" -gt 0 ]; then
+        echo "[gateway] --session, --resume/-r, and --continue/-c are mutually exclusive and may only be specified once." >&2
+        exit 2
+      fi
+      pi_continue=1
+      session_flag_count=$((session_flag_count + 1))
+      shift
+      ;;
+    *) echo "[gateway] unknown option: $1" >&2; usage >&2; exit 2 ;;
   esac
 done
 
+if [ "$is_slack" -eq 0 ] && [ "$session_flag_count" -gt 0 ]; then
+  echo "[gateway] --session, --resume/-r, and --continue/-c are only supported for 'agro gateway pi'." >&2
+  exit 2
+fi
+
+if [ "$is_slack" -eq 1 ] && [ "$session_flag_count" -gt 0 ]; then
+  if [ "$action" = "stop" ]; then
+    echo "[gateway] --session, --resume/-r, and --continue/-c cannot be combined with --stop." >&2
+    exit 2
+  fi
+  if [ "$attach" -eq 1 ] && [ "$action" != "restart" ]; then
+    echo "[gateway] --session, --resume/-r, and --continue/-c cannot be combined with --attach without --restart." >&2
+    exit 2
+  fi
+  if [ "$pi_resume_picker" -eq 1 ] && [ "$headless" -eq 1 ]; then
+    echo "[gateway] --resume without a session ID requires an interactive terminal; in --headless mode use --resume <id|path>, --session <id|path>, or --continue." >&2
+    exit 2
+  fi
+fi
+
 if [ "$is_slack" -eq 1 ] && { [ "$attach" -eq 1 ] || [ "$action" = "restart" ] || [ "$action" = "stop" ]; }; then
   if [ "$headless" -eq 0 ]; then
-    echo "[gateway] --attach, --restart, and --stop require --headless for 'agro gateway slack'." >&2
+    echo "[gateway] --attach, --restart, and --stop require --headless for 'agro gateway pi'." >&2
     echo "[gateway] pass --headless for tmux sessions, or manage foreground sessions in their Herdr tab." >&2
     exit 2
   fi

@@ -28,6 +28,7 @@ if [ "$BACKEND" = pi ]; then
   if [ ! -f "$SLACK_LOCK_SCRIPT" ]; then
     SLACK_LOCK_SCRIPT="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.agro/scripts/slack-lock.sh"
   fi
+  # shellcheck source-path=SCRIPTDIR
   # shellcheck source=../.agro/scripts/slack-lock.sh
   . "$SLACK_LOCK_SCRIPT"
 
@@ -104,7 +105,14 @@ while true; do
              pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
     WD=$!
 
-    pi --extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve 2>>"$LOG" <&0 &
+    pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)
+    if [ -n "${PI_SESSION:-}" ]; then
+      pi_args+=(--session "$PI_SESSION")
+    elif [ "${PI_CONTINUE:-0}" = "1" ]; then
+      pi_args+=(--continue)
+    fi
+
+    pi "${pi_args[@]}" 2>>"$LOG" <&0 &
     PI_PID=$!
     wait "$PI_PID"
     rc=$?
