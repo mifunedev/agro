@@ -19,8 +19,9 @@
         "npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "a629b05ea7c67f336d2547993d992c4324f25285",
+      "notes": "Executed: ste-check.sh docs/integrations/slack.md (exit 0); vitest run docs-reference.test.ts (exit 0, 4/4 passed). Reasoned: Two Slack setups table at top with working anchors, Session reattachment deduplicated to one table, Delayed Pi replies condensed to 4 bullets, essential sections preserved (336 -> 323 lines).",
       "dependsOn": [],
       "files": [
         "docs/integrations/slack.md"
