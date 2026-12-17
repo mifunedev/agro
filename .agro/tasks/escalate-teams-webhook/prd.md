@@ -123,3 +123,8 @@ None.
 - [ ] D8: PR is ready (`isDraft: false`) against `development`, `next.sh` reports `done`, and GitHub Actions CI is green.
 
 ## Lessons
+
+- **Secret allow-list coupling.** Claim: `agro secret set AGRO_ESCALATE_TEAMS_WEBHOOK_URL` fails unless `SECRET_KEYS` in `.agro/cli/src/lib/secrets.ts` lists the key. Evidence: `secrets.ts` rejects any unlisted key, and `escalate-env.test.ts` calls `runSecretSet`. Outcome: fixed in this PR (US-001, commit `78fcc74b`).
+- **Formatter duplication and eager Slack lookup.** Claim: `escalate.sh` duplicated the Teams and Slack message blocks and read `AGRO_ESCALATE_SLACK_WEBHOOK_URL` even when Teams was active. Evidence: D5 simplify pass inspected `origin/development...HEAD`. Outcome: fixed in this PR (commit `e1dbce27`).
+- **Code review nits (D6).** Claim: Code review found no real findings and four discretionary nits: dead `envDir` setup in `escalate-env.test.ts`, missing tests for empty `AGRO_ESCALATE_TEAMS_WEBHOOK_URL=""` and combined `--supervisor` plus Teams delivery, `curl --config` quoting for malformed URLs, and two Slack-only mentions in `SKILL.md`. Evidence: Independent review of `origin/development...HEAD`. Outcome: fixed in this PR (dead `envDir` removed and both edge-case tests added in commit `edcdd112`); dropped (`curl --config` keeps `printf 'url = "%s"\n'` per brief contract, and `SKILL.md` edits stay minimal alongside PR #1784).
+- **Local sandbox test baseline.** Claim: `.agro/cli/src/__tests__/bundle-identity.test.ts` fails in this sandbox with `ENOENT` on `startup.log`. Evidence: Observed identically on base `f75e22aa` and final `edcdd112`, while GitHub Actions CI runs `Typecheck, Build & Test` cleanly. Outcome: dropped (pre-existing sandbox environment baseline failure outside this PR).

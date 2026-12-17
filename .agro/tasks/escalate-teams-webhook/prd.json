@@ -4,6 +4,7 @@
   "branchName": "feat/1785-escalate-teams-webhook",
   "description": "Support Microsoft Teams Incoming Webhook (AGRO_ESCALATE_TEAMS_WEBHOOK_URL) in agro escalate with priority over Slack.",
   "review": true,
+  "reviewed": "edcdd112646354e9ad8aa185d0ecb2bae07a4ee7",
   "pr": 1786,
   "userStories": [
     {
