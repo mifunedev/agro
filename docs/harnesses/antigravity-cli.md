@@ -87,6 +87,27 @@ This lets unattended tasks run with no interactive prompt blocks.
 
 `--mode` accepts three values: `default` (ask for approval before an edit), `accept-edits` (accept file edits with no prompt), and `plan` (plan the work with no edit).
 
+## Security hooks
+
+AGRO keeps the canonical Antigravity CLI hook files at `.agro/hooks/agy-hooks.json` and `.agro/hooks/agro-agy-hook.sh`.
+
+In the workspace, `.agro/scripts/link-providers.sh` exposes the hook config through a symlink:
+
+```text
+.agents/hooks.json -> ../.agro/hooks/agy-hooks.json
+```
+
+For global sandbox use, `.devcontainer/Dockerfile` and `.devcontainer/entrypoint.sh` seed `~/.gemini/config/hooks.json` (mode `0644`) and `~/.gemini/config/agro-agy-hook.sh` (mode `0755`). When either target file already exists, container boot leaves the existing file unchanged.
+
+The configuration runs four `PreToolUse` guards before tool calls:
+
+- `deny-env-dump.sh` blocks environment dumps and secret-file reads on `run_command`.
+- `warn-devtcp.sh` warns on `/dev/tcp` and `/dev/udp` use in `run_command`.
+- `deny-secret-paths.sh` blocks secret paths on file-access tools.
+- `cc-safety-net hook --agy-cli` blocks destructive shell commands on `run_command`.
+
+To bypass `cc-safety-net` for one command, set `CC_SAFETY_NET_OFF=1`.
+
 ## Status line
 
 Sandbox provisioning installs `.agro/install/antigravity-statusline.sh` to `~/.gemini/antigravity-cli/statusline.sh` with mode `0755`. When `~/.gemini/antigravity-cli/settings.json` does not exist, sandbox provisioning writes `~/.gemini/antigravity-cli/settings.json` at mode `0600` with `statusLine` configured for `~/.gemini/antigravity-cli/statusline.sh`.
