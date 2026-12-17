@@ -2,6 +2,7 @@
   "project": "agro",
   "slug": "gateway-pi-session",
   "issue": 1778,
+  "pr": 1779,
   "branchName": "feat/1778-gateway-pi-session",
   "baseBranch": "development",
   "review": false,
