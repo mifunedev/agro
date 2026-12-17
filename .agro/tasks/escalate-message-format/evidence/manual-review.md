@@ -1,0 +1,100 @@
+# Manual Review: Escalate Message Format (US-003)
+
+Dry-run verification of `.agro/skills/escalate/scripts/escalate.sh --dry-run` using fresh temporary state (`mktemp -d`, cleaned up on exit), inline environment variables, and no real webhook URL passed on the command line.
+
+## Scenario 1: Inside Herdr with long `--response` and `ESCALATE_RESPONSE_MAX_CHARS=40`
+
+### Command
+
+```bash
+tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && \
+cat <<'EOF' > "$tmp/herdr"
+#!/usr/bin/env bash
+if [ "$1" = "pane" ] && [ "$2" = "current" ]; then
+  printf '{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t8","label":"advisor-escalate","pane_id":"wE:pA"}}}\n'
+  exit 0
+fi
+exit 1
+EOF
+chmod +x "$tmp/herdr" && \
+PATH="$tmp:$PATH" \
+USER=sandbox \
+AGRO_SUPERVISOR_PANE="" \
+AGRO_ESCALATE_SLACK_WEBHOOK_URL="" \
+ESCALATE_STATE_DIR="$tmp/state" \
+ESCALATE_LOG="$tmp/escalations.jsonl" \
+ESCALATE_RESPONSE_MAX_CHARS=40 \
+bash .agro/skills/escalate/scripts/escalate.sh \
+  --dry-run \
+  --host prod-node-1 \
+  --summary "Deploy blocked by missing approval" \
+  --needs "Approve production rollout" \
+  --response "Deployment paused after preflight check failed on prod-node-1: awaiting manual confirmation from operator"
+```
+
+### Exit Status
+
+`0`
+
+### Output
+
+```json
+{
+  "dryRun": true,
+  "supervisor": "",
+  "webhookConfigured": true,
+  "text": "*Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA\n*Resume:* `herdr pane focus wE:pA`\n_2026-12-17T05:57:21Z_"
+}
+```
+
+### Verified
+
+- Header renders `<user>@<host>` as `sandbox@prod-node-1`.
+- `*Where:*` renders `workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA`.
+- `*Response:*` is truncated at 40 characters with `...`: `Deployment paused after preflight check ...`.
+- `*Resume:*` is auto-derived from the Herdr pane ID as `` `herdr pane focus wE:pA` ``.
+
+## Scenario 2: Outside Herdr with explicit `--resume`
+
+### Command
+
+```bash
+tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && \
+cat <<'EOF' > "$tmp/herdr"
+#!/usr/bin/env bash
+exit 1
+EOF
+chmod +x "$tmp/herdr" && \
+PATH="$tmp:$PATH" \
+USER=sandbox \
+AGRO_SUPERVISOR_PANE="" \
+AGRO_ESCALATE_SLACK_WEBHOOK_URL="" \
+ESCALATE_STATE_DIR="$tmp/state" \
+ESCALATE_LOG="$tmp/escalations.jsonl" \
+bash .agro/skills/escalate/scripts/escalate.sh \
+  --dry-run \
+  --host prod-node-1 \
+  --summary "Migration needs operator sign-off" \
+  --needs "Approve schema migration" \
+  --resume "agro shell dev-box"
+```
+
+### Exit Status
+
+`0`
+
+### Output
+
+```json
+{
+  "dryRun": true,
+  "supervisor": "",
+  "webhookConfigured": true,
+  "text": "*Escalation* (sandbox@prod-node-1 · development)\nMigration needs operator sign-off\n\n*Needs:* Approve schema migration\n*Resume:* `agro shell dev-box`\n_2026-12-17T05:57:29Z_"
+}
+```
+
+### Verified
+
+- `*Where:*` is omitted when `herdr` exits non-zero.
+- `*Resume:*` renders the explicit command `` `agro shell dev-box` ``.
