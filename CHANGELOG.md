@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add Microsoft Teams Incoming Webhook support (`AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) to `agro escalate`, taking priority over Slack when configured and posting an Adaptive Card ([#1785](https://github.com/mifunedev/agro/issues/1785)).
 
+### Changed
+
+- Align `docs/integrations/slack.md` and `/escalate` documentation with foreground `agro gateway pi`, webhook-only `agro escalate`, and legacy Web API helper boundaries ([#1783](https://github.com/mifunedev/agro/issues/1783)).
+
 ## [0.52.0] - 2026-12-17
 
 ### Added
