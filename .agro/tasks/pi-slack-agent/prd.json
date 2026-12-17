@@ -5,6 +5,7 @@
   "description": "Pi Slack agent: move Slack to foreground agro gateway slack in Herdr, reserve tmux for --headless, add pre-launch probes, guided TTY setup, atomic ownership locking, and print-only native guidance for Hermes and OpenClaw.",
   "pr": 1768,
   "review": true,
+  "blocked": "Live Slack verification (US-012) is blocked on missing prerequisites in this sandbox: (1) PI_SLACK_APP_TOKEN is not set in /home/sandbox/harness/.env or the process environment (PI_SLACK_BOT_TOKEN is present), (2) ~/.pi/msg-bridge.json is unpaired (trustedUsers: [], channels: {}), and (3) no authorized test Slack channel ID is configured. Operator action needed: run agro secret set PI_SLACK_APP_TOKEN (or complete the interactive agro gateway slack wizard in Herdr slack -> supervisor), pair by DM, and provide the authorized test channel for US-012/US-013.",
   "userStories": [
     {
       "id": "US-001",
