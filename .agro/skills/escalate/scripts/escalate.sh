@@ -6,9 +6,9 @@ PATHS_SH="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../scripts/paths
 if [ -f "$PATHS_SH" ]; then
   # shellcheck source=../../../scripts/paths.sh disable=SC1091
   . "$PATHS_SH"
-  SLACK_ENV="$(agro_env_file "$HARNESS")"
+  ENV_FILE="$(agro_env_file "$HARNESS")"
 else
-  SLACK_ENV="$HARNESS/.devcontainer/.env"
+  ENV_FILE="$HARNESS/.devcontainer/.env"
 fi
 STATE_DIR="${ESCALATE_STATE_DIR:-$HOME/.agro/escalate}"
 LOG_FILE="${ESCALATE_LOG:-$HARNESS/.agro/logs/escalations.jsonl}"
@@ -43,12 +43,13 @@ Options:
   --force                Ignore the quiet window for this key.
   --channel <id>         Accepted for compatibility; ignored for webhook delivery.
   --supervisor <target>  Herdr target of the supervisor session; default is
-                         AGRO_SUPERVISOR_PANE. Delivered before Slack.
+                         AGRO_SUPERVISOR_PANE. Delivered before webhook.
   --dry-run              Print the resolved destinations and the rendered text.
   --help                 Print this text.
 
-Destinations are attempted in order: supervisor, then Slack webhook
-(AGRO_ESCALATE_SLACK_WEBHOOK_URL). A destination that fails is a no-op, never
+Destinations are attempted in order: supervisor, then webhook. When
+AGRO_ESCALATE_TEAMS_WEBHOOK_URL is set, Teams takes priority over
+AGRO_ESCALATE_SLACK_WEBHOOK_URL. A destination that fails is a no-op, never
 an error. The exit code is 0 and stdout carries a destinations object. Read .ok:
 it is true when at least one destination delivered.
 USAGE
@@ -110,9 +111,9 @@ if [ "$clear_key_set" -eq 1 ]; then
 fi
 
 case "$severity" in
-  warn)     severity_icon=':warning:' ;;
-  critical) severity_icon=':rotating_light:' ;;
-  info)     severity_icon=':information_source:' ;;
+  warn)     slack_severity_icon=':warning:'; teams_severity_icon='⚠️' ;;
+  critical) slack_severity_icon=':rotating_light:'; teams_severity_icon='🚨' ;;
+  info)     slack_severity_icon=':information_source:'; teams_severity_icon='ℹ️' ;;
   *)        printf 'escalate: invalid --severity: %s (expected warn, critical, or info)\n' "$severity" >&2; exit 64 ;;
 esac
 
@@ -126,21 +127,34 @@ record() {
   printf '%s\n' "$1" >>"$LOG_FILE" 2>/dev/null || true
 }
 
-slack_reason=''
-if [ -z "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ] && [ -f "$SLACK_ENV" ]; then
-  t=$(grep -E '^AGRO_ESCALATE_SLACK_WEBHOOK_URL=' "$SLACK_ENV" 2>/dev/null | tail -1 | cut -d= -f2- || true)
-  if [[ "$t" == \"*\" && ${#t} -ge 2 ]]; then
-    t="${t#\"}"
-    t="${t%\"}"
-  elif [[ "$t" == \'*\' && ${#t} -ge 2 ]]; then
-    t="${t#\'}"
-    t="${t%\'}"
+resolve_env_var() {
+  local name=$1 val=''
+  val="${!name:-}"
+  if [ -z "$val" ] && [ -f "$ENV_FILE" ]; then
+    val=$(grep -E "^${name}=" "$ENV_FILE" 2>/dev/null | tail -1 | cut -d= -f2- || true)
+    if [[ "$val" == \"*\" && ${#val} -ge 2 ]]; then
+      val="${val#\"}"
+      val="${val%\"}"
+    elif [[ "$val" == \'*\' && ${#val} -ge 2 ]]; then
+      val="${val#\'}"
+      val="${val%\'}"
+    fi
   fi
-  [ -n "$t" ] && AGRO_ESCALATE_SLACK_WEBHOOK_URL="$t"
-  unset t
-fi
-if [ -z "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ]; then
-  slack_reason="no AGRO_ESCALATE_SLACK_WEBHOOK_URL in the environment or $SLACK_ENV"
+  printf '%s' "$val"
+}
+
+teams_webhook_url=$(resolve_env_var AGRO_ESCALATE_TEAMS_WEBHOOK_URL)
+slack_webhook_url=$(resolve_env_var AGRO_ESCALATE_SLACK_WEBHOOK_URL)
+webhook_reason=''
+if [ -n "$teams_webhook_url" ]; then
+  webhook_provider='teams'
+  webhook_url="$teams_webhook_url"
+else
+  webhook_provider='slack'
+  webhook_url="$slack_webhook_url"
+  if [ -z "$webhook_url" ]; then
+    webhook_reason="no AGRO_ESCALATE_TEAMS_WEBHOOK_URL or AGRO_ESCALATE_SLACK_WEBHOOK_URL in the environment or $ENV_FILE"
+  fi
 fi
 
 user="${USER:-$(whoami 2>/dev/null || echo unknown)}"
@@ -262,19 +276,36 @@ if [ -z "$resume" ]; then
   esac
 fi
 
-text=$(printf '%s *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$severity_icon" "$user" "$host" "$branch" "$(date -u +%FT%TZ)" "$summary" "$needs")
-[ -n "$tried" ] && text=$(printf '%s\n• *Tried:* %s' "$text" "$tried")
-[ -n "$formatted_response" ] && text=$(printf '%s\n• *Response:* %s' "$text" "$formatted_response")
-[ -n "$herdr_location" ] && text=$(printf '%s\n• *Where:* %s' "$text" "$herdr_location")
-# shellcheck disable=SC2016
-[ -n "$resume" ] && text=$(printf '%s\n• *Resume:* `%s`' "$text" "$resume")
-[ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
+timestamp=$(date -u +%FT%TZ)
+if [ "$webhook_provider" = 'teams' ]; then
+  teams_header=$(printf '%s **Escalation** (%s@%s · %s) | %s' "$teams_severity_icon" "$user" "$host" "$branch" "$timestamp")
+  text=$(printf '%s\n%s\n\n- **Needs:** %s' "$teams_header" "$summary" "$needs")
+  [ -n "$tried" ] && text=$(printf '%s\n- **Tried:** %s' "$text" "$tried")
+  [ -n "$formatted_response" ] && text=$(printf '%s\n- **Response:** %s' "$text" "$formatted_response")
+  [ -n "$herdr_location" ] && text=$(printf '%s\n- **Where:** %s' "$text" "$herdr_location")
+  # shellcheck disable=SC2016
+  [ -n "$resume" ] && text=$(printf '%s\n- **Resume:** `%s`' "$text" "$resume")
+  [ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
+else
+  text=$(printf '%s *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$slack_severity_icon" "$user" "$host" "$branch" "$timestamp" "$summary" "$needs")
+  [ -n "$tried" ] && text=$(printf '%s\n• *Tried:* %s' "$text" "$tried")
+  [ -n "$formatted_response" ] && text=$(printf '%s\n• *Response:* %s' "$text" "$formatted_response")
+  [ -n "$herdr_location" ] && text=$(printf '%s\n• *Where:* %s' "$text" "$herdr_location")
+  # shellcheck disable=SC2016
+  [ -n "$resume" ] && text=$(printf '%s\n• *Resume:* `%s`' "$text" "$resume")
+  [ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
+fi
 
 if [ "$dry_run" -eq 1 ]; then
   webhook_configured=false
-  [ -n "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ] && webhook_configured=true
-  jq -n --arg supervisor "$supervisor" --argjson webhookConfigured "$webhook_configured" --arg severity "$severity" --arg text "$text" \
-    '{dryRun:true,supervisor:$supervisor,webhookConfigured:$webhookConfigured,severity:$severity,text:$text}'
+  [ -n "$webhook_url" ] && webhook_configured=true
+  jq -n \
+    --arg supervisor "$supervisor" \
+    --arg webhookProvider "$webhook_provider" \
+    --argjson webhookConfigured "$webhook_configured" \
+    --arg severity "$severity" \
+    --arg text "$text" \
+    '{dryRun:true,supervisor:$supervisor,webhookProvider:$webhookProvider,webhookConfigured:$webhookConfigured,severity:$severity,text:$text}'
   exit 0
 fi
 
@@ -314,24 +345,65 @@ if [ -n "$supervisor" ]; then
   fi
 fi
 
-slack_ok=false
-if [ -z "$slack_reason" ]; then
-  payload=$(jq -n --arg text "$text" '{text:$text}')
+webhook_ok=false
+if [ -z "$webhook_reason" ]; then
+  if [ "$webhook_provider" = 'teams' ]; then
+    # shellcheck disable=SC2016
+    payload=$(jq -n \
+      --arg header "$teams_header" \
+      --arg summary "$summary" \
+      --arg needs "$needs" \
+      --arg tried "$tried" \
+      --arg response "$formatted_response" \
+      --arg where "$herdr_location" \
+      --arg resume "$resume" \
+      --arg link "$link" \
+      '{
+        type: "message",
+        attachments: [
+          {
+            contentType: "application/vnd.microsoft.card.adaptive",
+            contentUrl: null,
+            content: {
+              "$schema": "http://adaptivecards.io/schemas/adaptive-card.json",
+              type: "AdaptiveCard",
+              version: "1.4",
+              body: (
+                [
+                  {type: "TextBlock", text: $header, wrap: true},
+                  {type: "TextBlock", text: $summary, wrap: true},
+                  {type: "TextBlock", text: ("**Needs:** " + $needs), wrap: true}
+                ]
+                + (if $tried != "" then [{type: "TextBlock", text: ("**Tried:** " + $tried), wrap: true}] else [] end)
+                + (if $response != "" then [{type: "TextBlock", text: ("**Response:** " + $response), wrap: true}] else [] end)
+                + (if $where != "" then [{type: "TextBlock", text: ("**Where:** " + $where), wrap: true}] else [] end)
+                + (if $resume != "" then [{type: "TextBlock", text: ("**Resume:** `" + $resume + "`"), wrap: true}] else [] end)
+                + (if $link != "" then [{type: "TextBlock", text: $link, wrap: true}] else [] end)
+              )
+            }
+          }
+        ]
+      }')
+    provider_label='Teams'
+  else
+    payload=$(jq -n --arg text "$text" '{text:$text}')
+    provider_label='Slack'
+  fi
   if response=$(printf '%s' "$payload" | curl -sS --max-time "$TIMEOUT" \
-    --config <(printf 'url = "%s"\n' "$AGRO_ESCALATE_SLACK_WEBHOOK_URL") \
+    --config <(printf 'url = "%s"\n' "$webhook_url") \
     -X POST \
     -H 'Content-Type: application/json; charset=utf-8' \
     --data @- \
     -w '\n%{http_code}' 2>/dev/null); then
     http_code="${response##*$'\n'}"
     if [[ "$http_code" =~ ^2[0-9][0-9]$ ]]; then
-      slack_ok=true
-      slack_reason='delivered'
+      webhook_ok=true
+      webhook_reason='delivered'
     else
-      slack_reason="Slack webhook returned HTTP ${http_code:-unknown}"
+      webhook_reason="${provider_label} webhook returned HTTP ${http_code:-unknown}"
     fi
   else
-    slack_reason='transport failure calling Slack webhook'
+    webhook_reason="transport failure calling ${provider_label} webhook"
   fi
 fi
 
@@ -339,21 +411,22 @@ destinations=$(jq -n \
   --argjson supervisorAttempted "$([ -n "$supervisor" ] && echo true || echo false)" \
   --arg supervisorTarget "$supervisor" \
   --argjson supervisorOk "$supervisor_ok" --arg supervisorReason "$supervisor_reason" \
-  --argjson slackOk "$slack_ok" --arg slackReason "$slack_reason" \
+  --arg webhookProvider "$webhook_provider" \
+  --argjson webhookOk "$webhook_ok" --arg webhookReason "$webhook_reason" \
   'if $supervisorAttempted
    then {supervisor:{ok:$supervisorOk,reason:$supervisorReason,target:$supervisorTarget}}
    else {} end
-   + {slack:{ok:$slackOk,reason:$slackReason}}')
+   + {($webhookProvider):{ok:$webhookOk,reason:$webhookReason}}')
 
 ok=false
-{ [ "$supervisor_ok" = true ] || [ "$slack_ok" = true ]; } && ok=true
+{ [ "$supervisor_ok" = true ] || [ "$webhook_ok" = true ]; } && ok=true
 
 if [ "$ok" = true ] && [ -n "$key" ]; then
   mkdir -p "$STATE_DIR"
   date -u +%s >"$(marker_path "$key")"
 fi
 
-first_reason="$slack_reason"
+first_reason="$webhook_reason"
 [ -n "$supervisor" ] && [ "$supervisor_ok" != true ] && first_reason="$supervisor_reason"
 
 record "$(jq -c -n --arg at "$(date -u +%FT%TZ)" --argjson ok "$ok" --argjson destinations "$destinations" \
