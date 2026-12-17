@@ -8,6 +8,7 @@ import { loadRequiredBotScopes } from "../slack-preflight.mjs";
 
 const ROOT = join(import.meta.dirname, "../../..");
 const GATEWAY = join(ROOT, ".agro/scripts/gateway.sh");
+const WIZARD = join(ROOT, ".agro/scripts/slack-wizard.mjs");
 const REQUIRED_BOT_SCOPES = loadRequiredBotScopes(join(ROOT, ".pi/install/slack-manifest.yaml"));
 
 let defaultSlackApiUrl = "";
@@ -488,5 +489,423 @@ describe("US-006: avoid unattended prompts and route TTY setup", () => {
     expect(existsSync(t.npmLog)).toBe(false);
     expect(existsSync(t.piEnv)).toBe(false);
     expect(readFileSync(envPath)).toEqual(originalBytes);
+  });
+});
+
+interface InteractiveStep {
+  waitFor: string;
+  send: string;
+}
+
+interface InteractiveRunResult extends RunResult {
+  remainingSteps: number;
+}
+
+function spawnInteractivePty(
+  cmd: string[],
+  options: {
+    env: NodeJS.ProcessEnv;
+    cwd?: string;
+    steps: InteractiveStep[];
+    timeoutSec?: number;
+  },
+): Promise<InteractiveRunResult> {
+  const pyScript = [
+    "import errno, json, os, pty, select, subprocess, sys, time",
+    "cfg = json.loads(sys.argv[1])",
+    "cmd = cfg['cmd']",
+    "steps = cfg['steps']",
+    "timeout = cfg['timeout']",
+    "master_fd, slave_fd = pty.openpty()",
+    "proc = subprocess.Popen(cmd, stdin=slave_fd, stdout=slave_fd, stderr=subprocess.PIPE, close_fds=True)",
+    "os.close(slave_fd)",
+    "out_chunks = []",
+    "err_chunks = []",
+    "decoded_out = ''",
+    "cursor = 0",
+    "step_idx = 0",
+    "fds = [master_fd, proc.stderr.fileno()]",
+    "err_fd = proc.stderr.fileno()",
+    "deadline = time.monotonic() + timeout",
+    "while fds:",
+    "    if time.monotonic() > deadline:",
+    "        proc.kill()",
+    "        break",
+    "    readable, _, _ = select.select(fds, [], [], 0.05)",
+    "    for fd in readable:",
+    "        try:",
+    "            data = os.read(fd, 4096)",
+    "        except OSError as exc:",
+    "            if exc.errno == errno.EIO:",
+    "                data = b''",
+    "            else:",
+    "                raise",
+    "        if not data:",
+    "            fds.remove(fd)",
+    "            continue",
+    "        if fd == err_fd:",
+    "            err_chunks.append(data)",
+    "        else:",
+    "            out_chunks.append(data)",
+    "            decoded_out += data.decode('utf-8', 'replace')",
+    "    while step_idx < len(steps):",
+    "        needle = steps[step_idx]['waitFor']",
+    "        pos = decoded_out.find(needle, cursor)",
+    "        if pos == -1:",
+    "            break",
+    "        cursor = pos + len(needle)",
+    "        os.write(master_fd, steps[step_idx]['send'].encode('utf-8'))",
+    "        step_idx += 1",
+    "    if proc.poll() is not None and not readable:",
+    "        for fd in list(fds):",
+    "            try:",
+    "                while True:",
+    "                    r, _, _ = select.select([fd], [], [], 0)",
+    "                    if not r:",
+    "                        break",
+    "                    data = os.read(fd, 4096)",
+    "                    if not data:",
+    "                        break",
+    "                    if fd == err_fd:",
+    "                        err_chunks.append(data)",
+    "                    else:",
+    "                        out_chunks.append(data)",
+    "            except OSError:",
+    "                pass",
+    "        break",
+    "rc = proc.wait()",
+    "os.close(master_fd)",
+    "payload = {",
+    "    'status': rc,",
+    "    'stdout': b''.join(out_chunks).decode('utf-8', 'replace'),",
+    "    'stderr': b''.join(err_chunks).decode('utf-8', 'replace'),",
+    "    'remainingSteps': len(steps) - step_idx,",
+    "}",
+    "sys.stdout.write(json.dumps(payload))",
+  ].join("\n");
+
+  return new Promise((resolve, reject) => {
+    const payload = JSON.stringify({
+      cmd,
+      steps: options.steps,
+      timeout: options.timeoutSec ?? 10,
+    });
+    const child = spawn("python3", ["-c", pyScript, payload], {
+      env: options.env,
+      cwd: options.cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (status) => {
+      if (status !== 0) {
+        reject(new Error(`python3 interactive pty harness failed (exit ${status}): ${stderr}`));
+        return;
+      }
+      resolve(JSON.parse(stdout) as InteractiveRunResult);
+    });
+  });
+}
+
+function wizardBaseEnv(extra: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
+  const env: NodeJS.ProcessEnv = {
+    ...process.env,
+    SLACK_API_BASE_URL: defaultSlackApiUrl,
+    ...extra,
+  };
+  if (!("PI_SLACK_APP_TOKEN" in extra)) delete env.PI_SLACK_APP_TOKEN;
+  if (!("PI_SLACK_BOT_TOKEN" in extra)) delete env.PI_SLACK_BOT_TOKEN;
+  if (!("NO_COLOR" in extra)) delete env.NO_COLOR;
+  return env;
+}
+
+describe("US-007: guide first-time configuration", () => {
+  it("guides first-run setup for both missing keys with step progress, Slack paths, masked input, and US-005 validation", async () => {
+    const receivedAuth: Array<{ url: string; auth: string }> = [];
+    const { url } = await startSlackStub((req, res) => {
+      receivedAuth.push({ url: req.url ?? "", auth: String(req.headers.authorization ?? "") });
+      if (req.url === "/apps.connections.open") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true, url: "wss://wss-primary.slack.com/link/?ticket=test" }));
+        return;
+      }
+      if (req.url === "/auth.test") {
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "x-oauth-scopes": REQUIRED_BOT_SCOPES.join(","),
+        });
+        res.end(JSON.stringify({ ok: true, team: "agro-test", user: "agro" }));
+        return;
+      }
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "not_found" }));
+    });
+
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+    const appSecret = "xapp-1-secret-first-run-app";
+    const botSecret = "xoxb-1-secret-first-run-bot";
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ SLACK_API_BASE_URL: url }),
+      cwd: temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).toContain("Step 1 of 2");
+    expect(result.stdout).toContain("Step 2 of 2");
+    expect(result.stdout).toContain("Basic Information -> App-Level Tokens");
+    expect(result.stdout).toContain("OAuth & Permissions -> Bot User OAuth Token");
+    expect(result.stdout).toContain("*".repeat(appSecret.length));
+    expect(result.stdout).toContain("*".repeat(botSecret.length));
+    expect(result.stdout + result.stderr).not.toContain(appSecret);
+    expect(result.stdout + result.stderr).not.toContain(botSecret);
+    expect(result.stdout + result.stderr).not.toContain("secret-first-run");
+    expect(receivedAuth).toEqual([
+      { url: "/apps.connections.open", auth: `Bearer ${appSecret}` },
+      { url: "/auth.test", auth: `Bearer ${botSecret}` },
+    ]);
+  });
+
+  it("prompts only for PI_SLACK_APP_TOKEN when PI_SLACK_BOT_TOKEN is already present", async () => {
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+    const appSecret = "xapp-partial-only-app";
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ PI_SLACK_BOT_TOKEN: "xoxb-existing-bot" }),
+      cwd: temp,
+      steps: [{ waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` }],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).toContain("Step 1 of 1");
+    expect(result.stdout).toContain("PI_SLACK_APP_TOKEN");
+    expect(result.stdout).toContain("Basic Information -> App-Level Tokens");
+    expect(result.stdout).not.toContain("PI_SLACK_BOT_TOKEN");
+    expect(result.stdout).not.toContain("OAuth & Permissions -> Bot User OAuth Token");
+    expect(result.stdout + result.stderr).not.toContain(appSecret);
+    expect(result.stdout + result.stderr).not.toContain("xoxb-existing-bot");
+  });
+
+  it("prompts only for PI_SLACK_BOT_TOKEN when PI_SLACK_APP_TOKEN is already present", async () => {
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+    const botSecret = "xoxb-partial-only-bot";
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ PI_SLACK_APP_TOKEN: "xapp-existing-app" }),
+      cwd: temp,
+      steps: [{ waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` }],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).toContain("Step 1 of 1");
+    expect(result.stdout).toContain("PI_SLACK_BOT_TOKEN");
+    expect(result.stdout).toContain("OAuth & Permissions -> Bot User OAuth Token");
+    expect(result.stdout).not.toContain("PI_SLACK_APP_TOKEN");
+    expect(result.stdout).not.toContain("Basic Information -> App-Level Tokens");
+    expect(result.stdout + result.stderr).not.toContain(botSecret);
+    expect(result.stdout + result.stderr).not.toContain("xapp-existing-app");
+  });
+
+  it("supports backspace editing in masked input and validates the corrected token", async () => {
+    const expectedApp = "xapp-backspace-clean";
+    let receivedToken = "";
+    const { url } = await startSlackStub((req, res) => {
+      receivedToken = String(req.headers.authorization ?? "");
+      if (req.url === "/apps.connections.open" && receivedToken === `Bearer ${expectedApp}`) {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true, url: "wss://example.invalid" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "invalid_auth" }));
+    });
+
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ SLACK_API_BASE_URL: url, PI_SLACK_BOT_TOKEN: "xoxb-existing" }),
+      cwd: temp,
+      steps: [{ waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${expectedApp}XY\x7f\x7f\r` }],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(receivedToken).toBe(`Bearer ${expectedApp}`);
+    expect(result.stdout + result.stderr).not.toContain(expectedApp);
+  });
+
+  it("lets the operator retry a failed key without re-entering an already-validated key", async () => {
+    const appCalls: string[] = [];
+    const botCalls: string[] = [];
+    const { url } = await startSlackStub((req, res) => {
+      const auth = String(req.headers.authorization ?? "");
+      if (req.url === "/apps.connections.open") {
+        appCalls.push(auth);
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true, url: "wss://example.invalid" }));
+        return;
+      }
+      if (req.url === "/auth.test") {
+        botCalls.push(auth);
+        if (auth === "Bearer xoxb-good-retry") {
+          res.writeHead(200, {
+            "content-type": "application/json",
+            "x-oauth-scopes": REQUIRED_BOT_SCOPES.join(","),
+          });
+          res.end(JSON.stringify({ ok: true, team: "agro-test", user: "agro" }));
+          return;
+        }
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "invalid_auth" }));
+        return;
+      }
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "not_found" }));
+    });
+
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ SLACK_API_BASE_URL: url }),
+      cwd: temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: "xapp-good-once\r" },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-bad-attempt\r" },
+        { waitFor: "Retry PI_SLACK_BOT_TOKEN", send: "r" },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-good-retry\r" },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(appCalls).toEqual(["Bearer xapp-good-once"]);
+    expect(botCalls).toEqual(["Bearer xoxb-bad-attempt", "Bearer xoxb-good-retry"]);
+    expect(result.stdout).toContain("auth.test");
+    expect(result.stdout).toContain("rejected credentials");
+    expect(result.stdout + result.stderr).not.toContain("xapp-good-once");
+    expect(result.stdout + result.stderr).not.toContain("xoxb-bad-attempt");
+    expect(result.stdout + result.stderr).not.toContain("xoxb-good-retry");
+  });
+
+  it.each([
+    { label: "Ctrl-C", key: "\x03" },
+    { label: "Escape", key: "\x1b" },
+  ])("exits 0 cleanly with zero writes when canceled via $label", async ({ key }) => {
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv(),
+      cwd: temp,
+      steps: [{ waitFor: "Enter PI_SLACK_APP_TOKEN", send: `xapp-partial${key}` }],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout.toLowerCase()).toContain("cancel");
+    expect(result.stdout + result.stderr).not.toContain("xapp-partial");
+    expect(existsSync(envFile)).toBe(false);
+  });
+
+  it("exits 0 cleanly when cancel is selected at the retry prompt", async () => {
+    const { url } = await startSlackStub((_req, res) => {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "invalid_auth" }));
+    });
+
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ SLACK_API_BASE_URL: url, PI_SLACK_BOT_TOKEN: "xoxb-existing" }),
+      cwd: temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: "xapp-bad-cancel\r" },
+        { waitFor: "Retry PI_SLACK_APP_TOKEN", send: "c" },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout.toLowerCase()).toContain("cancel");
+    expect(result.stdout + result.stderr).not.toContain("xapp-bad-cancel");
+    expect(existsSync(envFile)).toBe(false);
+  });
+
+  it("honors NO_COLOR=1 by emitting plain text with zero ANSI escape sequences", async () => {
+    let botAttempt = 0;
+    const { url } = await startSlackStub((req, res) => {
+      if (req.url === "/apps.connections.open") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: true, url: "wss://example.invalid" }));
+        return;
+      }
+      if (req.url === "/auth.test") {
+        botAttempt += 1;
+        if (botAttempt === 1) {
+          res.writeHead(200, { "content-type": "application/json" });
+          res.end(JSON.stringify({ ok: false, error: "invalid_auth" }));
+          return;
+        }
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "x-oauth-scopes": REQUIRED_BOT_SCOPES.join(","),
+        });
+        res.end(JSON.stringify({ ok: true, team: "agro-test", user: "agro" }));
+        return;
+      }
+      res.writeHead(404, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "not_found" }));
+    });
+
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us007-"));
+    tempDirs.push(temp);
+    const envFile = join(temp, ".env");
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ SLACK_API_BASE_URL: url, NO_COLOR: "1" }),
+      cwd: temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: "xapp-nocolor-app\r" },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-nocolor-bad\r" },
+        { waitFor: "Retry PI_SLACK_BOT_TOKEN", send: "r" },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-nocolor-good\r" },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).not.toMatch(/\x1b\[/);
+    expect(result.stderr).not.toMatch(/\x1b\[/);
+    expect(result.stdout).toContain("Step 1 of 2");
+    expect(result.stdout).toContain("Step 2 of 2");
   });
 });
