@@ -92,8 +92,8 @@
         "The transcript removes every temporary directory it creates."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 0d5c4a97532eb32c1ed115efe637b36cee440d6b. Recorded observed transcripts for Scenarios A-D using sanctioned vitest runners (33/33 + 17/17) and direct CLI outputs for cc-safety-net and link-providers.sh --check.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -101,7 +101,8 @@
       ],
       "files": [
         ".agro/tasks/agy-security-hooks/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "0d5c4a97532eb32c1ed115efe637b36cee440d6b"
     }
   ],
   "pr": 1788
