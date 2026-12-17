@@ -41,8 +41,9 @@
         "bash .agro/scripts/link-providers.sh --check exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "86657a49c8ea42fcc788a6ebf68ac66625cd9fbb",
+      "notes": "Executed: ste-check.sh .agro/skills/escalate/SKILL.md .agro/skills/escalate/references/legacy-web-api.md (exit 0); link-providers.sh --check (exit 0); vitest standard-skills-link/skill-shell-portability/prompt-miner-retirement (exit 0, 53/53 passed). Reasoned: Drifts 1-3 fixed, legacy Web API reference extracted to references/legacy-web-api.md (SKILL.md 287 -> 187 lines).",
       "dependsOn": [],
       "files": [
         ".agro/skills/escalate/SKILL.md",
