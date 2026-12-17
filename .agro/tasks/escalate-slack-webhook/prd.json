@@ -18,8 +18,8 @@
         "CHANGELOG.md includes one entry under ## [Unreleased] describing the webhook change."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: ./node_modules/.bin/vitest run --pool=forks .agro/cli/src/lib/__tests__/secrets.test.ts .agro/scripts/__tests__/escalate-env.test.ts (exit 0, 21/21 passed); bash .agro/skills/escalate/scripts/test-escalate-decision.sh (exit 0); shellcheck -S warning .agro/skills/escalate/scripts/*.sh (exit 0); git grep legacy refs in escalate.sh (0 matches); CHANGELOG.md updated.",
       "dependsOn": [],
       "files": [
         ".agro/skills/escalate/scripts/escalate.sh",
@@ -29,7 +29,8 @@
         ".agro/skills/escalate/scripts/test-escalate-decision.sh",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "7d41c38f"
     },
     {
       "id": "US-002",
