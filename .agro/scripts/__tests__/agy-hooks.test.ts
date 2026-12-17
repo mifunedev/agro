@@ -310,14 +310,20 @@ describe.concurrent("Antigravity CLI hooks config and symlink wiring", () => {
     expect(fileGroup?.hooks[0].command).toContain("deny-secret-paths.sh");
   });
 
-  it("executes the portable command from .agents/ working directory", async () => {
+  it.each([
+    [".agents/", join(ROOT, ".agents")],
+    ["workspace root", ROOT],
+  ])("executes the portable command from %s without global fallbacks", async (_label, cwd) => {
     const cfg: AgyHooksConfig = JSON.parse(readFileSync(CONFIG, "utf8"));
     const runGroup = cfg["agro-security-guards"]!.PreToolUse!.find((g) => g.matcher === "run_command")!;
     const result = await runWithInput(
       "sh",
       ["-c", runGroup.hooks[0].command],
       JSON.stringify(runCommandPayload("env")),
-      { cwd: join(ROOT, ".agents") },
+      {
+        cwd,
+        env: { ...process.env, HOME: "/nonexistent", AGRO_PROJECT_ROOT: "/nonexistent" },
+      },
     );
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).decision).toBe("deny");

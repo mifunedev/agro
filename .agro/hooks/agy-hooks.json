@@ -7,12 +7,12 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh -c 'for f in ../.agro/hooks/agro-agy-hook.sh \"${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/agro-agy-hook.sh\" ./agro-agy-hook.sh \"$HOME/.gemini/config/agro-agy-hook.sh\"; do [ -x \"$f\" ] && exec bash \"$f\" deny-env-dump.sh; done; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
+            "command": "sh -c 'for f in ../.agro/hooks/agro-agy-hook.sh .agro/hooks/agro-agy-hook.sh \"${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/agro-agy-hook.sh\" ./agro-agy-hook.sh \"$HOME/.gemini/config/agro-agy-hook.sh\"; do [ -x \"$f\" ] && exec bash \"$f\" deny-env-dump.sh; done; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
             "timeout": 10
           },
           {
             "type": "command",
-            "command": "sh -c 'for f in ../.agro/hooks/agro-agy-hook.sh \"${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/agro-agy-hook.sh\" ./agro-agy-hook.sh \"$HOME/.gemini/config/agro-agy-hook.sh\"; do [ -x \"$f\" ] && exec bash \"$f\" warn-devtcp.sh; done; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
+            "command": "sh -c 'for f in ../.agro/hooks/agro-agy-hook.sh .agro/hooks/agro-agy-hook.sh \"${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/agro-agy-hook.sh\" ./agro-agy-hook.sh \"$HOME/.gemini/config/agro-agy-hook.sh\"; do [ -x \"$f\" ] && exec bash \"$f\" warn-devtcp.sh; done; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
             "timeout": 10
           },
           {
@@ -27,7 +27,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "sh -c 'for f in ../.agro/hooks/agro-agy-hook.sh \"${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/agro-agy-hook.sh\" ./agro-agy-hook.sh \"$HOME/.gemini/config/agro-agy-hook.sh\"; do [ -x \"$f\" ] && exec bash \"$f\" deny-secret-paths.sh; done; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
+            "command": "sh -c 'for f in ../.agro/hooks/agro-agy-hook.sh .agro/hooks/agro-agy-hook.sh \"${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/agro-agy-hook.sh\" ./agro-agy-hook.sh \"$HOME/.gemini/config/agro-agy-hook.sh\"; do [ -x \"$f\" ] && exec bash \"$f\" deny-secret-paths.sh; done; printf \"{\\\"decision\\\":\\\"allow\\\"}\\n\"'",
             "timeout": 10
           }
         ]
