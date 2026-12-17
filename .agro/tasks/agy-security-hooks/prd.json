@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1787-agy-security-hooks",
+  "description": "Bake Antigravity CLI (agy) security hooks into the AGRO harness with canonical sources in .agro/hooks/, a tracked .agents/hooks.json symlink, sandbox image and entrypoint seeding into ~/.gemini/config/, tests, and docs.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Canonical Antigravity CLI hook adapter, config, and provider symlink",
+      "description": "As an operator, I want canonical Antigravity CLI hook files in `.agro/hooks/` and `.agents/hooks.json` so that `agy` enforces AGRO security guards.",
+      "acceptanceCriteria": [
+        "`.agro/hooks/agro-agy-hook.sh` exists with executable mode `0755` and passes `bash -n .agro/hooks/agro-agy-hook.sh`.",
+        "`.agro/hooks/agro-agy-hook.sh` translates `agy` camelCase `PreToolUse` stdin JSON (`toolCall.name`, `toolCall.args.CommandLine` or `command`, and file path fields `Path`, `AbsolutePath`, `TargetFile`, `DirectoryPath`, `SearchPath`, `SearchDirectory`, `file_path`, `path`) into canonical `.agro/hooks/` snake_case JSON (`tool_name`, `tool_input.command`, `tool_input.file_path`, `tool_input.path`).",
+        "`.agro/hooks/agro-agy-hook.sh` resolves a bare hook filename against its own directory, `${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks`, and `$(git rev-parse --show-toplevel)/.agro/hooks`, and emits `{\"decision\":\"allow\"}` when the target hook is missing or non-executable.",
+        "`.agro/hooks/agro-agy-hook.sh` maps canonical `permissionDecision: \"deny\"` and non-zero hook exits to `{\"decision\":\"deny\",\"reason\":...}`, maps `permissionDecision: \"ask\"` to `{\"decision\":\"ask\",\"reason\":...}`, forwards `stderr` warnings from exit-0 hooks such as `warn-devtcp.sh`, and emits `{\"decision\":\"allow\"}` otherwise.",
+        "`.agro/hooks/agy-hooks.json` configures `agro-security-guards` `PreToolUse` hooks for `run_command` (`deny-env-dump.sh`, `warn-devtcp.sh`, `cc-safety-net hook --agy-cli` with `CC_SAFETY_NET_OFF=1` escape hatch) and file tools (`read_file|write_file|edit_file|view_file|write_to_file|replace_file_content|multi_replace_file_content|grep_search|find_by_name|list_dir` running `deny-secret-paths.sh`).",
+        "`.agents/hooks.json` is a tracked symlink pointing to `../.agro/hooks/agy-hooks.json`, and `bash .agro/scripts/link-providers.sh --check` verifies `.agro/hooks/agro-agy-hook.sh`, `.agro/hooks/agy-hooks.json`, and `.agents/hooks.json`.",
+        "`.agro/scripts/__tests__/agy-hooks.test.ts` verifies `deny-env-dump.sh`, `warn-devtcp.sh`, `deny-secret-paths.sh`, `cc-safety-net hook --agy-cli`, `CC_SAFETY_NET_OFF=1`, and adapter edge cases on `agy` `PreToolUse` payloads, and passes with `./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/agy-hooks.test.ts .agro/scripts/__tests__/standard-skills-link.test.ts .agro/scripts/__tests__/hermes-links.test.ts`."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/agro-agy-hook.sh",
+        ".agro/hooks/agy-hooks.json",
+        ".agents/hooks.json",
+        ".agro/scripts/link-providers.sh",
+        ".agro/scripts/__tests__/agy-hooks.test.ts",
+        ".agro/scripts/__tests__/hermes-links.test.ts",
+        ".agro/scripts/__tests__/standard-skills-link.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Bake Antigravity CLI hooks into sandbox image and entrypoint seeding",
+      "description": "As an operator, I want `.devcontainer/Dockerfile` and `.devcontainer/entrypoint.sh` to seed `~/.gemini/config/agro-agy-hook.sh` and `~/.gemini/config/hooks.json` so that every new and existing sandbox runs `agy` security hooks globally across all workspaces.",
+      "acceptanceCriteria": [
+        "`.devcontainer/Dockerfile` installs `.agro/hooks/agro-agy-hook.sh` to `/home/sandbox/.gemini/config/agro-agy-hook.sh` with mode `0755` and installs `.agro/hooks/agy-hooks.json` to `/home/sandbox/.gemini/config/hooks.json` with mode `0644`, both owned by `sandbox:sandbox`.",
+        "`seed_antigravity_config` in `.devcontainer/entrypoint.sh` seeds a missing `<dest>/.gemini/config/agro-agy-hook.sh` (`0755`) and `<dest>/.gemini/config/hooks.json` (`0644`) from `${AGRO_HOME_SEED_SRC:-/opt/home-seed}/.gemini/config/` with fallback to `${AGRO_IMAGE_SEED_SRC:-/opt/agro-seed}/.agro/hooks/`.",
+        "`seed_antigravity_config` leaves an existing `<dest>/.gemini/config/agro-agy-hook.sh` or `<dest>/.gemini/config/hooks.json` unchanged on re-run.",
+        "`.agro/scripts/__tests__/entrypoint-seed.test.ts` and `.agro/cli/src/__tests__/harness-catalog.test.ts` cover the new image and entrypoint seeding behavior and pass with `./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/entrypoint-seed.test.ts .agro/cli/src/__tests__/harness-catalog.test.ts`."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".devcontainer/Dockerfile",
+        ".devcontainer/entrypoint.sh",
+        ".agro/scripts/__tests__/entrypoint-seed.test.ts",
+        ".agro/cli/src/__tests__/harness-catalog.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Document Antigravity CLI security hooks and update changelog",
+      "description": "As an operator, I want user-facing documentation and `CHANGELOG.md` updated so that Antigravity CLI security hook wiring, seeding, and escape hatches are accurately documented.",
+      "acceptanceCriteria": [
+        "`docs/harnesses/antigravity-cli.md` includes a `## Security hooks` section describing `.agro/hooks/agy-hooks.json`, `.agro/hooks/agro-agy-hook.sh`, `.agents/hooks.json`, `~/.gemini/config/` seeding, and `CC_SAFETY_NET_OFF=1`.",
+        "`docs/security-considerations.md` documents Antigravity CLI under Section 2 (Wiring) and Section 3 (`cc-safety-net hook --agy-cli`).",
+        "`docs/agro-directory-layout.md` lists `.agents/hooks.json` -> `../.agro/hooks/agy-hooks.json` in the provider exposure table.",
+        "`CHANGELOG.md` adds one concise entry under `## [Unreleased]` / `### Added` (at most 250 characters) linking `#1787`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/antigravity-cli.md docs/security-considerations.md docs/agro-directory-layout.md` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002"],
+      "files": [
+        "docs/harnesses/antigravity-cli.md",
+        "docs/security-considerations.md",
+        "docs/agro-directory-layout.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Capture manual review evidence",
+      "description": "As a reviewer, I want a reproducible command transcript at `.agro/tasks/agy-security-hooks/evidence/manual-review.md` so that I can verify hook decisions, `cc-safety-net --agy-cli`, and fresh-home seeding directly.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/agy-security-hooks/evidence/manual-review.md` records observed commands, outputs, and exit codes for `agro-agy-hook.sh` (`deny-env-dump.sh`, `warn-devtcp.sh`, `deny-secret-paths.sh`), `cc-safety-net hook --agy-cli` (allow, deny, `CC_SAFETY_NET_OFF=1`), `link-providers.sh --check`, and `seed_antigravity_config` on a fresh temp home directory.",
+        "The transcript removes every temporary directory it creates."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002", "US-003"],
+      "files": [
+        ".agro/tasks/agy-security-hooks/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
