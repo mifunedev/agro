@@ -55,16 +55,16 @@ bash .agro/skills/escalate/scripts/escalate.sh \
   "dryRun": true,
   "supervisor": "",
   "webhookConfigured": true,
-  "text": "🚨 *Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)\n*Resume:* `agy --resume sess-42`\n_2026-12-17T06:45:54Z_"
+  "text": ":warning: *Escalation* (sandbox@prod-node-1 · development) | 2026-12-17T06:48:06Z\nDeploy blocked by missing approval\n\n• *Needs:* Approve production rollout\n• *Response:* Deployment paused after preflight check ...\n• *Where:* workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)\n• *Resume:* `agy --resume sess-42`"
 }
 ```
 
 ### Verified
 
-- Header renders `🚨 *Escalation* (<user>@<host> · <branch>)` with `sandbox@prod-node-1`.
-- `*Where:*` renders `workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)`.
-- `*Response:*` is truncated at 40 characters with `...`: `Deployment paused after preflight check ...`.
-- `*Resume:*` is auto-derived from the detected harness and session as `` `agy --resume sess-42` ``.
+- Header renders `:warning: *Escalation* (<user>@<host> · <branch>) | <timestamp>` with `sandbox@prod-node-1` and no trailing `_<timestamp>_` line.
+- `• *Where:*` renders `workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)`.
+- `• *Response:*` is truncated at 40 characters with `...`: `Deployment paused after preflight check ...`.
+- `• *Resume:*` is auto-derived from the detected harness and session as `` `agy --resume sess-42` ``.
 
 ## Scenario 2: Outside Herdr with explicit `--resume`
 
@@ -102,11 +102,11 @@ bash .agro/skills/escalate/scripts/escalate.sh \
   "dryRun": true,
   "supervisor": "",
   "webhookConfigured": true,
-  "text": "🚨 *Escalation* (sandbox@prod-node-1 · development)\nMigration needs operator sign-off\n\n*Needs:* Approve schema migration\n*Resume:* `agro shell dev-box`\n_2026-12-17T06:35:12Z_"
+  "text": ":warning: *Escalation* (sandbox@prod-node-1 · development) | 2026-12-17T06:48:06Z\nMigration needs operator sign-off\n\n• *Needs:* Approve schema migration\n• *Resume:* `agro shell dev-box`"
 }
 ```
 
 ### Verified
 
-- `*Where:*` is omitted when `herdr` exits non-zero.
-- `*Resume:*` renders the explicit command `` `agro shell dev-box` ``.
+- `• *Where:*` is omitted when `herdr` exits non-zero.
+- `• *Resume:*` renders the explicit command `` `agro shell dev-box` ``.

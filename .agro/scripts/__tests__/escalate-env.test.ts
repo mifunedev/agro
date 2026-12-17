@@ -206,18 +206,20 @@ describe("escalate message formatting", () => {
       AGRO_HOST: "env-host",
       SANDBOX_NAME: "sbx-host",
     });
-    expect(withFlag).toMatch(/^🚨 \*Escalation\* \(alice@flag-host · /);
+    expect(withFlag).toMatch(/^:warning: \*Escalation\* \(alice@flag-host · [^\n)]+\) \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
+    expect(withFlag).toContain("\n• *Needs:* decision");
+    expect(withFlag).not.toMatch(/\n_\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z_$/);
 
     const withAgroHost = runDry([], {
       AGRO_HOST: "env-host",
       SANDBOX_NAME: "sbx-host",
     });
-    expect(withAgroHost).toMatch(/^🚨 \*Escalation\* \(alice@env-host · /);
+    expect(withAgroHost).toMatch(/^:warning: \*Escalation\* \(alice@env-host · [^\n)]+\) \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
 
     const withSandbox = runDry([], {
       SANDBOX_NAME: "sbx-host",
     });
-    expect(withSandbox).toMatch(/^🚨 \*Escalation\* \(alice@sbx-host · /);
+    expect(withSandbox).toMatch(/^:warning: \*Escalation\* \(alice@sbx-host · [^\n)]+\) \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
   });
 
   it("auto-detects Herdr workspace, tab, and agent labels alongside IDs and derives harness resume command", () => {
@@ -254,8 +256,8 @@ describe("escalate message formatting", () => {
       { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
     );
     const { text } = JSON.parse(stdout) as { text: string };
-    expect(text).toContain("*Where:* workspace antigravity (wE) · tab supervisor (wE:t1) · pane agy (wE:p1)");
-    expect(text).toContain("*Resume:* `agy --resume sess-agy-1`");
+    expect(text).toContain("• *Where:* workspace antigravity (wE) · tab supervisor (wE:t1) · pane agy (wE:p1)");
+    expect(text).toContain("• *Resume:* `agy --resume sess-agy-1`");
   });
 
   it("falls back to bare Herdr IDs when secondary label lookups fail or return empty", () => {
@@ -280,7 +282,7 @@ describe("escalate message formatting", () => {
       { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
     );
     const { text } = JSON.parse(stdout) as { text: string };
-    expect(text).toContain("*Where:* workspace wE · tab wE:t1 · pane wE:p1");
+    expect(text).toContain("• *Where:* workspace wE · tab wE:t1 · pane wE:p1");
     expect(text).not.toContain("*Resume:*");
   });
 
@@ -296,23 +298,23 @@ describe("escalate message formatting", () => {
       return (JSON.parse(stdout) as { text: string }).text;
     };
 
-    expect(runDry(["--harness", "agy", "--session", "abc-1"])).toContain("*Resume:* `agy --resume abc-1`");
-    expect(runDry(["--harness", "agy"])).toContain("*Resume:* `agy --resume`");
+    expect(runDry(["--harness", "agy", "--session", "abc-1"])).toContain("• *Resume:* `agy --resume abc-1`");
+    expect(runDry(["--harness", "agy"])).toContain("• *Resume:* `agy --resume`");
 
     expect(runDry(["--harness", "claude"], { CLAUDE_SESSION_ID: "cl-42" })).toContain(
-      "*Resume:* `claude --resume cl-42`",
+      "• *Resume:* `claude --resume cl-42`",
     );
-    expect(runDry(["--harness", "Claude"])).toContain("*Resume:* `claude --resume`");
+    expect(runDry(["--harness", "Claude"])).toContain("• *Resume:* `claude --resume`");
 
     expect(runDry([], { AGRO_HARNESS: "codex", AGRO_SESSION_ID: "cx-9" })).toContain(
-      "*Resume:* `codex resume cx-9`",
+      "• *Resume:* `codex resume cx-9`",
     );
-    expect(runDry([], { AGRO_HARNESS: "codex" })).toContain("*Resume:* `codex resume --last`");
+    expect(runDry([], { AGRO_HARNESS: "codex" })).toContain("• *Resume:* `codex resume --last`");
 
     expect(runDry(["--harness", "pi", "--session", "/tmp/pi.jsonl"])).toContain(
-      "*Resume:* `pi --session /tmp/pi.jsonl`",
+      "• *Resume:* `pi --session /tmp/pi.jsonl`",
     );
-    expect(runDry(["--harness", "pi"])).toContain("*Resume:* `pi --resume`");
+    expect(runDry(["--harness", "pi"])).toContain("• *Resume:* `pi --resume`");
 
     expect(runDry(["--harness", "unknown-tool", "--session", "x"])).not.toContain("*Resume:*");
   });
@@ -339,7 +341,7 @@ describe("escalate message formatting", () => {
       { env: baseEnv(fixture), encoding: "utf8" },
     );
     const { text } = JSON.parse(stdout) as { text: string };
-    expect(text).toContain("*Resume:* `pi --session /home/sandbox/.pi/s1.jsonl`");
+    expect(text).toContain("• *Resume:* `pi --session /home/sandbox/.pi/s1.jsonl`");
   });
 
   it("omits *Where:* and *Resume:* when herdr fails", () => {
@@ -376,7 +378,7 @@ describe("escalate message formatting", () => {
       },
     );
     const { text } = JSON.parse(stdout) as { text: string };
-    expect(text).toContain("*Response:* line one line t...");
+    expect(text).toContain("• *Response:* line one line t...");
   });
 
   it("uses explicit --resume verbatim over auto-detected harness resume command", () => {
@@ -406,8 +408,8 @@ describe("escalate message formatting", () => {
       { env: baseEnv(fixture), encoding: "utf8" },
     );
     const { text } = JSON.parse(stdout) as { text: string };
-    expect(text).toContain("*Where:* workspace ws-1 · tab build (tab-2) · pane agy (pane-3)");
-    expect(text).toContain("*Resume:* `agro shell brain-1`");
+    expect(text).toContain("• *Where:* workspace ws-1 · tab build (tab-2) · pane agy (pane-3)");
+    expect(text).toContain("• *Resume:* `agro shell brain-1`");
     expect(text).not.toContain("agy --resume sess-9");
   });
 });

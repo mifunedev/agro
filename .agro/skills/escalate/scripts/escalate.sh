@@ -223,13 +223,12 @@ if [ -z "$resume" ]; then
   esac
 fi
 
-text=$(printf '🚨 *Escalation* (%s@%s · %s)\n%s\n\n*Needs:* %s' "$user" "$host" "$branch" "$summary" "$needs")
-[ -n "$tried" ] && text=$(printf '%s\n*Tried:* %s' "$text" "$tried")
-[ -n "$formatted_response" ] && text=$(printf '%s\n*Response:* %s' "$text" "$formatted_response")
-[ -n "$herdr_location" ] && text=$(printf '%s\n*Where:* %s' "$text" "$herdr_location")
-[ -n "$resume" ] && text=$(printf '%s\n*Resume:* `%s`' "$text" "$resume")
+text=$(printf ':warning: *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$user" "$host" "$branch" "$(date -u +%FT%TZ)" "$summary" "$needs")
+[ -n "$tried" ] && text=$(printf '%s\n• *Tried:* %s' "$text" "$tried")
+[ -n "$formatted_response" ] && text=$(printf '%s\n• *Response:* %s' "$text" "$formatted_response")
+[ -n "$herdr_location" ] && text=$(printf '%s\n• *Where:* %s' "$text" "$herdr_location")
+[ -n "$resume" ] && text=$(printf '%s\n• *Resume:* `%s`' "$text" "$resume")
 [ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
-text=$(printf '%s\n_%s_' "$text" "$(date -u +%FT%TZ)")
 
 if [ "$dry_run" -eq 1 ]; then
   webhook_configured=false
