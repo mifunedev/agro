@@ -43,7 +43,7 @@ bash .agro/skills/escalate/scripts/escalate.sh \
   "dryRun": true,
   "supervisor": "",
   "webhookConfigured": true,
-  "text": "*Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA\n*Resume:* `herdr agent focus wE:pA`\n_2026-12-17T06:13:47Z_"
+  "text": "*Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA\n*Resume:* `herdr agent attach wE:pA`\n_2026-12-17T06:20:38Z_"
 }
 ```
 
@@ -52,7 +52,7 @@ bash .agro/skills/escalate/scripts/escalate.sh \
 - Header renders `<user>@<host>` as `sandbox@prod-node-1`.
 - `*Where:*` renders `workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA`.
 - `*Response:*` is truncated at 40 characters with `...`: `Deployment paused after preflight check ...`.
-- `*Resume:*` is auto-derived from the Herdr pane ID as `` `herdr agent focus wE:pA` ``.
+- `*Resume:*` is auto-derived from the Herdr pane ID as `` `herdr agent attach wE:pA` ``.
 
 ## Scenario 2: Outside Herdr with explicit `--resume`
 

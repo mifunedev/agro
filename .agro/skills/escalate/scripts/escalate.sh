@@ -151,7 +151,7 @@ fi
 
 if [ -z "$resume" ]; then
   if [ -n "$pane_id" ]; then
-    resume="herdr agent focus $pane_id"
+    resume="herdr agent attach $pane_id"
   elif [ -n "$tab_id" ]; then
     resume="herdr tab focus $tab_id"
   fi

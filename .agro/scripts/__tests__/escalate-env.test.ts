@@ -240,7 +240,7 @@ describe("escalate message formatting", () => {
     );
     const { text } = JSON.parse(stdout) as { text: string };
     expect(text).toContain("*Where:* workspace ws-1 · tab build (tab-2) · pane pane-3");
-    expect(text).toContain("*Resume:* `herdr agent focus pane-3`");
+    expect(text).toContain("*Resume:* `herdr agent attach pane-3`");
   });
 
   it("falls back to herdr tab focus when pane_id is empty and tab_id is present", () => {
@@ -305,7 +305,7 @@ describe("escalate message formatting", () => {
     expect(text).toContain("*Response:* line one line t...");
   });
 
-  it("uses explicit --resume verbatim over auto-detected Herdr agent focus", () => {
+  it("uses explicit --resume verbatim over auto-detected Herdr agent attach", () => {
     const fixture = makeFixture();
     writeFileSync(
       join(fixture.bin, "herdr"),
@@ -334,6 +334,6 @@ describe("escalate message formatting", () => {
     const { text } = JSON.parse(stdout) as { text: string };
     expect(text).toContain("*Where:* workspace ws-1 · tab build (tab-2) · pane pane-3");
     expect(text).toContain("*Resume:* `agro shell brain-1`");
-    expect(text).not.toContain("herdr agent focus pane-3");
+    expect(text).not.toContain("herdr agent attach pane-3");
   });
 });
