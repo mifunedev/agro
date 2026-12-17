@@ -32,8 +32,8 @@ No mechanism scans commit contents for a pasted secret.
 
 ## 2. Secret-exposure hooks — ENFORCED
 
-The sandbox runs Claude Code with `bypassPermissions` and Codex with
-`approval_policy = "never"`. The permission engine is off, so a deny list alone
+The sandbox runs Claude Code and Antigravity CLI with `bypassPermissions`, and
+Codex with `approval_policy = "never"`. The permission engine is off, so a deny list alone
 does not hold. Deterministic hooks in [`.agro/hooks/`](../.agro/hooks/) run
 before each tool call. `.claude/hooks` is a symlink to `.agro/hooks`.
 
@@ -71,6 +71,10 @@ Wiring:
 
 - **Claude Code**: `hooks.PreToolUse` in [`.claude/settings.json`](../.claude/settings.json)
   runs all three hooks. `permissions.deny` repeats the same patterns.
+- **Antigravity CLI**: [`.agro/hooks/agy-hooks.json`](../.agro/hooks/agy-hooks.json)
+  (exposed at `.agents/hooks.json` and seeded to `~/.gemini/config/hooks.json`)
+  runs `deny-env-dump.sh`, `warn-devtcp.sh`, and `deny-secret-paths.sh` through
+  [`.agro/hooks/agro-agy-hook.sh`](../.agro/hooks/agro-agy-hook.sh).
 - **Codex**: [`.codex/hooks.json`](../.codex/hooks.json) runs `deny-env-dump.sh`
   and `.codex/hooks/deny-local-settings.sh`. Codex cannot prompt, so the Codex
   wrapper turns each ask into a deny.
@@ -99,7 +103,8 @@ parser protections. Section 2's independent secret hooks remain in place.
 - `CC_SAFETY_NET_STRICT=1` denies shell syntax that the guard cannot parse.
   `CC_SAFETY_NET_WORKTREE=1` allows a bare `git reset --hard` inside a linked
   worktree.
-- Claude Code and Codex run the guard as a `Bash` hook. Pi loads
+- Claude Code and Codex run the guard as a `Bash` hook. Antigravity CLI runs
+  `cc-safety-net hook --agy-cli` on `run_command`. Pi loads
   `npm:cc-safety-net@2.6.8` from [`.pi/settings.json`](../.pi/settings.json).
   Hermes has no guard.
 
@@ -110,17 +115,19 @@ Allow decisions produce no output. Denials return JSON with
 `hookSpecificOutput.permissionDecision: "deny"` and exit code 0.
 
 The new guard denies shell reads of `.env`, SSH private keys, and `.npmrc`.
-Pi also checks file-tool calls. Claude Code and Codex retain their Bash-only
-cc-safety-net matchers; their independent file guards remain unchanged.
+Pi also checks file-tool calls. Claude Code, Antigravity CLI, and Codex retain
+their shell-command cc-safety-net matchers; their independent file guards remain
+unchanged.
 Strict parsing can deny harmless interpreter literals that contain secret-path
 text. Existing v1 custom rules need migration review before use with v2.
 These guards prevent accidents, not deliberate evasion.
 
 To override a false positive, use one of these:
 
-1. Set `CC_SAFETY_NET_OFF=1`. Only Claude Code and Codex processes that start
-   after the change read the flag. Pi ignores the flag. To turn the guard off in
-   Pi, remove the package from `.pi/settings.json` and restart the Pi session.
+1. Set `CC_SAFETY_NET_OFF=1`. Only Claude Code, Codex, and Antigravity CLI
+   processes that start after the change read the flag. Pi ignores the flag. To
+   turn the guard off in Pi, remove the package from `.pi/settings.json` and
+   restart the Pi session.
 2. Run the operation through
    `bash .agro/scripts/git-maintenance.sh <subcommand>`. The guard does not read
    script files. To delete a remote branch, run

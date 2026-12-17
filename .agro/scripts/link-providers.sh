@@ -6,11 +6,13 @@ PROTECTED_PATHS_FILE=".claude/protected-paths.txt"
 CC_SAFETY_NET_PIN="2.6.8"
 
 required_files=(
+  ".agro/hooks/agy-hooks.json"
   ".agro/skills/git/SKILL.md"
   ".agro/skills/t3/references/sandbox-processes.md"
 )
 
 required_execs=(
+  ".agro/hooks/agro-agy-hook.sh"
   ".agro/hooks/deny-env-dump.sh"
   ".agro/hooks/deny-secret-paths.sh"
   ".agro/hooks/warn-devtcp.sh"
@@ -22,6 +24,7 @@ required_execs=(
 
 provider_links=(
   ".agents/skills|../.agro/skills"
+  ".agents/hooks.json|../.agro/hooks/agy-hooks.json"
   ".claude/skills|../.agro/skills"
   ".claude/hooks|../.agro/hooks"
 )

@@ -285,4 +285,121 @@ describe("entrypoint seed_antigravity_config", () => {
     expect(statSync(join(configDir, "statusline.sh")).mode & 0o777).toBe(0o755);
     expect(readFileSync(join(configDir, "settings.json"), "utf8")).toBe(existingSettings);
   });
+
+  it("seeds .gemini/config/agro-agy-hook.sh (0755) and .gemini/config/hooks.json (0644) from AGRO_HOME_SEED_SRC on a fresh home", () => {
+    const dest = join(tmp(), "fresh-home");
+    const homeSeed = tmp();
+    const seedHook = "#!/usr/bin/env bash\necho home-hook\n";
+    const seedHooksJson = '{"agro-security-guards":{"enabled":true}}\n';
+    mkdirSync(join(homeSeed, ".gemini", "config"), { recursive: true });
+    writeFileSync(join(homeSeed, ".gemini", "config", "agro-agy-hook.sh"), seedHook, {
+      mode: 0o644,
+    });
+    writeFileSync(join(homeSeed, ".gemini", "config", "hooks.json"), seedHooksJson, {
+      mode: 0o600,
+    });
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: join(tmp(), "missing"),
+    });
+
+    const hookPath = join(dest, ".gemini", "config", "agro-agy-hook.sh");
+    const hooksJsonPath = join(dest, ".gemini", "config", "hooks.json");
+    expect(existsSync(hookPath)).toBe(true);
+    expect(existsSync(hooksJsonPath)).toBe(true);
+    expect(readFileSync(hookPath, "utf8")).toBe(seedHook);
+    expect(readFileSync(hooksJsonPath, "utf8")).toBe(seedHooksJson);
+    expect(statSync(hookPath).mode & 0o777).toBe(0o755);
+    expect(statSync(hooksJsonPath).mode & 0o777).toBe(0o644);
+  });
+
+  it("falls back to AGRO_IMAGE_SEED_SRC for agro-agy-hook.sh and hooks.json when home seed files are absent", () => {
+    const dest = tmp();
+    const emptyHomeSeed = tmp();
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: emptyHomeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    const hookPath = join(dest, ".gemini", "config", "agro-agy-hook.sh");
+    const hooksJsonPath = join(dest, ".gemini", "config", "hooks.json");
+    expect(existsSync(hookPath)).toBe(true);
+    expect(existsSync(hooksJsonPath)).toBe(true);
+    expect(statSync(hookPath).mode & 0o777).toBe(0o755);
+    expect(statSync(hooksJsonPath).mode & 0o777).toBe(0o644);
+    expect(readFileSync(hookPath, "utf8")).toBe(
+      readFileSync(join(ROOT, ".agro/hooks/agro-agy-hook.sh"), "utf8"),
+    );
+    expect(readFileSync(hooksJsonPath, "utf8")).toBe(
+      readFileSync(join(ROOT, ".agro/hooks/agy-hooks.json"), "utf8"),
+    );
+  });
+
+  it("leaves existing agro-agy-hook.sh and hooks.json unchanged on re-run", () => {
+    const dest = tmp();
+    const homeSeed = tmp();
+    mkdirSync(join(homeSeed, ".gemini", "config"), { recursive: true });
+    writeFileSync(join(homeSeed, ".gemini", "config", "agro-agy-hook.sh"), "#!/usr/bin/env bash\necho seed\n");
+    writeFileSync(join(homeSeed, ".gemini", "config", "hooks.json"), '{"seed":true}\n');
+
+    const hooksDir = join(dest, ".gemini", "config");
+    mkdirSync(hooksDir, { recursive: true });
+    const customHook = "#!/usr/bin/env bash\necho custom-hook\n";
+    const customHooksJson = '{"custom":true}\n';
+    writeFileSync(join(hooksDir, "agro-agy-hook.sh"), customHook, { mode: 0o700 });
+    writeFileSync(join(hooksDir, "hooks.json"), customHooksJson, { mode: 0o600 });
+
+    runAntigravitySeed(dest, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    expect(readFileSync(join(hooksDir, "agro-agy-hook.sh"), "utf8")).toBe(customHook);
+    expect(readFileSync(join(hooksDir, "hooks.json"), "utf8")).toBe(customHooksJson);
+    expect(statSync(join(hooksDir, "agro-agy-hook.sh")).mode & 0o777).toBe(0o700);
+    expect(statSync(join(hooksDir, "hooks.json")).mode & 0o777).toBe(0o600);
+  });
+
+  it("seeds a missing hooks.json without overwriting an existing agro-agy-hook.sh and vice versa", () => {
+    const homeSeed = tmp();
+    const seedHook = "#!/usr/bin/env bash\necho seeded-hook\n";
+    const seedHooksJson = '{"seeded":true}\n';
+    mkdirSync(join(homeSeed, ".gemini", "config"), { recursive: true });
+    writeFileSync(join(homeSeed, ".gemini", "config", "agro-agy-hook.sh"), seedHook);
+    writeFileSync(join(homeSeed, ".gemini", "config", "hooks.json"), seedHooksJson);
+
+    const destMissingJson = tmp();
+    const hooksDirA = join(destMissingJson, ".gemini", "config");
+    mkdirSync(hooksDirA, { recursive: true });
+    const existingHook = "#!/usr/bin/env bash\necho existing-hook\n";
+    writeFileSync(join(hooksDirA, "agro-agy-hook.sh"), existingHook, { mode: 0o700 });
+
+    runAntigravitySeed(destMissingJson, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    expect(readFileSync(join(hooksDirA, "agro-agy-hook.sh"), "utf8")).toBe(existingHook);
+    expect(statSync(join(hooksDirA, "agro-agy-hook.sh")).mode & 0o777).toBe(0o700);
+    expect(readFileSync(join(hooksDirA, "hooks.json"), "utf8")).toBe(seedHooksJson);
+    expect(statSync(join(hooksDirA, "hooks.json")).mode & 0o777).toBe(0o644);
+
+    const destMissingHook = tmp();
+    const hooksDirB = join(destMissingHook, ".gemini", "config");
+    mkdirSync(hooksDirB, { recursive: true });
+    const existingHooksJson = '{"existing":true}\n';
+    writeFileSync(join(hooksDirB, "hooks.json"), existingHooksJson, { mode: 0o600 });
+
+    runAntigravitySeed(destMissingHook, {
+      AGRO_HOME_SEED_SRC: homeSeed,
+      AGRO_IMAGE_SEED_SRC: ROOT,
+    });
+
+    expect(readFileSync(join(hooksDirB, "hooks.json"), "utf8")).toBe(existingHooksJson);
+    expect(statSync(join(hooksDirB, "hooks.json")).mode & 0o777).toBe(0o600);
+    expect(readFileSync(join(hooksDirB, "agro-agy-hook.sh"), "utf8")).toBe(seedHook);
+    expect(statSync(join(hooksDirB, "agro-agy-hook.sh")).mode & 0o777).toBe(0o755);
+  });
 });

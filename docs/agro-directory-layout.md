@@ -33,6 +33,7 @@ Git tracks the shared skills and hooks in `.agro/`. The
 | Surface | Target |
 | --- | --- |
 | `.agents/skills` | `../.agro/skills` |
+| `.agents/hooks.json` | `../.agro/hooks/agy-hooks.json` |
 | `.claude/skills` | `../.agro/skills` |
 | `.claude/hooks` | `../.agro/hooks` |
 | `.hermes/skills/agro` | `../../.agro/skills`, when Hermes integration applies. |

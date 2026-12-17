@@ -135,11 +135,17 @@ describe("harness catalog", () => {
       expect(DOCKERFILE).toContain("alias agy='agy --dangerously-skip-permissions'");
       expect(DOCKERFILE).toContain("/home/sandbox/.gemini/antigravity-cli/statusline.sh");
       expect(DOCKERFILE).toContain("/home/sandbox/.gemini/antigravity-cli/settings.json");
+      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/config/agro-agy-hook.sh");
+      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/config/hooks.json");
       expect(DOCKERFILE).toContain('"defaultPermissionMode": "bypassPermissions"');
       expect(DOCKERFILE).toContain(
         '"statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}',
       );
       expect(ENTRYPOINT).toContain("seed_antigravity_config");
+      expect(ENTRYPOINT).toContain(".gemini/config");
+      expect(ENTRYPOINT).toContain("agro-agy-hook.sh");
+      expect(ENTRYPOINT).toContain("agy-hooks.json");
+      expect(ENTRYPOINT).toContain("hooks.json");
       expect(ENTRYPOINT).toContain('"defaultPermissionMode": "bypassPermissions"');
       expect(ENTRYPOINT).toContain(
         '"statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}',
