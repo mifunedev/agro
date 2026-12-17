@@ -1,15 +1,14 @@
 # Legacy Slack Web API helpers
 
-`escalate-timeouts.sh` and `escalate-decision.sh` are separate from
-`escalate.sh`'s webhook-only send path. Webhook-only `escalate.sh` returns no
-Slack `channel` or `ts`. Both helpers apply only to callers that already hold
-pre-existing Slack Web API `channel` and `ts` records.
+`escalate-timeouts.sh` and `escalate-decision.sh` are separate from webhook-only
+`escalate.sh`, which returns no Slack `channel` or `ts`. Use both helpers only
+when a caller already holds Slack Web API `channel` and `ts` records.
 
 ## Check unanswered timeouts
 
-Use `escalate-timeouts.sh` when a caller already holds pending Slack Web API
-escalations with a `channel` and `ts`. The caller owns the pending queue and the
-close action. The script adds no scheduler, polling, or queue storage.
+When a caller holds pending Slack Web API escalations with `channel` and `ts`,
+run `escalate-timeouts.sh`. The caller owns the pending queue and the close
+action. The script adds no scheduler, polling, or queue storage.
 
 Expiry is not approval. Expiry never authorizes the blocked action.
 
@@ -28,8 +27,8 @@ threshold must be a positive integer. `ESCALATE_EXPIRE_AFTER` must exceed
 `ESCALATE_REMIND_AFTER`.
 
 The script emits one JSON object. A false top-level `.ok` reports at least one
-failed decision read or failed Slack notice. The command can still exit 0 when
-`.ok` is false.
+failed decision read or failed Slack notice. Even when `.ok` is `false`, the
+command can exit `0`.
 
 ```json
 {
@@ -77,15 +76,15 @@ failed decision read or failed Slack notice. The command can still exit 0 when
 `blockedActionExecuted` stays `false`. A caller must never treat `expired` as
 `approve`.
 
-`notice.ok` means Slack accepted the reminder or expiry notice. The script sets
-`notice.ok` to `true` for an existing marker because Slack already accepted that
-notice in an earlier run. For an expired record, `.notice.ok:false` means the
-expiry notice failed. The caller still receives `state:"expired"` and must not
-execute the blocked action.
+`notice.ok` means Slack accepted the reminder or expiry notice. For an existing
+marker, the script sets `notice.ok` to `true` because Slack accepted that notice
+in an earlier run. For an expired record, `.notice.ok:false` means the expiry
+notice failed. The caller still receives `state:"expired"` and must not execute
+the blocked action.
 
-The script reads decisions before each real reminder or expiry transition. The
-script does not read decisions during `--dry-run`. `--dry-run` writes no marker,
-writes no log, and sends no Slack message.
+Before each real reminder or expiry transition, the script reads decisions.
+During `--dry-run`, the script reads no decisions, writes no marker or log, and
+sends no Slack message.
 
 The script stores markers in `ESCALATE_STATE_DIR`, else `~/.agro/escalate`. The
 script writes `timeout_reminder_<hash>` and `timeout_expiry_<hash>` marker files.
@@ -96,10 +95,8 @@ later run can retry.
 
 ## Read one decision
 
-Use `escalate-decision.sh` when a caller already holds a Slack Web API message
-`channel` and `ts`. The script reads reactions and thread replies on the message
-identified by `--channel` and `--ts`. When the caller is ready to check the
-message, run:
+When a caller holds a Slack Web API message `channel` and `ts`, run
+`escalate-decision.sh` to read reactions and thread replies on that message:
 
 ```bash
 bash .agro/skills/escalate/scripts/escalate-decision.sh \

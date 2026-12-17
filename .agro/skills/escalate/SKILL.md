@@ -50,9 +50,8 @@ status.
 | An action needs consent the session cannot give — restart infrastructure, spend budget, publish externally, change identity | A problem the session can fix, retry, or route around itself |
 | A finding will rot unseen before the next run | A finding already sits where the operator will see it |
 
-An escalation that names no decision is a log line. The script requires
-`--needs` for exactly that reason. A caller who cannot state the human decision
-is reporting, not escalating.
+The script requires `--needs` because an escalation must name a human decision.
+Without a human decision, log the status instead of escalating.
 
 ## Destinations
 
@@ -63,42 +62,36 @@ The script attempts two destinations in this order.
 | 1 | Supervisor session | `herdr agent send <target>` then `herdr pane send-keys <target> Enter` | `--supervisor`, else `AGRO_SUPERVISOR_PANE` |
 | 2 | Operator Slack channel | Slack Incoming Webhook (`POST`) | `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` from `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`) |
 
-The supervisor runs an advisor in a Herdr pane and reads that pane. The
-supervisor acts on a live escalation before the Slack channel reaches a person.
+The supervisor monitors advisor panes and acts on a live escalation before Slack
+reaches a person. Because `herdr agent send` writes text without submitting, the
+script follows with `herdr pane send-keys <target> Enter`.
 
-`herdr agent send` writes the text into the pane and submits nothing. The
-following `herdr pane send-keys <target> Enter` submits the text. The script
-makes both calls.
-
-Non-supervisor callers, such as standalone scripts or hooks targeting a Herdr
-pane, pass `--supervisor <target>` or set `AGRO_SUPERVISOR_PANE`. The
-`/supervisor` skill clears `AGRO_SUPERVISOR_PANE` when starting an advisor tab,
-so advisors never message back to the supervisor.
+When starting an advisor tab, `/supervisor` clears `AGRO_SUPERVISOR_PANE` so
+advisors never message back to the supervisor. Standalone scripts or hooks
+targeting a Herdr pane pass `--supervisor <target>` or set
+`AGRO_SUPERVISOR_PANE`.
 
 ## Rules
 
 1. **Say what you already tried.** An operator who cannot tell what the session
    attempted must redo the diagnosis before acting. Use `--tried`.
-2. **Pass a `--key` for every recurring finding.** The script suppresses the same key
-   for 12 hours (`ESCALATE_QUIET_HOURS`). A repeating session that escalates one
-   finding every run trains the operator to ignore the channel. The
-   `prompt-miner` loop sent one escalation nine times before anyone acted. Use
-   `--force` only when the situation changed.
+2. **Pass `--key` for every recurring finding.** The script suppresses the same
+   key for 12 hours (`ESCALATE_QUIET_HOURS`). Repeated escalations for one
+   finding train the operator to ignore the channel. Pass `--force` only when
+   the situation changed.
 3. **Never assume delivery. Exit 0 is not proof.** An unavailable destination is
-   a **no-op**, not an error. The script exits `0` so a dead channel does not
-   break the blocked session. Read `.ok` on stdout. `.ok` is true when at least
-   one destination delivered. `.ok` is false when no destination delivered, and
-   the operator was **not** reached. Read `.destinations` to learn which
-   destination delivered and which one failed. After a false `.ok`, surface the
-   escalation where a human will look — a PR comment, the PR body. The script
-   already wrote the record (see below). The script made nobody read the record.
+   a **no-op**, not an error, so a dead channel does not break the blocked
+   session. Check `.ok` on stdout: `true` means at least one destination
+   delivered; `false` means the operator was **not** reached. Inspect
+   `.destinations` to see which destination delivered or failed. When `.ok` is
+   `false`, surface the escalation where a human will look, such as a PR comment
+   or PR body.
 4. **One escalation per blocker.** Do not narrate a session in Slack.
 5. **Read the reply channel honestly.** Sending does not wait for an answer.
    A session without an answer must stop and leave durable state. A caller
    with a pre-existing Slack Web API `channel` and `ts` can check one message
-   later with `escalate-decision.sh`. See
-   [`references/legacy-web-api.md`](references/legacy-web-api.md). The caller
-   must not poll.
+   later with `escalate-decision.sh`
+   ([`references/legacy-web-api.md`](references/legacy-web-api.md)). Never poll.
 
 ## Exit codes
 
@@ -126,7 +119,7 @@ destination. Each entry carries `ok` and `reason`.
 }
 ```
 
-Stdout omits the `supervisor` entry when no supervisor target resolves. The
+When no supervisor target resolves, stdout omits the `supervisor` entry. The
 script attempts the Slack destination on every run, so the object always carries
 the `slack` entry.
 
@@ -146,8 +139,8 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 - **Slack webhook**: `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`). The script passes the URL to `curl` through `--config` process substitution, never on the command line.
 - **Host**: `--host`, then `AGRO_HOST`, then `SANDBOX_NAME`, then `hostname`. The header prints `<user>@<host>`.
 - **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
-- **Herdr location**: `herdr pane current` detects the current Herdr workspace, tab, and pane automatically, and resolves workspace, tab, and agent/pane labels alongside IDs when available. The script omits the location line outside Herdr.
-- **Resume command**: `--resume` sets a copy-pasteable resume command verbatim. Without `--resume`, the script resolves the harness from `--harness`, then `AGRO_HARNESS`, then `.result.pane.agent` from `herdr pane current` (lowercased), and resolves the session from `--session`, then `AGRO_SESSION_ID`, then `CLAUDE_SESSION_ID`, then `.result.pane.agent_session_id` or `.result.pane.agent_session_path` from `herdr pane current`. Known harnesses emit `agy --resume [<session>]`, `claude --resume [<session>]`, `codex resume <session>` (or `codex resume --last`), and `pi --session <session>` (or `pi --resume`). Unknown or empty harnesses omit the `*Resume:*` line.
+- **Herdr location**: Inside Herdr, `herdr pane current` detects the workspace, tab, and pane automatically and resolves labels alongside IDs when available. Outside Herdr, the script omits the location line.
+- **Resume command**: `--resume` sets a copy-pasteable resume command verbatim. Without `--resume`, the script resolves the harness from `--harness`, `AGRO_HARNESS`, or `.result.pane.agent` in `herdr pane current` (lowercased). The script resolves the session from `--session`, `AGRO_SESSION_ID`, `CLAUDE_SESSION_ID`, or `.result.pane.agent_session_id` / `.result.pane.agent_session_path` in `herdr pane current`. Known harnesses emit `agy --resume [<session>]`, `claude --resume [<session>]`, `codex resume <session>` (or `codex resume --last`), and `pi --session <session>` (or `pi --resume`). When the harness is unknown or empty, the script omits the `*Resume:*` line.
 - **Severity**: `--severity warn|critical|info` sets the message severity (default `warn`). Any other value exits `64`.
 - **Quiet-window reset**: `--clear-key <slug>` removes the marker file for `<slug>` in `ESCALATE_STATE_DIR` and prints JSON with `cleared` (`true` or `false`).
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
@@ -181,7 +174,6 @@ skills. Do not edit a generated mirror.
   format and the dedupe assume a human must act.
 - **Talking to the gateway agent.** Do not type into the foreground
   `agro gateway pi` Herdr session or the opt-in `--headless` `client-slack-pi`
-  tmux session to send an escalation. Typing needs a human at a keyboard, and
-  this skill removes that failure.
+  tmux session to send an escalation. Typing requires a human at a keyboard.
 - **Watching replies continuously.** Neither script watches Slack. The caller
   owns decision timing and durable state.
