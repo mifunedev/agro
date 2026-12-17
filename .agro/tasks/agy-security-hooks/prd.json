@@ -69,8 +69,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/antigravity-cli.md docs/security-considerations.md docs/agro-directory-layout.md` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 079e23355c443361ef392d65404366f89fccc404. Executed: bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/antigravity-cli.md docs/security-considerations.md docs/agro-directory-layout.md (exit 0, no findings); CHANGELOG.md entry 244 chars <= 250 linking #1787.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -80,7 +80,8 @@
         "docs/security-considerations.md",
         "docs/agro-directory-layout.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "079e23355c443361ef392d65404366f89fccc404"
     },
     {
       "id": "US-004",
