@@ -149,13 +149,33 @@ start_pi() {
     || { echo "[gateway] 'pi' not found on PATH — run inside the sandbox" >&2; return 1; }
 
   resolve_slack_tokens
-  if [ -n "${PI_SLACK_APP_TOKEN:-}" ] && [ -n "${PI_SLACK_BOT_TOKEN:-}" ]; then
-    local preflight_script="$HARNESS/.agro/scripts/slack-preflight.mjs"
-    [ -f "$preflight_script" ] || preflight_script="$SCRIPT_DIR/slack-preflight.mjs"
-    node "$preflight_script" || return 1
-  elif [ -z "${PI_SLACK_BOT_TOKEN:-}" ]; then
-    echo "[gateway] no PI_SLACK_* tokens — bridge loads but stays disconnected"
+  local missing_keys=()
+  [ -z "${PI_SLACK_APP_TOKEN:-}" ] && missing_keys+=(PI_SLACK_APP_TOKEN)
+  [ -z "${PI_SLACK_BOT_TOKEN:-}" ] && missing_keys+=(PI_SLACK_BOT_TOKEN)
+
+  if [ "${#missing_keys[@]}" -gt 0 ]; then
+    if [ "${headless:-0}" -eq 0 ] && [ -t 0 ] && [ -t 1 ]; then
+      local wizard_script="$HARNESS/.agro/scripts/slack-wizard.mjs"
+      [ -f "$wizard_script" ] || wizard_script="$SCRIPT_DIR/slack-wizard.mjs"
+      node -- "$wizard_script" --env-file "$SLACK_ENV" || return 1
+      resolve_slack_tokens
+      if [ -z "${PI_SLACK_APP_TOKEN:-}" ] || [ -z "${PI_SLACK_BOT_TOKEN:-}" ]; then
+        slack_canceled=1
+        return 0
+      fi
+    else
+      local key
+      echo "[gateway] missing required Slack token(s): ${missing_keys[*]}" >&2
+      for key in "${missing_keys[@]}"; do
+        echo "[gateway] remedy: agro secret set $key" >&2
+      done
+      return 1
+    fi
   fi
+
+  local preflight_script="$HARNESS/.agro/scripts/slack-preflight.mjs"
+  [ -f "$preflight_script" ] || preflight_script="$SCRIPT_DIR/slack-preflight.mjs"
+  node "$preflight_script" || return 1
 
   local installed_pin=""
   mkdir -p "$bridge_dir"
@@ -380,6 +400,7 @@ case "$action" in
     if session_live "$session"; then tmux kill-session -t "$session" 2>/dev/null; echo "[gateway] killed $session"; fi ;;
 esac
 
+slack_canceled=0
 if session_live "$session"; then
   echo "[gateway] $session already running"
 else
@@ -389,6 +410,7 @@ else
     hermes)   start_hermes   || exit 1 ;;
     openclaw) start_openclaw || exit 1 ;;
   esac
+  [ "$slack_canceled" -eq 1 ] && exit 0
   echo "[gateway] $session started"
 fi
 
