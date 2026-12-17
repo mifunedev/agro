@@ -275,3 +275,10 @@ None. Architectural Decisions and the user stories above resolve all five operat
 - [ ] All docs listed in Key Integration Points and `CHANGELOG.md` (`## [Unreleased]`) reflect the shipped behavior.
 
 ## Lessons
+
+## Lessons
+
+- **Leading-space DM workaround for Slack slash-command collisions:** When a DM starts with `/trusted`, `/channels`, or `/enable` at column 0, Slack routes it as a workspace Slash Command instead of a regular DM message (which fails with *"app did not respond"* if another app owns the command or the app manifest does not register it). Sending a leading space (` /trusted`, ` /channels`, ` /enable <CHANNEL_ID>`) routes directly through `pi-messenger-bridge`'s DM message handler. Documented in `docs/integrations/slack.md` (`70457795`) and kept as a troubleshooting note in this PR.
+- **Node 24 `--env-file` flag collision:** Invoking `node "$wizard_script" --env-file "$SLACK_ENV"` fails under Node 24 because Node intercepts `--env-file` before the script sees it. Passing `--` (`node -- "$wizard_script" --env-file "$SLACK_ENV"`) keeps argument parsing portable across Node versions.
+- **Sandbox-routing provenance hash:** `docs/lifecycle-commands.md` is hashed by `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. Any edit to `docs/lifecycle-commands.md` must refresh `provenance.instructionSha256` in `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json`.
+- **Running `vitest` without a controlling PTY:** Running the full `pnpm test` suite attached to an interactive PTY can stall on the `zsh -fic` clipboard test due to TTY job control; running `setsid pnpm test </dev/null` avoids the hang.
