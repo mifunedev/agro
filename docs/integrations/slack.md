@@ -252,3 +252,26 @@ To read the current trust and channel state, run
 AGRO pins the bridge in `.agro/scripts/gateway.sh`. Upstream lineage and the pin
 policy are in [`.pi/UPSTREAM.md`](../../.pi/UPSTREAM.md). For remote access to
 the sandbox, see [Connecting to the Sandbox](../connecting.md).
+
+## 11. Escalation webhook (`/escalate`)
+
+`/escalate` posts to Slack using one Incoming Webhook URL; it does not require `~/.pi/msg-bridge.json` or `PI_SLACK_BOT_TOKEN`.
+
+1. Create a Slack Incoming Webhook for the escalation channel.
+2. Store the URL in the sandbox:
+
+   ```bash
+   agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL
+   ```
+
+Verify wiring without sending (expect `"webhookConfigured": true`):
+
+```bash
+bash .agro/skills/escalate/scripts/escalate.sh --summary "Test" --needs "Verify webhook" --dry-run
+```
+
+Inspect failed deliveries:
+
+```bash
+jq -c 'select(.ok == false)' .agro/logs/escalations.jsonl
+```
