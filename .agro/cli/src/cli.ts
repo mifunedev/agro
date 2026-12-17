@@ -146,7 +146,7 @@ Usage:
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
-  ${bin} gateway <args...>      Manage a messaging client session (slack [--headless]|hermes|openclaw|status)
+  ${bin} gateway <args...>      Manage a messaging client session (pi [--headless]|hermes|openclaw|status)
   ${bin} clipboard <args...>    Upload file batches in the sandbox (start|stop)
   ${bin} --version              Print version
   ${bin} --help                 Show this help
@@ -391,11 +391,14 @@ export function printGatewayHelp(bin: string = AGRO_PRODUCT.bin): void {
   process.stdout.write(`${bin} gateway — Manage a messaging client session (Slack bridge)
 
 Usage:
-  ${bin} gateway slack [--headless]                start the Pi Slack agent (--headless for tmux)
-  ${bin} gateway <pi|hermes|openclaw> [--attach]   start the client session (--attach after)
-  ${bin} gateway <pi|hermes|openclaw> --restart    restart the session
-  ${bin} gateway <pi|hermes|openclaw> --stop       stop the session
-  ${bin} gateway status                            show all sessions
+  ${bin} gateway pi [--headless] [--session <id|path> | --resume [id|path] | --continue]
+                                                  start the Pi Slack agent (--headless for tmux)
+  ${bin} gateway <pi|hermes|openclaw> [--attach]  start the client session (--attach after)
+  ${bin} gateway <pi|hermes|openclaw> --restart   restart the session
+  ${bin} gateway <pi|hermes|openclaw> --stop      stop the session
+  ${bin} gateway status                           show all sessions
+
+Deprecated aliases: \`slack\` and \`msg-bridge\` map to \`pi\`.
 
 Only a LEADING --help/-h is intercepted here; everything else passes through
 verbatim to the vendored ${stateNames(bin).controlDir}/scripts/gateway.sh with ${stateNames(bin).envPrefix}PROJECT_ROOT set to
