@@ -43,9 +43,9 @@ shows which keys hold a value with the values redacted. Both accept
 `TYPESAFE_API_KEY`, and `XAI_API_KEY`, because Compose passes only these keys to
 the container. For
 any other key, the command exits with status 1. Container processes read
-`PI_SLACK_APP_TOKEN`, `PI_SLACK_BOT_TOKEN`, and
-`AGRO_ESCALATE_SLACK_WEBHOOK_URL` from the `.env` of the project
-checkout at `/home/sandbox/harness`. `agro langfuse apply` reads
+`PI_SLACK_APP_TOKEN`, `PI_SLACK_BOT_TOKEN`,
+`AGRO_ESCALATE_SLACK_WEBHOOK_URL`, and `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` from
+the `.env` of the project checkout at `/home/sandbox/harness`. `agro langfuse apply` reads
 `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` from the same file. Write these
 keys with `agro secret set <KEY>` and no flag. No container process reads
 `META_API_KEY` from a `.env` file. `agro config set` refuses a secret key and `agro secret set` refuses a non-secret
@@ -209,7 +209,8 @@ root `.env` may hold. The tracked `.example.env` documents each key, commented
 out:
 
 `GH_TOKEN`, `SANDBOX_PASSWORD`, `XAI_API_KEY`, `META_API_KEY`, `PI_SLACK_APP_TOKEN`,
-`PI_SLACK_BOT_TOKEN`, `AGRO_ESCALATE_SLACK_WEBHOOK_URL`, `LANGFUSE_PUBLIC_KEY`,
+`PI_SLACK_BOT_TOKEN`, `AGRO_ESCALATE_SLACK_WEBHOOK_URL`,
+`AGRO_ESCALATE_TEAMS_WEBHOOK_URL`, `LANGFUSE_PUBLIC_KEY`,
 `LANGFUSE_SECRET_KEY`, `TYPESAFE_API_KEY`.
 
 `agro secret set` rejects any other key.

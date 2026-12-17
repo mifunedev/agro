@@ -321,6 +321,8 @@ Messages include `<user>@<host>`, the Herdr location, an optional truncated `--r
    agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL
    ```
 
+To route `/escalate` to Microsoft Teams instead of Slack, set `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` with `agro secret set AGRO_ESCALATE_TEAMS_WEBHOOK_URL`. When set, Teams takes priority and replaces Slack even if `AGRO_ESCALATE_SLACK_WEBHOOK_URL` is also set.
+
 Verify wiring without sending (expect `"webhookConfigured": true`):
 
 ```bash
