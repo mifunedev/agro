@@ -46,7 +46,7 @@
         "Install the published bridge commit in a fresh temporary directory and verify gateway delivery with mocks. Pin the tested SHA, update documentation and publish both PRs."
       ],
       "priority": 2,
-      "passes": false,
+      "passes": true,
       "dependsOn": [
         "US-001"
       ],
@@ -59,7 +59,34 @@
         "CHANGELOG.md",
         ".agro/tasks/pi-slack-delivery/prd.md"
       ],
-      "notes": "D4 executed: AGRO_LOCAL_BRIDGE_ENTRY=<missing absolute path> pnpm test .agro/scripts/__tests__/gateway.test.ts -t routes... exit 1 expected, no substitution. With sibling worktree dist/index.js: pnpm test .agro/scripts/__tests__/gateway.test.ts exit 0 (43/43, four mock chains, eight expected posts). Without override: exit 0 (42 passed, 1 opt-in skipped). pnpm typecheck, git diff --check, unchanged gateway.sh/settings/UPSTREAM check and STE manual-review check all exit 0. Reviewed docs and evidence/manual-review.md. Local-only uncommitted work; existing gateway still on c8b96e9. No live delivery or rollout. No guard workarounds. Publication authorized. Pin merged bridge 2a543d15235656aa2321310c1a0378df8dd3a6fa; verify fresh install. No AGRO merge."
+      "notes": "D4 executed: AGRO_LOCAL_BRIDGE_ENTRY=<missing absolute path> pnpm test .agro/scripts/__tests__/gateway.test.ts -t routes... exit 1 expected, no substitution. With sibling worktree dist/index.js: pnpm test .agro/scripts/__tests__/gateway.test.ts exit 0 (43/43, four mock chains, eight expected posts). Without override: exit 0 (42 passed, 1 opt-in skipped). pnpm typecheck, git diff --check, unchanged gateway.sh/settings/UPSTREAM check and STE manual-review check all exit 0. Reviewed docs and evidence/manual-review.md. Local-only uncommitted work; existing gateway still on c8b96e9. No live delivery or rollout. No guard workarounds. Publication authorized. Pin merged bridge 2a543d15235656aa2321310c1a0378df8dd3a6fa; verify fresh install. No AGRO merge. Local b66bdfb89125c404e6639b1764b4a1ab28fd99d9: fresh npm install of merged SHA 2a543d15235656aa2321310c1a0378df8dd3a6fa exit 0, lock verified; installed entry with AGRO_LOCAL_BRIDGE_ENTRY pnpm test .agro/scripts/__tests__/gateway.test.ts 43/43 passed; pnpm typecheck and build:harness passed, lint no-op. Draft plan head fc49642f72b35dd53fd1374735ca650e32aa7ef7 failed audit job 154049986792; boot lint passed. Pin not pushed. gh used prescribed --allow-escape-sequences to read CI log. No workaround. Monitor #3 confirmed draft plan checks only: exit 1, Typecheck, Build & Test failed at security audit, Boot Path Lint passed, Proof skipped.",
+      "commit": "b66bdfb89125c404e6639b1764b4a1ab28fd99d9"
+    },
+    {
+      "id": "US-003",
+      "title": "Remediate Vite and semver security audit findings",
+      "description": "As an AGRO maintainer, I want pnpm security audit to pass on PR #1771 so that CI verifies the pinned bridge integration.",
+      "acceptanceCriteria": [
+        "Update pnpm.overrides in package.json and regenerate pnpm-lock.yaml so vite resolves to >=7.3.8 (GHSA-p4f5-76q4-ffq7) and semver resolves to >=7.8.6 (GHSA-rfgr-cjwv-66j6).",
+        "pnpm install --frozen-lockfile exits 0.",
+        "pnpm run security:audit exits 0 with zero vulnerabilities.",
+        "pnpm typecheck, pnpm run build:harness, and AGRO_LOCAL_BRIDGE_ENTRY=/tmp/agro-delivery-pin.ajVNUYbR/node_modules/pi-messenger-bridge/dist/index.js pnpm test .agro/scripts/__tests__/gateway.test.ts each exit 0.",
+        "Update .agro/tasks/pi-slack-delivery/prd.md to document US-003 and keep a non-empty ## Lessons section passing STE check."
+      ],
+      "priority": 3,
+      "passes": true,
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        "package.json",
+        "pnpm-lock.yaml",
+        ".agro/tasks/pi-slack-delivery/prd.md"
+      ],
+      "notes": "Executed: pnpm.overrides updated to vite 7.3.8 and semver ^7.8.6; pnpm install --frozen-lockfile exit 0; pnpm run security:audit exit 0 (No known vulnerabilities found); pnpm typecheck exit 0; pnpm run build:harness exit 0; AGRO_LOCAL_BRIDGE_ENTRY=/tmp/agro-delivery-pin.ajVNUYbR/node_modules/pi-messenger-bridge/dist/index.js pnpm test .agro/scripts/__tests__/gateway.test.ts exit 0 (43/43); default gateway test exit 0 (42 passed, 1 skipped); ste-check.sh prd.md exit 0; git diff --check exit 0. Full PR diff reviewed with no findings.",
+      "commit": "8142f6a986544caf42e3af367e8669ce0f891f52"
     }
-  ]
+  ],
+  "pr": 1771,
+  "reviewed": "8142f6a986544caf42e3af367e8669ce0f891f52"
 }
