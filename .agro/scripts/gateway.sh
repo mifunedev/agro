@@ -4,12 +4,13 @@
 set -u
 
 HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
+SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=paths.sh
-. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/paths.sh"
+. "$SCRIPT_DIR/paths.sh"
 # shellcheck source=hermes-workspace.sh
-. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/hermes-workspace.sh"
+. "$SCRIPT_DIR/hermes-workspace.sh"
 # shellcheck source=openclaw-workspace.sh
-. "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/openclaw-workspace.sh"
+. "$SCRIPT_DIR/openclaw-workspace.sh"
 SLACK_ENV="$(agro_env_file "$HARNESS")"
 FORK_PIN="github:ryaneggz/pi-messenger-bridge#c8b96e9d0fb69611c4e67ae298d1d10d83792a26"
 
@@ -148,8 +149,13 @@ start_pi() {
     || { echo "[gateway] 'pi' not found on PATH — run inside the sandbox" >&2; return 1; }
 
   resolve_slack_tokens
-  [ -n "${PI_SLACK_BOT_TOKEN:-}" ] \
-    || echo "[gateway] no PI_SLACK_* tokens — bridge loads but stays disconnected"
+  if [ -n "${PI_SLACK_APP_TOKEN:-}" ] && [ -n "${PI_SLACK_BOT_TOKEN:-}" ]; then
+    local preflight_script="$HARNESS/.agro/scripts/slack-preflight.mjs"
+    [ -f "$preflight_script" ] || preflight_script="$SCRIPT_DIR/slack-preflight.mjs"
+    node "$preflight_script" || return 1
+  elif [ -z "${PI_SLACK_BOT_TOKEN:-}" ]; then
+    echo "[gateway] no PI_SLACK_* tokens — bridge loads but stays disconnected"
+  fi
 
   local installed_pin=""
   mkdir -p "$bridge_dir"

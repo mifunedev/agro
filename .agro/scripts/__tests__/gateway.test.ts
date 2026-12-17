@@ -1,12 +1,103 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { runSecretSet } from "../../cli/src/commands/secret.js";
+import { loadRequiredBotScopes } from "../slack-preflight.mjs";
 
 const ROOT = join(import.meta.dirname, "../../..");
 const GATEWAY = join(ROOT, ".agro/scripts/gateway.sh");
+const REQUIRED_BOT_SCOPES = loadRequiredBotScopes(join(ROOT, ".pi/install/slack-manifest.yaml"));
+
+let defaultSlackApiUrl = "";
+let defaultSlackServer: Server | null = null;
+const extraSlackServers: Server[] = [];
+
+function startSlackStub(
+  handler: (req: IncomingMessage, res: ServerResponse) => void,
+  trackForCleanup = true,
+): Promise<{ url: string; server: Server }> {
+  return new Promise((resolve, reject) => {
+    const server = createServer(handler);
+    if (trackForCleanup) extraSlackServers.push(server);
+    server.on("error", reject);
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      if (!addr || typeof addr === "string") {
+        reject(new Error("Expected TCP address"));
+        return;
+      }
+      resolve({ url: `http://127.0.0.1:${addr.port}`, server });
+    });
+  });
+}
+
+function spawnBashAsync(
+  args: string[],
+  options: { env: NodeJS.ProcessEnv; cwd?: string },
+): Promise<{ status: number | null; stdout: string; stderr: string }> {
+  return new Promise((resolve, reject) => {
+    const child = spawn("bash", args, {
+      env: options.env,
+      cwd: options.cwd,
+      stdio: ["ignore", "pipe", "pipe"],
+    });
+    let stdout = "";
+    let stderr = "";
+    child.stdout.setEncoding("utf8");
+    child.stderr.setEncoding("utf8");
+    child.stdout.on("data", (chunk) => {
+      stdout += chunk;
+    });
+    child.stderr.on("data", (chunk) => {
+      stderr += chunk;
+    });
+    child.on("error", reject);
+    child.on("close", (status) => resolve({ status, stdout, stderr }));
+  });
+}
+
+beforeAll(async () => {
+  const { url, server } = await startSlackStub((req, res) => {
+    if (req.url === "/auth.test") {
+      res.writeHead(200, {
+        "content-type": "application/json",
+        "x-oauth-scopes": REQUIRED_BOT_SCOPES.join(","),
+      });
+      res.end(JSON.stringify({ ok: true, team: "agro-test", user: "agro" }));
+      return;
+    }
+    if (req.url === "/apps.connections.open") {
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, url: "wss://wss-primary.slack.com/link/?ticket=test" }));
+      return;
+    }
+    res.writeHead(404, { "content-type": "application/json" });
+    res.end(JSON.stringify({ ok: false, error: "not_found" }));
+  }, false);
+  defaultSlackApiUrl = url;
+  defaultSlackServer = server;
+});
+
+afterAll(async () => {
+  if (defaultSlackServer) {
+    await new Promise<void>((resolve) => defaultSlackServer!.close(() => resolve()));
+    defaultSlackServer = null;
+  }
+});
+
+afterEach(async () => {
+  await Promise.all(
+    extraSlackServers.splice(0).map(
+      (server) =>
+        new Promise<void>((resolve) => {
+          server.close(() => resolve());
+        }),
+    ),
+  );
+});
 
 function gateway(): string {
   return readFileSync(GATEWAY, "utf8");
@@ -310,13 +401,13 @@ function piFixture(): PiFixture {
   return fixture;
 }
 
-function launchPi({ harness, home, bin, tmuxArgs, piEnv, pwned }: PiFixture): string {
+async function launchPi({ harness, home, bin, tmuxArgs, piEnv, pwned }: PiFixture): Promise<string> {
   const env = { ...process.env };
   delete env.PI_SLACK_APP_TOKEN;
   delete env.PI_SLACK_BOT_TOKEN;
   const path = `${bin}:${process.env.PATH ?? ""}`;
 
-  execFileSync("bash", [GATEWAY, "pi"], {
+  const launchResult = await spawnBashAsync([GATEWAY, "pi"], {
     env: {
       ...env,
       HOME: home,
@@ -325,8 +416,10 @@ function launchPi({ harness, home, bin, tmuxArgs, piEnv, pwned }: PiFixture): st
       TMUX_ARGS_FILE: tmuxArgs,
       PI_ENV_FILE: piEnv,
       PWNED: pwned,
+      SLACK_API_BASE_URL: defaultSlackApiUrl,
     },
   });
+  expect(launchResult.status, launchResult.stderr).toBe(0);
 
   const tmuxLines = readFileSync(tmuxArgs, "utf8").trim().split("\n");
   const tmuxCommand = tmuxLines[tmuxLines.length - 1] ?? "";
@@ -337,14 +430,14 @@ function launchPi({ harness, home, bin, tmuxArgs, piEnv, pwned }: PiFixture): st
 }
 
 describe("gateway pi: launches client-slack-pi handling tokens as data", () => {
-  it("hands the PI_SLACK_* tokens to the supervisor as data — never evaluates them", () => {
+  it("hands the PI_SLACK_* tokens to the supervisor as data — never evaluates them", async () => {
     const fixture = piFixture();
     writeFileSync(
       join(fixture.harness, ".devcontainer", ".env"),
       ["PI_SLACK_APP_TOKEN=xapp token; touch $PWNED", "PI_SLACK_BOT_TOKEN=xoxb'quoted"].join("\n"),
     );
 
-    const tmuxCommand = launchPi(fixture);
+    const tmuxCommand = await launchPi(fixture);
     expect(tmuxCommand).toContain("bash -c");
     expect(tmuxCommand).toContain("client-slack-supervise.sh");
     expect(tmuxCommand).not.toContain("xapp token; touch $PWNED");
@@ -369,7 +462,7 @@ describe("gateway pi: launches client-slack-pi handling tokens as data", () => {
     }
     expect(existsSync(join(fixture.harness, ".devcontainer", ".env"))).toBe(false);
 
-    launchPi(fixture);
+    await launchPi(fixture);
 
     expect(readFileSync(fixture.piEnv, "utf8")).toBe(
       ["PI_SLACK_APP_TOKEN=xapp-test", "PI_SLACK_BOT_TOKEN=xoxb-test", ""].join("\n"),
@@ -579,28 +672,29 @@ function slackFixture({ includePi = true } = {}) {
     NPM_LOG: npmLog,
     TMUX_LOG: tmuxLog,
     PI_ENV_FILE: piEnv,
+    SLACK_API_BASE_URL: defaultSlackApiUrl,
   };
   delete baseEnv.PI_SLACK_APP_TOKEN;
   delete baseEnv.PI_SLACK_BOT_TOKEN;
 
   const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
-    spawnSync("bash", [GATEWAY, ...args], { encoding: "utf8", env: { ...baseEnv, ...extra }, cwd: temp });
+    spawnBashAsync([GATEWAY, ...args], { env: { ...baseEnv, ...extra }, cwd: temp });
 
   return { harness, home, npmLog, tmuxLog, piEnv, run };
 }
 
 describe("gateway slack: routes Slack to Pi", () => {
-  it("lists slack and --headless in gateway --help", () => {
+  it("lists slack and --headless in gateway --help", async () => {
     const t = slackFixture();
-    const result = t.run(["--help"]);
+    const result = await t.run(["--help"]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("gateway slack [--headless]");
     expect(result.stdout).toContain("--headless");
   });
 
-  it("routes `gateway slack` to Pi", () => {
+  it("routes `gateway slack` to Pi", async () => {
     const t = slackFixture();
-    const result = t.run(["slack"], {
+    const result = await t.run(["slack"], {
       PI_SLACK_APP_TOKEN: "xapp-route-test",
       PI_SLACK_BOT_TOKEN: "xoxb-route-test",
     });
@@ -610,9 +704,9 @@ describe("gateway slack: routes Slack to Pi", () => {
     );
   });
 
-  it("accepts `gateway slack --headless` and routes to Pi", () => {
+  it("accepts `gateway slack --headless` and routes to Pi", async () => {
     const t = slackFixture();
-    const result = t.run(["slack", "--headless"], {
+    const result = await t.run(["slack", "--headless"], {
       PI_SLACK_APP_TOKEN: "xapp-headless-test",
       PI_SLACK_BOT_TOKEN: "xoxb-headless-test",
     });
@@ -622,9 +716,9 @@ describe("gateway slack: routes Slack to Pi", () => {
     );
   });
 
-  it("rejects an unknown provider with usage on stderr, exit 2, and no process launch", () => {
+  it("rejects an unknown provider with usage on stderr, exit 2, and no process launch", async () => {
     const t = slackFixture();
-    const result = t.run(["foo"]);
+    const result = await t.run(["foo"]);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("unknown client/command: foo");
     expect(result.stderr).toContain("Usage:");
@@ -632,9 +726,9 @@ describe("gateway slack: routes Slack to Pi", () => {
     expect(existsSync(t.tmuxLog)).toBe(false);
   });
 
-  it("rejects an unknown option on slack with usage on stderr, exit 2, and no process launch", () => {
+  it("rejects an unknown option on slack with usage on stderr, exit 2, and no process launch", async () => {
     const t = slackFixture();
-    const result = t.run(["slack", "--bogus"]);
+    const result = await t.run(["slack", "--bogus"]);
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("unknown option: --bogus");
     expect(result.stderr).toContain("Usage:");
@@ -642,9 +736,9 @@ describe("gateway slack: routes Slack to Pi", () => {
     expect(existsSync(t.tmuxLog)).toBe(false);
   });
 
-  it("exits nonzero naming pi on stderr before bridge install or launch when pi is absent from PATH", () => {
+  it("exits nonzero naming pi on stderr before bridge install or launch when pi is absent from PATH", async () => {
     const t = slackFixture({ includePi: false });
-    const result = t.run(["slack"]);
+    const result = await t.run(["slack"]);
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("'pi' not found");
     expect(existsSync(t.npmLog)).toBe(false);
@@ -799,9 +893,9 @@ function writeOwnerLock(
 describe("gateway US-003: deprecated aliases, status ownership, and headless-only flags", () => {
   it.each(["pi", "msg-bridge", "msgbridge"])(
     "routes deprecated `%s` directly to slack with a deprecation notice on stderr",
-    (alias) => {
+    async (alias) => {
       const t = slackFixture();
-      const result = t.run([alias], {
+      const result = await t.run([alias], {
         PI_SLACK_APP_TOKEN: "xapp-alias-test",
         PI_SLACK_BOT_TOKEN: "xoxb-alias-test",
       });
@@ -814,9 +908,9 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     },
   );
 
-  it("allows deprecated `msg-bridge --headless` and prints deprecation notice to stderr", () => {
+  it("allows deprecated `msg-bridge --headless` and prints deprecation notice to stderr", async () => {
     const t = slackFixture();
-    const result = t.run(["msg-bridge", "--headless"], {
+    const result = await t.run(["msg-bridge", "--headless"], {
       PI_SLACK_APP_TOKEN: "xapp-headless-alias",
       PI_SLACK_BOT_TOKEN: "xoxb-headless-alias",
     });
@@ -830,7 +924,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
 
   it.each(["foreground", "headless"] as const)(
     "reports live %s slack owner metadata in `gateway status` with exit 0",
-    (mode) => {
+    async (mode) => {
       const t = slackFixture();
       writeOwnerLock(t.home, {
         mode,
@@ -838,7 +932,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
         owner: mode === "foreground" ? "herdr:tab-1" : "tmux:client-slack-pi",
         started_at: "2026-04-16T12:00:00Z",
       });
-      const result = t.run(["status"]);
+      const result = await t.run(["status"]);
       expect(result.status, result.stderr).toBe(0);
       expect(result.stdout).toContain(`mode=${mode}`);
       expect(result.stdout).toContain(`pid=${process.pid}`);
@@ -847,16 +941,16 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     },
   );
 
-  it("reports stopped with no active owner when slack.owner.lock is absent", () => {
+  it("reports stopped with no active owner when slack.owner.lock is absent", async () => {
     const t = slackFixture();
-    const result = t.run(["status"]);
+    const result = await t.run(["status"]);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("stopped");
     expect(result.stdout).not.toContain("owner=");
     expect(result.stdout).not.toContain("mode=");
   });
 
-  it("reports stopped with no active owner when slack.owner.lock has a dead PID (stale lock)", () => {
+  it("reports stopped with no active owner when slack.owner.lock has a dead PID (stale lock)", async () => {
     const t = slackFixture();
     const stalePid = deadPid();
     writeOwnerLock(t.home, {
@@ -865,7 +959,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
       owner: "herdr:stale-tab",
       started_at: "2026-04-16T10:00:00Z",
     });
-    const result = t.run(["status"]);
+    const result = await t.run(["status"]);
     expect(result.status, result.stderr).toBe(0);
     expect(result.stdout).toContain("stopped");
     expect(result.stdout).not.toContain("herdr:stale-tab");
@@ -892,9 +986,9 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     ["msg-bridge", "--attach"],
     ["msg-bridge", "--restart"],
     ["msg-bridge", "--stop"],
-  ])("rejects `%s %s` without --headless, prints guidance to stderr, and touches no process", (cmd, flag) => {
+  ])("rejects `%s %s` without --headless, prints guidance to stderr, and touches no process", async (cmd, flag) => {
     const t = slackFixture();
-    const result = t.run([cmd, flag]);
+    const result = await t.run([cmd, flag]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("--headless");
     expect(existsSync(t.tmuxLog)).toBe(false);
@@ -908,7 +1002,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     ["slack", "--stop"],
     ["pi", "--stop"],
     ["msg-bridge", "--restart"],
-  ])("rejects `%s --headless %s` when a live foreground owner holds slack.owner.lock", (cmd, flag) => {
+  ])("rejects `%s --headless %s` when a live foreground owner holds slack.owner.lock", async (cmd, flag) => {
     const t = slackFixture();
     const lockDir = writeOwnerLock(t.home, {
       mode: "foreground",
@@ -916,7 +1010,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
       owner: "herdr:active-tab",
       started_at: "2026-04-16T12:00:00Z",
     });
-    const result = t.run([cmd, "--headless", flag]);
+    const result = await t.run([cmd, "--headless", flag]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("foreground");
     expect(existsSync(t.tmuxLog)).toBe(false);
@@ -924,7 +1018,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     expect(() => process.kill(process.pid, 0)).not.toThrow();
   });
 
-  it("allows `slack --headless --stop` when owner is headless", () => {
+  it("allows `slack --headless --stop` when owner is headless", async () => {
     const t = slackFixture();
     writeOwnerLock(t.home, {
       mode: "headless",
@@ -932,21 +1026,21 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
       owner: "tmux:client-slack-pi",
       started_at: "2026-04-16T12:00:00Z",
     });
-    const result = t.run(["slack", "--headless", "--stop"]);
+    const result = await t.run(["slack", "--headless", "--stop"]);
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(t.tmuxLog, "utf8")).toContain("ls");
   });
 });
 
 describe("gateway US-004: independent Slack token resolution", () => {
-  it("resolves APP token from env and BOT token from secret file independently", () => {
+  it("resolves APP token from env and BOT token from secret file independently", async () => {
     const t = slackFixture();
     writeFileSync(
       join(t.harness, ".env"),
       "PI_SLACK_BOT_TOKEN=xoxb-from-file\n",
       { mode: 0o600 },
     );
-    const result = t.run(["slack"], {
+    const result = await t.run(["slack"], {
       PI_SLACK_APP_TOKEN: "xapp-from-env",
     });
     expect(result.status, result.stderr).toBe(0);
@@ -955,14 +1049,14 @@ describe("gateway US-004: independent Slack token resolution", () => {
     );
   });
 
-  it("resolves APP token from secret file and BOT token from env independently", () => {
+  it("resolves APP token from secret file and BOT token from env independently", async () => {
     const t = slackFixture();
     writeFileSync(
       join(t.harness, ".env"),
       "PI_SLACK_APP_TOKEN=xapp-from-file\n",
       { mode: 0o600 },
     );
-    const result = t.run(["slack"], {
+    const result = await t.run(["slack"], {
       PI_SLACK_BOT_TOKEN: "xoxb-from-env",
     });
     expect(result.status, result.stderr).toBe(0);
@@ -971,7 +1065,7 @@ describe("gateway US-004: independent Slack token resolution", () => {
     );
   });
 
-  it("overrides secret file values per key when process environment also defines them", () => {
+  it("overrides secret file values per key when process environment also defines them", async () => {
     const t = slackFixture();
     writeFileSync(
       join(t.harness, ".env"),
@@ -982,7 +1076,7 @@ describe("gateway US-004: independent Slack token resolution", () => {
       ].join("\n"),
       { mode: 0o600 },
     );
-    const result = t.run(["slack"], {
+    const result = await t.run(["slack"], {
       PI_SLACK_APP_TOKEN: "xapp-env-override",
     });
     expect(result.status, result.stderr).toBe(0);
@@ -991,7 +1085,7 @@ describe("gateway US-004: independent Slack token resolution", () => {
     );
   });
 
-  it("overrides both keys from env when both sources define both keys", () => {
+  it("overrides both keys from env when both sources define both keys", async () => {
     const t = slackFixture();
     writeFileSync(
       join(t.harness, ".env"),
@@ -1002,7 +1096,7 @@ describe("gateway US-004: independent Slack token resolution", () => {
       ].join("\n"),
       { mode: 0o600 },
     );
-    const result = t.run(["slack"], {
+    const result = await t.run(["slack"], {
       PI_SLACK_APP_TOKEN: "xapp-env-value",
       PI_SLACK_BOT_TOKEN: "xoxb-env-value",
     });
@@ -1012,26 +1106,26 @@ describe("gateway US-004: independent Slack token resolution", () => {
     );
   });
 
-  it("reads both tokens from secret file, stripping surrounding quotes and CR", () => {
+  it("reads both tokens from secret file, stripping surrounding quotes and CR", async () => {
     const t = slackFixture();
     writeFileSync(
       join(t.harness, ".env"),
       "PI_SLACK_APP_TOKEN=\"xapp-quoted-cr\"\r\nPI_SLACK_BOT_TOKEN='xoxb-quoted-cr'\r\n",
       { mode: 0o600 },
     );
-    const result = t.run(["slack"]);
+    const result = await t.run(["slack"]);
     expect(result.status, result.stderr).toBe(0);
     expect(readFileSync(t.piEnv, "utf8")).toBe(
       ["PI_SLACK_APP_TOKEN=xapp-quoted-cr", "PI_SLACK_BOT_TOKEN=xoxb-quoted-cr", ""].join("\n"),
     );
   });
 
-  it("fails before launching Pi when ~/.pi/msg-bridge.json contains malformed JSON", () => {
+  it("fails before launching Pi when ~/.pi/msg-bridge.json contains malformed JSON", async () => {
     const t = slackFixture();
     const dest = join(t.home, ".pi", "msg-bridge.json");
     mkdirSync(join(t.home, ".pi"), { recursive: true });
     writeFileSync(dest, "{broken", { mode: 0o600 });
-    const result = t.run(["slack"], {
+    const result = await t.run(["slack"], {
       PI_SLACK_APP_TOKEN: "xapp-test",
       PI_SLACK_BOT_TOKEN: "xoxb-test",
     });
@@ -1039,5 +1133,100 @@ describe("gateway US-004: independent Slack token resolution", () => {
     expect(result.stderr).toContain(dest);
     expect(readFileSync(dest, "utf8")).toBe("{broken");
     expect(existsSync(t.piEnv)).toBe(false);
+  });
+});
+
+describe("gateway US-005: pre-launch Slack preflight checks", () => {
+  it("blocks bridge install and Pi launch when auth.test rejects credentials", async () => {
+    const { url } = await startSlackStub((req, res) => {
+      if (req.url === "/auth.test") {
+        res.writeHead(200, { "content-type": "application/json" });
+        res.end(JSON.stringify({ ok: false, error: "invalid_auth" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, url: "wss://example.invalid" }));
+    });
+
+    const t = slackFixture();
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-1-valid-token",
+      PI_SLACK_BOT_TOKEN: "xoxb-invalid-token",
+      SLACK_API_BASE_URL: url,
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("auth.test");
+    expect(result.stderr).toContain("rejected credentials");
+    expect(result.stdout + result.stderr).not.toContain("xapp-");
+    expect(result.stdout + result.stderr).not.toContain("xoxb-");
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+    const tmuxCalls = existsSync(t.tmuxLog) ? readFileSync(t.tmuxLog, "utf8") : "";
+    expect(tmuxCalls).not.toContain("new-session");
+  });
+
+  it("blocks bridge install and Pi launch when apps.connections.open reports socket_mode_not_enabled", async () => {
+    const { url } = await startSlackStub((req, res) => {
+      if (req.url === "/auth.test") {
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "x-oauth-scopes": REQUIRED_BOT_SCOPES.join(","),
+        });
+        res.end(JSON.stringify({ ok: true, team: "agro-test" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: false, error: "socket_mode_not_enabled" }));
+    });
+
+    const t = slackFixture();
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-1-no-socket",
+      PI_SLACK_BOT_TOKEN: "xoxb-valid-token",
+      SLACK_API_BASE_URL: url,
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("apps.connections.open");
+    expect(result.stderr).toContain("Socket Mode");
+    expect(result.stdout + result.stderr).not.toContain("xapp-");
+    expect(result.stdout + result.stderr).not.toContain("xoxb-");
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+    const tmuxCalls = existsSync(t.tmuxLog) ? readFileSync(t.tmuxLog, "utf8") : "";
+    expect(tmuxCalls).not.toContain("new-session");
+  });
+
+  it("blocks bridge install and Pi launch when auth.test is missing manifest bot scopes", async () => {
+    const { url } = await startSlackStub((req, res) => {
+      if (req.url === "/auth.test") {
+        res.writeHead(200, {
+          "content-type": "application/json",
+          "x-oauth-scopes": "chat:write,users:read",
+        });
+        res.end(JSON.stringify({ ok: true, team: "agro-test" }));
+        return;
+      }
+      res.writeHead(200, { "content-type": "application/json" });
+      res.end(JSON.stringify({ ok: true, url: "wss://example.invalid" }));
+    });
+
+    const t = slackFixture();
+    const result = await t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-1-valid-token",
+      PI_SLACK_BOT_TOKEN: "xoxb-partial-scopes",
+      SLACK_API_BASE_URL: url,
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("auth.test");
+    expect(result.stderr).toContain("im:history");
+    expect(result.stdout + result.stderr).not.toContain("xapp-");
+    expect(result.stdout + result.stderr).not.toContain("xoxb-");
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+    const tmuxCalls = existsSync(t.tmuxLog) ? readFileSync(t.tmuxLog, "utf8") : "";
+    expect(tmuxCalls).not.toContain("new-session");
   });
 });
