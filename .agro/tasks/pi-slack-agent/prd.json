@@ -17,8 +17,9 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "465543e6fedd436f24718f174aad426a61ca3a34",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm run build && pnpm test .agro/cli/src/__tests__/cli-first-help.test.ts .agro/cli/src/__tests__/lifecycle.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 101 tests); bash -n .agro/scripts/gateway.sh (exit 0); CLI help/unknown-provider/missing-pi checks verified. Evidence: .agro/tasks/pi-slack-agent/evidence/US-001/cli-help-dispatch.md, .agro/tasks/pi-slack-agent/evidence/US-001/unknown-and-missing-pi.md.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/cli.ts",
