@@ -13,7 +13,7 @@
       ".agro/skills/worktrees/SKILL.md",
       "docs/lifecycle-commands.md"
     ],
-    "instructionSha256": "a99d67786672b5abd5e80af3a3fc8098757de1a86cd3e8aac837088a6c70644d",
+    "instructionSha256": "cb7e12434977c198a904aaa7a686342aec2be5734567ac34ad417bfe70cc7815",
     "casesSha256": "41dde6473afe800aa97eb3bd70cae70af3ee8daba94db832fa43d4619549136f"
   },
   "decisions": [
