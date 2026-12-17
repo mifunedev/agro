@@ -77,9 +77,9 @@ sessions into one is not.
 
 ## Gateway client sessions (`client-slack-*`) — why tmux for `--headless`, not a service
 
-`agro gateway slack` runs Pi in the caller's current Herdr terminal by default
+`agro gateway pi` runs Pi in the caller's current Herdr terminal by default
 (not autostarted on boot). The opt-in headless fallback
-(`agro gateway slack --headless`, session `client-slack-pi`) and existing
+(`agro gateway pi --headless`, session `client-slack-pi`) and existing
 `client-slack-hermes` sessions are the load-bearing case for the tmux rule, and
 the reason they are **not** a separate Docker Compose service or an
 in-container `supervisord`/`systemd` unit:

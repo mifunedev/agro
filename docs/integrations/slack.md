@@ -10,7 +10,7 @@ a Pi agent in the sandbox to Slack. The bridge opens a Socket Mode connection,
 sends each Slack message to the Pi agent, and posts the reply back to Slack. In a
 channel, the bot replies in a thread. In a DM, the bot replies flat.
 
-The `agro gateway` command owns the bridge. `agro gateway slack` installs the
+The `agro gateway` command owns the bridge. `agro gateway pi` installs the
 bridge into the gitignored `.pi/bridge/` directory and launches Pi in your
 current Herdr terminal (foreground). Pass `--headless` to run it in the opt-in
 `client-slack-pi` named tmux session instead. An atomic ownership lock
@@ -63,10 +63,10 @@ agro secret set PI_SLACK_APP_TOKEN    # the xapp- token
 agro secret set PI_SLACK_BOT_TOKEN    # the xoxb- token
 ```
 
-`agro gateway slack` resolves `PI_SLACK_APP_TOKEN` and `PI_SLACK_BOT_TOKEN`
+`agro gateway pi` resolves `PI_SLACK_APP_TOKEN` and `PI_SLACK_BOT_TOKEN`
 independently from the process environment (which takes precedence per key) and
 the secret file written by `agro secret set`. If one or both tokens are missing
-in an interactive foreground TTY, `agro gateway slack` starts a guided setup
+in an interactive foreground TTY, `agro gateway pi` starts a guided setup
 wizard that prompts only for the missing keys, validates them, and saves them
 through `agro secret set` after confirmation. Non-TTY and `--headless` callers
 never prompt and exit nonzero with the missing key names.
@@ -75,24 +75,24 @@ Container boot and brain restore do not autostart Slack.
 
 ## 5. Start the gateway
 
-Run `agro gateway slack` inside the sandbox. The command needs `pi` on `PATH`,
+Run `agro gateway pi` inside the sandbox. The command needs `pi` on `PATH`,
 and refuses to run on the host.
 
 ```bash
-agro gateway slack                        # launch Pi in the current Herdr terminal (foreground)
-agro gateway slack --headless             # opt-in named tmux session (client-slack-pi)
-agro gateway slack --headless --restart   # restart headless session to read token or config changes
-agro gateway slack --headless --stop      # stop the headless session
-agro gateway slack --headless --attach    # start headless if needed, then attach (read-write)
-agro gateway status                       # report foreground or headless Slack owner, plus hermes/openclaw
+agro gateway pi                        # launch Pi in the current Herdr terminal (foreground)
+agro gateway pi --headless             # opt-in named tmux session (client-slack-pi)
+agro gateway pi --headless --restart   # restart headless session to read token or config changes
+agro gateway pi --headless --stop      # stop the headless session
+agro gateway pi --headless --attach    # start headless if needed, then attach (read-write)
+agro gateway status                    # report foreground or headless Slack owner, plus hermes/openclaw
 ```
 
-> **Deprecation:** `agro gateway pi` and `agro gateway msg-bridge` are
-> deprecated aliases that route to `agro gateway slack` and print a migration
-> notice to `stderr`. Both aliases remain available until the next major
-> release.
+> **Deprecation:** `agro gateway slack` and `agro gateway msg-bridge`
+> (`msgbridge`) are deprecated aliases that route to `agro gateway pi` and
+> print a migration warning to `stderr`. Both aliases remain available until
+> the next major release.
 
-`agro gateway slack` does these steps:
+`agro gateway pi` does these steps:
 
 1. Resolves `PI_SLACK_APP_TOKEN` and `PI_SLACK_BOT_TOKEN` (running the
    interactive TTY wizard if tokens are missing in a foreground TTY).
@@ -113,6 +113,31 @@ agro gateway status                       # report foreground or headless Slack 
 
 `--attach`, `--restart`, and `--stop` are reserved for `--headless` mode and
 are rejected for foreground sessions.
+
+### Session reattachment
+
+Pass Pi session flags to `agro gateway pi` to reattach to an existing
+conversation instead of starting a fresh one:
+
+- `agro gateway pi --session <id|path>` (or `--session=<id|path>`): reattach to
+  a specific Pi session in foreground or `--headless` mode.
+- `agro gateway pi --resume <id|path>` (or `--resume=<id|path>`): maps to
+  `pi --session <id|path>` in foreground or `--headless` mode; bare `--resume`
+  / `-r` opens Pi's interactive session picker in foreground mode (rejected in
+  `--headless` mode).
+- `agro gateway pi --continue` (or `-c`): continue the most recent Pi session
+  in foreground or `--headless` mode.
+- `agro gateway pi --headless --restart --session <id|path>`: restart the
+  headless tmux session directly onto a specific conversation (preserved across
+  supervisor restarts).
+
+```bash
+agro gateway pi --session <id|path>                     # reattach to a specific session in foreground
+agro gateway pi --resume <id|path>                      # alias for --session <id|path>
+agro gateway pi --resume                                # open Pi's interactive session picker (foreground only)
+agro gateway pi --continue                              # continue the most recent Pi session
+agro gateway pi --headless --restart --session <id|path> # restart headless tmux onto a specific session
+```
 
 `agro gateway status` reports the active Slack owner metadata and mode
 (`foreground` or `headless`), or `stopped` when no live owner holds
@@ -144,7 +169,7 @@ and [OpenClaw](../harnesses/openclaw.md#gateway-session).
 ### Pi command: `/msg-bridge`
 
 The bridge registers one Pi command, `/msg-bridge`. Run the command directly in
-the foreground Pi session (or attach with `agro gateway slack --headless --attach`
+the foreground Pi session (or attach with `agro gateway pi --headless --attach`
 when running headless):
 
 - `/msg-bridge`: status and the configuration menu.
@@ -177,8 +202,8 @@ The bridge keeps runtime state in `~/.pi/msg-bridge.json`. The tracked
   skips the challenge (section 7).
 - `auth.channels`: per-channel settings, keyed by channel ID (`C…`).
 
-After you edit the seed, restart `agro gateway slack` (or run
-`agro gateway slack --headless --restart` for a headless session).
+After you edit the seed, restart `agro gateway pi` (or run
+`agro gateway pi --headless --restart` for a headless session).
 
 ## 7. Access control
 
@@ -259,7 +284,7 @@ Run these checks in the sandbox, in order.
    tmux capture-pane -t client-slack-pi -p | grep -F '[Slack] Bot user ID:'
    ```
 
-   `agro gateway slack` runs both `auth.test` and `apps.connections.open`
+   `agro gateway pi` runs both `auth.test` and `apps.connections.open`
    before launch, so token or Socket Mode errors fail before Pi starts.
 
 3. Send `hello` to the bot in a DM. Complete the challenge if the bridge asks.
@@ -270,11 +295,11 @@ Run these checks in the sandbox, in order.
 | Symptom | Cause | Fix |
 |---------|-------|-----|
 | Bot stays silent; you never completed the challenge | The bridge denies unknown users | Read the code in your Pi session (or `tmux attach -r -t client-slack-pi` in `--headless` mode) and send the code in Slack, or pre-seed your user ID (section 6) |
-| `/help` or `/trusted` is missing from Slack autocomplete | The app predates the current manifest | Update the app from `.pi/install/slack-manifest.yaml`, then restart `agro gateway slack` |
+| `/help` or `/trusted` is missing from Slack autocomplete | The app predates the current manifest | Update the app from `.pi/install/slack-manifest.yaml`, then restart `agro gateway pi` |
 | Slash command fails (for example, `"/channels failed because the app did not respond"`) | Slack slash-command routing fails or collides with another workspace app | Send the command with a leading space in a DM to the bot (such as ` /trusted`, ` /channels`, or ` /enable <CHANNEL_ID>`). The leading space bypasses Slack's slash-command picker and routes directly through `pi-messenger-bridge`'s DM message handler |
-| Pre-launch probe reports `invalid_auth`, `not_authed`, or missing scopes | Token is wrong, swapped, or app scopes are outdated | Run `agro secret set` for each token (section 4) or reinstall the app from the manifest, then run `agro gateway slack` |
-| `agro gateway slack` refuses to start because another owner holds `slack.owner.lock` | Another foreground or headless Pi session already owns Slack | Check `agro gateway status`; use the existing session or stop it before starting a new one |
-| Bridge connects but never replies | `autoConnect` is not `true` | Set `"autoConnect": true` in `.pi/msg-bridge.json`, then restart `agro gateway slack` |
+| Pre-launch probe reports `invalid_auth`, `not_authed`, or missing scopes | Token is wrong, swapped, or app scopes are outdated | Run `agro secret set` for each token (section 4) or reinstall the app from the manifest, then run `agro gateway pi` |
+| `agro gateway pi` refuses to start because another owner holds `slack.owner.lock` | Another foreground or headless Pi session already owns Slack | Check `agro gateway status`; use the existing session or stop it before starting a new one |
+| Bridge connects but never replies | `autoConnect` is not `true` | Set `"autoConnect": true` in `.pi/msg-bridge.json`, then restart `agro gateway pi` |
 | Trusted user, channel messages ignored | The bot is not in the channel | In the channel, run `/invite @agro` |
 
 To read the current trust and channel state, run

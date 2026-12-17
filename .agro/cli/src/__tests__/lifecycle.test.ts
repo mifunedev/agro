@@ -300,6 +300,14 @@ describe("runGateway", () => {
 
   it.each([
     ["pi"],
+    ["pi", "--session", "abc"],
+    ["pi", "--session=abc"],
+    ["pi", "--resume", "abc"],
+    ["pi", "--resume=abc"],
+    ["pi", "-r"],
+    ["pi", "--continue"],
+    ["pi", "-c"],
+    ["pi", "--headless", "--restart", "--session", "abc"],
     ["msg-bridge"],
     ["msg-bridge", "--headless"],
     ["slack", "--headless", "--stop"],

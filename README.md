@@ -194,7 +194,7 @@ See the [contributing guide](docs/contributing.md) for the full workflow.
 ### 6. Configure messaging (optional)
 
 Run setup inside the sandbox from a Herdr pane. Use a separate Slack app and
-configuration for each gateway. `agro gateway slack` runs Pi in the current
+configuration for each gateway. `agro gateway pi` runs Pi in the current
 Herdr terminal (foreground); pass `--headless` for the opt-in `client-slack-pi`
 tmux session. Bare `agro gateway hermes` prints native setup guidance.
 
@@ -241,12 +241,12 @@ pi
 
 # Start Pi with Slack in the current Herdr tab (prompts for missing tokens in a TTY)
 cd /home/sandbox/harness
-agro gateway slack
+agro gateway pi
 
 # Or save tokens ahead of time and run the opt-in headless tmux session
 agro secret set PI_SLACK_APP_TOKEN
 agro secret set PI_SLACK_BOT_TOKEN
-agro gateway slack --headless
+agro gateway pi --headless
 agro gateway status
 ```
 
