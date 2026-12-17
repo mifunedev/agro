@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.52.0] - 2026-12-17
+
 ### Added
 
 - Add `agro escalate` CLI verb forwarding directly to `.agro/skills/escalate/scripts/escalate.sh`, plus `--clear-key <slug>` and `--severity warn|critical|info` (default `warn`) ([#1780](https://github.com/mifunedev/agro/issues/1780)).
