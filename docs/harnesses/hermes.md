@@ -166,9 +166,15 @@ agro gateway hermes
 agro gateway status
 ```
 
-Hermes and Pi use separate Slack apps, configuration, and named tmux sessions.
-Hermes runs `hermes gateway run` in `client-slack-hermes`.
-Pi runs its bridge in `client-slack-pi`.
+Bare `agro gateway hermes` prints the native `hermes gateway setup` command with
+the resolved `HERMES_HOME` and `HERMES_GATEWAY_CWD` values and exits `0` with
+zero side effects. Explicit `--attach`, `--restart`, and `--stop` retain tmux
+lifecycle handling for existing `client-slack-hermes` sessions, and
+`agro gateway status` continues reporting live `hermes` sessions.
+
+Hermes and Pi use separate Slack apps and configuration.
+Pi runs in the foreground via `agro gateway slack` (or in the opt-in
+`client-slack-pi` tmux session with `--headless`).
 See [Slack](../integrations/slack.md) for Pi configuration.
 
 Gateway startup selects the resolved workspace home and configures `terminal.cwd` through the same helper as installation.
