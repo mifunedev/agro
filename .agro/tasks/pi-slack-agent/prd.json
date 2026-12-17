@@ -3,6 +3,7 @@
   "project": "agro",
   "branchName": "feat/1767-pi-slack-agent",
   "description": "Pi Slack agent: move Slack to foreground agro gateway slack in Herdr, reserve tmux for --headless, add pre-launch probes, guided TTY setup, atomic ownership locking, and print-only native guidance for Hermes and OpenClaw.",
+  "pr": 1768,
   "review": true,
   "userStories": [
     {
