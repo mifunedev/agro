@@ -41,9 +41,10 @@ describe("gateway client-session launcher", () => {
     expect(gateway()).not.toMatch(/^\s*tmux has-session/m);
   });
 
-  it("exposes a msg-bridge configuration entrypoint", () => {
-    expect(gateway()).toContain("gateway msg-bridge");
-    expect(gateway()).toContain("/msg-bridge");
+  it("collapses msg-bridge into a deprecated alias for slack", () => {
+    expect(gateway()).toContain("msg-bridge");
+    expect(gateway()).not.toContain("open_msg_bridge");
+    expect(gateway()).not.toContain("msg_bridge_usage");
   });
 
   it("reconciles the installed bridge when the reviewed fork pin changes", () => {
@@ -768,5 +769,171 @@ exit 0
     expect(stopResult.status, stopResult.stderr).toBe(0);
     expect(stopResult.stdout).toContain("stopped client-slack-hermes");
     expect(readFileSync(sessions, "utf8").trim()).toBe("");
+  });
+});
+
+function deadPid(): number {
+  const child = spawnSync("bash", ["-c", "exit 0"]);
+  return child.pid;
+}
+
+function writeOwnerLock(
+  home: string,
+  meta: { mode: "foreground" | "headless"; pid: number; owner: string; started_at: string },
+) {
+  const lockDir = join(home, ".pi", "gateway", "slack.owner.lock");
+  mkdirSync(lockDir, { recursive: true });
+  writeFileSync(
+    join(lockDir, "meta"),
+    [
+      `mode=${meta.mode}`,
+      `pid=${meta.pid}`,
+      `owner=${meta.owner}`,
+      `started_at=${meta.started_at}`,
+      "",
+    ].join("\n"),
+  );
+  return lockDir;
+}
+
+describe("gateway US-003: deprecated aliases, status ownership, and headless-only flags", () => {
+  it.each(["pi", "msg-bridge", "msgbridge"])(
+    "routes deprecated `%s` directly to slack with a deprecation notice on stderr",
+    (alias) => {
+      const t = slackFixture();
+      const result = t.run([alias], {
+        PI_SLACK_APP_TOKEN: "xapp-alias-test",
+        PI_SLACK_BOT_TOKEN: "xoxb-alias-test",
+      });
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("deprecated");
+      expect(result.stderr).toContain("agro gateway slack");
+      expect(readFileSync(t.piEnv, "utf8")).toBe(
+        ["PI_SLACK_APP_TOKEN=xapp-alias-test", "PI_SLACK_BOT_TOKEN=xoxb-alias-test", ""].join("\n"),
+      );
+    },
+  );
+
+  it("allows deprecated `msg-bridge --headless` and prints deprecation notice to stderr", () => {
+    const t = slackFixture();
+    const result = t.run(["msg-bridge", "--headless"], {
+      PI_SLACK_APP_TOKEN: "xapp-headless-alias",
+      PI_SLACK_BOT_TOKEN: "xoxb-headless-alias",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toContain("deprecated");
+    expect(result.stderr).toContain("agro gateway slack");
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-headless-alias", "PI_SLACK_BOT_TOKEN=xoxb-headless-alias", ""].join("\n"),
+    );
+  });
+
+  it.each(["foreground", "headless"] as const)(
+    "reports live %s slack owner metadata in `gateway status` with exit 0",
+    (mode) => {
+      const t = slackFixture();
+      writeOwnerLock(t.home, {
+        mode,
+        pid: process.pid,
+        owner: mode === "foreground" ? "herdr:tab-1" : "tmux:client-slack-pi",
+        started_at: "2026-04-16T12:00:00Z",
+      });
+      const result = t.run(["status"]);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain(`mode=${mode}`);
+      expect(result.stdout).toContain(`pid=${process.pid}`);
+      expect(result.stdout).toContain(mode === "foreground" ? "owner=herdr:tab-1" : "owner=tmux:client-slack-pi");
+      expect(result.stdout).toContain("started_at=2026-04-16T12:00:00Z");
+    },
+  );
+
+  it("reports stopped with no active owner when slack.owner.lock is absent", () => {
+    const t = slackFixture();
+    const result = t.run(["status"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("stopped");
+    expect(result.stdout).not.toContain("owner=");
+    expect(result.stdout).not.toContain("mode=");
+  });
+
+  it("reports stopped with no active owner when slack.owner.lock has a dead PID (stale lock)", () => {
+    const t = slackFixture();
+    const stalePid = deadPid();
+    writeOwnerLock(t.home, {
+      mode: "foreground",
+      pid: stalePid,
+      owner: "herdr:stale-tab",
+      started_at: "2026-04-16T10:00:00Z",
+    });
+    const result = t.run(["status"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("stopped");
+    expect(result.stdout).not.toContain("herdr:stale-tab");
+    expect(result.stdout).not.toContain(`pid=${stalePid}`);
+  });
+
+  it("continues reporting live hermes and openclaw tmux sessions in `gateway status`", () => {
+    const t = openclawFixture();
+    writeFileSync(t.sessions, "client-slack-hermes\nclient-openclaw\n");
+    const result = t.run(["status"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("✓ client-slack-hermes  running");
+    expect(result.stdout).toContain("✓ client-openclaw  running");
+    expect(result.stdout).toContain("stopped");
+  });
+
+  it.each([
+    ["slack", "--attach"],
+    ["slack", "--restart"],
+    ["slack", "--stop"],
+    ["pi", "--attach"],
+    ["pi", "--restart"],
+    ["pi", "--stop"],
+    ["msg-bridge", "--attach"],
+    ["msg-bridge", "--restart"],
+    ["msg-bridge", "--stop"],
+  ])("rejects `%s %s` without --headless, prints guidance to stderr, and touches no process", (cmd, flag) => {
+    const t = slackFixture();
+    const result = t.run([cmd, flag]);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("--headless");
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+  });
+
+  it.each([
+    ["slack", "--attach"],
+    ["slack", "--restart"],
+    ["slack", "--stop"],
+    ["pi", "--stop"],
+    ["msg-bridge", "--restart"],
+  ])("rejects `%s --headless %s` when a live foreground owner holds slack.owner.lock", (cmd, flag) => {
+    const t = slackFixture();
+    const lockDir = writeOwnerLock(t.home, {
+      mode: "foreground",
+      pid: process.pid,
+      owner: "herdr:active-tab",
+      started_at: "2026-04-16T12:00:00Z",
+    });
+    const result = t.run([cmd, "--headless", flag]);
+    expect(result.status).not.toBe(0);
+    expect(result.stderr).toContain("foreground");
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(existsSync(join(lockDir, "meta"))).toBe(true);
+    expect(() => process.kill(process.pid, 0)).not.toThrow();
+  });
+
+  it("allows `slack --headless --stop` when owner is headless", () => {
+    const t = slackFixture();
+    writeOwnerLock(t.home, {
+      mode: "headless",
+      pid: process.pid,
+      owner: "tmux:client-slack-pi",
+      started_at: "2026-04-16T12:00:00Z",
+    });
+    const result = t.run(["slack", "--headless", "--stop"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.tmuxLog, "utf8")).toContain("ls");
   });
 });

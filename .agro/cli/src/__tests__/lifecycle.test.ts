@@ -298,6 +298,26 @@ describe("runGateway", () => {
     expect(calls[0].args).toEqual([script, "slack", "--headless"]);
   });
 
+  it.each([
+    ["pi"],
+    ["msg-bridge"],
+    ["msg-bridge", "--headless"],
+    ["slack", "--headless", "--stop"],
+    ["status"],
+  ])("passes gateway args %j through verbatim to gateway.sh", (...args) => {
+    const root = makeRepo();
+    const script = addScript(root, "gateway.sh");
+    const { calls, run } = makeRunner([{ status: 0 }]);
+
+    const parsed = parseGatewayArgs(args);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.args.help).toBe(false);
+      expect(runGateway(parsed.args.passthrough, { bin: "agro", cwd: root, run })).toBe(0);
+    }
+    expect(calls[0].args).toEqual([script, ...args]);
+  });
+
   it("propagates the script's exit code", () => {
     const root = makeRepo();
     addScript(root, "gateway.sh");

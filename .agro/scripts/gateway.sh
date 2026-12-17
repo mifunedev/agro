@@ -16,19 +16,12 @@ FORK_PIN="github:ryaneggz/pi-messenger-bridge#c8b96e9d0fb69611c4e67ae298d1d10d83
 usage() {
   echo "Usage:"
   echo "  gateway slack [--headless]                start the Pi Slack agent (--headless for tmux)"
-  echo "  gateway <pi|hermes|openclaw> [--attach]   start the client session (--attach after)"
+  echo "  gateway slack --headless [--attach|--restart|--stop]  manage headless Slack session"
+  echo "  gateway <pi|hermes|openclaw> [--attach]   start/manage client session (pi is deprecated)"
   echo "  gateway <pi|hermes|openclaw> --restart    restart the session"
   echo "  gateway <pi|hermes|openclaw> --stop       stop the session"
-  echo "  gateway msg-bridge [--no-attach]          open the Pi /msg-bridge config UI"
+  echo "  gateway msg-bridge [--headless]           deprecated alias for 'gateway slack'"
   echo "  gateway status                            show all sessions"
-}
-
-msg_bridge_usage() {
-  echo "Usage:"
-  echo "  gateway msg-bridge [--attach|--no-attach]"
-  echo
-  echo "Starts client-slack-pi if needed, sends /msg-bridge to the Pi TUI,"
-  echo "then attaches automatically when stdin/stdout are interactive."
 }
 
 session_name() {
@@ -43,6 +36,7 @@ session_live() { tmux ls -F '#{session_name}' 2>/dev/null | grep -Fxq "$1"; }
 ANSI_STRIP="sed -u 's/\\x1b\\[[0-9;?]*[A-Za-z]//g; s/\\r//g'"
 
 STATE_DIR="${GATEWAY_STATE_DIR:-$HOME/.pi/gateway}"
+SLACK_OWNER_LOCK="$STATE_DIR/slack.owner.lock"
 STALE_AFTER="${GATEWAY_STALE_AFTER:-60}"
 
 _state_kv() {
@@ -75,9 +69,30 @@ backend_health() {
   fi
 }
 
+slack_owner_meta() {
+  local meta="$SLACK_OWNER_LOCK/meta"
+  [ -f "$meta" ] || return 1
+  SLACK_OWNER_MODE=$(_state_kv "$meta" mode) || return 1
+  SLACK_OWNER_PID=$(_state_kv "$meta" pid) || return 1
+  SLACK_OWNER_OWNER=$(_state_kv "$meta" owner) || SLACK_OWNER_OWNER=""
+  SLACK_OWNER_STARTED_AT=$(_state_kv "$meta" started_at) || SLACK_OWNER_STARTED_AT=""
+  case "$SLACK_OWNER_PID" in ''|*[!0-9]*) return 1 ;; esac
+  kill -0 "$SLACK_OWNER_PID" 2>/dev/null || return 1
+  return 0
+}
+
 show_status() {
   local b s health
-  for b in pi hermes openclaw; do
+  if slack_owner_meta; then
+    if [ "$SLACK_OWNER_MODE" = "headless" ]; then
+      echo "  ✓ slack  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)   (tmux attach -t client-slack-pi)"
+    else
+      echo "  ✓ slack  running (mode=$SLACK_OWNER_MODE pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER started_at=$SLACK_OWNER_STARTED_AT)"
+    fi
+  else
+    echo "  · client-slack-pi  stopped   (gateway slack)"
+  fi
+  for b in hermes openclaw; do
     s=$(session_name "$b")
     if session_live "$s"; then
       if [ -f "$STATE_DIR/$b.state" ]; then
@@ -94,43 +109,6 @@ show_status() {
       echo "  · $s  stopped   (gateway $b)"
     fi
   done
-}
-
-open_msg_bridge() {
-  local session="client-slack-pi" attach="auto"
-  case "${1:-}" in
-    "") ;;
-    --attach) attach="yes" ;;
-    --no-attach) attach="no" ;;
-    -h|--help|help) msg_bridge_usage; return 0 ;;
-    *) echo "[gateway] unknown msg-bridge option: $1" >&2; msg_bridge_usage >&2; return 2 ;;
-  esac
-  if [ -n "${2:-}" ]; then
-    echo "[gateway] unexpected msg-bridge argument: $2" >&2
-    msg_bridge_usage >&2
-    return 2
-  fi
-
-  if session_live "$session"; then
-    echo "[gateway] $session already running"
-  else
-    echo "[gateway] starting $session …"
-    start_pi || return 1
-    echo "[gateway] $session started"
-  fi
-
-  if tmux send-keys -t "$session" "/msg-bridge" C-m 2>/dev/null; then
-    echo "[gateway] sent /msg-bridge to $session"
-  else
-    echo "[gateway] failed to send /msg-bridge to $session" >&2
-    echo "[gateway] attach manually: tmux attach -t $session" >&2
-    return 1
-  fi
-
-  if [ "$attach" = "yes" ] || { [ "$attach" = "auto" ] && [ -t 0 ] && [ -t 1 ]; }; then
-    exec tmux attach -t "$session"
-  fi
-  echo "[gateway] attach with:  tmux attach -t $session"
 }
 
 start_pi() {
@@ -310,27 +288,49 @@ start_openclaw() {
 }
 
 cmd="${1:-}"
+is_slack=0
 case "$cmd" in
   status|--status) show_status; exit 0 ;;
-  msg-bridge|msgbridge) shift; open_msg_bridge "$@"; exit $? ;;
   -h|--help)       usage; exit 0 ;;
-  slack|pi|hermes|openclaw) ;;
+  slack)           is_slack=1 ;;
+  pi)
+    echo "[gateway] warning: 'agro gateway pi' is deprecated; use 'agro gateway slack' instead (kept until the next major release)." >&2
+    is_slack=1
+    ;;
+  msg-bridge|msgbridge)
+    echo "[gateway] warning: 'agro gateway $cmd' is deprecated; use 'agro gateway slack' instead (kept until the next major release)." >&2
+    is_slack=1
+    ;;
+  hermes|openclaw) ;;
   "")              usage >&2; exit 2 ;;
   *)               echo "[gateway] unknown client/command: $cmd" >&2; usage >&2; exit 2 ;;
 esac
 backend="$cmd"; shift
-[ "$backend" = "slack" ] && backend="pi"
+[ "$is_slack" -eq 1 ] && backend="pi"
 
-action="start"; attach=0
+action="start"; attach=0; headless=0
 for arg in "$@"; do
   case "$arg" in
-    --headless) ;;
+    --headless) headless=1 ;;
     --attach)   attach=1 ;;
     --restart)  action="restart" ;;
     --stop)     action="stop" ;;
     *)          echo "[gateway] unknown option: $arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$is_slack" -eq 1 ] && { [ "$attach" -eq 1 ] || [ "$action" = "restart" ] || [ "$action" = "stop" ]; }; then
+  if [ "$headless" -eq 0 ]; then
+    echo "[gateway] --attach, --restart, and --stop require --headless for 'agro gateway slack'." >&2
+    echo "[gateway] pass --headless for tmux sessions, or manage foreground sessions in their Herdr tab." >&2
+    exit 2
+  fi
+  if slack_owner_meta && [ "$SLACK_OWNER_MODE" = "foreground" ]; then
+    echo "[gateway] active Slack session is running in foreground mode (pid=$SLACK_OWNER_PID owner=$SLACK_OWNER_OWNER)." >&2
+    echo "[gateway] --attach, --restart, and --stop only manage headless tmux sessions; manage the foreground session in its Herdr tab." >&2
+    exit 1
+  fi
+fi
 
 if [ "$action" = "start" ] && [ "$attach" -eq 0 ]; then
   case "$backend" in
