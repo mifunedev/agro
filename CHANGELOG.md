@@ -18,6 +18,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Deprecate `agro gateway pi` and `agro gateway msg-bridge` in favor of `agro gateway slack`; both aliases remain available until the next major release ([#1768](https://github.com/mifunedev/agro/pull/1768)).
 
+### Removed
+
+- Remove project-pinned `defaultProvider` and `defaultModel` from `.pi/settings.json` so Pi defers to the operator's model selection while keeping `medium` thinking ([#1774](https://github.com/mifunedev/agro/issues/1774)).
+
 ### Fixed
 
 - Return delayed Pi results to the original Slack thread or direct message after an acknowledgment ([#1771](https://github.com/mifunedev/agro/pull/1771)).

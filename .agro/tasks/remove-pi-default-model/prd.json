@@ -1,0 +1,35 @@
+{
+  "title": "Remove Project Default Model from Pi Harness",
+  "slug": "remove-pi-default-model",
+  "issue": 1774,
+  "pr": 1775,
+  "branchName": "task/1774-remove-pi-default-model",
+  "baseBranch": "development",
+  "review": false,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Remove project default model from Pi settings, tests, docs, and changelog",
+      "priority": 1,
+      "dependsOn": [],
+      "files": [
+        ".pi/settings.json",
+        ".pi/extensions/__tests__/settings.test.ts",
+        "docs/harnesses/pi.md",
+        "CHANGELOG.md"
+      ],
+      "acceptanceCriteria": [
+        "jq '{defaultProvider, defaultModel, defaultThinkingLevel}' .pi/settings.json outputs defaultProvider: null, defaultModel: null, defaultThinkingLevel: \"medium\", with no other keys changed",
+        "npx vitest run .pi/extensions/__tests__/settings.test.ts passes with defaultProvider and defaultModel asserted undefined and defaultThinkingLevel asserted \"medium\"",
+        "pnpm test and pnpm typecheck pass",
+        "docs/harnesses/pi.md states no project defaultProvider or defaultModel is pinned while keeping medium thinking",
+        "CHANGELOG.md has a concise entry under ## [Unreleased] citing #1774",
+        "rg 'gpt-6\\.3-astra' .pi/ docs/ returns no matches"
+      ],
+      "passes": true,
+      "rounds": 0,
+      "commit": "888d0822595847dfb3397dd508c5a93ff32a208f",
+      "notes": "Accepted by advisor. Executed: jq '{defaultProvider, defaultModel, defaultThinkingLevel}' .pi/settings.json (exit 0: null, null, \"medium\"; git show confirmed no other keys changed); npx vitest run .pi/extensions/__tests__/settings.test.ts (exit 0: 1 file, 4 tests passed); pnpm typecheck (exit 0); pnpm test (144/145 files, 4669/4670 non-skipped tests passed; sole failure is pre-existing baseline failure in .agro/cli/src/__tests__/bundle-identity.test.ts due to unrelated sandbox process holding port 3500, recorded in evidence/baseline.md and verified on CI); rg 'gpt-6\\.3-astra' .pi/ docs/ (exit 1, no matches); inspected docs/harnesses/pi.md and CHANGELOG.md directly; verified Pi SettingsManager treats defaultProvider, defaultModel, and defaultThinkingLevel as independent optional fields."
+    }
+  ]
+}
