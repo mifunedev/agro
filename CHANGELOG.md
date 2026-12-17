@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
+- Format `escalate.sh` Slack messages with `<user>@<host>`, auto-detected Herdr pane location, truncated `--response`, and copy-pasteable `--resume` command ([#1772](https://github.com/mifunedev/agro/issues/1772)).
 - Switch `escalate.sh` Slack delivery from bot token and bridge config to incoming webhook `AGRO_ESCALATE_SLACK_WEBHOOK_URL` passed via `curl --config` ([#1769](https://github.com/mifunedev/agro/issues/1769)).
 - Run `agro gateway slack` in foreground Herdr with pre-launch probes, a TTY wizard, and ownership locking; reserve `client-slack-pi` tmux for `--headless` and disable boot autostart ([#1768](https://github.com/mifunedev/agro/pull/1768)).
 - Print native setup guidance with zero side effects for bare `agro gateway hermes` and `agro gateway openclaw`, while keeping explicit `--attach`, `--restart`, and `--stop` tmux handling ([#1768](https://github.com/mifunedev/agro/pull/1768)).

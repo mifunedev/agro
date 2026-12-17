@@ -51,6 +51,9 @@ function baseEnv(
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.AGRO_ESCALATE_SLACK_WEBHOOK_URL;
   delete env.AGRO_SUPERVISOR_PANE;
+  delete env.AGRO_HOST;
+  delete env.SANDBOX_NAME;
+  delete env.ESCALATE_RESPONSE_MAX_CHARS;
   return {
     ...env,
     HOME: fixture.home,
@@ -181,5 +184,131 @@ describe("escalate Slack webhook delivery", () => {
     );
     expect(forced.status).toBe(0);
     expect(JSON.parse(forced.stdout)).toMatchObject({ ok: true });
+  });
+});
+
+describe("escalate message formatting", () => {
+  it("resolves <user>@<host> from --host, AGRO_HOST, and SANDBOX_NAME in order", () => {
+    const fixture = makeFixture();
+    const runDry = (args: string[], extra: Record<string, string | undefined>) => {
+      const stdout = execFileSync(
+        "bash",
+        [ESCALATE, "--dry-run", "--summary", "blocked", "--needs", "decision", ...args],
+        { env: baseEnv(fixture, { USER: "alice", ...extra }), encoding: "utf8" },
+      );
+      return (JSON.parse(stdout) as { text: string }).text;
+    };
+
+    const withFlag = runDry(["--host", "flag-host"], {
+      AGRO_HOST: "env-host",
+      SANDBOX_NAME: "sbx-host",
+    });
+    expect(withFlag).toMatch(/^\*Escalation\* \(alice@flag-host · /);
+
+    const withAgroHost = runDry([], {
+      AGRO_HOST: "env-host",
+      SANDBOX_NAME: "sbx-host",
+    });
+    expect(withAgroHost).toMatch(/^\*Escalation\* \(alice@env-host · /);
+
+    const withSandbox = runDry([], {
+      SANDBOX_NAME: "sbx-host",
+    });
+    expect(withSandbox).toMatch(/^\*Escalation\* \(alice@sbx-host · /);
+  });
+
+  it("auto-detects Herdr pane location and derives copy-pasteable resume command", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'if [ "$1" = "pane" ] && [ "$2" = "current" ]; then',
+        '  printf \'{"result":{"pane":{"workspace_id":"ws-1","tab_id":"tab-2","label":"build","pane_id":"pane-3"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("*Where:* workspace ws-1 · tab build (tab-2) · pane pane-3");
+    expect(text).toContain("*Resume:* `herdr pane focus pane-3`");
+  });
+
+  it("omits *Where:* and *Resume:* when herdr fails", () => {
+    const fixture = makeFixture();
+    writeFileSync(join(fixture.bin, "herdr"), "#!/usr/bin/env bash\nexit 1\n", { mode: 0o755 });
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).not.toContain("*Where:*");
+    expect(text).not.toContain("*Resume:*");
+  });
+
+  it("normalizes and truncates --response at ESCALATE_RESPONSE_MAX_CHARS with ellipsis", () => {
+    const fixture = makeFixture();
+    const stdout = execFileSync(
+      "bash",
+      [
+        ESCALATE,
+        "--dry-run",
+        "--summary",
+        "stuck",
+        "--needs",
+        "approve",
+        "--response",
+        "  line one\n\tline   two   line three  ",
+      ],
+      {
+        env: baseEnv(fixture, { ESCALATE_RESPONSE_MAX_CHARS: "15" }),
+        encoding: "utf8",
+      },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("*Response:* line one line t...");
+  });
+
+  it("uses explicit --resume verbatim over auto-detected Herdr pane focus", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'{"result":{"pane":{"workspace_id":"ws-1","tab_id":"tab-2","label":"build","pane_id":"pane-3"}}}\\n\'',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [
+        ESCALATE,
+        "--dry-run",
+        "--summary",
+        "stuck",
+        "--needs",
+        "approve",
+        "--resume",
+        "agro shell brain-1",
+      ],
+      { env: baseEnv(fixture), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("*Where:* workspace ws-1 · tab build (tab-2) · pane pane-3");
+    expect(text).toContain("*Resume:* `agro shell brain-1`");
+    expect(text).not.toContain("herdr pane focus pane-3");
   });
 });
