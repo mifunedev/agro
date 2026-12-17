@@ -188,6 +188,117 @@ describe("escalate Slack webhook delivery", () => {
     expect(forced.status).toBe(0);
     expect(JSON.parse(forced.stdout)).toMatchObject({ ok: true });
   });
+
+  it("clears quiet-window marker with --clear-key (present, absent, empty)", () => {
+    const fixture = makeFixture();
+    const webhook = "https://hooks.slack.com/services/T000/B000/secret-clear";
+    const env = baseEnv(fixture, {
+      AGRO_ESCALATE_SLACK_WEBHOOK_URL: webhook,
+      EXPECTED_WEBHOOK: webhook,
+    });
+
+    const first = spawnSync(
+      "bash",
+      [ESCALATE, "--summary", "s", "--needs", "n", "--key", "clear-slug"],
+      { env, encoding: "utf8" },
+    );
+    expect(first.status).toBe(0);
+
+    const cleared = spawnSync("bash", [ESCALATE, "--clear-key", "clear-slug"], {
+      env,
+      encoding: "utf8",
+    });
+    expect(cleared.status).toBe(0);
+    expect(JSON.parse(cleared.stdout)).toEqual({
+      ok: true,
+      cleared: true,
+      key: "clear-slug",
+    });
+
+    const clearedAbsent = spawnSync("bash", [ESCALATE, "--clear-key", "clear-slug"], {
+      env,
+      encoding: "utf8",
+    });
+    expect(clearedAbsent.status).toBe(0);
+    expect(JSON.parse(clearedAbsent.stdout)).toEqual({
+      ok: true,
+      cleared: false,
+      key: "clear-slug",
+    });
+
+    const resent = spawnSync(
+      "bash",
+      [ESCALATE, "--summary", "s", "--needs", "n", "--key", "clear-slug"],
+      { env, encoding: "utf8" },
+    );
+    expect(resent.status).toBe(0);
+
+    const emptyVal = spawnSync("bash", [ESCALATE, "--clear-key", ""], {
+      env,
+      encoding: "utf8",
+    });
+    expect(emptyVal.status).toBe(64);
+    expect(emptyVal.stderr).toContain("--clear-key");
+
+    const missingVal = spawnSync("bash", [ESCALATE, "--clear-key"], {
+      env,
+      encoding: "utf8",
+    });
+    expect(missingVal.status).toBe(64);
+    expect(missingVal.stderr).toContain("--clear-key");
+  });
+
+  it("maps --severity (default, warn, critical, info), rejects invalid values, and logs severity", () => {
+    const fixture = makeFixture();
+    const webhook = "https://hooks.slack.com/services/T000/B000/secret-sev";
+    const env = baseEnv(fixture, {
+      AGRO_ESCALATE_SLACK_WEBHOOK_URL: webhook,
+      EXPECTED_WEBHOOK: webhook,
+    });
+
+    const cases: Array<{ args: string[]; severity: string; icon: string }> = [
+      { args: [], severity: "warn", icon: ":warning:" },
+      { args: ["--severity", "warn"], severity: "warn", icon: ":warning:" },
+      { args: ["--severity", "critical"], severity: "critical", icon: ":rotating_light:" },
+      { args: ["--severity", "info"], severity: "info", icon: ":information_source:" },
+    ];
+
+    for (const c of cases) {
+      const stdout = execFileSync(
+        "bash",
+        [ESCALATE, "--dry-run", "--summary", "s", "--needs", "n", ...c.args],
+        { env, encoding: "utf8" },
+      );
+      const parsed = JSON.parse(stdout) as { severity: string; text: string };
+      expect(parsed.severity).toBe(c.severity);
+      expect(parsed.text.startsWith(`${c.icon} *Escalation* `)).toBe(true);
+    }
+
+    const invalid = spawnSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--severity", "urgent", "--summary", "s", "--needs", "n"],
+      { env, encoding: "utf8" },
+    );
+    expect(invalid.status).toBe(64);
+    expect(invalid.stderr).toContain("--severity");
+
+    const missing = spawnSync(
+      "bash",
+      [ESCALATE, "--summary", "s", "--needs", "n", "--severity"],
+      { env, encoding: "utf8" },
+    );
+    expect(missing.status).toBe(64);
+    expect(missing.stderr).toContain("--severity");
+
+    const delivered = spawnSync(
+      "bash",
+      [ESCALATE, "--severity", "critical", "--summary", "s", "--needs", "n"],
+      { env, encoding: "utf8" },
+    );
+    expect(delivered.status).toBe(0);
+    const logLine = readFileSync(join(fixture.temp, "escalations.jsonl"), "utf8").trim();
+    expect(JSON.parse(logLine)).toMatchObject({ ok: true, severity: "critical" });
+  });
 });
 
 describe("escalate message formatting", () => {

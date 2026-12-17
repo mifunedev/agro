@@ -12,24 +12,31 @@ description: |
   "escalate this", "tell the operator", "notify me", or "ping me in Slack".
   Do NOT trigger for routine progress, completion notices, or anything the
   session can resolve itself. No-ops when every destination is unavailable.
-argument-hint: "--summary <what happened> --needs <the human decision> [--tried <what you already did>] [--response <excerpt>] [--host <host>] [--harness <name>] [--session <id-or-path>] [--resume <cmd>] [--supervisor <herdr-target>] [--key <dedupe-key>] [--link <url>]"
+argument-hint: "--summary <what happened> --needs <the human decision> [--severity warn|critical|info] [--tried <what you already did>] [--response <excerpt>] [--host <host>] [--harness <name>] [--session <id-or-path>] [--resume <cmd>] [--supervisor <herdr-target>] [--key <dedupe-key>] [--clear-key <dedupe-key>] [--link <url>]"
 allowed-tools: Bash
 ---
 
 # Escalate
 
 Send one escalation to the supervisor session and to the operator's Slack
-channel. Use the bundled script. The script is the only supported path. The
-script works with no live agent and no attached terminal.
+channel. Run `agro escalate` (or the bundled script `.agro/skills/escalate/scripts/escalate.sh`).
+The script works with no live agent and no attached terminal.
 
 ```bash
-bash .agro/skills/escalate/scripts/escalate.sh \
+agro escalate \
   --summary    "<what happened, in one or two sentences>" \
   --needs      "<the decision only the operator can make>" \
+  --severity   "warn" \
   --tried      "<what you already attempted and why it was not enough>" \
   --supervisor "<herdr pane id or agent name>" \
   --key        "<stable-slug>" \
   --link       "<issue, PR, or log URL>"
+```
+
+Clear a quiet-window marker for a resolved key:
+
+```bash
+agro escalate --clear-key "<stable-slug>"
 ```
 
 ## When to escalate
@@ -140,6 +147,8 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 - **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
 - **Herdr location**: `herdr pane current` detects the current Herdr workspace, tab, and pane automatically, and resolves workspace, tab, and agent/pane labels alongside IDs when available. The script omits the location line outside Herdr.
 - **Resume command**: `--resume` sets a copy-pasteable resume command verbatim. Without `--resume`, the script resolves the harness from `--harness`, then `AGRO_HARNESS`, then `.result.pane.agent` from `herdr pane current` (lowercased), and resolves the session from `--session`, then `AGRO_SESSION_ID`, then `CLAUDE_SESSION_ID`, then `.result.pane.agent_session_id` or `.result.pane.agent_session_path` from `herdr pane current`. Known harnesses emit `agy --resume [<session>]`, `claude --resume [<session>]`, `codex resume <session>` (or `codex resume --last`), and `pi --session <session>` (or `pi --resume`). Unknown or empty harnesses omit the `*Resume:*` line.
+- **Severity**: `--severity warn|critical|info` sets the message severity (default `warn`). Any other value exits `64`.
+- **Quiet-window reset**: `--clear-key <slug>` removes the marker file for `<slug>` in `ESCALATE_STATE_DIR` and prints JSON with `cleared` (`true` or `false`).
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
 - **Harness root**: `AGRO_PROJECT_ROOT`, then four levels above the script.
 - **Log**: appends one JSON line per attempt to `$AGRO_PROJECT_ROOT/.agro/logs/escalations.jsonl` (`ESCALATE_LOG`) at the harness root. Logging never fails the send. See [`.agro/logs/AGENTS.md`](../../logs/AGENTS.md).

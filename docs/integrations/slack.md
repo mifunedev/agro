@@ -12,7 +12,7 @@ channel, the bot replies in a thread. In a DM, the bot replies flat.
 
 The `agro gateway` command owns the bridge. `agro gateway pi` installs the
 bridge into the gitignored `.pi/bridge/` directory and launches Pi in your
-current Herdr terminal (foreground). Pass `--headless` to run it in the opt-in
+current Herdr terminal (foreground). Pass `--headless` to run Pi in the opt-in
 `client-slack-pi` named tmux session instead. An atomic ownership lock
 (`~/.pi/gateway/slack.owner.lock`) ensures only one Pi session connects to the
 Slack app at a time. You never run `pi install` for the bridge.
@@ -87,10 +87,10 @@ agro gateway pi --headless --attach    # start headless if needed, then attach (
 agro gateway status                    # report foreground or headless Slack owner, plus hermes/openclaw
 ```
 
-> **Deprecation:** `agro gateway slack` and `agro gateway msg-bridge`
-> (`msgbridge`) are deprecated aliases that route to `agro gateway pi` and
-> print a migration warning to `stderr`. Both aliases remain available until
-> the next major release.
+> **Deprecation:** AGRO deprecates `agro gateway slack` and
+> `agro gateway msg-bridge` (`msgbridge`). Both aliases route to
+> `agro gateway pi`, print a migration warning to `stderr`, and remain
+> available until the next major release.
 
 `agro gateway pi` does these steps:
 
@@ -111,8 +111,8 @@ agro gateway status                    # report foreground or headless Slack own
    `.pi/slack-prompt.md` via `--append-system-prompt` so Slack guidance applies
    only to the gateway session and leaves non-Slack Pi sessions unaffected.
 
-`--attach`, `--restart`, and `--stop` are reserved for `--headless` mode and
-are rejected for foreground sessions.
+Foreground sessions reject `--attach`, `--restart`, and `--stop`; use those
+flags only with `--headless`.
 
 ### Session reattachment
 
@@ -297,8 +297,8 @@ Run these checks in the sandbox, in order.
 | Bot stays silent; you never completed the challenge | The bridge denies unknown users | Read the code in your Pi session (or `tmux attach -r -t client-slack-pi` in `--headless` mode) and send the code in Slack, or pre-seed your user ID (section 6) |
 | `/help` or `/trusted` is missing from Slack autocomplete | The app predates the current manifest | Update the app from `.pi/install/slack-manifest.yaml`, then restart `agro gateway pi` |
 | Slash command fails (for example, `"/channels failed because the app did not respond"`) | Slack slash-command routing fails or collides with another workspace app | Send the command with a leading space in a DM to the bot (such as ` /trusted`, ` /channels`, or ` /enable <CHANNEL_ID>`). The leading space bypasses Slack's slash-command picker and routes directly through `pi-messenger-bridge`'s DM message handler |
-| Pre-launch probe reports `invalid_auth`, `not_authed`, or missing scopes | Token is wrong, swapped, or app scopes are outdated | Run `agro secret set` for each token (section 4) or reinstall the app from the manifest, then run `agro gateway pi` |
-| `agro gateway pi` refuses to start because another owner holds `slack.owner.lock` | Another foreground or headless Pi session already owns Slack | Check `agro gateway status`; use the existing session or stop it before starting a new one |
+| Pre-launch probe reports `invalid_auth`, `not_authed`, or missing scopes | Token does not match the workspace, or the app lacks required scopes | Run `agro secret set` for each token (section 4) or reinstall the app from the manifest, then run `agro gateway pi` |
+| `agro gateway pi` refuses to start because another owner holds `slack.owner.lock` | Another foreground or headless Pi session already owns Slack | Check `agro gateway status`; use the existing session or stop the existing session before starting a new one |
 | Bridge connects but never replies | `autoConnect` is not `true` | Set `"autoConnect": true` in `.pi/msg-bridge.json`, then restart `agro gateway pi` |
 | Trusted user, channel messages ignored | The bot is not in the channel | In the channel, run `/invite @agro` |
 
@@ -311,7 +311,7 @@ the sandbox, see [Connecting to the Sandbox](../connecting.md).
 
 ## 11. Escalation webhook (`/escalate`)
 
-`/escalate` posts to Slack using one Incoming Webhook URL; it does not require `~/.pi/msg-bridge.json` or `PI_SLACK_BOT_TOKEN`.
+`/escalate` posts to Slack using one Incoming Webhook URL; `/escalate` does not require `~/.pi/msg-bridge.json` or `PI_SLACK_BOT_TOKEN`.
 Messages include `<user>@<host>`, the Herdr location, an optional truncated `--response`, and a copy-pasteable `--resume` command.
 
 1. Create a Slack Incoming Webhook for the escalation channel.
@@ -324,8 +324,10 @@ Messages include `<user>@<host>`, the Herdr location, an optional truncated `--r
 Verify wiring without sending (expect `"webhookConfigured": true`):
 
 ```bash
-bash .agro/skills/escalate/scripts/escalate.sh --summary "Test" --needs "Verify webhook" --dry-run
+agro escalate --summary "Test" --needs "Verify webhook" --severity info --dry-run
 ```
+
+`--severity` accepts `warn` (default), `critical`, or `info`. Clear a dedupe quiet-window marker with `agro escalate --clear-key <slug>`.
 
 Inspect failed deliveries:
 

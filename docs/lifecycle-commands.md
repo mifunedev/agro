@@ -80,6 +80,7 @@ default.
 | `agro langfuse apply` · `agro langfuse status` · `agro langfuse disable` | render, check, or remove the Langfuse tracing files — see below |
 | `agro clipboard start [--port <port>]` · `agro clipboard stop` | start or stop the project-scoped file upload service inside the sandbox; default port 3500 |
 | `agro gateway pi [--headless] [--session <id\|path>\|--resume [id\|path]\|--continue]` · `agro gateway <hermes\|openclaw>` · `agro gateway status` | `.agro/scripts/gateway.sh` (`pi` launches Pi in foreground or `--headless` tmux, with optional session reattachment; bare `hermes`/`openclaw` print native setup guidance; `slack`/`msg-bridge` deprecated aliases) |
+| `agro escalate --summary <text> --needs <text> [--severity warn\|critical\|info] [--key <slug>] [--dry-run]` · `agro escalate --clear-key <slug>` | `.agro/skills/escalate/scripts/escalate.sh` — send an operator escalation (default severity `warn`) or clear a dedupe key |
 | `agro harness` · `agro tool` | install and inspect harnesses and tooling |
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
@@ -800,7 +801,7 @@ agro hands update web --json   # one JSON line
   With `--project` or `--clone`, the command places the project before the
   reads. If the placement fails, the command still reads the hand and prints
   the desktop lines, then exits with the placement status. The command then prints a `desktop:`
-  line and `next:` lines: SSH to the hand when it has an SSH host, run `tailscale up` and `sudo passwd sandbox`,
+  line and `next:` lines: SSH to the hand when the hand has an SSH host, run `tailscale up` and `sudo passwd sandbox`,
   then download the `.rdp` file from the Connect card of the hand in the
   console. `create --desktop --json` adds
   `desktop: {rdpListening, tailnetName, rdpAddress}`. `rdpAddress` is
@@ -965,16 +966,16 @@ agro hands update web --json   # one JSON line
   When another path remains, `recreate` lists each path with its change kind
   (`A`, `C`, or `D`), sorted by path, and exits 1 without a change. Above 20
   paths, a count per path prefix comes before the list.
-  `--discard-container-changes` lists the same paths and then recreates the
-  hand. These changes are lost.
+  `--discard-container-changes` lists the same paths, then recreates the
+  hand. Recreate discards these changes.
 - `recreate` stops a running old container and renames it to
   `agro-hand-<name>-recreate-old`. Then it starts the new container under the
   hand name, waits for sshd, and seeds the prompt. On success it removes the
   old container. On failure it removes the new container, renames the old
-  container back, starts the old container if it was running, and exits 1.
+  container back, starts the old container if the old container was running, and exits 1.
   `recreate` never removes the hand volume. `recreate` keeps the run state:
   for a stopped hand, it stops the new container after the sshd wait and the
-  prompt seed, and then removes the old container.
+  prompt seed, then removes the old container.
 - If `recreate` stops before the end, the old container can stay as
   `agro-hand-<name>-recreate-old`, and `agro hands list` does not show it.
   Run `agro hands recreate <name>` to restore it. When no container has the
@@ -1052,9 +1053,9 @@ agro hands update web --json   # one JSON line
   1. Install the pinned `cc-safety-net` in `/usr/local` and the Claude Code
      managed settings in `/etc/claude-code`.
   2. Give the group `docker` access to the socket.
-  3. In the background, restore `hermes` and `openclaw` gateways that have a
-     state file `~/.pi/gateway/<gateway>.state` (`pi` / `slack` is not
-     autostarted on boot). The restore runs `agro gateway <gateway>` as the
+  3. Restore `hermes` and `openclaw` gateways in the background when
+     `~/.pi/gateway/<gateway>.state` exists (boot does not autostart
+     `pi` or `slack`). The restore runs `agro gateway <gateway>` as the
      user `sandbox` with the cached CLI in `~/.agro/cli/current`. A failed
      gateway prints `[brain] gateway <gateway> was not restored` to the
      container log.

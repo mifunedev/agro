@@ -24,6 +24,7 @@ import {
   runComposeConfig,
   runComposeVerb,
   runDestroy,
+  runEscalate,
   runGateway,
   runShell,
   configuredContainerName,
@@ -361,6 +362,67 @@ describe("runGateway", () => {
     expect(stat).toHaveBeenCalledWith(join(bare, ".agro"), { throwIfNoEntry: false });
     expect(stat).toHaveBeenCalledWith(join(dirname(bare), ".agro"), { throwIfNoEntry: false });
     expect(stat).toHaveBeenCalledWith("/.agro", { throwIfNoEntry: false });
+    expect(calls).toEqual([]);
+  });
+});
+
+describe("runEscalate", () => {
+  function addEscalateScript(root: string): string {
+    const dir = join(root, ".agro", "skills", "escalate", "scripts");
+    mkdirSync(dir, { recursive: true });
+    const p = join(dir, "escalate.sh");
+    writeFileSync(p, "#!/usr/bin/env bash\n");
+    return p;
+  }
+
+  it("passes args through verbatim with AGRO_PROJECT_ROOT set and inherited stdio", () => {
+    const root = makeRepo();
+    const script = addEscalateScript(root);
+    const { calls, run } = makeRunner([{ status: 0 }]);
+
+    expect(
+      runEscalate(
+        ["--summary", "Disk full", "--needs", "Expand volume", "--severity", "critical", "--dry-run"],
+        { bin: "agro", cwd: root, run },
+      ),
+    ).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].cmd).toBe("bash");
+    expect(calls[0].args).toEqual([
+      script,
+      "--summary",
+      "Disk full",
+      "--needs",
+      "Expand volume",
+      "--severity",
+      "critical",
+      "--dry-run",
+    ]);
+    expect(calls[0].opts.stdio).toBe("inherit");
+    expect(calls[0].opts.env?.AGRO_PROJECT_ROOT).toBe(root);
+  });
+
+  it("forwards --help, --clear-key, and exit codes verbatim", () => {
+    const root = makeRepo();
+    const script = addEscalateScript(root);
+    const { calls, run } = makeRunner([{ status: 0 }, { status: 64 }, { status: 75 }]);
+
+    expect(runEscalate(["--help"], { bin: "agro", cwd: root, run })).toBe(0);
+    expect(runEscalate(["--clear-key", "disk-full"], { bin: "agro", cwd: root, run })).toBe(64);
+    expect(runEscalate(["--key", "disk-full"], { bin: "agro", cwd: root, run })).toBe(75);
+    expect(calls.map((c) => c.args)).toEqual([
+      [script, "--help"],
+      [script, "--clear-key", "disk-full"],
+      [script, "--key", "disk-full"],
+    ]);
+  });
+
+  it("throws a clear error when escalate.sh is missing without spawning", () => {
+    const root = makeRepo();
+    const { calls, run } = makeRunner();
+    expect(() => runEscalate(["--help"], { bin: "agro", cwd: root, run })).toThrow(
+      join(root, ".agro", "skills", "escalate", "scripts", "escalate.sh"),
+    );
     expect(calls).toEqual([]);
   });
 });

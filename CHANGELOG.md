@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Add `agro escalate` CLI verb forwarding directly to `.agro/skills/escalate/scripts/escalate.sh`, plus `--clear-key <slug>` and `--severity warn|critical|info` (default `warn`) ([#1780](https://github.com/mifunedev/agro/issues/1780)).
 - Add `--session <id|path>`, `--resume [id|path]` (`-r`), and `--continue` (`-c`) to `agro gateway pi` so foreground and `--headless` gateway sessions reattach to existing Pi conversations ([#1778](https://github.com/mifunedev/agro/issues/1778)).
 
 ### Changed

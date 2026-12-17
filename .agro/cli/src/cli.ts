@@ -29,6 +29,7 @@ import {
   runComposeConfig,
   runComposeVerb,
   runDestroy,
+  runEscalate,
   runGateway,
   runShellCommand,
   composeVerbs,
@@ -147,6 +148,7 @@ Usage:
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
   ${bin} gateway <args...>      Manage a messaging client session (pi [--headless]|hermes|openclaw|status)
+  ${bin} escalate <args...>     Send an operator escalation or clear a dedupe key
   ${bin} clipboard <args...>    Upload file batches in the sandbox (start|stop)
   ${bin} --version              Print version
   ${bin} --help                 Show this help
@@ -1459,6 +1461,10 @@ async function main(argv: string[]): Promise<number> {
     const a = parsedArgs(parseGatewayArgs(argv.slice(1)), () => printGatewayHelp(bin));
     if (typeof a === "number") return a;
     return runGateway(a.passthrough, { bin });
+  }
+
+  if (first === "escalate") {
+    return runEscalate(argv.slice(1), { bin });
   }
 
   return unknownCommand(first, product);

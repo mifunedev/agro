@@ -420,3 +420,18 @@ export function runGateway(args: string[], opts: LifecycleOptions): number {
   assertSpawned(r, `bash ${script}`);
   return r.status ?? 1;
 }
+
+export function runEscalate(args: string[], opts: LifecycleOptions): number {
+  const run = opts.run ?? spawnRunner;
+  const root = resolveProjectRoot(opts.cwd);
+  const script = join(root, ".agro", "skills", "escalate", "scripts", "escalate.sh");
+  if (!existsSync(script)) {
+    throw new Error(`escalate script not found at ${script}`);
+  }
+  const r = run("bash", [script, ...args], {
+    stdio: "inherit",
+    env: { ...process.env, ...agroEnvPair("PROJECT_ROOT", root) },
+  });
+  assertSpawned(r, `bash ${script}`);
+  return r.status ?? 1;
+}
