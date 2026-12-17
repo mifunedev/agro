@@ -3,6 +3,7 @@
   "project": "agro",
   "branchName": "task/1783-align-slack-escalate-docs",
   "description": "Align and simplify Slack and escalate docs: fix four drifts, surface both Slack setups at top, deduplicate Session reattachment, condense Delayed Pi replies, and extract legacy Web API reference.",
+  "pr": 1784,
   "review": true,
   "userStories": [
     {
