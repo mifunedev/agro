@@ -295,8 +295,9 @@
         "Save redacted transcripts for pairing, `/trusted`, `/channels`, and the mention/reply pair under `.agro/tasks/pi-slack-agent/evidence/US-012/`."
       ],
       "priority": 12,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "982b3ab3b84cf6319a138a28d7e1c68d54fa385d",
+      "notes": "executed: live slack-preflight.mjs (exit 0); live foreground agro gateway slack DM pairing (trustedCount=1), leading-space DM /trusted, /channels, /enable (channelCount=1), unique channel @mention -> matching reply, duplicate-connection guard (exit 1), and clean SIGTERM lock release. Evidence: .agro/tasks/pi-slack-agent/evidence/US-012/pairing-and-channel-reply.md.",
       "dependsOn": [
         "US-008",
         "US-011"
@@ -316,8 +317,9 @@
         "Update all docs listed in Key Integration Points and `CHANGELOG.md` under `## [Unreleased]`."
       ],
       "priority": 13,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "70457795101a8d67fa59f4db542b3a663d999fa0",
+      "notes": "executed: foreground restart persistence (settings_hash_match=true, trustedCount=1, channelCount=1, lock_exists=no on stop); isolated agro gateway slack --headless tmux fallback + --headless --stop (exit 0, lock_exists=no); all 10 docs + CHANGELOG.md + docs/integrations/slack.md troubleshooting note updated (982b3ab3, 70457795); pnpm typecheck (exit 0) and targeted tests (exit 0, 162 tests). Evidence: .agro/tasks/pi-slack-agent/evidence/US-013/restart-and-headless.md, .agro/tasks/pi-slack-agent/evidence/manual-review.md.",
       "dependsOn": [
         "US-002",
         "US-012"
