@@ -51,6 +51,12 @@ function baseEnv(
   const env: NodeJS.ProcessEnv = { ...process.env };
   delete env.AGRO_ESCALATE_SLACK_WEBHOOK_URL;
   delete env.AGRO_SUPERVISOR_PANE;
+  delete env.AGRO_HOST;
+  delete env.SANDBOX_NAME;
+  delete env.AGRO_HARNESS;
+  delete env.AGRO_SESSION_ID;
+  delete env.CLAUDE_SESSION_ID;
+  delete env.ESCALATE_RESPONSE_MAX_CHARS;
   return {
     ...env,
     HOME: fixture.home,
@@ -181,5 +187,229 @@ describe("escalate Slack webhook delivery", () => {
     );
     expect(forced.status).toBe(0);
     expect(JSON.parse(forced.stdout)).toMatchObject({ ok: true });
+  });
+});
+
+describe("escalate message formatting", () => {
+  it("resolves <user>@<host> from --host, AGRO_HOST, and SANDBOX_NAME in order", () => {
+    const fixture = makeFixture();
+    const runDry = (args: string[], extra: Record<string, string | undefined>) => {
+      const stdout = execFileSync(
+        "bash",
+        [ESCALATE, "--dry-run", "--summary", "blocked", "--needs", "decision", ...args],
+        { env: baseEnv(fixture, { USER: "alice", ...extra }), encoding: "utf8" },
+      );
+      return (JSON.parse(stdout) as { text: string }).text;
+    };
+
+    const withFlag = runDry(["--host", "flag-host"], {
+      AGRO_HOST: "env-host",
+      SANDBOX_NAME: "sbx-host",
+    });
+    expect(withFlag).toMatch(/^:warning: \*Escalation\* \(alice@flag-host · [^\n)]+\) \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
+    expect(withFlag).toContain("\n• *Needs:* decision");
+    expect(withFlag).not.toMatch(/\n_\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z_$/);
+
+    const withAgroHost = runDry([], {
+      AGRO_HOST: "env-host",
+      SANDBOX_NAME: "sbx-host",
+    });
+    expect(withAgroHost).toMatch(/^:warning: \*Escalation\* \(alice@env-host · [^\n)]+\) \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
+
+    const withSandbox = runDry([], {
+      SANDBOX_NAME: "sbx-host",
+    });
+    expect(withSandbox).toMatch(/^:warning: \*Escalation\* \(alice@sbx-host · [^\n)]+\) \| \d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z\n/);
+  });
+
+  it("auto-detects Herdr workspace, tab, and agent labels alongside IDs and derives harness resume command", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'if [ "$1" = "pane" ] && [ "$2" = "current" ]; then',
+        '  printf \'{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t1","pane_id":"wE:p1","agent":"agy","agent_session_id":"sess-agy-1"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "workspace" ] && [ "$2" = "list" ]; then',
+        '  printf \'{"result":{"workspaces":[{"workspace_id":"wE","label":"antigravity"}]}}\\n\'',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "tab" ] && [ "$2" = "get" ] && [ "$3" = "wE:t1" ]; then',
+        '  printf \'{"result":{"tab":{"tab_id":"wE:t1","label":"supervisor"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "agent" ] && [ "$2" = "get" ] && [ "$3" = "wE:p1" ]; then',
+        '  printf \'{"result":{"agent":{"pane_id":"wE:p1","name":"agy"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("• *Where:* workspace antigravity (wE) · tab supervisor (wE:t1) · pane agy (wE:p1)");
+    expect(text).toContain("• *Resume:* `agy --resume sess-agy-1`");
+  });
+
+  it("falls back to bare Herdr IDs when secondary label lookups fail or return empty", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'if [ "$1" = "pane" ] && [ "$2" = "current" ]; then',
+        '  printf \'{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t1","pane_id":"wE:p1"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("• *Where:* workspace wE · tab wE:t1 · pane wE:p1");
+    expect(text).not.toContain("*Resume:*");
+  });
+
+  it("derives harness resume commands for agy, claude, codex, and pi with and without session", () => {
+    const fixture = makeFixture();
+    writeFileSync(join(fixture.bin, "herdr"), "#!/usr/bin/env bash\nexit 1\n", { mode: 0o755 });
+    const runDry = (args: string[], extra: Record<string, string | undefined> = {}) => {
+      const stdout = execFileSync(
+        "bash",
+        [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve", ...args],
+        { env: baseEnv(fixture, extra), encoding: "utf8" },
+      );
+      return (JSON.parse(stdout) as { text: string }).text;
+    };
+
+    expect(runDry(["--harness", "agy", "--session", "abc-1"])).toContain("• *Resume:* `agy --resume abc-1`");
+    expect(runDry(["--harness", "agy"])).toContain("• *Resume:* `agy --resume`");
+
+    expect(runDry(["--harness", "claude"], { CLAUDE_SESSION_ID: "cl-42" })).toContain(
+      "• *Resume:* `claude --resume cl-42`",
+    );
+    expect(runDry(["--harness", "Claude"])).toContain("• *Resume:* `claude --resume`");
+
+    expect(runDry([], { AGRO_HARNESS: "codex", AGRO_SESSION_ID: "cx-9" })).toContain(
+      "• *Resume:* `codex resume cx-9`",
+    );
+    expect(runDry([], { AGRO_HARNESS: "codex" })).toContain("• *Resume:* `codex resume --last`");
+
+    expect(runDry(["--harness", "pi", "--session", "/tmp/pi.jsonl"])).toContain(
+      "• *Resume:* `pi --session /tmp/pi.jsonl`",
+    );
+    expect(runDry(["--harness", "pi"])).toContain("• *Resume:* `pi --resume`");
+
+    expect(runDry(["--harness", "unknown-tool", "--session", "x"])).not.toContain("*Resume:*");
+  });
+
+  it("resolves session from herdr pane current agent_session_path when env and flags are unset", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'if [ "$1" = "pane" ] && [ "$2" = "current" ]; then',
+        '  printf \'{"result":{"pane":{"pane_id":"wE:p2","agent":"PI","agent_session_path":"/home/sandbox/.pi/s1.jsonl"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("• *Resume:* `pi --session /home/sandbox/.pi/s1.jsonl`");
+  });
+
+  it("omits *Where:* and *Resume:* when herdr fails", () => {
+    const fixture = makeFixture();
+    writeFileSync(join(fixture.bin, "herdr"), "#!/usr/bin/env bash\nexit 1\n", { mode: 0o755 });
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).not.toContain("*Where:*");
+    expect(text).not.toContain("*Resume:*");
+  });
+
+  it("normalizes and truncates --response at ESCALATE_RESPONSE_MAX_CHARS with ellipsis", () => {
+    const fixture = makeFixture();
+    const stdout = execFileSync(
+      "bash",
+      [
+        ESCALATE,
+        "--dry-run",
+        "--summary",
+        "stuck",
+        "--needs",
+        "approve",
+        "--response",
+        "  line one\n\tline   two   line three  ",
+      ],
+      {
+        env: baseEnv(fixture, { ESCALATE_RESPONSE_MAX_CHARS: "15" }),
+        encoding: "utf8",
+      },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("• *Response:* line one line t...");
+  });
+
+  it("uses explicit --resume verbatim over auto-detected harness resume command", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'printf \'{"result":{"pane":{"workspace_id":"ws-1","tab_id":"tab-2","label":"build","pane_id":"pane-3","agent":"agy","agent_session_id":"sess-9"}}}\\n\'',
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [
+        ESCALATE,
+        "--dry-run",
+        "--summary",
+        "stuck",
+        "--needs",
+        "approve",
+        "--resume",
+        "agro shell brain-1",
+      ],
+      { env: baseEnv(fixture), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("• *Where:* workspace ws-1 · tab build (tab-2) · pane agy (pane-3)");
+    expect(text).toContain("• *Resume:* `agro shell brain-1`");
+    expect(text).not.toContain("agy --resume sess-9");
   });
 });

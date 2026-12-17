@@ -14,6 +14,7 @@ STATE_DIR="${ESCALATE_STATE_DIR:-$HOME/.agro/escalate}"
 LOG_FILE="${ESCALATE_LOG:-$HARNESS/.agro/logs/escalations.jsonl}"
 QUIET_HOURS="${ESCALATE_QUIET_HOURS:-12}"
 TIMEOUT="${ESCALATE_TIMEOUT:-10}"
+RESPONSE_MAX_CHARS="${ESCALATE_RESPONSE_MAX_CHARS:-280}"
 
 usage() {
   cat <<'USAGE'
@@ -28,6 +29,12 @@ Required:
 
 Options:
   --tried <text>         What the session already attempted.
+  --response <text>      Focused excerpt of the last output, truncated to
+                         ESCALATE_RESPONSE_MAX_CHARS (default 280).
+  --host <host>          Override the host name in <user>@<host>.
+  --harness <name>       Override the harness name (agy, claude, codex, pi).
+  --session <id-or-path> Session ID or path for the derived resume command.
+  --resume <cmd>         Copy-pasteable command to resume the session.
   --link <url>           An issue, PR, or log URL.
   --key <slug>           Dedupe key; the same key is quiet for ESCALATE_QUIET_HOURS.
   --force                Ignore the quiet window for this key.
@@ -44,16 +51,21 @@ it is true when at least one destination delivered.
 USAGE
 }
 
-summary='' needs='' tried='' link='' key='' supervisor='' dry_run=0 force=0
+summary='' needs='' tried='' link='' key='' supervisor='' host_arg='' harness_arg='' session_arg='' response_text='' resume='' dry_run=0 force=0
 while [ $# -gt 0 ]; do
   case $1 in
-    --summary)    summary=${2:-};    shift 2 ;;
-    --needs)      needs=${2:-};      shift 2 ;;
-    --tried)      tried=${2:-};      shift 2 ;;
-    --link)       link=${2:-};       shift 2 ;;
-    --key)        key=${2:-};        shift 2 ;;
+    --summary)    summary=${2:-};       shift 2 ;;
+    --needs)      needs=${2:-};         shift 2 ;;
+    --tried)      tried=${2:-};         shift 2 ;;
+    --response)   response_text=${2:-}; shift 2 ;;
+    --host)       host_arg=${2:-};      shift 2 ;;
+    --harness)    harness_arg=${2:-};   shift 2 ;;
+    --session)    session_arg=${2:-};   shift 2 ;;
+    --resume)     resume=${2:-};        shift 2 ;;
+    --link)       link=${2:-};          shift 2 ;;
+    --key)        key=${2:-};           shift 2 ;;
     --channel)    shift 2 ;;
-    --supervisor) supervisor=${2:-}; shift 2 ;;
+    --supervisor) supervisor=${2:-};    shift 2 ;;
     --dry-run)    dry_run=1; shift ;;
     --force)      force=1;   shift ;;
     --help|-h)    usage; exit 0 ;;
@@ -92,12 +104,131 @@ if [ -z "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ]; then
   slack_reason="no AGRO_ESCALATE_SLACK_WEBHOOK_URL in the environment or $SLACK_ENV"
 fi
 
-host=$(hostname 2>/dev/null || echo unknown)
+user="${USER:-$(whoami 2>/dev/null || echo unknown)}"
+if [ -n "$host_arg" ]; then
+  host="$host_arg"
+elif [ -n "${AGRO_HOST:-}" ]; then
+  host="$AGRO_HOST"
+elif [ -n "${SANDBOX_NAME:-}" ]; then
+  host="$SANDBOX_NAME"
+else
+  host=$(hostname 2>/dev/null || echo unknown)
+fi
 branch=$(git -C "$HARNESS" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
-text=$(printf '*Escalation from an unattended session*\n\n%s\n\n*Needs a human to:* %s' "$summary" "$needs")
-[ -n "$tried" ] && text=$(printf '%s\n\n*Already tried:* %s' "$text" "$tried")
-[ -n "$link" ]  && text=$(printf '%s\n\n%s' "$text" "$link")
-text=$(printf '%s\n\n_%s · %s · %s_' "$text" "$host" "$branch" "$(date -u +%FT%TZ)")
+
+herdr_query() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$TIMEOUT" herdr "$@" 2>/dev/null || true
+  else
+    herdr "$@" 2>/dev/null || true
+  fi
+}
+
+format_herdr_segment() {
+  local kind=$1 label=$2 id=$3
+  if [ -n "$label" ] && [ -n "$id" ] && [ "$label" != "$id" ]; then
+    printf '%s %s (%s)' "$kind" "$label" "$id"
+  elif [ -n "$id" ]; then
+    printf '%s %s' "$kind" "$id"
+  elif [ -n "$label" ]; then
+    printf '%s %s' "$kind" "$label"
+  fi
+}
+
+pane_id='' tab_id='' pane_agent='' pane_session='' herdr_location=''
+if command -v herdr >/dev/null 2>&1; then
+  pane_json=$(herdr_query pane current)
+  if [ -n "$pane_json" ]; then
+    pane_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.pane_id // empty' 2>/dev/null || true)
+    tab_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.tab_id // empty' 2>/dev/null || true)
+    pane_agent=$(printf '%s' "$pane_json" | jq -r '.result.pane.agent // empty' 2>/dev/null || true)
+    pane_session=$(printf '%s' "$pane_json" | jq -r '.result.pane.agent_session_id // .result.pane.agent_session_path // empty' 2>/dev/null || true)
+    if [ -n "$pane_id" ]; then
+      workspace_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.workspace_id // empty' 2>/dev/null || true)
+      pane_label=$(printf '%s' "$pane_json" | jq -r '.result.pane.label // empty' 2>/dev/null || true)
+      workspace_label=''
+      if [ -n "$workspace_id" ]; then
+        ws_json=$(herdr_query workspace list)
+        if [ -n "$ws_json" ]; then
+          workspace_label=$(printf '%s' "$ws_json" | jq -r --arg ws "$workspace_id" '(.result.workspaces // [])[] | select(.workspace_id == $ws) | (.label // .name // empty)' 2>/dev/null | head -n 1 || true)
+        fi
+      fi
+      tab_label=''
+      if [ -n "$tab_id" ]; then
+        tab_json=$(herdr_query tab get "$tab_id")
+        if [ -n "$tab_json" ]; then
+          tab_label=$(printf '%s' "$tab_json" | jq -r '.result.tab.label // .result.tab.name // empty' 2>/dev/null || true)
+        fi
+      fi
+      [ -n "$tab_label" ] || tab_label="$pane_label"
+      agent_name=''
+      agent_json=$(herdr_query agent get "$pane_id")
+      if [ -n "$agent_json" ]; then
+        agent_name=$(printf '%s' "$agent_json" | jq -r '.result.agent.name // .result.agent.agent // empty' 2>/dev/null || true)
+      fi
+      [ -n "$agent_name" ] || agent_name="$pane_agent"
+      herdr_parts=()
+      [ -n "$workspace_id" ] && herdr_parts+=("$(format_herdr_segment workspace "$workspace_label" "$workspace_id")")
+      if [ -n "$tab_id" ] || [ -n "$tab_label" ]; then
+        herdr_parts+=("$(format_herdr_segment tab "$tab_label" "$tab_id")")
+      fi
+      herdr_parts+=("$(format_herdr_segment pane "$agent_name" "$pane_id")")
+      herdr_location=$(printf '%s · ' "${herdr_parts[@]}")
+      herdr_location="${herdr_location% · }"
+    fi
+  fi
+fi
+
+formatted_response=''
+if [ -n "$response_text" ]; then
+  formatted_response=$(printf '%s' "$response_text" | tr '\r\n\t' '   ' | sed -E 's/ +/ /g; s/^ //; s/ $//')
+  if [ "${#formatted_response}" -gt "$RESPONSE_MAX_CHARS" ]; then
+    formatted_response="${formatted_response:0:$RESPONSE_MAX_CHARS}..."
+  fi
+fi
+
+if [ -n "$harness_arg" ]; then
+  harness="$harness_arg"
+elif [ -n "${AGRO_HARNESS:-}" ]; then
+  harness="$AGRO_HARNESS"
+else
+  harness="$pane_agent"
+fi
+harness=$(printf '%s' "$harness" | tr '[:upper:]' '[:lower:]')
+
+if [ -n "$session_arg" ]; then
+  session="$session_arg"
+elif [ -n "${AGRO_SESSION_ID:-}" ]; then
+  session="$AGRO_SESSION_ID"
+elif [ -n "${CLAUDE_SESSION_ID:-}" ]; then
+  session="$CLAUDE_SESSION_ID"
+else
+  session="$pane_session"
+fi
+
+if [ -z "$resume" ]; then
+  case "$harness" in
+    agy)
+      if [ -n "$session" ]; then resume="agy --resume $session"; else resume="agy --resume"; fi
+      ;;
+    claude)
+      if [ -n "$session" ]; then resume="claude --resume $session"; else resume="claude --resume"; fi
+      ;;
+    codex)
+      if [ -n "$session" ]; then resume="codex resume $session"; else resume="codex resume --last"; fi
+      ;;
+    pi)
+      if [ -n "$session" ]; then resume="pi --session $session"; else resume="pi --resume"; fi
+      ;;
+  esac
+fi
+
+text=$(printf ':warning: *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$user" "$host" "$branch" "$(date -u +%FT%TZ)" "$summary" "$needs")
+[ -n "$tried" ] && text=$(printf '%s\n• *Tried:* %s' "$text" "$tried")
+[ -n "$formatted_response" ] && text=$(printf '%s\n• *Response:* %s' "$text" "$formatted_response")
+[ -n "$herdr_location" ] && text=$(printf '%s\n• *Where:* %s' "$text" "$herdr_location")
+[ -n "$resume" ] && text=$(printf '%s\n• *Resume:* `%s`' "$text" "$resume")
+[ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
 
 if [ "$dry_run" -eq 1 ]; then
   webhook_configured=false
