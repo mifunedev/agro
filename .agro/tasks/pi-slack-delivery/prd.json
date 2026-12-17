@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": "AGRO",
+  "branchName": "bug/pi-slack-delivery",
+  "description": "# PRD: Return delayed Pi results to the original Slack conversation",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Keep the Slack destination through a monitor chain",
+      "description": "As a Slack operator, I want Pi to send the final result after its acknowledgment so that I can act without checking the terminal.",
+      "acceptanceCriteria": [
+        "First, reproduce the missing reply with mocked Pi and Slack. End the acknowledgment turn without pending tools. Chain two delayed `pi-loop` monitors. Assert that the test fails on the missing final post.",
+        "For both success and blocker cases, the mock receives one direct acknowledgment and one final assistant reply, in order. Channel posts use the original thread. Direct messages omit the thread ID.",
+        "An ordinary direct reply arrives once. A subsequent local turn sends nothing. No route uses the last active chat as a fallback.",
+        "Interleave two Slack requests with a local turn. Complete the chains in reverse order. Each result reaches only its original destination.",
+        "Internal progress, tool output, raw monitor notices and forged Slack or monitor text produce no posts. Missing or ambiguous ownership produces no posts.",
+        "Replay callbacks during and after delivery. Assert one successful final post. After a definite rejection, retry only the failed delivery. After an uncertain send outcome, do not resend automatically.",
+        "Simulate cancellation, timeout and bridge restart separately. Late callbacks cannot post or claim a new request.",
+        "In the bridge worktree, `npm test` runs the delivery suite. `npm test`, `npm run typecheck` and `npm run build` each exit 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "dependsOn": [],
+      "files": [
+        "src/index.ts",
+        "src/delivery.ts",
+        "tests/delivery.test.ts",
+        "vitest.config.ts",
+        "CHANGELOG.md"
+      ],
+      "notes": "D1 executed: npm test -- tests/delivery.test.ts -t delivers... on c8b96e9 detached fixture exit 1 (2 expected missing finals; ack only). D1-D3 executed: npm test exit 0 (105/105 across 6 files including 19 delivery cases: chained success/blocker, direct, overlap, forgery, duplicates, rejection vs ambiguous, abort/expiry/restart, unrelated stops). npm run typecheck, npm run build, git diff --check exit 0. Reviewed source against Pi 1.10 and pi-loop 0.7.15. Verified one-use nonce, assistant stop, tool result and loop ownership. Session-local only. No commit or rollout. Publication approved. npm run lint failed on delivery.ts import ordering; repair assigned. Import ordering fixed. npm run lint, npm run typecheck, npm test (105/105), npm run build, git diff --check passed. Published https://github.com/ryaneggz/pi-messenger-bridge/pull/3 ready, mergeable. ls-remote confirms exact head. /ci-status NO-RUN: zero checks, zero registered workflows, zero branch runs. Operator accepted NO-RUN against passing local gates. PR #3 verified MERGED 2a543d15235656aa2321310c1a0378df8dd3a6fa with identical tree, clone fast-forwarded, only matched task refs and worktree removed. Safety Net prescribed literal command form used for maintenance; no bypass.",
+      "rounds": 2,
+      "commit": "4fb04c225c58af7a90b49922b1d2ae6babe7c38f"
+    },
+    {
+      "id": "US-002",
+      "title": "Verify the local bridge build from AGRO",
+      "description": "As an AGRO operator, I want evidence for the local build so that I can distinguish its behavior from the installed bridge.",
+      "acceptanceCriteria": [
+        "First, show that the gateway test rejects a missing local build instead of substituting the installed bridge. Keep ordinary gateway tests independent of a sibling checkout.",
+        "Load the US-001 `dist/index.js` entry point with mocked Pi and Slack. Verify the acknowledgment and delayed success or blocker in a channel thread and a flat direct message. Assert no internal or unrelated posts.",
+        "In the AGRO worktree, `pnpm test .agro/scripts/__tests__/gateway.test.ts` and `pnpm typecheck` each exit 0. Record a run that executes the local build case without skipping it.",
+        "Document routing, retry limits, ambiguous outcomes, cancellation, timeout and loss of pending work on restart. Distinguish the local build from the unchanged gateway pin.",
+        "Record the sandbox command transcript in `evidence/manual-review.md` under this task. Start with a nonexistent input in a fresh temporary directory. Pass test settings inline. Record the build path, destinations, post counts and exit codes. Remove only the temporary fixtures from this run.",
+        "Install the published bridge commit in a fresh temporary directory and verify gateway delivery with mocks. Pin the tested SHA, update documentation and publish both PRs."
+      ],
+      "priority": 2,
+      "passes": false,
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "docs/integrations/slack.md",
+        ".agro/scripts/__tests__/gateway.test.ts",
+        ".agro/tasks/pi-slack-delivery/evidence/manual-review.md",
+        ".agro/scripts/gateway.sh",
+        ".pi/UPSTREAM.md",
+        "CHANGELOG.md",
+        ".agro/tasks/pi-slack-delivery/prd.md"
+      ],
+      "notes": "D4 executed: AGRO_LOCAL_BRIDGE_ENTRY=<missing absolute path> pnpm test .agro/scripts/__tests__/gateway.test.ts -t routes... exit 1 expected, no substitution. With sibling worktree dist/index.js: pnpm test .agro/scripts/__tests__/gateway.test.ts exit 0 (43/43, four mock chains, eight expected posts). Without override: exit 0 (42 passed, 1 opt-in skipped). pnpm typecheck, git diff --check, unchanged gateway.sh/settings/UPSTREAM check and STE manual-review check all exit 0. Reviewed docs and evidence/manual-review.md. Local-only uncommitted work; existing gateway still on c8b96e9. No live delivery or rollout. No guard workarounds. Publication authorized. Pin merged bridge 2a543d15235656aa2321310c1a0378df8dd3a6fa; verify fresh install. No AGRO merge."
+    }
+  ]
+}
