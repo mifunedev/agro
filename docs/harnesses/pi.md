@@ -179,8 +179,8 @@ The default task runtime state lives under the gitignored `.pi/tasks/` directory
 
 ## Slack integration
 
-The harness loads the **pi-messenger-bridge** npm package only in the dedicated `client-slack-pi` tmux session.
-See [Slack integration](../integrations/slack.md) for setup and the `agro gateway pi` session commands.
+`agro gateway slack` loads the **pi-messenger-bridge** npm package in your current Herdr terminal (foreground), or in the opt-in `client-slack-pi` tmux session when `--headless` is passed.
+See [Slack integration](../integrations/slack.md) for setup, pre-launch checks, and `agro gateway slack` commands.
 
 ## Optional Langfuse observability
 

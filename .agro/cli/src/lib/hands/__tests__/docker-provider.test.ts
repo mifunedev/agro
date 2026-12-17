@@ -2943,8 +2943,9 @@ describe("docker brain start script", () => {
     expect(START_SCRIPT_UNDER_TEST).not.toContain("gateway");
   });
 
-  it("reads the gateway state and runs the cached CLI of the home volume as sandbox from the harness folder", () => {
-    expect(GATEWAY_RESTORE_SCRIPT).toContain("for b in pi hermes openclaw;");
+  it("reads the gateway state and runs the cached CLI of the home volume as sandbox from the harness folder, skipping pi", () => {
+    expect(GATEWAY_RESTORE_SCRIPT).toContain("for b in hermes openclaw;");
+    expect(GATEWAY_RESTORE_SCRIPT).not.toContain("for b in pi");
     expect(GATEWAY_RESTORE_SCRIPT).toContain("/home/sandbox/.pi/gateway/$b.state");
     expect(GATEWAY_RESTORE_SCRIPT).toContain("cd /home/sandbox/.agro/workspaces/harness");
     expect(GATEWAY_RESTORE_SCRIPT).toContain('gosu sandbox bash -lc "exec /home/sandbox/.agro/cli/current/node_modules/.bin/agro gateway $b"');
@@ -2982,7 +2983,7 @@ describe("docker brain gateway restore on a local home", () => {
 
   const calls = (home: string) => (existsSync(join(home, "calls")) ? readFileSync(join(home, "calls"), "utf8") : "");
 
-  it("starts each gateway that has a state file, through the cached CLI, from the harness folder", () => {
+  it("starts each non-pi gateway that has a state file, through the cached CLI, from the harness folder, and skips pi", () => {
     withHome((home, fakebin) => {
       cachedCli(home, `printf '%s %s\\n' "$PWD" "$*" >> ${home}/calls`);
       writeFileSync(join(home, ".pi", "gateway", "pi.state"), "backend=pi\n");
@@ -2991,7 +2992,7 @@ describe("docker brain gateway restore on a local home", () => {
       const result = restore(home, fakebin);
       expect(result.status, result.stderr).toBe(0);
       const harness = join(home, ".agro", "workspaces", "harness");
-      expect(calls(home)).toBe(`${harness} gateway pi\n${harness} gateway openclaw\n`);
+      expect(calls(home)).toBe(`${harness} gateway openclaw\n`);
     });
   });
 
@@ -3006,7 +3007,7 @@ describe("docker brain gateway restore on a local home", () => {
 
   it("starts nothing and exits 0 without the cached CLI", () => {
     withHome((home, fakebin) => {
-      writeFileSync(join(home, ".pi", "gateway", "pi.state"), "backend=pi\n");
+      writeFileSync(join(home, ".pi", "gateway", "hermes.state"), "backend=hermes\n");
       const result = restore(home, fakebin);
       expect(result.status).toBe(0);
       expect(result.stderr).toBe("");
