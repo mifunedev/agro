@@ -1,8 +1,8 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { dirname, isAbsolute, join } from "node:path";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { runSecretSet } from "../../cli/src/commands/secret.js";
 
 const ROOT = join(import.meta.dirname, "../../..");
@@ -47,13 +47,93 @@ describe("gateway client-session launcher", () => {
   });
 
   it("reconciles the installed bridge when the reviewed fork pin changes", () => {
-    expect(gateway()).toContain("c8b96e9d0fb69611c4e67ae298d1d10d83792a26");
+    expect(gateway()).toContain('FORK_PIN="github:ryaneggz/pi-messenger-bridge#2a543d15235656aa2321310c1a0378df8dd3a6fa"');
     expect(gateway()).toContain(".agro-pin");
     expect(gateway()).toContain('installed_pin" != "$FORK_PIN');
     expect(gateway()).toContain('printf \'%s\\n\' "$FORK_PIN" >"$bridge_pin_file"');
   });
 });
 
+
+const bridgeEntry = process.env.AGRO_LOCAL_BRIDGE_ENTRY;
+
+it.skipIf(bridgeEntry === undefined)("routes delayed Slack replies through the local bridge build", async () => {
+  if (!bridgeEntry || !isAbsolute(bridgeEntry) || !existsSync(bridgeEntry)) {
+    throw new Error(`Expected an absolute path to a local bridge build: ${bridgeEntry}`);
+  }
+  const dependency = (name: string) => join(dirname(bridgeEntry), `${name}.js`);
+  const post = vi.fn();
+  const subscribe = vi.fn<(handler: (message: object) => void) => void>();
+  const manager = vi.fn(() => ({
+    TransportManager: class {
+      onMessage = subscribe;
+      onError = vi.fn();
+      getAllTransports = () => [];
+      sendTyping = async () => {};
+      sendMessage = post;
+    },
+  }));
+  const config = vi.fn(() => ({ loadConfig: () => ({ showWidget: false, autoConnect: false }) }));
+  vi.doMock(dependency("transports/manager"), manager);
+  vi.doMock(dependency("config"), config);
+  vi.doMock(dependency("auth/challenge-auth"), () => ({ ChallengeAuth: class {} }));
+  for (const name of ["lock", "ui/main-menu", "ui/status-widget", "transports/slack", "transports/telegram",
+    "transports/discord", "transports/matrix", "transports/whatsapp"]) {
+    vi.doMock(dependency(name), () => ({}));
+  }
+  const { default: bridge } = await import(bridgeEntry);
+  expect(manager).toHaveBeenCalled();
+  expect(config).toHaveBeenCalled();
+  const handlers: Record<string, (event: object, ctx: object) => unknown> = {};
+  const on = (name: string, handler: typeof handlers[string]) => { handlers[name] = handler; };
+  const emit = async (name: string, event = {}) => handlers[name](event, { ui: { setWidget: vi.fn(), notify: vi.fn() } });
+  const sendMessage = vi.fn<(message: object) => void>();
+  bridge({ on, events: { on }, registerCommand: vi.fn(), sendMessage });
+  await emit("session_start");
+  const inbound = subscribe.mock.calls[0][0];
+  async function start(message?: object) {
+    await emit("turn_start");
+    if (message) await emit("message_start", { message });
+  }
+  function end(text: string, call?: object) {
+    return emit("turn_end", { message: { role: "assistant", stopReason: call ? "toolUse" : "stop",
+      content: [{ type: "text", text }, ...(call ? [call] : [])] } });
+  }
+  async function monitor(monitorId: string, reply: string, status: string) {
+    const loopId = `1${monitorId}`;
+    const input = { command: "check", onDone: "continue" };
+    const toolCallId = `call${monitorId}`;
+    await emit("monitor:started", { monitorId, command: input.command, timestamp: Date.now() });
+    const text = `Monitor #${monitorId} started: check\nProgress: MonitorList shows the live output tail; monitor:output is rate-limited (monitorId: ${monitorId})\nInactivity timeout: 300s\nCompletion wake loop #${loopId}: fires when the monitor completes — no polling needed`;
+    await emit("tool_result", { toolName: "MonitorCreate", toolCallId, input, isError: false, content: [{ type: "text", text }],
+      details: { kind: "monitor", action: "create", tone: "success", summary: `Monitor #${monitorId} running · check` } });
+    await end("internal", { type: "toolCall", name: "MonitorCreate", id: toolCallId, arguments: input });
+    await start();
+    await end(reply);
+    await emit("agent_end");
+    await emit("monitor:finished", { monitorId, status });
+    await start({ role: "custom", customType: "pi-loop", display: false, content: "internal notice",
+      details: { loopId, recurring: false, timestamp: Date.now(),
+        trigger: { type: "event", source: "monitor:done", filter: JSON.stringify({ monitorId }) } } });
+  }
+  let id = 0;
+  for (const chatId of ["C123", "D123"]) {
+    const isGroupChat = chatId === "C123";
+    const thread = isGroupChat ? "100.001" : undefined;
+    for (const result of ["success", "blocked"]) {
+      post.mockClear();
+      inbound({ chatId, threadId: "100.001", isGroupChat, transport: "slack", username: "test", messageId: String(id), content: "task" });
+      await start({ role: "custom", ...sendMessage.mock.lastCall![0] });
+      await monitor(String(++id), "ack", "completed");
+      expect(post.mock.calls).toEqual([[chatId, "slack", "ack", thread]]);
+      await monitor(String(++id), "working", result === "blocked" ? "error" : "completed");
+      await end(result);
+      await start({ role: "user", content: "local" });
+      await end("private");
+      expect(post.mock.calls).toEqual([[chatId, "slack", "ack", thread], [chatId, "slack", result, thread]]);
+    }
+  }
+});
 
 const hermesFixtures: string[] = [];
 afterEach(() => hermesFixtures.splice(0).forEach(path => rmSync(path, { recursive: true, force: true })));

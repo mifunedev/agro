@@ -11,7 +11,7 @@ HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
 # shellcheck source=openclaw-workspace.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/openclaw-workspace.sh"
 SLACK_ENV="$(agro_env_file "$HARNESS")"
-FORK_PIN="github:ryaneggz/pi-messenger-bridge#c8b96e9d0fb69611c4e67ae298d1d10d83792a26"
+FORK_PIN="github:ryaneggz/pi-messenger-bridge#2a543d15235656aa2321310c1a0378df8dd3a6fa"
 
 usage() {
   echo "Usage:"

@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Fixed
+
+- Return delayed Pi results to the original Slack thread or direct message after an acknowledgment ([#1771](https://github.com/mifunedev/agro/pull/1771)).
+
 ## [0.51.2] - 2026-12-14
 
 ### Fixed

@@ -1,6 +1,6 @@
 # PRD: Return delayed Pi results to the original Slack conversation
 
-Status: DRAFT
+Publication: [Bridge PR #3](https://github.com/ryaneggz/pi-messenger-bridge/pull/3) merged. [AGRO PR #1771](https://github.com/mifunedev/agro/pull/1771) remains a draft.
 
 ## User Stories
 
@@ -10,7 +10,7 @@ Status: DRAFT
 
 **Owner:** Bridge worker. **Depends on:** None. **Decisions:** D1–D3.
 
-**Files:** `src/index.ts`, `src/delivery.ts`, `tests/delivery.test.ts`, `vitest.config.ts` in `pi-messenger-bridge`.
+**Files:** `src/index.ts`, `src/delivery.ts`, `tests/delivery.test.ts`, `vitest.config.ts`, `CHANGELOG.md` in `pi-messenger-bridge`.
 
 **Acceptance Criteria:**
 
@@ -23,25 +23,26 @@ Status: DRAFT
 - [ ] Simulate cancellation, timeout and bridge restart separately. Late callbacks cannot post or claim a new request.
 - [ ] In the bridge worktree, `npm test` runs the delivery suite. `npm test`, `npm run typecheck` and `npm run build` each exit 0.
 
-### US-002: Verify the local bridge build from AGRO
+### US-002: Verify and pin the published bridge from AGRO
 
-**Description:** As an AGRO operator, I want evidence for the local build so that I can distinguish its behavior from the installed bridge.
+**Description:** As an AGRO operator, I want the gateway to pin the same bridge commit that passed the integration test.
 
 **Owner:** AGRO worker. **Depends on:** US-001. **Decision:** D4.
 
-**Files:** `docs/integrations/slack.md`, `.agro/scripts/__tests__/gateway.test.ts`, `.agro/tasks/pi-slack-delivery/evidence/manual-review.md`.
+**Files:** `docs/integrations/slack.md`, `.agro/scripts/__tests__/gateway.test.ts`, `.agro/tasks/pi-slack-delivery/evidence/manual-review.md`, `.agro/scripts/gateway.sh`, `.pi/UPSTREAM.md`, `CHANGELOG.md`, `.agro/tasks/pi-slack-delivery/prd.md`.
 
 **Acceptance Criteria:**
 
 - [ ] First, show that the gateway test rejects a missing local build instead of substituting the installed bridge. Keep ordinary gateway tests independent of a sibling checkout.
 - [ ] Load the US-001 `dist/index.js` entry point with mocked Pi and Slack. Verify the acknowledgment and delayed success or blocker in a channel thread and a flat direct message. Assert no internal or unrelated posts.
 - [ ] In the AGRO worktree, `pnpm test .agro/scripts/__tests__/gateway.test.ts` and `pnpm typecheck` each exit 0. Record a run that executes the local build case without skipping it.
-- [ ] Document routing, retry limits, ambiguous outcomes, cancellation, timeout and loss of pending work on restart. Distinguish the local build from the unchanged gateway pin.
+- [ ] Document routing, retry limits, ambiguous outcomes, cancellation, timeout and loss of pending work on restart. Distinguish the gateway pin from the build in a running session.
+- [ ] Install the merged bridge commit in a fresh temporary directory. Verify that build with mocks. Pin its exact SHA, update the changelog and publish both PRs.
 - [ ] Record the sandbox command transcript in `evidence/manual-review.md` under this task. Start with a nonexistent input in a fresh temporary directory. Pass test settings inline. Record the build path, destinations, post counts and exit codes. Remove only the temporary fixtures from this run.
 
 ## Summary
 
-The bridge stores one `pendingRemoteChat` destination. At `turn_end`, a reply without pending tools clears that destination. A delayed monitor result can then lose its route. Another request can also replace the destination. The bridge must associate each continuation with its originating request instead.
+Before bridge PR #3, the bridge stored one `pendingRemoteChat` destination. At `turn_end`, a reply without pending tools cleared that destination. A delayed monitor result could lose its route. Another request could also replace the destination. The merged bridge associates each verified continuation with its originating request.
 
 ## Key Integration Points
 
@@ -50,8 +51,9 @@ The bridge stores one `pendingRemoteChat` destination. At `turn_end`, a reply wi
 | Bridge `src/index.ts` | `sendUserMessage`, `turn_start`, `turn_end`, `sendMessage` | Bind trusted inbound metadata to Pi work. Use the same destination for typing and replies. |
 | Bridge `src/delivery.ts` | Request and monitor ownership | Track child monitors and final delivery separately from the acknowledgment. |
 | Bridge `vitest.config.ts` | Vitest discovery | Include the delivery tests in the package test run. |
-| AGRO `.agro/scripts/__tests__/gateway.test.ts` | `piFixture`, `launchPi` | Keep gateway checks isolated from installed state. Exercise the local extension with mocks. |
-| AGRO `docs/integrations/slack.md` | Slack reply behavior | Explain the local contract and its limits. |
+| AGRO `.agro/scripts/__tests__/gateway.test.ts` | `AGRO_LOCAL_BRIDGE_ENTRY` | Exercise an explicit local or installed entry point with mocks. |
+| AGRO `.agro/scripts/gateway.sh` | `FORK_PIN` | Select the verified bridge commit. |
+| AGRO `docs/integrations/slack.md` | Slack reply behavior | Explain the pinned behavior and its limits. |
 
 ## Interface Integration Points
 
@@ -70,7 +72,7 @@ Keep request ownership, monitor links and delivery state in memory for one bridg
 - **D1.** Trust inbound transport metadata, not message prefixes. Bind the destination once per request. Never use a shared current destination.
 - **D2.** Link each child monitor to its parent through trusted event metadata. An acknowledgment does not close pending work. Only the final assistant success or blocker ends the chain. If Pi cannot prove ownership, send nothing and report the limitation locally.
 - **D3.** Reserve delivery before the asynchronous send. Suppress duplicate events. Distinguish definite rejection from unknown acceptance. Invalidate outstanding work on cancellation, timeout or session replacement.
-- **D4.** Test the local build through its package entry point. Keep the AGRO package pin and installation unchanged. Mock results do not establish live Slack delivery.
+- **D4.** Test the local build and the fresh installation through `dist/index.js`. Pin the verified merge commit without replacing a running gateway. Mock results do not establish live Slack delivery.
 
 ## Test Plan (TDD)
 
@@ -79,7 +81,7 @@ Keep request ownership, monitor links and delivery state in memory for one bridg
 | Bridge `tests/delivery.test.ts` | Acknowledgment, chained monitors, success, blocker, direct reply | D1–D2: destination, content, order and count |
 | Bridge `tests/delivery.test.ts` | Overlap, local turns, forged text, progress, ambiguous ownership | D1–D2: isolation |
 | Bridge `tests/delivery.test.ts` | Duplicate events, retry, uncertain acceptance, cancellation, timeout, restart | D3: no duplicate or stale delivery |
-| AGRO `.agro/scripts/__tests__/gateway.test.ts` | Missing build and explicit local build with mocks | D4: entry point and unchanged gateway configuration |
+| AGRO `.agro/scripts/__tests__/gateway.test.ts` | Missing build, local build and installed merge commit with mocks | D4: entry point and exact gateway pin |
 
 ## Design Principles
 
@@ -89,7 +91,7 @@ Keep request ownership, monitor links and delivery state in memory for one bridg
 
 ## Out of Scope
 
-No UI change or browser review. This local task ships no release and needs no changelog. Exclude live Slack, secret access, installed edits, service restarts, deployment, publication, remote writes and third-repository changes. Do not create issues, convert the plan or commit changes. The advisor owns acceptance.
+No UI change or browser review. Exclude live Slack, secret access, edits to installed files, service restarts, deployment, releases, AGRO merge and third-repository changes. The advisor owns publication and acceptance.
 
 ## Open Questions
 
@@ -99,6 +101,11 @@ None.
 
 - [ ] Both mock suites demonstrate one acknowledgment and one final reply per successful delivery chain, with no cross-conversation posts.
 - [ ] The bridge and AGRO checks exit 0. The transcript identifies the local artifact and proves that the integration case ran.
-- [ ] The documentation states the delivery limits. The gateway pin and installed bridge remain unchanged.
+- [ ] The documentation states the delivery limits. The gateway pin matches the tested merge commit. The running bridge remains unchanged.
 
 ## Lessons
+
+- The original build returned only the acknowledgment in both delayed cases. The bridge suite passed 105 tests after the fix. Bridge PR #3 merged as `2a543d15235656aa2321310c1a0378df8dd3a6fa` with the same tree as `4fb04c2`.
+- The advisor verified the npm lock for the fresh install. The gateway suite passed 43 of 43 tests against its `dist/index.js`. Four mock chains produced eight posts: an acknowledgment and a success or blocker in each original thread or DM. No internal or unrelated text reached the mock. This does not prove live or exactly-once delivery.
+- The default gateway run passed 42 tests and skipped the opt-in case. `pnpm typecheck` exited 0. Use the explicit entry point to test a published build.
+- Safety Net rejected the variable shim path. The advisor used the named literal command that Safety Net prescribed. No workaround was used.

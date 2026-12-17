@@ -179,6 +179,34 @@ each command, so Slack shows the commands in autocomplete.
 
 The same text works as a plain DM message from a trusted user.
 
+### Delayed Pi replies
+
+The gateway pins `ryaneggz/pi-messenger-bridge` at `2a543d15235656aa2321310c1a0378df8dd3a6fa`.
+A running session keeps its loaded build until the gateway starts a new session.
+The gateway test uses mock Pi and Slack events. The test does not verify live delivery.
+
+The bridge assigns each inbound prompt a single-use nonce for the current session.
+The bridge routes the acknowledgment and final success or blocker to the original
+channel thread or flat DM. It cannot guarantee exactly-once delivery. The bridge never falls back to the last active chat.
+
+Only assistant turns with `stopReason: "stop"` and no tool calls can post text.
+Slack receives no tool turns, even with `/toggletools` on. After the acknowledgment,
+the bridge suppresses progress while linked monitors remain pending.
+
+The bridge requires the exact `pi-loop` 0.7.15 `MonitorCreate` tool result format,
+including the command preview, progress line, inactivity timeout and completion wake loop ID.
+The bridge matches the monitor events to a one-time `monitor:done` wake by monitor ID,
+loop ID and timestamp. If the format changes or ownership is ambiguous, the
+bridge fails closed and sends no unverified reply. Message text cannot establish ownership.
+
+The bridge retries only the failed chunk, once, after a known rejection.
+If Slack acceptance is uncertain, the bridge warns locally and does not resend.
+Check the conversation before you repeat the request.
+
+Cancellation, monitor timeout or loop expiry closes the pending route.
+Each route expires 24 hours after receipt. A disconnect or session restart
+clears all pending routes from memory. Late callbacks cannot restore them.
+
 ## 9. Smoke test
 
 Run these checks in the sandbox, in order.
