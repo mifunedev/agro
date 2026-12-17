@@ -65,8 +65,9 @@
         "`npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts` exits `0`."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "946d155f9fafc2579a0b12814d063415f4c513d9",
+      "notes": "executed: npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts (exit 0, 37/37 passed); verified surgical edits to .example.env, .agro/skills/escalate/SKILL.md, docs/configuration.md, docs/integrations/slack.md, and CHANGELOG.md; docs/lifecycle-commands.md untouched.",
       "dependsOn": [
         "US-002"
       ],
