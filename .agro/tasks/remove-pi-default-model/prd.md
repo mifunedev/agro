@@ -27,3 +27,8 @@ Remove `defaultProvider` and `defaultModel` from `.pi/settings.json`, update `.p
 - **D4 (Docs & Changelog):** `docs/harnesses/pi.md` reflects no pinned project default provider/model (no stale `openai-codex/gpt-6.3-astra` reference) and `CHANGELOG.md` has an `[Unreleased]` entry citing the issue/PR.
 - **D5 (No stale references):** `rg 'gpt-6\.3-astra' .pi/ docs/` returns no matches (historical `CHANGELOG.md` entries stay untouched).
 - **D6 (PR & CI):** PR is open against `development` on `mifunedev/agro`, PR body includes D1–D6 evidence and a Lessons section, and GitHub Actions CI checks on the PR head are green.
+
+## Lessons
+
+- **Pre-existing port 3500 collision in `bundle-identity.test.ts`:** `pnpm test` in this sandbox failed on `.agro/cli/src/__tests__/bundle-identity.test.ts` (`serves, uploads, isolates, refuses collisions, and cleans only owned sessions`) on both the unmodified `origin/development` baseline (`af14ad06`) and after `US-001` (`888d0822`) because an unrelated process (`MainThread`, pid 3028562) already listens on port `3500` (`ss -tlnp | grep 3500`). Outcome: **dropped** (pre-existing environment collision outside this PR's scope; full test suite verified on GitHub Actions CI).
+
