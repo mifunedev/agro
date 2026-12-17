@@ -1,0 +1,76 @@
+{
+  "project": "agro",
+  "slug": "gateway-pi-session",
+  "issue": 1778,
+  "branchName": "feat/1778-gateway-pi-session",
+  "baseBranch": "development",
+  "review": false,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Restore agro gateway pi canonical verb and add Pi session reattachment flags in gateway.sh and client-slack-supervise.sh",
+      "priority": 1,
+      "dependsOn": [],
+      "files": [
+        ".agro/scripts/gateway.sh",
+        ".devcontainer/client-slack-supervise.sh",
+        ".agro/scripts/__tests__/gateway.test.ts",
+        ".agro/scripts/__tests__/entrypoint.test.ts"
+      ],
+      "acceptanceCriteria": [
+        "bash -n .agro/scripts/gateway.sh .devcontainer/client-slack-supervise.sh exits 0",
+        "shellcheck -x .agro/scripts/gateway.sh .devcontainer/client-slack-supervise.sh exits 0",
+        "npx vitest run .agro/scripts/__tests__/gateway.test.ts .agro/scripts/__tests__/entrypoint.test.ts passes with 0 failures"
+      ],
+      "passes": false,
+      "rounds": 0,
+      "commit": "",
+      "notes": ""
+    },
+    {
+      "id": "US-002",
+      "title": "Update CLI help text and gateway arg tests for agro gateway pi and session flags",
+      "priority": 2,
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ],
+      "acceptanceCriteria": [
+        "pnpm typecheck exits 0",
+        "pnpm build exits 0",
+        "npx vitest run .agro/cli/src/__tests__/cli-first-help.test.ts .agro/cli/src/__tests__/lifecycle.test.ts passes with 0 failures"
+      ],
+      "passes": false,
+      "rounds": 0,
+      "commit": "",
+      "notes": ""
+    },
+    {
+      "id": "US-003",
+      "title": "Update docs and CHANGELOG.md for canonical agro gateway pi and session reattachment flags",
+      "priority": 3,
+      "dependsOn": [],
+      "files": [
+        "docs/integrations/slack.md",
+        "docs/harnesses/overview.md",
+        "docs/harnesses/pi.md",
+        "docs/harnesses/hermes.md",
+        "docs/lifecycle-commands.md",
+        "README.md",
+        ".pi/UPSTREAM.md",
+        ".agro/skills/t3/references/sandbox-processes.md",
+        "CHANGELOG.md"
+      ],
+      "acceptanceCriteria": [
+        "npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts passes with 0 failures",
+        "CHANGELOG.md [Unreleased] entries accurately reflect canonical agro gateway pi, deprecated slack/msg-bridge aliases, and session reattachment flags"
+      ],
+      "passes": false,
+      "rounds": 0,
+      "commit": "",
+      "notes": ""
+    }
+  ]
+}
