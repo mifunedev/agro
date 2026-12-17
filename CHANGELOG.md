@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add `agro escalate` CLI verb forwarding directly to `.agro/skills/escalate/scripts/escalate.sh`, plus `--clear-key <slug>` and `--severity warn|critical|info` (default `warn`) ([#1780](https://github.com/mifunedev/agro/issues/1780)).
+
 ### Changed
 
 - Format `escalate.sh` Slack messages with `<user>@<host>`, auto-detected Herdr pane location, truncated `--response`, and copy-pasteable `--resume` command ([#1772](https://github.com/mifunedev/agro/issues/1772)).

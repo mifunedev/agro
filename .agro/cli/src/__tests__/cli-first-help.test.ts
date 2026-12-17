@@ -106,6 +106,11 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toMatch(/^ {2}agro gateway <args\.\.\.> +.*slack.*--headless/m);
   });
 
+  it("top-level help lists agro escalate", () => {
+    const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    expect(text).toMatch(/^ {2}agro escalate <args\.\.\.> +Send an operator escalation or clear a dedupe key$/m);
+  });
+
   it("gateway help lists slack and --headless", () => {
     const text = captureStdout(() => printGatewayHelp("agro"));
     expect(text).toContain("agro gateway slack [--headless]");
@@ -193,6 +198,12 @@ describe.concurrent(
       expect(gw.code).toBe(0);
       expect(gw.stdout).toContain("agro gateway slack [--headless]");
       expect(gw.stdout).toContain("--headless");
+    });
+
+    it("agro --help lists agro escalate", async () => {
+      const top = await run(AGRO_JS, ["--help"]);
+      expect(top.code).toBe(0);
+      expect(top.stdout).toMatch(/^ {2}agro escalate <args\.\.\.> +Send an operator escalation or clear a dedupe key$/m);
     });
 
     it("clipboard help documents lifecycle and default port without running a service", async () => {
