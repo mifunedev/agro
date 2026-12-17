@@ -61,8 +61,8 @@
         "The transcript uses no real webhook URL and cleans up its temporary directory."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: manual review transcript captured at .agro/tasks/escalate-message-format/evidence/manual-review.md proving <user>@<host>, Herdr location, --response truncation, and --resume (inside and outside Herdr).",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -70,8 +70,10 @@
       "files": [
         ".agro/tasks/escalate-message-format/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "29f55d2a"
     }
   ],
-  "pr": 1773
+  "pr": 1773,
+  "reviewed": "29f55d2a3446482b58f8290f7db9165514add432"
 }

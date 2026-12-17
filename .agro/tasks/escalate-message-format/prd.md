@@ -95,3 +95,5 @@ None.
 - [ ] `escalate.sh` renders `<user>@<host>`, Herdr workspace/tab/pane when available, truncated `--response`, and copy-pasteable `--resume` command.
 
 ## Lessons
+
+- **`herdr pane current` outputs JSON directly with no `--json` flag:** Grounding against the live CLI before writing the PRD avoided a broken `--json` flag assumption. Outcome: dropped (process observation).
