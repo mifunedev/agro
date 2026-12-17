@@ -5,7 +5,6 @@
   "description": "Pi Slack agent: move Slack to foreground agro gateway slack in Herdr, reserve tmux for --headless, add pre-launch probes, guided TTY setup, atomic ownership locking, and print-only native guidance for Hermes and OpenClaw.",
   "pr": 1768,
   "review": true,
-  "blocked": "CI: Harness / Typecheck, Build & Test (run 49967193697) failed in 'Run pnpm security audit' on upstream advisories in root package.json/pnpm-lock.yaml (vite <7.3.8 GHSA-p4f5-76q4-ffq7 critical; semver <7.8.6 GHSA-rfgr-cjwv-66j6 moderate), which no story in pi-slack-agent owns. All 4 other CI jobs passed. Operator decision needed: authorize bumping pnpm.overrides (vite >=7.3.8, semver >=7.8.6) in this PR, or wait to merge development once the security audit fix lands there.",
   "userStories": [
     {
       "id": "US-001",
