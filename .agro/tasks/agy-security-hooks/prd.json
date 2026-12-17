@@ -44,8 +44,8 @@
         "`.agro/scripts/__tests__/entrypoint-seed.test.ts` and `.agro/cli/src/__tests__/harness-catalog.test.ts` cover the new image and entrypoint seeding behavior and pass with `./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/entrypoint-seed.test.ts .agro/cli/src/__tests__/harness-catalog.test.ts`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted fabf0ccbe63e8a531c15ea56227a1765da1a1f90. Executed: bash -n .devcontainer/entrypoint.sh (exit 0), ./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/entrypoint-seed.test.ts .agro/cli/src/__tests__/harness-catalog.test.ts (exit 0, 2 files, 120 passed).",
       "dependsOn": [
         "US-001"
       ],
@@ -54,7 +54,8 @@
         ".devcontainer/entrypoint.sh",
         ".agro/scripts/__tests__/entrypoint-seed.test.ts",
         ".agro/cli/src/__tests__/harness-catalog.test.ts"
-      ]
+      ],
+      "commit": "fabf0ccbe63e8a531c15ea56227a1765da1a1f90"
     },
     {
       "id": "US-003",
