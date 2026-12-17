@@ -111,3 +111,6 @@ None.
 - [ ] `.agro/tasks/escalate-cli-upgrade/evidence/manual-review.md` records fresh CLI verification evidence.
 
 ## Lessons
+
+- Built CLI bundle path is `.agro/cli/dist/agro.js`, not `dist/cli.js`. Evidence: `pnpm --dir .agro/cli run build` emits `dist/agro.js` (`513.2kb`). Outcome: fixed in this PR (US-003 transcript ran `node .agro/cli/dist/agro.js escalate`).
+- Independent simplify and code-review pass on `origin/development...HEAD` found no simplifications needed and no substantive defects. Two minor nits in `.agro/skills/escalate/scripts/escalate.sh` (`--clear-key` exiting before `--severity` validation when combined, and two `jq` calls in the `cleared` branch) were noted. Outcome: dropped, per operator guidance to skip non-substantive nits.
