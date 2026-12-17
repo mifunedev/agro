@@ -223,40 +223,22 @@ the sandbox, see [Connecting to the Sandbox](../connecting.md).
 
 ## 11. Escalation webhook (`/escalate`)
 
-The `/escalate` skill (`.agro/skills/escalate/scripts/escalate.sh`) delivers
-unattended Slack escalations through a single Slack Incoming Webhook URL. It
-does not require `~/.pi/msg-bridge.json` or `PI_SLACK_BOT_TOKEN`.
+`/escalate` posts to Slack using one Incoming Webhook URL; it does not require `~/.pi/msg-bridge.json` or `PI_SLACK_BOT_TOKEN`.
 
-### Setup
-
-1. Create an Incoming Webhook in your Slack workspace for the operator's
-   escalation channel and copy the webhook URL
-   (`https://hooks.slack.com/services/...`).
-2. Inside the sandbox, store the URL in `.env`:
+1. Create a Slack Incoming Webhook for the escalation channel.
+2. Store the URL in the sandbox:
 
    ```bash
    agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL
    ```
 
-`escalate.sh` resolves `AGRO_ESCALATE_SLACK_WEBHOOK_URL` from the environment
-first, then from the `.env` file that `agro secret set` writes.
-
-### Verify and troubleshoot
-
-Verify the wiring without sending a message:
+Verify wiring without sending (expect `"webhookConfigured": true`):
 
 ```bash
-bash .agro/skills/escalate/scripts/escalate.sh \
-  --summary "Test escalation wiring" \
-  --needs "Confirm webhook configuration" \
-  --dry-run
+bash .agro/skills/escalate/scripts/escalate.sh --summary "Test" --needs "Verify webhook" --dry-run
 ```
 
-The dry run redacts the webhook URL and reports `"webhookConfigured": true`
-when a URL resolves.
-
-Every real attempt appends one JSON line to `.agro/logs/escalations.jsonl`.
-Inspect failed deliveries with:
+Inspect failed deliveries:
 
 ```bash
 jq -c 'select(.ok == false)' .agro/logs/escalations.jsonl
