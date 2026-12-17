@@ -54,7 +54,7 @@ The script attempts two destinations in this order.
 | Order | Destination | Transport | Resolution |
 |---|---|---|---|
 | 1 | Supervisor session | `herdr agent send <target>` then `herdr pane send-keys <target> Enter` | `--supervisor`, else `AGRO_SUPERVISOR_PANE` |
-| 2 | Operator Slack channel | `chat.postMessage` | `--channel`, else the first enabled bridge channel |
+| 2 | Operator Slack channel | Slack Incoming Webhook (`POST`) | `AGRO_ESCALATE_SLACK_WEBHOOK_URL` from the environment, else `agro_env_file` (`.env` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`) |
 
 The supervisor runs an advisor in a Herdr pane and reads that pane. The
 supervisor acts on a live escalation before the Slack channel reaches a person.
@@ -111,11 +111,9 @@ destination. Each entry carries `ok` and `reason`.
 ```json
 {
   "ok": true,
-  "channel": "C0123456789",
-  "ts": "1757630000.000100",
   "destinations": {
     "supervisor": { "ok": true, "reason": "delivered to w6:p3", "target": "w6:p3" },
-    "slack": { "ok": false, "reason": "channel C0123456789 is archived", "channel": "C0123456789" }
+    "slack": { "ok": true, "reason": "delivered" }
   }
 }
 ```
@@ -126,18 +124,14 @@ the `slack` entry.
 
 ## Destination health
 
-The script checks the resolved Slack channel with `conversations.info` before
-every send. A destination **no-ops** — never raises — under any of these
-conditions:
+A destination **no-ops** — never raises — under any of these conditions:
 
 - `herdr` is absent from `PATH`;
 - the Herdr server is down, or the supervisor target does not resolve;
-- no `PI_SLACK_BOT_TOKEN` resolves (the script checks before any network call);
-- the caller passed no `--channel` and the bridge config enables no channel;
-- Slack is unreachable, or answers `not_in_channel`, `channel_not_found`,
-  `invalid_auth`, or another error;
-- the Slack channel is archived;
-- Slack rejects `chat.postMessage`.
+- no `AGRO_ESCALATE_SLACK_WEBHOOK_URL` resolves in the environment or in
+  `agro_env_file` (the script checks before any network call);
+- Slack is unreachable, or the webhook call fails at the transport layer;
+- Slack returns a non-2xx HTTP status for the webhook `POST`.
 
 A no-op is still a **non-delivery**. Rule 3 governs what the session owes the
 operator after a no-op. The script always prints the reason to stderr and
@@ -147,12 +141,11 @@ returns the reason in the JSON.
 
 - **Supervisor target**: `--supervisor`, else `AGRO_SUPERVISOR_PANE`. A target
   is a Herdr pane id, a terminal id, or a unique agent name.
-- **Token**: `PI_SLACK_BOT_TOKEN` from the environment, else from
-  the `.env` file that `agro secret set` writes, else `.slack.botToken` from the bridge config. The
-  scripts pass the token to `curl` through a header file, never on the command
-  line where `/proc` would expose it.
-- **Channel**: `--channel`, else the first `enabled` entry in
-  `~/.pi/msg-bridge.json` under `auth.channels`.
+- **Slack webhook**: `AGRO_ESCALATE_SLACK_WEBHOOK_URL` from the environment,
+  else from `agro_env_file` (the `.env` file that
+  `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL` writes). The script passes
+  the URL to `curl` through `--config` process substitution, never on the
+  command line where `/proc` would expose it.
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
 - **Harness root**: `AGRO_PROJECT_ROOT`, else the path four levels above the
   script.
@@ -172,15 +165,16 @@ returns the reason in the JSON.
 - **Timeout**: `ESCALATE_TIMEOUT` seconds per Slack call and per Herdr call,
   default 10. An unreachable destination must not hang an unattended session.
 
-Verify the wiring without a send by adding `--dry-run`. The dry run prints the
-resolved supervisor target, the resolved channel, and the exact rendered
-message.
+Verify the wiring without a send by adding `--dry-run`. The dry run redacts the
+webhook URL and prints the resolved supervisor target, `webhookConfigured`
+(`true` or `false`), and the exact rendered message.
 
 ## Check unanswered timeouts
 
-Use `escalate-timeouts.sh` when a caller already has pending Slack escalations.
-The caller owns the pending queue and the close action. The script does not add
-scheduler, polling, or queue storage.
+`escalate-timeouts.sh` is separate from `escalate.sh`'s webhook-only send path.
+Use `escalate-timeouts.sh` when a caller already has pending Slack Web API
+escalations with a `channel` and `ts`. The caller owns the pending queue and the
+close action. The script does not add scheduler, polling, or queue storage.
 
 The caller starts the deadline clock only after `escalate.sh` reports a
 successful Slack send. Save the returned Slack `channel`, Slack `ts`, and
@@ -273,9 +267,9 @@ skills. Do not edit a generated mirror.
 
 ## Read one decision
 
-Save `.channel` and `.ts` from a successful Slack send. The dry run sets `ts`
-to an empty string because it sends no message. When the caller is ready to
-check the message, run:
+`escalate-decision.sh` is separate from `escalate.sh`'s webhook-only send path.
+It reads reactions and thread replies on a Slack Web API message identified by
+`--channel` and `--ts`. When the caller is ready to check the message, run:
 
 ```bash
 bash .agro/skills/escalate/scripts/escalate-decision.sh \
