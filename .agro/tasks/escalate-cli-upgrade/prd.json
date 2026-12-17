@@ -20,14 +20,15 @@
         "shellcheck .agro/skills/escalate/scripts/escalate.sh .agro/skills/escalate/scripts/test-escalate-decision.sh exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: test-escalate-decision.sh (exit 0), vitest escalate-env.test.ts (15/15, exit 0), shellcheck (exit 0).",
       "dependsOn": [],
       "files": [
         ".agro/skills/escalate/scripts/escalate.sh",
         ".agro/skills/escalate/scripts/test-escalate-decision.sh",
         ".agro/scripts/__tests__/escalate-env.test.ts"
-      ]
+      ],
+      "commit": "9d17c25ee91a703965467a76882ec7d607c9fd78"
     },
     {
       "id": "US-002",
