@@ -139,7 +139,7 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 - **Host**: `--host`, then `AGRO_HOST`, then `SANDBOX_NAME`, then `hostname`. The header prints `<user>@<host>`.
 - **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
 - **Herdr location**: `herdr pane current` detects the current Herdr workspace, tab, and pane automatically. The script omits the location line outside Herdr.
-- **Resume command**: `--resume` sets a copy-pasteable resume command. Inside Herdr, the default is `herdr pane focus <pane_id>`.
+- **Resume command**: `--resume` sets a copy-pasteable resume command. Inside Herdr, the default is `herdr agent focus <pane_id>` (or `herdr tab focus <tab_id>` when only `tab_id` resolves).
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
 - **Harness root**: `AGRO_PROJECT_ROOT`, then four levels above the script.
 - **Log**: appends one JSON line per attempt to `$AGRO_PROJECT_ROOT/.agro/logs/escalations.jsonl` (`ESCALATE_LOG`) at the harness root. Logging never fails the send. See [`.agro/logs/AGENTS.md`](../../logs/AGENTS.md).

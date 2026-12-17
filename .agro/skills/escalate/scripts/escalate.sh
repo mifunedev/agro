@@ -112,7 +112,7 @@ else
 fi
 branch=$(git -C "$HARNESS" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
 
-pane_id='' herdr_location=''
+pane_id='' tab_id='' herdr_location=''
 if command -v herdr >/dev/null 2>&1; then
   if command -v timeout >/dev/null 2>&1; then
     pane_json=$(timeout "$TIMEOUT" herdr pane current 2>/dev/null || true)
@@ -121,9 +121,9 @@ if command -v herdr >/dev/null 2>&1; then
   fi
   if [ -n "$pane_json" ]; then
     pane_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.pane_id // empty' 2>/dev/null || true)
+    tab_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.tab_id // empty' 2>/dev/null || true)
     if [ -n "$pane_id" ]; then
       workspace_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.workspace_id // empty' 2>/dev/null || true)
-      tab_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.tab_id // empty' 2>/dev/null || true)
       tab_label=$(printf '%s' "$pane_json" | jq -r '.result.pane.label // empty' 2>/dev/null || true)
       herdr_parts=()
       [ -n "$workspace_id" ] && herdr_parts+=("workspace $workspace_id")
@@ -149,8 +149,12 @@ if [ -n "$response_text" ]; then
   fi
 fi
 
-if [ -z "$resume" ] && [ -n "$pane_id" ]; then
-  resume="herdr pane focus $pane_id"
+if [ -z "$resume" ]; then
+  if [ -n "$pane_id" ]; then
+    resume="herdr agent focus $pane_id"
+  elif [ -n "$tab_id" ]; then
+    resume="herdr tab focus $tab_id"
+  fi
 fi
 
 text=$(printf '*Escalation* (%s@%s · %s)\n%s\n\n*Needs:* %s' "$user" "$host" "$branch" "$summary" "$needs")
