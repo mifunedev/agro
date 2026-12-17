@@ -284,6 +284,7 @@ the sandbox, see [Connecting to the Sandbox](../connecting.md).
 ## 11. Escalation webhook (`/escalate`)
 
 `/escalate` posts to Slack using one Incoming Webhook URL; it does not require `~/.pi/msg-bridge.json` or `PI_SLACK_BOT_TOKEN`.
+Messages include `<user>@<host>`, the Herdr location, an optional truncated `--response`, and a copy-pasteable `--resume` command.
 
 1. Create a Slack Incoming Webhook for the escalation channel.
 2. Store the URL in the sandbox:

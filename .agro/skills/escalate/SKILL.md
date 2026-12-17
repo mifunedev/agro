@@ -12,7 +12,7 @@ description: |
   "escalate this", "tell the operator", "notify me", or "ping me in Slack".
   Do NOT trigger for routine progress, completion notices, or anything the
   session can resolve itself. No-ops when every destination is unavailable.
-argument-hint: "--summary <what happened> --needs <the human decision> [--tried <what you already did>] [--supervisor <herdr-target>] [--key <dedupe-key>] [--link <url>]"
+argument-hint: "--summary <what happened> --needs <the human decision> [--tried <what you already did>] [--response <excerpt>] [--host <host>] [--resume <cmd>] [--supervisor <herdr-target>] [--key <dedupe-key>] [--link <url>]"
 allowed-tools: Bash
 ---
 
@@ -136,6 +136,10 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 
 - **Supervisor target**: `--supervisor`, then `AGRO_SUPERVISOR_PANE` (Herdr pane id, terminal id, or unique agent name).
 - **Slack webhook**: `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`). The script passes the URL to `curl` through `--config` process substitution, never on the command line.
+- **Host**: `--host`, then `AGRO_HOST`, then `SANDBOX_NAME`, then `hostname`. The header prints `<user>@<host>`.
+- **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
+- **Herdr location**: `herdr pane current` detects the current Herdr workspace, tab, and pane automatically. The script omits the location line outside Herdr.
+- **Resume command**: `--resume` sets a copy-pasteable resume command. Inside Herdr, the default is `herdr pane focus <pane_id>`.
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
 - **Harness root**: `AGRO_PROJECT_ROOT`, then four levels above the script.
 - **Log**: appends one JSON line per attempt to `$AGRO_PROJECT_ROOT/.agro/logs/escalations.jsonl` (`ESCALATE_LOG`) at the harness root. Logging never fails the send. See [`.agro/logs/AGENTS.md`](../../logs/AGENTS.md).
