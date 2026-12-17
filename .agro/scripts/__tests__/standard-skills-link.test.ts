@@ -64,6 +64,7 @@ describe.concurrent("standard project skills", { timeout: 30_000 }, () => {
     expect(initialized.status, initialized.stderr).toBe(0);
     const path = join(dir, ".agents/skills");
     expect(readlinkSync(path)).toBe("../.agro/skills");
+    expect(readlinkSync(join(dir, ".agents/hooks.json"))).toBe("../.agro/hooks/agy-hooks.json");
     expect(readFileSync(join(path, "git/SKILL.md"), "utf8")).toBe(readFileSync(join(root, ".agro/skills/git/SKILL.md"), "utf8"));
     expect(existsSync(join(dir, ".pi/skills"))).toBe(false);
     expect(lstatSync(join(dir, ".codex/skills"), { throwIfNoEntry: false })).toBeUndefined();
@@ -290,9 +291,14 @@ describe.concurrent("standard project skills", { timeout: 30_000 }, () => {
 });
 
 describe.concurrent("repository provider surfaces", () => {
-  it.each([".agents/skills", ".claude/skills", ".claude/hooks"])("%s is a tracked symlink that resolves into .agro/", async (path) => {
+  it.each([
+    [".agents/skills", ".agro/skills"],
+    [".agents/hooks.json", ".agro/hooks/agy-hooks.json"],
+    [".claude/skills", ".agro/skills"],
+    [".claude/hooks", ".agro/hooks"],
+  ])("%s is a tracked symlink that resolves into %s", async (path, target) => {
     expect(lstatSync(join(root, path)).isSymbolicLink()).toBe(true);
-    expect(realpathSync(join(root, path))).toBe(realpathSync(join(root, ".agro", path.split("/")[1])));
+    expect(realpathSync(join(root, path))).toBe(realpathSync(join(root, target)));
     expect(spawnSync("git", ["ls-files", "--error-unmatch", path], { cwd: root }).status).toBe(0);
   });
 

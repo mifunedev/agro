@@ -119,6 +119,7 @@ describe("Hermes-only additive linking", () => {
     const root = fixture();
     const files = [
       ".claude/protected-paths.txt", ".agro/skills/t3/references/sandbox-processes.md",
+      ".agro/hooks/agy-hooks.json", ".agro/hooks/agro-agy-hook.sh",
       ".agro/hooks/deny-env-dump.sh", ".agro/hooks/deny-secret-paths.sh", ".agro/hooks/warn-devtcp.sh",
       ".agro/hooks/task-next-stop.sh",
       ".agro/skills/cloudflared/scripts/run.sh", ".agro/skills/health-check/scripts/scope-preflight.sh",
@@ -137,6 +138,7 @@ describe("Hermes-only additive linking", () => {
     expect(result.status, result.stderr).toBe(0);
     expect(existsSync(join(root, ".pi/skills"))).toBe(false);
     expect(readlinkSync(join(root, ".agents/skills"))).toBe("../.agro/skills");
+    expect(readlinkSync(join(root, ".agents/hooks.json"))).toBe("../.agro/hooks/agy-hooks.json");
     expect(existsSync(join(root, ".hermes"))).toBe(false);
   });
 
