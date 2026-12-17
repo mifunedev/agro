@@ -11,7 +11,7 @@ tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && \
 cat <<'EOF' > "$tmp/herdr"
 #!/usr/bin/env bash
 if [ "$1" = "pane" ] && [ "$2" = "current" ]; then
-  printf '{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t8","pane_id":"wE:pA"}}}\n'
+  printf '{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t8","pane_id":"wE:pA","agent":"agy","agent_session_id":"sess-42"}}}\n'
   exit 0
 fi
 if [ "$1" = "workspace" ] && [ "$2" = "list" ]; then
@@ -55,7 +55,7 @@ bash .agro/skills/escalate/scripts/escalate.sh \
   "dryRun": true,
   "supervisor": "",
   "webhookConfigured": true,
-  "text": "🚨 *Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)\n*Resume:* `herdr agent attach wE:pA`\n_2026-12-17T06:35:12Z_"
+  "text": "🚨 *Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)\n*Resume:* `agy --resume sess-42`\n_2026-12-17T06:45:54Z_"
 }
 ```
 
@@ -64,7 +64,7 @@ bash .agro/skills/escalate/scripts/escalate.sh \
 - Header renders `🚨 *Escalation* (<user>@<host> · <branch>)` with `sandbox@prod-node-1`.
 - `*Where:*` renders `workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)`.
 - `*Response:*` is truncated at 40 characters with `...`: `Deployment paused after preflight check ...`.
-- `*Resume:*` is auto-derived from the Herdr pane ID as `` `herdr agent attach wE:pA` ``.
+- `*Resume:*` is auto-derived from the detected harness and session as `` `agy --resume sess-42` ``.
 
 ## Scenario 2: Outside Herdr with explicit `--resume`
 

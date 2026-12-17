@@ -32,6 +32,8 @@ Options:
   --response <text>      Focused excerpt of the last output, truncated to
                          ESCALATE_RESPONSE_MAX_CHARS (default 280).
   --host <host>          Override the host name in <user>@<host>.
+  --harness <name>       Override the harness name (agy, claude, codex, pi).
+  --session <id-or-path> Session ID or path for the derived resume command.
   --resume <cmd>         Copy-pasteable command to resume the session.
   --link <url>           An issue, PR, or log URL.
   --key <slug>           Dedupe key; the same key is quiet for ESCALATE_QUIET_HOURS.
@@ -49,7 +51,7 @@ it is true when at least one destination delivered.
 USAGE
 }
 
-summary='' needs='' tried='' link='' key='' supervisor='' host_arg='' response_text='' resume='' dry_run=0 force=0
+summary='' needs='' tried='' link='' key='' supervisor='' host_arg='' harness_arg='' session_arg='' response_text='' resume='' dry_run=0 force=0
 while [ $# -gt 0 ]; do
   case $1 in
     --summary)    summary=${2:-};       shift 2 ;;
@@ -57,6 +59,8 @@ while [ $# -gt 0 ]; do
     --tried)      tried=${2:-};         shift 2 ;;
     --response)   response_text=${2:-}; shift 2 ;;
     --host)       host_arg=${2:-};      shift 2 ;;
+    --harness)    harness_arg=${2:-};   shift 2 ;;
+    --session)    session_arg=${2:-};   shift 2 ;;
     --resume)     resume=${2:-};        shift 2 ;;
     --link)       link=${2:-};          shift 2 ;;
     --key)        key=${2:-};           shift 2 ;;
@@ -131,16 +135,17 @@ format_herdr_segment() {
   fi
 }
 
-pane_id='' tab_id='' herdr_location=''
+pane_id='' tab_id='' pane_agent='' pane_session='' herdr_location=''
 if command -v herdr >/dev/null 2>&1; then
   pane_json=$(herdr_query pane current)
   if [ -n "$pane_json" ]; then
     pane_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.pane_id // empty' 2>/dev/null || true)
     tab_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.tab_id // empty' 2>/dev/null || true)
+    pane_agent=$(printf '%s' "$pane_json" | jq -r '.result.pane.agent // empty' 2>/dev/null || true)
+    pane_session=$(printf '%s' "$pane_json" | jq -r '.result.pane.agent_session_id // .result.pane.agent_session_path // empty' 2>/dev/null || true)
     if [ -n "$pane_id" ]; then
       workspace_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.workspace_id // empty' 2>/dev/null || true)
       pane_label=$(printf '%s' "$pane_json" | jq -r '.result.pane.label // empty' 2>/dev/null || true)
-      pane_agent=$(printf '%s' "$pane_json" | jq -r '.result.pane.agent // empty' 2>/dev/null || true)
       workspace_label=''
       if [ -n "$workspace_id" ]; then
         ws_json=$(herdr_query workspace list)
@@ -182,12 +187,40 @@ if [ -n "$response_text" ]; then
   fi
 fi
 
+if [ -n "$harness_arg" ]; then
+  harness="$harness_arg"
+elif [ -n "${AGRO_HARNESS:-}" ]; then
+  harness="$AGRO_HARNESS"
+else
+  harness="$pane_agent"
+fi
+harness=$(printf '%s' "$harness" | tr '[:upper:]' '[:lower:]')
+
+if [ -n "$session_arg" ]; then
+  session="$session_arg"
+elif [ -n "${AGRO_SESSION_ID:-}" ]; then
+  session="$AGRO_SESSION_ID"
+elif [ -n "${CLAUDE_SESSION_ID:-}" ]; then
+  session="$CLAUDE_SESSION_ID"
+else
+  session="$pane_session"
+fi
+
 if [ -z "$resume" ]; then
-  if [ -n "$pane_id" ]; then
-    resume="herdr agent attach $pane_id"
-  elif [ -n "$tab_id" ]; then
-    resume="herdr tab focus $tab_id"
-  fi
+  case "$harness" in
+    agy)
+      if [ -n "$session" ]; then resume="agy --resume $session"; else resume="agy --resume"; fi
+      ;;
+    claude)
+      if [ -n "$session" ]; then resume="claude --resume $session"; else resume="claude --resume"; fi
+      ;;
+    codex)
+      if [ -n "$session" ]; then resume="codex resume $session"; else resume="codex resume --last"; fi
+      ;;
+    pi)
+      if [ -n "$session" ]; then resume="pi --session $session"; else resume="pi --resume"; fi
+      ;;
+  esac
 fi
 
 text=$(printf '🚨 *Escalation* (%s@%s · %s)\n%s\n\n*Needs:* %s' "$user" "$host" "$branch" "$summary" "$needs")
