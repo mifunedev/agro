@@ -173,7 +173,7 @@ lifecycle handling for existing `client-slack-hermes` sessions, and
 `agro gateway status` continues reporting live `hermes` sessions.
 
 Hermes and Pi use separate Slack apps and configuration.
-Pi runs in the foreground via `agro gateway slack` (or in the opt-in
+Pi runs in the foreground via `agro gateway pi` (or in the opt-in
 `client-slack-pi` tmux session with `--headless`).
 See [Slack](../integrations/slack.md) for Pi configuration.
 
