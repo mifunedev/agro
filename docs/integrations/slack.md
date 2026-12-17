@@ -107,7 +107,9 @@ agro gateway status                       # report foreground or headless Slack 
    preserving existing `auth.trustedUsers` and `auth.channels`, and exits
    nonzero without writing if `~/.pi/msg-bridge.json` contains malformed JSON.
 6. Launches Pi in the current Herdr terminal (or, with `--headless`, starts
-   `client-slack-pi` under `.devcontainer/client-slack-supervise.sh`).
+   `client-slack-pi` under `.devcontainer/client-slack-supervise.sh`), passing
+   `.pi/slack-prompt.md` via `--append-system-prompt` so Slack guidance applies
+   only to the gateway session and leaves non-Slack Pi sessions unaffected.
 
 `--attach`, `--restart`, and `--stop` are reserved for `--headless` mode and
 are rejected for foreground sessions.
@@ -212,7 +214,8 @@ The same text works as a plain DM message from a trusted user.
 
 ### Delayed Pi replies
 
-The gateway pins `ryaneggz/pi-messenger-bridge` at `2a543d15235656aa2321310c1a0378df8dd3a6fa`.
+The gateway pins `ryaneggz/pi-messenger-bridge` at `468f02c8fc4a53779bb5dc737b3ecd63e7e24c21`,
+which deterministically converts outbound Markdown replies to Slack `mrkdwn`.
 A running session keeps its loaded build until the gateway starts a new session.
 The gateway test uses mock Pi and Slack events. The test does not verify live delivery.
 

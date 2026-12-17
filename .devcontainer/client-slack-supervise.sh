@@ -6,6 +6,7 @@ SUPERVISE_CMD="${SUPERVISE_CMD:-}"
 HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
 BRIDGE_ENTRY="${BRIDGE_ENTRY:-$HARNESS/.pi/bridge/node_modules/pi-messenger-bridge/dist/index.js}"
 RECOVERY_ENTRY="${RECOVERY_ENTRY:-$HARNESS/.pi/bridge-recovery/index.ts}"
+SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"
 LOG="${LOG:-/tmp/client-slack-$BACKEND.log}"
 LOCK="$HOME/.pi/msg-bridge.lock"
 
@@ -103,7 +104,7 @@ while true; do
              pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
     WD=$!
 
-    pi --extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --approve 2>>"$LOG" <&0 &
+    pi --extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve 2>>"$LOG" <&0 &
     PI_PID=$!
     wait "$PI_PID"
     rc=$?
