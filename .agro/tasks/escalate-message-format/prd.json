@@ -41,7 +41,9 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         ".agro/skills/escalate/SKILL.md",
         "docs/integrations/slack.md"
@@ -59,11 +61,15 @@
       "priority": 3,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001", "US-002"],
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
       "files": [
         ".agro/tasks/escalate-message-format/evidence/manual-review.md"
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1773
 }
