@@ -38,6 +38,7 @@ describe("allow-list", () => {
       "SANDBOX_PASSWORD",
       "PI_SLACK_APP_TOKEN",
       "PI_SLACK_BOT_TOKEN",
+      "AGRO_ESCALATE_SLACK_WEBHOOK_URL",
       "LANGFUSE_PUBLIC_KEY",
       "LANGFUSE_SECRET_KEY",
       "TYPESAFE_API_KEY",

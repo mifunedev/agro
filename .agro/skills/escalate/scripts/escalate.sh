@@ -10,7 +10,6 @@ if [ -f "$PATHS_SH" ]; then
 else
   SLACK_ENV="$HARNESS/.devcontainer/.env"
 fi
-BRIDGE_CONFIG="${ESCALATE_BRIDGE_CONFIG:-$HOME/.pi/msg-bridge.json}"
 STATE_DIR="${ESCALATE_STATE_DIR:-$HOME/.agro/escalate}"
 LOG_FILE="${ESCALATE_LOG:-$HARNESS/.agro/logs/escalations.jsonl}"
 QUIET_HOURS="${ESCALATE_QUIET_HOURS:-12}"
@@ -32,20 +31,20 @@ Options:
   --link <url>           An issue, PR, or log URL.
   --key <slug>           Dedupe key; the same key is quiet for ESCALATE_QUIET_HOURS.
   --force                Ignore the quiet window for this key.
-  --channel <id>         Slack channel; default is the first enabled bridge channel.
+  --channel <id>         Accepted for compatibility; ignored for webhook delivery.
   --supervisor <target>  Herdr target of the supervisor session; default is
                          AGRO_SUPERVISOR_PANE. Delivered before Slack.
   --dry-run              Print the resolved destinations and the rendered text.
   --help                 Print this text.
 
-Destinations are attempted in order: supervisor, then Slack. A destination that
-fails is a no-op, never an error. The exit code is 0 and stdout carries a
-destinations object. Read .ok: it is true when at least one destination
-delivered.
+Destinations are attempted in order: supervisor, then Slack webhook
+(AGRO_ESCALATE_SLACK_WEBHOOK_URL). A destination that fails is a no-op, never
+an error. The exit code is 0 and stdout carries a destinations object. Read .ok:
+it is true when at least one destination delivered.
 USAGE
 }
 
-summary='' needs='' tried='' link='' key='' channel='' supervisor='' dry_run=0 force=0
+summary='' needs='' tried='' link='' key='' supervisor='' dry_run=0 force=0
 while [ $# -gt 0 ]; do
   case $1 in
     --summary)    summary=${2:-};    shift 2 ;;
@@ -53,7 +52,7 @@ while [ $# -gt 0 ]; do
     --tried)      tried=${2:-};      shift 2 ;;
     --link)       link=${2:-};       shift 2 ;;
     --key)        key=${2:-};        shift 2 ;;
-    --channel)    channel=${2:-};    shift 2 ;;
+    --channel)    shift 2 ;;
     --supervisor) supervisor=${2:-}; shift 2 ;;
     --dry-run)    dry_run=1; shift ;;
     --force)      force=1;   shift ;;
@@ -77,23 +76,20 @@ marker_path() {
 }
 
 slack_reason=''
-if [ -z "${PI_SLACK_BOT_TOKEN:-}" ] && [ -f "$SLACK_ENV" ]; then
-  t=$(grep -E '^PI_SLACK_BOT_TOKEN=' "$SLACK_ENV" 2>/dev/null | tail -1 | cut -d= -f2- || true)
-  [ -n "$t" ] && export PI_SLACK_BOT_TOKEN="$t"
+if [ -z "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ] && [ -f "$SLACK_ENV" ]; then
+  t=$(grep -E '^AGRO_ESCALATE_SLACK_WEBHOOK_URL=' "$SLACK_ENV" 2>/dev/null | tail -1 | cut -d= -f2- || true)
+  if [[ "$t" == \"*\" && ${#t} -ge 2 ]]; then
+    t="${t#\"}"
+    t="${t%\"}"
+  elif [[ "$t" == \'*\' && ${#t} -ge 2 ]]; then
+    t="${t#\'}"
+    t="${t%\'}"
+  fi
+  [ -n "$t" ] && AGRO_ESCALATE_SLACK_WEBHOOK_URL="$t"
   unset t
 fi
-if [ -z "${PI_SLACK_BOT_TOKEN:-}" ] && [ -f "$BRIDGE_CONFIG" ]; then
-  PI_SLACK_BOT_TOKEN=$(jq -r '.slack.botToken // empty' "$BRIDGE_CONFIG" 2>/dev/null) || PI_SLACK_BOT_TOKEN=''
-fi
-if [ -z "${PI_SLACK_BOT_TOKEN:-}" ]; then
-  slack_reason="no PI_SLACK_BOT_TOKEN in the environment, $SLACK_ENV, or bridge config"
-elif [ -z "$channel" ]; then
-  if [ ! -f "$BRIDGE_CONFIG" ]; then
-    slack_reason="no --channel and no bridge config at $BRIDGE_CONFIG"
-  else
-    channel=$(jq -r 'first((.auth.channels // {}) | to_entries[] | select(.value.enabled == true) | .key) // empty' "$BRIDGE_CONFIG" 2>/dev/null || true)
-    [ -n "$channel" ] || slack_reason="no enabled channel in $BRIDGE_CONFIG"
-  fi
+if [ -z "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ]; then
+  slack_reason="no AGRO_ESCALATE_SLACK_WEBHOOK_URL in the environment or $SLACK_ENV"
 fi
 
 host=$(hostname 2>/dev/null || echo unknown)
@@ -104,8 +100,10 @@ text=$(printf '*Escalation from an unattended session*\n\n%s\n\n*Needs a human t
 text=$(printf '%s\n\n_%s · %s · %s_' "$text" "$host" "$branch" "$(date -u +%FT%TZ)")
 
 if [ "$dry_run" -eq 1 ]; then
-  jq -n --arg channel "$channel" --arg supervisor "$supervisor" --arg text "$text" \
-    '{dryRun:true,channel:$channel,ts:"",supervisor:$supervisor,text:$text}'
+  webhook_configured=false
+  [ -n "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ] && webhook_configured=true
+  jq -n --arg supervisor "$supervisor" --argjson webhookConfigured "$webhook_configured" --arg text "$text" \
+    '{dryRun:true,supervisor:$supervisor,webhookConfigured:$webhookConfigured,text:$text}'
   exit 0
 fi
 
@@ -145,34 +143,24 @@ if [ -n "$supervisor" ]; then
   fi
 fi
 
-slack_api() {
-  curl -sS --max-time "$TIMEOUT" "https://slack.com/api/$1" \
-    -H @<(printf 'Authorization: Bearer %s\n' "$PI_SLACK_BOT_TOKEN") "${@:2}"
-}
-
 slack_ok=false
-slack_ts=''
 if [ -z "$slack_reason" ]; then
-  if ! health=$(slack_api conversations.info -G --data-urlencode "channel=$channel"); then
-    slack_reason="Slack unreachable while checking channel $channel"
-  elif [ "$(jq -r '.ok' <<<"$health")" != true ]; then
-    slack_reason="channel $channel unavailable: $(jq -r '.error // "unknown"' <<<"$health")"
-  elif [ "$(jq -r '.channel.is_archived // false' <<<"$health")" = true ]; then
-    slack_reason="channel $channel is archived"
-  else
-    payload=$(jq -n --arg channel "$channel" --arg text "$text" '{channel:$channel,text:$text}')
-    if ! response=$(printf '%s' "$payload" | curl -sS -X POST https://slack.com/api/chat.postMessage \
-      -H 'Content-Type: application/json; charset=utf-8' \
-      -H @<(printf 'Authorization: Bearer %s\n' "$PI_SLACK_BOT_TOKEN") \
-      --data @- ); then
-      slack_reason='transport failure calling chat.postMessage'
-    elif [ "$(jq -r '.ok' <<<"$response")" != true ]; then
-      slack_reason="Slack rejected the message: $(jq -r '.error // "unknown"' <<<"$response")"
-    else
+  payload=$(jq -n --arg text "$text" '{text:$text}')
+  if response=$(printf '%s' "$payload" | curl -sS --max-time "$TIMEOUT" \
+    --config <(printf 'url = "%s"\n' "$AGRO_ESCALATE_SLACK_WEBHOOK_URL") \
+    -X POST \
+    -H 'Content-Type: application/json; charset=utf-8' \
+    --data @- \
+    -w '\n%{http_code}' 2>/dev/null); then
+    http_code="${response##*$'\n'}"
+    if [[ "$http_code" =~ ^2[0-9][0-9]$ ]]; then
       slack_ok=true
-      slack_ts=$(jq -r '.ts // empty' <<<"$response")
       slack_reason='delivered'
+    else
+      slack_reason="Slack webhook returned HTTP ${http_code:-unknown}"
     fi
+  else
+    slack_reason='transport failure calling Slack webhook'
   fi
 fi
 
@@ -180,11 +168,11 @@ destinations=$(jq -n \
   --argjson supervisorAttempted "$([ -n "$supervisor" ] && echo true || echo false)" \
   --arg supervisorTarget "$supervisor" \
   --argjson supervisorOk "$supervisor_ok" --arg supervisorReason "$supervisor_reason" \
-  --argjson slackOk "$slack_ok" --arg slackReason "$slack_reason" --arg channel "$channel" \
+  --argjson slackOk "$slack_ok" --arg slackReason "$slack_reason" \
   'if $supervisorAttempted
    then {supervisor:{ok:$supervisorOk,reason:$supervisorReason,target:$supervisorTarget}}
    else {} end
-   + {slack:{ok:$slackOk,reason:$slackReason,channel:$channel}}')
+   + {slack:{ok:$slackOk,reason:$slackReason}}')
 
 ok=false
 { [ "$supervisor_ok" = true ] || [ "$slack_ok" = true ]; } && ok=true
@@ -198,9 +186,9 @@ first_reason="$slack_reason"
 [ -n "$supervisor" ] && [ "$supervisor_ok" != true ] && first_reason="$supervisor_reason"
 
 record "$(jq -c -n --arg at "$(date -u +%FT%TZ)" --argjson ok "$ok" --argjson destinations "$destinations" \
-  --arg channel "$channel" --arg ts "$slack_ts" --arg supervisor "$supervisor" \
+  --arg supervisor "$supervisor" \
   --arg summary "$summary" --arg needs "$needs" --arg tried "$tried" --arg link "$link" --arg key "$key" \
-  '{at:$at,ok:$ok,skipped:($ok|not),destinations:$destinations,channel:$channel,ts:$ts,
+  '{at:$at,ok:$ok,skipped:($ok|not),destinations:$destinations,
     supervisor:$supervisor,summary:$summary,needs:$needs,tried:$tried,link:$link,key:$key}')"
 
 if [ "$ok" != true ]; then
@@ -208,6 +196,6 @@ if [ "$ok" != true ]; then
 fi
 
 jq -c -n --argjson ok "$ok" --argjson destinations "$destinations" \
-  --arg channel "$channel" --arg ts "$slack_ts" --arg reason "$first_reason" \
-  'if $ok then {ok:true,channel:$channel,ts:$ts,destinations:$destinations}
-   else {ok:false,skipped:true,reason:$reason,channel:$channel,destinations:$destinations} end'
+  --arg reason "$first_reason" \
+  'if $ok then {ok:true,destinations:$destinations}
+   else {ok:false,skipped:true,reason:$reason,destinations:$destinations} end'

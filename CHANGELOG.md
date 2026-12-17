@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Changed
+
+- Switch `escalate.sh` Slack delivery from bot token and bridge config to incoming webhook `AGRO_ESCALATE_SLACK_WEBHOOK_URL` passed via `curl --config` ([#1769](https://github.com/mifunedev/agro/issues/1769)).
+
 ## [0.51.2] - 2026-12-14
 
 ### Fixed
