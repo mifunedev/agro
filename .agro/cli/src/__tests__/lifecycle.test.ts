@@ -284,10 +284,25 @@ describe("runGateway", () => {
     expect(calls[0].args).toEqual([script, "pi", "--help"]);
   });
 
+  it("passes slack and --headless through verbatim to gateway.sh", () => {
+    const root = makeRepo();
+    const script = addScript(root, "gateway.sh");
+    const { calls, run } = makeRunner([{ status: 0 }]);
+
+    const parsed = parseGatewayArgs(["slack", "--headless"]);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.args.help).toBe(false);
+      expect(runGateway(parsed.args.passthrough, { bin: "agro", cwd: root, run })).toBe(0);
+    }
+    expect(calls[0].args).toEqual([script, "slack", "--headless"]);
+  });
+
   it("propagates the script's exit code", () => {
     const root = makeRepo();
     addScript(root, "gateway.sh");
     expect(runGateway(["status"], { bin: "agro", cwd: root, run: makeRunner([{ status: 3 }]).run })).toBe(3);
+    expect(runGateway(["foo"], { bin: "agro", cwd: root, run: makeRunner([{ status: 2 }]).run })).toBe(2);
   });
 
   it("errors naming the missing gateway.sh path without spawning", () => {

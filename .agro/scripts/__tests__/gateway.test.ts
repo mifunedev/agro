@@ -510,3 +510,144 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
     expect(t.live()).toEqual(["client-openclaw"]);
   });
 });
+
+function slackFixture({ includePi = true } = {}) {
+  const temp = mkdtempSync(join(tmpdir(), "gateway-slack-"));
+  hermesFixtures.push(temp);
+  const harness = join(temp, "harness");
+  const home = join(temp, "home");
+  const bin = join(temp, "bin");
+  const npmLog = join(temp, "npm-calls");
+  const tmuxLog = join(temp, "tmux-calls");
+  const piEnv = join(temp, "pi-env.txt");
+  mkdirSync(join(harness, ".devcontainer"), { recursive: true });
+  mkdirSync(join(harness, ".agro", "scripts"), { recursive: true });
+  mkdirSync(join(harness, ".pi"), { recursive: true });
+  mkdirSync(home, { recursive: true });
+  mkdirSync(bin);
+
+  writeFileSync(
+    join(harness, ".pi", "msg-bridge.json"),
+    JSON.stringify({ autoConnect: true, auth: { trustedUsers: [] } }),
+  );
+  cpSync(
+    join(ROOT, ".devcontainer/seed-msg-bridge.sh"),
+    join(harness, ".devcontainer/seed-msg-bridge.sh"),
+  );
+  writeFileSync(
+    join(bin, "tmux"),
+    [
+      "#!/usr/bin/env bash",
+      'printf "%s\\n" "$*" >> "$TMUX_LOG"',
+      'case "$1" in',
+      "  ls) exit 0 ;;",
+      "  has-session) exit 1 ;;",
+      "  pipe-pane) exit 0 ;;",
+      "  kill-session) exit 0 ;;",
+      "esac",
+      'bash -c "${!#}"',
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  if (includePi) {
+    writeFileSync(
+      join(bin, "pi"),
+      `#!/usr/bin/env bash\nprintf 'PI_SLACK_APP_TOKEN=%s\\nPI_SLACK_BOT_TOKEN=%s\\n' "$PI_SLACK_APP_TOKEN" "$PI_SLACK_BOT_TOKEN" > "$PI_ENV_FILE"\n`,
+      { mode: 0o755 },
+    );
+  }
+  writeFileSync(
+    join(bin, "npm"),
+    '#!/usr/bin/env bash\nprintf "%s\\n" "$*" >> "$NPM_LOG"\nexit 0\n',
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(harness, ".devcontainer", "client-slack-supervise.sh"),
+    '#!/usr/bin/env bash\nexec pi --extension "${BRIDGE_ENTRY:-x}" --extension "${RECOVERY_ENTRY:-y}" --approve\n',
+    { mode: 0o755 },
+  );
+
+  const path = includePi ? `${bin}:${process.env.PATH ?? ""}` : `${bin}:/usr/bin:/bin`;
+  const baseEnv: NodeJS.ProcessEnv = {
+    ...process.env,
+    PATH: path,
+    HOME: home,
+    HARNESS: harness,
+    NPM_LOG: npmLog,
+    TMUX_LOG: tmuxLog,
+    PI_ENV_FILE: piEnv,
+  };
+  delete baseEnv.PI_SLACK_APP_TOKEN;
+  delete baseEnv.PI_SLACK_BOT_TOKEN;
+
+  const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
+    spawnSync("bash", [GATEWAY, ...args], { encoding: "utf8", env: { ...baseEnv, ...extra }, cwd: temp });
+
+  return { harness, home, npmLog, tmuxLog, piEnv, run };
+}
+
+describe("gateway slack: routes Slack to Pi", () => {
+  it("lists slack and --headless in gateway --help", () => {
+    const t = slackFixture();
+    const result = t.run(["--help"]);
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain("gateway slack [--headless]");
+    expect(result.stdout).toContain("--headless");
+  });
+
+  it("routes `gateway slack` to Pi", () => {
+    const t = slackFixture();
+    const result = t.run(["slack"], {
+      PI_SLACK_APP_TOKEN: "xapp-route-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-route-test",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-route-test", "PI_SLACK_BOT_TOKEN=xoxb-route-test", ""].join("\n"),
+    );
+  });
+
+  it("accepts `gateway slack --headless` and routes to Pi", () => {
+    const t = slackFixture();
+    const result = t.run(["slack", "--headless"], {
+      PI_SLACK_APP_TOKEN: "xapp-headless-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-headless-test",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-headless-test", "PI_SLACK_BOT_TOKEN=xoxb-headless-test", ""].join("\n"),
+    );
+  });
+
+  it("rejects an unknown provider with usage on stderr, exit 2, and no process launch", () => {
+    const t = slackFixture();
+    const result = t.run(["foo"]);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("unknown client/command: foo");
+    expect(result.stderr).toContain("Usage:");
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.tmuxLog)).toBe(false);
+  });
+
+  it("rejects an unknown option on slack with usage on stderr, exit 2, and no process launch", () => {
+    const t = slackFixture();
+    const result = t.run(["slack", "--bogus"]);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("unknown option: --bogus");
+    expect(result.stderr).toContain("Usage:");
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.tmuxLog)).toBe(false);
+  });
+
+  it("exits nonzero naming pi on stderr before bridge install or launch when pi is absent from PATH", () => {
+    const t = slackFixture({ includePi: false });
+    const result = t.run(["slack"]);
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("'pi' not found");
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+    const tmuxCalls = existsSync(t.tmuxLog) ? readFileSync(t.tmuxLog, "utf8") : "";
+    expect(tmuxCalls).not.toContain("new-session");
+  });
+});

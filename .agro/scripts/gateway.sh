@@ -15,11 +15,12 @@ FORK_PIN="github:ryaneggz/pi-messenger-bridge#c8b96e9d0fb69611c4e67ae298d1d10d83
 
 usage() {
   echo "Usage:"
-  echo "  gateway <pi|hermes|openclaw> [--attach]  start the client session (--attach after)"
-  echo "  gateway <pi|hermes|openclaw> --restart   restart the session"
-  echo "  gateway <pi|hermes|openclaw> --stop      stop the session"
-  echo "  gateway msg-bridge [--no-attach]         open the Pi /msg-bridge config UI"
-  echo "  gateway status                           show all sessions"
+  echo "  gateway slack [--headless]                start the Pi Slack agent (--headless for tmux)"
+  echo "  gateway <pi|hermes|openclaw> [--attach]   start the client session (--attach after)"
+  echo "  gateway <pi|hermes|openclaw> --restart    restart the session"
+  echo "  gateway <pi|hermes|openclaw> --stop       stop the session"
+  echo "  gateway msg-bridge [--no-attach]          open the Pi /msg-bridge config UI"
+  echo "  gateway status                            show all sessions"
 }
 
 msg_bridge_usage() {
@@ -290,20 +291,23 @@ case "$cmd" in
   status|--status) show_status; exit 0 ;;
   msg-bridge|msgbridge) shift; open_msg_bridge "$@"; exit $? ;;
   -h|--help)       usage; exit 0 ;;
-  pi|hermes|openclaw) ;;
+  slack|pi|hermes|openclaw) ;;
   "")              usage >&2; exit 2 ;;
   *)               echo "[gateway] unknown client/command: $cmd" >&2; usage >&2; exit 2 ;;
 esac
 backend="$cmd"; shift
+[ "$backend" = "slack" ] && backend="pi"
 
 action="start"; attach=0
-case "${1:-}" in
-  "")        ;;
-  --attach)  attach=1 ;;
-  --restart) action="restart" ;;
-  --stop)    action="stop" ;;
-  *)         echo "[gateway] unknown option: $1" >&2; usage >&2; exit 2 ;;
-esac
+for arg in "$@"; do
+  case "$arg" in
+    --headless) ;;
+    --attach)   attach=1 ;;
+    --restart)  action="restart" ;;
+    --stop)     action="stop" ;;
+    *)          echo "[gateway] unknown option: $arg" >&2; usage >&2; exit 2 ;;
+  esac
+done
 
 session=$(session_name "$backend")
 

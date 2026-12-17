@@ -19,6 +19,7 @@ const {
   parseSelfUpgradeArgs,
   parseVendorArgs,
   printAgroHelp,
+  printGatewayHelp,
   printSelfUpgradeHelp,
   printToolHelp,
   printVendorHelp,
@@ -99,6 +100,17 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toContain("Vendor or upgrade the .agro/ control plane");
     expect(text).toContain("--from-remote [--ref <ref>]");
   });
+
+  it("top-level help lists gateway slack and --headless", () => {
+    const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    expect(text).toMatch(/^ {2}agro gateway <args\.\.\.> +.*slack.*--headless/m);
+  });
+
+  it("gateway help lists slack and --headless", () => {
+    const text = captureStdout(() => printGatewayHelp("agro"));
+    expect(text).toContain("agro gateway slack [--headless]");
+    expect(text).toContain("--headless");
+  });
 });
 
 describe("cli-first help — argv[1] product resolution", () => {
@@ -170,6 +182,17 @@ describe.concurrent(
       expect(top.stdout).toMatch(/^ {2}agro self-upgrade +Upgrade the installed agro CLI$/m);
       expect(top.stdout).toMatch(/^ {2}agro vendor +Vendor or upgrade the \.agro\/ control plane$/m);
       expect(top.stdout).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps)\b/m);
+    });
+
+    it("agro --help and agro gateway --help list slack and --headless", async () => {
+      const top = await run(AGRO_JS, ["--help"]);
+      expect(top.code).toBe(0);
+      expect(top.stdout).toMatch(/^ {2}agro gateway <args\.\.\.> +.*slack.*--headless/m);
+
+      const gw = await run(AGRO_JS, ["gateway", "--help"]);
+      expect(gw.code).toBe(0);
+      expect(gw.stdout).toContain("agro gateway slack [--headless]");
+      expect(gw.stdout).toContain("--headless");
     });
 
     it("clipboard help documents lifecycle and default port without running a service", async () => {
