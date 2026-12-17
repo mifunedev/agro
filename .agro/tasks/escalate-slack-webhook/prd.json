@@ -78,8 +78,27 @@
       ],
       "external": false,
       "commit": "e67a1544"
+    },
+    {
+      "id": "US-004",
+      "title": "Bump vite and semver overrides for security:audit",
+      "description": "As an operator, I want pnpm.overrides updated to patched vite and semver versions so that CI security:audit passes.",
+      "acceptanceCriteria": [
+        "package.json pnpm.overrides pins vite to >=7.3.8 and semver to >=7.8.6 and pnpm-lock.yaml is refreshed.",
+        "pnpm run security:audit exits 0."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "package.json",
+        "pnpm-lock.yaml"
+      ],
+      "external": false
     }
   ],
-  "pr": 1770,
-  "blocked": "CI Harness/Typecheck, Build & Test failed at pnpm run security:audit on pre-existing development advisories (vite <7.3.8 GHSA-p4f5-76q4-ffq7, semver <7.8.6 GHSA-rfgr-cjwv-66j6). No story owns package.json/pnpm-lock.yaml. Awaiting supervisor direction: bump pnpm.overrides in this PR or wait for development fix."
+  "pr": 1770
 }
