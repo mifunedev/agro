@@ -614,3 +614,143 @@ describe("US-010: EXIT, INT, and TERM traps release slack.owner.lock only when r
     },
   );
 });
+
+function isProcessAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function waitForExit(child: ReturnType<typeof spawn>, timeoutMs = 4000): Promise<number | null> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error(`Timed out after ${timeoutMs}ms waiting for process ${child.pid} to exit`)), timeoutMs);
+    child.once("close", (code) => {
+      clearTimeout(timer);
+      resolve(code);
+    });
+  });
+}
+
+describe("US-011: Herdr owner metadata and foreground gateway.sh signal cleanup", () => {
+  it.each([
+    ["HERDR_TAB_ID", "wE:t4"],
+    ["HERDR_PANE_ID", "wE:p5"],
+    ["HERDR_WORKSPACE_ID", "wE"],
+  ])("resolves %s in slack_owner_resolve when legacy HERDR_* vars are unset", (envKey, envVal) => {
+    const env: NodeJS.ProcessEnv = { ...process.env };
+    for (const k of ["HERDR_TAB", "HERDR_PANE", "HERDR_WORKSPACE", "HERDR_TAB_ID", "HERDR_PANE_ID", "HERDR_WORKSPACE_ID"]) {
+      delete env[k];
+    }
+    env[envKey] = envVal;
+
+    const res = spawnSync("bash", ["-c", `. "${SLACK_LOCK}" && slack_owner_resolve foreground`], {
+      encoding: "utf8",
+      env,
+    });
+    expect(res.status, res.stderr).toBe(0);
+    expect(res.stdout).toBe(`herdr:${envVal}`);
+  });
+
+  it.each(["SIGINT", "SIGTERM"] as const)(
+    "forwards %s to foreground pi, leaves no orphan pi, releases slack.owner.lock, and allows immediate restart",
+    async (signal) => {
+      const t = gatewayLockFixture();
+      const piPidFile = join(t.temp, "pi.pid");
+      writeFileSync(
+        join(t.bin, "pi"),
+        [
+          "#!/usr/bin/env bash",
+          `printf '%s\\n' "$$" > "${piPidFile}"`,
+          "exec sleep 30",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+
+      const env: NodeJS.ProcessEnv = { ...t.env, HERDR_TAB_ID: "wE:t11" };
+      delete env.HERDR_PANE_ID;
+      delete env.HERDR_WORKSPACE_ID;
+
+      const child = spawn("bash", [GATEWAY, "slack"], {
+        env,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (child.pid) spawnedPids.push(child.pid);
+
+      const lockDir = join(t.home, ".pi", "gateway", "slack.owner.lock");
+      const metaPath = join(lockDir, "meta");
+      expect(await waitForCondition(() => existsSync(piPidFile) && existsSync(metaPath), 5000)).toBe(true);
+
+      const piPid = Number(readFileSync(piPidFile, "utf8").trim());
+      expect(Number.isInteger(piPid) && piPid > 0).toBe(true);
+      spawnedPids.push(piPid);
+      expect(isProcessAlive(piPid)).toBe(true);
+
+      const meta = parseMeta(metaPath);
+      expect(meta.mode).toBe("foreground");
+      expect(meta.pid).toBe(String(child.pid));
+      expect(meta.owner).toBe("herdr:wE:t11");
+
+      const exitPromise = waitForExit(child, 4000);
+      child.kill(signal);
+      const code = await exitPromise;
+      expect(code).toBe(signal === "SIGINT" ? 130 : 143);
+      expect(existsSync(lockDir)).toBe(false);
+      expect(await waitForCondition(() => !isProcessAlive(piPid), 2000)).toBe(true);
+
+      const restartLog = join(t.temp, "restart.log");
+      writeFileSync(
+        join(t.bin, "pi"),
+        `#!/usr/bin/env bash\necho restarted > "${restartLog}"\nexit 0\n`,
+        { mode: 0o755 },
+      );
+      const nextRun = await spawnBash(`bash "${GATEWAY}" slack`, env);
+      expect(nextRun.status, nextRun.stderr).toBe(0);
+      expect(readFileSync(restartLog, "utf8").trim()).toBe("restarted");
+      expect(existsSync(lockDir)).toBe(false);
+    },
+  );
+
+  it.each(["SIGINT", "SIGTERM"] as const)(
+    "preserves slack.owner.lock on foreground gateway.sh %s when recorded pid belongs to a different owner",
+    async (signal) => {
+      const t = gatewayLockFixture();
+      const piPidFile = join(t.temp, "pi.pid");
+      const lockDir = join(t.home, ".pi", "gateway", "slack.owner.lock");
+      const metaPath = join(lockDir, "meta");
+      const foreignMeta = `mode=foreground\npid=${process.pid}\nowner=herdr:foreign-owner\nstarted_at=2026-04-16T12:00:00Z\n`;
+      writeFileSync(
+        join(t.bin, "pi"),
+        [
+          "#!/usr/bin/env bash",
+          `printf 'mode=foreground\\npid=%s\\nowner=herdr:foreign-owner\\nstarted_at=2026-04-16T12:00:00Z\\n' "${process.pid}" > "${metaPath}"`,
+          `printf '%s\\n' "$$" > "${piPidFile}"`,
+          "exec sleep 30",
+          "",
+        ].join("\n"),
+        { mode: 0o755 },
+      );
+
+      const child = spawn("bash", [GATEWAY, "slack"], {
+        env: t.env,
+        stdio: ["ignore", "pipe", "pipe"],
+      });
+      if (child.pid) spawnedPids.push(child.pid);
+
+      expect(await waitForCondition(() => existsSync(piPidFile), 5000)).toBe(true);
+      const piPid = Number(readFileSync(piPidFile, "utf8").trim());
+      spawnedPids.push(piPid);
+
+      const exitPromise = waitForExit(child, 4000);
+      child.kill(signal);
+      const code = await exitPromise;
+      expect(code).toBe(signal === "SIGINT" ? 130 : 143);
+      expect(await waitForCondition(() => !isProcessAlive(piPid), 2000)).toBe(true);
+      expect(existsSync(metaPath)).toBe(true);
+      expect(readFileSync(metaPath, "utf8")).toBe(foreignMeta);
+    },
+  );
+});

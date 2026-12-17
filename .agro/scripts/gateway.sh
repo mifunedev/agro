@@ -128,6 +128,27 @@ resolve_slack_tokens() {
   fi
 }
 
+fg_pi_pid=""
+
+_fg_on_exit() {
+  if [ -n "${fg_pi_pid:-}" ] && kill -0 "$fg_pi_pid" 2>/dev/null; then
+    kill -TERM "$fg_pi_pid" 2>/dev/null || true
+    wait "$fg_pi_pid" 2>/dev/null || true
+  fi
+  slack_lock_release "$$"
+}
+
+_fg_on_signal() {
+  local rc="$1"
+  trap - EXIT INT TERM HUP
+  if [ -n "${fg_pi_pid:-}" ] && kill -0 "$fg_pi_pid" 2>/dev/null; then
+    kill -TERM "$fg_pi_pid" 2>/dev/null || true
+    wait "$fg_pi_pid" 2>/dev/null || true
+  fi
+  slack_lock_release "$$"
+  exit "$rc"
+}
+
 start_pi() {
   local session="client-slack-pi" log="/tmp/client-slack-pi.log"
   local bridge_dir="$HARNESS/.pi/bridge"
@@ -176,10 +197,11 @@ start_pi() {
     if ! slack_lock_acquire foreground "$$"; then
       return 1
     fi
-    trap 'slack_lock_release "$$"' EXIT
-    trap 'slack_lock_release "$$"; exit 130' INT
-    trap 'slack_lock_release "$$"; exit 143' TERM
-    trap 'slack_lock_release "$$"; exit 129' HUP
+    fg_pi_pid=""
+    trap '_fg_on_exit' EXIT
+    trap '_fg_on_signal 130' INT
+    trap '_fg_on_signal 143' TERM
+    trap '_fg_on_signal 129' HUP
   fi
 
   local installed_pin=""
@@ -202,8 +224,11 @@ start_pi() {
 
   if [ "${headless:-0}" -eq 0 ]; then
     rm -f "$HOME/.pi/msg-bridge.lock" 2>/dev/null || true
-    pi --extension "$bridge_entry" --extension "$recovery_entry" --approve
-    local pi_rc=$?
+    pi --extension "$bridge_entry" --extension "$recovery_entry" --approve <&0 &
+    fg_pi_pid=$!
+    local pi_rc=0
+    wait "$fg_pi_pid" || pi_rc=$?
+    fg_pi_pid=""
     slack_lock_release "$$"
     if [ "$pi_rc" -ne 0 ]; then
       echo "[gateway] pi exited with status $pi_rc" >&2

@@ -1373,3 +1373,238 @@ describe("gateway US-010: foreground Pi launch, bridge pin check, and failure lo
     expect(existsSync(t.tmuxLog)).toBe(false);
   });
 });
+
+async function waitForFile(check: () => boolean, timeoutMs = 5000): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (check()) return true;
+    await new Promise((r) => setTimeout(r, 25));
+  }
+  return check();
+}
+
+function isPidAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+describe("gateway US-011: persistent foreground session across reconnects and exit/signal recovery", () => {
+  it("preserves caller stdin for foreground pi so interactive input reaches pi", async () => {
+    const t = slackFixture();
+    const stdinOut = join(t.harness, "pi-stdin.txt");
+    writeFileSync(
+      join(t.bin, "pi"),
+      [
+        "#!/usr/bin/env bash",
+        "IFS= read -r line",
+        `printf '%s\\n' "$line" > "${stdinOut}"`,
+        "exit 0",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const env: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${t.bin}:${process.env.PATH ?? ""}`,
+      HOME: t.home,
+      HARNESS: t.harness,
+      SLACK_API_BASE_URL: defaultSlackApiUrl,
+      PI_SLACK_APP_TOKEN: "xapp-stdin-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-stdin-test",
+    };
+
+    const exitCode = await new Promise<number | null>((resolve, reject) => {
+      const child = spawn("bash", [GATEWAY, "slack"], {
+        env,
+        stdio: ["pipe", "pipe", "pipe"],
+      });
+      child.on("error", reject);
+      child.on("close", resolve);
+      child.stdin.end("hello-from-herdr\n");
+    });
+
+    expect(exitCode).toBe(0);
+    expect(readFileSync(stdinOut, "utf8")).toBe("hello-from-herdr\n");
+    expect(existsSync(join(t.home, ".pi", "gateway", "slack.owner.lock"))).toBe(false);
+  });
+
+  it("keeps the same Pi PID, single Slack lock, and consistent gateway status across client disconnect/reconnect", async () => {
+    const t = slackFixture();
+    const realTmux = execFileSync("which", ["tmux"], { encoding: "utf8" }).trim();
+    const socketName = `agro-us011-${process.pid}-${Date.now()}`;
+    const sessionName = "herdr-sim";
+    const piPidFile = join(t.harness, "pi.pid");
+    const piPidsLog = join(t.harness, "pi-pids.log");
+    const piTtyFile = join(t.harness, "pi-tty.txt");
+
+    writeFileSync(
+      join(t.bin, "pi"),
+      [
+        "#!/usr/bin/env bash",
+        `[ -t 0 ] && echo yes > "${piTtyFile}" || echo no > "${piTtyFile}"`,
+        `printf '%s\\n' "$$" > "${piPidFile}"`,
+        `printf '%s\\n' "$$" >> "${piPidsLog}"`,
+        "exec sleep 60",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const sessionEnv: NodeJS.ProcessEnv = {
+      ...process.env,
+      PATH: `${t.bin}:${process.env.PATH ?? ""}`,
+      HOME: t.home,
+      HARNESS: t.harness,
+      SLACK_API_BASE_URL: defaultSlackApiUrl,
+      PI_SLACK_APP_TOKEN: "xapp-reconnect-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-reconnect-test",
+      HERDR_TAB_ID: "wE:t11",
+      TERM: "xterm-256color",
+    };
+    delete sessionEnv.HERDR_TAB;
+    delete sessionEnv.HERDR_PANE;
+    delete sessionEnv.HERDR_WORKSPACE;
+    delete sessionEnv.HERDR_PANE_ID;
+    delete sessionEnv.HERDR_WORKSPACE_ID;
+    delete sessionEnv.TMUX;
+    delete sessionEnv.TMUX_PANE;
+
+    const lockDir = join(t.home, ".pi", "gateway", "slack.owner.lock");
+    const metaPath = join(lockDir, "meta");
+
+    const attachAndDisconnect = () => {
+      const pyScript = [
+        "import os, pty, select, subprocess, sys, time",
+        "tmux_bin, sock, sess = sys.argv[1], sys.argv[2], sys.argv[3]",
+        "pid, fd = pty.fork()",
+        "if pid == 0:",
+        "    os.execv(tmux_bin, [tmux_bin, '-L', sock, 'attach-session', '-t', sess])",
+        "attached = False",
+        "deadline = time.time() + 3.0",
+        "while time.time() < deadline:",
+        "    r, _, _ = select.select([fd], [], [], 0.05)",
+        "    if r:",
+        "        try:",
+        "            os.read(fd, 4096)",
+        "        except OSError:",
+        "            break",
+        "    out = subprocess.run([tmux_bin, '-L', sock, 'list-clients', '-t', sess], capture_output=True, text=True).stdout.strip()",
+        "    if out:",
+        "        attached = True",
+        "        break",
+        "subprocess.run([tmux_bin, '-L', sock, 'detach-client', '-s', sess], capture_output=True)",
+        "os.close(fd)",
+        "try:",
+        "    os.waitpid(pid, 0)",
+        "except ChildProcessError:",
+        "    pass",
+        "sys.exit(0 if attached else 1)",
+      ].join("\n");
+      const res = spawnSync("python3", ["-c", pyScript, realTmux, socketName, sessionName], {
+        encoding: "utf8",
+        env: sessionEnv,
+        timeout: 5000,
+      });
+      expect(res.status, res.stderr).toBe(0);
+    };
+
+    try {
+      const startRes = spawnSync(
+        realTmux,
+        ["-L", socketName, "new-session", "-d", "-s", sessionName, `bash "${GATEWAY}" slack`],
+        { encoding: "utf8", env: sessionEnv },
+      );
+      expect(startRes.status, startRes.stderr).toBe(0);
+
+      expect(await waitForFile(() => existsSync(piPidFile) && existsSync(metaPath), 5000)).toBe(true);
+      expect(readFileSync(piTtyFile, "utf8").trim()).toBe("yes");
+
+      const initialPiPid = Number(readFileSync(piPidFile, "utf8").trim());
+      expect(Number.isInteger(initialPiPid) && initialPiPid > 0).toBe(true);
+      expect(isPidAlive(initialPiPid)).toBe(true);
+
+      const metaBefore = readFileSync(metaPath, "utf8");
+      const ownerPid = metaBefore.match(/^pid=(\d+)$/m)?.[1] ?? "";
+      const startedAt = metaBefore.match(/^started_at=(.+)$/m)?.[1] ?? "";
+      expect(ownerPid).toMatch(/^\d+$/);
+      expect(startedAt).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$/);
+
+      const statusBefore = await t.run(["status"]);
+      expect(statusBefore.status, statusBefore.stderr).toBe(0);
+      expect(statusBefore.stdout).toContain("mode=foreground");
+      expect(statusBefore.stdout).toContain(`pid=${ownerPid}`);
+      expect(statusBefore.stdout).toContain("owner=herdr:wE:t11");
+      expect(statusBefore.stdout).toContain(`started_at=${startedAt}`);
+
+      attachAndDisconnect();
+      attachAndDisconnect();
+
+      expect(isPidAlive(initialPiPid)).toBe(true);
+      expect(readFileSync(metaPath, "utf8")).toBe(metaBefore);
+      expect(readFileSync(piPidsLog, "utf8").trim().split("\n")).toEqual([String(initialPiPid)]);
+
+      const duplicate = await t.run(["slack"], {
+        PI_SLACK_APP_TOKEN: "xapp-reconnect-test",
+        PI_SLACK_BOT_TOKEN: "xoxb-reconnect-test",
+        HERDR_TAB_ID: "wE:t99",
+      });
+      expect(duplicate.status).not.toBe(0);
+      expect(duplicate.stderr).toContain("mode=foreground");
+      expect(duplicate.stderr).toContain(`pid=${ownerPid}`);
+      expect(duplicate.stderr).toContain("owner=herdr:wE:t11");
+      expect(duplicate.stderr).toContain(`started_at=${startedAt}`);
+      expect(readFileSync(piPidsLog, "utf8").trim().split("\n")).toEqual([String(initialPiPid)]);
+
+      const statusAfter = await t.run(["status"]);
+      expect(statusAfter.status, statusAfter.stderr).toBe(0);
+      expect(statusAfter.stdout).toBe(statusBefore.stdout);
+    } finally {
+      spawnSync(realTmux, ["-L", socketName, "kill-server"], { encoding: "utf8" });
+    }
+  });
+
+  it.each([
+    ["clean exit", 0],
+    ["error exit", 7],
+  ] as const)(
+    "releases slack.owner.lock on foreground pi %s so the next `gateway slack` starts cleanly",
+    async (_label, exitCode) => {
+      const t = slackFixture();
+      const runsLog = join(t.harness, "pi-runs.log");
+      writeFileSync(
+        join(t.bin, "pi"),
+        `#!/usr/bin/env bash\necho first >> "${runsLog}"\nexit ${exitCode}\n`,
+        { mode: 0o755 },
+      );
+
+      const first = await t.run(["slack"], {
+        PI_SLACK_APP_TOKEN: "xapp-exit-test",
+        PI_SLACK_BOT_TOKEN: "xoxb-exit-test",
+      });
+      expect(first.status).toBe(exitCode);
+      expect(existsSync(join(t.home, ".pi", "gateway", "slack.owner.lock"))).toBe(false);
+
+      const stoppedStatus = await t.run(["status"]);
+      expect(stoppedStatus.status, stoppedStatus.stderr).toBe(0);
+      expect(stoppedStatus.stdout).toContain("stopped");
+
+      writeFileSync(
+        join(t.bin, "pi"),
+        `#!/usr/bin/env bash\necho second >> "${runsLog}"\nexit 0\n`,
+        { mode: 0o755 },
+      );
+      const second = await t.run(["slack"], {
+        PI_SLACK_APP_TOKEN: "xapp-exit-test",
+        PI_SLACK_BOT_TOKEN: "xoxb-exit-test",
+      });
+      expect(second.status, second.stderr).toBe(0);
+      expect(readFileSync(runsLog, "utf8").trim().split("\n")).toEqual(["first", "second"]);
+      expect(existsSync(join(t.home, ".pi", "gateway", "slack.owner.lock"))).toBe(false);
+    },
+  );
+});

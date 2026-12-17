@@ -22,6 +22,18 @@ slack_owner_resolve() {
     printf 'herdr:%s' "$HERDR_WORKSPACE"
     return 0
   fi
+  if [ -n "${HERDR_TAB_ID:-}" ]; then
+    printf 'herdr:%s' "$HERDR_TAB_ID"
+    return 0
+  fi
+  if [ -n "${HERDR_PANE_ID:-}" ]; then
+    printf 'herdr:%s' "$HERDR_PANE_ID"
+    return 0
+  fi
+  if [ -n "${HERDR_WORKSPACE_ID:-}" ]; then
+    printf 'herdr:%s' "$HERDR_WORKSPACE_ID"
+    return 0
+  fi
   local cur_tty=""
   cur_tty=$(tty 2>/dev/null || true)
   if [ -n "$cur_tty" ] && [ "$cur_tty" != "not a tty" ]; then
