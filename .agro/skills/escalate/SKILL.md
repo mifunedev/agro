@@ -70,12 +70,10 @@ supervisor acts on a live escalation before the Slack channel reaches a person.
 following `herdr pane send-keys <target> Enter` submits the text. The script
 makes both calls.
 
-The supervisor session starts an advisor with an environment variable, so the
-advisor resolves the supervisor without a flag:
-
-```bash
-herdr agent start <name> --cwd <harness root> --env AGRO_SUPERVISOR_PANE=<pane>
-```
+Non-supervisor callers, such as standalone scripts or hooks targeting a Herdr
+pane, pass `--supervisor <target>` or set `AGRO_SUPERVISOR_PANE`. The
+`/supervisor` skill clears `AGRO_SUPERVISOR_PANE` when starting an advisor tab,
+so advisors never message back to the supervisor.
 
 ## Rules
 
@@ -96,8 +94,11 @@ herdr agent start <name> --cwd <harness root> --env AGRO_SUPERVISOR_PANE=<pane>
    already wrote the record (see below). The script made nobody read the record.
 4. **One escalation per blocker.** Do not narrate a session in Slack.
 5. **Read the reply channel honestly.** Sending does not wait for an answer.
-   A session without an answer must stop and leave durable state. A caller can
-   check one message later with `escalate-decision.sh`; the caller must not poll.
+   A session without an answer must stop and leave durable state. A caller
+   with a pre-existing Slack Web API `channel` and `ts` can check one message
+   later with `escalate-decision.sh`. See
+   [`references/legacy-web-api.md`](references/legacy-web-api.md). The caller
+   must not poll.
 
 ## Exit codes
 
@@ -161,127 +162,26 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 
 **Verify without sending:** pass `--dry-run`. The dry run redacts the webhook URL and prints the supervisor target, `webhookConfigured` (`true` or `false`), and the rendered message.
 
-## Check unanswered timeouts
+## Legacy Slack Web API helpers
 
-`escalate-timeouts.sh` is separate from `escalate.sh`'s webhook-only send path.
-Use `escalate-timeouts.sh` when a caller already has pending Slack Web API
-escalations with a `channel` and `ts`. The caller owns the pending queue and the
-close action. The script does not add scheduler, polling, or queue storage.
+Webhook-only `escalate.sh` returns no Slack `channel` or `ts`. The separate
+`escalate-timeouts.sh` and `escalate-decision.sh` helpers apply only to callers
+that already hold pre-existing Slack Web API `channel` and `ts` records.
 
-The caller starts the deadline clock only after `escalate.sh` reports a
-successful Slack send. Save the returned Slack `channel`, Slack `ts`, and
-escalation `link`. Expiry is not approval. Expiry never authorizes the blocked
-action.
-
-Pass a JSON array on stdin. Each item must hold string fields named `channel`,
-`ts`, and `link`.
-
-```bash
-printf '%s\n' '[{"channel":"C0123456789","ts":"1757630000.000100","link":"https://github.com/mifunedev/agro/issues/1192"}]' \
-  | bash .agro/skills/escalate/scripts/escalate-timeouts.sh
-```
-
-`ESCALATE_REMIND_AFTER` sets the reminder threshold in seconds. The default is
-`86400`. `ESCALATE_EXPIRE_AFTER` sets the expiry threshold in seconds. The
-default is `259200`. `ESCALATE_NOW` sets the Unix timestamp for tests. Each
-threshold must be a positive integer. `ESCALATE_EXPIRE_AFTER` must exceed
-`ESCALATE_REMIND_AFTER`.
-
-The script emits one JSON object. A false top-level `.ok` reports at least one
-failed decision read or failed Slack notice. The command can still exit 0 when
-`.ok` is false.
-
-```json
-{
-  "ok": true,
-  "results": [
-    {
-      "channel": "C0123456789",
-      "ts": "1757630000.000100",
-      "link": "https://github.com/mifunedev/agro/issues/1192",
-      "state": "reminder_sent",
-      "action": "remind",
-      "decision": "none",
-      "reason": "reminder Slack notice delivered",
-      "ageSeconds": 86400,
-      "remindAfter": 86400,
-      "expireAfter": 259200,
-      "blockedActionExecuted": false,
-      "notice": {
-        "attempted": true,
-        "ok": true,
-        "dryRun": false,
-        "exitCode": 0,
-        "reason": "delivered",
-        "marker": "/home/operator/.agro/escalate/timeout_reminder_<hash>"
-      }
-    }
-  ]
-}
-```
-
-`state` has these values.
-
-| State | Meaning | Caller action |
-|---|---|---|
-| `pending` | The record has not reached the reminder threshold. | Keep the record queued. |
-| `reminder_requested` | `--dry-run` reached the reminder threshold. | Inspect the planned notice. |
-| `reminder_sent` | Slack accepted the reminder, or a reminder marker already exists. | Keep the record queued. |
-| `reminder_failed` | Slack did not accept the reminder. | Keep the record queued and retry later. |
-| `expired` | The record reached the expiry threshold. | Close or keep the queue item by caller policy. |
-| `decided` | `escalate-decision.sh` returned `approve` or `reject`. | Apply the caller's decision handling. |
-| `decision_error` | `escalate-decision.sh` exited non-zero. | Retry after the Slack or identity error clears. |
-
-`action` is `none`, `remind`, or `expire`. `decision` is `unchecked`, `none`,
-`approve`, `reject`, or the last reader output line on an error. The field
-`blockedActionExecuted` stays `false`. A caller must never treat `expired` as
-`approve`.
-
-`notice.ok` means Slack accepted the reminder or expiry notice. The script sets
-`notice.ok` to `true` for an existing marker because Slack already accepted that
-notice in an earlier run. For an expired record, `.notice.ok:false` means the
-expiry notice failed. The caller still receives `state:"expired"` and must not
-execute the blocked action.
-
-The script reads decisions before each real reminder or expiry transition. The
-script does not read decisions during `--dry-run`. `--dry-run` writes no marker,
-writes no log, and sends no Slack message.
-
-The script stores markers in `ESCALATE_STATE_DIR`, else `~/.agro/escalate`. The
-script writes `timeout_reminder_<hash>` and `timeout_expiry_<hash>` marker files.
-The hash covers notice kind, channel, and `ts`. The script holds
-`escalate-timeouts.lock` in the same directory with `flock`. Concurrent real
-runs cannot post duplicate notices. A failed Slack notice writes no marker, so a
-later run can retry.
+See [`references/legacy-web-api.md`](references/legacy-web-api.md) for input
+schemas, thresholds, state values, locking, marker files, and decision-reading
+rules.
 
 The canonical `.agro/skills/escalate/SKILL.md` is the source for provider-linked
 skills. Do not edit a generated mirror.
-
-## Read one decision
-
-`escalate-decision.sh` is separate from `escalate.sh`'s webhook-only send path.
-It reads reactions and thread replies on a Slack Web API message identified by
-`--channel` and `--ts`. When the caller is ready to check the message, run:
-
-```bash
-bash .agro/skills/escalate/scripts/escalate-decision.sh \
-  --channel C0123456789 --ts 1757630000.000100
-```
-
-The reader prints `approve`, `reject`, or `none` and exits 0. Only the operator's
-`white_check_mark` or `x` reaction, or a thread reply beginning with `approve`
-or `reject`, counts. A reject wins over an approve. The reader uses
-`ESCALATE_OPERATOR_SLACK_ID`, else the first `slack:` member ID in the bridge
-config's `auth.trustedUsers`. It compares exact Slack IDs. On a missing
-identity, transport failure, or Slack API error, it exits 2 and reports the
-error and any `needed` scope. Never treat exit 2 as `none` or as consent.
 
 ## Not this skill
 
 - **Sending a routine message to Slack.** This skill carries escalations. The
   format and the dedupe assume a human must act.
-- **Talking to the gateway agent.** The `client-slack-pi` tmux session runs an
-  interactive agent. Do not type into that session to send a message. Typing
-  needs a human at a keyboard, and this skill removes that failure.
+- **Talking to the gateway agent.** Do not type into the foreground
+  `agro gateway pi` Herdr session or the opt-in `--headless` `client-slack-pi`
+  tmux session to send an escalation. Typing needs a human at a keyboard, and
+  this skill removes that failure.
 - **Watching replies continuously.** Neither script watches Slack. The caller
   owns decision timing and durable state.
