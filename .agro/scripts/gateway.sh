@@ -212,6 +212,19 @@ ensure_hermes_gateway_cwd() {
   hermes_workspace_configure "$HARNESS" "$1" "$2" "$3"
 }
 
+print_hermes_setup() {
+  local hermes_home="${HERMES_GATEWAY_HOME:-$HARNESS/.hermes}"
+  local gateway_cwd="${HERMES_GATEWAY_CWD:-$HARNESS}"
+  local q_home q_cwd
+  printf -v q_home '%q' "$hermes_home"
+  printf -v q_cwd '%q' "$gateway_cwd"
+  printf 'Hermes gateway setup is managed natively by Hermes.\n'
+  printf '  HERMES_HOME=%s\n' "$hermes_home"
+  printf '  HERMES_GATEWAY_CWD=%s\n' "$gateway_cwd"
+  printf '\nRun:\n'
+  printf '  HERMES_HOME=%s HERMES_GATEWAY_CWD=%s hermes gateway setup\n' "$q_home" "$q_cwd"
+}
+
 start_hermes() {
   local session="client-slack-hermes" log="/tmp/client-slack-hermes.log"
   local hermes_home="${HERMES_GATEWAY_HOME:-$HARNESS/.hermes}"
@@ -250,6 +263,16 @@ start_hermes() {
     echo "[gateway] failed to start $session" >&2
     return 1
   fi
+}
+
+print_openclaw_setup() {
+  local state_dir="$HARNESS/.openclaw"
+  local q_state_dir
+  printf -v q_state_dir '%q' "$state_dir"
+  printf 'OpenClaw setup is managed natively by OpenClaw.\n'
+  printf '  OPENCLAW_STATE_DIR=%s\n' "$state_dir"
+  printf '\nRun:\n'
+  printf '  OPENCLAW_STATE_DIR=%s openclaw configure\n' "$q_state_dir"
 }
 
 start_openclaw() {
@@ -308,6 +331,13 @@ for arg in "$@"; do
     *)          echo "[gateway] unknown option: $arg" >&2; usage >&2; exit 2 ;;
   esac
 done
+
+if [ "$action" = "start" ] && [ "$attach" -eq 0 ]; then
+  case "$backend" in
+    hermes)   print_hermes_setup; exit 0 ;;
+    openclaw) print_openclaw_setup; exit 0 ;;
+  esac
+fi
 
 session=$(session_name "$backend")
 

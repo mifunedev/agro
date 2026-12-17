@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -92,7 +92,7 @@ esac
     TMPDIR: temp, CONFIG_LOG: configLog, LAUNCH_LOG: launchLog, TMUX_LOG: tmuxLog,
   };
   return { harness, home, env, configLog, launchLog, tmuxLog,
-    launch: (extra: NodeJS.ProcessEnv = {}) => spawnSync("bash", [GATEWAY, "hermes"], { encoding: "utf8", env: { ...env, ...extra }, cwd: temp }) };
+    launch: (extra: NodeJS.ProcessEnv = {}) => spawnSync("bash", [GATEWAY, "hermes", "--restart"], { encoding: "utf8", env: { ...env, ...extra }, cwd: temp }) };
 }
 
 describe("Hermes gateway workspace contract", () => {
@@ -431,7 +431,7 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
 
   it("starts `openclaw gateway run --bind loopback` in client-openclaw with the checkout state dir", () => {
     const t = openclawFixture();
-    const result = t.run(["openclaw"]);
+    const result = t.run(["openclaw", "--restart"]);
     expect(result.status, result.stderr).toBe(0);
     expect(t.live()).toEqual(["client-openclaw"]);
     expect(t.tmuxCalls().some(c => c.startsWith("new-session -d -s client-openclaw "))).toBe(true);
@@ -444,10 +444,11 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
   it("does not start a second session when client-openclaw is live", () => {
     const t = openclawFixture();
     writeFileSync(t.sessions, "client-openclaw\n");
-    const result = t.run(["openclaw"]);
+    const result = t.run(["openclaw", "--attach"]);
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("client-openclaw already running");
     expect(t.tmuxCalls().some(c => c.startsWith("new-session"))).toBe(false);
+    expect(t.tmuxCalls()).toContain("attach -t client-openclaw");
   });
 
   it("restarts client-openclaw only", () => {
@@ -487,7 +488,7 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
 
   it("exits nonzero before tmux starts a session when openclaw is absent", () => {
     const t = openclawFixture({ executable: false });
-    const result = t.run(["openclaw"]);
+    const result = t.run(["openclaw", "--restart"]);
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("'openclaw' not found");
     expect(t.tmuxCalls().some(c => c.startsWith("new-session"))).toBe(false);
@@ -496,7 +497,7 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
 
   it("refuses a conflicting OPENCLAW_STATE_DIR before tmux starts a session", () => {
     const t = openclawFixture();
-    const result = t.run(["openclaw"], { OPENCLAW_STATE_DIR: join(t.temp, "foreign") });
+    const result = t.run(["openclaw", "--restart"], { OPENCLAW_STATE_DIR: join(t.temp, "foreign") });
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("conflicting OPENCLAW_STATE_DIR");
     expect(t.tmuxCalls().some(c => c.startsWith("new-session"))).toBe(false);
@@ -505,7 +506,7 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
 
   it("accepts an inherited OPENCLAW_STATE_DIR that names the checkout state dir", () => {
     const t = openclawFixture();
-    const result = t.run(["openclaw"], { OPENCLAW_STATE_DIR: join(t.harness, ".openclaw") });
+    const result = t.run(["openclaw", "--restart"], { OPENCLAW_STATE_DIR: join(t.harness, ".openclaw") });
     expect(result.status, result.stderr).toBe(0);
     expect(t.live()).toEqual(["client-openclaw"]);
   });
@@ -649,5 +650,123 @@ describe("gateway slack: routes Slack to Pi", () => {
     expect(existsSync(t.piEnv)).toBe(false);
     const tmuxCalls = existsSync(t.tmuxLog) ? readFileSync(t.tmuxLog, "utf8") : "";
     expect(tmuxCalls).not.toContain("new-session");
+  });
+});
+
+function bareSetupFixture() {
+  const temp = mkdtempSync(join(tmpdir(), "gateway-bare-"));
+  hermesFixtures.push(temp);
+  const harness = join(temp, "workspace");
+  const home = join(temp, "home");
+  const bin = join(temp, "bin");
+  const tmp = join(temp, "tmp");
+  const callLog = join(temp, "tool-calls");
+  mkdirSync(harness, { recursive: true });
+  mkdirSync(home, { recursive: true });
+  mkdirSync(bin, { recursive: true });
+  mkdirSync(tmp, { recursive: true });
+
+  for (const tool of ["tmux", "npm", "hermes", "openclaw"]) {
+    writeFileSync(
+      join(bin, tool),
+      `#!/usr/bin/env bash\nprintf '%s %s\\n' ${tool} "$*" >> "$CALL_LOG"\nexit 99\n`,
+      { mode: 0o755 },
+    );
+  }
+
+  const baseEnv: NodeJS.ProcessEnv = {
+    PATH: `${bin}:/usr/bin:/bin`,
+    HOME: home,
+    HARNESS: harness,
+    TMPDIR: tmp,
+    CALL_LOG: callLog,
+  };
+
+  const run = (args: string[], extra: NodeJS.ProcessEnv = {}) =>
+    spawnSync("bash", [GATEWAY, ...args], { encoding: "utf8", env: { ...baseEnv, ...extra }, cwd: temp });
+
+  return { temp, harness, home, tmp, callLog, run };
+}
+
+describe("gateway hermes & openclaw: bare native setup guidance", () => {
+  it("prints `hermes gateway setup` with resolved HERMES_HOME and HERMES_GATEWAY_CWD and zero side effects", () => {
+    const t = bareSetupFixture();
+    const result = t.run(["hermes"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("hermes gateway setup");
+    expect(result.stdout).toContain(`HERMES_HOME=${join(t.harness, ".hermes")}`);
+    expect(result.stdout).toContain(`HERMES_GATEWAY_CWD=${t.harness}`);
+    expect(existsSync(t.callLog)).toBe(false);
+    expect(readdirSync(t.harness)).toEqual([]);
+    expect(readdirSync(t.home)).toEqual([]);
+    expect(readdirSync(t.tmp)).toEqual([]);
+  });
+
+  it("respects HERMES_GATEWAY_HOME and HERMES_GATEWAY_CWD overrides in bare hermes guidance", () => {
+    const t = bareSetupFixture();
+    const overrideHome = join(t.harness, "custom-hermes");
+    const overrideCwd = join(t.harness, "custom-cwd");
+    const result = t.run(["hermes"], {
+      HERMES_GATEWAY_HOME: overrideHome,
+      HERMES_GATEWAY_CWD: overrideCwd,
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("hermes gateway setup");
+    expect(result.stdout).toContain(`HERMES_HOME=${overrideHome}`);
+    expect(result.stdout).toContain(`HERMES_GATEWAY_CWD=${overrideCwd}`);
+    expect(existsSync(t.callLog)).toBe(false);
+    expect(readdirSync(t.harness)).toEqual([]);
+    expect(readdirSync(t.home)).toEqual([]);
+    expect(readdirSync(t.tmp)).toEqual([]);
+  });
+
+  it("prints `openclaw configure` with resolved OPENCLAW_STATE_DIR and zero side effects", () => {
+    const t = bareSetupFixture();
+    const result = t.run(["openclaw"]);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stdout).toContain("openclaw configure");
+    expect(result.stdout).toContain(`OPENCLAW_STATE_DIR=${join(t.harness, ".openclaw")}`);
+    expect(existsSync(t.callLog)).toBe(false);
+    expect(readdirSync(t.harness)).toEqual([]);
+    expect(readdirSync(t.home)).toEqual([]);
+    expect(readdirSync(t.tmp)).toEqual([]);
+  });
+
+  it("keeps explicit --attach, --restart, and --stop tmux lifecycle handling on hermes", () => {
+    const t = hermesFixture();
+    const sessions = join(t.env.TMPDIR!, "hermes-sessions");
+    const tmuxCallsFile = join(t.env.TMPDIR!, "hermes-tmux-calls");
+    writeFileSync(sessions, "");
+    const bin = join(t.env.TMPDIR!, "bin");
+    writeFileSync(join(bin, "tmux"), `#!/usr/bin/env bash
+printf '%s\\n' "$*" >> "$TMUX_CALLS"
+case "$1" in
+  ls) cat "$SESSIONS" ;;
+  kill-session) grep -Fxv "$3" "$SESSIONS" > "$SESSIONS.next"; mv "$SESSIONS.next" "$SESSIONS" ;;
+  new-session) printf '%s\\n' "$4" >> "$SESSIONS"; bash -c "\${!#}" ;;
+esac
+exit 0
+`, { mode: 0o755 });
+
+    const run = (args: string[]) =>
+      spawnSync("bash", [GATEWAY, ...args], {
+        encoding: "utf8",
+        env: { ...t.env, SESSIONS: sessions, TMUX_CALLS: tmuxCallsFile },
+        cwd: t.env.TMPDIR,
+      });
+
+    const attachResult = run(["hermes", "--attach"]);
+    expect(attachResult.status, attachResult.stderr).toBe(0);
+    expect(readFileSync(tmuxCallsFile, "utf8")).toContain("new-session -d -s client-slack-hermes ");
+    expect(readFileSync(tmuxCallsFile, "utf8")).toContain("attach -t client-slack-hermes");
+
+    const restartResult = run(["hermes", "--restart"]);
+    expect(restartResult.status, restartResult.stderr).toBe(0);
+    expect(readFileSync(tmuxCallsFile, "utf8")).toContain("kill-session -t client-slack-hermes");
+
+    const stopResult = run(["hermes", "--stop"]);
+    expect(stopResult.status, stopResult.stderr).toBe(0);
+    expect(stopResult.stdout).toContain("stopped client-slack-hermes");
+    expect(readFileSync(sessions, "utf8").trim()).toBe("");
   });
 });
