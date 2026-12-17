@@ -144,14 +144,13 @@ resolve_env_var() {
 }
 
 teams_webhook_url=$(resolve_env_var AGRO_ESCALATE_TEAMS_WEBHOOK_URL)
-slack_webhook_url=$(resolve_env_var AGRO_ESCALATE_SLACK_WEBHOOK_URL)
 webhook_reason=''
 if [ -n "$teams_webhook_url" ]; then
   webhook_provider='teams'
   webhook_url="$teams_webhook_url"
 else
   webhook_provider='slack'
-  webhook_url="$slack_webhook_url"
+  webhook_url=$(resolve_env_var AGRO_ESCALATE_SLACK_WEBHOOK_URL)
   if [ -z "$webhook_url" ]; then
     webhook_reason="no AGRO_ESCALATE_TEAMS_WEBHOOK_URL or AGRO_ESCALATE_SLACK_WEBHOOK_URL in the environment or $ENV_FILE"
   fi
@@ -278,23 +277,22 @@ fi
 
 timestamp=$(date -u +%FT%TZ)
 if [ "$webhook_provider" = 'teams' ]; then
-  teams_header=$(printf '%s **Escalation** (%s@%s · %s) | %s' "$teams_severity_icon" "$user" "$host" "$branch" "$timestamp")
-  text=$(printf '%s\n%s\n\n- **Needs:** %s' "$teams_header" "$summary" "$needs")
-  [ -n "$tried" ] && text=$(printf '%s\n- **Tried:** %s' "$text" "$tried")
-  [ -n "$formatted_response" ] && text=$(printf '%s\n- **Response:** %s' "$text" "$formatted_response")
-  [ -n "$herdr_location" ] && text=$(printf '%s\n- **Where:** %s' "$text" "$herdr_location")
-  # shellcheck disable=SC2016
-  [ -n "$resume" ] && text=$(printf '%s\n- **Resume:** `%s`' "$text" "$resume")
-  [ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
+  icon="$teams_severity_icon"
+  bold='**'
+  bullet='-'
 else
-  text=$(printf '%s *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$slack_severity_icon" "$user" "$host" "$branch" "$timestamp" "$summary" "$needs")
-  [ -n "$tried" ] && text=$(printf '%s\n• *Tried:* %s' "$text" "$tried")
-  [ -n "$formatted_response" ] && text=$(printf '%s\n• *Response:* %s' "$text" "$formatted_response")
-  [ -n "$herdr_location" ] && text=$(printf '%s\n• *Where:* %s' "$text" "$herdr_location")
-  # shellcheck disable=SC2016
-  [ -n "$resume" ] && text=$(printf '%s\n• *Resume:* `%s`' "$text" "$resume")
-  [ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
+  icon="$slack_severity_icon"
+  bold='*'
+  bullet='•'
 fi
+header=$(printf '%s %sEscalation%s (%s@%s · %s) | %s' "$icon" "$bold" "$bold" "$user" "$host" "$branch" "$timestamp")
+text=$(printf '%s\n%s\n\n%s %sNeeds:%s %s' "$header" "$summary" "$bullet" "$bold" "$bold" "$needs")
+[ -n "$tried" ] && text=$(printf '%s\n%s %sTried:%s %s' "$text" "$bullet" "$bold" "$bold" "$tried")
+[ -n "$formatted_response" ] && text=$(printf '%s\n%s %sResponse:%s %s' "$text" "$bullet" "$bold" "$bold" "$formatted_response")
+[ -n "$herdr_location" ] && text=$(printf '%s\n%s %sWhere:%s %s' "$text" "$bullet" "$bold" "$bold" "$herdr_location")
+# shellcheck disable=SC2016
+[ -n "$resume" ] && text=$(printf '%s\n%s %sResume:%s `%s`' "$text" "$bullet" "$bold" "$bold" "$resume")
+[ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
 
 if [ "$dry_run" -eq 1 ]; then
   webhook_configured=false
@@ -350,7 +348,7 @@ if [ -z "$webhook_reason" ]; then
   if [ "$webhook_provider" = 'teams' ]; then
     # shellcheck disable=SC2016
     payload=$(jq -n \
-      --arg header "$teams_header" \
+      --arg header "$header" \
       --arg summary "$summary" \
       --arg needs "$needs" \
       --arg tried "$tried" \
