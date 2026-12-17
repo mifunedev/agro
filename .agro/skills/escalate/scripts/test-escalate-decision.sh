@@ -116,6 +116,34 @@ sender=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --channel C123 --summary s --n
 sender=$(EXPECTED_WEBHOOK=$webhook_file bash "$SCRIPT_DIR/escalate.sh" --channel C123 --summary s --needs n)
 [[ $(jq -r '.ok' <<<"$sender") == 'true' && $(jq -r '.destinations.slack.ok' <<<"$sender") == 'true' ]] || fail 'sender env-file webhook failed'
 AGRO_ESCALATE_SLACK_WEBHOOK_URL=$webhook_env EXPECTED_WEBHOOK=$webhook_env bash "$SCRIPT_DIR/escalate.sh" --summary s --needs n >/dev/null || fail 'sender ignored environment webhook'
+AGRO_ESCALATE_SLACK_WEBHOOK_URL=$webhook_env EXPECTED_WEBHOOK=$webhook_env bash "$SCRIPT_DIR/escalate.sh" --summary s --needs n --key clear-me >/dev/null || fail 'sender key setup failed'
+cleared=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key clear-me)
+[[ $(jq -r '.ok' <<<"$cleared") == 'true' && $(jq -r '.cleared' <<<"$cleared") == 'true' && $(jq -r '.key' <<<"$cleared") == 'clear-me' ]] || fail "clear-key present failed: $cleared"
+cleared_again=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key clear-me)
+[[ $(jq -r '.ok' <<<"$cleared_again") == 'true' && $(jq -r '.cleared' <<<"$cleared_again") == 'false' && $(jq -r '.key' <<<"$cleared_again") == 'clear-me' ]] || fail "clear-key absent failed: $cleared_again"
+set +e
+error=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key "" 2>&1)
+code=$?
+set -e
+[[ $code == 64 && -n "$error" ]] || fail "clear-key empty failed: $code $error"
+set +e
+error=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key 2>&1)
+code=$?
+set -e
+[[ $code == 64 && -n "$error" ]] || fail "clear-key missing value failed: $code $error"
+sev_default=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_default") == 'warn' && $(jq -r '.text' <<<"$sev_default") == ':warning: *Escalation*'* ]] || fail "default severity failed: $sev_default"
+sev_warn=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity warn --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_warn") == 'warn' && $(jq -r '.text' <<<"$sev_warn") == ':warning: *Escalation*'* ]] || fail "warn severity failed: $sev_warn"
+sev_crit=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity critical --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_crit") == 'critical' && $(jq -r '.text' <<<"$sev_crit") == ':rotating_light: *Escalation*'* ]] || fail "critical severity failed: $sev_crit"
+sev_info=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity info --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_info") == 'info' && $(jq -r '.text' <<<"$sev_info") == ':information_source: *Escalation*'* ]] || fail "info severity failed: $sev_info"
+set +e
+error=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity urgent --summary s --needs n 2>&1)
+code=$?
+set -e
+[[ $code == 64 && -n "$error" ]] || fail "invalid severity failed: $code $error"
 manifest="$SCRIPT_DIR/../../../../.pi/install/slack-manifest.yaml"
 [[ $(grep -c '^    - command: /' "$manifest") == 7 ]] || fail 'manifest must declare seven slash commands'
 for command in help trusted revoke channels enable disable toggletools; do

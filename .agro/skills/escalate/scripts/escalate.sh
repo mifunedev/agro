@@ -4,7 +4,7 @@ set -euo pipefail
 HARNESS="${AGRO_PROJECT_ROOT:-$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)}"
 PATHS_SH="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../../../scripts/paths.sh"
 if [ -f "$PATHS_SH" ]; then
-  # shellcheck source=../../../scripts/paths.sh
+  # shellcheck source=../../../scripts/paths.sh disable=SC1091
   . "$PATHS_SH"
   SLACK_ENV="$(agro_env_file "$HARNESS")"
 else
@@ -22,6 +22,7 @@ escalate.sh — deliver one operator-addressed escalation.
 
 Usage:
   escalate.sh --summary <text> --needs <text> [options]
+  escalate.sh --clear-key <slug>
 
 Required:
   --summary <text>       What happened, in one or two sentences.
@@ -37,6 +38,8 @@ Options:
   --resume <cmd>         Copy-pasteable command to resume the session.
   --link <url>           An issue, PR, or log URL.
   --key <slug>           Dedupe key; the same key is quiet for ESCALATE_QUIET_HOURS.
+  --clear-key <slug>     Remove the quiet-window marker for <slug> and exit.
+  --severity <level>     Severity level: warn (default), critical, or info.
   --force                Ignore the quiet window for this key.
   --channel <id>         Accepted for compatibility; ignored for webhook delivery.
   --supervisor <target>  Herdr target of the supervisor session; default is
@@ -51,7 +54,7 @@ it is true when at least one destination delivered.
 USAGE
 }
 
-summary='' needs='' tried='' link='' key='' supervisor='' host_arg='' harness_arg='' session_arg='' response_text='' resume='' dry_run=0 force=0
+summary='' needs='' tried='' link='' key='' clear_key='' clear_key_set=0 severity='warn' supervisor='' host_arg='' harness_arg='' session_arg='' response_text='' resume='' dry_run=0 force=0
 while [ $# -gt 0 ]; do
   case $1 in
     --summary)    summary=${2:-};       shift 2 ;;
@@ -64,6 +67,23 @@ while [ $# -gt 0 ]; do
     --resume)     resume=${2:-};        shift 2 ;;
     --link)       link=${2:-};          shift 2 ;;
     --key)        key=${2:-};           shift 2 ;;
+    --clear-key)
+      clear_key_set=1
+      if [ $# -lt 2 ]; then
+        echo 'escalate: --clear-key requires a non-empty key' >&2
+        exit 64
+      fi
+      clear_key=$2
+      shift 2
+      ;;
+    --severity)
+      if [ $# -lt 2 ]; then
+        echo 'escalate: --severity requires a value (warn, critical, or info)' >&2
+        exit 64
+      fi
+      severity=$2
+      shift 2
+      ;;
     --channel)    shift 2 ;;
     --supervisor) supervisor=${2:-};    shift 2 ;;
     --dry-run)    dry_run=1; shift ;;
@@ -73,6 +93,29 @@ while [ $# -gt 0 ]; do
   esac
 done
 
+marker_path() {
+  printf '%s/%s' "$STATE_DIR" "$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_')"
+}
+
+if [ "$clear_key_set" -eq 1 ]; then
+  [ -n "$clear_key" ] || { echo 'escalate: --clear-key requires a non-empty key' >&2; exit 64; }
+  marker=$(marker_path "$clear_key")
+  if [ -f "$marker" ]; then
+    rm -f "$marker"
+    jq -c -n --arg key "$clear_key" '{ok:true,cleared:true,key:$key}'
+  else
+    jq -c -n --arg key "$clear_key" '{ok:true,cleared:false,key:$key}'
+  fi
+  exit 0
+fi
+
+case "$severity" in
+  warn)     severity_icon=':warning:' ;;
+  critical) severity_icon=':rotating_light:' ;;
+  info)     severity_icon=':information_source:' ;;
+  *)        printf 'escalate: invalid --severity: %s (expected warn, critical, or info)\n' "$severity" >&2; exit 64 ;;
+esac
+
 [ -n "$summary" ] || { echo 'escalate: --summary is required' >&2; exit 64; }
 [ -n "$needs" ]   || { echo 'escalate: --needs is required — an escalation names the decision only a human can make' >&2; exit 64; }
 
@@ -81,10 +124,6 @@ done
 record() {
   mkdir -p "$(dirname "$LOG_FILE")" 2>/dev/null || return 0
   printf '%s\n' "$1" >>"$LOG_FILE" 2>/dev/null || true
-}
-
-marker_path() {
-  printf '%s/%s' "$STATE_DIR" "$(printf '%s' "$1" | tr -c 'A-Za-z0-9._-' '_')"
 }
 
 slack_reason=''
@@ -223,18 +262,19 @@ if [ -z "$resume" ]; then
   esac
 fi
 
-text=$(printf ':warning: *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$user" "$host" "$branch" "$(date -u +%FT%TZ)" "$summary" "$needs")
+text=$(printf '%s *Escalation* (%s@%s · %s) | %s\n%s\n\n• *Needs:* %s' "$severity_icon" "$user" "$host" "$branch" "$(date -u +%FT%TZ)" "$summary" "$needs")
 [ -n "$tried" ] && text=$(printf '%s\n• *Tried:* %s' "$text" "$tried")
 [ -n "$formatted_response" ] && text=$(printf '%s\n• *Response:* %s' "$text" "$formatted_response")
 [ -n "$herdr_location" ] && text=$(printf '%s\n• *Where:* %s' "$text" "$herdr_location")
+# shellcheck disable=SC2016
 [ -n "$resume" ] && text=$(printf '%s\n• *Resume:* `%s`' "$text" "$resume")
 [ -n "$link" ] && text=$(printf '%s\n%s' "$text" "$link")
 
 if [ "$dry_run" -eq 1 ]; then
   webhook_configured=false
   [ -n "${AGRO_ESCALATE_SLACK_WEBHOOK_URL:-}" ] && webhook_configured=true
-  jq -n --arg supervisor "$supervisor" --argjson webhookConfigured "$webhook_configured" --arg text "$text" \
-    '{dryRun:true,supervisor:$supervisor,webhookConfigured:$webhookConfigured,text:$text}'
+  jq -n --arg supervisor "$supervisor" --argjson webhookConfigured "$webhook_configured" --arg severity "$severity" --arg text "$text" \
+    '{dryRun:true,supervisor:$supervisor,webhookConfigured:$webhookConfigured,severity:$severity,text:$text}'
   exit 0
 fi
 
@@ -317,10 +357,10 @@ first_reason="$slack_reason"
 [ -n "$supervisor" ] && [ "$supervisor_ok" != true ] && first_reason="$supervisor_reason"
 
 record "$(jq -c -n --arg at "$(date -u +%FT%TZ)" --argjson ok "$ok" --argjson destinations "$destinations" \
-  --arg supervisor "$supervisor" \
+  --arg supervisor "$supervisor" --arg severity "$severity" \
   --arg summary "$summary" --arg needs "$needs" --arg tried "$tried" --arg link "$link" --arg key "$key" \
   '{at:$at,ok:$ok,skipped:($ok|not),destinations:$destinations,
-    supervisor:$supervisor,summary:$summary,needs:$needs,tried:$tried,link:$link,key:$key}')"
+    supervisor:$supervisor,severity:$severity,summary:$summary,needs:$needs,tried:$tried,link:$link,key:$key}')"
 
 if [ "$ok" != true ]; then
   printf 'escalate: no-op — %s; the operator was NOT reached\n' "$first_reason" >&2
