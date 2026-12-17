@@ -5,6 +5,7 @@
   "description": "Pi Slack agent: move Slack to foreground agro gateway slack in Herdr, reserve tmux for --headless, add pre-launch probes, guided TTY setup, atomic ownership locking, and print-only native guidance for Hermes and OpenClaw.",
   "pr": 1768,
   "review": true,
+  "blocked": "Awaiting explicit operator authorization for live Slack verification (US-012) and gateway restart / headless fallback verification (US-013): confirm (1) authorized test Slack workspace and channel, (2) permission to send DM pairing, /trusted, /channels, and one unique @mention/reply in that channel, and (3) permission to start/restart agro gateway slack in the designated Herdr tab (slack -> supervisor) and run isolated --headless verification.",
   "userStories": [
     {
       "id": "US-001",
