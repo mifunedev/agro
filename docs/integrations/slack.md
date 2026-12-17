@@ -133,16 +133,18 @@ conversation instead of starting a fresh one:
 | `agro gateway pi --continue` (or `-c`) | Foreground or `--headless` | Continue the most recent Pi session. |
 | `agro gateway pi --headless --restart --session <id\|path>` | `--headless` | Restart the headless tmux session onto a specific conversation. Preserved across supervisor restarts. |
 
-When a live owner holds `slack.owner.lock`, `agro gateway status` reports the
-owner metadata and mode (`foreground` or `headless`). Otherwise,
-`agro gateway status` reports `stopped`. For headless sessions,
-`agro gateway status` also prints supervisor health:
+For `pi`, when a live owner holds `slack.owner.lock`, `agro gateway status`
+prints `running` with owner metadata and mode (`foreground` or `headless`). In
+headless mode, the output also prints the `tmux attach -t client-slack-pi` hint.
+When no live owner holds the lock, `agro gateway status` prints `stopped`.
+
+For supervised `hermes` and `openclaw` tmux sessions, `agro gateway status`
+prints supervisor health:
 
 | State | Meaning |
 |-------|---------|
 | `healthy` | The heartbeat is fresh. |
 | `recovering` | The supervisor is in a restart or a backoff. |
-| `running · disconnected (no PI_SLACK token)` | The bridge loaded without tokens. |
 | `stopped` | No session runs. |
 
 When running `--headless`, attach read-only to watch the session without risk.
@@ -255,7 +257,7 @@ The same text works as a plain DM message from a trusted user.
 
 Run these checks in the sandbox, in order.
 
-1. Confirm that the gateway is healthy:
+1. Confirm that the gateway is running:
 
    ```bash
    agro gateway status

@@ -1,8 +1,8 @@
 # Legacy Slack Web API helpers
 
 `escalate-timeouts.sh` and `escalate-decision.sh` are separate from webhook-only
-`escalate.sh`, which returns no Slack `channel` or `ts`. Use both helpers only
-when a caller already holds Slack Web API `channel` and `ts` records.
+`escalate.sh`, which returns no Slack `channel` or `ts`. When a caller already
+holds Slack Web API `channel` and `ts` records, use these helpers.
 
 ## Check unanswered timeouts
 

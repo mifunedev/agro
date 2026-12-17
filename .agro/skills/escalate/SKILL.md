@@ -77,8 +77,8 @@ targeting a Herdr pane pass `--supervisor <target>` or set
    attempted must redo the diagnosis before acting. Use `--tried`.
 2. **Pass `--key` for every recurring finding.** The script suppresses the same
    key for 12 hours (`ESCALATE_QUIET_HOURS`). Repeated escalations for one
-   finding train the operator to ignore the channel. Pass `--force` only when
-   the situation changed.
+   finding train the operator to ignore the channel. When the situation changes,
+   pass `--force`.
 3. **Never assume delivery. Exit 0 is not proof.** An unavailable destination is
    a **no-op**, not an error, so a dead channel does not break the blocked
    session. Check `.ok` on stdout: `true` means at least one destination
@@ -101,7 +101,7 @@ Branch on `.ok` in the JSON on stdout, not on the exit code alone.
 |---|---|---|---|
 | `0` | `{"ok":true,...,"destinations":{...}}` | At least one destination delivered | Continue |
 | `0` | `{"ok":false,"skipped":true,"reason":...,"destinations":{...}}` | **No-op** — every attempted destination failed | **Record the escalation elsewhere; the operator did not see it** |
-| `64` | — | Bad usage: missing `--summary` or `--needs` | Fix the call |
+| `64` | — | Bad usage: missing `--summary` or `--needs`, invalid `--severity`, empty `--clear-key`, or unknown flag | Fix the call |
 | `75` | — | The quiet window for this `--key` suppressed every destination | Continue; the operator already heard this |
 
 ## The destinations object
