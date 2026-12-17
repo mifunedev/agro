@@ -329,14 +329,20 @@ describe("client-slack bridge supervisor", () => {
     const text = readFileSync(SUPERVISOR, "utf8");
     expect(text).toContain("ctx is stale");
     expect(text).toContain("pkill -f 'pi-messenger-bridge/dist/index.js'");
-    const piLine = text.split("\n").find((l) => /^\s*pi --extension/.test(l)) ?? "";
     expect(text).toContain('SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"');
-    expect(piLine).toContain("--approve");
-    expect(piLine).toContain('--extension "$RECOVERY_ENTRY"');
-    expect(piLine).toContain('--append-system-prompt "$SLACK_PROMPT_FILE"');
+    expect(text).toContain(
+      'pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)',
+    );
+    expect(text).toContain('if [ -n "${PI_SESSION:-}" ]; then');
+    expect(text).toContain('pi_args+=(--session "$PI_SESSION")');
+    expect(text).toContain('elif [ "${PI_CONTINUE:-0}" = "1" ]; then');
+    expect(text).toContain("pi_args+=(--continue)");
+    const piLine = text.split("\n").find((l) => /^\s*pi "\$\{pi_args\[@\]\}"/.test(l)) ?? "";
+    expect(piLine).not.toBe("");
     expect(piLine).not.toContain("--mode rpc");
     expect(piLine).not.toContain("tee");
     expect(piLine).toContain('2>>"$LOG"');
+    expect(piLine).toContain("<&0 &");
     expect(text).toContain("bridge-recovery");
     expect(text).toContain("rc=$?");
     expect(text).toContain('rm -f "$LOCK"');

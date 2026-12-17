@@ -135,14 +135,15 @@ Two optional surfaces cover most day-to-day use:
 - **Pi+Slack** — chat with the agent from Slack instead of the terminal.
 - **T3 Code** — browser UI on port `3773` driving Claude / Codex / OpenCode.
 
-T3 Code runs in its own named tmux session per [`.agro/skills/t3/references/sandbox-processes.md`](../../.agro/skills/t3/references/sandbox-processes.md). Pi+Slack launches in your current Herdr terminal with `agro gateway slack` (or in the opt-in `client-slack-pi` tmux session with `--headless`). Open a browser surface in **VS Code's Simple Browser** (`Ctrl+Shift+P` → `Simple Browser: Show`; `Cmd+Shift+P` on macOS). The live UI then sits in a tab next to the code you edit.
+T3 Code runs in its own named tmux session per [`.agro/skills/t3/references/sandbox-processes.md`](../../.agro/skills/t3/references/sandbox-processes.md). Pi+Slack launches in your current Herdr terminal with `agro gateway pi` (or in the opt-in `client-slack-pi` tmux session with `--headless`). Open a browser surface in **VS Code's Simple Browser** (`Ctrl+Shift+P` → `Simple Browser: Show`; `Cmd+Shift+P` on macOS). The live UI then sits in a tab next to the code you edit.
 
 ### Pi+Slack
 
-The Pi agent with the Slack bridge loaded. Run `agro gateway slack` in a Herdr tab to launch Pi in the foreground; if tokens are missing in a TTY, a guided wizard prompts for them and saves them via `agro secret set` (see [Slack integration](../integrations/slack.md)). Container boot does not autostart Slack. Pass `--headless` to run the opt-in `client-slack-pi` tmux session instead:
+The Pi agent with the Slack bridge loaded. Run `agro gateway pi` in a Herdr tab to launch Pi in the foreground; pass `--session <id|path>`, `--resume [id|path]` (`-r`), or `--continue` (`-c`) to reattach to an existing Pi session. If tokens are missing in a TTY, a guided wizard prompts for them and saves them via `agro secret set` (see [Slack integration](../integrations/slack.md)). Container boot does not autostart Slack. Pass `--headless` to run the opt-in `client-slack-pi` tmux session instead:
 
 ```bash
-agro gateway slack                # launch Pi in the current Herdr terminal
+agro gateway pi                   # launch Pi in the current Herdr terminal
+agro gateway pi --continue        # continue the most recent Pi session
 agro gateway status               # show foreground or headless Slack owner + hermes/openclaw
 ```
 

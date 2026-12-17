@@ -11,18 +11,19 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Added
 
 - Add `agro escalate` CLI verb forwarding directly to `.agro/skills/escalate/scripts/escalate.sh`, plus `--clear-key <slug>` and `--severity warn|critical|info` (default `warn`) ([#1780](https://github.com/mifunedev/agro/issues/1780)).
+- Add `--session <id|path>`, `--resume [id|path]` (`-r`), and `--continue` (`-c`) to `agro gateway pi` so foreground and `--headless` gateway sessions reattach to existing Pi conversations ([#1778](https://github.com/mifunedev/agro/issues/1778)).
 
 ### Changed
 
 - Format `escalate.sh` Slack messages with `<user>@<host>`, auto-detected Herdr pane location, truncated `--response`, and copy-pasteable `--resume` command ([#1772](https://github.com/mifunedev/agro/issues/1772)).
-- Pin `pi-messenger-bridge` for Slack `mrkdwn` formatting, scope `.pi/slack-prompt.md` to `agro gateway slack`, and drop stale Slack guidance from `.pi/APPEND_SYSTEM.md` ([#1776](https://github.com/mifunedev/agro/issues/1776)).
+- Pin `pi-messenger-bridge` for Slack `mrkdwn` formatting, scope `.pi/slack-prompt.md` to `agro gateway pi`, and drop stale Slack guidance from `.pi/APPEND_SYSTEM.md` ([#1776](https://github.com/mifunedev/agro/issues/1776)).
 - Switch `escalate.sh` Slack delivery from bot token and bridge config to incoming webhook `AGRO_ESCALATE_SLACK_WEBHOOK_URL` passed via `curl --config` ([#1769](https://github.com/mifunedev/agro/issues/1769)).
-- Run `agro gateway slack` in foreground Herdr with pre-launch probes, a TTY wizard, and ownership locking; reserve `client-slack-pi` tmux for `--headless` and disable boot autostart ([#1768](https://github.com/mifunedev/agro/pull/1768)).
+- Run `agro gateway pi` in foreground Herdr with probes, a TTY wizard, and ownership locking; keep `client-slack-pi` tmux for `--headless` and disable boot autostart ([#1768](https://github.com/mifunedev/agro/pull/1768)).
 - Print native setup guidance with zero side effects for bare `agro gateway hermes` and `agro gateway openclaw`, while keeping explicit `--attach`, `--restart`, and `--stop` tmux handling ([#1768](https://github.com/mifunedev/agro/pull/1768)).
 
 ### Deprecated
 
-- Deprecate `agro gateway pi` and `agro gateway msg-bridge` in favor of `agro gateway slack`; both aliases remain available until the next major release ([#1768](https://github.com/mifunedev/agro/pull/1768)).
+- Deprecate `agro gateway slack` and `agro gateway msg-bridge` in favor of `agro gateway pi`; both aliases remain available until the next major release ([#1778](https://github.com/mifunedev/agro/issues/1778)).
 
 ### Removed
 

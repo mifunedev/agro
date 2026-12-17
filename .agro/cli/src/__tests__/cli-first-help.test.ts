@@ -101,9 +101,9 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toContain("--from-remote [--ref <ref>]");
   });
 
-  it("top-level help lists gateway slack and --headless", () => {
+  it("top-level help lists gateway pi and --headless", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
-    expect(text).toMatch(/^ {2}agro gateway <args\.\.\.> +.*slack.*--headless/m);
+    expect(text).toMatch(/^ {2}agro gateway <args\.\.\.> +.*pi.*--headless/m);
   });
 
   it("top-level help lists agro escalate", () => {
@@ -111,10 +111,13 @@ describe("cli-first help — the single agro identity", () => {
     expect(text).toMatch(/^ {2}agro escalate <args\.\.\.> +Send an operator escalation or clear a dedupe key$/m);
   });
 
-  it("gateway help lists slack and --headless", () => {
+  it("gateway help lists pi, --headless, and session flags", () => {
     const text = captureStdout(() => printGatewayHelp("agro"));
-    expect(text).toContain("agro gateway slack [--headless]");
+    expect(text).toContain("agro gateway pi [--headless]");
     expect(text).toContain("--headless");
+    expect(text).toContain("--session");
+    expect(text).toContain("--resume");
+    expect(text).toContain("--continue");
   });
 });
 
@@ -189,15 +192,18 @@ describe.concurrent(
       expect(top.stdout).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps)\b/m);
     });
 
-    it("agro --help and agro gateway --help list slack and --headless", async () => {
+    it("agro --help and agro gateway --help list pi, --headless, and session flags", async () => {
       const top = await run(AGRO_JS, ["--help"]);
       expect(top.code).toBe(0);
-      expect(top.stdout).toMatch(/^ {2}agro gateway <args\.\.\.> +.*slack.*--headless/m);
+      expect(top.stdout).toMatch(/^ {2}agro gateway <args\.\.\.> +.*pi.*--headless/m);
 
       const gw = await run(AGRO_JS, ["gateway", "--help"]);
       expect(gw.code).toBe(0);
-      expect(gw.stdout).toContain("agro gateway slack [--headless]");
+      expect(gw.stdout).toContain("agro gateway pi [--headless]");
       expect(gw.stdout).toContain("--headless");
+      expect(gw.stdout).toContain("--session");
+      expect(gw.stdout).toContain("--resume");
+      expect(gw.stdout).toContain("--continue");
     });
 
     it("agro --help lists agro escalate", async () => {

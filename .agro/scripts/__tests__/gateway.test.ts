@@ -132,7 +132,7 @@ describe("gateway client-session launcher", () => {
     expect(gateway()).not.toMatch(/^\s*tmux has-session/m);
   });
 
-  it("collapses msg-bridge into a deprecated alias for slack", () => {
+  it("collapses slack and msg-bridge into deprecated aliases for pi", () => {
     expect(gateway()).toContain("msg-bridge");
     expect(gateway()).not.toContain("open_msg_bridge");
     expect(gateway()).not.toContain("msg_bridge_usage");
@@ -600,7 +600,7 @@ describe("gateway openclaw: client-openclaw tmux session", () => {
 
   it("names openclaw in the usage text", () => {
     const t = openclawFixture();
-    expect(t.run(["--help"]).stdout).toContain("<pi|hermes|openclaw>");
+    expect(t.run(["--help"]).stdout).toContain("<hermes|openclaw>");
   });
 
   it("starts `openclaw gateway run --bind loopback` in client-openclaw with the checkout state dir", () => {
@@ -719,6 +719,7 @@ function slackFixture({ includePi = true } = {}) {
       "  has-session) exit 1 ;;",
       "  pipe-pane) exit 0 ;;",
       "  kill-session) exit 0 ;;",
+      "  attach) exit 0 ;;",
       "esac",
       'bash -c "${!#}"',
       "",
@@ -764,12 +765,14 @@ function slackFixture({ includePi = true } = {}) {
 }
 
 describe("gateway slack: routes Slack to Pi", () => {
-  it("lists slack and --headless in gateway --help", async () => {
+  it("lists pi, session flags, --headless, and deprecated aliases in gateway --help", async () => {
     const t = slackFixture();
     const result = await t.run(["--help"]);
     expect(result.status).toBe(0);
+    expect(result.stdout).toContain("gateway pi [--headless] [--session <id|path>|--resume [id|path]|--continue]");
+    expect(result.stdout).toContain("gateway pi --headless [--attach|--restart|--stop]");
     expect(result.stdout).toContain("gateway slack [--headless]");
-    expect(result.stdout).toContain("--headless");
+    expect(result.stdout).toContain("gateway msg-bridge [--headless]");
   });
 
   it("routes `gateway slack` to Pi in foreground without invoking tmux", async () => {
@@ -972,9 +975,22 @@ function writeOwnerLock(
   return lockDir;
 }
 
-describe("gateway US-003: deprecated aliases, status ownership, and headless-only flags", () => {
-  it.each(["pi", "msg-bridge", "msgbridge"])(
-    "routes deprecated `%s` directly to slack with a deprecation notice on stderr",
+describe("gateway US-003: canonical pi, deprecated aliases, status ownership, and headless-only flags", () => {
+  it("runs canonical `gateway pi` without a deprecation warning on stderr", async () => {
+    const t = slackFixture();
+    const result = await t.run(["pi"], {
+      PI_SLACK_APP_TOKEN: "xapp-canonical-test",
+      PI_SLACK_BOT_TOKEN: "xoxb-canonical-test",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("deprecated");
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      ["PI_SLACK_APP_TOKEN=xapp-canonical-test", "PI_SLACK_BOT_TOKEN=xoxb-canonical-test", ""].join("\n"),
+    );
+  });
+
+  it.each(["slack", "msg-bridge", "msgbridge"])(
+    "routes deprecated `%s` directly to pi with a deprecation notice on stderr",
     async (alias) => {
       const t = slackFixture();
       const result = await t.run([alias], {
@@ -983,7 +999,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
       });
       expect(result.status, result.stderr).toBe(0);
       expect(result.stderr).toContain("deprecated");
-      expect(result.stderr).toContain("agro gateway slack");
+      expect(result.stderr).toContain("agro gateway pi");
       expect(readFileSync(t.piEnv, "utf8")).toBe(
         ["PI_SLACK_APP_TOKEN=xapp-alias-test", "PI_SLACK_BOT_TOKEN=xoxb-alias-test", ""].join("\n"),
       );
@@ -998,14 +1014,14 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     });
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toContain("deprecated");
-    expect(result.stderr).toContain("agro gateway slack");
+    expect(result.stderr).toContain("agro gateway pi");
     expect(readFileSync(t.piEnv, "utf8")).toBe(
       ["PI_SLACK_APP_TOKEN=xapp-headless-alias", "PI_SLACK_BOT_TOKEN=xoxb-headless-alias", ""].join("\n"),
     );
   });
 
   it.each(["foreground", "headless"] as const)(
-    "reports live %s slack owner metadata in `gateway status` with exit 0",
+    "reports live %s pi owner metadata in `gateway status` with exit 0",
     async (mode) => {
       const t = slackFixture();
       writeOwnerLock(t.home, {
@@ -1016,6 +1032,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
       });
       const result = await t.run(["status"]);
       expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toContain("✓ pi  running");
       expect(result.stdout).toContain(`mode=${mode}`);
       expect(result.stdout).toContain(`pid=${process.pid}`);
       expect(result.stdout).toContain(mode === "foreground" ? "owner=herdr:tab-1" : "owner=tmux:client-slack-pi");
@@ -1027,7 +1044,7 @@ describe("gateway US-003: deprecated aliases, status ownership, and headless-onl
     const t = slackFixture();
     const result = await t.run(["status"]);
     expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toContain("stopped");
+    expect(result.stdout).toContain("· client-slack-pi  stopped   (gateway pi)");
     expect(result.stdout).not.toContain("owner=");
     expect(result.stdout).not.toContain("mode=");
   });
@@ -1707,4 +1724,155 @@ describe("gateway US-011: persistent foreground session across reconnects and ex
       expect(existsSync(join(t.home, ".pi", "gateway", "slack.owner.lock"))).toBe(false);
     },
   );
+});
+
+function sessionArgsFixture() {
+  const t = slackFixture();
+  const piArgsFile = join(t.harness, "pi-args.txt");
+  const supervisorLog = join(t.harness, "supervisor.log");
+  cpSync(
+    join(ROOT, ".devcontainer/client-slack-supervise.sh"),
+    join(t.harness, ".devcontainer/client-slack-supervise.sh"),
+  );
+  cpSync(
+    join(ROOT, ".agro/scripts/slack-lock.sh"),
+    join(t.harness, ".agro/scripts/slack-lock.sh"),
+  );
+  writeFileSync(
+    join(t.bin, "pi"),
+    `#!/usr/bin/env bash\nprintf '%s\\0' "$@" > "${piArgsFile}"\nexit 0\n`,
+    { mode: 0o755 },
+  );
+  const readPiArgs = () =>
+    readFileSync(piArgsFile, "utf8").split("\0").filter((_, idx, arr) => idx < arr.length - 1);
+  const baseTokens: NodeJS.ProcessEnv = {
+    PI_SLACK_APP_TOKEN: "xapp-session-test",
+    PI_SLACK_BOT_TOKEN: "xoxb-session-test",
+    LOG: supervisorLog,
+    GATEWAY_HEARTBEAT_INTERVAL: "60",
+  };
+  const basePiArgs = [
+    "--extension",
+    join(t.harness, ".pi", "bridge", "node_modules", "pi-messenger-bridge", "dist", "index.js"),
+    "--extension",
+    join(t.harness, ".pi", "bridge-recovery", "index.ts"),
+    "--append-system-prompt",
+    join(t.harness, ".pi", "slack-prompt.md"),
+    "--approve",
+  ];
+  return { ...t, piArgsFile, readPiArgs, baseTokens, basePiArgs };
+}
+
+describe("gateway pi: session reattachment flags (--session, --resume, --continue)", () => {
+  it.each([
+    ["--session <id>", ["pi", "--session", "sess-123"], ["--session", "sess-123"]],
+    ["--session=<id>", ["pi", "--session=sess-456"], ["--session", "sess-456"]],
+    ["--session with spaces", ["pi", "--session", "/tmp/my sessions/abc 123.jsonl"], ["--session", "/tmp/my sessions/abc 123.jsonl"]],
+    ["--session= with spaces", ["pi", "--session=/tmp/my sessions/eq 456.jsonl"], ["--session", "/tmp/my sessions/eq 456.jsonl"]],
+    ["--resume <id>", ["pi", "--resume", "sess-789"], ["--session", "sess-789"]],
+    ["--resume=<id>", ["pi", "--resume=sess-abc"], ["--session", "sess-abc"]],
+    ["-r <id>", ["pi", "-r", "sess-short"], ["--session", "sess-short"]],
+    ["bare --resume", ["pi", "--resume"], ["--resume"]],
+    ["bare -r", ["pi", "-r"], ["--resume"]],
+    ["--continue", ["pi", "--continue"], ["--continue"]],
+    ["-c", ["pi", "-c"], ["--continue"]],
+  ])("forwards %s in foreground mode without deprecation warning", async (_label, args, expectedTail) => {
+    const t = sessionArgsFixture();
+    const result = await t.run(args, t.baseTokens);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("deprecated");
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(t.readPiArgs()).toEqual([...t.basePiArgs, ...expectedTail]);
+  });
+
+  it.each([
+    ["--headless --session <id>", ["pi", "--headless", "--session", "hl-123"], ["--session", "hl-123"]],
+    ["--headless --session=<id>", ["pi", "--headless", "--session=hl-456"], ["--session", "hl-456"]],
+    [
+      "--headless --session with spaces",
+      ["pi", "--headless", "--session", "/tmp/headless sessions/s 1.jsonl"],
+      ["--session", "/tmp/headless sessions/s 1.jsonl"],
+    ],
+    ["--headless --resume <id>", ["pi", "--headless", "--resume", "hl-789"], ["--session", "hl-789"]],
+    ["--headless --resume=<id>", ["pi", "--headless", "--resume=hl-abc"], ["--session", "hl-abc"]],
+    ["--headless -r <id>", ["pi", "--headless", "-r", "hl-short"], ["--session", "hl-short"]],
+    ["--headless --continue", ["pi", "--headless", "--continue"], ["--continue"]],
+    ["--headless -c", ["pi", "--headless", "-c"], ["--continue"]],
+    ["--headless --restart --session <id>", ["pi", "--headless", "--restart", "--session", "hl-restart"], ["--session", "hl-restart"]],
+    [
+      "--headless --restart --attach --session <id>",
+      ["pi", "--headless", "--restart", "--attach", "--session", "hl-restart-attach"],
+      ["--session", "hl-restart-attach"],
+    ],
+  ])("forwards %s through client-slack-supervise.sh in headless mode", async (_label, args, expectedTail) => {
+    const t = sessionArgsFixture();
+    const result = await t.run(args, t.baseTokens);
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).not.toContain("deprecated");
+    expect(readFileSync(t.tmuxLog, "utf8")).toContain("new-session -d -s client-slack-pi");
+    expect(t.readPiArgs()).toEqual([...t.basePiArgs, ...expectedTail]);
+  });
+
+  it.each(["slack", "msg-bridge", "msgbridge"])(
+    "forwards --session through deprecated alias `%s` with deprecation warning toward `agro gateway pi`",
+    async (alias) => {
+      const t = sessionArgsFixture();
+      const result = await t.run([alias, "--session", "alias-sess"], t.baseTokens);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toContain("deprecated");
+      expect(result.stderr).toContain("agro gateway pi");
+      expect(t.readPiArgs()).toEqual([...t.basePiArgs, "--session", "alias-sess"]);
+    },
+  );
+
+  it.each([
+    ["--headless --resume", ["pi", "--headless", "--resume"]],
+    ["--headless -r", ["pi", "--headless", "-r"]],
+    ["--resume --headless", ["pi", "--resume", "--headless"]],
+    ["--headless --restart --resume", ["pi", "--headless", "--restart", "--resume"]],
+  ])("rejects bare %s in headless mode with exit 2 and no side effects", async (_label, args) => {
+    const t = sessionArgsFixture();
+    const result = await t.run(args, t.baseTokens);
+    expect(result.status).toBe(2);
+    expect(result.stderr).toContain("interactive");
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piArgsFile)).toBe(false);
+  });
+
+  it.each([
+    ["missing --session value (trailing)", ["pi", "--session"]],
+    ["missing --session value (flag next)", ["pi", "--session", "--headless"]],
+    ["empty --session=", ["pi", "--session="]],
+    ["flag-like --session=-x", ["pi", "--session=-x"]],
+    ["empty --resume=", ["pi", "--resume="]],
+    ["flag-like --resume=-x", ["pi", "--resume=-x"]],
+    ["--session + --continue", ["pi", "--session", "a", "--continue"]],
+    ["--resume <id> + --continue", ["pi", "--resume", "a", "--continue"]],
+    ["--session + --resume <id>", ["pi", "--session", "a", "--resume", "b"]],
+    ["--session + bare --resume", ["pi", "--session", "a", "--resume"]],
+    ["duplicate --session", ["pi", "--session", "a", "--session", "b"]],
+    ["duplicate --continue/-c", ["pi", "--continue", "-c"]],
+    ["duplicate --resume/-r", ["pi", "--resume", "-r"]],
+    ["--stop + --session", ["pi", "--headless", "--stop", "--session", "a"]],
+    ["--stop + --continue", ["pi", "--headless", "--stop", "--continue"]],
+    ["--stop + --resume <id>", ["pi", "--headless", "--stop", "--resume", "a"]],
+    ["--attach without --restart + --session", ["pi", "--headless", "--attach", "--session", "a"]],
+    ["--attach without --restart + --continue", ["pi", "--headless", "--attach", "--continue"]],
+    ["--attach without --restart + --resume <id>", ["pi", "--headless", "--attach", "--resume", "a"]],
+    ["hermes + --session", ["hermes", "--session", "a"]],
+    ["hermes + --continue", ["hermes", "--continue"]],
+    ["hermes + --resume <id>", ["hermes", "--resume", "a"]],
+    ["openclaw + --session", ["openclaw", "--session", "a"]],
+    ["openclaw + --continue", ["openclaw", "--continue"]],
+    ["openclaw + --resume", ["openclaw", "--resume"]],
+  ])("rejects invalid flag combination (%s) with exit 2 before touching locks or launching processes", async (_label, args) => {
+    const t = sessionArgsFixture();
+    const result = await t.run(args, t.baseTokens);
+    expect(result.status).toBe(2);
+    expect(result.stderr.length).toBeGreaterThan(0);
+    expect(existsSync(t.tmuxLog)).toBe(false);
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piArgsFile)).toBe(false);
+  });
 });

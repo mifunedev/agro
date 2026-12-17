@@ -79,7 +79,7 @@ default.
 | `agro config langfuse` | the interactive Langfuse tracing wizard — see below |
 | `agro langfuse apply` · `agro langfuse status` · `agro langfuse disable` | render, check, or remove the Langfuse tracing files — see below |
 | `agro clipboard start [--port <port>]` · `agro clipboard stop` | start or stop the project-scoped file upload service inside the sandbox; default port 3500 |
-| `agro gateway slack [--headless]` · `agro gateway <hermes\|openclaw>` · `agro gateway status` | `.agro/scripts/gateway.sh` (`slack` launches Pi in foreground or `--headless` tmux; bare `hermes`/`openclaw` print native setup guidance; `pi`/`msg-bridge` deprecated aliases) |
+| `agro gateway pi [--headless] [--session <id\|path>\|--resume [id\|path]\|--continue]` · `agro gateway <hermes\|openclaw>` · `agro gateway status` | `.agro/scripts/gateway.sh` (`pi` launches Pi in foreground or `--headless` tmux, with optional session reattachment; bare `hermes`/`openclaw` print native setup guidance; `slack`/`msg-bridge` deprecated aliases) |
 | `agro escalate --summary <text> --needs <text> [--severity warn\|critical\|info] [--key <slug>] [--dry-run]` · `agro escalate --clear-key <slug>` | `.agro/skills/escalate/scripts/escalate.sh` — send an operator escalation (default severity `warn`) or clear a dedupe key |
 | `agro harness` · `agro tool` | install and inspect harnesses and tooling |
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
