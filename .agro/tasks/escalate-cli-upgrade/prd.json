@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1780-escalate-cli-upgrade",
+  "description": "Wire agro escalate CLI verb and add --clear-key and --severity to escalate.sh.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add --clear-key and --severity to escalate.sh",
+      "description": "As an operator, I want recovery key resets and severity levels in escalate.sh so that watchers alert accurately.",
+      "acceptanceCriteria": [
+        ".agro/skills/escalate/scripts/escalate.sh accepts --clear-key <slug> without --summary or --needs, removes the quiet-window marker for <slug> in ESCALATE_STATE_DIR, prints {\"ok\":true,\"cleared\":true,\"key\":\"<slug>\"} when the marker existed or {\"ok\":true,\"cleared\":false,\"key\":\"<slug>\"} when absent, and exits 0.",
+        ".agro/skills/escalate/scripts/escalate.sh rejects an empty --clear-key value with exit 64 and an error message on stderr.",
+        ".agro/skills/escalate/scripts/escalate.sh accepts --severity warn|critical|info with default warn, maps warn to :warning:, critical to :rotating_light:, and info to :information_source:, and keeps :warning: *Escalation* (<user>@<host> · <branch>) | <timestamp> unchanged when --severity is omitted.",
+        ".agro/skills/escalate/scripts/escalate.sh rejects any invalid --severity value with exit 64 and an error message on stderr.",
+        ".agro/skills/escalate/scripts/escalate.sh includes \"severity\" in --dry-run JSON output and in each escalations.jsonl log line.",
+        "bash .agro/skills/escalate/scripts/test-escalate-decision.sh exits 0.",
+        "./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/escalate-env.test.ts exits 0.",
+        "shellcheck .agro/skills/escalate/scripts/escalate.sh .agro/skills/escalate/scripts/test-escalate-decision.sh exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/escalate/scripts/escalate.sh",
+        ".agro/skills/escalate/scripts/test-escalate-decision.sh",
+        ".agro/scripts/__tests__/escalate-env.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Wire agro escalate CLI verb, docs, and changelog",
+      "description": "As an operator, I want agro escalate [args...] to run escalate.sh so that scripts call one CLI verb.",
+      "acceptanceCriteria": [
+        "AGRO_COMMANDS in .agro/cli/src/command-table.ts registers escalate: null.",
+        ".agro/cli/src/commands/lifecycle.ts exports runEscalate, and .agro/cli/src/cli.ts dispatches agro escalate [args...] to .agro/skills/escalate/scripts/escalate.sh with AGRO_PROJECT_ROOT set and forwards all arguments and the exit status verbatim.",
+        "agro --help lists agro escalate <args...>.",
+        ".agro/skills/escalate/SKILL.md, docs/lifecycle-commands.md, and docs/integrations/slack.md document agro escalate, --clear-key, and --severity.",
+        "CHANGELOG.md records the new CLI verb and flags under ## [Unreleased].",
+        "./node_modules/.bin/vitest run --pool=forks .agro/cli/src/__tests__/cli-first-help.test.ts .agro/cli/src/__tests__/lifecycle.test.ts .agro/cli/src/__tests__/docs-reference.test.ts exits 0.",
+        "bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/escalate/SKILL.md docs/lifecycle-commands.md docs/integrations/slack.md exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/skills/escalate/SKILL.md",
+        "docs/lifecycle-commands.md",
+        "docs/integrations/slack.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Capture manual review evidence for agro escalate",
+      "description": "As a reviewer, I want a fresh agro escalate transcript so that I can verify severity, key clearing, and redaction.",
+      "acceptanceCriteria": [
+        ".agro/tasks/escalate-cli-upgrade/evidence/manual-review.md records a command transcript run through the built agro CLI (node .agro/cli/dist/cli.js escalate) using fresh temporary ESCALATE_STATE_DIR and ESCALATE_LOG paths.",
+        "The transcript verifies default warn, --severity critical, --severity info, invalid --severity (exit 64), --clear-key when absent (cleared:false, exit 0), --clear-key when present (cleared:true, exit 0), and --dry-run with redacted webhook output.",
+        "bash .agro/skills/ste/scripts/ste-check.sh .agro/tasks/escalate-cli-upgrade/evidence/manual-review.md exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002"],
+      "files": [
+        ".agro/tasks/escalate-cli-upgrade/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
