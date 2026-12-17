@@ -18,3 +18,9 @@ Restore `agro gateway pi` as the canonical Pi Slack gateway verb alongside `herm
 - **D4 (Docs & Changelog):** `docs/integrations/slack.md`, `docs/harnesses/overview.md`, `docs/harnesses/pi.md`, `docs/lifecycle-commands.md`, and `CHANGELOG.md` updated cleanly; `docs-reference.test.ts` passes.
 - **D5 (PR body & Manual review):** `manual-review-check.sh` exits `0`; PR body includes D1–D6 evidence, Manual review, and Lessons.
 - **D6 (PR open & CI green):** PR is open and ready (`isDraft: false`) against `development` on `mifunedev/agro`, and all GitHub Actions CI checks on the PR head are green.
+
+## Lessons
+
+- **Updating `docs/lifecycle-commands.md` invalidates `sandbox-routing.test.ts` provenance hash.** Evidence: full `pnpm test` failed `.agro/scripts/__tests__/sandbox-routing.test.ts` with `Error: stale source: instructionSha256` because `docs/lifecycle-commands.md` is listed in `instructionFiles` in `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. Outcome: fixed in this PR (refreshed `provenance.instructionSha256` in `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` via a bounded repair on US-003; `sandbox-routing.test.ts` passed 33/33).
+- **Full-suite CPU load can trigger a timing flake in `slack-lock.test.ts` and port-3500 sandbox collision in `bundle-identity.test.ts`.** Evidence: both failed in the pre-edit baseline `pnpm test` run; `slack-lock.test.ts` passed 28/28 when run standalone (`npx vitest run .agro/scripts/__tests__/slack-lock.test.ts`). Outcome: dropped (pre-existing sandbox baseline behavior; verified on GitHub Actions CI).
+
