@@ -613,8 +613,6 @@ describe("escalate Teams webhook delivery", () => {
     const fixture = makeFixture();
     const doubleQuoted = "https://contoso.webhook.office.com/webhookb2/double-quoted";
     const singleQuoted = "https://contoso.webhook.office.com/webhookb2/single-quoted";
-    const envDir = join(fixture.harness, ".devcontainer");
-    mkdirSync(envDir, { recursive: true });
 
     const envFilePath = execFileSync(
       "bash",
@@ -824,5 +822,96 @@ describe("escalate Teams webhook delivery", () => {
     });
     expect(parsed.text).toContain("🚨 **Escalation**");
     expect(parsed.text).toContain("**Needs:** raise cap");
+  });
+
+  it("falls back to Slack when AGRO_ESCALATE_TEAMS_WEBHOOK_URL is empty", () => {
+    const fixture = makeFixture();
+    const slackWebhook = "https://hooks.slack.com/services/T000/B000/slack-fallback";
+    const captureBody = join(fixture.temp, "slack-fallback.json");
+    const env = baseEnv(fixture, {
+      AGRO_ESCALATE_TEAMS_WEBHOOK_URL: "",
+      AGRO_ESCALATE_SLACK_WEBHOOK_URL: slackWebhook,
+      EXPECTED_WEBHOOK: slackWebhook,
+      CAPTURE_BODY: captureBody,
+    });
+
+    const dryRun = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "fallback check", "--needs", "confirm"],
+      { env, encoding: "utf8" },
+    );
+    expect(JSON.parse(dryRun)).toMatchObject({
+      dryRun: true,
+      webhookProvider: "slack",
+      webhookConfigured: true,
+    });
+
+    const delivered = execFileSync(
+      "bash",
+      [ESCALATE, "--summary", "fallback check", "--needs", "confirm"],
+      { env, encoding: "utf8" },
+    );
+    const result = JSON.parse(delivered) as { ok: boolean; destinations: Record<string, unknown> };
+    expect(result).toMatchObject({
+      ok: true,
+      destinations: { slack: { ok: true, reason: "delivered" } },
+    });
+    expect(result.destinations.teams).toBeUndefined();
+    const payload = JSON.parse(readFileSync(captureBody, "utf8")) as { text: string };
+    expect(payload.text).toContain("fallback check");
+  });
+
+  it("delivers to supervisor first and Teams second when both --supervisor and Teams are configured", () => {
+    const fixture = makeFixture();
+    const teamsWebhook = "https://prod-04.westus.logic.azure.com/workflows/sup/triggers/manual/paths/invoke";
+    const captureBody = join(fixture.temp, "teams-with-supervisor.json");
+    const orderLog = join(fixture.temp, "order.log");
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'if [ "$1" = "agent" ] && [ "$2" = "send" ]; then',
+        '  [ ! -e "$CAPTURE_BODY" ] || { echo "teams ran before supervisor" >&2; exit 9; }',
+        '  printf "agent-send:%s\\n" "$3" >> "$ORDER_LOG"',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "pane" ] && [ "$2" = "send-keys" ]; then',
+        '  [ ! -e "$CAPTURE_BODY" ] || { echo "teams ran before supervisor" >&2; exit 9; }',
+        '  printf "send-keys:%s:%s\\n" "$3" "$4" >> "$ORDER_LOG"',
+        "  exit 0",
+        "fi",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--supervisor", "sup-pane", "--summary", "needs review", "--needs", "approve"],
+      {
+        env: baseEnv(fixture, {
+          AGRO_ESCALATE_TEAMS_WEBHOOK_URL: teamsWebhook,
+          EXPECTED_WEBHOOK: teamsWebhook,
+          CAPTURE_BODY: captureBody,
+          ORDER_LOG: orderLog,
+        }),
+        encoding: "utf8",
+      },
+    );
+
+    const result = JSON.parse(stdout) as { ok: boolean; destinations: Record<string, unknown> };
+    expect(result).toMatchObject({
+      ok: true,
+      destinations: {
+        supervisor: { ok: true, target: "sup-pane" },
+        teams: { ok: true, reason: "delivered" },
+      },
+    });
+    expect(existsSync(captureBody)).toBe(true);
+    expect(readFileSync(orderLog, "utf8").trim().split("\n")).toEqual([
+      "agent-send:sup-pane",
+      "send-keys:sup-pane:Enter",
+    ]);
   });
 });
