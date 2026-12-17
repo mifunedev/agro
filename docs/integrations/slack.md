@@ -4,7 +4,16 @@ title: Slack
 
 # Slack
 
-The npm package
+## Two Slack setups
+
+AGRO connects to Slack in two independent ways. Select one setup or use both.
+
+| Setup | Command | Transport | Secrets | Jump to |
+|-------|---------|-----------|---------|---------|
+| Interactive Pi agent | `agro gateway pi` | Socket Mode | `PI_SLACK_APP_TOKEN`, `PI_SLACK_BOT_TOKEN` | [1. Prerequisites](#1-prerequisites), [5. Start the gateway](#5-start-the-gateway) |
+| One-way escalation alerts | `agro escalate` | Incoming Webhook | `AGRO_ESCALATE_SLACK_WEBHOOK_URL` | [11. Escalation webhook (`/escalate`)](#11-escalation-webhook-escalate) |
+
+Sections 1 through 10 cover the interactive Pi agent gateway. The npm package
 [pi-messenger-bridge](https://github.com/tintinweb/pi-messenger-bridge) connects
 a Pi agent in the sandbox to Slack. The bridge opens a Socket Mode connection,
 sends each Slack message to the Pi agent, and posts the reply back to Slack. In a
@@ -119,25 +128,13 @@ flags only with `--headless`.
 Pass Pi session flags to `agro gateway pi` to reattach to an existing
 conversation instead of starting a fresh one:
 
-- `agro gateway pi --session <id|path>` (or `--session=<id|path>`): reattach to
-  a specific Pi session in foreground or `--headless` mode.
-- `agro gateway pi --resume <id|path>` (or `--resume=<id|path>`): maps to
-  `pi --session <id|path>` in foreground or `--headless` mode; bare `--resume`
-  / `-r` opens Pi's interactive session picker in foreground mode (rejected in
-  `--headless` mode).
-- `agro gateway pi --continue` (or `-c`): continue the most recent Pi session
-  in foreground or `--headless` mode.
-- `agro gateway pi --headless --restart --session <id|path>`: restart the
-  headless tmux session directly onto a specific conversation (preserved across
-  supervisor restarts).
-
-```bash
-agro gateway pi --session <id|path>                     # reattach to a specific session in foreground
-agro gateway pi --resume <id|path>                      # alias for --session <id|path>
-agro gateway pi --resume                                # open Pi's interactive session picker (foreground only)
-agro gateway pi --continue                              # continue the most recent Pi session
-agro gateway pi --headless --restart --session <id|path> # restart headless tmux onto a specific session
-```
+| Command | Mode | Effect |
+|---------|------|--------|
+| `agro gateway pi --session <id\|path>` (`--session=<id\|path>`) | Foreground or `--headless` | Reattach to a specific Pi session. |
+| `agro gateway pi --resume <id\|path>` (`--resume=<id\|path>`) | Foreground or `--headless` | Alias for `--session <id\|path>` (maps to `pi --session <id\|path>`). |
+| `agro gateway pi --resume` (or `-r`) | Foreground only | Open Pi's interactive session picker. Rejected in `--headless` mode. |
+| `agro gateway pi --continue` (or `-c`) | Foreground or `--headless` | Continue the most recent Pi session. |
+| `agro gateway pi --headless --restart --session <id\|path>` | `--headless` | Restart the headless tmux session onto a specific conversation. Preserved across supervisor restarts. |
 
 `agro gateway status` reports the active Slack owner metadata and mode
 (`foreground` or `headless`), or `stopped` when no live owner holds
@@ -239,32 +236,22 @@ The same text works as a plain DM message from a trusted user.
 
 ### Delayed Pi replies
 
-The gateway pins `ryaneggz/pi-messenger-bridge` at `468f02c8fc4a53779bb5dc737b3ecd63e7e24c21`,
-which deterministically converts outbound Markdown replies to Slack `mrkdwn`.
-A running session keeps its loaded build until the gateway starts a new session.
-The gateway test uses mock Pi and Slack events. The test does not verify live delivery.
-
-The bridge assigns each inbound prompt a single-use nonce for the current session.
-The bridge routes the acknowledgment and final success or blocker to the original
-channel thread or flat DM. It cannot guarantee exactly-once delivery. The bridge never falls back to the last active chat.
-
-Only assistant turns with `stopReason: "stop"` and no tool calls can post text.
-Slack receives no tool turns, even with `/toggletools` on. After the acknowledgment,
-the bridge suppresses progress while linked monitors remain pending.
-
-The bridge requires the exact `pi-loop` 0.7.15 `MonitorCreate` tool result format,
-including the command preview, progress line, inactivity timeout and completion wake loop ID.
-The bridge matches the monitor events to a one-time `monitor:done` wake by monitor ID,
-loop ID and timestamp. If the format changes or ownership is ambiguous, the
-bridge fails closed and sends no unverified reply. Message text cannot establish ownership.
-
-The bridge retries only the failed chunk, once, after a known rejection.
-If Slack acceptance is uncertain, the bridge warns locally and does not resend.
-Check the conversation before you repeat the request.
-
-Cancellation, monitor timeout or loop expiry closes the pending route.
-Each route expires 24 hours after receipt. A disconnect or session restart
-clears all pending routes from memory. Late callbacks cannot restore them.
+- **Formatting and routing:** The bridge converts outbound Markdown replies to
+  Slack `mrkdwn` deterministically. The bridge sends the acknowledgment and
+  final reply to the original channel thread or flat DM, and never falls back to
+  another chat. While linked monitors run, the bridge suppresses intermediate
+  tool and progress turns even when `/toggletools` is on.
+- **Retries and uncertainty:** After a known rejection, the bridge retries only
+  the failed chunk once. If Slack acceptance is uncertain, the bridge warns
+  locally and does not resend. Check the thread before you repeat a request.
+- **Route lifetime and restarts:** Pending routes close on cancellation, monitor
+  timeout, loop expiry, or 24 hours after receipt. A disconnect or session
+  restart clears all pending routes from memory. A running session keeps its
+  loaded bridge build until you restart the gateway.
+- **Pin and test policy:** AGRO pins the bridge in `.agro/scripts/gateway.sh`.
+  The gateway test uses mock Pi and Slack events rather than live delivery. See
+  [`.pi/UPSTREAM.md`](../../.pi/UPSTREAM.md) for upstream lineage and the pin
+  policy.
 
 ## 9. Smoke test
 
