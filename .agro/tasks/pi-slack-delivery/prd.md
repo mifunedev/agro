@@ -40,6 +40,22 @@ Publication: [Bridge PR #3](https://github.com/ryaneggz/pi-messenger-bridge/pull
 - [ ] Install the merged bridge commit in a fresh temporary directory. Verify that build with mocks. Pin its exact SHA, update the changelog and publish both PRs.
 - [ ] Record the sandbox command transcript in `evidence/manual-review.md` under this task. Start with a nonexistent input in a fresh temporary directory. Pass test settings inline. Record the build path, destinations, post counts and exit codes. Remove only the temporary fixtures from this run.
 
+### US-003: Remediate Vite and semver security audit findings
+
+**Description:** As an AGRO maintainer, I want `pnpm run security:audit` to pass on PR #1771 so that CI verifies the pinned bridge integration.
+
+**Owner:** AGRO worker. **Depends on:** US-002.
+
+**Files:** `package.json`, `pnpm-lock.yaml`, `.agro/tasks/pi-slack-delivery/prd.md`.
+
+**Acceptance Criteria:**
+
+- [ ] Update `pnpm.overrides` in `package.json` and regenerate `pnpm-lock.yaml` so `vite` resolves to `>=7.3.8` (`GHSA-p4f5-76q4-ffq7`) and `semver` resolves to `>=7.8.6` (`GHSA-rfgr-cjwv-66j6`).
+- [ ] `pnpm install --frozen-lockfile` exits 0.
+- [ ] `pnpm run security:audit` exits 0 with zero vulnerabilities.
+- [ ] `pnpm typecheck`, `pnpm run build:harness` and `AGRO_LOCAL_BRIDGE_ENTRY=/tmp/agro-delivery-pin.ajVNUYbR/node_modules/pi-messenger-bridge/dist/index.js pnpm test .agro/scripts/__tests__/gateway.test.ts` each exit 0.
+- [ ] Update `.agro/tasks/pi-slack-delivery/prd.md` to document US-003 and keep a non-empty `## Lessons` section that passes the STE check.
+
 ## Summary
 
 Before bridge PR #3, the bridge stored one `pendingRemoteChat` destination. At `turn_end`, a reply without pending tools cleared that destination. A delayed monitor result could lose its route. Another request could also replace the destination. The merged bridge associates each verified continuation with its originating request.
@@ -109,3 +125,4 @@ None.
 - The advisor verified the npm lock for the fresh install. The gateway suite passed 43 of 43 tests against its `dist/index.js`. Four mock chains produced eight posts: an acknowledgment and a success or blocker in each original thread or DM. No internal or unrelated text reached the mock. This does not prove live or exactly-once delivery.
 - The default gateway run passed 42 tests and skipped the opt-in case. `pnpm typecheck` exited 0. Use the explicit entry point to test a published build.
 - Safety Net rejected the variable shim path. The advisor used the named literal command that Safety Net prescribed. No workaround was used.
+- `pnpm.overrides` required an exact `vite: 7.3.8` override to re-resolve the auto-installed peer dependency cleanly. Both `vite` (`7.3.8`) and `semver` (`7.8.6`) passed `pnpm run security:audit` with zero vulnerabilities.
