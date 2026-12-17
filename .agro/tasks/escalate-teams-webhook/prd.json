@@ -41,8 +41,9 @@
         "`npx vitest run .agro/scripts/__tests__/escalate-env.test.ts` and `bash .agro/skills/escalate/scripts/test-escalate-decision.sh` exit `0`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "2f5d5cbef1aa8944c14061718bf4fe8d052aab8e",
+      "notes": "executed: bash -n .agro/skills/escalate/scripts/escalate.sh (exit 0); executed: shellcheck -x .agro/skills/escalate/scripts/escalate.sh (exit 0); executed: npx vitest run .agro/scripts/__tests__/escalate-env.test.ts (exit 0, 22/22 passed); executed: bash .agro/skills/escalate/scripts/test-escalate-decision.sh (exit 0).",
       "dependsOn": [
         "US-001"
       ],
