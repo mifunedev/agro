@@ -39,6 +39,7 @@ describe("allow-list", () => {
       "PI_SLACK_APP_TOKEN",
       "PI_SLACK_BOT_TOKEN",
       "AGRO_ESCALATE_SLACK_WEBHOOK_URL",
+      "AGRO_ESCALATE_TEAMS_WEBHOOK_URL",
       "LANGFUSE_PUBLIC_KEY",
       "LANGFUSE_SECRET_KEY",
       "TYPESAFE_API_KEY",
@@ -108,6 +109,13 @@ describe("readSecret", () => {
     const root = makeRoot();
     setSecret(root, "LANGFUSE_SECRET_KEY", "pk-123");
     expect(readSecret(root, "LANGFUSE_SECRET_KEY")).toBe("pk-123");
+  });
+
+  it("round-trips AGRO_ESCALATE_TEAMS_WEBHOOK_URL", () => {
+    const root = makeRoot();
+    const webhookUrl = "https://example.webhook.office.com/webhookb2/test";
+    setSecret(root, "AGRO_ESCALATE_TEAMS_WEBHOOK_URL", webhookUrl);
+    expect(readSecret(root, "AGRO_ESCALATE_TEAMS_WEBHOOK_URL")).toBe(webhookUrl);
   });
 
   it("returns undefined when the file or the key is absent", () => {

@@ -308,6 +308,8 @@ Messages include `<user>@<host>`, the Herdr location, an optional truncated `--r
    agro escalate --summary "Test" --needs "Verify webhook" --severity info --dry-run
    ```
 
+To route `/escalate` to Microsoft Teams instead of Slack, set `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` with `agro secret set AGRO_ESCALATE_TEAMS_WEBHOOK_URL`. When set, Teams takes priority and replaces Slack even if `AGRO_ESCALATE_SLACK_WEBHOOK_URL` is also set.
+
 `--severity` accepts `warn` (default), `critical`, or `info`. Clear a dedupe quiet-window marker with `agro escalate --clear-key <slug>`.
 
 Inspect failed deliveries:

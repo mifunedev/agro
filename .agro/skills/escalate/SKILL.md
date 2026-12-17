@@ -60,7 +60,7 @@ The script attempts two destinations in this order.
 | Order | Destination | Transport | Resolution |
 |---|---|---|---|
 | 1 | Supervisor session | `herdr agent send <target>` then `herdr pane send-keys <target> Enter` | `--supervisor`, else `AGRO_SUPERVISOR_PANE` |
-| 2 | Operator Slack channel | Slack Incoming Webhook (`POST`) | `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` from `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`) |
+| 2 | Operator chat channel (Teams or Slack) | Teams Adaptive Card (`POST` via `curl --config`) when the operator configures Teams; else Slack Incoming Webhook (`POST` via `curl --config`) | `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` takes priority and replaces Slack when present; else `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` from `agro secret set`) |
 
 The supervisor monitors advisor panes and acts on a live escalation before Slack
 reaches a person. Because `herdr agent send` writes text without submitting, the
@@ -120,23 +120,24 @@ destination. Each entry carries `ok` and `reason`.
 ```
 
 When no supervisor target resolves, stdout omits the `supervisor` entry. The
-script attempts the Slack destination on every run, so the object always carries
-the `slack` entry.
+script attempts one chat webhook destination on every run, so the object always
+carries either `teams` (when `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` has a value,
+replacing `slack`) or `slack`.
 
 ## Destination health
 
 A destination **no-ops** — never raises — when:
 
 - `herdr` is absent from `PATH`, the Herdr server is down, or the supervisor target does not resolve;
-- `AGRO_ESCALATE_SLACK_WEBHOOK_URL` is unset in `env` and `agro_env_file` (checked before any network call);
-- Slack is unreachable, the transport fails, or the webhook `POST` returns a non-2xx HTTP status.
+- neither `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` nor `AGRO_ESCALATE_SLACK_WEBHOOK_URL` appears in `env` or `agro_env_file` (checked before any network call);
+- the selected webhook endpoint (Teams or Slack) is unreachable, the transport fails, or the webhook `POST` returns a non-2xx HTTP status.
 
 A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stderr and returns the reason in JSON.
 
 ## Resolution
 
 - **Supervisor target**: `--supervisor`, then `AGRO_SUPERVISOR_PANE` (Herdr pane id, terminal id, or unique agent name).
-- **Slack webhook**: `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`). The script passes the URL to `curl` through `--config` process substitution, never on the command line.
+- **Webhook (Teams or Slack)**: `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) takes priority and replaces Slack when set, posting a Teams Adaptive Card. When Teams is unset, the script falls back to `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`). In both cases, the script passes the URL to `curl` through `--config` process substitution, never on the command line.
 - **Host**: `--host`, then `AGRO_HOST`, then `SANDBOX_NAME`, then `hostname`. The header prints `<user>@<host>`.
 - **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
 - **Herdr location**: Inside Herdr, `herdr pane current` detects the workspace, tab, and pane automatically and resolves labels alongside IDs when available. Outside Herdr, the script omits the location line.
@@ -153,7 +154,7 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 
 - **Timeout**: `ESCALATE_TIMEOUT` seconds per Slack or Herdr call (default `10`).
 
-**Verify without sending:** pass `--dry-run`. The dry run redacts the webhook URL and prints the supervisor target, `webhookConfigured` (`true` or `false`), and the rendered message.
+**Verify without sending:** pass `--dry-run`. The dry run redacts the webhook URL and prints the supervisor target, `webhookConfigured` (`true` or `false`), `webhookProvider` (`"teams"` or `"slack"`), and the rendered message.
 
 ## Legacy Slack Web API helpers
 
