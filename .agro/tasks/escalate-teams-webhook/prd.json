@@ -4,6 +4,7 @@
   "branchName": "feat/1785-escalate-teams-webhook",
   "description": "Support Microsoft Teams Incoming Webhook (AGRO_ESCALATE_TEAMS_WEBHOOK_URL) in agro escalate with priority over Slack.",
   "review": true,
+  "pr": 1786,
   "userStories": [
     {
       "id": "US-001",
@@ -16,8 +17,9 @@
         "`pnpm typecheck` exits `0`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "78fcc74bd6ef897cb59112c7186d6d4936233b31",
+      "notes": "executed: npx vitest run .agro/cli/src/lib/__tests__/secrets.test.ts (exit 0, 17/17 passed); executed: pnpm typecheck (exit 0); verified COMPOSE_SECRET_KEYS unchanged.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/secrets.ts",
