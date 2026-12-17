@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1785-escalate-teams-webhook",
+  "description": "Support Microsoft Teams Incoming Webhook (AGRO_ESCALATE_TEAMS_WEBHOOK_URL) in agro escalate with priority over Slack.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Allow Teams escalation webhook in CLI secrets",
+      "description": "As an operator, I want `agro secret set AGRO_ESCALATE_TEAMS_WEBHOOK_URL` to store the Teams webhook URL so the escalate script reads the secret from `.env`.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/secrets.ts` includes `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` in `SECRET_KEYS` and leaves `COMPOSE_SECRET_KEYS` unchanged.",
+        "`.agro/cli/src/lib/__tests__/secrets.test.ts` asserts `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` is in `SECRET_KEYS` and round-trips through `setSecret` and `readSecret`.",
+        "`npx vitest run .agro/cli/src/lib/__tests__/secrets.test.ts` exits `0`.",
+        "`pnpm typecheck` exits `0`."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/secrets.ts",
+        ".agro/cli/src/lib/__tests__/secrets.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Add Teams webhook priority and Adaptive Card delivery to escalate.sh",
+      "description": "As an operator, I want `agro escalate` to send an Adaptive Card to `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` when set so that Teams replaces Slack for escalations.",
+      "acceptanceCriteria": [
+        "`.agro/skills/escalate/scripts/escalate.sh` resolves `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` and `AGRO_ESCALATE_SLACK_WEBHOOK_URL` from `env` first, then `agro_env_file`, stripping matching surrounding quotes.",
+        "When `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` is non-empty, `escalate.sh` selects `teams` as the active webhook provider and skips Slack even if `AGRO_ESCALATE_SLACK_WEBHOOK_URL` is set.",
+        "When `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` is unset, `escalate.sh` selects `slack` as the active webhook provider and preserves existing Slack payload, formatting, and destination schema.",
+        "When `teams` is active, `escalate.sh` posts a Microsoft Teams Workflows Adaptive Card (`version: \"1.4\"`) using Markdown and Unicode severity indicators through `curl --config` process substitution without leaking the URL on CLI args, `--dry-run`, or `.agro/logs/escalations.jsonl`.",
+        "`--dry-run` outputs `{dryRun, supervisor, webhookProvider, webhookConfigured, severity, text}` with URLs redacted, and `destinations` carries `teams: {ok, reason}` when `teams` is active or `slack: {ok, reason}` when `slack` is active.",
+        "HTTP 2xx marks delivery as `ok: true`; non-2xx or `curl` failure returns exit `0` with `ok: false` when supervisor also did not deliver.",
+        "`bash -n .agro/skills/escalate/scripts/escalate.sh` and `shellcheck -x .agro/skills/escalate/scripts/escalate.sh` exit `0`.",
+        "`npx vitest run .agro/scripts/__tests__/escalate-env.test.ts` and `bash .agro/skills/escalate/scripts/test-escalate-decision.sh` exit `0`."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/escalate/scripts/escalate.sh",
+        ".agro/scripts/__tests__/escalate-env.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Document Teams escalation webhook and update changelog",
+      "description": "As an operator, I want setup instructions for `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` in configuration docs and `CHANGELOG.md` so that I know how to enable Teams escalations.",
+      "acceptanceCriteria": [
+        "`.example.env` documents `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` and states its priority over Slack.",
+        "`.agro/skills/escalate/SKILL.md` documents `AGRO_ESCALATE_TEAMS_WEBHOOK_URL`, Teams priority over Slack, `webhookProvider` in `--dry-run`, and `destinations.teams`.",
+        "`docs/configuration.md` lists `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` in the `.env` container-read list and the Secrets allow-list.",
+        "`docs/integrations/slack.md` notes in Section 11 that `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` replaces Slack when set.",
+        "`CHANGELOG.md` adds one entry under `## [Unreleased]` linking `#1785`.",
+        "`npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/scripts/__tests__/sandbox-routing.test.ts` exits `0`."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".example.env",
+        ".agro/skills/escalate/SKILL.md",
+        "docs/configuration.md",
+        "docs/integrations/slack.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Capture manual review evidence for Teams and Slack escalation",
+      "description": "As a reviewer, I want a recorded command transcript at `.agro/tasks/escalate-teams-webhook/evidence/manual-review.md` so that I can verify Teams and Slack escalation behavior from fresh state.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/escalate-teams-webhook/evidence/manual-review.md` records `--dry-run` for default Slack, Teams priority over Slack with URL redaction, and invalid `--severity` failure (exit `64`) using fresh temp state and inline environment variables.",
+        "The run removes all temporary directories created for evidence capture."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/escalate-teams-webhook/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
