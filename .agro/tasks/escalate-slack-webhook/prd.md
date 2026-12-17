@@ -102,3 +102,7 @@ None.
 - [ ] All affected docs, skill instructions, `.example.env`, and `CHANGELOG.md` match webhook delivery.
 
 ## Lessons
+
+- **Pre-existing `pnpm security:audit` advisories blocked CI on `development`:** `CI: Harness/Typecheck, Build & Test` failed on `vite <7.3.8` (`GHSA-p4f5-76q4-ffq7`) and `semver <7.8.6` (`GHSA-rfgr-cjwv-66j6`). Outcome: fixed in this PR (operator-approved `US-004`, commit `74497bac`).
+- **Vitest default thread pool hung in sandbox:** Running `pnpm test` without `--pool=forks` hung for 20+ minutes; `./node_modules/.bin/vitest run --pool=forks` completed in 516ms. Outcome: dropped (environment/tooling friction, no repo defect).
+- **`.agro/tasks/escalation-config/prd.md` absent from worktree:** That file is untracked on `development` and not part of the branch checkout. Outcome: dropped (untracked local file outside branch scope).
