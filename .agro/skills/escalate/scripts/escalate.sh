@@ -112,29 +112,62 @@ else
 fi
 branch=$(git -C "$HARNESS" rev-parse --abbrev-ref HEAD 2>/dev/null || echo unknown)
 
+herdr_query() {
+  if command -v timeout >/dev/null 2>&1; then
+    timeout "$TIMEOUT" herdr "$@" 2>/dev/null || true
+  else
+    herdr "$@" 2>/dev/null || true
+  fi
+}
+
+format_herdr_segment() {
+  local kind=$1 label=$2 id=$3
+  if [ -n "$label" ] && [ -n "$id" ] && [ "$label" != "$id" ]; then
+    printf '%s %s (%s)' "$kind" "$label" "$id"
+  elif [ -n "$id" ]; then
+    printf '%s %s' "$kind" "$id"
+  elif [ -n "$label" ]; then
+    printf '%s %s' "$kind" "$label"
+  fi
+}
+
 pane_id='' tab_id='' herdr_location=''
 if command -v herdr >/dev/null 2>&1; then
-  if command -v timeout >/dev/null 2>&1; then
-    pane_json=$(timeout "$TIMEOUT" herdr pane current 2>/dev/null || true)
-  else
-    pane_json=$(herdr pane current 2>/dev/null || true)
-  fi
+  pane_json=$(herdr_query pane current)
   if [ -n "$pane_json" ]; then
     pane_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.pane_id // empty' 2>/dev/null || true)
     tab_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.tab_id // empty' 2>/dev/null || true)
     if [ -n "$pane_id" ]; then
       workspace_id=$(printf '%s' "$pane_json" | jq -r '.result.pane.workspace_id // empty' 2>/dev/null || true)
-      tab_label=$(printf '%s' "$pane_json" | jq -r '.result.pane.label // empty' 2>/dev/null || true)
-      herdr_parts=()
-      [ -n "$workspace_id" ] && herdr_parts+=("workspace $workspace_id")
-      if [ -n "$tab_label" ] && [ -n "$tab_id" ]; then
-        herdr_parts+=("tab $tab_label ($tab_id)")
-      elif [ -n "$tab_id" ]; then
-        herdr_parts+=("tab $tab_id")
-      elif [ -n "$tab_label" ]; then
-        herdr_parts+=("tab $tab_label")
+      pane_label=$(printf '%s' "$pane_json" | jq -r '.result.pane.label // empty' 2>/dev/null || true)
+      pane_agent=$(printf '%s' "$pane_json" | jq -r '.result.pane.agent // empty' 2>/dev/null || true)
+      workspace_label=''
+      if [ -n "$workspace_id" ]; then
+        ws_json=$(herdr_query workspace list)
+        if [ -n "$ws_json" ]; then
+          workspace_label=$(printf '%s' "$ws_json" | jq -r --arg ws "$workspace_id" '(.result.workspaces // [])[] | select(.workspace_id == $ws) | (.label // .name // empty)' 2>/dev/null | head -n 1 || true)
+        fi
       fi
-      herdr_parts+=("pane $pane_id")
+      tab_label=''
+      if [ -n "$tab_id" ]; then
+        tab_json=$(herdr_query tab get "$tab_id")
+        if [ -n "$tab_json" ]; then
+          tab_label=$(printf '%s' "$tab_json" | jq -r '.result.tab.label // .result.tab.name // empty' 2>/dev/null || true)
+        fi
+      fi
+      [ -n "$tab_label" ] || tab_label="$pane_label"
+      agent_name=''
+      agent_json=$(herdr_query agent get "$pane_id")
+      if [ -n "$agent_json" ]; then
+        agent_name=$(printf '%s' "$agent_json" | jq -r '.result.agent.name // .result.agent.agent // empty' 2>/dev/null || true)
+      fi
+      [ -n "$agent_name" ] || agent_name="$pane_agent"
+      herdr_parts=()
+      [ -n "$workspace_id" ] && herdr_parts+=("$(format_herdr_segment workspace "$workspace_label" "$workspace_id")")
+      if [ -n "$tab_id" ] || [ -n "$tab_label" ]; then
+        herdr_parts+=("$(format_herdr_segment tab "$tab_label" "$tab_id")")
+      fi
+      herdr_parts+=("$(format_herdr_segment pane "$agent_name" "$pane_id")")
       herdr_location=$(printf '%s · ' "${herdr_parts[@]}")
       herdr_location="${herdr_location% · }"
     fi

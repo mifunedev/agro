@@ -138,7 +138,7 @@ A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stde
 - **Slack webhook**: `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`). The script passes the URL to `curl` through `--config` process substitution, never on the command line.
 - **Host**: `--host`, then `AGRO_HOST`, then `SANDBOX_NAME`, then `hostname`. The header prints `<user>@<host>`.
 - **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
-- **Herdr location**: `herdr pane current` detects the current Herdr workspace, tab, and pane automatically. The script omits the location line outside Herdr.
+- **Herdr location**: `herdr pane current` detects the current Herdr workspace, tab, and pane automatically, and resolves workspace, tab, and agent/pane labels alongside IDs when available. The script omits the location line outside Herdr.
 - **Resume command**: `--resume` sets a copy-pasteable resume command. Inside Herdr, the default is `herdr agent attach <pane_id>` (or `herdr tab focus <tab_id>` when only `tab_id` resolves).
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
 - **Harness root**: `AGRO_PROJECT_ROOT`, then four levels above the script.

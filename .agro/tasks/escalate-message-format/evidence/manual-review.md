@@ -11,7 +11,19 @@ tmp=$(mktemp -d) && trap 'rm -rf "$tmp"' EXIT && \
 cat <<'EOF' > "$tmp/herdr"
 #!/usr/bin/env bash
 if [ "$1" = "pane" ] && [ "$2" = "current" ]; then
-  printf '{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t8","label":"advisor-escalate","pane_id":"wE:pA"}}}\n'
+  printf '{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t8","pane_id":"wE:pA"}}}\n'
+  exit 0
+fi
+if [ "$1" = "workspace" ] && [ "$2" = "list" ]; then
+  printf '{"result":{"workspaces":[{"workspace_id":"wE","label":"antigravity"}]}}\n'
+  exit 0
+fi
+if [ "$1" = "tab" ] && [ "$2" = "get" ] && [ "$3" = "wE:t8" ]; then
+  printf '{"result":{"tab":{"tab_id":"wE:t8","label":"advisor-escalate"}}}\n'
+  exit 0
+fi
+if [ "$1" = "agent" ] && [ "$2" = "get" ] && [ "$3" = "wE:pA" ]; then
+  printf '{"result":{"agent":{"pane_id":"wE:pA","name":"agy"}}}\n'
   exit 0
 fi
 exit 1
@@ -43,14 +55,14 @@ bash .agro/skills/escalate/scripts/escalate.sh \
   "dryRun": true,
   "supervisor": "",
   "webhookConfigured": true,
-  "text": "*Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA\n*Resume:* `herdr agent attach wE:pA`\n_2026-12-17T06:20:38Z_"
+  "text": "*Escalation* (sandbox@prod-node-1 · development)\nDeploy blocked by missing approval\n\n*Needs:* Approve production rollout\n*Response:* Deployment paused after preflight check ...\n*Where:* workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)\n*Resume:* `herdr agent attach wE:pA`\n_2026-12-17T06:30:02Z_"
 }
 ```
 
 ### Verified
 
 - Header renders `<user>@<host>` as `sandbox@prod-node-1`.
-- `*Where:*` renders `workspace wE · tab advisor-escalate (wE:t8) · pane wE:pA`.
+- `*Where:*` renders `workspace antigravity (wE) · tab advisor-escalate (wE:t8) · pane agy (wE:pA)`.
 - `*Response:*` is truncated at 40 characters with `...`: `Deployment paused after preflight check ...`.
 - `*Resume:*` is auto-derived from the Herdr pane ID as `` `herdr agent attach wE:pA` ``.
 

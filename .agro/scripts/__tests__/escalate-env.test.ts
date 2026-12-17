@@ -217,14 +217,26 @@ describe("escalate message formatting", () => {
     expect(withSandbox).toMatch(/^\*Escalation\* \(alice@sbx-host · /);
   });
 
-  it("auto-detects Herdr pane location and derives copy-pasteable resume command", () => {
+  it("auto-detects Herdr workspace, tab, and agent labels alongside IDs and derives resume command", () => {
     const fixture = makeFixture();
     writeFileSync(
       join(fixture.bin, "herdr"),
       [
         "#!/usr/bin/env bash",
         'if [ "$1" = "pane" ] && [ "$2" = "current" ]; then',
-        '  printf \'{"result":{"pane":{"workspace_id":"ws-1","tab_id":"tab-2","label":"build","pane_id":"pane-3"}}}\\n\'',
+        '  printf \'{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t1","pane_id":"wE:p1"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "workspace" ] && [ "$2" = "list" ]; then',
+        '  printf \'{"result":{"workspaces":[{"workspace_id":"wE","label":"antigravity"}]}}\\n\'',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "tab" ] && [ "$2" = "get" ] && [ "$3" = "wE:t1" ]; then',
+        '  printf \'{"result":{"tab":{"tab_id":"wE:t1","label":"supervisor"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        'if [ "$1" = "agent" ] && [ "$2" = "get" ] && [ "$3" = "wE:p1" ]; then',
+        '  printf \'{"result":{"agent":{"pane_id":"wE:p1","name":"agy"}}}\\n\'',
         "  exit 0",
         "fi",
         "exit 1",
@@ -239,8 +251,34 @@ describe("escalate message formatting", () => {
       { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
     );
     const { text } = JSON.parse(stdout) as { text: string };
-    expect(text).toContain("*Where:* workspace ws-1 · tab build (tab-2) · pane pane-3");
-    expect(text).toContain("*Resume:* `herdr agent attach pane-3`");
+    expect(text).toContain("*Where:* workspace antigravity (wE) · tab supervisor (wE:t1) · pane agy (wE:p1)");
+    expect(text).toContain("*Resume:* `herdr agent attach wE:p1`");
+  });
+
+  it("falls back to bare Herdr IDs when secondary label lookups fail or return empty", () => {
+    const fixture = makeFixture();
+    writeFileSync(
+      join(fixture.bin, "herdr"),
+      [
+        "#!/usr/bin/env bash",
+        'if [ "$1" = "pane" ] && [ "$2" = "current" ]; then',
+        '  printf \'{"result":{"pane":{"workspace_id":"wE","tab_id":"wE:t1","pane_id":"wE:p1"}}}\\n\'',
+        "  exit 0",
+        "fi",
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const stdout = execFileSync(
+      "bash",
+      [ESCALATE, "--dry-run", "--summary", "stuck", "--needs", "approve"],
+      { env: baseEnv(fixture, { USER: "bob", AGRO_HOST: "brain-1" }), encoding: "utf8" },
+    );
+    const { text } = JSON.parse(stdout) as { text: string };
+    expect(text).toContain("*Where:* workspace wE · tab wE:t1 · pane wE:p1");
+    expect(text).toContain("*Resume:* `herdr agent attach wE:p1`");
   });
 
   it("falls back to herdr tab focus when pane_id is empty and tab_id is present", () => {
