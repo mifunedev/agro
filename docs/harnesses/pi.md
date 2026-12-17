@@ -6,7 +6,7 @@ title: "Pi"
 
 Pi is a customizable coding harness. Install Pi with `agro harness install pi`.
 
-In this checkout, the Pi startup default is `openai-codex/gpt-6.3-astra` with `medium` thinking.
+This checkout sets no project `defaultProvider` or `defaultModel`, so Pi uses the operator's configuration or model selection with `medium` thinking.
 
 ## Install
 

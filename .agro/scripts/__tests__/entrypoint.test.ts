@@ -330,8 +330,10 @@ describe("client-slack bridge supervisor", () => {
     expect(text).toContain("ctx is stale");
     expect(text).toContain("pkill -f 'pi-messenger-bridge/dist/index.js'");
     const piLine = text.split("\n").find((l) => /^\s*pi --extension/.test(l)) ?? "";
+    expect(text).toContain('SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"');
     expect(piLine).toContain("--approve");
     expect(piLine).toContain('--extension "$RECOVERY_ENTRY"');
+    expect(piLine).toContain('--append-system-prompt "$SLACK_PROMPT_FILE"');
     expect(piLine).not.toContain("--mode rpc");
     expect(piLine).not.toContain("tee");
     expect(piLine).toContain('2>>"$LOG"');

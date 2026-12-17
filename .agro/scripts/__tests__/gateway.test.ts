@@ -139,7 +139,7 @@ describe("gateway client-session launcher", () => {
   });
 
   it("reconciles the installed bridge when the reviewed fork pin changes", () => {
-    expect(gateway()).toContain('FORK_PIN="github:ryaneggz/pi-messenger-bridge#2a543d15235656aa2321310c1a0378df8dd3a6fa"');
+    expect(gateway()).toContain('FORK_PIN="github:ryaneggz/pi-messenger-bridge#468f02c8fc4a53779bb5dc737b3ecd63e7e24c21"');
     expect(gateway()).toContain(".agro-pin");
     expect(gateway()).toContain('installed_pin" != "$FORK_PIN');
     expect(gateway()).toContain('printf \'%s\\n\' "$FORK_PIN" >"$bridge_pin_file"');
@@ -1313,7 +1313,7 @@ describe("gateway US-005: pre-launch Slack preflight checks", () => {
   });
 });
 
-const FORK_PIN = "github:ryaneggz/pi-messenger-bridge#2a543d15235656aa2321310c1a0378df8dd3a6fa";
+const FORK_PIN = "github:ryaneggz/pi-messenger-bridge#468f02c8fc4a53779bb5dc737b3ecd63e7e24c21";
 
 describe("gateway US-010: foreground Pi launch, bridge pin check, and failure lock release", () => {
   it("skips npm install when bridge entry exists and .agro-pin matches FORK_PIN", async () => {
@@ -1371,7 +1371,7 @@ describe("gateway US-010: foreground Pi launch, bridge pin check, and failure lo
     expect(readFileSync(join(bridgeDir, ".agro-pin"), "utf8").trim()).toBe(FORK_PIN);
   });
 
-  it("passes exact --extension BRIDGE_ENTRY --extension RECOVERY_ENTRY --approve args to pi in foreground without tmux", async () => {
+  it("passes exact --extension BRIDGE_ENTRY --extension RECOVERY_ENTRY --append-system-prompt SLACK_PROMPT_FILE --approve args to pi in foreground without tmux", async () => {
     const t = slackFixture();
     const piArgsFile = join(t.harness, "pi-args.txt");
     writeFileSync(
@@ -1393,8 +1393,28 @@ describe("gateway US-010: foreground Pi launch, bridge pin check, and failure lo
       join(t.harness, ".pi", "bridge", "node_modules", "pi-messenger-bridge", "dist", "index.js"),
       "--extension",
       join(t.harness, ".pi", "bridge-recovery", "index.ts"),
+      "--append-system-prompt",
+      join(t.harness, ".pi", "slack-prompt.md"),
       "--approve",
     ]);
+  });
+
+  it("exports SLACK_PROMPT_FILE into the headless supervisor environment", async () => {
+    const t = slackFixture();
+    const promptEnvFile = join(t.harness, "prompt-env.txt");
+    writeFileSync(
+      join(t.harness, ".devcontainer", "client-slack-supervise.sh"),
+      `#!/usr/bin/env bash\nprintf '%s\\n' "$SLACK_PROMPT_FILE" > "${promptEnvFile}"\nexec pi --extension "\${BRIDGE_ENTRY:-x}" --extension "\${RECOVERY_ENTRY:-y}" --append-system-prompt "\${SLACK_PROMPT_FILE:-z}" --approve\n`,
+      { mode: 0o755 },
+    );
+
+    const result = await t.run(["slack", "--headless"], {
+      PI_SLACK_APP_TOKEN: "xapp-headless-prompt",
+      PI_SLACK_BOT_TOKEN: "xoxb-headless-prompt",
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(readFileSync(promptEnvFile, "utf8").trim()).toBe(join(t.harness, ".pi", "slack-prompt.md"));
   });
 
   it("prints failure to stderr, releases slack.owner.lock, exits nonzero, and prints no readiness message when npm install fails", async () => {
