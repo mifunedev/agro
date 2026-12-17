@@ -1,5 +1,5 @@
 import { spawn } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,6 +9,7 @@ import { loadRequiredBotScopes } from "../slack-preflight.mjs";
 const ROOT = join(import.meta.dirname, "../../..");
 const GATEWAY = join(ROOT, ".agro/scripts/gateway.sh");
 const WIZARD = join(ROOT, ".agro/scripts/slack-wizard.mjs");
+const AGRO_DIST = join(ROOT, ".agro/cli/dist/agro.js");
 const REQUIRED_BOT_SCOPES = loadRequiredBotScopes(join(ROOT, ".pi/install/slack-manifest.yaml"));
 
 let defaultSlackApiUrl = "";
@@ -516,8 +517,9 @@ function spawnInteractivePty(
     "cmd = cfg['cmd']",
     "steps = cfg['steps']",
     "timeout = cfg['timeout']",
+    "child_env = cfg['env']",
     "master_fd, slave_fd = pty.openpty()",
-    "proc = subprocess.Popen(cmd, stdin=slave_fd, stdout=slave_fd, stderr=subprocess.PIPE, close_fds=True)",
+    "proc = subprocess.Popen(cmd, stdin=slave_fd, stdout=slave_fd, stderr=subprocess.PIPE, env=child_env, close_fds=True)",
     "os.close(slave_fd)",
     "out_chunks = []",
     "err_chunks = []",
@@ -585,13 +587,18 @@ function spawnInteractivePty(
   ].join("\n");
 
   return new Promise((resolve, reject) => {
+    const childEnv: Record<string, string> = {};
+    for (const [k, v] of Object.entries(options.env)) {
+      if (v !== undefined) childEnv[k] = v;
+    }
     const payload = JSON.stringify({
       cmd,
       steps: options.steps,
       timeout: options.timeoutSec ?? 10,
+      env: childEnv,
     });
     const child = spawn("python3", ["-c", pyScript, payload], {
-      env: options.env,
+      env: process.env,
       cwd: options.cwd,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -662,6 +669,7 @@ describe("US-007: guide first-time configuration", () => {
       steps: [
         { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
         { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: "n" },
       ],
     });
 
@@ -691,7 +699,10 @@ describe("US-007: guide first-time configuration", () => {
     const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
       env: wizardBaseEnv({ PI_SLACK_BOT_TOKEN: "xoxb-existing-bot" }),
       cwd: temp,
-      steps: [{ waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` }],
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Save to", send: "n" },
+      ],
     });
 
     expect(result.status, result.stderr).toBe(0);
@@ -714,7 +725,10 @@ describe("US-007: guide first-time configuration", () => {
     const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
       env: wizardBaseEnv({ PI_SLACK_APP_TOKEN: "xapp-existing-app" }),
       cwd: temp,
-      steps: [{ waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` }],
+      steps: [
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: "n" },
+      ],
     });
 
     expect(result.status, result.stderr).toBe(0);
@@ -749,7 +763,10 @@ describe("US-007: guide first-time configuration", () => {
     const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
       env: wizardBaseEnv({ SLACK_API_BASE_URL: url, PI_SLACK_BOT_TOKEN: "xoxb-existing" }),
       cwd: temp,
-      steps: [{ waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${expectedApp}XY\x7f\x7f\r` }],
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${expectedApp}XY\x7f\x7f\r` },
+        { waitFor: "Save to", send: "n" },
+      ],
     });
 
     expect(result.status, result.stderr).toBe(0);
@@ -799,6 +816,7 @@ describe("US-007: guide first-time configuration", () => {
         { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-bad-attempt\r" },
         { waitFor: "Retry PI_SLACK_BOT_TOKEN", send: "r" },
         { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-good-retry\r" },
+        { waitFor: "Save to", send: "n" },
       ],
     });
 
@@ -898,6 +916,7 @@ describe("US-007: guide first-time configuration", () => {
         { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-nocolor-bad\r" },
         { waitFor: "Retry PI_SLACK_BOT_TOKEN", send: "r" },
         { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-nocolor-good\r" },
+        { waitFor: "Save to", send: "n" },
       ],
     });
 
@@ -907,5 +926,238 @@ describe("US-007: guide first-time configuration", () => {
     expect(result.stderr).not.toMatch(/\x1b\[/);
     expect(result.stdout).toContain("Step 1 of 2");
     expect(result.stdout).toContain("Step 2 of 2");
+  });
+});
+
+function realWizardGatewayFixture() {
+  const t = wizardFixture();
+  rmSync(join(t.harness, ".agro", "scripts", "slack-wizard.mjs"), { force: true });
+  return t;
+}
+
+describe("US-008: confirm or cancel setup", () => {
+  it.each([
+    { label: "n", key: "n" },
+    { label: "Enter (default No)", key: "\r" },
+    { label: "Ctrl-C", key: "\x03" },
+    { label: "Escape", key: "\x1b" },
+  ])("displays resolved storage file path and exits 0 with zero writes when declined via $label", async ({ key }) => {
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us008-"));
+    tempDirs.push(temp);
+    const harness = join(temp, "harness");
+    const home = join(temp, "home");
+    mkdirSync(join(harness, ".agro"), { recursive: true });
+    mkdirSync(home, { recursive: true });
+    const envFile = join(harness, ".env");
+    const originalContent = "OTHER_KEY=keep-me\n";
+    writeFileSync(envFile, originalContent, { mode: 0o600 });
+    const originalBytes = readFileSync(envFile);
+
+    const appSecret = "xapp-decline-app-secret";
+    const botSecret = "xoxb-decline-bot-secret";
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ HOME: home, AGRO_BIN: AGRO_DIST }),
+      cwd: harness,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: key },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).toContain(envFile);
+    expect(result.stdout).toContain("PI_SLACK_APP_TOKEN");
+    expect(result.stdout).toContain("PI_SLACK_BOT_TOKEN");
+    expect(result.stdout.toLowerCase()).toContain("cancel");
+    expect(result.stdout + result.stderr).not.toContain(appSecret);
+    expect(result.stdout + result.stderr).not.toContain(botSecret);
+    expect(readFileSync(envFile)).toEqual(originalBytes);
+    expect(existsSync(join(home, ".pi", "msg-bridge.json"))).toBe(false);
+  });
+
+  it("persists validated keys via agro secret set with mode 0600 and preserves unrelated keys on confirm", async () => {
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us008-"));
+    tempDirs.push(temp);
+    const harness = join(temp, "harness");
+    mkdirSync(join(harness, ".agro"), { recursive: true });
+    const envFile = join(harness, ".env");
+    writeFileSync(envFile, "OTHER_KEY=keep-me\nGH_TOKEN=ghp_unrelated_keep\n", { mode: 0o644 });
+
+    const appSecret = "xapp-confirm-app-secret";
+    const botSecret = "xoxb-confirm-bot-secret";
+
+    const result = await spawnInteractivePty(["node", "--", WIZARD, "--env-file", envFile], {
+      env: wizardBaseEnv({ AGRO_BIN: AGRO_DIST }),
+      cwd: harness,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: "y" },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).toContain(envFile);
+    expect(result.stdout + result.stderr).not.toContain(appSecret);
+    expect(result.stdout + result.stderr).not.toContain(botSecret);
+
+    const saved = readFileSync(envFile, "utf8");
+    expect(saved).toContain("OTHER_KEY=keep-me");
+    expect(saved).toContain("GH_TOKEN=ghp_unrelated_keep");
+    expect(saved).toContain(`PI_SLACK_APP_TOKEN=${appSecret}`);
+    expect(saved).toContain(`PI_SLACK_BOT_TOKEN=${botSecret}`);
+    expect(statSync(envFile).mode & 0o777).toBe(0o600);
+  });
+
+  it("falls back to repo .agro/cli/dist/agro.js when agro is not on PATH", async () => {
+    const temp = mkdtempSync(join(tmpdir(), "slack-wizard-us008-"));
+    tempDirs.push(temp);
+    const harness = join(temp, "harness");
+    mkdirSync(join(harness, ".agro"), { recursive: true });
+    const envFile = join(harness, ".env");
+
+    const appSecret = "xapp-fallback-app-secret";
+    const botSecret = "xoxb-fallback-bot-secret";
+    const filteredPath = (process.env.PATH ?? "")
+      .split(":")
+      .filter((dir) => dir && !existsSync(join(dir, "agro")))
+      .join(":");
+    const env = wizardBaseEnv({ PATH: filteredPath });
+    delete env.AGRO_BIN;
+
+    const result = await spawnInteractivePty([process.execPath, "--", WIZARD, "--env-file", envFile], {
+      env,
+      cwd: harness,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: "y" },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(existsSync(envFile)).toBe(true);
+    const saved = readFileSync(envFile, "utf8");
+    expect(saved).toContain(`PI_SLACK_APP_TOKEN=${appSecret}`);
+    expect(saved).toContain(`PI_SLACK_BOT_TOKEN=${botSecret}`);
+    expect(statSync(envFile).mode & 0o777).toBe(0o600);
+  });
+
+  it("canceling at confirmation via gateway.sh slack exits 0 with zero writes and does not launch Pi", async () => {
+    const t = realWizardGatewayFixture();
+    const envFile = join(t.harness, ".env");
+    writeFileSync(envFile, "UNRELATED=stay\n", { mode: 0o600 });
+    const originalBytes = readFileSync(envFile);
+
+    const result = await spawnInteractivePty(["bash", GATEWAY, "slack"], {
+      env: { ...t.baseEnv, AGRO_BIN: AGRO_DIST },
+      cwd: t.temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: "xapp-gw-cancel-app\r" },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: "xoxb-gw-cancel-bot\r" },
+        { waitFor: "Save to", send: "n" },
+      ],
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stdout).toContain(envFile);
+    expect(result.stdout).not.toContain("started");
+    expect(readFileSync(envFile)).toEqual(originalBytes);
+    expect(existsSync(join(t.home, ".pi", "msg-bridge.json"))).toBe(false);
+    expect(existsSync(t.npmLog)).toBe(false);
+    expect(existsSync(t.piEnv)).toBe(false);
+  });
+
+  it("saves via agro secret set, continues directly to Pi launch, and skips setup on the next run", async () => {
+    const t = realWizardGatewayFixture();
+    const appSecret = "xapp-e2e-launch-app";
+    const botSecret = "xoxb-e2e-launch-bot";
+
+    const first = await spawnInteractivePty(["bash", GATEWAY, "slack"], {
+      env: { ...t.baseEnv, AGRO_BIN: AGRO_DIST },
+      cwd: t.temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: "y" },
+      ],
+    });
+
+    expect(first.status, first.stderr).toBe(0);
+    expect(first.remainingSteps).toBe(0);
+    expect(first.stdout).toContain(join(t.harness, ".devcontainer", ".env"));
+    expect(first.stdout + first.stderr).not.toContain(appSecret);
+    expect(first.stdout + first.stderr).not.toContain(botSecret);
+
+    const storedEnvPath = join(t.harness, ".env");
+    expect(existsSync(storedEnvPath)).toBe(true);
+    expect(statSync(storedEnvPath).mode & 0o777).toBe(0o600);
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      [`PI_SLACK_APP_TOKEN=${appSecret}`, `PI_SLACK_BOT_TOKEN=${botSecret}`, ""].join("\n"),
+    );
+    expect(existsSync(join(t.home, ".pi", "msg-bridge.json"))).toBe(true);
+
+    rmSync(t.piEnv, { force: true });
+
+    const second = await spawnInteractivePty(["bash", GATEWAY, "slack"], {
+      env: { ...t.baseEnv, AGRO_BIN: AGRO_DIST },
+      cwd: t.temp,
+      steps: [],
+    });
+
+    expect(second.status, second.stderr).toBe(0);
+    expect(second.stdout).not.toContain("Slack Setup Wizard");
+    expect(second.stdout).not.toContain("Enter PI_SLACK");
+    expect(second.stdout).not.toContain("Save to");
+    expect(readFileSync(t.piEnv, "utf8")).toBe(
+      [`PI_SLACK_APP_TOKEN=${appSecret}`, `PI_SLACK_BOT_TOKEN=${botSecret}`, ""].join("\n"),
+    );
+  });
+
+  it("exits nonzero with a redacted error and does not launch Pi when agro secret set fails", async () => {
+    const t = realWizardGatewayFixture();
+    const failingAgro = join(t.temp, "failing-agro");
+    writeFileSync(
+      failingAgro,
+      [
+        "#!/usr/bin/env bash",
+        "read -r secret_val || true",
+        'echo "write failed for $3 value=$secret_val" >&2',
+        "exit 1",
+        "",
+      ].join("\n"),
+      { mode: 0o755 },
+    );
+
+    const appSecret = "xapp-fail-save-app";
+    const botSecret = "xoxb-fail-save-bot";
+
+    const result = await spawnInteractivePty(["bash", GATEWAY, "slack"], {
+      env: { ...t.baseEnv, AGRO_BIN: failingAgro },
+      cwd: t.temp,
+      steps: [
+        { waitFor: "Enter PI_SLACK_APP_TOKEN", send: `${appSecret}\r` },
+        { waitFor: "Enter PI_SLACK_BOT_TOKEN", send: `${botSecret}\r` },
+        { waitFor: "Save to", send: "y" },
+      ],
+    });
+
+    expect(result.status).not.toBe(0);
+    expect(result.remainingSteps).toBe(0);
+    expect(result.stderr).toContain("PI_SLACK_APP_TOKEN");
+    expect(result.stderr).toContain("agro secret set");
+    expect(result.stderr).toContain("[REDACTED]");
+    expect(result.stdout + result.stderr).not.toContain(appSecret);
+    expect(result.stdout + result.stderr).not.toContain(botSecret);
+    expect(result.stderr).not.toContain("xapp-");
+    expect(result.stderr).not.toContain("xoxb-");
+    expect(existsSync(t.piEnv)).toBe(false);
+    expect(existsSync(join(t.home, ".pi", "msg-bridge.json"))).toBe(false);
   });
 });

@@ -128,6 +128,7 @@ _read_env_key() {
 
 resolve_slack_tokens() {
   local val
+  SLACK_ENV="$(agro_env_file "$HARNESS")"
   if [ -z "${PI_SLACK_APP_TOKEN:-}" ]; then
     val=$(_read_env_key "$SLACK_ENV" PI_SLACK_APP_TOKEN) || val=""
     [ -n "$val" ] && export PI_SLACK_APP_TOKEN="$val"

@@ -1,7 +1,11 @@
 #!/usr/bin/env node
-import { resolve } from "node:path";
+import { spawnSync } from "node:child_process";
+import { basename, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { checkAppToken, checkBotToken, formatFailure, redactTokens } from "./slack-preflight.mjs";
+
+const SCRIPT_DIR = dirname(fileURLToPath(import.meta.url));
+const FALLBACK_AGRO_CLI = resolve(SCRIPT_DIR, "../cli/dist/agro.js");
 
 export const TOKEN_SPECS = [
   {
@@ -222,16 +226,126 @@ async function readRetryChoice(keyName, { stdin, stdout, colors }) {
   }
 }
 
+async function readConfirmChoice(storagePath, { stdin, stdout, colors }) {
+  const canRaw = Boolean(stdin.isTTY && typeof stdin.setRawMode === "function");
+  const wasRaw = Boolean(canRaw && stdin.isRaw);
+  if (canRaw) {
+    stdin.setRawMode(true);
+  }
+  stdin.resume();
+
+  let onData;
+  let onEnd;
+  try {
+    return await new Promise((resolveChoice) => {
+      let done = false;
+
+      const finish = (confirmed) => {
+        if (done) return;
+        done = true;
+        resolveChoice(confirmed);
+      };
+
+      onData = (chunk) => {
+        const text = typeof chunk === "string" ? chunk : chunk.toString("utf8");
+        for (let i = 0; i < text.length; i += 1) {
+          const ch = text[i];
+          if (ch === "y" || ch === "Y") {
+            stdout.write("yes\n");
+            finish(true);
+            return;
+          }
+          if (ch === "n" || ch === "N" || ch === "c" || ch === "C" || ch === "\r" || ch === "\n" || ch === "\x03" || ch === "\x04") {
+            stdout.write("no\n");
+            finish(false);
+            return;
+          }
+          if (ch === "\x1b") {
+            const skipTo = skipEscapeSequence(text, i);
+            if (skipTo >= 0) {
+              i = skipTo;
+              continue;
+            }
+            stdout.write("no\n");
+            finish(false);
+            return;
+          }
+        }
+      };
+
+      onEnd = () => {
+        stdout.write("\n");
+        finish(false);
+      };
+
+      stdin.on("data", onData);
+      stdin.on("end", onEnd);
+      stdout.write(colors.yellow(`Save to ${storagePath}? [y/N]: `));
+    });
+  } finally {
+    if (onData) stdin.off("data", onData);
+    if (onEnd) stdin.off("end", onEnd);
+    stdin.pause();
+    if (canRaw) {
+      stdin.setRawMode(wasRaw);
+    }
+  }
+}
+
+export function resolveProjectRootForEnv(envFile, env = process.env) {
+  if (envFile) {
+    const envDir = dirname(resolve(envFile));
+    return basename(envDir) === ".devcontainer" ? dirname(envDir) : envDir;
+  }
+  if (env.HARNESS) return resolve(env.HARNESS);
+  if (env.AGRO_PROJECT_ROOT) return resolve(env.AGRO_PROJECT_ROOT);
+  return process.cwd();
+}
+
+export function persistSecretKey(key, value, { envFile = "", env = process.env, agroBin } = {}) {
+  const cwd = resolveProjectRootForEnv(envFile, env);
+  const configuredBin = agroBin ?? env.AGRO_BIN;
+  const spawnOpts = {
+    cwd,
+    env,
+    input: `${value}\n`,
+    encoding: "utf8",
+    stdio: ["pipe", "pipe", "pipe"],
+  };
+
+  let result;
+  if (configuredBin) {
+    result = spawnSync(configuredBin, ["secret", "set", key], spawnOpts);
+  } else {
+    result = spawnSync("agro", ["secret", "set", key], spawnOpts);
+    if (result.error && result.error.code === "ENOENT") {
+      result = spawnSync(process.execPath, [FALLBACK_AGRO_CLI, "secret", "set", key], spawnOpts);
+    }
+  }
+
+  if (result.error) {
+    return { ok: false, status: 1, detail: result.error.message };
+  }
+  if (result.status !== 0) {
+    const detail = (result.stderr || result.stdout || `exit code ${result.status}`).trim();
+    return { ok: false, status: result.status ?? 1, detail };
+  }
+  return { ok: true, status: 0, detail: "" };
+}
+
 export async function runWizard(options = {}) {
   const env = options.env ?? process.env;
   const stdin = options.stdin ?? process.stdin;
   const stdout = options.stdout ?? process.stdout;
+  const stderr = options.stderr ?? process.stderr;
   const envFile = options.envFile ?? "";
+  const storagePath = envFile || resolve(resolveProjectRootForEnv(envFile, env), ".env");
   const colors = createColors(shouldUseColor(env, stdout));
+  const stderrColors = createColors(shouldUseColor(env, stderr));
 
   const missingSpecs = findMissingSpecs(env);
   if (missingSpecs.length === 0) {
-    return { canceled: false, validated: {}, envFile };
+    return { canceled: false, saved: false, failed: false, validated: {}, envFile: storagePath };
   }
 
   stdout.write(`${colors.bold("Slack Setup Wizard")}\n`);
@@ -254,7 +368,7 @@ export async function runWizard(options = {}) {
 
       if (input.canceled) {
         stdout.write(`${colors.yellow("Setup canceled. No changes were written.")}\n`);
-        return { canceled: true, validated: {}, envFile };
+        return { canceled: true, saved: false, failed: false, validated: {}, envFile: storagePath };
       }
 
       const token = input.value.trim();
@@ -278,12 +392,39 @@ export async function runWizard(options = {}) {
       const choice = await readRetryChoice(spec.key, { stdin, stdout, colors });
       if (choice === "cancel") {
         stdout.write(`${colors.yellow("Setup canceled. No changes were written.")}\n`);
-        return { canceled: true, validated: {}, envFile };
+        return { canceled: true, saved: false, failed: false, validated: {}, envFile: storagePath };
       }
     }
   }
 
-  return { canceled: false, validated, envFile };
+  const keysToSave = Object.keys(validated);
+  stdout.write(`\n${colors.bold("Review and confirm")}\n`);
+  stdout.write(`  Storage file: ${colors.cyan(storagePath)}\n`);
+  stdout.write(`  Keys to save: ${keysToSave.join(", ")}\n`);
+
+  const confirmed = await readConfirmChoice(storagePath, { stdin, stdout, colors });
+  if (!confirmed) {
+    stdout.write(`${colors.yellow("Setup canceled. No changes were written.")}\n`);
+    return { canceled: true, saved: false, failed: false, validated: {}, envFile: storagePath };
+  }
+
+  const persistImpl = options.persistSecret ?? persistSecretKey;
+  const allTokens = Object.values(validated);
+  for (const key of keysToSave) {
+    const saveResult = await persistImpl(key, validated[key], {
+      envFile: storagePath,
+      env,
+      agroBin: options.agroBin,
+    });
+    if (!saveResult.ok) {
+      const detail = redactTokens(saveResult.detail, allTokens);
+      stderr.write(stderrColors.red(`Failed to save ${key} via agro secret set: ${detail}\n`));
+      return { canceled: false, saved: false, failed: true, validated: {}, envFile: storagePath };
+    }
+  }
+
+  stdout.write(`${colors.green("Saved Slack tokens via agro secret set.")}\n`);
+  return { canceled: false, saved: true, failed: false, validated, envFile: storagePath };
 }
 
 const isDirectRun =
@@ -291,6 +432,6 @@ const isDirectRun =
 
 if (isDirectRun) {
   const { envFile } = parseArgs(process.argv.slice(2));
-  await runWizard({ envFile });
-  process.exit(0);
+  const result = await runWizard({ envFile });
+  process.exit(result.failed ? 1 : 0);
 }
