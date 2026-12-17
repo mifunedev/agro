@@ -120,3 +120,9 @@ None.
 - [ ] `manual-review-check.sh` exits 0, `## Lessons` is recorded in `prd.md` and the PR body, PR is ready (`isDraft: false`), and `next.sh` prints `done`.
 
 ## Lessons
+
+1. Claim: `docs/integrations/slack.md` stated that `agro gateway status` prints supervisor health for headless `pi` sessions, which contradicted `.agro/scripts/gateway.sh:76-103`. Evidence: Independent code review inspected `show_status()` and found `pi` prints `running` or `stopped`, while `backend_health` runs only for `hermes` and `openclaw`. Outcome: fixed in this PR (`bd68491d`).
+2. Claim: `.agro/skills/escalate/SKILL.md:79-80` and `.agro/skills/escalate/references/legacy-web-api.md:3-5` placed guarding conditions after the action (STE question 4). Evidence: `ste-check.sh` does not detect trailing conditions; independent code review caught both by hand. Outcome: fixed in this PR (`bd68491d`).
+3. Claim: The exit code `64` row in `.agro/skills/escalate/SKILL.md:105` omitted invalid `--severity`, empty `--clear-key`, and unknown flags. Evidence: `.agro/skills/escalate/scripts/escalate.sh:72-116` exits `64` on each of those usage errors. Outcome: fixed in this PR (`bd68491d`).
+4. Claim: `cc-safety-net` blocked `bash "$WORKTREE/.agro/skills/ste/scripts/ste-check.sh"` under `analysis.dynamic-shell-source` because the script path used a variable. Evidence: Switching to the literal script path resolved the block without a workaround. Outcome: dropped (expected guard behavior; literal path remedy used).
+5. Claim: Full `pnpm test` in the sandbox worktree had 2 sandbox-environment failures (`bundle-identity.test.ts` and a `slack-lock.test.ts` race). Evidence: `slack-lock.test.ts` passed 28/28 standalone, and GitHub Actions CI run `50130243202` passed every job. Outcome: dropped (pre-existing sandbox-only noise; CI green).

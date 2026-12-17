@@ -5,6 +5,7 @@
   "description": "Align and simplify Slack and escalate docs: fix four drifts, surface both Slack setups at top, deduplicate Session reattachment, condense Delayed Pi replies, and extract legacy Web API reference.",
   "pr": 1784,
   "review": true,
+  "reviewed": "bd68491d2c2a952da51d6313f222bceabe8720f3",
   "userStories": [
     {
       "id": "US-001",
@@ -62,8 +63,9 @@
       ],
       "priority": 3,
       "passes": true,
-      "commit": "ba896e566109b0979e3a27c1814732e56c97c22b",
-      "notes": "Executed: ste-check.sh docs/integrations/slack.md .agro/skills/escalate/SKILL.md .agro/skills/escalate/references/legacy-web-api.md (exit 0); vitest docs-reference/prompt-miner-retirement/skill-shell-portability/standard-skills-link (exit 0, 57/57 passed); link-providers.sh --check (exit 0). Reasoned: Dedicated STE simplification pass reduced slack.md 336 -> 315 lines and escalate/SKILL.md 287 -> 179 lines (legacy-web-api.md 112 lines); CHANGELOG.md updated with 226-char entry linking #1783.",
+      "rounds": 1,
+      "commit": "bd68491d2c2a952da51d6313f222bceabe8720f3",
+      "notes": "Executed: ste-check.sh on all 3 docs (exit 0); vitest 8 files (265 passed, 1 skipped, exit 0); test-escalate-decision.sh (exit 0); test-escalate-timeouts.sh (exit 0); link-providers.sh --check (exit 0). Reasoned: Fixed REAL Finding 1 (agro gateway status output for pi vs hermes/openclaw) and NITs 2-4 (STE Q4 in SKILL.md and legacy-web-api.md, exit 64 row). Final counts: slack.md 336 -> 317 lines, escalate/SKILL.md 287 -> 179 lines, legacy-web-api.md 112 lines.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -86,8 +88,9 @@
       ],
       "priority": 4,
       "passes": true,
-      "commit": "edeb7caaf8d1b5b91f95c9ca924ccb0bf180e2b8",
-      "notes": "Executed: ste-check.sh .agro/tasks/align-slack-escalate-docs/evidence/manual-review.md (exit 0). Reasoned: Evidence file follows Server, CLI, or API shape with observed outputs, exit codes, line counts, and failure paths.",
+      "rounds": 1,
+      "commit": "d763b5ab",
+      "notes": "Executed: wc -l (317/179/112, 608 total); ste-check.sh .agro/tasks/align-slack-escalate-docs/evidence/manual-review.md (exit 0). Reasoned: Updated observed line counts after code-review repair.",
       "dependsOn": [
         "US-003"
       ],
