@@ -125,6 +125,47 @@ seed_antigravity_config() {
       chown -h "$owner" "$dest/.gemini" "$config_dir" "$settings_dst" 2>/dev/null || true
     fi
   fi
+
+  local hooks_dir="$dest/.gemini/config"
+  local hook_dst="$hooks_dir/agro-agy-hook.sh"
+  local hook_home_seed="${AGRO_HOME_SEED_SRC:-/opt/home-seed}/.gemini/config/agro-agy-hook.sh"
+  local hook_image_seed="${AGRO_IMAGE_SEED_SRC:-/opt/agro-seed}/.agro/hooks/agro-agy-hook.sh"
+  local hook_src=""
+
+  if [ ! -e "$hook_dst" ] && [ ! -L "$hook_dst" ]; then
+    if [ -f "$hook_home_seed" ]; then
+      hook_src="$hook_home_seed"
+    elif [ -f "$hook_image_seed" ]; then
+      hook_src="$hook_image_seed"
+    fi
+    if [ -n "$hook_src" ]; then
+      mkdir -p "$hooks_dir"
+      install -m 0755 "$hook_src" "$hook_dst"
+      if [ -n "$owner" ]; then
+        chown -h "$owner" "$dest/.gemini" "$hooks_dir" "$hook_dst" 2>/dev/null || true
+      fi
+    fi
+  fi
+
+  local hooks_json_dst="$hooks_dir/hooks.json"
+  local hooks_json_home_seed="${AGRO_HOME_SEED_SRC:-/opt/home-seed}/.gemini/config/hooks.json"
+  local hooks_json_image_seed="${AGRO_IMAGE_SEED_SRC:-/opt/agro-seed}/.agro/hooks/agy-hooks.json"
+  local hooks_json_src=""
+
+  if [ ! -e "$hooks_json_dst" ] && [ ! -L "$hooks_json_dst" ]; then
+    if [ -f "$hooks_json_home_seed" ]; then
+      hooks_json_src="$hooks_json_home_seed"
+    elif [ -f "$hooks_json_image_seed" ]; then
+      hooks_json_src="$hooks_json_image_seed"
+    fi
+    if [ -n "$hooks_json_src" ]; then
+      mkdir -p "$hooks_dir"
+      install -m 0644 "$hooks_json_src" "$hooks_json_dst"
+      if [ -n "$owner" ]; then
+        chown -h "$owner" "$dest/.gemini" "$hooks_dir" "$hooks_json_dst" 2>/dev/null || true
+      fi
+    fi
+  fi
 }
 # <<< seed_antigravity_config <<<
 

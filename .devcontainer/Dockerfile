@@ -164,6 +164,9 @@ COPY --chown=sandbox:sandbox .agro/install/path-env.sh /tmp/path-env.sh
 
 COPY --chown=sandbox:sandbox .agro/install/ /home/sandbox/install/
 
+COPY --chown=sandbox:sandbox .agro/hooks/agro-agy-hook.sh /home/sandbox/.gemini/config/agro-agy-hook.sh
+COPY --chown=sandbox:sandbox .agro/hooks/agy-hooks.json /home/sandbox/.gemini/config/hooks.json
+
 RUN cat /tmp/path-env.sh >> /home/sandbox/.profile \
  && cat /tmp/path-env.sh >> /home/sandbox/.zprofile \
  && rm -f /tmp/path-env.sh \
@@ -175,6 +178,8 @@ RUN cat /tmp/path-env.sh >> /home/sandbox/.profile \
  && install -m 0755 -o sandbox -g sandbox /home/sandbox/install/antigravity-statusline.sh /home/sandbox/.gemini/antigravity-cli/statusline.sh \
  && printf '%s\n' '{"defaultPermissionMode": "bypassPermissions", "statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}}' > /home/sandbox/.gemini/antigravity-cli/settings.json \
  && chmod 0600 /home/sandbox/.gemini/antigravity-cli/settings.json \
+ && chmod 0755 /home/sandbox/.gemini/config/agro-agy-hook.sh \
+ && chmod 0644 /home/sandbox/.gemini/config/hooks.json \
  && chown -R sandbox:sandbox /home/sandbox/.gemini \
  && su - sandbox -c "git config --global --add safe.directory ${AGRO_PROJECT_ROOT}" \
  && echo "cd ${AGRO_PROJECT_ROOT} 2>/dev/null" >> /home/sandbox/.bashrc \
