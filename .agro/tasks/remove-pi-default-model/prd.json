@@ -2,6 +2,7 @@
   "title": "Remove Project Default Model from Pi Harness",
   "slug": "remove-pi-default-model",
   "issue": 1774,
+  "pr": 1775,
   "branchName": "task/1774-remove-pi-default-model",
   "baseBranch": "development",
   "review": false,
