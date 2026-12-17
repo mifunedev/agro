@@ -272,8 +272,9 @@
         "Typecheck passes"
       ],
       "priority": 11,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "ca74c69507f2f3ff07735b8e5a134d97a69d85cd",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test gateway/slack-lock/slack-wizard (exit 0, 3 files, 153 tests); bash -n & shellcheck -S warning on gateway.sh and slack-lock.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-011/reconnect-and-signal-cleanup.md.",
       "dependsOn": [
         "US-010"
       ],
