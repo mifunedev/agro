@@ -112,8 +112,9 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "72de87469cb4de8329cb99f0104549429f688b1a",
+      "notes": "executed: pnpm typecheck (exit 0); pnpm test .agro/scripts/__tests__/slack-preflight.test.ts .agro/scripts/__tests__/gateway.test.ts (exit 0, 100 tests); bash -n & shellcheck -S warning on gateway.sh (exit 0). Evidence: .agro/tasks/pi-slack-agent/evidence/US-005/slack-preflight-probes.md.",
       "dependsOn": [
         "US-004"
       ],
