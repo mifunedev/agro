@@ -48,5 +48,5 @@ Fix brief, round 1: rubric v1. Targets: C5, C2, C6, C3, C10, C7, C4, C9.
 Verified findings: V1–V11 above, with their source locations.
 Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md` (and the E10 row of `spec-agro.md` only if a change there is needed for consistency).
 Growth allowed: V4 (an inventory of the omitted files and their fate), V6 (runnable criteria), V7 (replay caps). Offset growth with V10 (remove repetition).
-Result: (pending)
-Words: (pending)
+Result: commit `b46da887`. V1–V11 done; no finding skipped. New skill decision 7 (fixture names: route `hands` stays, owner `agro-hands` becomes `agro-node`, trigger-fixture key `hands` becomes `agro`). Criteria 2 and 8 runnable; criteria 9 and 10 added. Replay caps: 17 calls, 12 USD, one run. Draft description 768 characters, scoped to `agro node`, `agro app`, `agro domain`.
+Words: 3708 → 4342. Growth beyond V4, V6, V7 comes from V5 (a new decision the brief asked for) and V8 (the exclusion clause and the limit check); the advisor accepted it as mapped to brief targets. ste-check exit: 0.
