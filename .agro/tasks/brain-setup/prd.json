@@ -57,7 +57,7 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "3e89da41"
+      "commit": "3e89da41a9f80a7c74c0760fd055100b04882816"
     },
     {
       "id": "US-003",
@@ -70,15 +70,16 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at a1284d03. C1 executed: transcript at 7494c30a records pnpm build:harness exit 0, node create --help exit 0 with the --harness usage line and brain paragraph, and three refusals exit 1 (--profile hand, unknown id nope, --provider console). C2 executed: docker ps -a agro-hand- before and after identical (agro-hand-mifune only), diff exit 0; no brain create ran. C3 external: live brain create in the E7 host capture (decision 2B).",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
         ".agro/tasks/brain-setup/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "a1284d038858c757f8900087f1f8a87bebc6d1a7"
     }
   ],
   "pr": 1801
