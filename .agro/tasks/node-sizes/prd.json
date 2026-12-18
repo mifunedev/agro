@@ -4,7 +4,6 @@
   "branchName": "feat/1796-node-sizes",
   "description": "Docker node sizes from the console table (E5): docker --spec maps to the console CPUs and memory, the default becomes n4, and --cpus and --memory override it.",
   "review": true,
-  "notes": "Lesson pending for Close (restore to prd.md ## Lessons at Close): Claim: the CC Safety Net stopped each shell command of the advisor after the E2 cleanup. Evidence: the session's working directory was the E2 worktree `.worktrees/task/node-profiles`. The advisor removed that worktree, and the guard denied the next command with rule `cwd.session-unusable`. The guard named a session restart from a directory that exists as the remedy. The advisor stopped and reported. The supervisor restarted the session from `/home/sandbox/harness`. During the E5 grounding, one `cd` into `.worktrees/task/node-sizes` moved the session directory, and the next command moved the session back to the harness root. Outcome: dropped, because the advisor used the named remedy; the advisor now reads and writes each worktree by path.",
   "userStories": [
     {
       "id": "US-001",
