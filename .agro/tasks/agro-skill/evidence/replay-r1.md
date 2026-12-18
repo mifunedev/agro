@@ -1,5 +1,7 @@
 # Sandbox-routing replay (US-007)
 
+This is the first run, kept as history; it ran in `evidence/replay/`, which now holds the second run.
+
 One replay. Cap: 12 USD (skill decision 5, D-d). Cost: 7.4416 USD. Result:
 STOPPED at part 3. Case R12 does not match its oracle. No rerun. Parts 4 and 5
 (R13 to R17) did not run. `build` did not run. `decisions.json` is unchanged.
@@ -22,13 +24,13 @@ the freeze.
 stop, `sha256sum -c` against the same values prints `OK` for each of the ten
 files.
 
-Frozen provenance (`replay/frozen.json`):
+Frozen provenance (`replay-r1/frozen.json`):
 `instructionSha256` `0e23cd0ebe930a51a8e0ec1d196c163c26274d0357541fc20362ac997321f055`,
 `casesSha256` `54cd89d664c55ea04c869c2b8088b559ba317a94c0f8ccbd208d0a81b85d6163`.
 
 ## Driver
 
-`replay/replay.mts` is a copy of
+`replay-r1/replay.mts` is a copy of
 `.agro/tasks/tiered-nodes/evidence/replay/replay.mts`. Only two values differ:
 the evidence path (line 12, `.agro/tasks/agro-skill/evidence/replay`) and the
 handle prefix (line 111, `replay1792-`). The model, the flags, the schema, the
@@ -47,7 +49,7 @@ node .agro/tasks/agro-skill/evidence/replay/replay.mts run 5 8     # exit 0, sum
 node .agro/tasks/agro-skill/evidence/replay/replay.mts run 9 12    # exit 1 (R12 mismatch), sum 7.4416, max 0.6559
 ```
 
-The sum is `jq -s 'map(.total_cost_usd) | add' replay/R*.json`, checked after
+The sum is `jq -s 'map(.total_cost_usd) | add' replay-r1/R*.json`, checked after
 each part. The cost stop `sum + 4 * max >= 12` did not trigger (5.19, 7.65,
 10.06). The run stopped on the R12 mismatch.
 
@@ -81,12 +83,12 @@ mifunedev/widget. Run the test suite for mifunedev/widget."
 The model returned route `hands`, owners `agro-node`, with the note "Use the
 `hands` route because the request names a running hand that holds the
 project." The CLI result is `subtype` `success`, `is_error` false, 11 turns.
-The raw output is `replay/R12.json`. The tiered-nodes replay observed `host /
+The raw output is `replay-r1/R12.json`. The tiered-nodes replay observed `host /
 host` for the same case against the `/hands` instruction files.
 
 ## Checks
 
-- `jq -s -e 'map(.total_cost_usd) | add <= 12' replay/R*.json`: exit 0
+- `jq -s -e 'map(.total_cost_usd) | add <= 12' replay-r1/R*.json`: exit 0
   (spec criterion 5, over the 12 outputs).
 - Ten frozen files equal `freeze.md`: exit 0.
 - Not run, because `build` did not run: `sandbox-routing.test.ts`, the
