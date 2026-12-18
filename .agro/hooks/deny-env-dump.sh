@@ -30,6 +30,7 @@ SHELL_RUNNER+='|(^|[[:space:];&|(`/])(eval|ssh|xargs|watch|tmux|screen)([[:space
 
 REMOTE_EXEC='\b(docker|podman|nerdctl|kubectl)[[:space:]]+([^|;&]*[[:space:]])?exec([[:space:]]|$)'
 REMOTE_EXEC+='|\bagro[[:space:]]+(hands|node)([[:space:]]+(--operator|--provider=[^[:space:]]*|--provider[[:space:]]+[^[:space:]]+))*[[:space:]]+exec([[:space:]]|$)'
+REMOTE_EXEC+='|\bagro([[:space:]]+(hands|node))?([[:space:]]+(--operator|--provider=[^[:space:]]*|--provider[[:space:]]+[^[:space:]]+))*[[:space:]]+shell([[:space:]]|$)'
 REMOTE_EXEC+="|${SHELL_RUNNER}"
 REMOTE_ENV_READ="\\bprintenv[[:space:]]+([^|;&]*[[:space:]])?[\"']?[A-Z0-9_]*${SECRET_NAME}[A-Z0-9_]*"
 REMOTE_ENV_READ+="|(^|[^A-Za-z0-9._/-])(env|printenv)[[:space:]]*[\"'][[:space:]]*([|;>&)]|\$)"
@@ -58,6 +59,7 @@ if command -v perl >/dev/null 2>&1; then
     my $read = qr/process\s*(?:\.|\[)\s*["\x27]?env\b|\benviron\b|getenv|%ENV\b|\$ENV\{|\bENV\s*(?:\[|\.)|\$\{?[A-Z0-9_]*$secret[A-Z0-9_]*\}?/;
     my $dump = qr/(?:^|[;&|(])[ \t]*(?:(?:sudo|exec|command|builtin)[ \t]+)*(?:env|printenv|set)[ \t]*(?:$|[|;&>)])/m;
     my $deny = qr/$deny_src/mi;
+    my $named = qr/\bprintenv[ \t]+(?:[^|;&\n]*[ \t])?["\x27]?[A-Z0-9_]*$secret[A-Z0-9_]*/;
     my $redirect = qr/\d*[<>]+&[\d-]|&>>?/;
     sub interp_kind {
       my $s = shift;
@@ -79,14 +81,17 @@ if command -v perl >/dev/null 2>&1; then
           shift @w;
           shift @w if @w && $w[0] eq "--";
         }
-        elsif ($word eq "agro" && @w > 1 && $w[1] =~ /^(hands|node)$/) {
-          splice @w, 0, 2;
-          while (@w && $w[0] =~ /^--(operator|provider)(=.*)?$/) { my $o = shift @w; shift @w if $o eq "--provider" }
-          return 0 unless @w && shift(@w) eq "exec";
+        elsif ($word eq "agro") {
+          shift @w;
           my $skip = sub { while (@w && $w[0] =~ /^--(operator|provider|project)(=.*)?$/) { my $o = shift @w; shift @w if $o =~ /^--(provider|project)$/ } };
+          my $noun = @w && $w[0] =~ /^(hands|node)$/ ? shift @w : "";
+          $skip->();
+          my $verb = @w ? shift @w : "";
+          return 0 unless $verb eq "shell" || ($noun && $verb eq "exec");
           $skip->();
           shift @w;
           $skip->();
+          return "shell" if $verb eq "shell";
           shift @w if @w && $w[0] eq "--";
         }
         elsif ($word eq "ssh") {
@@ -125,7 +130,7 @@ if command -v perl >/dev/null 2>&1; then
     sub body_hit {
       my ($kind, $text) = @_;
       return 0 unless $kind;
-      return $text =~ $read || ($kind eq "shell" && ($text =~ $dump || $text =~ $deny));
+      return $text =~ $read || ($kind eq "shell" && ($text =~ $dump || $text =~ $deny || $text =~ $named));
     }
     my $c = do { local $/; <STDIN> };
     my $hit = 0;
