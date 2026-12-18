@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1794-node-profiles",
+  "description": "E2: docker nodes accept --profile base, hand, and brain (spec-agro.md E2), issue 1794.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Parse `--profile base|hand|brain` for docker nodes",
+      "description": "As an operator, I want `agro node create --provider docker --profile <p>` to accept `base`, `hand`, and `brain` so that one flag states the intent of a docker node.",
+      "acceptanceCriteria": [
+        "`HandRequest` in `.agro/cli/src/lib/hands/provider.ts` carries a docker profile of type `\"base\" | \"hand\" | \"brain\"`. The console profile type `HAND_PROFILES` (`agro`, `sandbox`) stays unchanged until C2.",
+        "For `--provider docker`, `parseCreate` in `.agro/cli/src/commands/hands.ts` accepts `--profile base`, `--profile hand`, and `--profile brain`. Without `--profile`, the docker profile is `hand` (spec decision 8).",
+        "For `--provider docker`, `--profile agro` and `--profile sandbox` exit 1 with `--profile must be base, hand, or brain`.",
+        "For `--provider console`, `--profile` accepts only `agro` and `sandbox`, as today. For `--provider exedev`, `--profile` exits 1 as today.",
+        "`--profile` leaves `CONSOLE_ONLY_CREATE_FLAGS` for docker `create`. The flag stays console-only for `fork`.",
+        "`--docker-socket` on docker `create` sets the profile `brain`. The CLI prints `--docker-socket is an alias of --profile brain for one release` on stderr. `--docker-socket` with `--profile base` or `--profile hand` exits 1 and names both flags.",
+        "Red tests in `hands-docker.test.ts` and `hands.test.ts` fail before the change and pass after it.",
+        "`pnpm typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Start each docker profile",
+      "description": "As an operator, I want each profile to start the container of its role so that only a brain holds the socket.",
+      "acceptanceCriteria": [
+        "`create` labels each new docker node `agro.hand.profile=<profile>`.",
+        "Profile `hand`: the `docker run` arguments, the start script, and the `agro` install equal the current hand path. The existing hand tests pass unchanged.",
+        "Profile `brain`: the arguments equal the current `--docker-socket` path, with the socket mount, `AGRO_GUARD_SETTINGS`, and `BRAIN_START_SCRIPT`.",
+        "Profile `base` (spec decision 11): no socket mount, no published SSH port, and no `AGRO_HAND_PUBKEY`. The start script holds no `sshd`. PID 1 stays alive under `--init`. `create` skips `installAgro` and needs no brain SSH key.",
+        "`describe` sets `profile` from the label. A docker node without the label reads `hand`, or `brain` when the socket is mounted. The base has `sshHost: null` and `sshDest: null`.",
+        "`recreate` and `fork` keep the profile of the source label. `recreate --docker-socket` of a hand still makes a brain.",
+        "Red tests in `docker-provider.test.ts` and `hands-docker.test.ts` assert the `docker run` arguments of each profile.",
+        "`pnpm typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Reach a base through `docker exec`",
+      "description": "As an operator, I want `agro node shell` and `agro node exec` to reach a base through `docker exec` so that a base needs no sshd.",
+      "acceptanceCriteria": [
+        "`agro node exec <base> [--project <owner>/<repo>] -- <cmd>` runs `docker exec --user sandbox <container> sh -lc <cmd>` and returns the exit status of `<cmd>`.",
+        "`agro node shell <base>` runs `docker exec -it --user sandbox <container> zsh -l`.",
+        "Without a Docker endpoint, `shell` and `exec` on a base exit 1 and name the host or a brain.",
+        "`fetch`, `update`, and `create --project` or `--clone` on a base exit 1 and state that a base has no sshd and no `agro` CLI.",
+        "Red tests in `shell-hand.test.ts` and `hands-docker.test.ts` assert the `docker exec` arguments and each refusal.",
+        "`pnpm typecheck` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Name the profiles in help, messages, and the changelog",
+      "description": "As an operator, I want the help text and the messages to name `--profile brain` so that each next step uses the new flag.",
+      "acceptanceCriteria": [
+        "The `node create` usage line and help in `hands.ts` name `--profile base|hand|brain` for docker and keep `--profile agro|sandbox` for console.",
+        "The brain hints in `cli.ts:179`, `cli.ts:530`, `retired-verbs.ts:11`, `retired-verbs.ts:19`, `registry.ts:165`, `registry.ts:187`, and `lib/execution/runner.ts:68` name `--profile brain` in place of `--docker-socket`.",
+        "Each test that pins one of these messages changes with it: `retired-verbs.test.ts`, `registry.test.ts`, `execution-target.test.ts`, `lifecycle.test.ts`, and `install.test.ts`.",
+        "`CHANGELOG.md` `[Unreleased]` has one `### Added` entry of 250 characters or less that names `--profile base|hand|brain` for docker nodes and links the E2 issue.",
+        "`pnpm typecheck` exits 0, and `pnpm test` fails only on the failures of `evidence/baseline.md`."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/lib/registry.ts",
+        ".agro/cli/src/lib/execution/runner.ts",
+        ".agro/cli/src/__tests__/retired-verbs.test.ts",
+        ".agro/cli/src/lib/__tests__/registry.test.ts",
+        ".agro/cli/src/__tests__/execution-target.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/scripts/__tests__/install.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "Capture the manual review evidence",
+      "description": "As the operator, I want a command transcript of each profile so that the review sees the real container of each profile.",
+      "acceptanceCriteria": [
+        "Before any create, the story runs one free read-only check through the same path: `agro node list --provider docker`. If the check fails, the story sets `blocked` and creates nothing.",
+        "Before any create, `docker ps -a --format '{{.Names}}'` and `docker volume ls --format '{{.Name}}'` list no container and no volume named `agro-base-e2`, `agro-hand-e2`, or `agro-brain-e2`. If one name is taken, the story sets `blocked` and creates nothing.",
+        "With operator approval, the story creates `agro-base-e2`, `agro-hand-e2`, and `agro-brain-e2` on the local Docker endpoint through `pnpm`-built `node .agro/cli/dist/agro.js`. The story never touches `agro-sbx-local`, `local`, `agro-sbx-grad`, or `agro-sbx-local_workspace`.",
+        "The transcript shows `docker inspect` of each node: the profile label, the socket mount only on the brain, and no sshd process on the base.",
+        "The transcript shows `agro node exec agro-base-e2 -- uname -a` with exit 0, and one failure path: `agro node fetch agro-base-e2 --project <owner>/<repo>` with exit 1.",
+        "The story destroys the three nodes with `agro node destroy <name> --provider docker --yes`. `docker ps -a --filter label=agro.hand.name` then lists none of them.",
+        "`.agro/tasks/node-profiles/evidence/manual-review.md` holds the transcript."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/node-profiles/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
