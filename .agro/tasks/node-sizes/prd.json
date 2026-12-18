@@ -74,15 +74,17 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Files extended before acceptance with hands-docker.test.ts: its fake docker must answer the HostConfig limits template that fork and recreate now read. Accepted b0f374b3. Executed: recreate keeps measured old n2 limits (2 CPUs, 4 GiB) plus a fractional case; fork without flags uses measured limits; fork --spec n8 uses the table and reads no limits; unreadable limits (failed read, 0, garbage) refuse, name the container, and start no docker run; flag plus measured case; fork admission with measured memory. typecheck 0, build 0, scoped vitest 1101/1101, full vitest baseline only. Reasoned: the red-before-fix run of the final tests was not done, because the worker wrote the code before the tests during the BLOCKED stop; the changed code against the old fixtures failed 47 tests, which shows the tests depend on the limits read.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
-        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
-      ]
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "commit": "b0f374b3"
     },
     {
       "id": "US-004",
