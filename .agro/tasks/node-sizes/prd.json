@@ -47,8 +47,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted c283e5c8. Executed: --spec n4 --cpus 3 argv; --memory 6g argv with default CPUs; --cpus rule refuses 0, -1, abc, above host; --memory rule refuses 0g, 1.5g, 4G, 256m, abc; admission counts --memory (refusal test); fork --cpus 2 --memory 4g argv with label kept; console and exedev refuse both flags on create and fork (8 cases). Tests first (50 red). typecheck 0, build 0, scoped vitest 1090/1090, full vitest baseline only. Reasoned: --cpus replaces the table CPU check, so --spec n8 --cpus 2 runs on a 2-CPU host.",
       "dependsOn": [
         "US-001"
       ],
@@ -59,7 +59,8 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts"
-      ]
+      ],
+      "commit": "c283e5c8"
     },
     {
       "id": "US-003",
