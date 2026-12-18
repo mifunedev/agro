@@ -205,8 +205,8 @@
         "`pnpm test` fails only on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish. Final run (operator correction, R12 oracle hands/agro-node) at 488bb4b0, accepted on the operator amendment (2026-12-17): the owner check replaces the third grep; helpers grep exit 1, jq decisions owners exit 0, jq cases owners exit 0. executed by advisor: owners in decisions.json are agro-node, exedev-api, herdr, host, lifecycle, validation-driver, worktrees; R*.json cost sum 7.0013; sandbox-routing.test.ts 33/33. executed by worker: pre-run hashes equal the R12 re-freeze; sums 0.7697, 1.5279, 3.9927, 6.4029, 7.0013; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline and one flaky slack-lock case. Third run (operator approval 2026-12-17, after the review repair) accepted at 2e4c9305; d1e7c987 keeps run 2 as replay-r2. executed by advisor: 17 R*.json, cost sum 9.9738 USD; sandbox-routing.test.ts 33/33; owner jq on decisions.json exit 0. executed by worker: pre-run hashes equal the default-profile re-freeze; sums 2.3527, 4.7107, 7.0640, 9.3876, 9.9738; helpers grep exit 1; cases jq exit 0; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline.",
+      "passes": true,
+      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish. Final run (operator correction, R12 oracle hands/agro-node) at 488bb4b0, accepted on the operator amendment (2026-12-17): the owner check replaces the third grep; helpers grep exit 1, jq decisions owners exit 0, jq cases owners exit 0. executed by advisor: owners in decisions.json are agro-node, exedev-api, herdr, host, lifecycle, validation-driver, worktrees; R*.json cost sum 7.0013; sandbox-routing.test.ts 33/33. executed by worker: pre-run hashes equal the R12 re-freeze; sums 0.7697, 1.5279, 3.9927, 6.4029, 7.0013; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline and one flaky slack-lock case. Third run (operator approval 2026-12-17, after the review repair) accepted at 2e4c9305; d1e7c987 keeps run 2 as replay-r2. executed by advisor: 17 R*.json, cost sum 9.9738 USD; sandbox-routing.test.ts 33/33; owner jq on decisions.json exit 0. executed by worker: pre-run hashes equal the default-profile re-freeze; sums 2.3527, 4.7107, 7.0640, 9.3876, 9.9738; helpers grep exit 1; cases jq exit 0; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline. Round 2 (fourth run, operator decision 2026-12-17) accepted: third run kept as replay-r3 (8d009ddc); executed jq sum over replay/R*.json = 10.179227 USD, 17 records, all 17 match (R4 adds lifecycle, R13 adds agro-node; extra owners allowed); decisions.json provenance observed, instructionSha256 2c0c6954…2289, casesSha256 dd9ee867; owner check jq exit 0; vitest sandbox-routing + agro-skill 43/43. Cost stop used sum + cases-in-next-part x max (advisor brief); never triggered.",
       "dependsOn": [
         "US-006"
       ],
@@ -215,7 +215,7 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
       "external": false,
-      "commit": "2e4c9305",
+      "commit": "9670da16",
       "rounds": 2
     },
     {
@@ -229,7 +229,7 @@
         "The story creates no live resource, writes no env file, and touches no protected node."
       ],
       "priority": 8,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted by advisor at 594fcb09. executed: manual-review.md holds command, stdout, and exit status of spec criteria 1, 2, 3, 4, 6, 10 (moved to E2, prints the 4 kept lines), 11 (with the operator amendments), 12, and 13 (branch bundle); it quotes the trigger eval 19/20 with agro-07 at 1.00 and 9.3570334 USD, the final replay 17/17 and 7.0013 USD, and replay-r1 7.4416 USD; the worker recomputed the 12 SHA-256 values of the last freeze section and each equals freeze.md. reasoned: one file changed, no paid run, no live resource. Repair round 1 accepted at 64e47345: the transcript reruns every criterion command at 36da6bd5 (crit 3 prints only delegate/SKILL.md:189, amended), quotes the trigger eval 9.3570334 USD, replay runs 7.4416366, 7.0013486, and 9.9737816 USD, total 33.7738002 USD, and the 12 SHA-256 values of the default-profile re-freeze equal freeze.md. Hook block: the secret-exposure guard denied a read-only grep of manual-review.md; the worker did not retry the read and rewrote the file with the Write tool from its own earlier text; the Write did not reach the blocked read.",
       "dependsOn": [
         "US-007"
@@ -239,7 +239,7 @@
       ],
       "external": false,
       "commit": "64e47345",
-      "rounds": 1
+      "rounds": 2
     }
   ],
   "pr": 1793,
