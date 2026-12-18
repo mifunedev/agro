@@ -21,8 +21,8 @@
         "`CHANGELOG.md` `[Unreleased]` has one `### Changed` entry of 250 characters or less that states that `/agro` replaces `/hands` and links the E10 issue."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Accepted by advisor at fc0304e0 (cherry-pick 57eb9e27 of 5cb641d0, clean). executed: cherry-pick exit 0; test ! -e .agro/skills/hands && jq retire index exit 0 (crit 1); spec crit 2 check exit 0 (120 lines, desc 924 chars); vitest agro-skill.test.ts 10/10; sandbox-routing -t invalidates provenance pass, observed replay fails stale source as expected until US-007; skill-triggers 8/8; link-providers --check exit 0 and both provider SKILL.md exist (crit 6); ste-check SKILL.md node.md exit 0 (crit 7); pnpm typecheck 0. reasoned: SKILL.md:54-55 names agro node destroy <name> --yes for base and hand, :58 names agro destroy <brain> until E7; CHANGELOG [Unreleased] ### Changed entry 175 chars links #1792. Known: validate-agro-skill.test.ts fails 5 cases from the draft's validate-agro pointer edits; US-002 owns that test.",
+      "passes": true,
+      "notes": "Accepted by advisor at fc0304e0 (cherry-pick 57eb9e27 of 5cb641d0, clean). executed: cherry-pick exit 0; test ! -e .agro/skills/hands && jq retire index exit 0 (crit 1); spec crit 2 check exit 0 (120 lines, desc 924 chars); vitest agro-skill.test.ts 10/10; sandbox-routing -t invalidates provenance pass, observed replay fails stale source as expected until US-007; skill-triggers 8/8; link-providers --check exit 0 and both provider SKILL.md exist (crit 6); ste-check SKILL.md node.md exit 0 (crit 7); pnpm typecheck 0. reasoned: SKILL.md:54-55 names agro node destroy <name> --yes for base and hand, :58 names agro destroy <brain> until E7; CHANGELOG [Unreleased] ### Changed entry 175 chars links #1792. Known: validate-agro-skill.test.ts fails 5 cases from the draft's validate-agro pointer edits; US-002 owns that test. Round 1 repair (operator option A, 2026-12-17) accepted at 1d329bdd: body-only edit of the host and hands rows, the base bullet, and run-order step 2 so a plain build or test stays on the host. executed: description diff 0 lines, description hash 4ce5bbef unchanged; 120 lines; vitest 4 skill files 62/62; ste-check 0; typecheck 0. The advisor diagnosis was partly wrong: line 29 already held the host-default sentence; the pull to a node came from the build-and-test wording.",
       "dependsOn": [],
       "files": [
         ".agro/skills/agro/",
@@ -43,7 +43,7 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": "fc0304e0",
+      "commit": "1d329bdd",
       "rounds": 1
     },
     {
@@ -154,8 +154,8 @@
         "`pnpm typecheck` exits 0. `pnpm test` fails only on the observed-replay case and on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Accepted by advisor at 41b598a1 (freeze of b3845b69). executed by advisor: each of the 12 SHA-256 values in freeze.md equals sha256sum of the file now, and the description hash matches the awk command; spec crit 3 grep exit 1; crit 11 jq exit 0; cases.json 20 agro + 20 validate-agro; helpers owners names agro-node; crit 9 vitest 62/62; crit 13 against node .agro/cli/dist/agro.js node --help exit 0 (12 verbs). executed by worker and recorded in freeze.md: pnpm typecheck 0; npx vitest run fails only the observed-replay case and the clipboard baseline. Known: crit 11 first grep hits only decisions.json:6-7 (old instructionFiles paths); the US-007 re-record clears it, like the third grep.",
+      "passes": true,
+      "notes": "Accepted by advisor at 41b598a1 (freeze of b3845b69). executed by advisor: each of the 12 SHA-256 values in freeze.md equals sha256sum of the file now, and the description hash matches the awk command; spec crit 3 grep exit 1; crit 11 jq exit 0; cases.json 20 agro + 20 validate-agro; helpers owners names agro-node; crit 9 vitest 62/62; crit 13 against node .agro/cli/dist/agro.js node --help exit 0 (12 verbs). executed by worker and recorded in freeze.md: pnpm typecheck 0; npx vitest run fails only the observed-replay case and the clipboard baseline. Known: crit 11 first grep hits only decisions.json:6-7 (old instructionFiles paths); the US-007 re-record clears it, like the third grep. Round 1 re-freeze accepted at 2531bc88: freeze.md keeps the first freeze and adds a re-freeze section; only SKILL.md changed (d635da24); description and skill-triggers cases.json hashes unchanged, so the US-006 eval stays valid.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -165,7 +165,7 @@
         ".agro/tasks/agro-skill/evidence/freeze.md"
       ],
       "external": false,
-      "commit": "41b598a1",
+      "commit": "2531bc88",
       "rounds": 1
     },
     {
