@@ -206,7 +206,7 @@
       ],
       "priority": 7,
       "passes": false,
-      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish.",
+      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish. Final run (operator correction, R12 oracle hands/agro-node) at 488bb4b0, not accepted: crit 11 third grep prints decisions.json:108 (R4 notes, docker network name). executed by advisor: owners in decisions.json are agro-node, exedev-api, herdr, host, lifecycle, validation-driver, worktrees; R*.json cost sum 7.0013; sandbox-routing.test.ts 33/33. executed by worker: pre-run hashes equal the R12 re-freeze; sums 0.7697, 1.5279, 3.9927, 6.4029, 7.0013; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline and one flaky slack-lock case.",
       "dependsOn": [
         "US-006"
       ],
@@ -214,7 +214,8 @@
         ".agro/tasks/agro-skill/evidence/replay/",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
-      "external": false
+      "external": false,
+      "commit": "488bb4b0"
     },
     {
       "id": "US-008",
@@ -238,5 +239,6 @@
       "external": false
     }
   ],
-  "pr": 1793
+  "pr": 1793,
+  "blocked": "US-007 final replay (488bb4b0): all 17 cases match, 7.0013 USD, sandbox-routing.test.ts 33/33, skills/hands grep exit 1. One check fails as written: spec criterion 11 third grep (git grep -n 'agro-hands' -- .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers) prints one line, decisions.json:108, the model-written R4 notes that name the docker network agro-hands (the network name in node.md:80,81,239 and lifecycle-commands.md:1155). No owner value is agro-hands; the grep's stated purpose is the owner rename. decisions.json must not be hand-edited, and no rerun is approved. Decision: (A) accept the line as the docker network name, as the spec already excludes the network in tier-banner.test.ts, and amend the criterion; or (B) other direction."
 }
