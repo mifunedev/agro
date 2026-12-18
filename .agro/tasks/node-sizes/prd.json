@@ -98,8 +98,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 400b2a08. Executed: stderr notice for create --spec n8 and fork --spec=n8, none without --spec (CLI and provider tests); help test for the table, default n4, --cpus, --memory and both docker usage lines, shared fork line unchanged; git grep for 2N GiB in .agro/cli/src exits 1. Reasoned: CHANGELOG ### Changed entry is one imperative sentence of 183 characters linked to #1796. Tests first (14 red). typecheck 0, build 0, scoped vitest 1118/1118, full vitest baseline only.",
       "dependsOn": [
         "US-003"
       ],
@@ -109,7 +109,8 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "400b2a08"
     },
     {
       "id": "US-005",
