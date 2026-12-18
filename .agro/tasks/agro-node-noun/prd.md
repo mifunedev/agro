@@ -241,10 +241,10 @@ Settled by supervisor direction on 2026-12-17:
 
 ## Lessons
 
-1. **The destroy routing changed direction four times.**
-   - Claim: the plan order (registry, then hands) did not hold. It changed to option A (no lookup across providers), then to fail closed (a failed brain check exits 1), and then to a brain check only for a docker default provider.
-   - Evidence: US-002 rounds 2 to 5 in `prd.json`, each with an operator or supervisor ruling.
-   - Outcome: fixed in this PR at `eed9a980`.
+1. **The destroy routing changed direction five times.**
+   - Claim: the plan order (registry, then hands) did not hold. It changed to option A (no lookup across providers), then to fail closed (a failed brain check exits 1), then to a brain check only for a docker default provider, and then to a plain alias. In the plain alias, a name with a registry entry goes to `runDestroy`, and each other name goes to the pre-E1 `agro hands destroy` path. An explicit `--provider` or `--operator` still goes to the hand path. E7 (Safety) owns smart destroy routing.
+   - Evidence: US-002 rounds 2 to 6 in `prd.json`, each with an operator or supervisor ruling. The operator decided the plain alias on 2026-12-17.
+   - Outcome: fixed in this PR at `905214c9`.
 2. **The plan omitted pinned test files from the story `files`.**
    - Claim: US-002 round 1 and round 4 (`hands-docker.test.ts`) and US-003 round 1 (provider and runner messages) needed scope extensions.
    - Evidence: US-002 and US-003 notes in `prd.json`.
@@ -274,9 +274,9 @@ Settled by supervisor direction on 2026-12-17:
    - Evidence: US-002 round 5 note. The supervisor ruled the same heredoc-to-Edit change acceptable earlier in this task.
    - Outcome: dropped, with the reason that it is a disclosure within the named remedy.
 9. **A unit test reached the live console API.**
-   - Claim: in a round-5 interim run, a brain test without a docker config resolved the default provider to console and got HTTP 404 from the live console API. The test created no resource.
-   - Evidence: round-5 worker report.
-   - Outcome: fixed in this PR. The four brain tests now configure the docker provider.
+   - Claim: twice, a worker test run got HTTP 404 from the live console API, and neither run created or removed a resource. In round 5, a brain test without a docker config resolved the default provider to console. In round 6, a temporary test called `runCli`, and the dynamic import in `runDestroyCommand` loaded the real `runHands`. A CLI test with no injected provider config can reach the live console API.
+   - Evidence: round-5 and round-6 worker reports and US-002 notes.
+   - Outcome: the tests in this PR are fixed: the brain tests configure the docker provider, and the round-6 temporary test is deleted. The general risk sits outside this PR: proposed issue `bug: CLI tests can reach the live console API when no hand provider config is injected`, not opened.
 10. **The US-009 evidence has gaps.**
     - Claim: the session permission system denied the run of the hook on a synthetic payload. No live hand was created, because no operator approval covered a live resource. The transcript ran at `fd20a9ad`, before destroy rounds 3 to 5.
     - Evidence: US-009 note. The advisor ran the read-only checks again on the `55d6b46b` build.
@@ -288,12 +288,28 @@ Settled by supervisor direction on 2026-12-17:
 12. **Review pass 5 found a brain shadowed by a non-docker default provider.**
     - Claim: with `hands.provider` set to console or exedev, `agro node destroy <name>` skips the docker brain and destroys a same-named hand of the default provider. The help text in `cli.ts` still says that a docker brain resolves before the hand.
     - Evidence: `lifecycle.ts` `runDestroyCommand` checks for a brain only when the provider is docker. `cli.ts` help lines 507 to 510.
-    - Outcome: proposed issue, not opened. This follows from the round-5 ruling, and the supervisor allowed no more repair rounds.
+    - Outcome: dropped, because E7 owns smart destroy routing. The round-6 plain alias removed the brain check and its help text, and a regression test in `lifecycle.test.ts` proves that `agro node destroy` runs no brain lookup.
 13. **Review pass 5 found that destroy flags before the verb skip `runDestroyCommand`.**
     - Claim: `agro node --provider docker destroy box -y` and `agro hands --provider X destroy n` route to `runHands`, which rejects `-y` and loses the registry and brain resolution.
     - Evidence: `cli.ts` lines 1397 and 1409 route on `second` only. The shell branch uses `takeGlobalFlags`.
-    - Outcome: proposed issue, not opened. The supervisor allowed no more repair rounds.
+    - Outcome: dropped, because E7 owns smart destroy routing. Round 6 routes global flags before `destroy` through `takeGlobalFlags`, and a regression test in `lifecycle.test.ts` proves identical `runHands` arguments for both flag positions.
 14. **The local suite has a baseline failure and a flake.**
     - Claim: the clipboard test in `bundle-identity.test.ts` fails locally because an unrelated process holds port 3500. `slack-lock.test.ts` flakes in the full run.
     - Evidence: `evidence/baseline.md`. `slack-lock.test.ts` passes 28/28 alone. CI is green.
     - Outcome: dropped, with the reason that it is environment and flake, not this change.
+15. **Review pass 6 found three destroy text defects.**
+    - Claim: the `agro destroy` alias line dropped the user's flags, so a copied command could delete the volumes that `--keep-volume` meant to keep. The line named `agro node destroy` for a brain and for a missing name, and `agro node destroy` refuses both under the plain alias. The shared help listed `-y`, and `agro destroy` rejects `-y`.
+    - Evidence: `cli.ts` `aliasNotice` and the destroy help at `fe11e681`.
+    - Outcome: fixed in this PR at `699b708e` in a text-only round. Regression tests are in `lifecycle.test.ts` and `destroy.test.ts`.
+16. **Review pass 6 found that a registry sandbox wins silently over a hand with the same name.**
+    - Claim: `agro node destroy <name>` picks the registry sandbox when a hand has the same name, and `agro node shell` refuses that ambiguity.
+    - Evidence: `runDestroyCommand` checks only the registry entry. This follows from the plain-alias decision.
+    - Outcome: dropped, because E7 (Safety) owns smart destroy routing, by operator decision on 2026-12-17.
+17. **US-008 cannot remove the `agro destroy` alias yet.**
+    - Claim: under the plain alias, `agro node destroy` refuses a brain with no registry entry. `agro destroy` is the only command that destroys a brain or keeps its volume during a brain move.
+    - Evidence: lesson 15. The round-7 alias line names no replacement command for a brain.
+    - Outcome: dropped from this PR. US-008 cannot remove the `agro destroy` alias until E7 provides a brain destroy, by operator decision on 2026-12-17.
+18. **The final round ran without a new review.**
+    - Claim: `reviewed` names `fe11e681`, the head of review pass 6. Round 7 (`699b708e`) changed only alias and help text, and the operator directed a review only for a round that touches routing. `next.sh` still prints `review`, because a commit after `reviewed` changes `.agro/cli`.
+    - Evidence: `git diff fe11e681 699b708e -- .agro/cli/src/commands/` is empty. The `cli.ts` destroy branch changes only its stderr argument.
+    - Outcome: dropped, with the reason that the operator decision overrides the review default for this text-only round. `reviewed` does not claim a review at `699b708e`.
