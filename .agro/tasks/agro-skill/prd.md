@@ -1,6 +1,6 @@
 # PRD: E10 — one `/agro` skill replaces `/hands`, and the docs use `agro node`
 
-Status: BLOCKED. Open questions 1 to 3 change acceptance criteria 10 and 13 and the brain destroy text of the skill. Each question has a recommendation. The criteria below follow each recommendation.
+Status: APPROVED by the operator on 2026-12-17, with the answers to open questions 1 to 4. Issue: `<issue number>`.
 
 ## User Stories
 
@@ -17,7 +17,7 @@ Status: BLOCKED. Open questions 1 to 3 change acceptance criteria 10 and 13 and 
 - [ ] `sandbox-routing.test.ts:32` names `.agro/skills/agro/references/node.md`. The synthetic cases of `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts -t "invalidates provenance"` pass. The observed-replay case fails with `stale source` until US-007. This failure is expected and does not fail the story.
 - [ ] `bash .agro/scripts/link-providers.sh --check` exits 0, and `test -f .claude/skills/agro/SKILL.md && test -f .agents/skills/agro/SKILL.md` exits 0 (spec criterion 6).
 - [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` exits 0 (spec criterion 7).
-- [ ] The skill teaches the brain destroy as open question 2 decides. With the recommendation, `.agro/skills/agro/SKILL.md` names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy <name> --yes` for a hand and a base.
+- [ ] `.agro/skills/agro/SKILL.md` names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy <name> --yes` for a hand and a base.
 - [ ] `CHANGELOG.md` `[Unreleased]` has one `### Changed` entry of 250 characters or less that states that `/agro` replaces `/hands` and links the E10 issue.
 
 ### US-002: Point `/validate-agro` to `/agro` and rename its validation commands
@@ -29,7 +29,7 @@ Status: BLOCKED. Open questions 1 to 3 change acceptance criteria 10 and 13 and 
 - [ ] The pointer check of spec criterion 12 exits 0.
 - [ ] `git grep -n 'agro hands' -- .agro/skills` prints no line and exits 1 (spec criterion 4). The files are `adapters/console.sh`, `checks/agro-rows.sh`, `references/providers.md`, `references/rationale.md`, and `references/validation.md`, including "a hands HTTP 403" at `validation.md:153`.
 - [ ] `references/rationale.md:46` names `agro node shell`, not `agro shell`.
-- [ ] Each `--docker-socket` in `.agro/skills` follows open question 1. With the recommendation, the four lines keep `--docker-socket` (`checks/agro-rows.sh:56`, `references/rationale.md:41, 53`, `references/validation.md:89`), because `--profile` takes only `agro|sandbox` today (`.agro/cli/src/commands/hands.ts:217, 301`).
+- [ ] The four `--docker-socket` lines in `.agro/skills` keep `--docker-socket` (`checks/agro-rows.sh:56`, `references/rationale.md:41, 53`, `references/validation.md:89`), because `--profile` takes only `agro|sandbox` today (`.agro/cli/src/commands/hands.ts:217, 301`). E2 owns the rename and spec criterion 10.
 - [ ] `validate-agro-skill.test.ts` (lines 43, 60, 88, 106, 138-146) and `remote-sandbox-adapters.test.ts` (lines 50-55, 133-153) assert the `/agro` pointers and the `agro node` calls. `pnpm exec vitest run .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0.
 
 ### US-003: Rename the verb reference `docs/lifecycle-commands.md` to `agro node`
@@ -52,7 +52,7 @@ Status: BLOCKED. Open questions 1 to 3 change acceptance criteria 10 and 13 and 
 - [ ] `git grep -n 'agro hands' -- docs AGENTS.md README.md .agro/cli/README.md .github` prints only lines that describe the one-release alias, and `git grep -n 'skills/hands' -- docs AGENTS.md README.md .agro/scripts .agro/cli/README.md` exits 1 (the first two greps of spec criterion 11).
 - [ ] The 17 files under `docs/` other than `lifecycle-commands.md`, `AGENTS.md` (lines 104, 106, 181, 185), `README.md`, `.agro/cli/README.md`, and `.github/ISSUE_TEMPLATE/bug.md` use `agro node`. `docs/hands-auto-pause.md` keeps its file name (spec Retirement).
 - [ ] `.agro/scripts/provision-python.sh:80` prints `agro node recreate <name>`, and `provision-python.test.ts:64` asserts it. E1 left this row (spec inventory, E1 row). `pnpm exec vitest run .agro/scripts/__tests__/provision-python.test.ts` exits 0.
-- [ ] `--docker-socket` in these files follows open question 1.
+- [ ] Each `--docker-socket` in these files stays until E2.
 
 ### US-005: Freeze the measured bytes
 
@@ -62,7 +62,7 @@ Status: BLOCKED. Open questions 1 to 3 change acceptance criteria 10 and 13 and 
 
 - [ ] The grep of spec criterion 3 exits 1, and the third grep and the `jq` check of spec criterion 11 pass. `helpers/sandbox-routing.ts` names `agro-node`, and `skill-triggers/cases.json` has 20 `agro` rows and 20 `validate-agro` rows.
 - [ ] `pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0 (spec criterion 9).
-- [ ] The verb check of spec criterion 13 exits 0 against the help source that open question 3 decides. With the recommendation, the check reads `node .agro/cli/dist/agro.js node --help` after `pnpm build`, because the installed `agro` is 0.50.0 and `agro node --help` exits 1.
+- [ ] The verb check of spec criterion 13 exits 0 against the branch bundle. The check reads `node .agro/cli/dist/agro.js node --help` after `pnpm build`, because the installed `agro` is 0.50.0 and `agro node --help` exits 1.
 - [ ] `.agro/tasks/agro-skill/evidence/freeze.md` records the commit and the SHA-256 of the `/agro` description, `skill-triggers/cases.json`, `sandbox-routing/cases.json`, and each of the nine files of `instructionFiles`.
 - [ ] `pnpm typecheck` exits 0. `pnpm test` fails only on the observed-replay case and on the baseline failures of `evidence/baseline.md`.
 
@@ -151,7 +151,7 @@ N/A. The change edits skill text, docs, fixtures, and tests. The two paid runs w
 ## Architectural Decisions
 
 - Each rule has one source. `/agro` owns the node guidance. `/validate-agro`, `/worktrees`, and `/delegate` point to it (spec skill decisions 1 and 4).
-- The skill teaches only `agro node` for nodes, except the brain destroy of open question 2.
+- The skill teaches only `agro node` for nodes, except the brain destroy: the skill names `agro destroy <brain>` until E7.
 - A flag or column of an unmerged epic (E2, E3, E5, E6, E7) is marked Proposed. Installed help stays the authority (spec Sequencing inside E10).
 - The order is fixed: edits, then the freeze (US-005), then the trigger eval (US-006), then the replay (US-007). An edit to a measured file after a paid run invalidates that run.
 - Each paid run needs operator approval at run time: the advisor sets `blocked` before the run. Approval of this plan does not approve the spend.
@@ -177,7 +177,7 @@ N/A. The change edits skill text, docs, fixtures, and tests. The two paid runs w
 
 ## Out of Scope
 
-- A CLI change. The CLI epics own each verb and flag. E2 owns `--profile base|hand|brain`, and E7 owns smart destroy routing and the brain destroy of `agro node destroy`.
+- A CLI change. The CLI epics own each verb and flag. E2 owns `--profile base|hand|brain` and spec criterion 10, and E7 owns smart destroy routing and the brain destroy of `agro node destroy`.
 - The end of the aliases (E1 US-008). US-008 cannot remove the `agro destroy` alias until E7 provides a brain destroy.
 - The CLI work for `agro app` and `agro domain`.
 - A rename of `/validate-agro`.
@@ -189,23 +189,19 @@ N/A. The change edits skill text, docs, fixtures, and tests. The two paid runs w
 
 ## Open Questions
 
-1. `--docker-socket` (spec criterion 10). The spec renames `--docker-socket` to `--profile brain` in `.agro/skills`, but E2 has not merged, and `--profile` accepts only `agro|sandbox`. A validation command with `--profile brain` fails today.
-   - A. Keep `--docker-socket` in each command and doc until E2. Move spec criterion 10 to E2. (Recommended.)
-   - B. Make E10 depend on E2.
-   - C. Write `--profile brain` now and accept a broken validation until E2.
-2. Brain destroy in the skill. The spec teaches only `agro node destroy`, but under the E1 plain alias, `agro node destroy` refuses a brain with no registry entry. Only `agro destroy <brain>` destroys a brain or keeps its volume.
-   - A. The skill names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy` for each other node. (Recommended.)
-   - B. The skill names only `agro node destroy` and marks the brain destroy Proposed until E7.
-3. Help source of spec criterion 13. The installed `agro` is 0.50.0 and has no `node` noun. The check passes only after a release that holds E1, and the operator directed no release.
-   - A. Run the check against the branch bundle `node .agro/cli/dist/agro.js node --help` after `pnpm build`. (Recommended.)
-   - B. Wait for the release that holds E1, then run the check against the installed `agro`.
-4. `<issue number>`: the operator opens the E10 issue after approval (`/prd` § 7). The changelog entry of US-001 and `prd.json` need the number. This question does not block the plan.
+None. The operator answered each question on 2026-12-17:
+
+1. `--docker-socket` stays in each command and doc until E2. Spec criterion 10 moves to E2.
+2. The skill names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy` for each other node.
+3. Spec criterion 13 runs against the branch bundle `node .agro/cli/dist/agro.js node --help` after `pnpm build`.
+4. The issue number stays a placeholder until the issue exists (`/prd` § 7).
+
+Before each paid run, the advisor sets `blocked` and stops for spend approval: the trigger eval and the routing replay, 12 USD each, one run each.
 
 ## Acceptance Criteria
 
-- [ ] Spec criteria 1 to 9, 11, and 12 hold as written, with `$E10` = `.agro/tasks/agro-skill`.
-- [ ] Spec criterion 10 holds as open question 1 decides.
-- [ ] Spec criterion 13 holds against the help source that open question 3 decides.
+- [ ] Spec criteria 1 to 9, 11, and 12 hold as written, with `$E10` = `.agro/tasks/agro-skill`. Spec criterion 10 moves to E2.
+- [ ] Spec criterion 13 holds against `node .agro/cli/dist/agro.js node --help` after `pnpm build`.
 - [ ] The trigger eval ran once at 12 USD or less, and the routing replay ran once at 12 USD or less.
 - [ ] `pnpm typecheck` exits 0, and `pnpm test` fails only on the baseline failures of `evidence/baseline.md`.
 - [ ] `.agro/tasks/agro-skill/evidence/manual-review.md` exists.
