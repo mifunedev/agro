@@ -288,5 +288,6 @@
       "external": true
     }
   ],
-  "pr": 1790
+  "pr": 1790,
+  "blocked": "Review pass 3 on 2e12d6de: 4 findings need US-002 round 4 and 1 needs US-005 round 3 (both over the cap). US-002: (1) agro node destroy <registered name> --provider console|--operator destroys the local registry sandbox, not the named hand; (2) a failed docker brain probe falls through to a hand destroy on the default provider (old runDestroy exited 1); (3) the agro destroy alias now reaches hands on every provider and runs inside a sandbox for them; (4) the agro hands destroy alias notice suggests agro node destroy, which has wider semantics. US-005 (pre-existing, security): agro node shell / agro shell <hand> with a heredoc on stdin gets past the hook (ssh zsh -l reads stdin). Proposed: explicit --provider/--operator skips the registry and brain branches; a brain probe error exits 1; agro destroy keeps the old runDestroy path for the alias release (as agro hands destroy keeps the hand path); the hands destroy notice names agro node destroy <name> --provider <p>; the hook treats agro (node )?shell like ssh."
 }
