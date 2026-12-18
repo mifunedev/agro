@@ -3,10 +3,11 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HAND_LOGIN_SHELL, runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
+import { HAND_LOGIN_SHELL, runDestroyCommand, runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
 import { sshOptions, type HandSource } from "../hands.js";
 import { agroConfigPath } from "../../lib/agro-config.js";
 import type { Hand } from "../../lib/hands/provider.js";
+import type { BrainNode, DockerHandProvider } from "../../lib/hands/docker-provider.js";
 import type { HandProviderId } from "../../lib/host-config.js";
 
 const cleanups: string[] = [];
@@ -25,7 +26,8 @@ function registry(...names: string[]): void {
   for (const name of names) {
     const root = join(home, "sandboxes", name);
     mkdirSync(join(root, ".agro", "scripts"), { recursive: true });
-    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name })}\n`);
+    writeFileSync(join(root, ".agro", "scripts", "docker-compose.sh"), "#!/usr/bin/env bash\n");
+    writeFileSync(agroConfigPath(root),`${JSON.stringify({ version: 1, name })}\n`);
   }
 }
 
@@ -206,5 +208,149 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(await runShellCommand({ bin: "agro", run, handSources }, io().io)).toBe(0);
     expect(handSources).not.toHaveBeenCalled();
     expect(calls).toEqual([{ cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "solo", "zsh"], stdio: "inherit" }]);
+  });
+});
+
+function docker(brain?: BrainNode): { provider: () => DockerHandProvider; destroyBrain: ReturnType<typeof vi.fn> } {
+  const destroyBrain = vi.fn(async () => ({ ok: true as const, value: undefined }));
+  const provider = {
+    brain: async (ref: string) => ({ ok: true as const, value: brain !== undefined && brain.name === ref ? brain : undefined }),
+    destroyBrain,
+  } as unknown as DockerHandProvider;
+  return { provider: () => provider, destroyBrain };
+}
+
+function capture(answers?: string[]): { out: () => string; err: () => string; asked: string[]; io: LifecycleIO } {
+  const out: string[] = [];
+  const err: string[] = [];
+  const asked: string[] = [];
+  const io: LifecycleIO = { stdout: (s) => out.push(s), stderr: (s) => err.push(s) };
+  if (answers !== undefined) {
+    const queue = [...answers];
+    io.ask = async (q) => {
+      asked.push(q);
+      return queue.shift() ?? "";
+    };
+  }
+  return { out: () => out.join(""), err: () => err.join(""), asked, io };
+}
+
+const BRAIN: BrainNode = { name: "brain", id: "b1", container: "agro-hand-brain", volume: "agro-hand-brain" };
+
+describe("agro node destroy <name> across sandboxes and hands", () => {
+  it("destroys a registry sandbox under --keep-volume without a hand lookup", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const handSources = vi.fn(() => [source("docker", [hand("box")])]);
+    const destroyHand = vi.fn(async () => 0);
+
+    expect(
+      await runDestroyCommand({ bin: "agro", name: "box", yes: true, keepVolume: true, run, handSources, destroyHand }, capture().io),
+    ).toBe(0);
+    expect(handSources).not.toHaveBeenCalled();
+    expect(destroyHand).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args.slice(-1)).toEqual(["down"]);
+  });
+
+  it("destroys the one docker hand with that name through the hand destroy", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const destroyHand = vi.fn(async () => 0);
+    const sources = [source("console", []), source("docker", [hand("h1")])];
+
+    expect(
+      await runDestroyCommand(
+        { bin: "agro", name: "h1", yes: true, run, handSources: () => sources, dockerHands: docker().provider, destroyHand },
+        capture().io,
+      ),
+    ).toBe(0);
+    expect(destroyHand).toHaveBeenCalledWith("docker", "h1", true);
+    expect(calls).toEqual([]);
+  });
+
+  it("refuses --keep-volume for a hand with an agro node destroy error", async () => {
+    registry();
+    const destroyHand = vi.fn(async () => 0);
+    const out = capture();
+
+    expect(
+      await runDestroyCommand(
+        { bin: "agro", name: "h1", keepVolume: true, handSources: () => [source("exedev", [hand("h1")])], destroyHand },
+        out.io,
+      ),
+    ).toBe(1);
+    expect(out.err()).toContain("agro node destroy: --keep-volume");
+    expect(destroyHand).not.toHaveBeenCalled();
+  });
+
+  it("refuses a name that matches hands of two providers and names each provider", async () => {
+    registry();
+    const destroyHand = vi.fn(async () => 0);
+    const out = capture();
+    const sources = [source("console", [hand("twin")]), source("docker", [hand("twin")])];
+
+    expect(await runDestroyCommand({ bin: "agro", name: "twin", yes: true, handSources: () => sources, destroyHand }, out.io)).toBe(1);
+    expect(out.err()).toContain("ambiguous");
+    expect(out.err()).toContain("console, docker");
+    expect(destroyHand).not.toHaveBeenCalled();
+  });
+
+  it("asks for the typed brain name and removes the brain on the right answer", async () => {
+    registry();
+    const node = docker(BRAIN);
+    const destroyHand = vi.fn(async () => 0);
+    const out = capture(["brain"]);
+    const sources = [source("docker", [hand("brain")])];
+
+    expect(
+      await runDestroyCommand({ bin: "agro", name: "brain", handSources: () => sources, dockerHands: node.provider, destroyHand }, out.io),
+    ).toBe(0);
+    expect(out.asked).toEqual(["Type the brain name `brain` to destroy it:"]);
+    expect(node.destroyBrain).toHaveBeenCalledWith(BRAIN, false);
+    expect(destroyHand).not.toHaveBeenCalled();
+  });
+
+  it("skips the brain prompt under --yes", async () => {
+    registry();
+    const node = docker(BRAIN);
+    const out = capture(["unused"]);
+
+    expect(
+      await runDestroyCommand(
+        { bin: "agro", name: "brain", yes: true, handSources: () => [source("docker", [hand("brain")])], dockerHands: node.provider },
+        out.io,
+      ),
+    ).toBe(0);
+    expect(out.asked).toEqual([]);
+    expect(node.destroyBrain).toHaveBeenCalledWith(BRAIN, false);
+  });
+
+  it("refuses a brain without a terminal and without --yes", async () => {
+    registry();
+    const node = docker(BRAIN);
+    const out = capture();
+
+    expect(
+      await runDestroyCommand(
+        { bin: "agro", name: "brain", handSources: () => [source("docker", [hand("brain")])], dockerHands: node.provider },
+        out.io,
+      ),
+    ).toBe(1);
+    expect(out.err()).toContain("refusing to destroy `brain` without a terminal");
+    expect(node.destroyBrain).not.toHaveBeenCalled();
+  });
+
+  it("keeps the registry error when no sandbox or hand matches", async () => {
+    registry("alpha");
+    const destroyHand = vi.fn(async () => 0);
+
+    await expect(
+      runDestroyCommand(
+        { bin: "agro", name: "nope", yes: true, handSources: () => [source("docker", [])], dockerHands: docker().provider, destroyHand },
+        capture().io,
+      ),
+    ).rejects.toThrow("no sandbox named `nope`");
+    expect(destroyHand).not.toHaveBeenCalled();
   });
 });

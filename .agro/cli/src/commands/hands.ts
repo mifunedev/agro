@@ -220,7 +220,7 @@ Usage:
   ${bin} ${noun} update <hand> [--json]
   ${bin} ${noun} pause <hand>
   ${bin} ${noun} resume <hand>
-  ${bin} ${noun} destroy <hand> [--yes]
+  ${noun === "node" ? `${bin} node destroy <name> [--yes] [--keep-volume]` : `${bin} hands destroy <hand> [--yes]`}
   ${bin} ${noun} describe <hand> "<text>"
   ${bin} ${noun} exec <hand> [--project <owner>/<repo>] -- <command...>
   ${bin} ${noun} fetch <hand> --project <owner>/<repo>

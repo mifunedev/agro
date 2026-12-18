@@ -28,7 +28,7 @@ import {
 import {
   runComposeConfig,
   runComposeVerb,
-  runDestroy,
+  runDestroyCommand,
   runEscalate,
   runGateway,
   runShellCommand,
@@ -132,14 +132,14 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
   process.stdout.write(`${bin} — ${title} (v${VERSION})
 
 Usage:
-  ${bin} shell [name]           Open a zsh shell in the running sandbox container
+  ${bin} shell [name]           Alias of \`${bin} node shell [name]\` for one release
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
   ${bin} langfuse <args...>     Render, check, or disable Langfuse tracing files (apply|status|disable)
   ${bin} self-upgrade           Upgrade the installed ${bin} CLI
   ${bin} vendor                 Vendor or upgrade the ${stateNames(bin).controlDir}/ control plane
   ${bin} restart [name]         Restart the sandbox service
-  ${bin} destroy [name]         Remove the sandbox and wipe its named volumes
+  ${bin} destroy [name]         Alias of \`${bin} node destroy [name]\` for one release
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
@@ -310,11 +310,13 @@ Flags:
 `);
 }
 
-export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} shell — Open a shell in the running sandbox container
+export function printShellHelp(bin: string = AGRO_PRODUCT.bin, command = "shell"): void {
+  process.stdout.write(`${bin} ${command} — Open a shell in the running sandbox container
 
 Usage:
-  ${bin} shell [name]
+  ${bin} ${command} [name]
+
+\`${bin} shell\` is an alias of \`${bin} node shell\` for one release.
 
 Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a registry entry
 under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
@@ -492,11 +494,17 @@ See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
 `);
 }
 
-export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} destroy — Remove the sandbox and wipe its named volumes
+export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin, command = "destroy"): void {
+  process.stdout.write(`${bin} ${command} — Remove the sandbox and wipe its named volumes
 
 Usage:
-  ${bin} destroy [name] [--keep-volume] [--yes]
+  ${bin} ${command} [name] [--keep-volume] [--yes]
+
+\`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release. [name]
+resolves like \`${bin} node shell\`: a registry entry under ~/.agro/sandboxes/
+first, then the hands of each provider. A brain asks for its typed name. Any
+other hand runs \`${bin} node destroy <hand> --provider <provider>\` and refuses
+--keep-volume. A name that matches hands of two providers exits 1.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -754,7 +762,7 @@ export interface DestroyArgs {
   name?: string;
 }
 
-export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<DestroyArgs> {
+export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin, command = "destroy"): ParseResult<DestroyArgs> {
   const args: DestroyArgs = { help: false, yes: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { ...args, help: true } };
   for (const token of rest) {
@@ -765,12 +773,12 @@ export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin)
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: `${bin} destroy: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
+        error: `${bin} ${command}: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
       };
     } else if (args.name === undefined) {
       args.name = token;
     } else {
-      return { ok: false, error: `${bin} destroy: unexpected argument "${token}"` };
+      return { ok: false, error: `${bin} ${command}: unexpected argument "${token}"` };
     }
   }
   return { ok: true, args };
@@ -926,15 +934,15 @@ export interface ShellArgs {
   name?: string;
 }
 
-export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<ShellArgs> {
+export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin, command = "shell"): ParseResult<ShellArgs> {
   const args: ShellArgs = { help: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { help: true } };
   for (const token of rest) {
     if (token.startsWith("-")) {
-      return { ok: false, error: `${bin} shell: unknown flag "${token}"` };
+      return { ok: false, error: `${bin} ${command}: unknown flag "${token}"` };
     }
     if (args.name !== undefined) {
-      return { ok: false, error: `${bin} shell: unexpected argument "${token}"` };
+      return { ok: false, error: `${bin} ${command}: unexpected argument "${token}"` };
     }
     args.name = token;
   }
@@ -1214,6 +1222,15 @@ export async function runWithRemoteSource(
   }
 }
 
+function aliasNotice(bin: string, verb: "shell" | "destroy", name: string | undefined): string {
+  const target = [bin, "node", verb, ...(name === undefined ? [] : [name])].join(" ");
+  return `${bin} ${verb}: alias of \`${target}\`; use \`${target}\` instead\n`;
+}
+
+function namesHandProvider(rest: string[]): boolean {
+  return rest.some((token) => token === "--provider" || token.startsWith("--provider=") || token === "--operator");
+}
+
 function parsedArgs<T extends { help: boolean }>(
   parsed: ParseResult<T>,
   printHelp: () => void,
@@ -1341,15 +1358,19 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (first === "shell" || (first === "node" && second === "shell")) {
-    const a = parsedArgs(parseShellArgs(argv.slice(first === "node" ? 2 : 1), bin), () => printShellHelp(bin));
+    const command = first === "node" ? "node shell" : "shell";
+    const a = parsedArgs(parseShellArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printShellHelp(bin, command));
     if (typeof a === "number") return a;
+    if (first === "shell") process.stderr.write(aliasNotice(bin, "shell", a.name));
     return await runShellCommand(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
   }
 
-  if (first === "destroy") {
-    const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
+  if (first === "destroy" || (first === "node" && second === "destroy" && !namesHandProvider(argv.slice(2)))) {
+    const command = first === "node" ? "node destroy" : "destroy";
+    const a = parsedArgs(parseDestroyArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printDestroyHelp(bin, command));
     if (typeof a === "number") return a;
-    return await runDestroy(
+    if (first === "destroy") process.stderr.write(aliasNotice(bin, "destroy", a.name));
+    return await runDestroyCommand(
       { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
       stdio(),
     );

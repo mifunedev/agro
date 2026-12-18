@@ -28,6 +28,7 @@ import {
   type SandboxEntry,
 } from "../lib/registry.js";
 import type { HandSource, ListedHand } from "./hands.js";
+import type { HandProviderId } from "../lib/host-config.js";
 import { handName } from "../lib/hands/provider.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import * as prompt from "../lib/prompt.js";
@@ -407,6 +408,46 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     io.stdout(`removed the sandbox entry ${root}\n`);
   }
   return code;
+}
+
+export interface DestroyCommandOptions extends DestroyOptions {
+  handSources?: () => HandSource[];
+  destroyHand?: (provider: HandProviderId, name: string, yes: boolean) => Promise<number>;
+}
+
+export async function runDestroyCommand(opts: DestroyCommandOptions, io: LifecycleIO): Promise<number> {
+  const name = opts.name;
+  if (name === undefined || registeredSandbox(name)) return runDestroy(opts, io);
+  const hands = await import("./hands.js");
+  const sources = opts.handSources?.() ?? hands.allHandSources(io, {}, opts.bin);
+  const matches = hands.handsNamed(await hands.listAllHands({ sources, stderr: io.stderr }), name);
+  if (matches.length > 1) {
+    io.stderr(
+      `\`${name}\` is ambiguous: hands with this name exist on ${hands.providersOf(matches)}; ` +
+        `pass --provider to \`${opts.bin} node destroy ${name}\`\n`,
+    );
+    return 1;
+  }
+  const match = matches[0];
+  if (match === undefined) return runDestroy(opts, io);
+  if (match.provider === "docker") {
+    const provider = opts.dockerHands?.() ?? hands.dockerHandProvider();
+    const brain = await provider.brain(name);
+    if (!brain.ok) {
+      io.stderr(`${opts.bin} node destroy: ${brain.error}\n`);
+      return 1;
+    }
+    if (brain.value !== undefined) return runDestroy(opts, io);
+  }
+  if (opts.keepVolume === true) {
+    io.stderr(
+      `${opts.bin} node destroy: --keep-volume applies to a registered sandbox or a brain, not to the hand \`${name}\` on ${match.provider}\n`,
+    );
+    return 1;
+  }
+  const yes = opts.yes === true;
+  if (opts.destroyHand !== undefined) return opts.destroyHand(match.provider, name, yes);
+  return hands.runHands(["destroy", name, "--provider", match.provider, ...(yes ? ["--yes"] : [])], io, {}, opts.bin, "node");
 }
 
 export function runGateway(args: string[], opts: LifecycleOptions): number {

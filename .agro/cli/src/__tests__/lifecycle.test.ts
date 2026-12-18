@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   mkdirSync,
   mkdtempSync,
@@ -17,6 +17,16 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, userInfo: () => ({ ...actual.userInfo(), username: "sandbox", uid: 1000 }) };
 });
 import { dirname, join } from "node:path";
+import * as lifecycle from "../commands/lifecycle.js";
+
+vi.mock("../commands/lifecycle.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../commands/lifecycle.js")>();
+  return {
+    ...actual,
+    runShellCommand: vi.fn(actual.runShellCommand),
+    runDestroyCommand: vi.fn(actual.runDestroyCommand),
+  };
+});
 import {
   composeVerbs,
   destroyConfirmationPhrase,
@@ -555,6 +565,10 @@ describe("docker verb routing", () => {
 });
 
 describe("node command", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("routes agro node list to the node verbs instead of the unknown-command path", async () => {
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
     const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
@@ -569,6 +583,84 @@ describe("node command", () => {
     vi.spyOn(process.stderr, "write").mockImplementation(() => true);
 
     expect(await runCli(["node", "shell", "--help"])).toBe(0);
-    expect(stdout.mock.calls.map((c) => String(c[0])).join("")).toContain("shell");
+    expect(stdout.mock.calls.map((c) => String(c[0])).join("")).toContain("agro node shell [name]");
+  });
+
+  function capturedStreams() {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return {
+      out: () => stdout.mock.calls.map((c) => String(c[0])).join(""),
+      err: () => stderr.mock.calls.map((c) => String(c[0])).join(""),
+    };
+  }
+
+  it("runs agro node shell <name> through runShellCommand without an alias line", async () => {
+    const shell = vi.mocked(lifecycle.runShellCommand).mockResolvedValueOnce(7);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "shell", "box"])).toBe(7);
+    expect(shell).toHaveBeenCalledTimes(1);
+    expect(shell.mock.calls[0][0]).toEqual({ bin: "agro", name: "box" });
+    expect(streams.err()).toBe("");
+    expect(streams.out()).toBe("");
+  });
+
+  it("keeps agro shell <name> as an alias with one stderr line that names agro node shell <name>", async () => {
+    const shell = vi.mocked(lifecycle.runShellCommand).mockResolvedValueOnce(7);
+    const streams = capturedStreams();
+
+    expect(await runCli(["shell", "box"])).toBe(7);
+    expect(shell.mock.calls[0][0]).toEqual({ bin: "agro", name: "box" });
+    expect(streams.err().split("\n").filter(Boolean)).toHaveLength(1);
+    expect(streams.err()).toContain("agro node shell box");
+    expect(streams.out()).toBe("");
+  });
+
+  it("names agro node shell in a shell parser error reached through agro node shell", async () => {
+    const shell = vi.mocked(lifecycle.runShellCommand);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "shell", "--bogus"])).toBe(1);
+    expect(streams.err()).toContain('agro node shell: unknown flag "--bogus"');
+    expect(shell).not.toHaveBeenCalled();
+  });
+
+  it("runs agro node destroy <name> --keep-volume --yes through runDestroyCommand without an alias line", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "box", "--keep-volume", "--yes"])).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: true, keepVolume: true });
+    expect(streams.err()).toBe("");
+  });
+
+  it("keeps agro destroy <name> as an alias with one stderr line that names agro node destroy <name>", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(3);
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "box"])).toBe(3);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: false, keepVolume: false });
+    expect(streams.err().split("\n").filter(Boolean)).toHaveLength(1);
+    expect(streams.err()).toContain("agro node destroy box");
+    expect(streams.out()).toBe("");
+  });
+
+  it("shows agro node destroy usage in the node help", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "--help"])).toBe(0);
+    expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
+    expect(await runCli(["node", "destroy", "--help"])).toBe(0);
+    expect(streams.out()).toContain("agro node destroy [name] [--keep-volume] [--yes]");
+  });
+
+  it("keeps the hand destroy of an explicit --provider", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "h1", "--provider", "docker", "--help"])).toBe(0);
+    expect(destroy).not.toHaveBeenCalled();
+    expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
   });
 });
