@@ -74,8 +74,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at f47a8757. executed: advisor reran vitest shell-hand + hands-docker + docker-provider + lifecycle 532/532 exit 0; pnpm typecheck exit 0; diff inspected: isBase reads Hand.profile; execOnBase runs dockerPreflight then docker exec [-it] --user sandbox <id>; exec on a base runs sh -lc with cd ~/<project path>; shell runs zsh -l via docker exec -it; handSsh refuses a base for fetch and update; create --profile base with --project or --clone refused at parse. worker: red run 9 failures before; full suite only the baseline clipboard failure. reasoned: the missing-endpoint refusal fires only when Docker drops between lookup and exec, because finding a base already needs Docker; without Docker the provider preflight exits first.",
       "dependsOn": [
         "US-002"
       ],
@@ -86,7 +86,8 @@
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "f47a8757"
     },
     {
       "id": "US-004",
