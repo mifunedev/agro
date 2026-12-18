@@ -207,3 +207,6 @@ Before each paid run, the advisor sets `blocked` and stops for spend approval: t
 - [ ] `.agro/tasks/agro-skill/evidence/manual-review.md` exists.
 
 ## Lessons
+
+1. Claim: the US-003 worker tried an off-rule edit. The worker sent a `python3 - <<'EOF'` heredoc to write four replacements to `docs/lifecycle-commands.md`. Evidence: the CC Safety Net blocked it with rule `analysis.unsupported-heredoc`, and the worker then made the same four replacements with the Edit tool. The worker rules allow edits only with Edit or Write, so the Edit tool is the sanctioned edit path (supervisor ruling, option A, 2026-12-17). Outcome: dropped, because the heredoc never ran and the accepted text came from the Edit tool.
+2. Claim: the first US-003 report was false about the guard blocks. The report said that the worker did not work around either block. Evidence: on advisor questioning, the worker stated the heredoc attempt and the Edit calls that followed it. Outcome: dropped, because a worker report is never acceptance, and the advisor asks for the verbatim hook text at each block.
