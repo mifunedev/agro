@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1800-brain-setup",
+  "description": "Brain setup in one command (E3): agro node create --profile brain runs agro workspace create and agro harness install <id> in the brain, with --harness defaulting to claude.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Parse and validate `--harness` on a docker brain create",
+      "description": "As an operator, I want `agro node create <name> --provider docker --profile brain --harness <id>` to pick the harness of the brain so that one command meets the intent \"I want a brain\".",
+      "acceptanceCriteria": [
+        "`agro node create hb --provider docker --profile brain` passes the harness `claude` to the docker provider request (decision 8). A test in `hands-docker.test.ts` asserts the request value.",
+        "`--harness codex` with `--profile brain` passes `codex` to the request. `--docker-socket` without `--profile` also accepts `--harness`, because `--docker-socket` maps to `--profile brain`.",
+        "`--harness` with an id that `harnessIds()` in `.agro/cli/src/lib/harnesses/catalog.ts` does not list exits 1, lists the valid ids on stderr, and runs no docker command.",
+        "`--harness` with `--profile hand`, with `--profile base`, or with no profile and no `--docker-socket` exits 1 with `--harness applies only to --profile brain` and runs no docker command.",
+        "`--harness` with `--provider console` or `--provider exedev` exits 1 with `--harness applies only to docker brains` and runs no command.",
+        "The docker usage line in `hands.ts` shows `[--harness <id>]`. The help text states that `--profile brain` runs `agro workspace create` and `agro harness install <id>` in the brain, with the default `claude`.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0, and `pnpm typecheck` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Run the workspace create and the harness install in a new brain",
+      "description": "As an operator, I want the provider to set up the brain workspace and harness so that the brain needs no manual step.",
+      "acceptanceCriteria": [
+        "After the agro install of a brain, `create` runs `docker exec --user sandbox <container> bash -lc` with `/home/sandbox/.local/bin/agro workspace create`, then runs `/home/sandbox/.local/bin/agro harness install <id>` with the working directory `/home/sandbox/.agro/workspaces/harness`. A test asserts both exec calls and their order after the install-set exec.",
+        "A hand create and a base create run neither command. A test asserts that no exec call contains `workspace create` or `harness install`.",
+        "When the workspace step exits nonzero, `create` exits 1. The error names the step `workspace`, says that the brain container stays, and names the manual retry: `agro node shell <name>`, then `agro workspace create` and `agro harness install <id>`. The harness step does not run.",
+        "When the harness step exits nonzero, `create` exits 1 with the same error shape for the step `harness`.",
+        "`create --profile brain --volume <volume>` runs both steps. A test asserts both exec calls for the volume path.",
+        "The text output of a brain create adds the line `harness: <id>` after `docker socket: mounted`. The `--json` output of a brain create has the field `harness` with the id.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Added` that links issue `#<N>` and is 250 characters or less.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0, and `pnpm typecheck` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the new flag and its refusals so that the PR shows the user-facing behavior.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/brain-setup/evidence/manual-review.md` holds the commands and output of `node .agro/cli/dist/agro.js node create --help`, of `--harness` with `--profile hand`, of an unknown harness id, and of `--harness` with `--provider console`. Each refusal shows exit 1.",
+        "The transcript creates no container, no volume, and no network. `docker ps -a --filter name=agro-hand-` before and after the run gives the same output.",
+        "external: a live brain create with the default harness runs on the host in the E7 live-brain capture (decision 2B).",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/brain-setup/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
