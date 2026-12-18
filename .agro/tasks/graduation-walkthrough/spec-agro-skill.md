@@ -1,6 +1,6 @@
 # Spec: one agro skill replaces /hands
 
-Status: DECIDED. The operator approved the scope and skill decisions 1 to 5 on 2026-12-15. The operator did not decide skill decisions 6 to 8. The cited sources settle them. `.agro/tasks/graduation-walkthrough/brief-agro-skill.md` § 2 step 2 directs only skill decision 6, the trigger eval. Skill decisions 7 and 8 follow from the sources that each cites. Skill decision 7 follows from its own reason: no decision of `spec-agro.md` names a fixture owner. hands-skill.test.ts:49 and helpers/sandbox-routing.ts:18 settle the route set. The work lands inside E10 of `spec-agro.md`. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2), the pin of `spec-agro.md`. Exception: a citation of `spec-agro*.md` or `brief-agro-skill.md` refers to the file in `.agro/tasks/graduation-walkthrough/` at the same commit as this spec. This spec changes no skill and no CLI code.
+Status: DECIDED. The operator approved the scope and skill decisions 1 to 5 on 2026-12-15 and skill decisions 6 to 8 on 2026-12-17. The work lands inside E10 of `spec-agro.md`. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2), the pin of `spec-agro.md`. Exception: a citation of `spec-agro*.md` or `brief-agro-skill.md` refers to the file in `.agro/tasks/graduation-walkthrough/` at the same commit as this spec. This spec changes no skill and no CLI code.
 
 ## Goal
 
@@ -49,7 +49,7 @@ Each other skill that restates a node command points to `/agro`. Each rule has o
 | A. Do nothing. E10 renames the verbs inside `/hands`. | No new path. The routing replay runs once. | After decision 14, the skill name teaches a removed noun. The profiles, the roles, and the app verbs get no skill. `/worktrees` and `/delegate` keep their copies. |
 | B. Rename in place to `/node`. | The name matches the CLI noun of decision 6. | `agro app` and `agro domain` are not node verbs (spec-agro-website.md:190-192). "node" also names Node.js, a host prerequisite (AGENTS.md:191). |
 | C. Keep the name `/hands` and widen the scope. | No rename. | The name breaks the naming rule (split-sandbox-skill/prd.md:202) after decision 15. A hand is one profile of three. |
-| D. A new `/agro` skill replaces `/hands`. | The name follows the binary, and the scope covers three nouns: `node`, `app`, and `domain`. | The bare word "agro" occurs in nearly every task in this repository. The trigger wording must exclude the bare word. |
+| D. A new `/agro` skill replaces `/hands`. | The name follows the binary, and the scope covers three nouns: `node`, `app`, and `domain`. | The bare word "agro" occurs in most tasks in this repository (skill decision 2). The trigger wording must exclude the bare word. |
 | E. Fold the guidance into `/validate-agro`. | One skill less. | `/validate-agro` validates AGRO itself, not a user application (validate-agro/SKILL.md:4, 19). The split kept the two apart on purpose. |
 
 ### Decisions
@@ -57,9 +57,9 @@ Each other skill that restates a node command points to `/agro`. Each rule has o
 In this spec, "decision N" names decision N of `spec-agro.md`, and "skill decision N" names item N below. Status gives the owner of each item.
 
 1. Name (decided): one `/agro` skill (option D) replaces `/hands` inside E10. For nodes, the skill teaches only `agro node` and holds no `agro hands` alias text. Reason: the skill drives the `agro` binary across the nouns `node`, `app`, and `domain`. Option B fails on the app verbs. Option C fails on the naming rule.
-2. Trigger (decided): an `agro node`, `agro app`, or `agro domain` command or an AGRO node, not the word AGRO alone. The description says "Do NOT trigger on the word AGRO alone". Reason: the bare word occurs in nearly every task in this repository. Rejected: a trigger on each mention of AGRO, because the skill then loads in nearly every task. Skill decision 6 measures the exclusion.
+2. Trigger (decided): an `agro node`, `agro app`, or `agro domain` command or an AGRO node, not the word AGRO alone. The description says "Do NOT trigger on the word AGRO alone". Reason: the bare word occurs in most tasks in this repository. Measurement: `git grep -liP '(?<![./\w-])agro(?![\w/-])' fd4ad46e -- '.agro/tasks/*/prd.md' | wc -l` prints 95. The pin holds 123 task plans. The pattern matches the word in each case, outside a path or a hyphenated name. Rejected: a trigger on each mention of AGRO, because the skill then loads in most tasks. Skill decision 6 measures the exclusion.
 3. Fate of `/hands` (decided): E10 moves the directory with `git mv` to `.agro/skills/agro` (Retirement). After the move, the path `.agro/skills/hands` does not exist, and no pointer skill remains. E10 adds `skills/hands/**` to the `retire` list of `.agro/manifest.json`. Rejected: a `/hands` pointer skill for the alias window. Reasons:
-   - Decision 4 keeps `agro hands` as a CLI alias for one release, so that callers of the CLI do not break. Scripts call the CLI. No script calls a skill.
+   - Decision 4 keeps `agro hands` as a CLI alias for one release, so that callers of the CLI do not break. Scripts call the CLI. No script calls a skill: `git grep -n 'skills/hands' fd4ad46e -- .agro/scripts .agro/cli/src .agro/hooks .agro/install .devcontainer ':!**/__tests__/**'` prints nothing and exits 1. Only tests read the skill files (inventory).
    - A pointer skill keeps a description in each session of each user project (split-sandbox-skill/prd.md:204), and the pointer competes with `/agro` in routing.
    - During the alias window, the CLI prints the new command on stderr (spec-agro.md:259). The alias end (decision 14) therefore needs no skill edit and no second replay.
 4. Relation to `/validate-agro` (decided): the skill keeps its name and its scope. Its duplicated `agro` lines become pointers to `/agro`: its routes and its Shared safety. The two descriptions name each other. Reason: one source for each rule, and the validation procedure stays apart from node guidance. Rejected: option E, because `/validate-agro` validates AGRO itself, not a user application (validate-agro/SKILL.md:4, 19). Rejected: a rename of `/validate-agro`, because its name still states its scope, and a rename adds a second retired path.
@@ -211,6 +211,7 @@ Steps. Skill decision 3 gives the reasons.
 - Run `git mv .agro/skills/hands .agro/skills/agro` to keep the history. Then rename `references/hands.md` to `references/node.md`.
 - Add `skills/hands/**` to `retire` in `.agro/manifest.json`. `agro update` deletes the old directory in each user project.
 - Remove the `skills/hands` link targets in docs and tests (inventory).
+- Keep the file name `docs/hands-auto-pause.md`. Reason: the page documents the auto-pause of a console hand, and the profile `hand` stays (decision 8; skill decision 8). Only `docs/README.md:17` links the page (`git grep -n hands-auto-pause fd4ad46e -- . ':!.agro/tasks'`). E10 renames the `agro hands` text in the page and in the link text, as for the other files under `docs/` (inventory). The second grep of criterion 11 checks both files.
 - Keep the `/hands` text in old task records under `.agro/tasks/`. They are history.
 
 ## Sequencing inside E10
@@ -236,7 +237,7 @@ Order inside E10:
 4. Do the noun rename and the links in `docs/lifecycle-commands.md`, then each other E10 rename of the inventory: docs, `AGENTS.md`, `README.md`, `.agro/cli/README.md`, `bug.md`, and `validation.md:153`.
 5. Add `skills/hands/**` to `retire`.
 6. Update the skill tests, `remote-sandbox-adapters.test.ts`, and the two fixtures (skill decision 7).
-7. Run `link-providers.sh --check`, `ste-check.sh`, and the checks of criteria 3, 4, 10, and 11. After this step, the `/agro` description, `cases.json`, and the nine hashed files (Routing replay impact and cost) are final.
+7. Run `link-providers.sh --check`, `ste-check.sh`, and the checks of criteria 3, 4, 10, 11, and 12. After this step, the `/agro` description, `cases.json`, and the nine hashed files (Routing replay impact and cost) are final.
 8. Run the one trigger eval (skill decision 6).
 9. Run the one paid routing replay last (criterion 5).
 
@@ -288,10 +289,20 @@ E10 lands no later than the release that ends the alias (decision 14). After tha
     ```
 
     The first grep proves the link removal and leaves out `.agro/manifest.json`, which holds the retire entry. The second grep proves the docs rename. `CHANGELOG.md` stays outside it (inventory). The third grep proves the owner rename (skill decision 7). It leaves out the Docker network `agro-hands` of `tier-banner.test.ts:77, 94-96`, which no spec renames. The `jq` check proves at least 3 bare-word near-miss rows (skill decision 6).
+12. This check of the `/validate-agro` pointers exits 0:
+
+    ```bash
+    f=.agro/skills/validate-agro/SKILL.md
+    ! grep -qE '/hands|before billable create or fork|weaker isolation after a refusal|Installed help remains the authority|bounded harness completion monitoring' "$f" \
+      && sed -n '/^description:/,/^license:/p' "$f" | grep -qE '(^|[ (])/agro([ .,)]|$)' \
+      && sed -n '/^## Shared safety/,/^## Select/p' "$f" | grep -qF '](../agro/SKILL.md'
+    ```
+
+    The first grep proves that the routes and the copied safety rules are gone. The second check proves that the description routes to `/agro`. The third check proves that Shared safety links to `/agro`. At `fd4ad46e`, the check exits 1: the first grep finds validate-agro/SKILL.md:13, 20, 25, 27, 31, 32, and 48.
 
 ## Validation and falsifier
 
-Validation: criteria 1 to 11 hold each outcome. The trigger eval (skill decision 6) and the routing replay (Routing replay impact and cost) each run once.
+Validation: criteria 1 to 12 hold each outcome. The trigger eval (skill decision 6) and the routing replay (Routing replay impact and cost) each run once.
 
 Falsifier: the decisions are wrong if one of these results occurs.
 
@@ -301,7 +312,7 @@ Falsifier: the decisions are wrong if one of these results occurs.
 
 ## Open decisions for the operator
 
-None. The sources settle each choice that the operator did not decide: skill decisions 6 to 8. No other section leaves a choice open.
+None. The operator decided each skill decision: 1 to 5 on 2026-12-15 and 6 to 8 on 2026-12-17. No choice stays open.
 
 ## Out of scope
 

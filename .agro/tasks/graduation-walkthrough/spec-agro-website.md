@@ -73,7 +73,7 @@ Two posts are already stale today. 0.51.0 retired `agro sandbox install`. AGRO 0
 | File | Today | Change |
 |---|---|---|
 | `posts/agro-getting-started.md:23, 56, 61, 70-73, 145-156` | `agro sandbox install docker`, `agro shell`, `agro sandbox list`, `agro destroy` | Rewrite the commands to the 4-step brain path: `npm install -g @mifune/agro`, `agro node create demo --profile brain`, `agro node shell demo`, `agro tool install herdr`. Re-record `media/agro-getting-started/agro-cli.tape` (`.agro/tasks/agro-console-blog-refresh/media/`). |
-| `posts/run-agro-on-mifune-console.md:147` | `agro node create --spec n4 --free-tier --name demo` | `agro node create demo --provider console --spec n4 --free-tier`. First confirm that `--free-tier` stays a console flag. |
+| `posts/run-agro-on-mifune-console.md:147` | `agro node create --spec n4 --free-tier --name demo` | `agro node create demo --provider console --spec n4`. The free tier stays automatic, so the command has no `--free-tier` flag. |
 | `posts/byoh.md:32-34, 84-94` | `agro sandbox install docker` under an "Archived" banner (line 15) | No command change. The banner already marks the post as history. |
 | `posts/first-sandbox-agent-auth.md:20` | "The usual path is `agro sandbox install docker`" | Replace with `agro node create <name> --profile brain`, or add an "Archived" banner as in `posts/byoh.md:15`. |
 | `posts/voice-control-coding-agents-tailscale-ssh.md:25-35, 102` | "`mifunetu` is my default Hand" | No change. The post describes the author's own setup. |

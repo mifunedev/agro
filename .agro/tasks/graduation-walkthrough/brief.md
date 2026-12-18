@@ -57,7 +57,7 @@ The operator approved each other README recommendation ("accept") as written. Th
 - The operator views the mock on port 3500. A Vite dev server in Herdr tab `dev-terminal-mock` (pane `wB:pB`) serves `projects/ryaneggz/pages/agro-website-hero`. Do not stop it. Use another port for the website dev server, and check that the port is free first.
 - The operator's browser may be narrower than 1440 px, for example about 1230 CSS px at 125% scaling. Test that width.
 - The operator may keep VS Code open on these folders. A stale editor buffer reverted one file once. After each edit round, compare the edited files against a copy.
-- Open operator items: does a console VM use the `mifunetu` image; confirm the `TLS certificate issued` output line; is `--free-tier` still a console flag (CHANGELOG #1623 removed it from `agro node create`).
+- Open operator items: does a console VM use the `mifunetu` image; confirm the `TLS certificate issued` output line.
 - The old folder `.agro/tasks/graduation-walkthrough/spec-agro-website-terminal/` and its `src.old/` are superseded. Do not edit them.
 
 ## 7. Role
