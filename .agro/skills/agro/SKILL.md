@@ -52,9 +52,10 @@ A node has one profile. The default profile is `hand`.
 | `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
 
 - Create a base, run the build and the test, then run `agro node destroy <name> --yes`.
+  Destroy a hand with the same command.
 - If the host has the capacity, run build and test on a separate base.
   Then the build and the test do not take the CPUs and the memory of the dev server on the hand.
-- Only the host creates, recreates, or destroys a brain.
+- Only the host creates, recreates, or destroys a brain. Until E7 merges, destroy a brain with `agro destroy <brain>`.
 - Proposed until the profile epics merge: `--profile base|hand|brain`, the PROFILE and SIZE columns of the node list, and the console sizes of `--spec`.
   Use a flag or a column only when installed help shows it.
 

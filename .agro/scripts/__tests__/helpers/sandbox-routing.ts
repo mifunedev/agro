@@ -3,8 +3,8 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 export const instructionFiles = [
-  ".agro/skills/hands/SKILL.md",
-  ".agro/skills/hands/references/hands.md",
+  ".agro/skills/agro/SKILL.md",
+  ".agro/skills/agro/references/node.md",
   ".agro/skills/validate-agro/SKILL.md",
   ".agro/skills/validate-agro/references/exedev.md",
   ".agro/skills/validate-agro/references/providers.md",
