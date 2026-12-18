@@ -99,9 +99,13 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **host** means the laptop or VM that runs Docker and the root lifecycle commands.
 - **sandbox** means the project container defined by `.devcontainer/` and the
   persistent agent environment inside it.
-- **brain** means the AGRO node that holds the operator's projects and history
-  and creates hands.
-- **hand** means a node that a brain creates and manages through `agro node`.
+- **profile** means the role of a node: `base`, `hand`, or `brain`.
+- **base** means a node with no `agro` and no Docker socket.
+- **brain** means the node with the `brain` profile. A brain has `agro`, the
+  Docker socket, a workspace, and a harness. A brain holds the operator's
+  projects and history and creates hands through `agro node`.
+- **hand** means a node with the `hand` profile. A hand has `agro` and no Docker
+  socket. A brain creates and manages each hand through `agro node`.
 - **console node** means an agro-console node created with operator authority
   through `agro node --provider console --operator` or the credentials fallback.
 - **harness folder** means `~/.agro/workspaces/harness` on the host. A sandbox
