@@ -29,7 +29,7 @@ SHELL_RUNNER+='|(^|[[:space:];&|(`/])su[[:space:]]([^;&|]*[[:space:]])?-[A-Za-z]
 SHELL_RUNNER+='|(^|[[:space:];&|(`/])(eval|ssh|xargs|watch|tmux|screen)([[:space:]]|$)'
 
 REMOTE_EXEC='\b(docker|podman|nerdctl|kubectl)[[:space:]]+([^|;&]*[[:space:]])?exec([[:space:]]|$)'
-REMOTE_EXEC+='|\bagro[[:space:]]+(hands|node)[[:space:]]+exec([[:space:]]|$)'
+REMOTE_EXEC+='|\bagro[[:space:]]+(hands|node)([[:space:]]+(--operator|--provider=[^[:space:]]*|--provider[[:space:]]+[^[:space:]]+))*[[:space:]]+exec([[:space:]]|$)'
 REMOTE_EXEC+="|${SHELL_RUNNER}"
 REMOTE_ENV_READ="\\bprintenv[[:space:]]+([^|;&]*[[:space:]])?[\"']?[A-Z0-9_]*${SECRET_NAME}[A-Z0-9_]*"
 REMOTE_ENV_READ+="|(^|[^A-Za-z0-9._/-])(env|printenv)[[:space:]]*[\"'][[:space:]]*([|;>&)]|\$)"
@@ -79,8 +79,11 @@ if command -v perl >/dev/null 2>&1; then
           shift @w;
           shift @w if @w && $w[0] eq "--";
         }
-        elsif ($word eq "agro" && @w > 2 && $w[1] =~ /^(hands|node)$/ && $w[2] eq "exec") {
-          splice @w, 0, 4;
+        elsif ($word eq "agro" && @w > 1 && $w[1] =~ /^(hands|node)$/) {
+          splice @w, 0, 2;
+          while (@w && $w[0] =~ /^--(operator|provider)(=.*)?$/) { my $o = shift @w; shift @w if $o eq "--provider" }
+          return 0 unless @w && shift(@w) eq "exec";
+          shift @w;
           shift @w if @w && $w[0] eq "--";
         }
         elsif ($word eq "ssh") {
