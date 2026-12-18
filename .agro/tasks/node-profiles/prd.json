@@ -47,8 +47,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 71b6bf83. executed: advisor reran vitest docker-provider + hands-docker + destroy + hands 832/832 exit 0; pnpm typecheck exit 0; diff inspected: agro.hand.profile label at create; START_SCRIPTS per profile, base = exec sleep infinity with no socket, no -p 22, no AGRO_HAND_PUBKEY, no key, no agro install, no sshd wait; brain keeps socket, AGRO_GUARD_SETTINGS, BRAIN_START_SCRIPT; describe reads label, unlabeled = brain if socket mount else hand; base sshHost/sshDest null; fork and recreate keep source profile; recreate --docker-socket of a base exits 1 naming E4. PS_FORMAT reads {{.Mounts}} with docker ps --no-trunc. worker: red run 176 failures before; full suite only baseline failures. Advisor accepted two worker choices: ps/inspect parsers accept the old field counts (6-8, 8-10) because destroy.test.ts and hands.test.ts fixtures use the old format; fork of a brain now makes a brain (criterion 6), which needs the socket endpoint and so the caller already holds the socket.",
       "dependsOn": [
         "US-001"
       ],
@@ -58,7 +58,8 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "71b6bf83"
     },
     {
       "id": "US-003",
