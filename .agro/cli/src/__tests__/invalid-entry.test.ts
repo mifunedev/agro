@@ -84,6 +84,11 @@ function refusal(
   );
 }
 
+function aliasLine(command: string): string {
+  if (command !== "shell" && command !== "destroy") return "";
+  return `agro ${command}: alias of \`agro node ${command} ${ENTRY}\`; use \`agro node ${command} ${ENTRY}\` instead\n`;
+}
+
 const MALFORMED = (root: string): string => `agro.json is not valid JSON: ${join(root, "agro.json")}`;
 
 function recorder(): { calls: string[][]; run: LifecycleRunner } {
@@ -151,7 +156,7 @@ describe("verbs on an entry with an invalid agro.json", () => {
     const stderr = captureStderr();
 
     expect(await runCli(argv)).toBe(1);
-    expect(stderr.text()).toBe(refusal(root, command));
+    expect(stderr.text()).toBe(aliasLine(command) + refusal(root, command));
     expect(existsSync(join(root, "agro.json"))).toBe(true);
     expect(readdirSync(root)).toEqual(["agro.json"]);
   });
@@ -171,7 +176,7 @@ describe("agro destroy on an unreadable agro.json", () => {
 
     const stderr = captureStderr();
     expect(await runCli(["destroy", ENTRY, ...(yes ? ["--yes"] : [])])).toBe(1);
-    expect(stderr.text()).toBe(refusal(root, "destroy", MALFORMED(root), null));
+    expect(stderr.text()).toBe(aliasLine("destroy") + refusal(root, "destroy", MALFORMED(root), null));
     expect(readdirSync(root)).toEqual(["agro.json"]);
   });
 });

@@ -64,6 +64,7 @@ vi.mock("../commands/lifecycle.js", async (importOriginal) => {
     runComposeVerb: vi.fn(() => 0),
     runComposeConfig: vi.fn(() => 0),
     runDestroy: vi.fn(async () => 0),
+    runDestroyCommand: vi.fn(async () => 0),
     runShellCommand: vi.fn(async () => 0),
     runShell: vi.fn(() => 0),
     runGateway: vi.fn(() => 0),
@@ -150,6 +151,7 @@ function expectNothingRan(): void {
   expect(vi.mocked(lifecycle.runComposeVerb)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runComposeConfig)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runDestroy)).not.toHaveBeenCalled();
+  expect(vi.mocked(lifecycle.runDestroyCommand)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runShellCommand)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runShell)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runGateway)).not.toHaveBeenCalled();
@@ -285,19 +287,19 @@ describe("kept verbs still dispatch to their implementation", () => {
     expect(vi.mocked(lifecycle.runComposeVerb)).toHaveBeenCalledWith("restart", { bin: "agro", name: "p2tm-011-box" }, []);
   });
 
-  it("agro destroy <name> --keep-volume --yes runs destroy with keepVolume", async () => {
+  it("agro destroy <name> --keep-volume --yes runs the destroy command with keepVolume", async () => {
     capture();
     expect(await runCli(["destroy", "p2tm-011-box", "--keep-volume", "--yes"])).toBe(0);
-    expect(vi.mocked(lifecycle.runDestroy)).toHaveBeenCalledWith(
+    expect(vi.mocked(lifecycle.runDestroyCommand)).toHaveBeenCalledWith(
       { bin: "agro", yes: true, keepVolume: true, name: "p2tm-011-box" },
       expect.anything(),
     );
   });
 
-  it("agro destroy <name> --yes runs destroy without keepVolume", async () => {
+  it("agro destroy <name> --yes runs the destroy command without keepVolume", async () => {
     capture();
     expect(await runCli(["destroy", "p2tm-011-box", "--yes"])).toBe(0);
-    expect(vi.mocked(lifecycle.runDestroy)).toHaveBeenCalledWith(
+    expect(vi.mocked(lifecycle.runDestroyCommand)).toHaveBeenCalledWith(
       { bin: "agro", yes: true, keepVolume: false, name: "p2tm-011-box" },
       expect.anything(),
     );
