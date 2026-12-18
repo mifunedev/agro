@@ -320,6 +320,33 @@ describe("agro hands authority", () => {
   });
 });
 
+describe("agro hands docker size flags", () => {
+  it.each([
+    ["console", "create", "--cpus", "2"],
+    ["console", "create", "--memory", "4g"],
+    ["console", "fork", "--cpus", "2"],
+    ["console", "fork", "--memory=4g"],
+    ["exedev", "create", "--cpus", "2"],
+    ["exedev", "create", "--memory", "4g"],
+    ["exedev", "fork", "--cpus=2"],
+    ["exedev", "fork", "--memory", "4g"],
+  ])("refuses --provider %s %s %s and calls nothing", async (provider, verb, ...flag) => {
+    const runs: string[] = [];
+    const h = harness([], {
+      run: (command) => {
+        runs.push(command);
+        return { status: 0 };
+      },
+    });
+    const args = [verb, ...(verb === "fork" ? ["alpha"] : []), ...flag, "--provider", provider];
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    const name = flag[0].split("=")[0];
+    expect(h.stderr()).toBe(`agro node ${verb}: ${name} applies only to docker hands; use --provider docker\n`);
+    expect(runs).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+});
+
 describe("agro hands --provider", () => {
   function exedevHome(): string {
     const dir = mkdtempSync(join(tmpdir(), "agro-hands-provider-"));

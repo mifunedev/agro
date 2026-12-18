@@ -68,6 +68,8 @@ interface HandFixture {
   handName?: string;
   socket?: boolean;
   profile?: string;
+  nanoCpus?: number;
+  memory?: number;
 }
 
 interface FakeOptions {
@@ -75,6 +77,7 @@ interface FakeOptions {
   execResult?: RunResult;
   hands?: HandFixture[];
   memCaps?: number[];
+  ncpu?: number;
   remotes?: Record<string, string>;
   brainNetworks?: string;
   marks?: Record<string, string>;
@@ -115,7 +118,7 @@ function fakeDocker(options: FakeOptions = {}) {
       const preflight = options.preflight ?? ok("27.3.1\n");
       return Array.isArray(preflight) ? (preflight.length > 1 ? preflight.shift()! : preflight[0]) : preflight;
     }
-    if (first === "info") return ok(`${25 * GIB} 32\n`);
+    if (first === "info") return ok(`${25 * GIB} ${options.ncpu ?? 32}\n`);
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.some((arg) => arg.startsWith("volume="))) return ok(options.volumeUsers ?? "");
@@ -153,6 +156,9 @@ function fakeDocker(options: FakeOptions = {}) {
         return ok(`${JSON.stringify(found.socket ? [home, socket] : [home])}\n`);
       }
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
+      if (args[3] === "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}") {
+        return ok(`${found.nanoCpus ?? 2_000_000_000} ${found.memory ?? 4 * GIB}\n`);
+      }
       return ok(`${found.id}\n`);
     }
     if (first === "diff") return ok(options.diff ?? "");
@@ -339,9 +345,11 @@ describe("agro hands with hands.provider docker", () => {
   it("creates a capped hand and prints its name, status, spec, and SSH port", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "dev", "--spec", "n4"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n8"], h.io, h.deps)).toBe(0);
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
-    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev", "--memory", "8g", "--cpus", "4"]));
+    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev"]));
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "8g", "--memory-swap", "8g", "--cpus", "4"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n8");
     expect(run).toContain(`AGRO_HAND_PUBKEY=${KEY}`);
     expect(run).toEqual(expect.arrayContaining(["-e", "SANDBOX_NAME=dev"]));
     expect(labelValues(run)).toContain('devcontainer.metadata=[{"remoteUser":"sandbox"}]');
@@ -358,7 +366,75 @@ describe("agro hands with hands.provider docker", () => {
       "-c",
       expect.stringContaining("test -s /home/sandbox/.zshrc"),
     ]);
-    expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+    expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n8\nssh host: 127.0.0.1\nssh port: 49153\n");
+  });
+
+  it("creates n4 with 2 CPUs and 4 GiB without --spec", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "2"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n4");
+    expect(h.stdout()).toContain("spec: n4\n");
+  });
+
+  it.each(["n1", "n3", "n128"])("exits 1 on --spec %s outside the table and runs no container", async (spec) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", spec], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`--spec must be one of n2, n4, n8, n16, n32, n64 (got "${spec}")`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it("exits 1 when the table CPUs of --spec pass the host CPU count", async () => {
+    const r = fakeDocker({ ncpu: 2 });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n8"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("--spec n8 needs 4 CPUs, above the host CPU count of 2");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it("creates --spec n4 --cpus 3 with 3 CPUs, 4 GiB, and the n4 label", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n4", "--cpus", "3"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "3"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n4");
+  });
+
+  it("creates --memory=6g with 6 GiB and the CPUs of the default spec", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory=6g"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "6g", "--memory-swap", "6g", "--cpus", "2"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n4");
+  });
+
+  it.each(["0", "-1", "abc", "33"])("exits 1 on --cpus %s and runs no container", async (cpus) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--cpus", cpus], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`--cpus must be a positive number up to the host CPU count of 32, with at most two decimals (got "${cpus}")`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it.each(["0g", "1.5g", "4G", "256m", "abc"])("exits 1 on --memory %s and runs no container", async (memory) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory", memory], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`--memory must be <N>g or <N>m with a positive integer N, at least 512m (got "${memory}")`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it("exits 1 when the --memory value passes the 75% admission limit", async () => {
+    const r = fakeDocker({ hands: [ALPHA], memCaps: [10 * GIB] });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory", "10g"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("refusing n4: hand memory caps would total 20.0 GiB, above the 75% limit of 18.8 GiB of host memory");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
   });
 
   it("creates a hand with --project and pushes through the published port", async () => {
@@ -596,6 +672,15 @@ describe("agro hands with hands.provider docker", () => {
     expect(h.stdout()).toBe("name: copy\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
   });
 
+  it("forks with --cpus 2 --memory 4g and gives the fork those limits", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited", spec: "n8" }], memCaps: [8 * GIB] });
+    const h = harness(r.run);
+    expect(await runHands(["fork", "alpha", "--name", "copy", "--cpus", "2", "--memory", "4g"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "2"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n8");
+  });
+
   it("destroys the container and its labeled volume", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const h = harness(r.run);
@@ -666,7 +751,7 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("docker hands:");
     expect(help).toContain("agro-hand-<name>");
     expect(help).toContain("agro.hand=1");
-    expect(help).toContain("2N GiB");
+    expect(help).toContain("n4 (2 CPUs, 4 GiB)");
     expect(help).toContain("75%");
     expect(help).toContain("docker version");
     expect(help).toContain("`exec` and `fetch` refuse a hand that a brain in\nthe other mode created.");
@@ -705,7 +790,7 @@ describe("agro hands recreate with docker", () => {
   });
 
   it("lists the same paths, recreates at the current spec, keeps the volume, and agro shell connects to the new container", async () => {
-    const r = fakeDocker({ hands: [{ ...ALPHA, spec: "n4" }], diff: DIRTY, live: true });
+    const r = fakeDocker({ hands: [{ ...ALPHA, spec: "n4", nanoCpus: 4_000_000_000, memory: 8 * GIB }], diff: DIRTY, live: true });
     const h = harness(r.run);
     expect(await runHands(["recreate", "alpha", "--discard-container-changes"], h.io, h.deps)).toBe(0);
     expect(h.stderr()).toContain("  C /root\n  A /root/.cache/x\n");
@@ -874,7 +959,7 @@ describe("agro hands create --docker-socket on the host", () => {
     expect(execs[0].slice(0, 4)).toEqual(["exec", "--user", "root", "agro-hand-hb"]);
     expect(install).toBeGreaterThan(0);
     expect(execs.some((args) => args.at(-1)?.includes("install-set.json"))).toBe(true);
-    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
   });
 
   it("mounts no socket and prints no socket line without --docker-socket", async () => {
@@ -936,6 +1021,53 @@ describe("agro hands create --docker-socket on the host", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("prints the old and the new meaning of an explicit --spec on create", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n8"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toContain(
+      "agro node create: --spec n8 on docker now means 4 CPUs and 8 GiB; it meant 8 CPUs and 16 GiB before this release\n",
+    );
+    expect(h.stderr().match(/before this release/g)).toHaveLength(1);
+  });
+
+  it("prints the old and the new meaning of an explicit --spec on fork", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited" }] });
+    const h = harness(r.run);
+    expect(await runHands(["fork", "alpha", "--name", "copy", "--spec=n8"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toContain(
+      "agro node fork: --spec n8 on docker now means 4 CPUs and 8 GiB; it meant 8 CPUs and 16 GiB before this release\n",
+    );
+  });
+
+  it.each([
+    [["create", "--provider", "docker", "--name", "dev"]],
+    [["create", "--provider", "docker", "--name", "dev", "--cpus", "2"]],
+    [["fork", "alpha", "--name", "copy"]],
+  ])("prints no size notice without --spec: %j", async (args) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited" }] });
+    const h = harness(r.run);
+    expect(await runHands(args, h.io, h.deps)).toBe(0);
+    expect(h.stderr()).not.toContain("before this release");
+  });
+
+  it("documents the docker size table, the default, --cpus, and --memory in the help", () => {
+    const help = handsHelp("agro");
+    const prose = help.replace(/\s+/g, " ");
+    expect(help).toContain(
+      "agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>]",
+    );
+    expect(help).toContain("agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]");
+    expect(help).toContain("agro node fork <hand> [--spec <spec>] [--name <name>]\n");
+    expect(prose).toContain(
+      "`--spec` takes n2 (1 CPU, 2 GiB), n4 (2 CPUs, 4 GiB), n8 (4 CPUs, 8 GiB), n16 (4 CPUs, 16 GiB), n32 (8 CPUs, 32 GiB), or n64 (8 CPUs, 64 GiB).",
+    );
+    expect(prose).toContain("The default is n4.");
+    expect(prose).toContain("`--cpus <n>` sets the CPUs: a positive number up to the host CPU count, with at most two decimals.");
+    expect(prose).toContain("`--memory <size>` sets the memory: <N>g or <N>m, at least 512m.");
+    expect(prose).toContain("Each flag replaces the value of the spec.");
+    expect(prose).toContain("The fork keeps the CPU and memory limits of the source unless --spec, --cpus, or --memory is given.");  });
 
   it("documents create --profile brain and the --docker-socket alias in the help", () => {
     const help = handsHelp("agro");
@@ -1143,7 +1275,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(run).not.toContain(`agro-hand-${OLD}:/home/sandbox`);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "create")).toBe(false);
     expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args.at(-1)?.includes(`@mifune/agro@${VERSION}`))).toBe(true);
-    expect(h.stdout()).toBe(`name: ${OLD}\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nhome volume: ${VOLUME}\n`);
+    expect(h.stdout()).toBe(`name: ${OLD}\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nhome volume: ${VOLUME}\n`);
   });
 
   it("exits 1 and creates no container when a container uses the volume", async () => {

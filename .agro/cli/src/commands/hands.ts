@@ -37,6 +37,7 @@ import {
   HAND_LABEL,
   HAND_PREFIX,
   handInstallSet,
+  specMeaningNotice,
   type ContainerChange,
   type DockerDeps,
   type DockerHandProvider,
@@ -93,6 +94,7 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--idle-timeout",
 ] as const;
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const DOCKER_ONLY_SIZE_FLAGS = ["--cpus", "--memory"] as const;
 
 export const HAND_MISSING =
   "no <hand> given — an unquoted #<index> starts a shell comment; write the bare index (4) or quote '#4'";
@@ -217,8 +219,9 @@ export function handsHelp(bin: string): string {
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
   ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
-  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
+  ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
   ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} node update <hand> [--json]
   ${bin} node pause <hand>
@@ -427,12 +430,18 @@ containers. The verbs need no console token. They exit 2 when
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
-goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
-the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
-and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` needs a stopped source; run \`${bin} node pause\`
-first. It runs \`docker commit\` and copies the hand volume. The fork takes
-the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec\` takes
+n2 (1 CPU, 2 GiB), n4 (2 CPUs, 4 GiB), n8 (4 CPUs, 8 GiB), n16 (4 CPUs,
+16 GiB), n32 (8 CPUs, 32 GiB), or n64 (8 CPUs, 64 GiB). The default is n4.
+\`--cpus <n>\` sets the CPUs: a positive number up to the host CPU count,
+with at most two decimals. \`--memory <size>\` sets the memory: <N>g or <N>m,
+at least 512m. Each flag replaces the value of the spec. The label keeps the
+spec name. Swap is off. \`create\` and \`fork\` exit 1 when the memory
+caps of all hands would pass 75% of the host memory.
+\`fork\` needs a stopped source; run \`${bin} node pause\`
+first. It runs \`docker commit\` and copies the hand volume. The fork keeps
+the CPU and memory limits of the source unless --spec, --cpus, or --memory
+is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
 confirmation unless --yes is given. --disposable, --profile, --docker,
@@ -443,7 +452,7 @@ sshHost, sshPort, and installSet: the parsed
 
 \`recreate\` replaces the container of a docker hand with a container from
 the current \`docker run\` spec. The hand keeps its name, image, volume,
-spec, network mode, and run state. First it runs \`docker diff\` on the old
+spec, CPU and memory limits, network mode, and run state. First it runs \`docker diff\` on the old
 container and lists each changed path outside /home/sandbox, except the paths
 that the start script, the --init mount point, and SSH login records write.
 With such paths, \`recreate\` exits 1 and changes nothing.
@@ -803,6 +812,8 @@ async function runListAll(tokens: string[], io: HandsIO, deps: HandsDeps, operat
 interface CreateArgs {
   name?: string;
   spec?: string;
+  cpus?: string;
+  memory?: string;
   project?: ProjectSlug;
   clone?: ProjectSlug;
   disposable?: boolean;
@@ -823,6 +834,8 @@ const VALUE_FLAGS = [
   "--volume",
   "--name",
   "--spec",
+  "--cpus",
+  "--memory",
   "--project",
   "--clone",
   "--profile",
@@ -895,6 +908,8 @@ function parseCreate(
     else if (flag === "--volume") args.volume = value;
     else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
+    else if (flag === "--cpus") args.cpus = value;
+    else if (flag === "--memory") args.memory = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
     else if (flag === "--profile" && providerId === "docker") {
       if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
@@ -1071,7 +1086,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
+  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1102,6 +1117,8 @@ async function runCreate(
     ...(dockerProfile === undefined ? {} : { dockerProfile }),
     ...(dockerSocket ? { dockerSocket } : {}),
     ...(volume === undefined ? {} : { volume }),
+    ...(cpus === undefined ? {} : { cpus }),
+    ...(memory === undefined ? {} : { memory }),
   };
   const describeCreated = (hands: Hand[]) =>
     desc === undefined ? Promise.resolve(0) : storeDescriptions(io, deps, prefix, providerId, hands, desc);
@@ -1438,15 +1455,17 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
   return 0;
 }
 
-interface ForkArgs {
+const FORK_VALUE_FLAGS = { "--spec": "spec", "--name": "name", "--cpus": "cpus", "--memory": "memory" } as const;
+
+type ForkValues = Partial<Record<(typeof FORK_VALUE_FLAGS)[keyof typeof FORK_VALUE_FLAGS], string>>;
+
+interface ForkArgs extends ForkValues {
   ref: string;
-  spec?: string;
-  name?: string;
 }
 
 function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false; error: string } {
   const refs: string[] = [];
-  const values: { spec?: string; name?: string } = {};
+  const values: ForkValues = {};
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
     if (!token.startsWith("-")) {
@@ -1456,14 +1475,19 @@ function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false
     const [flag, inline] = token.startsWith("--") && token.includes("=")
       ? [token.slice(0, token.indexOf("=")), token.slice(token.indexOf("=") + 1)]
       : [token, undefined];
-    if (flag !== "--spec" && flag !== "--name") return { ok: false, error: `unknown flag "${token}"` };
+    if (!Object.hasOwn(FORK_VALUE_FLAGS, flag)) return { ok: false, error: `unknown flag "${token}"` };
     const value = inline ?? tokens[++i];
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
-    values[flag === "--spec" ? "spec" : "name"] = value;
+    values[FORK_VALUE_FLAGS[flag as keyof typeof FORK_VALUE_FLAGS]] = value;
   }
   if (refs.length === 0) return { ok: false, error: HAND_MISSING };
   if (refs.length !== 1) return { ok: false, error: "takes exactly one hand" };
   return { ok: true, args: { ref: refs[0], ...values } };
+}
+
+function printSpecMeaning(io: HandsIO, prefix: string, providerId: HandProviderId, spec: string | undefined): void {
+  const notice = providerId === "docker" ? specMeaningNotice(spec) : undefined;
+  if (notice !== undefined) io.stderr(`${prefix}: ${notice}\n`);
 }
 
 async function runFork(
@@ -1478,8 +1502,9 @@ async function runFork(
     io.stderr(`${prefix}: ${parsed.error}\n`);
     return 1;
   }
-  const { ref, name, spec } = parsed.args;
-  const forked = await provider.fork(ref, { name, spec }, statusReporter(io, prefix));
+  const { ref, ...request } = parsed.args;
+  printSpecMeaning(io, prefix, providerId, request.spec);
+  const forked = await provider.fork(ref, request, statusReporter(io, prefix));
   if (!forked.ok) return failed(io, prefix, forked.error);
   const { hand, job } = forked.value;
   if (hand === undefined) {
@@ -1828,6 +1853,13 @@ function consoleOnlyFlag(
     .find((token) => refused.includes(token));
 }
 
+function dockerOnlyFlag(verb: string, options: string[]): string | undefined {
+  if (verb !== "create" && verb !== "fork") return undefined;
+  return options
+    .map((token) => (token.includes("=") ? token.slice(0, token.indexOf("=")) : token))
+    .find((token) => isOneOf(DOCKER_ONLY_SIZE_FLAGS, token));
+}
+
 const CONTAINERENV_FILE = "/run/.containerenv";
 
 function dockerDeps(deps: HandsDeps): DockerDeps {
@@ -1978,6 +2010,8 @@ export async function runHands(
   if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--volume" || token.startsWith("--volume="))) {
     return failed(io, prefix, "--volume applies only to docker hands");
   }
+  const dockerOnly = providerId === "docker" ? undefined : dockerOnlyFlag(verb, options);
+  if (dockerOnly !== undefined) return failed(io, prefix, `${dockerOnly} applies only to docker hands; use --provider docker`);
   if (providerId !== "docker" && verb === "recreate") {
     return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");
   }
@@ -2021,6 +2055,7 @@ export async function runHands(
     const create = parseCreate(rest, providerId);
     if (!create.ok) return failed(io, prefix, create.error);
     if (create.notice !== undefined) io.stderr(`${prefix}: ${create.notice}\n`);
+    printSpecMeaning(io, prefix, providerId, create.args.spec);
     const opened = open();
     return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }
