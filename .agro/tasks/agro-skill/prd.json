@@ -228,15 +228,16 @@
         "The story creates no live resource, writes no env file, and touches no protected node."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by advisor at 594fcb09. executed: manual-review.md holds command, stdout, and exit status of spec criteria 1, 2, 3, 4, 6, 10 (moved to E2, prints the 4 kept lines), 11 (with the operator amendments), 12, and 13 (branch bundle); it quotes the trigger eval 19/20 with agro-07 at 1.00 and 9.3570334 USD, the final replay 17/17 and 7.0013 USD, and replay-r1 7.4416 USD; the worker recomputed the 12 SHA-256 values of the last freeze section and each equals freeze.md. reasoned: one file changed, no paid run, no live resource.",
       "dependsOn": [
         "US-007"
       ],
       "files": [
         ".agro/tasks/agro-skill/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "594fcb09"
     }
   ],
   "pr": 1793
