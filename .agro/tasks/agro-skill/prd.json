@@ -204,7 +204,7 @@
       ],
       "priority": 7,
       "passes": false,
-      "notes": "",
+      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish.",
       "dependsOn": [
         "US-006"
       ],
@@ -236,5 +236,6 @@
       "external": false
     }
   ],
-  "pr": 1793
+  "pr": 1793,
+  "blocked": "US-007 replay stopped at R12 (worker commit 2686b653): R1-R11 match, R12 expected host/host and got hands/agro-node; R13-R17 not run; build not run; decisions.json unchanged; cost 7.4416 USD of 12. Cause found by advisor: the old /hands SKILL.md:23 said 'The host is the default place for work in projects/<owner>/<repo>.' The new /agro SKILL.md has no host default, and its hands route (line 69) says 'Use ... a disposable base for build and test', so the model sent a plain test run to the running hand. Options: (A) a worker restores the host-default sentence in /agro SKILL.md (body only; the description and its trigger-eval hash stay unchanged; SKILL.md is at the 120-line cap, so a line must merge), re-freeze, then a second replay of R1-R17 (new spend approval, about 10.5 USD at 0.62 USD per case, 12 USD cap); (B) change the R12 oracle to hands (changes cases.json and its frozen hash; still needs a second replay); (C) stop E10 here and record the gap."
 }
