@@ -84,7 +84,7 @@ Mean per criterion: C1 0.958 · C2 0.934 · C3 0.878 · C4 0.922 · C5 0.736 · 
 First-gap counts: C5 4/5, C6 1/5
 Top gaps: C5 (0.12 × 0.264 = 0.032), C6 (0.12 × 0.196 = 0.024), C3 (0.12 × 0.122 = 0.015), C2 (0.16 × 0.066 = 0.011), C4 (0.12 × 0.078 = 0.009), C9 (0.04 × 0.210 = 0.008), C10 (0.07 × 0.120 = 0.008), C7 (0.09 × 0.080 = 0.007)
 Verified findings:
-- W1 C5: files with `agro hands` or `agro shell` outside the inventory: `.agro/cli/README.md:26, 41, 48-50, 78` (ships through `cli/**`, manifest.json:5); `.github/ISSUE_TEMPLATE/bug.md:52`; `CHANGELOG.md:28-37` (history); `.agro/hooks/deny-env-dump.sh:32, 347, 351` (only :82 listed); `validate-agro/references/validation.md:153` ("a hands HTTP 403"); the CLI source under `.agro/cli/src` (18 files under `.agro/cli` hold `agro hands`); `.devcontainer/mifunetu` (1 file). Measure: `git grep -l 'agro hands' fd4ad46e -- . ':!.agro/tasks'`.
+- W1 C5: files with `agro hands` or `agro shell` outside the inventory: `.agro/cli/README.md:26, 41, 48-50, 78` (ships through `cli/**`, manifest.json:3); `.github/ISSUE_TEMPLATE/bug.md:52`; `CHANGELOG.md:28-37` (history); `.agro/hooks/deny-env-dump.sh:32, 347, 351` (only :82 listed); `validate-agro/references/validation.md:153` ("a hands HTTP 403"); the CLI source under `.agro/cli/src` (18 files under `.agro/cli` hold `agro hands`); `.devcontainer/mifunetu` (1 file). Measure: `git grep -l 'agro hands' fd4ad46e -- . ':!.agro/tasks'`.
 - W2 C6: no criterion proves: no `skills/hands` link in `docs/`, `AGENTS.md`, `README.md`, and `.agro/scripts`; the docs noun rename (`agro hands` gone from docs, AGENTS.md, README.md, `.agro/cli/README.md`, `.github`); 3 or more bare-word near-miss rows; the `agro-node` owner rename; the replay cost cap. Criterion 8 holds an undefined `<e10-task-slug>` placeholder.
 - W3 C7: Order inside E10 step 3 renames only the links in `docs/lifecycle-commands.md` (a hashed file); the noun rename of that file and the other docs has no step before the replay.
 - W4 C3: skill decisions 3 and 4 name a rejected alternative only through the options table or a reason; Retirement restates skill decision 3; the Status line cites an uncited "supervisor brief" (the brief is `.agro/tasks/graduation-walkthrough/brief-agro-skill.md` § 2 step 2 at the artifact commit).
@@ -99,5 +99,5 @@ Fix brief, round 2: rubric v1. Targets: C5, C6, C3, C2, C4, C7, C9, C10.
 Verified findings: W1–W8 above, with their source locations.
 Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
 Growth allowed: W1 (rows for the omitted files), W2 (new criteria), W5 (one decision). Offset with W8.
-Result: (pending)
-Words: (pending)
+Result: commit `dda4970b`. W1–W8 done; none skipped. W1: measurement `git grep -lE 'agro (hands|shell)' fd4ad46e -- . ':!.agro/tasks'` lists 63 files, each group with a fate. W2(d) narrowed to `fixtures/sandbox-routing` and `helpers`, because `tier-banner.test.ts:77, 94-96` names the Docker network `agro-hands`, which no spec renames. W5: new skill decision 8 (routes `host` and `hands`). W6: description 924 characters.
+Words: 4342 → 4830. Growth maps to W1, W2, W5 and the W6 description clauses; the advisor accepted it. ste-check exit: 0.
