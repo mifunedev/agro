@@ -1,6 +1,6 @@
 # PRD: E10 — one `/agro` skill replaces `/hands`, and the docs use `agro node`
 
-Status: APPROVED by the operator on 2026-12-17, with the answers to open questions 1 to 4. Issue: `<issue number>`.
+Status: APPROVED by the operator on 2026-12-17, with the answers to open questions 1 to 4. Issue: #1792.
 
 ## User Stories
 
@@ -194,7 +194,7 @@ None. The operator answered each question on 2026-12-17:
 1. `--docker-socket` stays in each command and doc until E2. Spec criterion 10 moves to E2.
 2. The skill names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy` for each other node.
 3. Spec criterion 13 runs against the branch bundle `node .agro/cli/dist/agro.js node --help` after `pnpm build`.
-4. The issue number stays a placeholder until the issue exists (`/prd` § 7).
+4. The issue number stays a placeholder until the issue exists (`/prd` § 7). The issue is #1792.
 
 Before each paid run, the advisor sets `blocked` and stops for spend approval: the trigger eval and the routing replay, 12 USD each, one run each.
 
