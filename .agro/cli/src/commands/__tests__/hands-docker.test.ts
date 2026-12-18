@@ -938,10 +938,17 @@ describe("agro hands create --docker-socket on the host", () => {
     }
   });
 
-  it("documents create --docker-socket in the help", () => {
+  it("documents create --profile brain and the --docker-socket alias in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toMatch(/agro node create \[--name <name>\].* \[--docker-socket\]/);
-    expect(help).toContain("`create --docker-socket` creates a brain");
+    expect(help).toContain("agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain]");
+    expect(help).toContain("[--profile agro|sandbox]");
+    expect(help).toContain("`create --profile brain` creates a brain");
+    expect(help).toContain("`--docker-socket` is an alias of `--profile brain` for one release.");
+    expect(help).toContain("The profile defaults to hand.");
+    expect(help).toContain("A hand serves the dev environment");
+    expect(help).toContain("A base\nruns build and test: it has no sshd and no agro");
+    expect(help).toContain("A brain holds\nthe host Docker socket.");
+    expect(help).toContain("agro node recreate <hand> [--discard-container-changes] [--docker-socket]");
   });
 });
 
@@ -1193,7 +1200,8 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
 
   it("documents create --volume in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toMatch(/agro node create \[--name <name>\].* \[--docker-socket\] \[--volume <volume>\]/);
+    expect(help).toMatch(/agro node create --provider docker \[--name <name>\].* \[--volume <volume>\]/);
+    expect(help).toContain("agro node create --provider docker --name <old> --profile brain --volume <old>_workspace");
     expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
     expect(help).toContain("agro destroy <old> --keep-volume");
   });

@@ -534,7 +534,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const { value } = resolved;
     if (!value.startsWith("unix://") || value === `unix://${DOCKER_SOCKET}`) return OK;
     return fail(
-      `--docker-socket mounts ${DOCKER_SOCKET}, but the Docker endpoint is ${value}; run Docker at unix://${DOCKER_SOCKET} or leave out --docker-socket`,
+      `a brain mounts ${DOCKER_SOCKET}, but the Docker endpoint is ${value}; run Docker at unix://${DOCKER_SOCKET}, or create the node without --profile brain`,
     );
   }
 

@@ -2890,7 +2890,7 @@ describe("docker provider graduation to a brain", () => {
     const { provider, calls } = setup(graduationScript(extra), { env: { PATH: "/usr/bin", ...env } });
     const result = await provider.recreate("alpha", false, true);
     expect(result).toMatchObject({ ok: false });
-    expect(result.ok ? "" : result.error).toMatch(/^--docker-socket mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
+    expect(result.ok ? "" : result.error).toMatch(/^a brain mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
     expect(mutations(calls)).toEqual([]);
   });
 });
@@ -3098,7 +3098,9 @@ describe("docker provider create of a brain on the host", () => {
     });
     const result = await provider.create({ name: "alpha", dockerSocket: true }, silent);
     expect(result).toMatchObject({ ok: false });
-    expect(result.ok ? "" : result.error).toMatch(/^--docker-socket mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\//);
+    expect(result.ok ? "" : result.error).toMatch(
+      /^a brain mounts \/var\/run\/docker\.sock, but the Docker endpoint is unix:\/\/\/(home|run)\/.*; run Docker at unix:\/\/\/var\/run\/docker\.sock, or create the node without --profile brain$/,
+    );
     expect(mutations(calls)).toEqual([]);
   });
 

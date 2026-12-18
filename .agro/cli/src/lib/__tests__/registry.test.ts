@@ -275,7 +275,7 @@ describe("resolveSandboxRoot", () => {
     withInvokedBin("agro", () => {
       expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(
         `no sandbox is registered in ${registryRoot()} — create a brain on the host with ` +
-          "`agro hands create --provider docker --docker-socket`",
+          "`agro node create --provider docker --profile brain`",
       );
     });
   });
@@ -286,7 +286,7 @@ describe("resolveSandboxRoot", () => {
     withInvokedBin("agro", () => {
       expect(() => resolveSandboxRoot({ name: "absent" })).toThrow(
         `no sandbox named \`absent\` in ${registryRoot()} — create a brain on the host with ` +
-          "`agro hands create --provider docker --name absent --docker-socket`",
+          "`agro node create --provider docker --name absent --profile brain`",
       );
     });
   });

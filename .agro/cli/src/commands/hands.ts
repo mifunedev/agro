@@ -216,7 +216,8 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]
+  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
   ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} node update <hand> [--json]
@@ -300,7 +301,8 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-\`--profile\` sets the hand profile. The profile defaults to sandbox.
+For a console hand, \`--profile agro|sandbox\` sets the hand profile. The
+profile defaults to sandbox.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
@@ -463,11 +465,19 @@ keeps the socket. The socket is host root: the guards reduce accidents only.
 \`${bin} workspace create\` and \`${bin} harness install\` add their versions
 to the install set.
 
-\`create --docker-socket\` creates a brain: on the host,
-\`${bin} node create --provider docker --name <brain> --docker-socket\` starts
+For a docker node, \`--profile\` sets the role. The profile defaults to hand.
+A hand serves the dev environment: sshd and the pinned agro install. A base
+runs build and test: it has no sshd and no agro, and \`${bin} node shell\` and
+\`${bin} node exec\` reach it through docker exec from the host or a brain.
+\`fetch\`, \`update\`, \`--project\`, and \`--clone\` refuse a base. A brain holds
+the host Docker socket.
+
+\`create --profile brain\` creates a brain: on the host,
+\`${bin} node create --provider docker --name <brain> --profile brain\` starts
 mifunetu with the host Docker socket, the same start script as a graduated
 brain, and the pinned agro install. Then run \`${bin} shell <brain>\`,
 \`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
+\`--docker-socket\` is an alias of \`--profile brain\` for one release.
 --docker-socket applies only to docker hands.
 
 \`create --volume <volume>\` mounts an existing home volume at /home/sandbox
@@ -476,7 +486,7 @@ volume that any container uses, running or stopped. When the home has no
 ~/.local/bin/agro, create runs the pinned agro install into it. Other home
 files stay. To move an agro-sbx brain to mifunetu, run on the host:
 \`${bin} destroy <old> --keep-volume\`, then
-\`${bin} node create --provider docker --name <old> --docker-socket --volume <old>_workspace\`,
+\`${bin} node create --provider docker --name <old> --profile brain --volume <old>_workspace\`,
 then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} node destroy\`
 of a hand on such a volume removes the container and keeps the volume.
 --volume applies only to docker hands.

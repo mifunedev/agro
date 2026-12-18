@@ -176,7 +176,7 @@ ${stateNames(bin).configFile} holds every non-secret setting and is tracked by g
 in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
 change to a node with \`${bin} node recreate <name>\`. Move a registry sandbox first:
 run \`${bin} destroy <name> --keep-volume\` on the host, then
-\`${bin} node create --provider docker --name <name> --docker-socket --volume <volume>\`. Field
+\`${bin} node create --provider docker --name <name> --profile brain --volume <volume>\`. Field
 reference:
 ${sourceDocsUrl("docs/configuration.md")}
 
@@ -527,7 +527,7 @@ Flags:
                  registry entry and keeps the volumes. For a mifunetu brain, it
                  removes the container and keeps the home volume. To move the
                  brain to mifunetu, then run \`${bin} node create --provider docker
-                 --name <name> --docker-socket --volume <name>_workspace\`.
+                 --name <name> --profile brain --volume <name>_workspace\`.
   ${command === "node destroy" ? "--yes, -y " : "--yes     "}     Skip the prompt. Required when stdin is not a terminal — without a
                  terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
 

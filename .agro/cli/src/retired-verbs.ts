@@ -8,7 +8,7 @@ export function isRetiredVerb(value: string | undefined): value is RetiredVerb {
 
 function sandboxRefusal(bin: string, sub: string | undefined): string {
   if (sub === "install") {
-    return `${bin} sandbox install: removed. Create a brain on the host with \`${bin} node create --provider docker --docker-socket\`.\n`;
+    return `${bin} sandbox install: removed. Create a brain on the host with \`${bin} node create --provider docker --profile brain\`.\n`;
   }
   if (sub === "list") return `${bin} sandbox list: removed. List nodes with \`${bin} node list\`.\n`;
   if (sub === "upgrade") {
@@ -16,7 +16,7 @@ function sandboxRefusal(bin: string, sub: string | undefined): string {
   }
   return (
     `${bin} sandbox: removed. Use the node lifecycle doors:\n` +
-    `  create a brain        ${bin} node create --provider docker --docker-socket (on the host)\n` +
+    `  create a brain        ${bin} node create --provider docker --profile brain (on the host)\n` +
     `  list nodes            ${bin} node list\n` +
     `  change the baselayer  ${bin} node recreate <name>\n`
   );

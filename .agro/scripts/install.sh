@@ -64,7 +64,7 @@ Usage:
 Installs the prebuilt single-file 'agro' artifact to ~/.local/bin/agro. Nothing
 is cloned or built on this host. The artifact must match the SHA-256 checksum
 published next to it at <artifact URL>.sha256; on a mismatch nothing is installed.
-Then: agro node create --provider docker --docker-socket (on the host)
+Then: agro node create --provider docker --profile brain (on the host)
 
 Prerequisites:
   curl
@@ -300,7 +300,7 @@ ok "agro $("$AGRO_BIN_DIR/agro" --version 2>/dev/null || echo '(run: agro --vers
 cat <<DONEEOF
 
 Next steps:
-  agro node create --provider docker --docker-socket    # create and start a brain on the host (needs Docker)
+  agro node create --provider docker --profile brain     # create and start a brain on the host (needs Docker)
   agro node shell <name>                                # open a shell in it
   agro tool install herdr                               # then run: herdr
   agro update                                           # upgrade this installed CLI later
