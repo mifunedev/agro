@@ -153,8 +153,8 @@
         "`pnpm typecheck` exits 0. `pnpm test` fails only on the observed-replay case and on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by advisor at 41b598a1 (freeze of b3845b69). executed by advisor: each of the 12 SHA-256 values in freeze.md equals sha256sum of the file now, and the description hash matches the awk command; spec crit 3 grep exit 1; crit 11 jq exit 0; cases.json 20 agro + 20 validate-agro; helpers owners names agro-node; crit 9 vitest 62/62; crit 13 against node .agro/cli/dist/agro.js node --help exit 0 (12 verbs). executed by worker and recorded in freeze.md: pnpm typecheck 0; npx vitest run fails only the observed-replay case and the clipboard baseline. Known: crit 11 first grep hits only decisions.json:6-7 (old instructionFiles paths); the US-007 re-record clears it, like the third grep.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -163,7 +163,8 @@
       "files": [
         ".agro/tasks/agro-skill/evidence/freeze.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "41b598a1"
     },
     {
       "id": "US-006",
