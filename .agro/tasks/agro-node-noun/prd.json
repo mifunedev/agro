@@ -193,15 +193,14 @@
     },
     {
       "id": "US-007",
-      "title": "Update the verb reference and the changelog",
+      "title": "Add the changelog entry",
       "acceptanceCriteria": [
-        "The verb table row at `docs/lifecycle-commands.md:87` names `agro node` and states that `agro hands` is an alias for one release.",
-        "The removed-verb table at `docs/lifecycle-commands.md:94-110` names the doors of US-004, `agro node shell <name>`, and `agro node destroy <name>`.",
-        "The sections at `docs/lifecycle-commands.md:139` (`agro shell`), `:569` (`agro hands`), and `:1240` (`agro destroy`) name the `agro node` form and the one-release alias.",
         "`CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for the noun, the aliases, and the hook change, with the issue link.",
-        "`npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
+        "`npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0.",
+        "`git diff 03d80e8a -- docs/lifecycle-commands.md` prints no line.",
+        "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
-      "description": "As a reader of `docs/lifecycle-commands.md`, I want the verb table and the removed-verb table to name `agro node` so that the reference matches the CLI. E10 owns every other doc and skill.",
+      "description": "As a release reader, I want one changelog entry for the noun, the aliases, and the hook change. Then the release notes name the new door. The edits to `docs/lifecycle-commands.md` moved to E10 (supervisor direction, 2026-12-17). The file is an instruction file of the sandbox-routing replay, and E10 runs the one approved replay.",
       "priority": 7,
       "passes": false,
       "notes": "",
@@ -217,9 +216,11 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md",
         ".agro/cli/src/__tests__/docs-reference.test.ts",
-        ".agro/cli/src/__tests__/docs.test.ts"
+        ".agro/cli/src/__tests__/docs.test.ts",
+        ".agro/scripts/__tests__/sandbox-routing.test.ts"
       ],
-      "external": false
+      "external": false,
+      "rounds": 1
     },
     {
       "id": "US-009",
@@ -280,6 +281,5 @@
       "external": true
     }
   ],
-  "pr": 1790,
-  "blocked": "US-007 (a492d04a, not accepted) edits docs/lifecycle-commands.md, which .agro/scripts/__tests__/helpers/sandbox-routing.ts:14 lists in instructionFiles. sandbox-routing.test.ts now fails with \"stale source: instructionSha256\" (reproduced: 1 failed, 32 passed). Decision needed, one of: (A) operator approves a paid routing replay now (last run 10.11 USD, cap 12 USD); (B) defer the docs/lifecycle-commands.md edits to E10, which already plans one paid replay for all doc changes; US-007 keeps only the CHANGELOG entry; (C) hand-refresh provenance.instructionSha256 as PR #1779 did; hand-shell-provider-list forbade this because the fixture then claims an observed replay that did not run. Advisor recommends B."
+  "pr": 1790
 }

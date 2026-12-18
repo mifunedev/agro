@@ -91,17 +91,16 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 - [ ] The assertions at `.agro/scripts/__tests__/install.test.ts:129` and `:850` change to the new text.
 - [ ] `npx vitest run .agro/scripts/__tests__/install.test.ts` exits 0.
 
-### US-007: Update the verb reference and the changelog
+### US-007: Add the changelog entry
 
-**Description:** As a reader of `docs/lifecycle-commands.md`, I want the verb table and the removed-verb table to name `agro node` so that the reference matches the CLI. E10 owns every other doc and skill.
+**Description:** As a release reader, I want one changelog entry for the noun, the aliases, and the hook change. Then the release notes name the new door. The edits to `docs/lifecycle-commands.md` moved to E10 (supervisor direction, 2026-12-17). The file is an instruction file of the sandbox-routing replay, and E10 runs the one approved replay.
 
 **Acceptance Criteria:**
 
-- [ ] The verb table row at `docs/lifecycle-commands.md:87` names `agro node` and states that `agro hands` is an alias for one release.
-- [ ] The removed-verb table at `docs/lifecycle-commands.md:94-110` names the doors of US-004, `agro node shell <name>`, and `agro node destroy <name>`.
-- [ ] The sections at `docs/lifecycle-commands.md:139` (`agro shell`), `:569` (`agro hands`), and `:1240` (`agro destroy`) name the `agro node` form and the one-release alias.
 - [ ] `CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for the noun, the aliases, and the hook change, with the issue link.
 - [ ] `npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0.
+- [ ] `git diff 03d80e8a -- docs/lifecycle-commands.md` prints no line.
+- [ ] `npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
 
 ### US-008: End the aliases one release later
 
@@ -136,7 +135,7 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 
 Today `agro hands` holds the node verbs (`.agro/cli/src/command-table.ts:12`, dispatch at `.agro/cli/src/cli.ts:1382-1389`). `agro shell` and `agro destroy` are top-level verbs (`.agro/cli/src/cli.ts:1342-1355`). The retired-verb refusals name `agro hands` (`.agro/cli/src/retired-verbs.ts:9-41`). The hook `.agro/hooks/deny-env-dump.sh` matches `agro hands exec` (lines 32 and 82). The installer prints `agro hands create` and `agro shell` (`.agro/scripts/install.sh:67`, `:303-304`). `agro node` is an unknown command today (`.agro/cli/src/__tests__/lifecycle.test.ts:562-563`).
 
-The approach: add the key `node` to `AGRO_COMMANDS`. Route `agro node <verb>` to `runHands` with a noun argument, so that each prefix reads `agro node <verb>`. Route `agro node shell` and `agro node destroy` to the current top-level handlers. Keep `agro hands`, `agro shell`, and `agro destroy` as aliases for one release, each with one stderr line. Then rename the refusals, the hook, the installer, and the verb reference. US-008 ends the aliases in the next release.
+The approach: add the key `node` to `AGRO_COMMANDS`. Route `agro node <verb>` to `runHands` with a noun argument, so that each prefix reads `agro node <verb>`. Route `agro node shell` and `agro node destroy` to the current top-level handlers. Keep `agro hands`, `agro shell`, and `agro destroy` as aliases for one release, each with one stderr line. Then rename the refusals, the hook, and the installer. E10 updates the verb reference. US-008 ends the aliases in the next release.
 
 E1 changes no profile behavior. E2 adds `--profile base|hand|brain`. E5 changes `--spec`. E10 owns each other doc and the `/hands` skill.
 
@@ -151,7 +150,7 @@ E1 changes no profile behavior. E2 adds `--profile base|hand|brain`. E5 changes 
 | `.agro/cli/src/retired-verbs.ts` | `RETIRED_VERBS`, `retiredVerbRefusal`, `sandboxRefusal` | Refusal text. US-008 adds `hands`. |
 | `.agro/hooks/deny-env-dump.sh` | `REMOTE_EXEC` (line 32), perl branch (line 82), deny messages (lines 347, 351) | Secret-exposure guard. |
 | `.agro/scripts/install.sh` | lines 67, 303-304 | Installer next steps. |
-| `docs/lifecycle-commands.md` | lines 87, 94-110, 139, 569, 1240 | Verb reference. |
+| `docs/lifecycle-commands.md` | lines 87, 94-110, 139, 569, 1240 | Verb reference. E10 owns the change. E1 does not edit it. |
 
 ## Interface Integration Points
 
@@ -190,7 +189,7 @@ N/A. E1 renames commands and adds no persistent state. Node labels stay as they 
 | `.agro/cli/src/__tests__/retired-verbs.test.ts` | each refusal text | US-004 |
 | `.agro/scripts/__tests__/hooks.test.ts` | `agro node exec` deny cases | US-005 |
 | `.agro/scripts/__tests__/install.test.ts` | next-step text at lines 129, 850 | US-006 |
-| `.agro/cli/src/__tests__/docs-reference.test.ts` | verb reference matches the CLI | US-007 |
+| `.agro/scripts/__tests__/sandbox-routing.test.ts` | the replay provenance stays current, because E1 edits no instruction file | US-007 |
 | `.agro/cli/src/__tests__/retired-verbs.test.ts` | `agro hands` refusal after the alias window | US-008 |
 
 Run each test with `npx vitest run <path>` from the repository root. The root `vitest.config.ts` includes `.agro/cli/**/__tests__` and `.agro/scripts/__tests__`.
@@ -207,7 +206,7 @@ Run each test with `npx vitest run <path>` from the repository root. The root `v
 
 - `--profile base|hand|brain` behavior (E2), brain setup (E3), profile change (E4), sizes (E5), list columns (E6), and the host-only brain refusals (E7).
 - The banner `.devcontainer/mifunetu/tier-banner.sh` (E8).
-- Each doc and skill other than `docs/lifecycle-commands.md`, and the `/agro` skill (E10).
+- Each doc and skill, `docs/lifecycle-commands.md` included, and the `/agro` skill (E10). E10 runs the one approved routing replay.
 - The `mifunetu` login user (E11).
 - The console API (C1).
 
