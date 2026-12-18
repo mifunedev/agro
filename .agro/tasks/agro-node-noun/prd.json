@@ -1,0 +1,259 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1789-agro-node-noun",
+  "description": "E1: the agro node noun. agro node <verb> runs each node verb; agro hands, agro shell, and agro destroy stay as aliases for one release; refusals, the secret-exposure hook, the installer, and the verb reference name agro node.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the `agro node` noun for every node verb",
+      "acceptanceCriteria": [
+        "`AGRO_COMMANDS` in `.agro/cli/src/command-table.ts` has the key `node`. The verb list of `node` holds each entry of `HANDS_VERBS` plus `shell`.",
+        "`agro node list --provider docker --json` reaches the same code path as `agro hands list --provider docker --json`. A unit test with a stubbed provider proves equal stdout and equal exit codes.",
+        "Each error and usage line of `agro node <verb>` starts with `agro node <verb>`, not `agro hands <verb>`. A unit test checks `agro node exec` with no hand: stderr starts with `agro node exec: usage:`.",
+        "`agro node --help` prints a usage block with the noun `node` on each line, and exits 0.",
+        "`agro node` with no verb prints the usage block and exits 1, as `agro hands` does today (`.agro/cli/src/commands/hands.ts:1856-1858`).",
+        "`agro node bogus` exits 1 and names the expected verbs.",
+        "The test at `.agro/cli/src/__tests__/lifecycle.test.ts:562-563` changes: `agro node list` no longer reports `unknown command \"node\"`.",
+        "`agro --help` lists `node <args...>` (`.agro/cli/src/cli.ts:146` today lists `hands <args...>`).",
+        "`npx vitest run .agro/cli` exits 0, and `pnpm typecheck` exits 0."
+      ],
+      "description": "As an operator, I want `agro node <verb>` to run each node verb so that one noun meets each node intent (spec decision 6).",
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "Match `agro node exec` in the secret-exposure hook",
+      "acceptanceCriteria": [
+        "The pattern at `.agro/hooks/deny-env-dump.sh:32` matches `agro node exec`. The pattern still matches `agro hands exec`, because the alias of US-003 still runs it.",
+        "The perl branch at `.agro/hooks/deny-env-dump.sh:82` treats `agro node exec` the same as `agro hands exec`.",
+        "The deny messages at lines 347 and 351 name `agro node exec`.",
+        "`.agro/scripts/__tests__/hooks.test.ts` has a deny case for each of these inputs: `agro node exec box -- printenv <secret name>`, a heredoc that prints `os.environ` through `agro node exec`, and a base64 decode through `agro node exec`. The cases at lines 281, 365, and 414 stay.",
+        "`npx vitest run .agro/scripts/__tests__/hooks.test.ts .agro/scripts/__tests__/agy-hooks.test.ts` exits 0."
+      ],
+      "description": "As an operator, I want the hook `.agro/hooks/deny-env-dump.sh` to treat `agro node exec` as a remote exec. Then the rename opens no gap in the secret guard.",
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/deny-env-dump.sh",
+        ".agro/scripts/__tests__/hooks.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Move `shell` and `destroy` under `agro node`, with top-level aliases",
+      "acceptanceCriteria": [
+        "`agro node shell <name>` calls the same function as `agro shell <name>` (`runShellCommand`, `.agro/cli/src/cli.ts:1342-1346`). A unit test with a stubbed `runShellCommand` proves the call and its arguments.",
+        "`agro node destroy <name> --keep-volume` resolves `<name>` in the order of `agro shell`: the registry entry first, then the hands of each provider. A unit test covers a registry sandbox and a docker hand.",
+        "`agro node destroy <brain>` keeps the typed-name prompt of `agro destroy` (`docs/lifecycle-commands.md:1240` section). `--yes` skips the prompt. Without a terminal and without `--yes`, the command exits 1.",
+        "`agro shell <name>` still runs, and stderr carries one line that names `agro node shell <name>`. Exit code and stdout stay unchanged.",
+        "`agro destroy <name>` still runs, and stderr carries one line that names `agro node destroy <name>`. Exit code and stdout stay unchanged.",
+        "The tests in `.agro/cli/src/commands/__tests__/shell-hand.test.ts` and `.agro/cli/src/__tests__/destroy.test.ts` pass with the new stderr line.",
+        "`npx vitest run .agro/cli` exits 0."
+      ],
+      "description": "As an operator, I want `agro node shell` and `agro node destroy --keep-volume` so that every node verb lives under one noun (spec decision 16).",
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Keep `agro hands` as an alias for one release",
+      "acceptanceCriteria": [
+        "`agro hands <verb> <args>` runs `agro node <verb> <args>`. Exit code and stdout match the `agro node` form. A unit test proves this for `list`, `exec`, and `destroy`.",
+        "`agro hands <verb>` writes one stderr line that names the new command, for example `agro hands list: use agro node list`.",
+        "`agro hands create --docker-socket` and `agro hands recreate <name> --docker-socket` run `agro node create --docker-socket` and `agro node recreate <name> --docker-socket`. A unit test proves the mapped arguments.",
+        "Each usage and error line under `agro hands <verb>` names `agro node <verb>`.",
+        "The alias line is one constant in `.agro/cli/src/retired-verbs.ts` or `.agro/cli/src/commands/hands.ts`, so that US-008 removes it in one place.",
+        "`npx vitest run .agro/cli` exits 0."
+      ],
+      "description": "As an operator with scripts on `agro hands`, I want the old noun to work for one release. Then my scripts do not break twice after 0.51.0 (spec decision 4, Migration).",
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Point each retired-verb refusal and help text at `agro node`",
+      "acceptanceCriteria": [
+        "`agro sandbox install` exits 1, and stderr names `agro node create --provider docker --docker-socket`, on the host. E2 changes this text to `--profile brain`.",
+        "No refusal and no help text names `--profile brain`. `git grep -n 'profile brain' .agro/cli/src/retired-verbs.ts .agro/cli/src/cli.ts` prints no line.",
+        "`agro sandbox list` exits 1, and stderr names `agro node list`.",
+        "`agro sandbox upgrade` exits 1, and stderr names `agro node recreate <name>`.",
+        "Bare `agro sandbox` exits 1 and lists the three doors above.",
+        "`agro stop` exits 1, and stderr names `agro node pause <name>` and `agro node resume <name>`.",
+        "`agro ps` exits 1, and stderr names `agro node list`.",
+        "`agro logs` keeps its current text (`.agro/cli/src/retired-verbs.ts:36-39`).",
+        "The help texts in `.agro/cli/src/cli.ts` at lines 173, 175, 319, 325, 487, 513, and 532 name `agro node`, not `agro hands`.",
+        "The constants at `.agro/cli/src/__tests__/retired-verbs.test.ts:102-121` and the assertions at lines 235, 274, and 276 change to the new text, and the test passes.",
+        "`git grep -n 'hands' .agro/cli/src/retired-verbs.ts` prints no line."
+      ],
+      "description": "As an operator who types a removed verb, I want the refusal to name the `agro node` door. Then I reach the current command in one step (spec E1, decision 6).",
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/retired-verbs.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "Print the `agro node` next steps from the installer",
+      "acceptanceCriteria": [
+        "`.agro/scripts/install.sh:67` prints `agro node create --provider docker --docker-socket (on the host)`.",
+        "`.agro/scripts/install.sh:303-304` print the same brain create command and `agro node shell <name>`.",
+        "`git grep -n 'agro hands\\|agro shell' .agro/scripts/install.sh` prints no line.",
+        "The assertions at `.agro/scripts/__tests__/install.test.ts:129` and `:850` change to the new text.",
+        "`npx vitest run .agro/scripts/__tests__/install.test.ts` exits 0."
+      ],
+      "description": "As a new user, I want `.agro/scripts/install.sh` to print the `agro node` commands so that the first commands I type are the current doors.",
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/scripts/install.sh",
+        ".agro/scripts/__tests__/install.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-007",
+      "title": "Update the verb reference and the changelog",
+      "acceptanceCriteria": [
+        "The verb table row at `docs/lifecycle-commands.md:87` names `agro node` and states that `agro hands` is an alias for one release.",
+        "The removed-verb table at `docs/lifecycle-commands.md:94-110` names the doors of US-004, `agro node shell <name>`, and `agro node destroy <name>`.",
+        "The sections at `docs/lifecycle-commands.md:139` (`agro shell`), `:569` (`agro hands`), and `:1240` (`agro destroy`) name the `agro node` form and the one-release alias.",
+        "`CHANGELOG.md` `## [Unreleased]` has one `### Changed` entry for the noun, the aliases, and the hook change, with the issue link.",
+        "`npx vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
+      ],
+      "description": "As a reader of `docs/lifecycle-commands.md`, I want the verb table and the removed-verb table to name `agro node` so that the reference matches the CLI. E10 owns every other doc and skill.",
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005",
+        "US-006"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/cli/src/__tests__/docs-reference.test.ts",
+        ".agro/cli/src/__tests__/docs.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-009",
+      "title": "Capture the manual review transcript",
+      "acceptanceCriteria": [
+        "`.agro/tasks/agro-node-noun/evidence/manual-review.md` exists and holds each command with its stdout, stderr, and exit code.",
+        "Each command runs through the built CLI entry point that a user types, `agro <args>`, on the host.",
+        "The transcript covers `agro node --help`, `agro node list --json`, `agro hands list` (alias line on stderr), `agro shell --help`, `agro sandbox install`, `agro stop`, and `agro ps`.",
+        "The transcript covers one hook run of `.agro/hooks/deny-env-dump.sh` on `agro node exec box -- printenv <secret name>`, with the deny result.",
+        "The transcript covers `bash .agro/scripts/install.sh --help` with the new next steps.",
+        "Before the story creates a docker node, the story runs `docker info` as a free read-only check. If the check exits non-zero, the story sets `blocked` and creates nothing.",
+        "With operator approval only, the story creates one docker hand with a new name `agro-hand-e1-<random>`, runs `agro node exec`, then runs `agro node destroy <name> --yes`. `agro node list` shows no row for that name at the end.",
+        "The story touches no protected node: `agro-sbx-local`, `local`, `agro-sbx-grad`, or `agro-sbx-local_workspace`.",
+        "The story passes each environment value inline on the command and writes no env file."
+      ],
+      "description": "As the advisor, I want a command transcript of the new CLI so that Close fills the PR `## Manual review` section from evidence. This story depends on US-001 to US-007.",
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005",
+        "US-006",
+        "US-007"
+      ],
+      "files": [
+        ".agro/tasks/agro-node-noun/evidence/manual-review.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-008",
+      "title": "End the aliases one release later",
+      "acceptanceCriteria": [
+        "`external`: the release that ships US-001 to US-007 has a tag before this story starts.",
+        "`RETIRED_VERBS` in `.agro/cli/src/retired-verbs.ts` holds `hands`. `agro hands <any verb>` exits 1 with `agro hands: removed. Use agro node <verb>.`",
+        "`agro hands create --docker-socket` exits 1, and stderr names the brain create flag that the CLI accepts at that release. If E2 shipped, the flag is `--profile brain`. Otherwise, the flag is `--docker-socket`.",
+        "Top-level `agro shell` and `agro destroy` exit 1 and name `agro node shell` and `agro node destroy` (decision 16).",
+        "The `agro hands exec` branch of `.agro/hooks/deny-env-dump.sh` stays (supervisor direction, 2026-12-17).",
+        "`npx vitest run .agro/cli .agro/scripts/__tests__/hooks.test.ts` exits 0."
+      ],
+      "description": "As the maintainer, I want the next release to remove the aliases. Then the window has a fixed end (spec decisions 14 and 15). This story is `external`. It starts only after the `agro node` release ships.",
+      "priority": 9,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-007"
+      ],
+      "files": [
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/__tests__/retired-verbs.test.ts"
+      ],
+      "external": true
+    }
+  ]
+}

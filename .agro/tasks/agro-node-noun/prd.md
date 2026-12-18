@@ -1,6 +1,6 @@
 # PRD: E1, the `agro node` noun
 
-Status: DRAFT
+Status: APPROVED by the operator on 2026-12-17 at `1f82b3fb`. Issue #1789.
 
 Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674e4dd8f424125ec6a8` (v0.52.0). Each `file:line` below refers to that SHA. The spec is `spec-agro.md` on `origin/task/grade-sandbox-spec`, folder `.agro/tasks/graduation-walkthrough/`. The decision record is ADR mifunedev/agro#1766, which the operator accepted on 2026-12-17.
 
