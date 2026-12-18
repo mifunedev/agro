@@ -1074,15 +1074,14 @@ describe("agro node exec, fetch, and update on a docker base", () => {
     const r = fakeDocker({ hands: [BASE], execResult: { status: 3, stdout: "", stderr: "" } });
     const h = harness(r.run);
     expect(await runHands(["exec", "bb", "--", "echo", "hi there"], h.io, h.deps)).toBe(3);
-    expect(execCalls(r.calls)).toEqual([["exec", "--user", "sandbox", ID, "sh", "-lc", "echo 'hi there'"]]);
-    expect(r.calls.some((c) => c.cmd === "ssh")).toBe(false);
+    expect(execCalls(r.calls)).toEqual([["exec", "-i", "--user", "sandbox", ID, "sh", "-lc", "echo 'hi there'"]]);    expect(r.calls.some((c) => c.cmd === "ssh")).toBe(false);
   });
 
   it("changes to the project path first with --project", async () => {
     const r = fakeDocker({ hands: [BASE] });
     const h = harness(r.run);
     expect(await runHands(["exec", "bb", "--project", "acme/widget", "--", "git", "status"], h.io, h.deps)).toBe(0);
-    expect(execCalls(r.calls)).toEqual([["exec", "--user", "sandbox", ID, "sh", "-lc", "cd ~/projects/acme/widget && git status"]]);
+    expect(execCalls(r.calls)).toEqual([["exec", "-i", "--user", "sandbox", ID, "sh", "-lc", "cd ~/projects/acme/widget && git status"]]);
   });
 
   it("exits 1 and names the host or a brain when Docker is not reachable for the exec", async () => {
