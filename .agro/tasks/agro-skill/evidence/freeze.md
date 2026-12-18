@@ -215,3 +215,56 @@ The US-006 trigger eval stays valid: its two inputs, the `/agro` description and
 | `pnpm exec vitest run` of `agro-skill`, `skill-triggers`, `validate-agro-skill`, and `remote-sandbox-adapters` tests | exit 0. Test Files 4 passed (4). Tests 62 passed (62) |
 | `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` | exit 1. Tests 1 failed, 32 passed (33). The only failure is the observed replay: `Error: stale source: instructionFiles`. Expected until US-007 re-records `decisions.json` |
 | `pnpm typecheck` | exit 0 |
+
+## Re-freeze after the review repair
+
+The sections above are history. This section supersedes the re-freeze after the R12 operator correction.
+
+- Reason: review repair round 3 (operator approval 2026-12-17). Commit `ad1c367a` restores `agro destroy` in the worker ban of `/delegate`. Commit `648e5937` marks the `base` profile Proposed until `--profile` lists `base`, makes the Proposed profile check read the values `base`, `hand`, and `brain` in `agro node create --help`, and aligns the run order with the R12 ruling: a build or a test of a project that a running hand holds runs on that hand, and the host stays the default when no running hand holds the project.
+- Commit measured: `648e5937991888710ae9bbcdf04c5aa2c8dbb32b` (`fix: mark the base profile Proposed and align the run order with R12 (US-001 round 3)`).
+- Date: 2026-12-18T06:38:47Z (2026-12-17 local).
+- Location: sandbox, `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
+- Working tree before the measurement: clean (`git status --short` printed no line).
+
+### SHA-256 values
+
+Commands: the description `awk` command above, and `sha256sum <path>` from the worktree root. **Changed** marks a value that differs from the re-freeze after the R12 operator correction.
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `/agro` description | `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64` | unchanged |
+| `.agro/skills/agro/SKILL.md` | `137922556a67e29cd5f4c3949cc23b97572188b8e1a0acd99da51f1bc2ce5fa5` | **Changed** (was `2e5cd7bf…98ad`) |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` | unchanged |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf` | unchanged |
+
+The nine files of `instructionFiles`:
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `.agro/skills/agro/SKILL.md` | `137922556a67e29cd5f4c3949cc23b97572188b8e1a0acd99da51f1bc2ce5fa5` | **Changed** (was `2e5cd7bf…98ad`) |
+| `.agro/skills/agro/references/node.md` | `54e23285f9ce5f0bd5277351a909c3a667bdf6c11640e70e9f3f6e49e3c0b656` | **Changed** (was `ddcc9300…c56a`) |
+| `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` | unchanged |
+| `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` | unchanged |
+| `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` | unchanged |
+| `.agro/skills/validate-agro/references/rationale.md` | `62ad9d478e72caf63d76b779a33911f20958720bb2fbd0954add206a96dea6fc` | unchanged |
+| `.agro/skills/validate-agro/references/validation.md` | `e19ddc8ed77a7a876f7699b24a65acd27490950afb21ae7e362be95ff898b169` | unchanged |
+| `.agro/skills/worktrees/SKILL.md` | `2c0b4aa6ba8c98d51900761d96fb559dc0068205dde6341cedfce993f87c6625` | unchanged |
+| `docs/lifecycle-commands.md` | `213e3e10012ff29c20f04b75a40fccdb8ccc61e2daf36dcef2e4ed25a78081a9` | unchanged |
+
+The description hash and the `skill-triggers/cases.json` hash are unchanged. The US-006 trigger eval measured these bytes, so its result stays valid. `.agro/skills/agro/SKILL.md` and `.agro/skills/agro/references/node.md` changed, so the routing replay (US-007) must re-record `decisions.json` against this freeze.
+
+### Checks at the measured commit
+
+| Check | Result |
+| --- | --- |
+| Description hash command | prints `4ce5bbef…ec64`, unchanged |
+| Spec criterion 2 | exit 0. `wc -l < .agro/skills/agro/SKILL.md` prints `120` |
+| `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md .agro/skills/delegate/SKILL.md` | exit 0, no findings |
+| Spec criterion 3 grep | exit 0, one line: `.agro/skills/delegate/SKILL.md:189` with `agro destroy`. Finding 1 requires this line, and criterion 3 forbids it. The advisor decides |
+| `pnpm build` | exit 0 |
+| Spec criterion 13 verb check against `node .agro/cli/dist/agro.js node --help` | exit 0. Verbs checked: `check create describe destroy exec fetch fork lifecycle list pause resume shell` |
+| `pnpm exec vitest run` of `agro-skill`, `skill-triggers`, `validate-agro-skill`, and `remote-sandbox-adapters` tests | exit 0. Test Files 4 passed (4). Tests 62 passed (62) |
+| `pnpm typecheck` | exit 0 |
+| `bash .agro/scripts/link-providers.sh --check` | exit 0 |
+
+`agro-skill.test.ts` changed in commit `648e5937`: the assertions of the `hands` route row and of the hand destroy line follow the new text.
