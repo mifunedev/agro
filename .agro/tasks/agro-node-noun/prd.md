@@ -29,7 +29,11 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 **Acceptance Criteria:**
 
 - [ ] `agro node shell <name>` calls the same function as `agro shell <name>` (`runShellCommand`, `.agro/cli/src/cli.ts:1342-1346`). A unit test with a stubbed `runShellCommand` proves the call and its arguments.
-- [ ] `agro node destroy <name> --keep-volume` resolves `<name>` in the order of `agro shell`: the registry entry first, then the hands of each provider. A unit test covers a registry sandbox and a docker hand.
+- [ ] `agro node destroy <name>` does no lookup across providers. A registered sandbox goes to `runDestroy`. A docker brain goes to `runDestroy` with the typed-name prompt. Each other name goes to the hand destroy path of the default provider, and `--provider` selects another provider. A unit test covers each route.
+- [ ] `agro node destroy <name>` removes a leftover docker volume of a hand with no container. A unit test proves the volume removal.
+- [ ] `agro node destroy <id>` resolves a console hand by its id through the hand path. A unit test proves the call.
+- [ ] `agro destroy <sandbox>` destroys the registered sandbox when a hand on a provider has the same name. A unit test proves that no hand source is called.
+- [ ] Inside a sandbox, the host-only refusal runs before any hand lookup and before any file generation. A unit test proves that no hand source and no `sandboxEntry` call runs.
 - [ ] `agro node destroy <brain>` keeps the typed-name prompt of `agro destroy` (`docs/lifecycle-commands.md:1240` section). `--yes` skips the prompt. Without a terminal and without `--yes`, the command exits 1.
 - [ ] `agro shell <name>` still runs, and stderr carries one line that names `agro node shell <name>`. Exit code and stdout stay unchanged.
 - [ ] `agro destroy <name>` still runs, and stderr carries one line that names `agro node destroy <name>`. Exit code and stdout stay unchanged.
@@ -172,7 +176,7 @@ N/A. E1 renames commands and adds no persistent state. Node labels stay as they 
 - One handler owns each verb. `agro node`, `agro hands`, `agro shell`, and `agro destroy` call the same functions. No verb gets a second implementation.
 - The noun is a parameter of `runHands`, so that each message names `agro node <verb>`. The alias messages also name `agro node <verb>`, after the one alias line.
 - E1 prints only flags that exist. E1 names `--docker-socket` for a brain. E2 owns `--profile` and changes each text.
-- `agro node destroy` resolves a name in the order of `agro shell`: the registry entry first, then the hands of each provider. A brain needs the typed name (spec "Safety rules").
+- `agro node destroy` resolves a name in this order: a registered sandbox, then a docker brain, then the hand destroy path of the default provider. `agro node destroy` does no lookup across providers. `agro node shell` keeps its lookup. A brain needs the typed name (spec "Safety rules").
 - The alias stderr line and the alias table live in one module, so that US-008 deletes one block.
 - The hook keeps matching `agro hands exec` after the alias ends. A guard that drops an old spelling of a remote exec costs nothing to keep and protects stale scripts.
 - The canonical source of each primitive is under `.agro/`. No story edits a provider mirror.
@@ -217,7 +221,7 @@ Run each test with `npx vitest run <path>` from the repository root. The root `v
 Settled by supervisor direction on 2026-12-17:
 
 - Brain create form: option B. E1 prints `--docker-socket`, and E2 changes the text to `--profile brain`.
-- `agro node destroy` resolution: the registry entry first, then the hands of each provider. A brain needs the typed name.
+- `agro node destroy` resolution (changed on 2026-12-17 after review pass 2): a registered sandbox, then a docker brain, then the hand path of the default provider. No lookup across providers.
 - Alias wording: each line under `agro hands <verb>` names `agro node <verb>`.
 - The hook keeps the `agro hands exec` match after the alias ends.
 - US-008 stays in this plan as an `external` story. US-008 lands after the alias release.
