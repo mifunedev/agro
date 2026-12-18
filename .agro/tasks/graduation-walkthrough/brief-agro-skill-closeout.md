@@ -16,6 +16,7 @@ All paths are on branch `task/grade-sandbox-spec`, worktree `/home/sandbox/harne
 
 Current state:
 
+- The close-out is done: task branch `0df9264a`, pages `817150a`. The next scope is the pass for the operator decisions D-a to D-f (§ 4).
 - The grade run ended in `STOP-CONVERGED` at round 2. The mean was 0.900. Delta 0.022 was below spread 0.025.
 - Round 3 recorded scores only, after the correctness fix. The mean was 0.919.
 - Rubric v1. Rounds: the baseline and rounds 1 to 3. Graders: 20.
@@ -64,6 +65,12 @@ After each accepted fix, copy each changed spec file to the main checkout and ru
 - Skill decision 7: approved by the operator on 2026-12-17. The replay owner `agro-hands` becomes `agro-node`. The trigger-fixture key `hands` becomes `agro`.
 - Skill decision 8: approved by the operator on 2026-12-17. The route table keeps two routes: `host` and `hands`.
 - Free tier: decided by the operator on 2026-12-17. No `--free-tier` flag. The free tier stays automatic. CHANGELOG #1623 removed the flag from `agro node create`, and the CLI falls back to `n4` on HTTP 402.
+- D-a: decided by the operator on 2026-12-17. The operator accepted ADR #1766. `/agro` replaces `/hands` inside E10 with no pointer skill. `/agro` triggers on the use of the `agro` CLI, not on the bare word AGRO.
+- D-b: decided by the operator on 2026-12-17. Criterion 13 of `spec-agro-skill.md`: each `agro node` verb that `/agro` names appears in the installed `agro node --help`.
+- D-c: decided by the operator on 2026-12-17. E10 depends only on E1, not on E1 to E8.
+- D-d: decided by the operator on 2026-12-17. The routing replay has its own cap of 12 USD, separate from the cap of 12 USD of the trigger eval.
+- D-e: decided by the operator on 2026-12-17. The trigger eval runs no `/validate-agro` row. The operator accepts the risk. Criterion 12 covers the pointers.
+- D-f: decided by the operator on 2026-12-17. A worker drafts the `/agro` `SKILL.md`, the description, the pointer edits, and the fixture rows on an unmerged branch before E1 merges. No paid eval and no replay runs before E1 merges and the E10 plan exists.
 - Grade decisions by the advisor: rubric v1 with 10 criteria, 5 personas, and the rejected findings that `grades.md` records.
 
 ## 5. Open deviations

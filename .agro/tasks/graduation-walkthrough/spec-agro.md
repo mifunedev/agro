@@ -1,6 +1,6 @@
 # Spec: one node noun with profiles (docker provider)
 
-Status: PROPOSAL. The operator decided each item under "Decisions". One open item remains: does the console VM use the image `mifunetu` (decision 22)? An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. `spec-agro-console.md` holds the console and exe.dev providers. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
+Status: PROPOSAL. The operator decided each item under "Decisions". One open item remains: does the console VM use the image `mifunetu` (decision 22)? An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. ADR #1766 supersedes them, and the operator accepted ADR #1766 on 2026-12-17. `spec-agro-console.md` holds the console and exe.dev providers. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
 
 ## Goal
 
@@ -248,10 +248,10 @@ Each epic maps one gap between the current CLI and this spec.
 | E7 Safety | `agro hands destroy` refuses a brain (lifecycle-commands.md:1072-1075). `agro destroy` asks for the brain name (lifecycle-commands.md:1257-1259). `recreate` exits 1 only for a paused hand, a hand from a brain in the other mode, or a missing volume (lifecycle-commands.md:986-988). | `agro node destroy` asks for the typed name of a brain. The host-only refusals (decision 7). A host `recreate` accepts either mode (decision 12). | E1, E2 |
 | E8 Vocabulary | The banner `.devcontainer/mifunetu/tier-banner.sh` prints the tiers `sandbox`, `hand`, and `brain` (tier-banner.sh:26-39). Its next-step commands name `agro hands` (tier-banner.sh:34, 37, 40). | The banner prints `base`, `hand`, and `brain`. E8 edits `.devcontainer/mifunetu/tier-banner.sh` for the rename: the next-step commands name `agro node`. The `AGENTS.md` glossary applies decision 5. | E0 |
 | E9 Console | See `spec-agro-console.md` C1. | See C1. | See C1. |
-| E10 Docs and replay | `docs/lifecycle-commands.md` (line 87) and `.agro/skills/hands/SKILL.md` (lines 54, 61) use `agro hands`. | Each doc, skill, and CLI test uses `agro node` and the profiles. One skill, `/agro`, replaces `/hands` and holds the agent guidance for the CLI (`spec-agro-skill.md`). One bounded trigger eval for `/agro` (60 calls, cap 12 USD) runs before the paid replay. One paid routing replay re-records the hashes. The last replay had a cap of 12 USD per run (.agro/tasks/tier-model/brief.md:27). | E1 to E8 |
+| E10 Docs and replay | `docs/lifecycle-commands.md` (line 87) and `.agro/skills/hands/SKILL.md` (lines 54, 61) use `agro hands`. | Each doc, skill, and CLI test uses `agro node` and the profiles. One skill, `/agro`, replaces `/hands` and holds the agent guidance for the CLI (`spec-agro-skill.md`). One bounded trigger eval for `/agro` (60 calls, cap 12 USD) runs before the paid replay. One paid routing replay re-records the hashes. The replay has its own cap of 12 USD, separate from the eval cap (decided 2026-12-17). The last replay had a cap of 12 USD per run (.agro/tasks/tier-model/brief.md:27). | E1 |
 | E11 Node user | The image creates the user `sandbox` with the home `/home/sandbox` (.devcontainer/Dockerfile:64, 107-108). The CLI reaches each node as `sandbox` (docker-provider.ts:589, lifecycle.ts:141). | The image creates `mifunetu`, uid 1000, home `/home/mifunetu` (decision 22). The prompt reads `mifunetu@agro-brain`. The mounts, scripts, tests, and docs name `/home/mifunetu`. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`. The symlink `/home/sandbox → /home/mifunetu` stays for one release (decision 22). | E0 |
 
-Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E7, then E10. E9 = C1 (console order).
+Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E7. E10 depends only on E1 (operator decision, 2026-12-17): E10 starts after E1 and runs in parallel with the later epics. E9 = C1 (console order).
 
 ## Migration
 

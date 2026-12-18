@@ -1,6 +1,6 @@
 # Spec: one agro skill replaces /hands
 
-Status: DECIDED. The operator approved the scope and skill decisions 1 to 5 on 2026-12-15 and skill decisions 6 to 8 on 2026-12-17. The work lands inside E10 of `spec-agro.md`. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2), the pin of `spec-agro.md`. Exception: a citation of `spec-agro*.md` or `brief-agro-skill.md` refers to the file in `.agro/tasks/graduation-walkthrough/` at the same commit as this spec. This spec changes no skill and no CLI code.
+Status: DECIDED. The operator approved the scope and skill decisions 1 to 5 on 2026-12-15 and skill decisions 6 to 8 on 2026-12-17. On 2026-12-17, the operator also accepted ADR #1766 and made decisions D-a to D-f (Operator decisions on 2026-12-17). The work lands inside E10 of `spec-agro.md`. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2), the pin of `spec-agro.md`. Exception: a citation of `spec-agro*.md` or `brief-agro-skill.md` refers to the file in `.agro/tasks/graduation-walkthrough/` at the same commit as this spec. This spec changes no skill and no CLI code.
 
 ## Goal
 
@@ -63,7 +63,7 @@ In this spec, "decision N" names decision N of `spec-agro.md`, and "skill decisi
    - A pointer skill keeps a description in each session of each user project (split-sandbox-skill/prd.md:204), and the pointer competes with `/agro` in routing.
    - During the alias window, the CLI prints the new command on stderr (spec-agro.md:259). The alias end (decision 14) therefore needs no skill edit and no second replay.
 4. Relation to `/validate-agro` (decided): the skill keeps its name and its scope. Its duplicated `agro` lines become pointers to `/agro`: its routes and its Shared safety. The two descriptions name each other. Reason: one source for each rule, and the validation procedure stays apart from node guidance. Rejected: option E, because `/validate-agro` validates AGRO itself, not a user application (validate-agro/SKILL.md:4, 19). Rejected: a rename of `/validate-agro`, because its name still states its scope, and a rename adds a second retired path.
-5. Replay (decided): the single E10 routing replay covers the change (caps: Routing replay impact and cost). Reason: E10 already re-records the replay for the noun (spec-agro.md:251). Rejected: a separate replay for the skill, because that replay is a second paid run with no new evidence.
+5. Replay (decided): the single E10 routing replay covers the change (caps: Routing replay impact and cost). The replay has its own cap of 12 USD, separate from the cap of the trigger eval (D-d). Reason: E10 already re-records the replay for the noun (spec-agro.md:251). Rejected: a separate replay for the skill, because that replay is a second paid run with no new evidence.
 6. Trigger eval (decided): one bounded trigger eval for `/agro` runs inside E10 acceptance, after the description is final and before the paid routing replay.
    - Size: the 20 `agro` rows of `fixtures/skill-triggers/cases.json`, 3 times each. After E10, `cases.json` holds 40 rows: 20 `agro` and 20 `validate-agro`. The unchanged runner runs and grades each row (run.mts:18, 79), so it makes 120 calls. The E10 runner is a copy of `run.mts` under `$E10/evidence/trigger-eval/` with three changes: the evidence path `$E10/evidence/trigger-eval` (run.mts:6), a filter of `cases.json` to the rows with `skill` `agro` (run.mts:7-9), and the skill list `['agro']` of the report tables (run.mts:88). The eval makes exactly 60 model calls. Hard cap: 60 calls and 12 USD. No rerun.
    - Method: the method of the split-sandbox eval. Each call is a fresh `claude -p` process with `--no-session-persistence` and the model of the advisor session. The safety flags are `--tools Skill,Read,Glob,Grep`, a `--disallowed-tools` list, `--permission-prompts none`, and `--max-turns 3` (split-sandbox-skill/evidence/trigger-eval/run.mts:10-16, 27, 64; split-sandbox-skill/evidence/trigger-eval.md:11, 18, 21).
@@ -71,19 +71,28 @@ In this spec, "decision N" names decision N of `spec-agro.md`, and "skill decisi
    - Pass: each should-trigger row has a rate above 0.5. Each near-miss row has a rate below 0.5 (run.mts:83; trigger-eval.md:37). `run.mts grade` writes each row with `pass` and its `calls` to `results.json` (run.mts:79-85). Criterion 8 checks the result.
    - Near-miss rows: the fixture holds 10 positive and 10 near-miss rows for each skill (skill-triggers.test.ts:37-40). At least 3 near-miss rows hold the bare word AGRO, for example "audit the AGRO harness" and "edit AGENTS.md in AGRO". At least 1 is an AGRO validation query. The fixture already holds "Validate a fresh AGRO install on a new exe.dev VM." as the near-miss row `hands-12` (fixtures/skill-triggers/cases.json:80-81).
    - Reason: the static fixture test checks only the schema, the counts, the IDs, the splits, and the required near-miss strings (skill-triggers.test.ts:17-53). Without the eval, the first falsifier has no measurement.
-   - Cost: the earlier eval ran 120 calls (split-sandbox-skill/prd.md:123, 282). Its 60 `hands-*` streams sum to 8.50 USD in `total_cost_usd`, about 0.14 USD for each call. All 120 streams sum to 19.35 USD. Measurement: list the streams with `git ls-tree --name-only fd4ad46e .agro/tasks/split-sandbox-skill/evidence/trigger-eval/`. For each `hands-*.jsonl`, run `git show fd4ad46e:<stream>`, take the last `total_cost_usd`, and add the values. The 12 USD cap matches the replay cap (.agro/tasks/tier-model/brief.md:27).
+   - Cost: the earlier eval ran 120 calls (split-sandbox-skill/prd.md:123, 282). Its 60 `hands-*` streams sum to 8.50 USD in `total_cost_usd`, about 0.14 USD for each call. All 120 streams sum to 19.35 USD. Measurement: list the streams with `git ls-tree --name-only fd4ad46e .agro/tasks/split-sandbox-skill/evidence/trigger-eval/`. For each `hands-*.jsonl`, run `git show fd4ad46e:<stream>`, take the last `total_cost_usd`, and add the values. The 12 USD cap matches the value of the replay cap (.agro/tasks/tier-model/brief.md:27). The two caps are separate (D-d): the eval cost does not count against the replay cap.
    - A failing row or a reached cap stops E10 before the replay. The worker reports BLOCKED. A second eval needs a new operator decision.
-   - Rejected: the static fixture only, because falsifier 1 then has no measurement. Rejected: a 120-call eval over both skills, because it doubles the cost, and the `/validate-agro` description changes only its pointer from `/hands` to `/agro`.
+   - Rejected: the static fixture only, because falsifier 1 then has no measurement. Rejected: a 120-call eval over both skills, because it doubles the cost, and the `/validate-agro` description changes only its pointer from `/hands` to `/agro`. The eval runs no `/validate-agro` row. The operator accepted this risk on 2026-12-17 (D-e). Criterion 12 covers the pointers.
 7. Fixture names (decided): E10 edits the fixtures before the trigger eval and the replay.
    - Owner `agro-hands` becomes `agro-node` in `cases.json` (lines 12, 17, 22, 27, 47, 52, 57, 82) and `helpers/sandbox-routing.ts:19`. The re-recorded `decisions.json` then names `agro-node` (today lines 48, 76, 104, 120, 220, 254, 272, 369). The edit changes `casesSha256` inside the one replay. Reason: the owner label names the live CLI noun, and the name `agro-hands` names the noun that decisions 6 and 15 retire. Decision 15 states only the refusal of `agro hands` after the alias and names no fixture owner. The rename is a naming choice of this spec, and it rides inside the one replay.
    - Trigger fixture: the skill key `hands` and the row IDs `hands-NN` become `agro` and `agro-NN` (fixtures/skill-triggers/cases.json, for example lines 3 and 5). `skill-triggers.test.ts:9-13` lists `agro` and keys its near-miss strings by `agro`.
    - Rejected: keep the owner `agro-hands`, because the fixture then names a removed noun.
 8. Route set (decided): the route table of § Select where work runs keeps two routes, `host` and `hands` (hands-skill.test.ts:49). The route enum stays (helpers/sandbox-routing.ts:18). The `hands` route covers each node: a hand for the dev server and a disposable base for build and test (decision 21). `shell` and `exec` on a base use `docker exec` from the host or a brain (decision 11). Reason: no routing case names a base: `git grep -nw base fd4ad46e -- .agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` prints nothing and exits 1. Rejected: a third route `base`, because it changes the route enum, the oracle of the 17 cases, and the test, and no case needs it. Rejected: the route name `node`, because the route names a place, and the profile `hand` stays.
 
+### Operator decisions on 2026-12-17
+
+- D-a. The operator accepted ADR #1766. The ADR states that `/agro` replaces `/hands` inside E10 with no pointer skill, and that `/agro` triggers on the use of the `agro` CLI, not on the bare word AGRO.
+- D-b. Criterion 13: each `agro node` verb that `/agro` names appears in the installed `agro node --help`.
+- D-c. E10 depends only on E1 (Sequencing inside E10).
+- D-d. The routing replay has its own cap of 12 USD. The trigger eval has a separate cap of 12 USD.
+- D-e. The trigger eval runs no `/validate-agro` row. The operator accepts the risk. Criterion 12 covers the pointers.
+- D-f. A worker drafts the `/agro` `SKILL.md`, the description, the pointer edits, and the fixture rows on an unmerged branch before E1 merges. No paid eval and no replay runs before E1 merges and the E10 plan exists.
+
 ### Tradeoffs
 
 - `/agro` shares the token "agro" with `/validate-agro`. The descriptions separate them: "Validate AGRO itself" against "run, choose, or explain an agro node, agro app, or agro domain command".
-- Residual risk: the `/agro` description can take a positive query of `/validate-agro`. The `agro` near-miss validation row measures only the `/agro` side. The eval runs no `/validate-agro` row.
+- Residual risk: the `/agro` description can take a positive query of `/validate-agro`. The `agro` near-miss validation row measures only the `/agro` side. The eval runs no `/validate-agro` row. The operator accepted this risk on 2026-12-17 (D-e). Criterion 12 covers the `/validate-agro` pointers.
 
 ## Scope of the skill
 
@@ -199,7 +208,7 @@ Checks of the draft:
 - The observed test then fails until a new replay (sandbox-routing.test.ts:96-99).
 - All nine hashed files change: the two `/hands` files (moved), the pointer files `validate-agro/SKILL.md`, `exedev.md`, and `worktrees/SKILL.md`, the noun-rename files `providers.md`, `rationale.md`, and `validation.md`, and `docs/lifecycle-commands.md` (links and noun rename).
 - E10 replaces the two old paths with `.agro/skills/agro/SKILL.md` and `.agro/skills/agro/references/node.md` in the helper list. `cases.json` also changes (skill decision 7).
-- Replay caps: 17 cases, `R1` to `R17` (sandbox-routing.ts:20), with one fresh call for each case. The driver starts one `claude -p --no-session-persistence` process for each case (.agro/tasks/tiered-nodes/evidence/replay/replay.mts:42, 55), and each recorded decision has `freshContext` true (tiered-nodes/evidence/replay.md:78-80). Cap: 12 USD (.agro/tasks/tier-model/brief.md:27). One run. A second run needs an operator decision.
+- Replay caps: 17 cases, `R1` to `R17` (sandbox-routing.ts:20), with one fresh call for each case. The driver starts one `claude -p --no-session-persistence` process for each case (.agro/tasks/tiered-nodes/evidence/replay/replay.mts:42, 55), and each recorded decision has `freshContext` true (tiered-nodes/evidence/replay.md:78-80). Cap: 12 USD (.agro/tasks/tier-model/brief.md:27). This cap is the own cap of the replay, separate from the 12 USD cap of the trigger eval (D-d). The eval cost does not count against it. One run. A second run needs an operator decision.
 - Cost basis: the earlier replays cost 9.2444, 9.2968, and 10.1073 USD (.agro/tasks/tiered-nodes/evidence/replay.md:3, replay-2.md:3, and phase-2-replay.md:3).
 - Paid runs for the skill: the trigger eval (skill decision 6) and this replay. No other paid run.
 - Invalidation rule: a paid run is valid only for the bytes that it measured. An edit to the `/agro` description after the trigger eval invalidates the eval. An edit to a hashed file or to `cases.json` after the replay invalidates the replay. Each invalid run needs a second paid run and therefore an operator decision. The order in Sequencing inside E10 prevents both.
@@ -216,9 +225,9 @@ Steps. Skill decision 3 gives the reasons.
 
 ## Sequencing inside E10
 
-E10 depends on E1 to E8 (spec-agro.md:251, 254). The skill text needs these epics:
+E10 depends only on E1 (D-c; spec-agro.md:251, 254). E1 gives the noun `agro node`. The skill text also describes the work of the other epics in this table. When one of these epics has not merged before E10, the skill marks its flag or column Proposed, as for the app and domain verbs. Installed help stays the authority, and criterion 13 checks the node verbs against it.
 
-| Epic | What the skill needs from it |
+| Epic | What the skill describes from it |
 |---|---|
 | E1 | `agro node` holds `shell`, `exec`, `fetch`, and `destroy`. |
 | E2 | `--profile base\|hand\|brain` and `docker exec` on a base. |
@@ -229,6 +238,8 @@ E10 depends on E1 to E8 (spec-agro.md:251, 254). The skill text needs these epic
 
 E4 and E8 change no skill text that this spec adds. E11 (node user) is not a dependency, because the skill names no login user. The app and domain verbs have no epic (spec-agro-website.md:188), so the skill marks them Proposed.
 
+Draft branch (D-f): a worker drafts the `/agro` `SKILL.md`, the description, the pointer edits, and the fixture rows on an unmerged branch before E1 merges. The paid steps 8 and 9 wait until E1 merges and the E10 plan exists.
+
 Order inside E10:
 
 1. Move `/hands` to `/agro` with `git mv`.
@@ -237,7 +248,7 @@ Order inside E10:
 4. Do the noun rename and the links in `docs/lifecycle-commands.md`, then each other E10 rename of the inventory: docs, `AGENTS.md`, `README.md`, `.agro/cli/README.md`, `bug.md`, and `validation.md:153`.
 5. Add `skills/hands/**` to `retire`.
 6. Update the skill tests, `remote-sandbox-adapters.test.ts`, and the two fixtures (skill decision 7).
-7. Run `link-providers.sh --check`, `ste-check.sh`, and the checks of criteria 3, 4, 10, 11, and 12. After this step, the `/agro` description, `cases.json`, and the nine hashed files (Routing replay impact and cost) are final.
+7. Run `link-providers.sh --check`, `ste-check.sh`, and the checks of criteria 3, 4, 10, 11, 12, and 13. After this step, the `/agro` description, `cases.json`, and the nine hashed files (Routing replay impact and cost) are final.
 8. Run the one trigger eval (skill decision 6).
 9. Run the one paid routing replay last (criterion 5).
 
@@ -265,7 +276,7 @@ E10 lands no later than the release that ends the alias (decision 14). After tha
 
    At `fd4ad46e`, outside `/hands`, the grep finds `delegate/SKILL.md:189` and `worktrees/SKILL.md:264-266`. The grep excludes `validate-agro/references`, because its validation commands run `agro node` after E10. Criterion 4 proves that no `agro hands` stays there.
 4. `git grep -n 'agro hands' -- .agro/skills` prints no line and exits 1. At `fd4ad46e`, the grep finds lines in `/hands`, `/worktrees`, and these `/validate-agro` files: `adapters/console.sh`, `checks/agro-rows.sh`, `references/providers.md`, `references/rationale.md`, and `references/validation.md`.
-5. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 with the re-recorded `decisions.json`. Its `instructionFiles` names `.agro/skills/agro/SKILL.md`. The replay cost check `jq -s -e 'map(.total_cost_usd) | add <= 12' "$E10"/evidence/replay/R*.json` exits 0 (the sum of tiered-nodes/evidence/replay.md:48).
+5. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 with the re-recorded `decisions.json`. Its `instructionFiles` names `.agro/skills/agro/SKILL.md`. The replay cost check `jq -s -e 'map(.total_cost_usd) | add <= 12' "$E10"/evidence/replay/R*.json` exits 0 (the sum of tiered-nodes/evidence/replay.md:48). The check reads only the replay records: the replay cap is separate from the eval cap (D-d).
 6. `bash .agro/scripts/link-providers.sh --check` exits 0, and `test -f .claude/skills/agro/SKILL.md && test -f .agents/skills/agro/SKILL.md` exits 0.
 7. `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` exits 0.
 8. The trigger eval record and these two checks exit 0:
@@ -299,10 +310,25 @@ E10 lands no later than the release that ends the alias (decision 14). After tha
     ```
 
     The first grep proves that the routes and the copied safety rules are gone. The second check proves that the description routes to `/agro`. The third check proves that Shared safety links to `/agro`. At `fd4ad46e`, the check exits 1: the first grep finds validate-agro/SKILL.md:13, 20, 25, 27, 31, 32, and 48.
+13. This check of the node verbs against installed help exits 0 (D-b):
+
+    ```bash
+    (
+      set -e
+      h=$(agro node --help)
+      v=$(grep -ohE 'agro node [a-z][a-z-]*' .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md | cut -d' ' -f3 | sort -u)
+      test -n "$v"
+      for x in $v; do
+        grep -qE "^[[:space:]]*(agro node )?$x([[:space:]]|$)" <<<"$h" || { echo "missing: agro node $x"; exit 1; }
+      done
+    )
+    ```
+
+    The check reads each `agro node <word>` in the two files as a verb. Each verb must start a line of `agro node --help`, with or without the prefix `agro node`. The check fails when `agro node --help` exits non-zero, when the two files name no verb, or when the help lists no line for a verb. At `fd4ad46e`, the check exits 1: the CLI has no noun `node`, and `agro node --help` prints `agro: unknown command "node"` and exits 1 (.agro/cli/src/cli.ts:1463-1466). The check cannot pass before E1 merges.
 
 ## Validation and falsifier
 
-Validation: criteria 1 to 12 hold each outcome. The trigger eval (skill decision 6) and the routing replay (Routing replay impact and cost) each run once.
+Validation: criteria 1 to 13 hold each outcome. The trigger eval (skill decision 6) and the routing replay (Routing replay impact and cost) each run once.
 
 Falsifier: the decisions are wrong if one of these results occurs.
 
@@ -312,12 +338,12 @@ Falsifier: the decisions are wrong if one of these results occurs.
 
 ## Open decisions for the operator
 
-None. The operator decided each skill decision: 1 to 5 on 2026-12-15 and 6 to 8 on 2026-12-17. No choice stays open.
+None. The operator decided each skill decision: 1 to 5 on 2026-12-15 and 6 to 8 on 2026-12-17. The operator also decided each item D-a to D-f on 2026-12-17 (Operator decisions on 2026-12-17). No choice stays open.
 
 ## Out of scope
 
 - The implementation of the skill, the tests, and the manifest entry. E10 owns them.
-- A CLI change. The CLI verbs come from E1 to E8.
+- A CLI change. The CLI epics own the verbs and flags. E10 depends only on E1 (D-c).
 - The CLI work for `agro app` and `agro domain` (spec-agro-website.md Open items 1 to 3).
 - A rename of `/validate-agro`.
 - The console docs and tests of C8 (spec-agro-console.md:83). C8 runs with E10 and adds no skill text.
