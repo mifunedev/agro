@@ -43,7 +43,6 @@ export const PS_FORMAT = [
   '{{.Label "agro.hand.spec"}}',
   '{{.Label "agro.hand.mode"}}',
   '{{.Label "agro.hand.profile"}}',
-  "{{.Mounts}}",
 ].join("\t");
 export const INSPECT_FORMAT = [
   "{{.Id}}",
@@ -366,8 +365,8 @@ function profileOf(container: { profile: DockerProfile | null; socket: boolean }
 
 function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
-  if (fields.length < 6 || fields.length > 8) return undefined;
-  const [id, name, state, handName, spec, mode, profile = "", mounts = ""] = fields.map((field) => field.trim());
+  if (fields.length < 6 || fields.length > 7) return undefined;
+  const [id, name, state, handName, spec, mode, profile = ""] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || !HAND_NAME.test(handName) || name !== containerName(handName) || state === "") {
     return undefined;
   }
@@ -380,7 +379,7 @@ function parsePsLine(line: string): HandContainer | undefined {
     spec: specOf(spec),
     mode: modeOf(mode),
     profile: profileLabelOf(profile),
-    socket: mountsSocket(mounts),
+    socket: false,
   };
 }
 
@@ -1251,12 +1250,13 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return volume.value ? removeVolume(container.handName) : OK;
   }
 
-  function mountsOf(container: HandContainer): HandOutcome<{ socket: boolean; home?: string }> {
-    const read = call(["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
-    if (!read.ok) return read;
+  function mountsOf(container: HandContainer, vanishedOk = false): HandOutcome<{ socket: boolean; home?: string }> {
+    const read = docker(run, ["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
+    if (vanishedOk && notFound(read)) return { ok: true, value: { socket: false } };
+    if (!succeeded(read)) return fail(failure("container inspect", read));
     let mounts: unknown;
     try {
-      mounts = JSON.parse(read.value);
+      mounts = JSON.parse(read.stdout ?? "");
     } catch {
       mounts = undefined;
     }
@@ -1340,6 +1340,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
         .split(/\r?\n/)
         .map(parsePsLine)
         .filter((container): container is HandContainer => container !== undefined);
+      for (const container of containers) {
+        if (container.profile !== null) continue;
+        const mounted = mountsOf(container, true);
+        if (!mounted.ok) return mounted;
+        container.socket = mounted.value.socket;
+      }
       return { ok: true, value: containers.map(describe) };
     },
     async resolve(ref) {

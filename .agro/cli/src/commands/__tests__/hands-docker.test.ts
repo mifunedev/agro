@@ -133,7 +133,6 @@ function fakeDocker(options: FakeOptions = {}) {
               hand.spec ?? "n2",
               hand.mode ?? "host",
               hand.profile ?? "",
-              hand.socket ? `${hand.name},/var/run/docker.sock` : hand.name,
             ].join("\t"),
           )
           .join("\n") + "\n",

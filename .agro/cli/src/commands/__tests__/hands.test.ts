@@ -670,6 +670,7 @@ describe("agro hands list across providers", () => {
       "exedev ls",
       "docker version",
       "docker ps",
+      "docker container",
     ]);
   });
 

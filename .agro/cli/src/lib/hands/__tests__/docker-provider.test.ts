@@ -3310,18 +3310,20 @@ describe("docker provider profiles", () => {
   );
 
   it("reads the profile from the label and derives hand or brain for an unlabeled node in docker ps", async () => {
-    const line = (id: string, name: string, profile: string, mounts: string) => `${id}\tagro-hand-${name}\trunning\t${name}\tn2\thost\t${profile}\t${mounts}`;
+    const line = (id: string, name: string, profile: string) => `${id}\tagro-hand-${name}\trunning\t${name}\tn2\thost\t${profile}`;
     const ids = ["1", "2", "3", "4"].map((d) => d.repeat(64));
     const { provider, calls } = setup({
       [LIST]: ok(
         [
-          line(ids[0], "base", "base", "agro-hand-base"),
-          line(ids[1], "brain", "brain", "agro-hand-brain,/var/run/docker.sock"),
-          line(ids[2], "old", "", "agro-hand-old,/var/run/docker.sock"),
-          line(ids[3], "plain", "", "agro-hand-plain"),
+          line(ids[0], "base", "base"),
+          line(ids[1], "brain", "brain"),
+          line(ids[2], "old", ""),
+          line(ids[3], "plain", ""),
           "",
         ].join("\n"),
       ),
+      [mounts(ids[2])]: ok(`${JSON.stringify([homeMount("agro-hand-old"), SOCKET_MOUNT])}\n`),
+      [mounts(ids[3])]: ok(`${JSON.stringify([homeMount("agro-hand-plain")])}\n`),
       [port("brain")]: ok("127.0.0.1:49201\n"),
       [port("old")]: ok("127.0.0.1:49202\n"),
       [port("plain")]: ok("127.0.0.1:49203\n"),
@@ -3334,6 +3336,19 @@ describe("docker provider profiles", () => {
       ["plain", "hand", "sandbox@127.0.0.1"],
     ]);
     expect(calls.some((c) => c.args.join(" ") === port("base").slice(7))).toBe(false);
+    expect(calls.filter((c) => c.args.includes(MOUNTS_FORMAT)).map((c) => c.args.at(-1))).toEqual([ids[2], ids[3]]);
+  });
+
+  it("lists an unlabeled node as a brain when the socket bind source differs but its destination is the socket", async () => {
+    const id = "5".repeat(64);
+    const rewritten = { ...SOCKET_MOUNT, Source: "/run/host-services/docker.proxy.sock" };
+    const { provider } = setup({
+      [LIST]: ok(`${id}\tagro-hand-old\trunning\told\tn2\thost\t\n`),
+      [mounts(id)]: ok(`${JSON.stringify([homeMount("agro-hand-old"), rewritten])}\n`),
+      [port("old")]: ok("127.0.0.1:49202\n"),
+    });
+    const result = await provider.list();
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile])).toEqual([["old", "brain"]]);
   });
 
   it("resolves a labeled base with no SSH destination and an unlabeled socket node as a brain", async () => {
