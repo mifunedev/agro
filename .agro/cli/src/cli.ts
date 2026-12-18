@@ -171,9 +171,9 @@ Usage:
 
 ${stateNames(bin).configFile} holds every non-secret setting and is tracked by git. Credentials live
 in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
-change to a node with \`${bin} hands recreate <name>\`. Move a registry sandbox first:
+change to a node with \`${bin} node recreate <name>\`. Move a registry sandbox first:
 run \`${bin} destroy <name> --keep-volume\` on the host, then
-\`${bin} hands create --provider docker --name <name> --docker-socket --volume <volume>\`. Field
+\`${bin} node create --provider docker --name <name> --docker-socket --volume <volume>\`. Field
 reference:
 ${sourceDocsUrl("docs/configuration.md")}
 
@@ -319,14 +319,14 @@ Usage:
 \`${bin} shell\` is an alias of \`${bin} node shell\` for one release.
 
 Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a registry entry
-under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox, or from inside a checkout a sandbox was created for, it can be
 omitted. The container is the
 entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits with docker's
 exit code.
 
 When [name] is not a registered sandbox, \`${bin} shell\` looks up the hands of
-every provider, as \`${bin} hands list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
+every provider, as \`${bin} node list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
 on the one hand with that name. When the hand has no zsh, it runs the login shell
 of the user with \`-l\` instead. A name that matches a sandbox and a hand, or
 hands of two providers, is ambiguous and exits 1.
@@ -487,7 +487,7 @@ Usage:
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh inside the sandbox entry, the single
 implementation. \`${bin}\` is the only lifecycle door. [name] is a registry entry
-under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox it can be omitted.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
@@ -519,7 +519,7 @@ Flags:
   --keep-volume  Run \`down\` without \`-v\`. It removes the containers and the
                  registry entry and keeps the volumes. For a mifunetu brain, it
                  removes the container and keeps the home volume. To move the
-                 brain to mifunetu, then run \`${bin} hands create --provider docker
+                 brain to mifunetu, then run \`${bin} node create --provider docker
                  --name <name> --docker-socket --volume <name>_workspace\`.
   --yes          Skip the prompt. Required when stdin is not a terminal — without a
                  terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
@@ -538,7 +538,7 @@ Usage:
 Both verbs run ${stateNames(bin).controlDir}/scripts/docker-compose.sh \`exec proxy\` in the sandbox entry.
 The log is ${EGRESS_LOG_PATH} in the proxy container. \`reload\` keeps the sandbox running.
 Both verbs need a docker sandbox with access.egress allowlist; any other sandbox exits 1.
-[name] is a registry entry under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+[name] is a registry entry under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox it can be omitted.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
