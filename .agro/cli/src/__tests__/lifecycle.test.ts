@@ -717,9 +717,9 @@ describe("agro hands alias", () => {
     expect(nodeOut).toBe(`ran ${args.join(" ")}\n`);
     expect(nodeErr).toBe("");
     expect(streams.err()).toBe(`agro hands ${args[0]}: alias of \`agro node ${args[0]}\`; use \`agro node ${args[0]}\` instead\n`);
-    expect(run.mock.calls.map((c) => [c[0], c[3], c[4]])).toEqual([
-      [args, "agro", undefined],
-      [args, "agro", undefined],
+    expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([
+      [args, "agro"],
+      [args, "agro"],
     ]);
   });
 
@@ -749,10 +749,10 @@ describe("agro hands alias", () => {
     expect(await runCli(["node", "create", "--docker-socket"])).toBe(0);
     expect(await runCli(["node", "recreate", "box", "--docker-socket"])).toBe(0);
 
-    const calls = run.mock.calls.map((c) => [c[0], c[3], c[4]]);
+    const calls = run.mock.calls.map((c) => [c[0], c[3]]);
     expect(calls.slice(0, 2)).toEqual([
-      [["create", "--docker-socket"], "agro", undefined],
-      [["recreate", "box", "--docker-socket"], "agro", undefined],
+      [["create", "--docker-socket"], "agro"],
+      [["recreate", "box", "--docker-socket"], "agro"],
     ]);
     expect(calls.slice(0, 2)).toEqual(calls.slice(2));
   });

@@ -11,7 +11,6 @@ export const TOOL_SUBCOMMANDS = [...INSTALLER_SUBCOMMANDS, "setup"] as const;
 export const EGRESS_VERBS = ["log", "reload"] as const;
 export const HANDS_VERBS = ["list", "create", "fork", "recreate", "update", "pause", "resume", "destroy", "describe", "exec", "fetch", "check", "lifecycle"] as const;
 export const NODE_VERBS = [...HANDS_VERBS, "shell"] as const;
-export type HandsNoun = "hands" | "node";
 export const AUTH_VERBS = ["login", "status", "logout", "token"] as const;
 
 export type ConfigVerb = (typeof CONFIG_VERBS)[number];

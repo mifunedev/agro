@@ -423,37 +423,37 @@ describe("agro hands help", () => {
 
 describe("agro node noun", () => {
   it("prints the node usage block with the noun node on each usage line", async () => {
-    const help = handsHelp("agro", "node");
+    const help = handsHelp("agro");
     const start = help.indexOf("Usage:\n") + "Usage:\n".length;
     const usage = help.slice(start, help.indexOf("\n\n", start)).split("\n");
     for (const verb of NODE_VERBS) expect(help).toContain(`agro node ${verb}`);
     for (const line of usage) expect(line).toMatch(/^ {2}agro node /);
     expect(help).not.toContain("agro hands ");
     const h = harness([{ status: 200 }]);
-    expect(await runHands(["--help"], h.io, h.deps, "agro", "node")).toBe(0);
+    expect(await runHands(["--help"], h.io, h.deps, "agro")).toBe(0);
     expect(h.stdout()).toBe(help);
   });
 
   it("prints the usage block and exits 1 without a verb", async () => {
     const h = harness([{ status: 200 }]);
-    expect(await runHands([], h.io, h.deps, "agro", "node")).toBe(1);
-    expect(h.stdout()).toBe(handsHelp("agro", "node"));
+    expect(await runHands([], h.io, h.deps, "agro")).toBe(1);
+    expect(h.stdout()).toBe(handsHelp("agro"));
     expect(h.calls).toEqual([]);
   });
 
   it("rejects an unknown verb and names the expected verbs", async () => {
     const h = harness([{ status: 200 }]);
-    expect(await runHands(["bogus"], h.io, h.deps, "agro", "node")).toBe(1);
+    expect(await runHands(["bogus"], h.io, h.deps, "agro")).toBe(1);
     expect(h.stderr()).toBe(`agro node: unknown subcommand "bogus" — expected ${NODE_VERBS.join(", ")}\n`);
     expect(h.calls).toEqual([]);
   });
 
   it("prefixes exec errors with agro node exec", async () => {
     const missing = harness([{ status: 202 }]);
-    expect(await runHands(["exec"], missing.io, missing.deps, "agro", "node")).toBe(1);
+    expect(await runHands(["exec"], missing.io, missing.deps, "agro")).toBe(1);
     expect(missing.stderr()).toBe(`agro node exec: ${HAND_MISSING}\n`);
     const usage = harness([{ status: 202 }]);
-    expect(await runHands(["exec", "4"], usage.io, usage.deps, "agro", "node")).toBe(1);
+    expect(await runHands(["exec", "4"], usage.io, usage.deps, "agro")).toBe(1);
     expect(usage.stderr().startsWith("agro node exec: usage:")).toBe(true);
     expect(usage.calls).toEqual([]);
   });
@@ -462,7 +462,7 @@ describe("agro node noun", () => {
     const hands = fleet([{ status: 200 }]);
     const node = fleet([{ status: 200 }]);
     const handsStatus = await runHands(["list", "--provider", "docker", "--json"], hands.io, hands.deps);
-    const nodeStatus = await runHands(["list", "--provider", "docker", "--json"], node.io, node.deps, "agro", "node");
+    const nodeStatus = await runHands(["list", "--provider", "docker", "--json"], node.io, node.deps, "agro");
     expect(nodeStatus).toBe(0);
     expect(nodeStatus).toBe(handsStatus);
     expect(node.stdout()).toContain('"provider":"docker"');
@@ -472,7 +472,7 @@ describe("agro node noun", () => {
 
   it("names node in a docker preflight failure", async () => {
     const f = fleet([{ status: 200 }], { docker: true });
-    expect(await runHands(["list", "--provider", "docker"], f.io, f.deps, "agro", "node")).toBe(2);
+    expect(await runHands(["list", "--provider", "docker"], f.io, f.deps, "agro")).toBe(2);
     expect(f.stderr()).toContain("agro node: docker is not reachable");
     expect(f.stderr()).not.toContain("agro hands");
   });
@@ -1433,7 +1433,7 @@ describe("agro hands disposable hands", () => {
     expect(await runHands(args, h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
     expect(h.stderr()).toBe(
-      `agro node ${verb}: hand ${ref} is disposable and cannot ${verb}: delete it with agro hands destroy ${ref}\n`,
+      `agro node ${verb}: hand ${ref} is disposable and cannot ${verb}: delete it with agro node destroy ${ref}\n`,
     );
     expect(h.stdout()).toBe("");
   });
@@ -3006,7 +3006,7 @@ describe("agro hands lifecycle", () => {
       "the 422 range refusal",
       [NODE, { status: 422, body: { code: "LIFECYCLE_SETTING_OUT_OF_RANGE", error: "out of range" } }],
       ["--idle-timeout", "3"],
-      "--idle-timeout 3 is outside the allowed range for hand 96; run agro hands lifecycle 96 --operator to see the range",
+      "--idle-timeout 3 is outside the allowed range for hand 96; run agro node lifecycle 96 --operator to see the range",
     ],
     ["an unknown hand", [{ status: 404, body: { code: "NOT_FOUND", error: "Not found" } }], [], "HTTP 404 NOT_FOUND: Not found"],
   ] as [string, Reply[], string[], string][])("prints %s as one stderr line with --json and an empty stdout", async (_, replies, flags, line) => {
@@ -3140,7 +3140,7 @@ describe("agro hands create --idle-timeout", () => {
     expect(await runHands(["create", "--idle-timeout", "off"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
     expect(h.stderr()).toBe(
-      "agro node create: --idle-timeout off is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range\n",
+      "agro node create: --idle-timeout off is outside the allowed range for this account; run agro node lifecycle <hand> --operator to see the range\n",
     );
     expect(h.stdout()).toBe("");
   });

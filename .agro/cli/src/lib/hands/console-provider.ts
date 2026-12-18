@@ -111,7 +111,7 @@ function refusalMessage(
   verb: "pause" | "resume" | "fork",
 ): string {
   return result.status === 409 && result.code === "NODE_DISPOSABLE"
-    ? `hand ${ref} is disposable and cannot ${verb}: delete it with agro hands destroy ${ref}`
+    ? `hand ${ref} is disposable and cannot ${verb}: delete it with agro node destroy ${ref}`
     : result.message;
 }
 
@@ -125,7 +125,7 @@ function idleTimeoutLabel(minutes: IdleTimeoutSetting): string {
 }
 
 function outOfRangeLine(minutes: IdleTimeoutSetting, scope: string, hand: string): string {
-  return `--idle-timeout ${idleTimeoutLabel(minutes)} is outside the allowed range for ${scope}; run agro hands lifecycle ${hand} --operator to see the range`;
+  return `--idle-timeout ${idleTimeoutLabel(minutes)} is outside the allowed range for ${scope}; run agro node lifecycle ${hand} --operator to see the range`;
 }
 
 function isOperatorRefusal(result: { status?: number; code?: string }): boolean {

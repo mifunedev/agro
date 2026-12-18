@@ -678,7 +678,7 @@ describe("self-upgrade — staged user-space install", () => {
     const s = staged(n, { latest: "0.51.0", contracts: { "0.51.0": "2" }, env });
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(1);
     expect(s.err()).toBe(
-      `agro update: NEEDS-IMAGE: agro 0.51.0 needs baselayer contract 2; this node runs 1; nothing changed\nnext (on the host): agro hands recreate ${name}\n`,
+      `agro update: NEEDS-IMAGE: agro 0.51.0 needs baselayer contract 2; this node runs 1; nothing changed\nnext (on the host): agro node recreate ${name}\n`,
     );
     expect(s.out()).toBe("");
     expect(s.npmCalls.some((c) => c.args[0] === "i")).toBe(false);

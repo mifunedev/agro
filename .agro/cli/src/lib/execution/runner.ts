@@ -65,8 +65,8 @@ function recoveryRoute(): string {
   if (invokedFromImage()) {
     return (
       `the sandbox image ships this CLI; move the brain on the host (\`${bin} destroy <name> --keep-volume\`, then ` +
-      `\`${bin} hands create --provider docker --name <name> --docker-socket --volume <volume>\`), ` +
-      `then \`${bin} hands recreate <name>\``
+      `\`${bin} node create --provider docker --name <name> --docker-socket --volume <volume>\`), ` +
+      `then \`${bin} node recreate <name>\``
     );
   }
   return `run \`${AGRO_PRODUCT.bin} vendor\` to re-vendor the control-plane payload`;

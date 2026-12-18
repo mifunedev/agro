@@ -172,7 +172,7 @@ function sshToHand(
   const dest = row.hand.sshDest;
   if (dest === null) {
     io.stderr(
-      `hand \`${name}\` on ${row.provider} has no ssh destination; start it with \`${opts.bin} hands resume ${name} --provider ${row.provider}\`\n`,
+      `hand \`${name}\` on ${row.provider} has no ssh destination; start it with \`${opts.bin} node resume ${name} --provider ${row.provider}\`\n`,
     );
     return 1;
   }
@@ -447,7 +447,7 @@ export async function runDestroyCommand(opts: DestroyCommandOptions, io: Lifecyc
   }
   const yes = opts.yes === true;
   if (opts.destroyHand !== undefined) return opts.destroyHand(match.provider, name, yes);
-  return hands.runHands(["destroy", name, "--provider", match.provider, ...(yes ? ["--yes"] : [])], io, {}, opts.bin, "node");
+  return hands.runHands(["destroy", name, "--provider", match.provider, ...(yes ? ["--yes"] : [])], io, {}, opts.bin);
 }
 
 export function runGateway(args: string[], opts: LifecycleOptions): number {

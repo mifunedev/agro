@@ -43,7 +43,7 @@ export function installedCell(value: boolean | null): string {
 function startNode(bin: string): string {
   return (
     `Start it on the host with \`${bin} restart <name>\` (or \`docker start <name>\`), ` +
-    `or with \`${bin} hands resume <name>\` for a hand`
+    `or with \`${bin} node resume <name>\` for a hand`
   );
 }
 

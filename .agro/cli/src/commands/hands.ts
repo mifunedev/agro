@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { HANDS_VERBS, NODE_VERBS, isOneOf, type HandsNoun } from "../command-table.js";
+import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
 import {
   brainConsoleUrlPath,
   brainTokenPath,
@@ -209,24 +209,24 @@ function defaultDeps(): HandsDeps {
   };
 }
 
-export function handsHelp(bin: string, noun: HandsNoun = "node"): string {
-  return `${bin} ${noun} — Create and manage hands and console VMs from a brain or an operator host
+export function handsHelp(bin: string): string {
+  return `${bin} node — Create and manage hands and console VMs from a brain or an operator host
 
 Usage:
-  ${bin} ${noun} list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} ${noun} create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]
-  ${bin} ${noun} fork <hand> [--spec <spec>] [--name <name>]
-  ${bin} ${noun} recreate <hand> [--discard-container-changes] [--docker-socket]
-  ${bin} ${noun} update <hand> [--json]
-  ${bin} ${noun} pause <hand>
-  ${bin} ${noun} resume <hand>
-  ${bin} ${noun} destroy <name> [--yes] [--keep-volume]
-  ${bin} ${noun} describe <hand> "<text>"
-  ${bin} ${noun} exec <hand> [--project <owner>/<repo>] -- <command...>
-  ${bin} ${noun} fetch <hand> --project <owner>/<repo>
-  ${bin} ${noun} check [--ssh-key <uuid>]...
-  ${bin} ${noun} lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
-  ${bin} ${noun} shell [name]
+  ${bin} node list [--provider console|exedev|docker] [--all] [--json]
+  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]
+  ${bin} node fork <hand> [--spec <spec>] [--name <name>]
+  ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
+  ${bin} node update <hand> [--json]
+  ${bin} node pause <hand>
+  ${bin} node resume <hand>
+  ${bin} node destroy <name> [--yes] [--keep-volume]
+  ${bin} node describe <hand> "<text>"
+  ${bin} node exec <hand> [--project <owner>/<repo>] -- <command...>
+  ${bin} node fetch <hand> --project <owner>/<repo>
+  ${bin} node check [--ssh-key <uuid>]...
+  ${bin} node lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
+  ${bin} node shell [name]
 
 Providers:
   \`hands.provider\` in the host config \${AGRO_HOME:-~/.agro}/config.json
@@ -264,7 +264,7 @@ Updates:
   \`agro update --version <brain version>\` on it over SSH. It prints
   \`<hand>: <old> -> <new>\`, or \`<hand>: already at <version>\`, and exits 0.
   When the hand needs a new image, it prints the NEEDS-IMAGE line and
-  \`next: ${bin} ${noun} recreate <hand>\`, and exits 1. When the update on the
+  \`next: ${bin} node recreate <hand>\`, and exits 1. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -354,14 +354,14 @@ hands reach \`running\`, else 1. With N equal to 1, the output does not change.
 be disposable: the console refuses \`--profile agro --disposable\` with
 HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED. On a disposable hand, \`pause\`,
 \`resume\`, and \`fork\` exit 1 when the console returns
-HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} ${noun} destroy <hand>\`.
+HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} node destroy <hand>\`.
 The platform deletes a running disposable hand at the end of the
 credit grace window after the low-balance email, or at the end of the
 free-tier allowance.
 
 \`fork\` copies a hand with its credentials. The fork takes the spec of the
 source unless --spec is given. When the console names the fork, \`fork\`
-waits for it like \`create\`. Otherwise, run \`${bin} ${noun} list\` to find it.
+waits for it like \`create\`. Otherwise, run \`${bin} node list\` to find it.
 
 \`lifecycle\` prints the auto-pause setting of a console hand: the effective
 idle timeout, the stored value, the range of the tier, and the last
@@ -426,7 +426,7 @@ hand, and prints its name, status, spec, and SSH host. The brain public key
 goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
 the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
 and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` needs a stopped source; run \`${bin} ${noun} pause\`
+host memory. \`fork\` needs a stopped source; run \`${bin} node pause\`
 first. It runs \`docker commit\` and copies the hand volume. The fork takes
 the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
@@ -462,7 +462,7 @@ keeps the socket. The socket is host root: the guards reduce accidents only.
 to the install set.
 
 \`create --docker-socket\` creates a brain: on the host,
-\`${bin} ${noun} create --provider docker --name <brain> --docker-socket\` starts
+\`${bin} node create --provider docker --name <brain> --docker-socket\` starts
 mifunetu with the host Docker socket, the same start script as a graduated
 brain, and the pinned agro install. Then run \`${bin} shell <brain>\`,
 \`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
@@ -474,8 +474,8 @@ volume that any container uses, running or stopped. When the home has no
 ~/.local/bin/agro, create runs the pinned agro install into it. Other home
 files stay. To move an agro-sbx brain to mifunetu, run on the host:
 \`${bin} destroy <old> --keep-volume\`, then
-\`${bin} ${noun} create --provider docker --name <old> --docker-socket --volume <old>_workspace\`,
-then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} ${noun} destroy\`
+\`${bin} node create --provider docker --name <old> --docker-socket --volume <old>_workspace\`,
+then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} node destroy\`
 of a hand on such a volume removes the container and keeps the volume.
 --volume applies only to docker hands.
 
@@ -490,8 +490,8 @@ not internal.
 refuse a brain container with a custom host name.
 
 For a brain on the host, the remote hand-<name> has no port, and the port
-changes after \`pause\` and \`resume\`. Use \`${bin} ${noun} fetch\` or
-\`${bin} ${noun} exec\` for the remote. A plain \`git fetch hand-<name>\` does
+changes after \`pause\` and \`resume\`. Use \`${bin} node fetch\` or
+\`${bin} node exec\` for the remote. A plain \`git fetch hand-<name>\` does
 not know the published port.
 
 Projects:
@@ -1852,41 +1852,40 @@ export async function runHands(
   io: HandsIO,
   overrides: Partial<HandsDeps> = {},
   bin = "agro",
-  noun: HandsNoun = "node",
 ): Promise<number> {
   const flag = takeGlobalFlags(args);
   if (!flag.ok) {
-    io.stderr(`${bin} ${noun}: ${flag.error}\n`);
+    io.stderr(`${bin} node: ${flag.error}\n`);
     return 1;
   }
   const [verb, ...rest] = flag.args;
   if (verb === undefined || verb === "--help" || verb === "-h" || verb === "help") {
-    io.stdout(handsHelp(bin, noun));
+    io.stdout(handsHelp(bin));
     return verb === undefined ? 1 : 0;
   }
   if (!isOneOf(HANDS_VERBS, verb)) {
-    io.stderr(`${bin} ${noun}: unknown subcommand "${verb}" — expected ${NODE_VERBS.join(", ")}\n`);
+    io.stderr(`${bin} node: unknown subcommand "${verb}" — expected ${NODE_VERBS.join(", ")}\n`);
     return 1;
   }
   const options = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
   if (options.some((token) => token === "--help" || token === "-h")) {
-    io.stdout(handsHelp(bin, noun));
+    io.stdout(handsHelp(bin));
     return 0;
   }
   const deps = { ...defaultDeps(), ...overrides };
   const notice = retiredHandsNotice(brainHarnessRoot(deps.env, deps.userHome()), deps.env, deps.userHome(), bin);
-  if (notice !== undefined) io.stderr(`${bin} ${noun}: ${notice}\n`);
-  if (verb === "list" && flag.provider === undefined) return runListAll(rest, io, deps, flag.operator, `${bin} ${noun} list`);
-  if (verb === "describe" && flag.provider === undefined) return runDescribeAll(rest, io, deps, flag.operator, `${bin} ${noun} describe`);
-  if (verb === "update" && flag.provider === undefined) return runUpdateAll(rest, io, deps, flag.operator, `${bin} ${noun} update`, bin);
+  if (notice !== undefined) io.stderr(`${bin} node: ${notice}\n`);
+  if (verb === "list" && flag.provider === undefined) return runListAll(rest, io, deps, flag.operator, `${bin} node list`);
+  if (verb === "describe" && flag.provider === undefined) return runDescribeAll(rest, io, deps, flag.operator, `${bin} node describe`);
+  if (verb === "update" && flag.provider === undefined) return runUpdateAll(rest, io, deps, flag.operator, `${bin} node update`, bin);
   let providerId: HandProviderId;
   try {
     providerId = resolveHandProviderId(deps.env, deps.userHome(), flag.provider);
   } catch (error) {
-    io.stderr(`${bin} ${noun}: ${messageOf(error)}\n`);
+    io.stderr(`${bin} node: ${messageOf(error)}\n`);
     return 1;
   }
-  const prefix = `${bin} ${noun} ${verb}`;
+  const prefix = `${bin} node ${verb}`;
   if (providerId !== "docker" && options.includes(DISCARD_FLAG)) {
     return failed(io, prefix, `${DISCARD_FLAG} applies only to docker hands`);
   }
@@ -1915,7 +1914,7 @@ export async function runHands(
     }
     const preflight = commandPreflight(providerId, deps.run);
     if (!preflight.ok) {
-      io.stderr(`${bin} ${noun}: ${preflight.error}\n`);
+      io.stderr(`${bin} node: ${preflight.error}\n`);
       return 2;
     }
   } else if (verb === "lifecycle") {

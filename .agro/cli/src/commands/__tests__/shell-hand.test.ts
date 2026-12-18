@@ -190,13 +190,13 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(lines.slice(1).join("\n")).toContain("exedev");
   });
 
-  it("refuses a hand without an ssh destination and names agro hands resume", async () => {
+  it("refuses a hand without an ssh destination and names agro node resume", async () => {
     registry();
     const { calls, run } = recorder();
     const out = io();
 
     expect(await runShellCommand({ bin: "agro", name: "zz", run, handSources: () => [source("docker", [hand("zz", null)])] }, out.io)).toBe(1);
-    expect(out.err()).toContain("agro hands resume zz");
+    expect(out.err()).toContain("agro node resume zz");
     expect(calls).toEqual([]);
   });
 

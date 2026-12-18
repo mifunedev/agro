@@ -271,7 +271,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const h = harness(r.run);
     expect(await runHands(["create"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      "agro node create: ssh exe.dev new named no vm_name; run agro hands list to find the hand\n",
+      "agro node create: ssh exe.dev new named no vm_name; run agro node list to find the hand\n",
     );
   });
 
@@ -446,7 +446,7 @@ describe("agro hands lifecycle on exedev hands", () => {
       const h = harness(r.run, { hostname: () => "3f2a9c1b7d4e", inContainer: () => true });
       expect(await runHands([verb, HAND, ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
       expect(h.stderr()).toBe(
-        `agro node ${verb}: cannot identify this brain inside a container; run agro hands from the brain host\n`,
+        `agro node ${verb}: cannot identify this brain inside a container; run agro node from the brain host\n`,
       );
       expect(exedevWrites(r.calls)).toEqual([]);
     },
