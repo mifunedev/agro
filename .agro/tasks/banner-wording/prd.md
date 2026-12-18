@@ -17,7 +17,7 @@ Source: `.agro/tasks/graduation-walkthrough/spec-agro.md`, decisions 1, 5, and 7
 - [ ] No next-step line of `.devcontainer/mifunetu/tier-banner.sh` contains `agro hands`. `git grep -n "agro hands" -- .devcontainer/mifunetu/tier-banner.sh` exits 1.
 - [ ] A brain prints `next: agro node create --provider docker --name <hand>`. A unit test asserts the line.
 - [ ] A base with `agro` prints `next: agro node create --provider docker --name <name> (on the brain)`. A unit test asserts the line.
-- [ ] A hand with a workspace and a harness prints `next: agro node recreate <name> --docker-socket (on the host)`. A unit test asserts the line for the hand `alpha`.
+- [ ] A hand with a workspace and a harness prints `next: agro node recreate <name> --docker-socket (on the brain)`. A unit test asserts the line for the hand `alpha`. (Amended on 2026-12-18 after the review: the operator chose option A.)
 - [ ] A base without `agro` prints the current install step: `npm i -g @mifune/agro`, or `curl -fsSL https://mifune.dev/install.sh | sh` without `node`. A unit test asserts both lines.
 - [ ] A node with `/etc/agro/sandbox` still prints nothing, and a non-interactive shell still prints nothing. The existing tests pass.
 - [ ] `shellcheck .devcontainer/mifunetu/tier-banner.sh` exits 0.
@@ -111,7 +111,7 @@ None. The operator decided each question on 2026-12-18:
 
 1. The second banner line uses the key `profile:`. No code reads the banner line outside the banner tests.
 2. The graduation step of a hand names `--docker-socket`, which `recreate` parses today. The step changes to `--profile brain` when E4 lands.
-3. The graduation step runs `(on the host)`, as decision 7 states.
+3. The graduation step runs `(on the brain)`. The operator first chose `(on the host)`. The review then showed that `recreate` from the host refuses a hand that a brain in container mode created (`docker-provider.ts:665-671`). On 2026-12-18 the operator chose option A: keep `(on the brain)`. When E7 adds the host-only rule of decision 7, E7 also updates this banner step.
 4. A base without `agro` keeps the current install step.
 5. E8 changes the `AGENTS.md` glossary (US-002). The docs task after E7 changes `docs/deployment-prebuilt-image.md:42`.
 

@@ -15,7 +15,7 @@
         "No next-step line of `.devcontainer/mifunetu/tier-banner.sh` contains `agro hands`. `git grep -n \"agro hands\" -- .devcontainer/mifunetu/tier-banner.sh` exits 1.",
         "A brain prints `next: agro node create --provider docker --name <hand>`. A unit test asserts the line.",
         "A base with `agro` prints `next: agro node create --provider docker --name <name> (on the brain)`. A unit test asserts the line.",
-        "A hand with a workspace and a harness prints `next: agro node recreate <name> --docker-socket (on the host)`. A unit test asserts the line for the hand `alpha`.",
+        "A hand with a workspace and a harness prints `next: agro node recreate <name> --docker-socket (on the brain)`. A unit test asserts the line for the hand `alpha`. (Amended on 2026-12-18 after the review: the operator chose option A.)",
         "A base without `agro` prints the current install step: `npm i -g @mifune/agro`, or `curl -fsSL https://mifune.dev/install.sh | sh` without `node`. A unit test asserts both lines.",
         "A node with `/etc/agro/sandbox` still prints nothing, and a non-interactive shell still prints nothing. The existing tests pass.",
         "`shellcheck .devcontainer/mifunetu/tier-banner.sh` exits 0.",
@@ -23,15 +23,16 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": true,
-      "notes": "Accepted 1cfc8c2e. Executed: tier-banner tests red first (15 failures), then 120/120 with mifunetu-image tests; profile: base|hand|brain lines and no tier: line; brain, base-with-agro, hand graduation (on the host), and both install steps asserted; marker and non-interactive cases still silent; git grep agro hands in tier-banner.sh exits 1; shellcheck exit 0; typecheck 0; full vitest baseline only. Reasoned: mifunetu-image.test.ts needed no change. Disclosure: the worker changed the test file first with sed -i, not the Edit tool, against the dispatch rule; no guard was involved and the result is in the owned path.",
+      "passes": false,
+      "notes": "Accepted 1cfc8c2e. Executed: tier-banner tests red first (15 failures), then 120/120 with mifunetu-image tests; profile: base|hand|brain lines and no tier: line; brain, base-with-agro, hand graduation (on the host), and both install steps asserted; marker and non-interactive cases still silent; git grep agro hands in tier-banner.sh exits 1; shellcheck exit 0; typecheck 0; full vitest baseline only. Reasoned: mifunetu-image.test.ts needed no change. Disclosure: the worker changed the test file first with sed -i, not the Edit tool, against the dispatch rule; no guard was involved and the result is in the owned path. | Reopened round 1 (review finding 2, operator option A 2026-12-18): the hand graduation step returns to (on the brain), because recreate from the host refuses a hand made by a brain in container mode.",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/tier-banner.sh",
         ".agro/scripts/__tests__/tier-banner.test.ts",
         ".agro/scripts/__tests__/mifunetu-image.test.ts"
       ],
-      "commit": "1cfc8c2e"
+      "commit": "1cfc8c2e",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -81,5 +82,8 @@
     }
   ],
   "pr": 1799,
-  "blocked": "Review of PR 1799 on 8bdae713: finding 2 is confirmed and conflicts with operator decision Q3. The banner prints the hand graduation step only for a hand on the network agro-hands, which a brain in container mode creates. On the host, recreate of that hand exits 1 with: hand <name> was created by a brain in container mode; run this verb from a brain in container mode (docker-provider.ts:665-671, mismatched and modeRefusal). docs/lifecycle-commands.md:50 and :1070 also say to graduate on the brain that created the hand. So (on the host) names a command that fails today. Operator: choose (A) revert the step to (on the brain) and let E7 reconcile decision 7 with the mode rule, or (B) keep (on the host). Advisor proposes to drop finding 1 (decision 7 covers only brain creation; create of a hand or base on a brain stays valid) and finding 3 (the glossary follows the spec profiles; the banner fallback that labels an agro node off agro-hands as base is unchanged detection, and E6 owns profile derivation)."
+  "blocked": "",
+  "blockedHistory": [
+    "Review of PR 1799 on 8bdae713: finding 2 is confirmed and conflicts with operator decision Q3. The banner prints the hand graduation step only for a hand on the network agro-hands, which a brain in container mode creates. On the host, recreate of that hand exits 1 with: hand <name> was created by a brain in container mode; run this verb from a brain in container mode (docker-provider.ts:665-671, mismatched and modeRefusal). docs/lifecycle-commands.md:50 and :1070 also say to graduate on the brain that created the hand. So (on the host) names a command that fails today. Operator: choose (A) revert the step to (on the brain) and let E7 reconcile decision 7 with the mode rule, or (B) keep (on the host). Advisor proposes to drop finding 1 (decision 7 covers only brain creation; create of a hand or base on a brain stays valid) and finding 3 (the glossary follows the spec profiles; the banner fallback that labels an agro node off agro-hands as base is unchanged detection, and E6 owns profile derivation)."
+  ]
 }
