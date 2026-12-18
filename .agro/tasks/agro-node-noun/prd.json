@@ -151,8 +151,8 @@
       ],
       "description": "As an operator who types a removed verb, I want the refusal to name the `agro node` door. Then I reach the current command in one step (spec E1, decision 6).",
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at f83e15f6. C1, C3-C8 executed: retired-verbs.test exact refusal texts pass (sandbox install/list/upgrade/bare, stop, ps, logs unchanged); sed shows the sandbox install door agro node create --provider docker --docker-socket. C2 executed: git grep profile brain on retired-verbs.ts cli.ts exit 1. C9 executed: only cli.ts line 146 alias row keeps ${bin} hands. C10 executed: retired-verbs.test passes with new constants. C11 executed: git grep hands retired-verbs.ts exit 1. npx vitest run .agro/cli 2578 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -163,7 +163,8 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/__tests__/retired-verbs.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "f83e15f6"
     },
     {
       "id": "US-006",
