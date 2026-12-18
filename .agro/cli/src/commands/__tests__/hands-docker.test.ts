@@ -1331,7 +1331,7 @@ describe("agro node create --provider docker --harness", () => {
     expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness", "codex"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
       `agro node create: brain setup on hb failed at step ${step}: docker exec failed with status 7: ${failingScript} broke; ` +
-        "the brain container stays; run agro node shell hb, then agro workspace create and agro harness install codex\n",
+        "the brain container stays; run agro node shell hb, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install codex\n",
     );
     const attempted = setupScripts(r.calls, "agro-hand-hb");
     expect(attempted).toEqual([...ran, step === "workspace" ? WORKSPACE_SCRIPT : harnessScript("codex")]);

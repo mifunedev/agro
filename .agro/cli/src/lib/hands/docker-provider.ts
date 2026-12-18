@@ -1042,7 +1042,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       if (!succeeded(result)) {
         return fail(
           `brain setup on ${name} failed at step ${step}: ${failure("exec", result)}; the brain container stays; ` +
-            `run agro node shell ${name}, then agro workspace create and agro harness install ${harness}`,
+            `run agro node shell ${name}, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install ${harness}`,
         );
       }
     }
