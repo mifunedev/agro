@@ -72,8 +72,8 @@
       ],
       "description": "As an operator, I want `agro node shell` and `agro node destroy --keep-volume` so that every node verb lives under one noun (spec decision 16).",
       "priority": 3,
-      "passes": false,
-      "notes": "Accepted at 78169ce0 + fd1f3534 (round 1: plan omitted invalid-entry.test.ts and retired-verbs.test.ts from files; scope extended). C1 executed: lifecycle.test stub runShellCommand called with {bin,name}. C2 executed: shell-hand.test registry (--keep-volume, no hand lookup) and docker hand paths; registry wins over a hand; two providers exit 1. C3 executed: shell-hand.test brain typed-name prompt, --yes, no terminal exit 1. C4, C5 executed: lifecycle.test one alias stderr line, same exit code, empty stdout. C6 executed: shell-hand, destroy, invalid-entry tests pass. C7 executed: npx vitest run .agro/cli 2571 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. Decision: --keep-volume on a non-brain hand exits 1; agro destroy <hand> now destroys the hand (one handler).",
+      "passes": true,
+      "notes": "Accepted at 78169ce0 + fd1f3534 (round 1: plan omitted invalid-entry.test.ts and retired-verbs.test.ts from files; scope extended). C1 executed: lifecycle.test stub runShellCommand called with {bin,name}. C2 executed: shell-hand.test registry (--keep-volume, no hand lookup) and docker hand paths; registry wins over a hand; two providers exit 1. C3 executed: shell-hand.test brain typed-name prompt, --yes, no terminal exit 1. C4, C5 executed: lifecycle.test one alias stderr line, same exit code, empty stdout. C6 executed: shell-hand, destroy, invalid-entry tests pass. C7 executed: npx vitest run .agro/cli 2571 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. Decision: --keep-volume on a non-brain hand exits 1; agro destroy <hand> now destroys the hand (one handler). Round 2 (review findings): 69991946. node destroy needs a name (only top-level destroy keeps the default sandbox); -y accepted; docker brain checked before the cross-provider listing; registry plus hand name exits 1 as ambiguous like agro shell (replaces registry-wins); failed listing with no match exits 1 with the listing error. Tests first, one per item. Advisor rerun: npx vitest run .agro/cli 2586 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. Known gap: a name that is both a registered sandbox and a docker brain gets the ambiguity message; rename is the only route.",
       "dependsOn": [
         "US-001"
       ],
@@ -89,7 +89,7 @@
       ],
       "external": false,
       "rounds": 2,
-      "commit": "fd1f3534"
+      "commit": "69991946"
     },
     {
       "id": "US-003",
