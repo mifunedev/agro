@@ -67,10 +67,12 @@ interface HandFixture {
   mode?: string;
   handName?: string;
   socket?: boolean;
+  profile?: string;
 }
 
 interface FakeOptions {
-  preflight?: RunResult;
+  preflight?: RunResult | RunResult[];
+  execResult?: RunResult;
   hands?: HandFixture[];
   memCaps?: number[];
   remotes?: Record<string, string>;
@@ -98,6 +100,8 @@ function inspectLine(hand: HandFixture): RunResult {
       hand.handName ?? hand.name.replace(/^agro-hand-/, ""),
       hand.spec ?? "n2",
       hand.mode ?? "host",
+      hand.profile ?? "",
+      hand.socket ? "/home/sandbox,/var/run/docker.sock," : "/home/sandbox,",
     ].join("\t") + "\n",
   );
 }
@@ -107,7 +111,10 @@ function fakeDocker(options: FakeOptions = {}) {
   const hands = (options.hands ?? []).map((hand) => ({ ...hand }));
   const docker = (args: string[]): RunResult => {
     const [first, second] = args;
-    if (first === "version") return options.preflight ?? ok("27.3.1\n");
+    if (first === "version") {
+      const preflight = options.preflight ?? ok("27.3.1\n");
+      return Array.isArray(preflight) ? (preflight.length > 1 ? preflight.shift()! : preflight[0]) : preflight;
+    }
     if (first === "info") return ok(`${25 * GIB} 32\n`);
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
@@ -117,7 +124,18 @@ function fakeDocker(options: FakeOptions = {}) {
       return ok(
         hands
           .filter((hand) => (hand.label ?? "1") === "1")
-          .map((hand) => [hand.id, hand.name, hand.state ?? "running", hand.name.replace(/^agro-hand-/, ""), hand.spec ?? "n2", hand.mode ?? "host"].join("\t"))
+          .map((hand) =>
+            [
+              hand.id,
+              hand.name,
+              hand.state ?? "running",
+              hand.name.replace(/^agro-hand-/, ""),
+              hand.spec ?? "n2",
+              hand.mode ?? "host",
+              hand.profile ?? "",
+              hand.socket ? `${hand.name},/var/run/docker.sock` : hand.name,
+            ].join("\t"),
+          )
           .join("\n") + "\n",
       );
     }
@@ -155,6 +173,7 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "exec" && args.at(-1) === "/home/sandbox/.agro/install-set.json") return ok(options.installSet ?? "");
     if (first === "exec" && args.includes("test")) return { status: 1, stdout: "", stderr: "" };
+    if (first === "exec" && args.at(-2) === "-lc" && args.at(-3) === "sh") return options.execResult ?? ok("");
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
@@ -1021,12 +1040,74 @@ describe("agro node create --provider docker --profile", () => {
     expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
   });
 
+  it.each([["--project"], ["--clone"]])("refuses --profile base with %s before any container starts", async (flag) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "base", flag, "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node create: ${flag} needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand\n`);
+    expect(dockerCalls(r.calls).some((args) => args[0] !== "version")).toBe(false);
+  });
+
   it("keeps --profile out of docker fork", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const h = harness(r.run);
     expect(await runHands(["fork", "alpha", "--profile", "hand"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toContain("--profile");
     expect(startRun(r.calls)).toBeUndefined();
+  });
+});
+
+describe("agro node exec, fetch, and update on a docker base", () => {
+  const BASE: HandFixture = { id: ID, name: "agro-hand-bb", profile: "base" };
+  const NO_DOCKER: RunResult = { status: 1, stdout: "", stderr: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock\n" };
+  const REFUSAL = "agro node exec: hand bb is a base; run shell and exec on a base from the host or a brain, where Docker is reachable";
+  const execCalls = (calls: RunCall[]) => dockerCalls(calls).filter((args) => args[0] === "exec");
+
+  it("runs the command through docker exec as sandbox and returns its exit status", async () => {
+    const r = fakeDocker({ hands: [BASE], execResult: { status: 3, stdout: "", stderr: "" } });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "bb", "--", "echo", "hi there"], h.io, h.deps)).toBe(3);
+    expect(execCalls(r.calls)).toEqual([["exec", "--user", "sandbox", ID, "sh", "-lc", "echo 'hi there'"]]);
+    expect(r.calls.some((c) => c.cmd === "ssh")).toBe(false);
+  });
+
+  it("changes to the project path first with --project", async () => {
+    const r = fakeDocker({ hands: [BASE] });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "bb", "--project", "acme/widget", "--", "git", "status"], h.io, h.deps)).toBe(0);
+    expect(execCalls(r.calls)).toEqual([["exec", "--user", "sandbox", ID, "sh", "-lc", "cd ~/projects/acme/widget && git status"]]);
+  });
+
+  it("exits 1 and names the host or a brain when Docker is not reachable for the exec", async () => {
+    const r = fakeDocker({ hands: [BASE], preflight: [ok("27.3.1\n"), NO_DOCKER] });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "bb", "--", "true"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(REFUSAL);
+    expect(execCalls(r.calls)).toEqual([]);
+  });
+
+  it("keeps ssh exec for a hand", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, profile: "hand" }] });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    expect(r.calls.some((c) => c.cmd === "ssh")).toBe(true);
+    expect(execCalls(r.calls)).toEqual([]);
+  });
+
+  it("refuses fetch on a base", async () => {
+    const r = fakeDocker({ hands: [BASE] });
+    const h = harness(r.run);
+    expect(await runHands(["fetch", "bb", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node fetch: hand bb is a base; a base has no sshd and no agro CLI\n");
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("fetch"))).toBe(false);
+  });
+
+  it("refuses update on a base", async () => {
+    const r = fakeDocker({ hands: [BASE] });
+    const h = harness(r.run);
+    expect(await runHands(["update", "bb", "--provider", "docker"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("hand bb is a base; a base has no sshd and no agro CLI");
+    expect(r.calls.some((c) => c.cmd === "ssh")).toBe(false);
   });
 });
 

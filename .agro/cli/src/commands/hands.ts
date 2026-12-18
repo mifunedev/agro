@@ -910,6 +910,10 @@ function parseCreate(
   const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
   if (providerId !== "docker") return { ok: true, args };
+  if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
+    const flag = args.project !== undefined ? "--project" : "--clone";
+    return { ok: false, error: `${flag} needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand` };
+  }
   if (args.dockerSocket && args.dockerProfile !== undefined && args.dockerProfile !== "brain") {
     return { ok: false, error: `${DOCKER_SOCKET_FLAG} excludes --profile ${args.dockerProfile}; use --profile brain` };
   }
@@ -1285,7 +1289,29 @@ async function resolveHand(
   return target.ok ? { ok: true, hand: resolved.value, sshDest: target.sshDest } : target;
 }
 
+export function isBase(hand: Hand): boolean {
+  return hand.profile === "base";
+}
+
+export function execOnBase(
+  run: LifecycleRunner,
+  hand: Hand,
+  argv: string[],
+  tty: boolean,
+): { ok: true; status: number } | { ok: false; error: string } {
+  const reachable = dockerPreflight(run);
+  if (!reachable.ok) {
+    return {
+      ok: false,
+      error: `hand ${handName(hand)} is a base; run shell and exec on a base from the host or a brain, where Docker is reachable: ${reachable.error}`,
+    };
+  }
+  const result = run("docker", ["exec", ...(tty ? ["-it"] : []), "--user", "sandbox", hand.id, ...argv], { stdio: "inherit" });
+  return { ok: true, status: result.status ?? 255 };
+}
+
 function handSsh(hand: Hand, ref = handName(hand)): { ok: true; sshDest: string } | { ok: false; error: string } {
+  if (isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
   return { ok: true, sshDest: hand.sshDest };
 }
@@ -1325,14 +1351,18 @@ async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider:
     io.stderr(`${prefix}: usage: exec <hand> [--project <owner>/<repo>] -- <command...>\n`);
     return 1;
   }
-  const resolved = await resolveHand(provider, parsed.ref);
-  if (!resolved.ok) {
-    io.stderr(`${prefix}: ${resolved.error}\n`);
-    return 1;
-  }
+  const found = await provider.resolve(parsed.ref);
+  if (!found.ok) return failed(io, prefix, found.error);
   const quoted = shellQuote(command);
+  if (isDockerHandProvider(provider) && isBase(found.value)) {
+    const local = parsed.project === undefined ? quoted : `cd ~/${handProjectPath(parsed.project)} && ${quoted}`;
+    const ran = execOnBase(deps.run, found.value, ["sh", "-lc", local], false);
+    return ran.ok ? ran.status : failed(io, prefix, ran.error);
+  }
+  const target = handSsh(found.value, parsed.ref);
+  if (!target.ok) return failed(io, prefix, target.error);
   const remote = parsed.project === undefined ? quoted : `cd ${handProjectPath(parsed.project)} && ${quoted}`;
-  return runSsh(deps, provider, resolved.hand, resolved.sshDest, remote);
+  return runSsh(deps, provider, found.value, target.sshDest, remote);
 }
 
 async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {

@@ -27,7 +27,7 @@ import {
   resolveSandboxEntry,
   type SandboxEntry,
 } from "../lib/registry.js";
-import type { HandSource, HandsDeps, ListedHand } from "./hands.js";
+import type { execOnBase as ExecOnBase, HandSource, HandsDeps, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
 import { HAND_PROVIDER_IDS, isHandProviderId } from "../lib/host-config.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
@@ -164,6 +164,18 @@ function registeredSandbox(name: string): boolean {
 
 export const HAND_LOGIN_SHELL = 'command -v zsh >/dev/null 2>&1 && exec zsh -l; exec "${SHELL:-/bin/sh}" -l';
 
+function shellToBase(opts: ShellCommandOptions, row: ListedHand, execOnBase: typeof ExecOnBase, io: LifecycleIO): number {
+  const name = handName(row.hand);
+  if (row.hand.status !== "running") {
+    io.stderr(`base \`${name}\` on docker is ${row.hand.status}; start it with \`${opts.bin} node resume ${name} --provider docker\`\n`);
+    return 1;
+  }
+  const ran = execOnBase(opts.run ?? spawnRunner, row.hand, ["zsh", "-l"], true);
+  if (ran.ok) return ran.status;
+  io.stderr(`${ran.error}\n`);
+  return 1;
+}
+
 function sshToHand(
   opts: ShellCommandOptions,
   row: ListedHand,
@@ -211,7 +223,7 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   const explicitHand = opts.provider !== undefined || operator;
   const sandbox = !explicitHand && registeredSandbox(name);
   if (sandbox) resolveSandboxTarget(opts, `${opts.bin} shell`);
-  const { allHandSources, handsNamed, listAllHands, providersOf, sshOptions } = await import("./hands.js");
+  const { allHandSources, execOnBase, handsNamed, isBase, listAllHands, providersOf, sshOptions } = await import("./hands.js");
   const sources = (opts.handSources?.(operator) ?? allHandSources(io, {}, opts.bin, operator)).filter(
     (source) => opts.provider === undefined || source.provider === opts.provider,
   );
@@ -227,6 +239,9 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   if (matches.length > 1) {
     io.stderr(`\`${name}\` is ambiguous: hands with this name exist on ${providersOf(matches)}\n`);
     return 1;
+  }
+  if (matches.length === 1 && matches[0].provider === "docker" && isBase(matches[0].hand)) {
+    return shellToBase(opts, matches[0], execOnBase, io);
   }
   if (matches.length === 1) return sshToHand(opts, matches[0], sshOptions, io);
   const sandboxes = listEntries();
