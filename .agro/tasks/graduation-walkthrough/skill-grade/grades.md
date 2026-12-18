@@ -50,3 +50,54 @@ Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md` (and t
 Growth allowed: V4 (an inventory of the omitted files and their fate), V6 (runnable criteria), V7 (replay caps). Offset growth with V10 (remove repetition).
 Result: commit `b46da887`. V1–V11 done; no finding skipped. New skill decision 7 (fixture names: route `hands` stays, owner `agro-hands` becomes `agro-node`, trigger-fixture key `hands` becomes `agro`). Criteria 2 and 8 runnable; criteria 9 and 10 added. Replay caps: 17 calls, 12 USD, one run. Draft description 768 characters, scoped to `agro node`, `agro app`, `agro domain`.
 Words: 3708 → 4342. Growth beyond V4, V6, V7 comes from V5 (a new decision the brief asked for) and V8 (the exclusion clause and the limit check); the advisor accepted it as mapped to brief targets. ste-check exit: 0.
+
+## Round 1 (rubric v1)
+
+Artifact: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md@b46da88790c9ab53cc978630cf476fe272a6afcf`. Rubric: v1 at `74c7e3a45ad1c53a49cd3665dfd3ba81999ee6d6`.
+Personas: G1 skill author · G2 routing and eval engineer · G3 operator who must accept the design · G4 E10 implementer · G5 citation auditor from `personas.md` at `74c7e3a45ad1c53a49cd3665dfd3ba81999ee6d6`
+Edits since the previous round: fix round 1 (`b46da887`): V1–V11.
+Graders so far: 10
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R1-G1 | 1 | 0.870 |
+| R1-G2 | 1 | 0.869 |
+| R1-G3 | 1 | 0.873 |
+| R1-G4 | 1 | 0.880 |
+| R1-G5 | 1 | 0.900 |
+
+```
+n: 5
+mean: 0.878
+min: 0.869
+max: 0.900
+sd: 0.013
+mean_prev: 0.742
+sd_prev: 0.020
+spread: 0.020
+delta: 0.136
+decision: continue
+```
+
+Arithmetic check: all ok. No outlier (median 0.873; the largest distance is R1-G5 at 0.027).
+Mean per criterion: C1 0.958 · C2 0.934 · C3 0.878 · C4 0.922 · C5 0.736 · C6 0.804 · C7 0.920 · C8 0.944 · C9 0.790 · C10 0.880
+First-gap counts: C5 4/5, C6 1/5
+Top gaps: C5 (0.12 × 0.264 = 0.032), C6 (0.12 × 0.196 = 0.024), C3 (0.12 × 0.122 = 0.015), C2 (0.16 × 0.066 = 0.011), C4 (0.12 × 0.078 = 0.009), C9 (0.04 × 0.210 = 0.008), C10 (0.07 × 0.120 = 0.008), C7 (0.09 × 0.080 = 0.007)
+Verified findings:
+- W1 C5: files with `agro hands` or `agro shell` outside the inventory: `.agro/cli/README.md:26, 41, 48-50, 78` (ships through `cli/**`, manifest.json:5); `.github/ISSUE_TEMPLATE/bug.md:52`; `CHANGELOG.md:28-37` (history); `.agro/hooks/deny-env-dump.sh:32, 347, 351` (only :82 listed); `validate-agro/references/validation.md:153` ("a hands HTTP 403"); the CLI source under `.agro/cli/src` (18 files under `.agro/cli` hold `agro hands`); `.devcontainer/mifunetu` (1 file). Measure: `git grep -l 'agro hands' fd4ad46e -- . ':!.agro/tasks'`.
+- W2 C6: no criterion proves: no `skills/hands` link in `docs/`, `AGENTS.md`, `README.md`, and `.agro/scripts`; the docs noun rename (`agro hands` gone from docs, AGENTS.md, README.md, `.agro/cli/README.md`, `.github`); 3 or more bare-word near-miss rows; the `agro-node` owner rename; the replay cost cap. Criterion 8 holds an undefined `<e10-task-slug>` placeholder.
+- W3 C7: Order inside E10 step 3 renames only the links in `docs/lifecycle-commands.md` (a hashed file); the noun rename of that file and the other docs has no step before the replay.
+- W4 C3: skill decisions 3 and 4 name a rejected alternative only through the options table or a reason; Retirement restates skill decision 3; the Status line cites an uncited "supervisor brief" (the brief is `.agro/tasks/graduation-walkthrough/brief-agro-skill.md` § 2 step 2 at the artifact commit).
+- W5 C3: the route set of § Select where work runs (host, base, hand) against the test table `host`, `hands` (hands-skill.test.ts:49) and the route enum (helpers/sandbox-routing.ts:18) is not decided.
+- W6 C4: the draft drops the `/hands` clause "Does not own persistent workspace lifecycle" (hands/SKILL.md:9-10); the exclusion of `agro tool`, `harness`, `auth`, `config` names no owner.
+- W7 C2: "`/hands` names no profile, no `base`" has no citation (checkable: `git grep -nwE 'profile|base' fd4ad46e -- .agro/skills/hands` prints nothing); `phase-2-replay.md:44` only weakly supports "one fresh call for each case".
+- W8 C9: Tradeoffs repeats the options table; the Verification test list overlaps skill decision 7 and Order inside E10; Retirement repeats skill decision 3.
+Rejected findings: "spec-agro-website.md:188 supports no epic only loosely" (R1-G2) — line 188 says `spec-agro.md` does not define the verbs and no release implements them; the claim holds. "dev server against dev environment" (R1-G5) — the grader states the meaning matches; no defect.
+Decision: continue
+
+Fix brief, round 2: rubric v1. Targets: C5, C6, C3, C2, C4, C7, C9, C10.
+Verified findings: W1–W8 above, with their source locations.
+Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
+Growth allowed: W1 (rows for the omitted files), W2 (new criteria), W5 (one decision). Offset with W8.
+Result: (pending)
+Words: (pending)

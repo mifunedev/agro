@@ -1,0 +1,17 @@
+grader: R1-G4
+score: 0.880
+C1: 0.970 — Goal, the six owned sections, the content that stays in /t3, /agent-browser, /git, /ste, /validate-agro and /delegate, and an explicit Out of scope list are all stated.
+C2: 0.930 — More than 25 citations checked at fd4ad46e were accurate, including hands/SKILL.md:16-82, references/hands.md sections, sandbox-routing.ts:5-20 and 44-81, the agro-hands owner lines in cases.json and decisions.json, the hands-* cost of 8.4955 USD and total of 19.3513 USD, the replay costs, and the 768-character description; the "supervisor brief" that settles skill decisions 6-7 is uncited.
+C3: 0.900 — Each decision is labeled, gives its choice and reason, and mostly names a rejected alternative; decision 4 rejects only by reference to option E, and decisions 3 and 7 are restated in Retirement and Verification.
+C4: 0.930 — Name and reason, draft frontmatter, the bare-word exclusion, and routes to /validate-agro, /herdr and /worktrees are given, with checks against name form, length, verbs and entrypoint lines; the agro tool, harness, auth and config exclusions name no owner skill.
+C5: 0.780 — The pointer table and the noun-rename and epic-owner tables are thorough, but the inventory omits .github/ISSUE_TEMPLATE/bug.md, .agro/cli/README.md, the CLI source files that name agro hands (hands.ts, the hands providers) and CHANGELOG.md, and its measurement grep does not cover them.
+C6: 0.800 — Criteria 1-10 are mostly runnable with exit statuses and the changed test files are named with lines; criterion 8 has an unresolved <e10-task-slug> placeholder, and no criterion checks the 3 or more bare-word near-miss rows, the agro-node owner rename, or the E10 docs noun rename.
+C7: 0.850 — Both paid runs have call and USD caps, a grounded cost basis, an invalidation rule and the epic dependencies; the Order inside E10 does not place the noun rename of the hashed docs/lifecycle-commands.md before the replay.
+C8: 0.950 — Agrees with spec-agro.md decisions 4, 6, 14, 15, 16 and 21 and the E10 row (lines 251, 254, 259), with the Proposed status in spec-agro-website.md:186-206, and with console C8 at line 83.
+C9: 0.800 — Dense and scannable, but the move and retire facts repeat across decision 3, Retirement and Sequencing, and the fixture edits repeat across decision 7 and Verification.
+C10: 0.850 — States "None" with a reason, but the claim that the sources settle skill decision 7 (the fixture owner rename) leans on an uncited supervisor brief and not on a cited source.
+top_gaps:
+1. C5 — The inventory omits .github/ISSUE_TEMPLATE/bug.md, .agro/cli/README.md, the CLI source files (hands.ts, the hands providers) and CHANGELOG.md, all of which hold agro hands at fd4ad46e, and its grep pathspec excludes them.
+2. C6 — No binary criterion covers the bare-word near-miss rows, the agro-node owner rename in cases.json, or the E10 docs and AGENTS/README noun rename, and criterion 8 has a placeholder path.
+3. C7 — The noun rename of the hashed docs/lifecycle-commands.md and of the other docs is not ordered before the paid replay in Order inside E10, so the stated order does not prevent a replay invalidation.
+citation_errors: none

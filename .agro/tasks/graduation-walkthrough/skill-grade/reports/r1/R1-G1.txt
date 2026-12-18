@@ -1,0 +1,17 @@
+grader: R1-G1
+score: 0.870
+C1: 0.950 — Goal, six owned sections, a "Content that stays in its skill" list, and an Out of scope list are all explicit; the split with /validate-agro, /t3, /agent-browser, /git, /ste and /delegate is stated.
+C2: 0.920 — 15+ fd4ad46e citations checked and accurate (hands/SKILL.md:3-10,16-82; HANDS_VERBS command-table.ts:12; manifest.json:6,19-22; sandbox-routing.ts:5-20,44,47,79-81; cases.json owner lines; decisions.json lines; --docker-socket four lines; hooks.test.ts:281,365,414; replay costs; 60 hands streams = 8.495 USD, 120 = 19.35 USD); phase-2-replay.md:44 only weakly supports "one fresh call per case".
+C3: 0.850 — Seven skill decisions are labeled decided, with reasons and most rejected alternatives; decisions 3 and 4 name no explicit rejected alternative beyond options A–E, and Retirement restates decision 3.
+C4: 0.950 — Name with reason, draft frontmatter, trigger rule, an explicit "Do NOT trigger on the word AGRO alone", and routes to /validate-agro, /herdr, /worktrees; checks the name form, 768 chars (verified), 120 lines, all 13 HANDS_VERBS, and the route regexes.
+C5: 0.700 — The pointer table and fate table are thorough and the 16-docs/13-CLI-test counts verify, but the restricted grep omits .agro/cli/README.md (ships via cli/**, names `agro hands`/`agro shell`), .github/ISSUE_TEMPLATE/bug.md, and CHANGELOG.md; CLI source files get only a blanket out-of-scope fate.
+C6: 0.800 — Ten binary command criteria cover deletion, retire, limits, one source, links, STE, eval, and replay, and the test files are named with lines; no criterion checks the removal of `skills/hands` links in docs, the ≥3 bare-word near-miss rows, or the replay cost cap.
+C7: 0.920 — Two paid runs with call and USD caps, a grounded cost basis, an invalidation rule, an eight-step order that puts the eval before the replay last, and an epic dependency table; the replay call cap is only implied by 17 cases × 1 call.
+C8: 0.950 — Agrees with spec-agro decisions 4, 6, 11, 14, 15, 16, 21 and the E10 row (60 calls, 12 USD), with website Open items 1–3 as Proposed verbs and line 206, and with console C8 line 83; the cited lines support the claims.
+C9: 0.800 — Retirement repeats decision 3, and the cost facts appear in both decision 6 and the replay section; no conflicts.
+C10: 0.850 — States "None" with a reason; the falsifier still leaves a contingent choice open (a second reference file or moving the Proposed verbs), and the eval leaves the /validate-agro side of the trigger unmeasured.
+top_gaps:
+1. C5 — The blast-radius grep excludes .agro/cli/README.md (a shipped doc with `agro hands create`, `agro shell`), .github/ISSUE_TEMPLATE/bug.md, and CHANGELOG.md, so these files get no fate.
+2. C6 — No runnable criterion proves the removal of docs/test links to `skills/hands`, the ≥3 bare-word AGRO near-miss rows, or replay cost ≤ 12 USD.
+3. C3 — Decisions 3 and 4 lack an explicitly named rejected alternative with its reason, and Retirement restates decision 3 in a second place.
+citation_errors: none (phase-2-replay.md:44 only weakly supports "one fresh call for each case")
