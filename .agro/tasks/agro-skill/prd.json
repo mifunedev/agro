@@ -242,5 +242,6 @@
       "rounds": 1
     }
   ],
-  "pr": 1793
+  "pr": 1793,
+  "blocked": "Review pass (CI green at ac2b131c) found 3 findings; the advisor verified 1 and 2. (1) SAFETY: SKILL.md:54 'Destroy a hand with agro node destroy <name> --yes' and node.md:213 'agro node destroy <node> --yes' omit --provider. lifecycle.ts:456-475 sends a name with a registry entry and no --provider or --operator to runDestroy with yes=true, so a hand that shares a name with a registered sandbox leads to docker compose down -v of the sandbox. Step 3 (SKILL.md:84) already says to add --provider to each node verb; the two examples do not. Fix: add --provider <provider> to both examples. (2) SKILL.md:80 says ask the operator when DESC does not select one running node that holds the project, which also fires when zero nodes hold it; step 4 (line 88) says a build or test then runs on the host. Fix: limit line 80 to two or more candidates. (3) agro-07 again: the operator dropped it; propose drop. Both fixes edit hashed files (SKILL.md, node.md), so a re-freeze and a fourth replay would follow; US-001 is at round 3. Decision: (A) approve a round-4 repair of findings 1 and 2 plus a re-freeze and a fourth replay (12 USD cap); (B) record 1 and 2 in Lessons and propose an issue, then Close; (C) other."
 }
