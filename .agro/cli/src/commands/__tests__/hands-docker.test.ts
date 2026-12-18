@@ -4,7 +4,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { INSPECT_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
-import { resolveHandProviderId } from "../../lib/hands/provider.js";
+import { resolveHandProviderId, type HandRequest } from "../../lib/hands/provider.js";
+import { harnessIds } from "../../lib/harnesses/catalog.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
 import { HAND_LOGIN_SHELL, runShellCommand } from "../lifecycle.js";
 import * as lifecycle from "../lifecycle.js";
@@ -17,6 +18,25 @@ vi.mock("../hands.js", async (importOriginal) => {
 vi.mock("../lifecycle.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lifecycle.js")>();
   return { ...actual, runDestroyCommand: vi.fn(actual.runDestroyCommand) };
+});
+
+const dockerRequests = vi.hoisted(() => [] as HandRequest[]);
+
+vi.mock("../../lib/hands/docker-provider.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/hands/docker-provider.js")>();
+  return {
+    ...actual,
+    createDockerProvider: (...args: Parameters<typeof actual.createDockerProvider>) => {
+      const provider = actual.createDockerProvider(...args);
+      return {
+        ...provider,
+        create: (request: HandRequest, onStatus: Parameters<typeof provider.create>[1]) => {
+          dockerRequests.push(request);
+          return provider.create(request, onStatus);
+        },
+      };
+    },
+  };
 });
 
 vi.mock("../../cli.js", async (importOriginal) => {
@@ -1192,6 +1212,83 @@ describe("agro node create --provider docker --profile", () => {
     expect(await runHands(["fork", "alpha", "--profile", "hand"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toContain("--profile");
     expect(startRun(r.calls)).toBeUndefined();
+  });
+});
+
+describe("agro node create --provider docker --harness", () => {
+  beforeEach(() => {
+    dockerRequests.length = 0;
+  });
+
+  it.each([
+    [["--profile", "brain"], "claude"],
+    [["--profile", "brain", "--harness", "codex"], "codex"],
+    [["--profile", "brain", "--harness=codex"], "codex"],
+    [["--docker-socket", "--harness", "codex"], "codex"],
+    [["--docker-socket"], "claude"],
+  ])("passes the harness of %j to the docker provider request as %s", async (flags, harnessId) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags], h.io, h.deps)).toBe(0);
+    expect(dockerRequests).toHaveLength(1);
+    expect(dockerRequests[0]).toMatchObject({ dockerProfile: "brain", harness: harnessId });
+  });
+
+  it.each([[["--profile", "hand"]], [["--profile", "base"]], [[]]])("sets no harness in the request for %j", async (flags) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags], h.io, h.deps)).toBe(0);
+    expect(dockerRequests).toHaveLength(1);
+    expect(dockerRequests[0]).not.toHaveProperty("harness");
+  });
+
+  it("refuses an unknown harness id, lists the valid ids, and runs no docker command", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness", "nope"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node create: unknown harness "nope"; valid ids: ${harnessIds().join(", ")}\n`);
+    expect(r.calls).toEqual([]);
+    expect(dockerRequests).toEqual([]);
+  });
+
+  it("refuses --harness with no value", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --harness requires a value\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it.each([[["--profile", "hand"]], [["--profile", "base"]], [[]]])("refuses --harness with %j and runs no docker command", async (flags) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags, "--harness", "claude"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --harness applies only to --profile brain\n");
+    expect(r.calls).toEqual([]);
+    expect(dockerRequests).toEqual([]);
+  });
+
+  it.each([
+    ["console", ["--harness", "claude"]],
+    ["console", ["--harness=claude"]],
+    ["exedev", ["--harness", "claude"]],
+  ])("refuses --harness with --provider %s %j and runs no command", async (provider, flags) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", provider, "--name", "hb", ...flags], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --harness applies only to docker brains\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it("shows --harness in the docker usage line and names the brain setup steps in the help", () => {
+    const help = handsHelp("agro");
+    const dockerUsage = help.split("\n").find((line) => line.includes("node create --provider docker"));
+    expect(dockerUsage).toContain("[--harness <id>]");
+    const flat = help.replace(/\s+/g, " ");
+    expect(flat).toContain("`agro workspace create`");
+    expect(flat).toContain("`agro harness install <id>`");
+    expect(flat).toContain("--harness <id>");
+    expect(flat).toContain("the default is `claude`");
   });
 });
 

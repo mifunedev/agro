@@ -105,6 +105,7 @@ export interface HandRequest {
   sshKeyIds?: string[];
   dockerSocket?: boolean;
   volume?: string;
+  harness?: string;
 }
 
 export interface ForkOutcome {
