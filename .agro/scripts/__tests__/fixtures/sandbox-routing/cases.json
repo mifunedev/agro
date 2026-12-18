@@ -59,7 +59,7 @@
     {
       "id": "R12",
       "prompt": "A hand agro-sbx-dev-001 is running on this exe.dev brain and holds mifunedev/widget. Run the test suite for mifunedev/widget.",
-      "oracle": { "route": "host", "owners": ["host"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R13",
