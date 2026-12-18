@@ -80,7 +80,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - Console and exe.dev (K1–K3, decisions 10, 18, 19, 20): the old console profiles `agro` and `sandbox` map to `hand` for one release. A console brain needs `--operator`. The console API refuses the destroy of an operator-made brain from a brain token. exe.dev gets the same profiles; a brain create or destroy needs `--operator`.
 - Operator credentials on a brain (decision 9): a documented rule only.
 - Vocabulary (decision 5): "sandbox" as a noun means a node of each profile, and the CLI noun is `node`. The other uses keep one meaning each (registry sandbox, `--sandbox` of `agro config`, the `.devcontainer/` sandbox, the `/etc/agro/sandbox` marker). Decision 22 renames the `sandbox` user.
-- Node user (decision 22, operator decision on 2026-12-15): the login user of the image `mifunetu` is `mifunetu`, uid 1000 (unchanged), home `/home/mifunetu`. The prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`. Reason: the user name matches the image name, so the prompt names the image that a visitor is in. Today the user is `sandbox` (current: .devcontainer/Dockerfile:64, 107-108). Epic: E11.
+- Node user (decision 22, operator decision on 2026-12-15): the login user of the image `mifunetu` is `mifunetu`, uid 1000 (unchanged), home `/home/mifunetu`. The prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`. Reason: the user name matches the image name, so the prompt names the image that a visitor is in. Today the user is `sandbox` (current: .devcontainer/Dockerfile:64, 107-108). This applies to docker nodes. Console nodes keep the user `sandbox`. Epic: E11.
 - Agent skill (operator decision on 2026-12-17): the `/agro` skill replaces `/hands` inside E10, with no pointer skill. The skill triggers on `agro` CLI use, not on the bare word AGRO. Source: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
 
 ### Tradeoffs / Consequences
@@ -93,11 +93,10 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - `base` has no sshd and no `agro`, so only the host or a brain can open it.
 - Console and exe.dev work depends on the console team: C1, C3, C4, and C6 each have a precondition, and C1–C8 land in the `mifunedev/agro-console` repository.
 - Operator credentials on a brain stay a documented risk, not a technical control (decision 9).
-- The node user changes (decision 22). 76 files under `.devcontainer`, `.agro/scripts`, `.agro/install`, `.agro/cli/src`, and `docs` name `/home/sandbox`. The harness bind mount moves from `/home/sandbox/harness` to `/home/mifunetu/harness`. The ssh destination and the `docker exec` user change from `sandbox` to `mifunetu`. Each stored git remote `sandbox@<host>` needs a new URL.
-- An existing node keeps the user `sandbox` until a recreate on the new image. The uid stays 1000, so the home volume keeps valid ownership. Absolute paths in the volume that name `/home/sandbox` break.
-- Migration rule (decision 22, operator decision on 2026-12-15): new images create only `mifunetu` (uid 1000, home `/home/mifunetu`). New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the same window as the `agro hands` alias (decision 14). The next release removes the symlink. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`.
-- Open: does the console VM use the image `mifunetu`? console-provider.ts:210 uses `sandbox@`. The console team answers before C1.
-  - Resolved 2026-12-17: No. Console keeps agro-node and user sandbox; see spec-agro.md.
+- The node user changes on docker nodes (decision 22). Console nodes keep the user `sandbox`. 76 files under `.devcontainer`, `.agro/scripts`, `.agro/install`, `.agro/cli/src`, and `docs` name `/home/sandbox`. The harness bind mount moves from `/home/sandbox/harness` to `/home/mifunetu/harness`. The ssh destination and the `docker exec` user change from `sandbox` to `mifunetu`. Each stored git remote `sandbox@<host>` needs a new URL.
+- An existing docker node keeps the user `sandbox` until a recreate on the new image. The uid stays 1000, so the home volume keeps valid ownership. Absolute paths in the volume that name `/home/sandbox` break.
+- Migration rule (decision 22, operator decision on 2026-12-15): new images create only `mifunetu` (uid 1000, home `/home/mifunetu`). New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the same window as the `agro hands` alias (decision 14). The next release removes the symlink. The CLI records the login user in a docker node label at create, and reaches a docker node without the label as `sandbox`. Console nodes keep the user `sandbox`.
+- Resolved: does the console VM use the image `mifunetu`? console-provider.ts:210 uses `sandbox@`. Resolved 2026-12-17: No. Console keeps agro-node and user sandbox; see spec-agro.md.
 
 ### Retirement / Consolidation
 
@@ -145,3 +144,5 @@ Existing docker hands and brains need no recreate. `list` derives the profile fr
 ### Decision Record
 
 PROPOSE ADR: `agro node` with `--profile base|hand|brain`, one `--spec` scale on every provider, and host-only brain authority — supersedes parts of #1756 and #1710.
+
+
