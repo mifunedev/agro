@@ -1,0 +1,80 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1798-banner-wording",
+  "description": "Docker node banner wording (E8): the login banner names the profiles base, hand, and brain and the agro node steps, and the AGENTS.md glossary defines profile and base.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Print the profile names and the `agro node` steps in the banner",
+      "description": "As an operator, I want the docker login banner to name the profile and the `agro node` verbs so that the banner matches the CLI.",
+      "acceptanceCriteria": [
+        "The banner prints the line `profile: base` where it printed `tier: sandbox`. A unit test asserts each of the four node cases of `.agro/scripts/__tests__/tier-banner.test.ts`.",
+        "The banner prints `profile: hand` and `profile: brain` for a hand and a brain. No banner line starts with `tier:`. A unit test asserts both.",
+        "No next-step line of `.devcontainer/mifunetu/tier-banner.sh` contains `agro hands`. `git grep -n \"agro hands\" -- .devcontainer/mifunetu/tier-banner.sh` exits 1.",
+        "A brain prints `next: agro node create --provider docker --name <hand>`. A unit test asserts the line.",
+        "A base with `agro` prints `next: agro node create --provider docker --name <name> (on the brain)`. A unit test asserts the line.",
+        "A hand with a workspace and a harness prints `next: agro node recreate <name> --docker-socket (on the host)`. A unit test asserts the line for the hand `alpha`.",
+        "A base without `agro` prints the current install step: `npm i -g @mifune/agro`, or `curl -fsSL https://mifune.dev/install.sh | sh` without `node`. A unit test asserts both lines.",
+        "A node with `/etc/agro/sandbox` still prints nothing, and a non-interactive shell still prints nothing. The existing tests pass.",
+        "`shellcheck .devcontainer/mifunetu/tier-banner.sh` exits 0.",
+        "The tests of `.agro/scripts/__tests__/tier-banner.test.ts` and `.agro/scripts/__tests__/mifunetu-image.test.ts` pass.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/mifunetu/tier-banner.sh",
+        ".agro/scripts/__tests__/tier-banner.test.ts",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Apply decision 5 to the glossary and the changelog",
+      "description": "As an operator, I want the `AGENTS.md` glossary to name the profiles so that each agent uses one vocabulary.",
+      "acceptanceCriteria": [
+        "The `AGENTS.md` glossary defines **profile** as `base`, `hand`, or `brain`, and defines **base** as a node with no `agro` and no Docker socket. The **sandbox** entry keeps its meaning: the project container of `.devcontainer/`.",
+        "The **hand** and **brain** entries name the profile, and use the verb noun `agro node`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh AGENTS.md` reports no finding in the changed lines.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that names the banner profile names and the `agro node` steps, in at most 250 characters, with a link to the issue.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "AGENTS.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review evidence",
+      "description": "As a reviewer, I want a banner transcript for each node case so that I can check the wording without a new image.",
+      "acceptanceCriteria": [
+        "The transcript runs the banner with `sh -ic` against a new temp root (`MIFUNETU_ROOT`) and a new temp `HOME` for a base without `agro`, a base with `agro`, a hand, and a brain. The run sets each environment value inline on the command.",
+        "The transcript records the four banners and one node with `/etc/agro/sandbox` that prints nothing.",
+        "The transcript deletes each temp path that it creates, and touches no node and no container.",
+        "The transcript is in `.agro/tasks/banner-wording/evidence/manual-review.md`.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/banner-wording/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
