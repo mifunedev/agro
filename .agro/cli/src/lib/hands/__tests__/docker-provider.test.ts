@@ -3351,6 +3351,22 @@ describe("docker provider profiles", () => {
     expect(result.ok && result.value.map((hand) => [hand.name, hand.profile])).toEqual([["old", "brain"]]);
   });
 
+  it("lists an unlabeled node as a hand when its mounts cannot be read and keeps the real profile of the others", async () => {
+    const [broken, old] = ["6", "7"].map((d) => d.repeat(64));
+    const { provider } = setup({
+      [LIST]: ok(`${broken}\tagro-hand-broken\trunning\tbroken\tn2\thost\t\n${old}\tagro-hand-old\trunning\told\tn2\thost\t\n`),
+      [mounts(broken)]: { status: 1, stdout: "", stderr: "Error response from daemon: permission denied\n" },
+      [mounts(old)]: ok(`${JSON.stringify([homeMount("agro-hand-old"), SOCKET_MOUNT])}\n`),
+      [port("broken")]: ok("127.0.0.1:49201\n"),
+      [port("old")]: ok("127.0.0.1:49202\n"),
+    });
+    const result = await provider.list();
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile])).toEqual([
+      ["broken", "hand"],
+      ["old", "brain"],
+    ]);
+  });
+
   it("resolves a labeled base with no SSH destination and an unlabeled socket node as a brain", async () => {
     const { provider } = setup({
       [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "host", profile: "base" }),

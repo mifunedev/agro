@@ -1250,13 +1250,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return volume.value ? removeVolume(container.handName) : OK;
   }
 
-  function mountsOf(container: HandContainer, vanishedOk = false): HandOutcome<{ socket: boolean; home?: string }> {
-    const read = docker(run, ["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
-    if (vanishedOk && notFound(read)) return { ok: true, value: { socket: false } };
-    if (!succeeded(read)) return fail(failure("container inspect", read));
+  function mountsOf(container: HandContainer): HandOutcome<{ socket: boolean; home?: string }> {
+    const read = call(["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
+    if (!read.ok) return read;
     let mounts: unknown;
     try {
-      mounts = JSON.parse(read.stdout ?? "");
+      mounts = JSON.parse(read.value);
     } catch {
       mounts = undefined;
     }
@@ -1342,9 +1341,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
         .filter((container): container is HandContainer => container !== undefined);
       for (const container of containers) {
         if (container.profile !== null) continue;
-        const mounted = mountsOf(container, true);
-        if (!mounted.ok) return mounted;
-        container.socket = mounted.value.socket;
+        const mounted = mountsOf(container);
+        container.socket = mounted.ok && mounted.value.socket;
       }
       return { ok: true, value: containers.map(describe) };
     },
