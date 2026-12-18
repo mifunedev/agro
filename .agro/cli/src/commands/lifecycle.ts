@@ -417,27 +417,42 @@ export interface DestroyCommandOptions extends DestroyOptions {
 
 export async function runDestroyCommand(opts: DestroyCommandOptions, io: LifecycleIO): Promise<number> {
   const name = opts.name;
-  if (name === undefined || registeredSandbox(name)) return runDestroy(opts, io);
+  if (name === undefined) return runDestroy(opts, io);
+  const sandbox = registeredSandbox(name);
   const hands = await import("./hands.js");
+  if (sandbox) {
+    sandboxEntry(opts, `${opts.bin} destroy`);
+  } else {
+    const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider()).brain(name);
+    if (brain.ok && brain.value !== undefined) return runDestroy(opts, io);
+  }
   const sources = opts.handSources?.() ?? hands.allHandSources(io, {}, opts.bin);
-  const matches = hands.handsNamed(await hands.listAllHands({ sources, stderr: io.stderr }), name);
-  if (matches.length > 1) {
+  const fanOut = await hands.listAllHands({ sources, stderr: io.stderr });
+  const matches = hands.handsNamed(fanOut, name);
+  const handRoutes = [...new Set(matches.map((row) => row.provider))].map(
+    (provider) => `  the hand on ${provider}: ${opts.bin} node destroy ${name} --provider ${provider}\n`,
+  );
+  if (sandbox && matches.length > 0) {
     io.stderr(
-      `\`${name}\` is ambiguous: hands with this name exist on ${hands.providersOf(matches)}; ` +
-        `pass --provider to \`${opts.bin} node destroy ${name}\`\n`,
+      `\`${name}\` is ambiguous: it names a registered sandbox and a hand on ${hands.providersOf(matches)}\n` +
+        handRoutes.join("") +
+        `  the registered sandbox: ${opts.bin} node destroy ${name}, once no hand has this name; or rename one of them\n`,
     );
     return 1;
   }
+  if (sandbox) return runDestroy(opts, io);
+  if (matches.length > 1) {
+    io.stderr(`\`${name}\` is ambiguous: hands with this name exist on ${hands.providersOf(matches)}\n` + handRoutes.join(""));
+    return 1;
+  }
   const match = matches[0];
-  if (match === undefined) return runDestroy(opts, io);
-  if (match.provider === "docker") {
-    const provider = opts.dockerHands?.() ?? hands.dockerHandProvider();
-    const brain = await provider.brain(name);
-    if (!brain.ok) {
-      io.stderr(`${opts.bin} node destroy: ${brain.error}\n`);
-      return 1;
-    }
-    if (brain.value !== undefined) return runDestroy(opts, io);
+  if (match === undefined) {
+    if (fanOut.failures.length === 0) return runDestroy(opts, io);
+    io.stderr(
+      `${opts.bin} node destroy: no sandbox or hand named \`${name}\`, and the hand list is incomplete: ` +
+        `${fanOut.failures.map((failure) => `${failure.provider}: ${failure.reason}`).join("; ")}\n`,
+    );
+    return 1;
   }
   if (opts.keepVolume === true) {
     io.stderr(

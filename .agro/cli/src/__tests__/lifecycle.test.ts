@@ -653,6 +653,35 @@ describe("node command", () => {
     expect(streams.out()).toBe("");
   });
 
+  it("requires a name on agro node destroy and exits 1 with a usage error", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "--yes"])).toBe(1);
+    expect(streams.err()).toContain("agro node destroy: a name is required");
+    expect(streams.err()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
+    expect(destroy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the no-name default sandbox on agro destroy", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    capturedStreams();
+
+    expect(await runCli(["destroy", "--yes"])).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", yes: true, keepVolume: false });
+  });
+
+  it.each([
+    [["node", "destroy", "box", "-y"]],
+    [["destroy", "box", "-y"]],
+  ])("accepts -y as --yes on %j", async (argv) => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    capturedStreams();
+
+    expect(await runCli(argv)).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: true, keepVolume: false });
+  });
+
   it("shows agro node destroy usage in the node help", async () => {
     const streams = capturedStreams();
 

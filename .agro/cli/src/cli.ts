@@ -500,11 +500,15 @@ export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin, command = "dest
 Usage:
   ${bin} ${command} [name] [--keep-volume] [--yes]
 
-\`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release. [name]
-resolves like \`${bin} node shell\`: a registry entry under ~/.agro/sandboxes/
-first, then the hands of each provider. A brain asks for its typed name. Any
-other hand runs \`${bin} node destroy <hand> --provider <provider>\` and refuses
---keep-volume. A name that matches hands of two providers exits 1.
+\`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release.
+\`${bin} node destroy\` needs [name]; only \`${bin} destroy\` falls back to the
+default sandbox. A docker brain with that name asks for its typed name before
+any hand listing. Otherwise [name] resolves like \`${bin} node shell\`: a
+registry entry under ~/.agro/sandboxes/ or the hands of each provider. A name
+that matches a registered sandbox and a hand, or hands of two providers, is
+ambiguous and exits 1 with the route of each. Pass --provider <provider> to
+destroy one hand. A hand refuses --keep-volume. When a provider listing fails
+and no sandbox or hand matches, it exits 1 with the listing error.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -521,7 +525,7 @@ Flags:
                  removes the container and keeps the home volume. To move the
                  brain to mifunetu, then run \`${bin} node create --provider docker
                  --name <name> --docker-socket --volume <name>_workspace\`.
-  --yes          Skip the prompt. Required when stdin is not a terminal — without a
+  --yes, -y      Skip the prompt. Required when stdin is not a terminal — without a
                  terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for the full mapping.
@@ -766,14 +770,14 @@ export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin,
   const args: DestroyArgs = { help: false, yes: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { ...args, help: true } };
   for (const token of rest) {
-    if (token === "--yes") {
+    if (token === "--yes" || token === "-y") {
       args.yes = true;
     } else if (token === "--keep-volume") {
       args.keepVolume = true;
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: `${bin} ${command}: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
+        error: `${bin} ${command}: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes or -y`,
       };
     } else if (args.name === undefined) {
       args.name = token;
@@ -1371,6 +1375,10 @@ async function main(input: string[]): Promise<number> {
     const command = first === "node" ? "node destroy" : "destroy";
     const a = parsedArgs(parseDestroyArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printDestroyHelp(bin, command));
     if (typeof a === "number") return a;
+    if (first === "node" && a.name === undefined) {
+      process.stderr.write(`${bin} node destroy: a name is required — usage: ${bin} node destroy <name> [--yes] [--keep-volume]\n`);
+      return 1;
+    }
     if (first === "destroy") process.stderr.write(aliasNotice(bin, "destroy", a.name));
     return await runDestroyCommand(
       { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },

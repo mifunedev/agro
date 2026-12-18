@@ -401,7 +401,14 @@ describe("parseDestroyArgs", () => {
     });
   });
 
-  it.each([["-y"], ["--force"]])("rejects the flag %j — only --yes confirms", (token) => {
+  it("accepts -y as --yes", () => {
+    expect(parseDestroyArgs(["acme", "-y"])).toEqual({
+      ok: true,
+      args: { help: false, yes: true, name: "acme" },
+    });
+  });
+
+  it.each([["--force"], ["-f"]])("rejects the flag %j — only --yes or -y confirms", (token) => {
     const parsed = parseDestroyArgs([token]);
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.error).toContain("--yes");
