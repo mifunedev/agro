@@ -26,7 +26,7 @@ license: MIT
 - Keep provider, runtime, and profile separate. A node is a resource,
   not another provider. The `hands` route serves console, exe.dev, and docker nodes.
 - The host is the machine that runs `agro`, even on a remote VM.
-  The host is the default place for work in `projects/<owner>/<repo>`.
+  The host is the default place for work in `projects/<owner>/<repo>`. A build or a test of a project that a running hand holds runs on that hand.
 - Never build nested isolation inside the brain. Do not start an extra container or microVM on the brain to isolate one command.
 - Get explicit operator authority before billable create or fork operations.
   Agree on resource ownership and teardown scope before creation.
@@ -47,17 +47,16 @@ A node has one profile. The default profile is `hand`.
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|
-| `base` | Runs build and test, for example `pnpm build && pnpm test`. Disposable. | No |
-| `hand` | Serves the dev environment, for example `pnpm dev`. | Yes |
+| `base` (Proposed) | Runs build and test, for example `pnpm build && pnpm test`. Disposable. | No |
+| `hand` | Serves the dev environment, for example `pnpm dev`. Runs build and test until `--profile` lists `base`. | Yes |
 | `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
 
-- Create a base, run the build and the test, then run `agro node destroy <name> --yes`.
-  Destroy a hand with the same command.
-- If the host has the capacity, run build and test on a separate base.
-  Then the build and the test do not take the CPUs and the memory of the dev server on the hand.
+- Destroy a hand with `agro node destroy <name> --yes`.
+- Proposed until `--profile` lists `base`: create a base for build and test, then destroy it with the same command.
+  If the host has the capacity, the base keeps build and test off the CPUs and the memory of the dev server on the hand.
 - Only the host creates, recreates, or destroys a brain. Until E7 merges, destroy a brain with `agro destroy <brain>`.
 - Proposed until the profile epics merge: `--profile base|hand|brain`, the PROFILE and SIZE columns of the node list, and the console sizes of `--spec`.
-  Use a flag or a column only when installed help shows it.
+  Use a profile only when `agro node create --help` lists its value `base`, `hand`, or `brain`. Use a column or a size only when installed help shows it.
 
 ## Select where work runs
 
@@ -65,8 +64,8 @@ Read the selected reference before you act.
 
 | Route | Choose when | Reference |
 |---|---|---|
-| `host` | Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
-| `hands` | Work needs isolation or its own resources. Use a hand for the dev server and a disposable base for build and test. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
+| `host` | No running hand holds the project. Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
+| `hands` | A running hand holds the project, or work needs isolation or its own resources. Use the hand for the dev server, the build, and the test. Proposed: a disposable base for build and test. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
 
 Choose the route from the intent of the request and the execution environment.
 Ask the operator only if the required location stays unresolved.
@@ -74,17 +73,18 @@ Ask the operator only if the required location stays unresolved.
 For application runs, decide in this order:
 
 1. If the request names an explicit location, use that location.
-2. If the work needs isolation or its own resources, run `agro node list`.
+2. If the work is a build or a test, or needs isolation or its own resources, run `agro node list`.
    The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`.
    Use a node only if its status is `running` and it holds this project.
    Any other status does not count. Choose the node whose `DESC` matches the work.
    If `DESC` does not select one running node that holds the project, ask the operator which node to use.
-   If no running node holds the project, ask the operator. Put the project on a node only when the operator asks.
+   If no running node holds the project and the work needs isolation or its own resources, ask the operator. Put the project on a node only when the operator asks.
 3. On the selected node, push the current branch to the brain remote `hand-<node>` (not `origin`), and confirm that the node HEAD equals the brain HEAD.
    Then run `agro node exec <node> --project <owner>/<repo> -- <command>`.
    Add `--provider <provider>` to each node verb, with the value from the `PROVIDER` column.
    [Node § Choose when](references/node.md#choose-when) gives the commands.
 4. Otherwise, use the host: run the command in `projects/<owner>/<repo>`.
+   If no running node holds the project, a build or a test runs on the host.
    For parallel work, give each agent its own worktree through `/worktrees`.
 
 The default never resumes or creates a node.
@@ -98,7 +98,7 @@ To change the purpose, run `agro node describe <node> "<text>" --provider <provi
 - `agro node shell <node>` opens a login shell on the node. Run it in Herdr, not in an attached shell.
 - `agro node exec <node> --project <owner>/<repo> -- <command>` runs one command and returns its exit status.
 - `agro node fetch <node> --project <owner>/<repo>` moves the committed results to the brain.
-- A base has no sshd and no `agro` CLI. `shell` and `exec` on a base use `docker exec` from the host or a brain.
+- Proposed: a base has no sshd and no `agro` CLI. `shell` and `exec` on a base use `docker exec` from the host or a brain.
 - On a brain, the node verbs read projects at `<harness-root>/projects/<owner>/<repo>`.
   The help of the node verbs states how the CLI resolves `<harness-root>`.
   Run the `/worktrees` project clone from that harness root.

@@ -69,7 +69,7 @@ describe("agro skill", () => {
   it("retains capability, isolation, authority, and credential guards", () => {
     expect(entrypoint).toContain("The host is the machine that runs `agro`");
     expect(entrypoint).toContain("The host is the default place for work in `projects/<owner>/<repo>`");
-    expect(entrypoint).toContain("Work needs isolation or its own resources. Use a hand for the dev server and a disposable base for build and test.");
+    expect(entrypoint).toContain("A running hand holds the project, or work needs isolation or its own resources. Use the hand for the dev server, the build, and the test.");
     expect(entrypoint).toContain("Never build nested isolation inside the brain");
     expect(entrypoint).toContain("explicit operator authority before billable create or fork");
     expect(entrypoint).toContain("Never silently switch to weaker isolation");
@@ -192,7 +192,7 @@ describe("agro skill", () => {
 
   it("names the node and brain destroy commands", () => {
     expect(entrypoint).toContain("agro node destroy <name> --yes");
-    expect(entrypoint).toContain("Destroy a hand with the same command.");
+    expect(entrypoint).toContain("Destroy a hand with `agro node destroy <name> --yes`.");
     expect(entrypoint).toContain("Until E7 merges, destroy a brain with `agro destroy <brain>`.");
   });
 

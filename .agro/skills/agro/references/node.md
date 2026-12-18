@@ -12,8 +12,9 @@
 ## Choose when
 
 A brain is an AGRO node that holds the operator's projects and history.
-A hand or a base is a node that a brain creates and manages through the node verbs.
-The hand serves the dev environment. A disposable base runs build and test. The brain keeps the history.
+A hand is a node that a brain creates and manages through the node verbs.
+The hand serves the dev environment and runs build and test. The brain keeps the history.
+Proposed until `--profile` lists `base`: a disposable base node runs build and test.
 Choose a node for more CPU, memory, or disk, isolated parallel work, or potentially damaging commands.
 For application runs, follow the default order in [Select where work runs](../SKILL.md#select-where-work-runs). These steps support steps 2 and 3:
 
@@ -47,7 +48,7 @@ These operator requests select this route:
 
 - "Offload the current branch of mifunedev/<repo> to hand sbx-dev-001, run pnpm test, commit, and fetch it here."
 - "Run <command> on hand sbx-dev-001 in mifunedev/<repo>."
-- "Run the build and the tests on a fresh base, then destroy it."
+- "Run the build and the tests on a fresh base, then destroy it." Proposed until `--profile` lists `base`.
 - "List my nodes."
 - "Pause hand sbx-dev-001" and "Resume hand sbx-dev-001".
 - "Make agro-sbx-dev-001 a hand." This request enrolls an existing exe.dev VM.
@@ -122,7 +123,7 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    ```
 
    `agro node exec` is SSH transport, not a container or runtime boundary.
-   On a base, the CLI uses `docker exec` from the host or a brain.
+   Proposed: on a base, the CLI uses `docker exec` from the host or a brain.
    The node itself is the isolation boundary.
    The command follows `--`. The exec exit status is the command exit status.
    With `--project`, the command runs in `projects/<owner>/<repo>` on the node.
@@ -212,7 +213,7 @@ Within the approved scope, destroy a completed node:
 agro node destroy <node> --yes
 ```
 
-Destroy each base after its build and test.
+Proposed until `--profile` lists `base`: destroy each base after its build and test.
 If the same task needs a hand again, use `agro node pause <node>`.
 Use `agro node resume <node>` before continuing that task.
 All three providers support `pause` and `resume`.
