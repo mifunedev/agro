@@ -23,15 +23,15 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Accepted 1cfc8c2e. Executed: tier-banner tests red first (15 failures), then 120/120 with mifunetu-image tests; profile: base|hand|brain lines and no tier: line; brain, base-with-agro, hand graduation (on the host), and both install steps asserted; marker and non-interactive cases still silent; git grep agro hands in tier-banner.sh exits 1; shellcheck exit 0; typecheck 0; full vitest baseline only. Reasoned: mifunetu-image.test.ts needed no change. Disclosure: the worker changed the test file first with sed -i, not the Edit tool, against the dispatch rule; no guard was involved and the result is in the owned path. | Reopened round 1 (review finding 2, operator option A 2026-12-18): the hand graduation step returns to (on the brain), because recreate from the host refuses a hand made by a brain in container mode.",
+      "passes": true,
+      "notes": "Accepted 1cfc8c2e. Executed: tier-banner tests red first (15 failures), then 120/120 with mifunetu-image tests; profile: base|hand|brain lines and no tier: line; brain, base-with-agro, hand graduation (on the host), and both install steps asserted; marker and non-interactive cases still silent; git grep agro hands in tier-banner.sh exits 1; shellcheck exit 0; typecheck 0; full vitest baseline only. Reasoned: mifunetu-image.test.ts needed no change. Disclosure: the worker changed the test file first with sed -i, not the Edit tool, against the dispatch rule; no guard was involved and the result is in the owned path. | Reopened round 1 (review finding 2, operator option A 2026-12-18): the hand graduation step returns to (on the brain), because recreate from the host refuses a hand made by a brain in container mode. | Round 1 accepted 482b9921: hand step reads (on the brain). Executed: tier-banner test red (1 failed) then 120/120 with mifunetu-image tests; shellcheck 0; typecheck 0; full vitest baseline only (clipboard, slack-lock SIGHUP and SIGINT).",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/tier-banner.sh",
         ".agro/scripts/__tests__/tier-banner.test.ts",
         ".agro/scripts/__tests__/mifunetu-image.test.ts"
       ],
-      "commit": "1cfc8c2e",
+      "commit": "482b9921",
       "rounds": 1
     },
     {
@@ -85,5 +85,7 @@
   "blocked": "",
   "blockedHistory": [
     "Review of PR 1799 on 8bdae713: finding 2 is confirmed and conflicts with operator decision Q3. The banner prints the hand graduation step only for a hand on the network agro-hands, which a brain in container mode creates. On the host, recreate of that hand exits 1 with: hand <name> was created by a brain in container mode; run this verb from a brain in container mode (docker-provider.ts:665-671, mismatched and modeRefusal). docs/lifecycle-commands.md:50 and :1070 also say to graduate on the brain that created the hand. So (on the host) names a command that fails today. Operator: choose (A) revert the step to (on the brain) and let E7 reconcile decision 7 with the mode rule, or (B) keep (on the host). Advisor proposes to drop finding 1 (decision 7 covers only brain creation; create of a hand or base on a brain stays valid) and finding 3 (the glossary follows the spec profiles; the banner fallback that labels an agro node off agro-hands as base is unchanged detection, and E6 owns profile derivation)."
-  ]
+  ],
+  "reviewed": "482b9921658e6f58b4047553fef895f7e22439a9",
+  "reviewNote": "The review ran once on 8bdae713. The operator ordered no second review (2026-12-18). reviewed names the repair commit 482b9921 under that order; its diff changes one banner line and one test line."
 }
