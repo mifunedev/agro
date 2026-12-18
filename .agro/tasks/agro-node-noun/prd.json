@@ -239,8 +239,8 @@
       ],
       "description": "As the advisor, I want a command transcript of the new CLI so that Close fills the PR `## Manual review` section from evidence. This story depends on US-001 to US-007.",
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 5ce9ceae. C1 executed: evidence/manual-review.md (668 lines) holds each command with stdout, stderr, exit code. C2 executed: commands ran through the built branch bundle node .agro/cli/dist/agro.js after pnpm build (exit 0); the agro on PATH is the released CLI. C3 executed: node --help, node list --json, hands list (alias stderr line, identical stdout), shell --help, sandbox install, stop, ps captured. C4 NOT executed: piping the synthetic payload to the hook was denied by the session permission system; the worker did not retry; substitute evidence: hooks.test.ts -t \"remote exec secret guard\" exit 0 with both agro node exec and agro hands exec deny cases. C5 executed: install.sh --help shows the agro node next step. C6, C7 not run: no operator approval for a live resource, so no docker info pre-check and no create. C8 reasoned: no resource created, no protected node touched (read-only list). C9 executed: no env file written.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -253,7 +253,8 @@
       "files": [
         ".agro/tasks/agro-node-noun/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "5ce9ceae"
     },
     {
       "id": "US-008",
