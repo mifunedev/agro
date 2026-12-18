@@ -68,8 +68,8 @@ function banner(node: Node, interactive = true): string {
   return result.stdout;
 }
 
-function lines(name: string, tier: string, volume: string, next: string): string {
-  return [`name: ${name}`, `tier: ${tier}`, volume, `next: ${next}`, ""].join("\n");
+function lines(name: string, profile: string, volume: string, next: string): string {
+  return [`name: ${name}`, `profile: ${profile}`, volume, `next: ${next}`, ""].join("\n");
 }
 
 const kept = (volume: string) => `volume: ${volume} → /home/sandbox (persists across recreate)`;
@@ -78,15 +78,15 @@ const HAND = { commands: AGRO, sshd: true, network: "agro-hands", name: "alpha",
 const BRAIN = { commands: AGRO, workspace: true, harness: true, socket: true, name: "main", volume: "main" };
 
 describe("tier banner", () => {
-  it("prints the sandbox tier and the npm install step on a node with no agro", () => {
+  it("prints the base profile and the npm install step on a node with no agro", () => {
     expect(banner({ name: "box", volume: "box" })).toBe(
-      lines("box", "sandbox", kept("box"), "npm i -g @mifune/agro"),
+      lines("box", "base", kept("box"), "npm i -g @mifune/agro"),
     );
   });
 
-  it("prints the install script step on a sandbox with no node", () => {
+  it("prints the install script step on a base with no node", () => {
     expect(banner({ commands: [], name: "box", volume: "box" })).toBe(
-      lines("box", "sandbox", kept("box"), "curl -fsSL https://mifune.dev/install.sh | sh"),
+      lines("box", "base", kept("box"), "curl -fsSL https://mifune.dev/install.sh | sh"),
     );
   });
 
@@ -95,13 +95,13 @@ describe("tier banner", () => {
     ["with sshd but without agro-hands", { sshd: true }],
     ["with agro-hands but without sshd", { network: "agro-hands" }],
     ["on another network", { sshd: true, network: "bridge" }],
-  ])("prints the sandbox tier and the hand create step on a node with agro %s", (_, extra) => {
+  ])("prints the base profile and the node create step on a node with agro %s", (_, extra) => {
     expect(banner({ commands: AGRO, name: "box", volume: "box", ...extra })).toBe(
-      lines("box", "sandbox", kept("box"), "agro hands create --provider docker --name <name> (on the brain)"),
+      lines("box", "base", kept("box"), "agro node create --provider docker --name <name> (on the brain)"),
     );
   });
 
-  it("prints the hand tier and the workspace step on a hand with no workspace", () => {
+  it("prints the hand profile and the workspace step on a hand with no workspace", () => {
     expect(banner(HAND)).toBe(lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"));
   });
 
@@ -113,7 +113,7 @@ describe("tier banner", () => {
 
   it("prints the graduation step on a hand with a workspace and a harness", () => {
     expect(banner({ ...HAND, workspace: true, harness: true })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro hands recreate alpha --docker-socket (on the brain)"),
+      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --docker-socket (on the brain)"),
     );
   });
 
@@ -121,9 +121,9 @@ describe("tier banner", () => {
     expect(banner(BRAIN)).toBe(
       [
         "name: main",
-        "tier: brain",
+        "profile: brain",
         "volume: main → /home/sandbox (persists across recreate)",
-        "next: agro hands create --provider docker --name <hand>",
+        "next: agro node create --provider docker --name <hand>",
         "",
       ].join("\n"),
     );
@@ -143,13 +143,13 @@ describe("tier banner", () => {
 
   it("prints the unknown volume line when SANDBOX_VOLUME is unset", () => {
     expect(banner({ name: "box" })).toBe(
-      lines("box", "sandbox", "volume: unknown → /home/sandbox", "npm i -g @mifune/agro"),
+      lines("box", "base", "volume: unknown → /home/sandbox", "npm i -g @mifune/agro"),
     );
   });
 
   it("names the node from the hostname when SANDBOX_NAME is unset", () => {
     expect(banner({ hostname: "agro-hand-beta", volume: "agro-hand-beta" })).toBe(
-      lines("agro-hand-beta", "sandbox", kept("agro-hand-beta"), "npm i -g @mifune/agro"),
+      lines("agro-hand-beta", "base", kept("agro-hand-beta"), "npm i -g @mifune/agro"),
     );
   });
 
@@ -161,6 +161,20 @@ describe("tier banner", () => {
   it("prints nothing on an agro image node with /etc/agro/sandbox", () => {
     expect(banner({ ...BRAIN, agroImage: true })).toBe("");
     expect(banner({ name: "box", volume: "box", agroImage: true })).toBe("");
+  });
+
+  it("prints no tier line and no agro hands step on any node", () => {
+    const outputs = [
+      banner({ name: "box", volume: "box" }),
+      banner({ commands: AGRO, name: "box", volume: "box" }),
+      banner({ ...HAND, workspace: true, harness: true }),
+      banner(BRAIN),
+    ];
+    for (const output of outputs) {
+      expect(output.split("\n").filter((line) => line.startsWith("tier:"))).toEqual([]);
+      expect(output).not.toContain("agro hands");
+    }
+    expect(readFileSync(bannerFile, "utf8")).not.toContain("agro hands");
   });
 
   it("names no install URL other than https://mifune.dev/install.sh", () => {

@@ -23,29 +23,29 @@ mifunetu_tier_banner() (
   done
 
   if ! command -v agro >/dev/null 2>&1; then
-    tier=sandbox
+    profile=base
     if command -v node >/dev/null 2>&1; then
       next="npm i -g @mifune/agro"
     else
       next="curl -fsSL https://mifune.dev/install.sh | sh"
     fi
   elif [ -e "$root/var/run/docker.sock" ]; then
-    tier=brain
-    next="agro hands create --provider docker --name <hand>"
+    profile=brain
+    next="agro node create --provider docker --name <hand>"
   elif [ -e "$root/etc/ssh/sshd_config.d/agro.conf" ] && [ "${SANDBOX_NETWORK:-}" = agro-hands ]; then
-    tier=hand
-    next="agro hands recreate $name --docker-socket (on the brain)"
+    profile=hand
+    next="agro node recreate $name --docker-socket (on the brain)"
   else
-    tier=sandbox
-    next="agro hands create --provider docker --name <name> (on the brain)"
+    profile=base
+    next="agro node create --provider docker --name <name> (on the brain)"
   fi
 
-  if [ "$tier" != sandbox ]; then
+  if [ "$profile" != base ]; then
     if [ "$harness" = false ]; then next="agro harness install <harness>"; fi
     if [ "$workspace" = false ]; then next="agro workspace create"; fi
   fi
 
-  printf 'name: %s\ntier: %s\nvolume: %s\nnext: %s\n' "$name" "$tier" "$volume" "$next"
+  printf 'name: %s\nprofile: %s\nvolume: %s\nnext: %s\n' "$name" "$profile" "$volume" "$next"
 )
 
 case $- in

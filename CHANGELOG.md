@@ -18,6 +18,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Align `docs/integrations/slack.md` and `/escalate` documentation with foreground `agro gateway pi`, webhook-only `agro escalate`, and legacy Web API helper boundaries ([#1783](https://github.com/mifunedev/agro/issues/1783)).
 - Rename the node verbs to `agro node`, keep `agro hands`, `agro shell`, and `agro destroy` as one-release aliases, and deny `agro node exec` in the secret-exposure hook ([#1789](https://github.com/mifunedev/agro/issues/1789)).
+- Print the profile names `base`, `hand`, and `brain` and the `agro node` next steps in the docker node banner ([#1798](https://github.com/mifunedev/agro/issues/1798)).
 - Replace the `/hands` skill with `/agro`, which owns the `agro node` guidance and the base, hand, and brain profiles ([#1792](https://github.com/mifunedev/agro/issues/1792)).
 - Map docker `--spec` to the console size table, default docker nodes to `n4`, and add the `--cpus` and `--memory` overrides ([#1796](https://github.com/mifunedev/agro/issues/1796)).
 
