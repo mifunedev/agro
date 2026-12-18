@@ -21,8 +21,8 @@
       ],
       "description": "As an operator, I want `agro node <verb>` to run each node verb so that one noun meets each node intent (spec decision 6).",
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 8c763ba0. C1 executed: pnpm typecheck exit 0; NODE_VERBS = HANDS_VERBS + shell in AGRO_COMMANDS.node. C2 executed: hands.test equal stdout/exit for list --provider docker --json. C3 executed with plan correction: exec with no hand prints \"agro node exec: no <hand> given\"; exec 4 (no command) starts \"agro node exec: usage:\"; the plan wording was wrong about the no-hand case. C4-C6 executed in hands.test. C7 executed: lifecycle.test node list --help exits 0, no unknown command. C8 executed: cli-first-help lists node. C9 executed: npx vitest run .agro/cli + hook tests: 2994 passed, 1 failed (baseline bundle-identity clipboard, port 3500).",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/command-table.ts",
@@ -32,7 +32,8 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         ".agro/cli/src/__tests__/cli-first-help.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "8c763ba0"
     },
     {
       "id": "US-005",
@@ -46,14 +47,15 @@
       ],
       "description": "As an operator, I want the hook `.agro/hooks/deny-env-dump.sh` to treat `agro node exec` as a remote exec. Then the rename opens no gap in the secret guard.",
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 384115a4 (cherry-pick of worker 5e6e2daf). C1, C2 reasoned from diff: REMOTE_EXEC and the perl branch match (hands|node) exec. C3 executed: grep shows both deny messages name agro node exec and agro hands exec. C4 executed: new deny cases for printenv, os.environ heredoc, base64 decode through agro node exec; old cases kept. C5 executed: npx vitest run hooks.test.ts agy-hooks.test.ts exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/hooks/deny-env-dump.sh",
         ".agro/scripts/__tests__/hooks.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "384115a4"
     },
     {
       "id": "US-002",
