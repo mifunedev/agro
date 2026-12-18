@@ -23,14 +23,15 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 1cfc8c2e. Executed: tier-banner tests red first (15 failures), then 120/120 with mifunetu-image tests; profile: base|hand|brain lines and no tier: line; brain, base-with-agro, hand graduation (on the host), and both install steps asserted; marker and non-interactive cases still silent; git grep agro hands in tier-banner.sh exits 1; shellcheck exit 0; typecheck 0; full vitest baseline only. Reasoned: mifunetu-image.test.ts needed no change. Disclosure: the worker changed the test file first with sed -i, not the Edit tool, against the dispatch rule; no guard was involved and the result is in the owned path.",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/tier-banner.sh",
         ".agro/scripts/__tests__/tier-banner.test.ts",
         ".agro/scripts/__tests__/mifunetu-image.test.ts"
-      ]
+      ],
+      "commit": "1cfc8c2e"
     },
     {
       "id": "US-002",
