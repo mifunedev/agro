@@ -1092,6 +1092,14 @@ describe("agro node exec, fetch, and update on a docker base", () => {
     expect(execCalls(r.calls)).toEqual([]);
   });
 
+  it("exits 1 on a stopped base, names the status and agro node resume, and runs no docker exec", async () => {
+    const r = fakeDocker({ hands: [{ ...BASE, state: "exited" }] });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "bb", "--", "true"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node exec: base `bb` on docker is exited; start it with `agro node resume bb --provider docker`\n");
+    expect(execCalls(r.calls)).toEqual([]);
+  });
+
   it("keeps ssh exec for a hand", async () => {
     const r = fakeDocker({ hands: [{ ...ALPHA, profile: "hand" }] });
     const h = harness(r.run);

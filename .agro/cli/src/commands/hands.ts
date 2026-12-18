@@ -1303,6 +1303,12 @@ export function isBase(hand: Hand): boolean {
   return hand.profile === "base";
 }
 
+export function stoppedBase(hand: Hand, bin: string): string | undefined {
+  if (hand.status === "running") return undefined;
+  const name = handName(hand);
+  return `base \`${name}\` on docker is ${hand.status}; start it with \`${bin} node resume ${name} --provider docker\``;
+}
+
 export function execOnBase(
   run: LifecycleRunner,
   hand: Hand,
@@ -1345,7 +1351,7 @@ function parseHandProject(
   return { ok: true, ref, project };
 }
 
-async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
+async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string, bin: string) {
   const split = tokens.indexOf("--");
   const command = split === -1 ? [] : tokens.slice(split + 1);
   const parsed = parseHandProject(split === -1 ? tokens : tokens.slice(0, split));
@@ -1365,6 +1371,8 @@ async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider:
   if (!found.ok) return failed(io, prefix, found.error);
   const quoted = shellQuote(command);
   if (isDockerHandProvider(provider) && isBase(found.value)) {
+    const stopped = stoppedBase(found.value, bin);
+    if (stopped !== undefined) return failed(io, prefix, stopped);
     const local = parsed.project === undefined ? quoted : `cd ~/${handProjectPath(parsed.project)} && ${quoted}`;
     const ran = execOnBase(deps.run, found.value, ["sh", "-lc", local], false);
     return ran.ok ? ran.status : failed(io, prefix, ran.error);
@@ -2021,7 +2029,7 @@ export async function runHands(
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
   if (verb === "describe") return runDescribe(rest, safe, deps, providerId, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
-  if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);
+  if (verb === "exec") return runExec(rest, safe, deps, provider, prefix, bin);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);
   if (verb === "update") return runUpdate(rest, safe, deps, provider, prefix, bin);
   return runAction(verb, rest, safe, provider, prefix);
