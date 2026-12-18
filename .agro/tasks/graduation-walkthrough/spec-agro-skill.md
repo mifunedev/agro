@@ -1,17 +1,17 @@
 # Spec: one agro skill replaces /hands
 
-Status: DECIDED. The operator approved the scope and each item under "Decisions" on 2026-12-15. Skill decision 6 settles the trigger eval. The work lands inside E10 of `spec-agro.md`. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2), the pin of `spec-agro.md`. Exception: a citation of `spec-agro*.md` refers to the file in `.agro/tasks/graduation-walkthrough/` at the same commit as this spec. This spec changes no skill and no CLI code.
+Status: DECIDED. The operator approved the scope and skill decisions 1 to 5 on 2026-12-15. Skill decisions 6 and 7 are not operator decisions: the sources settle them under the supervisor brief. The work lands inside E10 of `spec-agro.md`. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2), the pin of `spec-agro.md`. Exception: a citation of `spec-agro*.md` refers to the file in `.agro/tasks/graduation-walkthrough/` at the same commit as this spec. This spec changes no skill and no CLI code.
 
 ## Goal
 
-An agent that runs, chooses, or explains an `agro` command loads one skill: `/agro`. The skill owns the agent guidance for the CLI:
+An agent that runs, chooses, or explains an `agro node`, `agro app`, or `agro domain` command loads one skill: `/agro`. The skill owns the agent guidance for these nouns:
 
 - the node verbs and the profiles `base`, `hand`, and `brain`;
 - where work runs: a disposable base for build and test, a hand for the dev server (decision 21);
 - `agro node shell`, `agro node exec`, and `agro node fetch`;
 - the app and domain verbs, each marked Proposed.
 
-Each other skill that restates an `agro` command points to `/agro`. Each rule has one source.
+Each other skill that restates a node command points to `/agro`. Each rule has one source.
 
 ## Current state
 
@@ -54,32 +54,36 @@ Each other skill that restates an `agro` command points to `/agro`. Each rule ha
 
 ### Decisions
 
-The operator decided items 1 to 5 on 2026-12-15. Item 6 records the trigger-eval decision. In this spec, "decision N" names decision N of `spec-agro.md`, and "skill decision N" names item N below.
+In this spec, "decision N" names decision N of `spec-agro.md`, and "skill decision N" names item N below. Status gives the owner of each item.
 
-1. Name (decided): one `/agro` skill (option D) replaces `/hands` inside E10. The skill teaches only `agro node` and holds no `agro hands` alias text. Reason: the skill drives the `agro` binary across the nouns `node`, `app`, and `domain`. Option B fails on the app verbs. Option C fails on the naming rule.
-2. Trigger (decided): the use of an `agro` command or an AGRO node, not the word AGRO alone. The description says "Do NOT trigger on the word AGRO alone". Reason: the bare word occurs in nearly every task in this repository. Near-miss rows in the trigger fixture hold the bare word (Validation and falsifier).
-3. Fate of `/hands` (decided): E10 deletes the skill with no pointer skill and adds `skills/hands/**` to the `retire` list of `.agro/manifest.json`. Reasons:
-   - Decision 14 gives `agro hands` one release because scripts call the CLI. No script calls a skill.
+1. Name (decided): one `/agro` skill (option D) replaces `/hands` inside E10. For nodes, the skill teaches only `agro node` and holds no `agro hands` alias text. Reason: the skill drives the `agro` binary across the nouns `node`, `app`, and `domain`. Option B fails on the app verbs. Option C fails on the naming rule.
+2. Trigger (decided): an `agro node`, `agro app`, or `agro domain` command or an AGRO node, not the word AGRO alone. The description says "Do NOT trigger on the word AGRO alone". Reason: the bare word occurs in nearly every task in this repository. Rejected: a trigger on each mention of AGRO, because the skill then loads in nearly every task. Skill decision 6 measures the exclusion.
+3. Fate of `/hands` (decided): E10 moves the directory with `git mv` to `.agro/skills/agro` (Retirement). After the move, the path `.agro/skills/hands` does not exist, and no pointer skill remains. E10 adds `skills/hands/**` to the `retire` list of `.agro/manifest.json`. Reasons:
+   - Decision 4 keeps `agro hands` as a CLI alias for one release, so that callers of the CLI do not break. Scripts call the CLI. No script calls a skill.
    - A pointer skill keeps a description in each session of each user project (split-sandbox-skill/prd.md:204), and the pointer competes with `/agro` in routing.
    - During the alias window, the CLI prints the new command on stderr (spec-agro.md:259). The alias end (decision 14) therefore needs no skill edit and no second replay.
 4. Relation to `/validate-agro` (decided): the skill keeps its name and its scope. Its duplicated `agro` lines become pointers to `/agro`: its routes and its Shared safety. The two descriptions name each other. Reason: `/validate-agro` validates AGRO itself, not a user application (option E).
-5. Replay (decided): the single E10 routing replay covers the change. Reason: E10 already re-records the replay for the noun (spec-agro.md:251).
+5. Replay (decided): the single E10 routing replay covers the change (caps: Routing replay impact and cost). Reason: E10 already re-records the replay for the noun (spec-agro.md:251). Rejected: a separate replay for the skill, because that replay is a second paid run with no new evidence.
 6. Trigger eval (decided): one bounded trigger eval for `/agro` runs inside E10 acceptance, after the description is final and before the paid routing replay.
    - Size: the 20 `agro` rows of `fixtures/skill-triggers/cases.json`, 3 times each. The eval makes exactly 60 model calls. Hard cap: 60 calls and 12 USD. No rerun.
    - Method: the method of the split-sandbox eval. Each call is a fresh `claude -p` process with `--no-session-persistence` and the model of the advisor session. The safety flags are `--tools Skill,Read,Glob,Grep`, a `--disallowed-tools` list, `--permission-prompts none`, and `--max-turns 3` (split-sandbox-skill/evidence/trigger-eval/run.mts:10-16, 27, 64; split-sandbox-skill/evidence/trigger-eval.md:11, 18, 21).
    - Trigger rule: a `Skill` tool call with input `agro`. The rule removes one leading `/` (run.mts:54, 59; trigger-eval.md:25).
-   - Pass: each should-trigger row has a rate above 0.5. Each near-miss row has a rate below 0.5 (run.mts:83; trigger-eval.md:37).
-   - Near-miss rows: at least 3 hold the bare word AGRO, for example "audit the AGRO harness" and "edit AGENTS.md in AGRO". At least 1 is an AGRO validation query. The fixture already holds "Validate a fresh AGRO install on a new exe.dev VM." as the `hands` near-miss row `hands-12` (fixtures/skill-triggers/cases.json:81).
+   - Pass: each should-trigger row has a rate above 0.5. Each near-miss row has a rate below 0.5 (run.mts:83; trigger-eval.md:37). `run.mts grade` writes each row with `pass` and its `calls` to `results.json` (run.mts:79-85). Criterion 8 checks the result.
+   - Near-miss rows: the fixture holds 10 positive and 10 near-miss rows for each skill (skill-triggers.test.ts:37-40). At least 3 near-miss rows hold the bare word AGRO, for example "audit the AGRO harness" and "edit AGENTS.md in AGRO". At least 1 is an AGRO validation query. The fixture already holds "Validate a fresh AGRO install on a new exe.dev VM." as the near-miss row `hands-12` (fixtures/skill-triggers/cases.json:80-81).
    - Reason: the static fixture test checks only the schema, the counts, the IDs, the splits, and the required near-miss strings (skill-triggers.test.ts:17-53). Without the eval, the first falsifier has no measurement.
    - Cost: the earlier eval ran 120 calls (split-sandbox-skill/prd.md:123, 282). Its 60 `hands-*` streams sum to 8.50 USD in `total_cost_usd`, about 0.14 USD for each call. All 120 streams sum to 19.35 USD. Measurement: list the streams with `git ls-tree --name-only fd4ad46e .agro/tasks/split-sandbox-skill/evidence/trigger-eval/`. For each `hands-*.jsonl`, run `git show fd4ad46e:<stream>`, take the last `total_cost_usd`, and add the values. The 12 USD cap matches the replay cap (.agro/tasks/tier-model/brief.md:27).
    - A failing row or a reached cap stops E10 before the replay. The worker reports BLOCKED. A second eval needs a new operator decision.
    - Rejected: the static fixture only, because falsifier 1 then has no measurement. Rejected: a 120-call eval over both skills, because it doubles the cost, and the `/validate-agro` description changes only its pointer from `/hands` to `/agro`.
+7. Fixture names (decided): E10 edits the fixtures before the trigger eval and the replay.
+   - Route `hands` stays (`fixtures/sandbox-routing/cases.json`; `helpers/sandbox-routing.ts:18`). Reason: a hand stays a profile (decisions 1 and 21), and the route names where work runs.
+   - Owner `agro-hands` becomes `agro-node` in `cases.json` (lines 12, 17, 22, 27, 47, 52, 57, 82) and `helpers/sandbox-routing.ts:19`. The re-recorded `decisions.json` then names `agro-node` (today lines 48, 76, 104, 120, 220, 254, 272, 369). The edit changes `casesSha256` inside the one replay. Reason: decision 15 removes the noun `agro hands`, and the owner names the CLI door.
+   - Trigger fixture: the skill key `hands` and the row IDs `hands-NN` become `agro` and `agro-NN` (fixtures/skill-triggers/cases.json, for example lines 3 and 5). `skill-triggers.test.ts:9-13` lists `agro` and keys its near-miss strings by `agro`.
+   - Rejected: keep the owner `agro-hands`, because the fixture then names a removed noun. Rejected: the route `node`, because the route names a place, and the profile `hand` stays.
 
 ### Tradeoffs
 
-- `/agro` shares the token "agro" with `/validate-agro`. The descriptions separate them: "Validate AGRO itself" against "run, choose, or explain an agro command".
+- `/agro` shares the token "agro" with `/validate-agro`. The descriptions separate them: "Validate AGRO itself" against "run, choose, or explain an agro node, agro app, or agro domain command".
 - Residual risk: the `/agro` description can take a positive query of `/validate-agro`. The `agro` near-miss validation row measures only the `/agro` side. The eval runs no `/validate-agro` row.
-- A rename moves two files that the routing replay hashes. E10 already re-records the replay, so the rename adds no paid replay.
 - Option B would keep the CLI noun and the skill name equal. Option D keeps one skill for the app verbs and needs no second skill when they ship.
 
 ## Scope of the skill
@@ -88,12 +92,14 @@ The operator decided items 1 to 5 on 2026-12-15. Item 6 records the trigger-eval
 
 | Section | Content | Source today |
 |---|---|---|
-| Shared safety | Authority before a billable create or fork, no weaker isolation after a refusal, installed help as the authority, bounded monitors, commit before a move. | hands/SKILL.md:16-37; validate-agro/SKILL.md:22-36 |
+| Shared safety | Authority before a billable create or fork, no weaker isolation after a refusal, installed help as the authority, bounded monitors, commit before a move. | hands/SKILL.md:18-37; validate-agro/SKILL.md:24-36 |
 | Profiles and roles | `base`, `hand`, and `brain`. A hand serves the dev server. A disposable base runs build and test, then `agro node destroy <name> --yes`. A brain holds the socket. | spec-agro.md decisions 1, 11, 21 |
 | Select where work runs | The host, a base, or a hand. Keep the default order of the host-or-hand route and the rule of one agent for each project on a hand. | hands/SKILL.md:39-72 |
 | Reach a node | `agro node shell`, `agro node exec`, and `agro node fetch`. `shell` and `exec` on a base use `docker exec` from the host or a brain. The projects path on a brain. | spec-agro.md decisions 11, 16; worktrees/SKILL.md:264-266 |
 | Proposed verbs | `agro app create`, `agro domain add`, and `agro app promote`, each marked Proposed. Run a verb only when `agro <noun> --help` lists it. | spec-agro-website.md:186-198 |
 | Boundaries | `/herdr`, `/worktrees`, `/validate-agro`, and the lifecycle docs. | hands/SKILL.md:74-82 |
+
+The skill teaches `agro node shell` and `agro node destroy`, not the top-level `agro shell` and `agro destroy`. Decision 16 keeps the top-level verbs only as aliases for one release.
 
 The reference `references/hands.md` moves with `git mv` to `.agro/skills/agro/references/node.md`. E10 replaces `agro hands` with `agro node` in each step.
 
@@ -102,8 +108,8 @@ Content that stays in its skill:
 - `/t3` keeps `agro tool setup t3-mobile`: the T3 phone procedure, not node guidance.
 - `/agent-browser` keeps `agro tool install agent-browser` and `agro tool install ffmpeg`: the install of its own tools.
 - `/git` keeps its changelog examples: quoted text, not guidance.
-- `/ste` keeps its `agro destroy` examples: style examples, not guidance.
-- `/validate-agro` keeps its validation commands in `references/`, `adapters/`, and `checks/`: the validation procedure runs them. E10 renames the noun in each of them, not to a pointer: `agro hands <verb>` becomes `agro node <verb>`, and `--docker-socket` becomes `--profile brain` (decision 15; spec-agro.md:259). After the alias end, `agro hands` exits 1 (decision 15), so an unchanged command breaks the validation.
+- `/ste` keeps its `agro destroy` examples (ste/references/examples.md:233-240; ste/references/rules.md:322-323, 414-444) and its `agro restart` example (ste/SKILL.md:134): style examples, not guidance. `agro restart` is a registry-sandbox verb, not a node verb (docs/lifecycle-commands.md:109-113).
+- `/validate-agro` keeps its validation commands in `references/`, `adapters/`, and `checks/`: the validation procedure runs them. E10 renames the noun in each of them, not to a pointer: `agro hands <verb>` becomes `agro node <verb>`, `--docker-socket` becomes `--profile brain` (decision 15; spec-agro.md:259), and `agro shell` becomes `agro node shell` (references/rationale.md:46; decision 16). After the alias end, `agro hands` exits 1 (decision 15), so an unchanged command breaks the validation.
 - `/delegate` keeps the `docker stop` and raw `docker compose` rule.
 
 E10 changes these lines to pointers to `/agro`:
@@ -121,44 +127,64 @@ E10 changes these lines to pointers to `/agro`:
 | delegate/SKILL.md:189-190 | Never run `agro destroy` or `agro restart` in a sandbox. | One pointer to `/agro` § Shared safety for the node verbs. The `docker stop` and `docker compose` part stays. |
 | docs/lifecycle-commands.md:25, 695 | Links to the `hands` skill. | Links to the `agro` skill. |
 
+Other files that name `agro hands`, outside the skills above. Measurement: `git grep -c 'agro hands' fd4ad46e -- AGENTS.md README.md 'docs/*.md' 'docs/**/*.md' '.agro/scripts/__tests__/*.ts' '.agro/cli/src/**/*.test.ts'`.
+
+| Fate | Files |
+|---|---|
+| E10 noun rename, not pointer work (E10 row, spec-agro.md:251). Of these, only `docs/lifecycle-commands.md` links to the `hands` skill (pointer table). | `AGENTS.md`, `README.md`, and the 16 files under `docs/` that the grep counts. |
+| E10, with the skill and the adapter rename (Verification) | `hands-skill.test.ts`, `validate-agro-skill.test.ts`, `remote-sandbox-adapters.test.ts`. |
+| E1, with the noun change of the hook (Out of scope) | `.agro/scripts/__tests__/hooks.test.ts:281, 365, 414`: `agro hands exec` cases of `deny-env-dump.sh`. |
+| E1, which renames the door text, as for the `agro sandbox` refusal (spec-agro.md:242) | `install.test.ts:129, 850` (install.sh:67, 303), `provision-python.test.ts:64` (provision-python.sh:80). |
+| E8, with the banner (spec-agro.md:249) | `tier-banner.test.ts:100, 116, 126` (tier-banner.sh:34, 37, 40). |
+| The CLI epic that changes the asserted output: E1 for the noun; C8 for the console provider tests (spec-agro-console.md:83). E10 checks the end state of its row. | The 13 test files under `.agro/cli/src` that the grep counts, for example `__tests__/retired-verbs.test.ts:102-111`. |
+
 ## Trigger and description text
 
-Draft frontmatter, within the builder limits:
+Draft frontmatter:
 
 ```yaml
 name: agro
 description: |
-  Run, choose, or explain an agro CLI command: the node verbs and the
-  profiles base, hand, and brain, where work runs, agro node shell, exec,
-  and fetch, and the proposed app and domain verbs. TRIGGER when: asked to
-  run, choose, or explain an agro command or an AGRO node; asked where to
-  run a build, a test, or a dev server; asked to offload work to a node;
-  asked to list, create, fork, recreate, update, pause, resume, destroy,
-  describe, check, shell into, exec on, fetch from, or set the lifecycle
-  of a node; or asked about agro app or agro domain. Do NOT trigger on
-  the word AGRO alone, for example an edit to this repository. For AGRO
-  validation, use /validate-agro. For interactive processes, use /herdr.
-  For checkout isolation, use /worktrees.
+  Run, choose, or explain an agro node, agro app, or agro domain command:
+  the profiles base, hand, and brain, where work runs, and the proposed
+  app and domain verbs. TRIGGER when: asked to run, choose, or explain
+  one of these commands or an AGRO node; asked where to run a build, a
+  test, or a dev server; asked to offload work to a node; asked to list,
+  create, fork, recreate, update, pause, resume, destroy, describe,
+  check, shell into, exec on, fetch from, or set the lifecycle of a
+  node. Do NOT trigger on the word AGRO alone, for example an edit to
+  this repository. Do NOT trigger for agro tool, agro harness, agro
+  auth, or agro config commands. For AGRO validation, use
+  /validate-agro. For interactive processes, use /herdr. For checkout
+  isolation, use /worktrees.
 license: MIT
 ```
 
-The description holds each verb of `HANDS_VERBS` (.agro/cli/src/command-table.ts:12) plus `shell`. The description has fewer than 1024 characters.
+Checks of the draft:
+
+- Name: `agro`, lowercase kebab-case, 4 of 64 characters (builder/references/skill.md:76).
+- Length: 768 characters with the final newline, measured with the `awk` command of criterion 2. The test cap is 1024 (hands-skill.test.ts:23), and the listing limit is 1,536 (builder/references/skill.md:77).
+- Verbs: each verb of `HANDS_VERBS` (.agro/cli/src/command-table.ts:12) plus `shell`.
+- Routes: the phrases that hands-skill.test.ts:24, 27-30 assert stay.
+- Exclusions: the bare word AGRO, and `agro tool`, `agro harness`, `agro auth`, and `agro config` (Out of scope).
+- Entrypoint: 120 lines or fewer (hands-skill.test.ts:37; criterion 2).
 
 ## Affected surfaces
 
 - **Host and sandbox: applied.** The edits occur in the harness checkout in the sandbox. The skill states where each command runs: `shell` and `exec` on a base run from the host or a brain (decision 11).
 - **Lifecycle door: applied.** The skill documents `agro node`, `agro app`, and `agro domain`. The skill changes no verb. Installed help stays the authority (hands/SKILL.md:31-33).
-- **Canonical and provider surfaces: applied.** The source is `.agro/skills/agro/`. `.claude/skills` and `.agents/skills` link the whole `.agro/skills` tree (.agro/scripts/link-providers.sh:23-27). `.pi/skills` and `.codex/skills` link `.agents/skills` (link-providers.sh:29-32). Hermes links the tree at `.hermes/skills/agro` (link-providers.sh:34-35), so the skill appears at `.hermes/skills/agro/agro/`. No new link exists.
+- **Canonical and provider surfaces: applied.** The source is `.agro/skills/agro/`. `.claude/skills` and `.agents/skills` link the whole `.agro/skills` tree (.agro/scripts/link-providers.sh:23-27). `.pi/skills` and `.codex/skills` are retired surfaces, not live links (link-providers.sh:29-32): `--init` moves each one to `<path>.migrated` (link-providers.sh:150-176), and `--check` fails while one exists (link-providers.sh:178-199). Hermes links the tree at `.hermes/skills/agro` (link-providers.sh:34-35), so the skill appears at `.hermes/skills/agro/agro/`. No new link exists.
 - **Root and scaffold: applied.** `skills/**` ships to each project (manifest.json:6). The `retire` entry `skills/hands/**` removes `/hands` from a project at `agro update`.
 - **Interactive and headless processes: not applicable.** The change adds no process. The skill points a dev server to `/herdr`.
 - **Local and remote operation: not applicable.** The change is text. The guidance covers the docker, console, and exe.dev providers and depends on no attached terminal.
 - **Parallel operation: applied.** The rule of one agent for each project on a hand moves unchanged (hands/SKILL.md:69). A base for each build and test keeps parallel runs apart.
 - **Public documentation: applied.** `docs/lifecycle-commands.md:25` and `:695` link to `/agro`. The agro repo owns the `/docs/agro/*` content (spec-agro-website.md:206).
 - **Verification: applied.** E10 updates these tests in `.agro/scripts/__tests__/`:
-  - `hands-skill.test.ts` becomes `agro-skill.test.ts`. Lines 8-10, 19-21, 34, 45-46, and 55 name `hands`. The assertions quote `agro hands` text, for example lines 85, 101-102, 113-119, 129-131, 173, 179, and 185.
+  - `hands-skill.test.ts` becomes `agro-skill.test.ts`. Lines 8-10, 19-21, 34, 45-46, and 55 name `hands`. Line 25 asserts "offload work to a hand"; the draft says "offload work to a node". The assertions quote `agro hands` text, for example lines 85, 101-102, 113-119, 129-131, 173, 179, and 185.
   - `hands-skill.test.ts` lines 188-191 read `worktrees/SKILL.md` and assert the brain path and `agro hands --help`. The `/worktrees` pointer moves these assertions to the `/agro` text.
   - `validate-agro-skill.test.ts` lines 43, 60, 88, and 106 name `/hands` or the `hands` skill. Lines 138-146 assert `agro hands create`, `pause`, `resume`, and `--docker-socket` in `agro-rows.sh` and `rationale.md`.
-  - `skill-triggers.test.ts` line 9 lists the skills, and lines 10-13 hold the required near-miss strings for each skill. `fixtures/skill-triggers/cases.json` holds 20 rows for each skill.
+  - `remote-sandbox-adapters.test.ts` lines 50-55 and 133-153 stub and assert the `agro hands` calls of `adapters/console.sh`.
+  - `skill-triggers.test.ts`, both `cases.json` fixtures, and `helpers/sandbox-routing.ts` lines 18-19: skill decision 7.
   - `helpers/sandbox-routing.ts` lines 5-15 list the hashed files, and `sandbox-routing.test.ts` line 32 names `hands/references/hands.md`.
 
 ## Routing replay impact and cost
@@ -168,20 +194,12 @@ The description holds each verb of `HANDS_VERBS` (.agro/cli/src/command-table.ts
 - `instructionSha256` is the SHA-256 of a JSON list of path and file-hash pairs (sandbox-routing.ts:44, 47). A rename changes the digest, even with equal bytes.
 - The grader compares `instructionFiles`, `instructionSha256`, and `casesSha256` with the recorded values. A mismatch fails with `stale source` (sandbox-routing.ts:79-81).
 - The observed test then fails until a new replay (sandbox-routing.test.ts:96-99).
-- All nine hashed files change:
-  - the two `/hands` files (moved and rewritten);
-  - `validate-agro/SKILL.md` (pointers);
-  - `validate-agro/references/exedev.md` (pointers);
-  - `validate-agro/references/providers.md` and `validate-agro/references/rationale.md` (noun rename);
-  - `validate-agro/references/validation.md` (noun rename and pointer);
-  - `worktrees/SKILL.md` (pointer);
-  - `docs/lifecycle-commands.md` (links and noun rename).
-- E10 already changes the `/hands` files and the docs for the noun (spec-agro.md:251).
-- E10 replaces the two old paths with `.agro/skills/agro/SKILL.md` and `.agro/skills/agro/references/node.md` in the helper list.
-- `cases.json` keeps its routes `hands` and owners `agro-hands` unless E10 renames them. A rename there also changes `casesSha256` and stays inside the same replay.
-- Cost: no extra replay. The one E10 replay covers the skill. The last replay had a cap of 12 USD per run and at most two runs (.agro/tasks/tier-model/brief.md:27).
-- Total paid runs for the skill: one trigger eval (60 calls, cap 12 USD; skill decision 6) and one routing replay.
-- Condition: every hashed file is final before the replay. A later edit to one hashed file forces a second paid replay. The trigger eval therefore runs before the replay: a description fix after the replay changes a hashed file.
+- All nine hashed files change: the two `/hands` files (moved), the pointer files `validate-agro/SKILL.md`, `exedev.md`, and `worktrees/SKILL.md`, the noun-rename files `providers.md`, `rationale.md`, and `validation.md`, and `docs/lifecycle-commands.md` (links and noun rename).
+- E10 replaces the two old paths with `.agro/skills/agro/SKILL.md` and `.agro/skills/agro/references/node.md` in the helper list. `cases.json` also changes (skill decision 7).
+- Replay caps: 17 cases, `R1` to `R17` (sandbox-routing.ts:20), with one fresh call for each case (.agro/tasks/tiered-nodes/evidence/phase-2-replay.md:44). Cap: 12 USD (.agro/tasks/tier-model/brief.md:27). One run. A second run needs an operator decision.
+- Cost basis: the earlier replays cost 9.2444, 9.2968, and 10.1073 USD (.agro/tasks/tiered-nodes/evidence/replay.md:3, replay-2.md:3, and phase-2-replay.md:3).
+- Paid runs for the skill: the trigger eval (skill decision 6) and this replay. No other paid run.
+- Invalidation rule: a paid run is valid only for the bytes that it measured. An edit to the `/agro` description after the trigger eval invalidates the eval. An edit to a hashed file or to `cases.json` after the replay invalidates the replay. Each invalid run needs a second paid run and therefore an operator decision. The order in Sequencing inside E10 prevents both.
 
 ## Retirement
 
@@ -212,7 +230,7 @@ Order inside E10:
 2. Write `SKILL.md` and `references/node.md` with `agro node` and the profiles.
 3. Edit the pointer lines in `/validate-agro`, `/worktrees`, and `/delegate`, and the links in `docs/lifecycle-commands.md`. Rename `agro hands` to `agro node` in the validation commands of `/validate-agro`.
 4. Add `skills/hands/**` to `retire`.
-5. Update the skill tests and the trigger fixture.
+5. Update the skill tests, `remote-sandbox-adapters.test.ts`, and the two fixtures (skill decision 7).
 6. Run `link-providers.sh --check`, `ste-check.sh`, and the named greps.
 7. Run the one trigger eval (skill decision 6). The description is final before this step.
 8. Run the one paid routing replay last.
@@ -222,7 +240,15 @@ E10 lands no later than the release that ends the alias (decision 14). After tha
 ## Acceptance criteria
 
 1. `test ! -e .agro/skills/hands` exits 0, and `jq -e '.retire | index("skills/hands/**")' .agro/manifest.json` exits 0.
-2. `.agro/skills/agro/SKILL.md` has `name: agro`, has 120 lines or fewer, and has a description with `TRIGGER when:` and `Do NOT trigger on the word AGRO alone`. The description has 1024 characters or fewer.
+2. This check of the name, the line count, the description length, and the two required strings exits 0:
+
+   ```bash
+   f=.agro/skills/agro/SKILL.md
+   d=$(awk '/^description: \|$/{f=1;next} f&&/^(---|[a-z_]+:)/{exit} f{sub(/^  /,"");print}' "$f" | tr '\n' ' ')
+   grep -qx 'name: agro' "$f" && [ "$(wc -l < "$f")" -le 120 ] && [ "${#d}" -le 1024 ] \
+     && grep -q 'TRIGGER when:' <<<"$d" && grep -q 'Do NOT trigger on the word AGRO alone' <<<"$d"
+   ```
+
 3. The named grep prints no line and exits 1:
 
    ```bash
@@ -234,16 +260,21 @@ E10 lands no later than the release that ends the alias (decision 14). After tha
 5. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 with the re-recorded `decisions.json`. Its `instructionFiles` names `.agro/skills/agro/SKILL.md`.
 6. `bash .agro/scripts/link-providers.sh --check` exits 0, and `test -f .claude/skills/agro/SKILL.md && test -f .agents/skills/agro/SKILL.md` exits 0.
 7. `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` exits 0.
-8. `.agro/tasks/<e10-task-slug>/evidence/trigger-eval.md` exists and records 60 calls, each `agro` row on the correct side of 0.5, and a summed `total_cost_usd` of 12 USD or less.
+8. The trigger eval record and these two checks exit 0:
+
+   ```bash
+   e=.agro/tasks/<e10-task-slug>/evidence
+   test -f "$e/trigger-eval.md"
+   jq -e 'length == 20 and all(.[]; .skill == "agro" and .pass == true) and ([.[].calls[]] | length) == 60' "$e/trigger-eval/results.json"
+   jq -s -e '[.[] | select(.type == "result") | .total_cost_usd] | add <= 12' "$e"/trigger-eval/agro-*.jsonl
+   ```
+
+9. `pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0.
+10. `git grep -n -- '--docker-socket' -- .agro/skills` prints no line and exits 1. At `fd4ad46e`, the grep finds the four `/validate-agro` lines of Current state.
 
 ## Validation and falsifier
 
-Validation:
-
-- The static trigger fixture holds 20 rows for `agro`: 10 positive and 10 near-miss (skill-triggers.test.ts:37-40). At least 3 near-miss rows hold the bare word "AGRO", for example "audit the AGRO harness" and "edit AGENTS.md in AGRO". At least 1 near-miss row is an AGRO validation query.
-- The trigger eval runs 60 calls once and passes (skill decision 6, criterion 8).
-- The routing replay re-records once and passes (criterion 5).
-- The named greps prove one source for each rule and no `agro hands` text in a skill (criteria 3 and 4).
+Validation: criteria 1 to 10 hold each outcome. The trigger eval (skill decision 6) and the routing replay (Routing replay impact and cost) each run once.
 
 Falsifier: the decisions are wrong if one of these results occurs.
 
@@ -253,7 +284,7 @@ Falsifier: the decisions are wrong if one of these results occurs.
 
 ## Open decisions for the operator
 
-None. The operator decided skill decisions 1 to 5 on 2026-12-15, and skill decision 6 sets the trigger eval and its budget.
+None. The sources settle each choice that the operator did not decide: skill decisions 6 and 7. No other section leaves a choice open.
 
 ## Out of scope
 
