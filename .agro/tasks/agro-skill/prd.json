@@ -147,7 +147,7 @@
       "title": "Freeze the measured bytes",
       "description": "As the advisor, I want each static check green and the measured bytes recorded so that each paid run measures final text.",
       "acceptanceCriteria": [
-        "The grep of spec criterion 3 exits 1, and the `jq` check of spec criterion 11 passes. `helpers/sandbox-routing.ts` names `agro-node`, and `skill-triggers/cases.json` has 20 `agro` rows and 20 `validate-agro` rows. The third grep of spec criterion 11 moves to US-007, because its only hits are in `decisions.json` (operator decision 2026-12-17).",
+        "The grep of spec criterion 3 prints only the worker-ban line `.agro/skills/delegate/SKILL.md:189` (operator amendment 2026-12-17), and the `jq` check of spec criterion 11 passes. `helpers/sandbox-routing.ts` names `agro-node`, and `skill-triggers/cases.json` has 20 `agro` rows and 20 `validate-agro` rows. The third grep of spec criterion 11 moves to US-007, because its only hits are in `decisions.json` (operator decision 2026-12-17).",
         "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0 (spec criterion 9).",
         "The verb check of spec criterion 13 exits 0 against the branch bundle. The check reads `node .agro/cli/dist/agro.js node --help` after `pnpm build`, because the installed `agro` is 0.50.0 and `agro node --help` exits 1.",
         "`.agro/tasks/agro-skill/evidence/freeze.md` records the commit and the SHA-256 of the `/agro` description, `skill-triggers/cases.json`, `sandbox-routing/cases.json`, and each of the nine files of `instructionFiles`.",
@@ -241,6 +241,5 @@
       "commit": "594fcb09"
     }
   ],
-  "pr": 1793,
-  "blocked": "Round-3 repair done (ad1c367a, 648e5937, re-freeze 4d8ea617): description hash 4ce5bbef unchanged, SKILL.md 120 lines, ste-check 0, tests pass, crit 13 0. Conflict: restoring agro destroy in the delegate worker ban (operator item 1) makes spec criterion 3 grep match .agro/skills/delegate/SKILL.md:189 (exit 0; criterion 3 needs exit 1). US-005 lists criterion 3, so US-005 cannot pass as written. delegate/SKILL.md is not a hashed file, so the replay is unaffected. Decision: (A) amend criterion 3 to allow the delegate worker-ban line, then the advisor runs the approved third replay; or (B) other direction. Also noted for Lessons, not fixed: SKILL.md:46 says the default profile is hand, but installed help defaults to sandbox."
+  "pr": 1793
 }
