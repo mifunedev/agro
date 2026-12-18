@@ -47,7 +47,7 @@
       ],
       "description": "As an operator, I want the hook `.agro/hooks/deny-env-dump.sh` to treat `agro node exec` as a remote exec. Then the rename opens no gap in the secret guard.",
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted at 384115a4 (cherry-pick of worker 5e6e2daf). C1, C2 reasoned from diff: REMOTE_EXEC and the perl branch match (hands|node) exec. C3 executed: grep shows both deny messages name agro node exec and agro hands exec. C4 executed: new deny cases for printenv, os.environ heredoc, base64 decode through agro node exec; old cases kept. C5 executed: npx vitest run hooks.test.ts agy-hooks.test.ts exit 0. Round 1 (review finding, security, pre-existing gap that the new noun repeats): 9c68288c lets --provider[=]X and --operator sit between the noun and exec in the regex and the perl check; hooks.test.ts and agy-hooks.test.ts 443 passed (advisor rerun); the --operator case failed before the fix. Round 2 (review pass 2, security, pre-existing): 9635b612 skips --provider, --operator, --project (bare and =) after exec and between the hand name and --, in the perl stdin-interpreter check; 8 new deny cases, 4 failed before the fix; advisor rerun hooks.test.ts + agy-hooks.test.ts 451 passed.",
       "dependsOn": [],
       "files": [
@@ -56,7 +56,7 @@
       ],
       "external": false,
       "commit": "9635b612",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-002",
@@ -76,7 +76,7 @@
       ],
       "description": "As an operator, I want `agro node shell` and `agro node destroy --keep-volume` so that every node verb lives under one noun (spec decision 16).",
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted at 78169ce0 + fd1f3534 (round 1: plan omitted invalid-entry.test.ts and retired-verbs.test.ts from files; scope extended). C1 executed: lifecycle.test stub runShellCommand called with {bin,name}. C2 executed: shell-hand.test registry (--keep-volume, no hand lookup) and docker hand paths; registry wins over a hand; two providers exit 1. C3 executed: shell-hand.test brain typed-name prompt, --yes, no terminal exit 1. C4, C5 executed: lifecycle.test one alias stderr line, same exit code, empty stdout. C6 executed: shell-hand, destroy, invalid-entry tests pass. C7 executed: npx vitest run .agro/cli 2571 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. Decision: --keep-volume on a non-brain hand exits 1; agro destroy <hand> now destroys the hand (one handler). Round 2 (review findings): 69991946. node destroy needs a name (only top-level destroy keeps the default sandbox); -y accepted; docker brain checked before the cross-provider listing; registry plus hand name exits 1 as ambiguous like agro shell (replaces registry-wins); failed listing with no match exits 1 with the listing error. Tests first, one per item. Advisor rerun: npx vitest run .agro/cli 2586 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. Known gap: a name that is both a registered sandbox and a docker brain gets the ambiguity message; rename is the only route. Round 3 (review pass 2, operator-approved option A via supervisor): 08f085cb removes the cross-provider lookup. Order: registered sandbox to runDestroy; docker brain (host only, provider absent or docker) to runDestroy with typed-name prompt; else runHands destroy on the default provider, --provider/--operator honored. Tests per defect in shell-hand.test.ts: leftover volume removed via hand path; console id reaches runHands; registered sandbox with same-named hand calls no hand path; inside a sandbox the refusal runs first with no provider call and no file change. Advisor rerun: npx vitest run 4857 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0.",
       "dependsOn": [
         "US-001"
@@ -92,7 +92,7 @@
         ".agro/cli/src/__tests__/retired-verbs.test.ts"
       ],
       "external": false,
-      "rounds": 3,
+      "rounds": 4,
       "commit": "08f085cb"
     },
     {
@@ -288,6 +288,5 @@
       "external": true
     }
   ],
-  "pr": 1790,
-  "blocked": "Review pass 3 on 2e12d6de: 4 findings need US-002 round 4 and 1 needs US-005 round 3 (both over the cap). US-002: (1) agro node destroy <registered name> --provider console|--operator destroys the local registry sandbox, not the named hand; (2) a failed docker brain probe falls through to a hand destroy on the default provider (old runDestroy exited 1); (3) the agro destroy alias now reaches hands on every provider and runs inside a sandbox for them; (4) the agro hands destroy alias notice suggests agro node destroy, which has wider semantics. US-005 (pre-existing, security): agro node shell / agro shell <hand> with a heredoc on stdin gets past the hook (ssh zsh -l reads stdin). Proposed: explicit --provider/--operator skips the registry and brain branches; a brain probe error exits 1; agro destroy keeps the old runDestroy path for the alias release (as agro hands destroy keeps the hand path); the hands destroy notice names agro node destroy <name> --provider <p>; the hook treats agro (node )?shell like ssh."
+  "pr": 1790
 }
