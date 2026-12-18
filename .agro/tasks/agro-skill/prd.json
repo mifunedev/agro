@@ -107,8 +107,8 @@
         "Each `--docker-socket` in these files stays until E2."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by advisor at 967b6b96 (cherry-pick of worker 9a1760e7; does not touch docs/lifecycle-commands.md). executed: git grep 'agro hands' -- docs AGENTS.md README.md .agro/cli/README.md .github outside lifecycle-commands.md exit 1; git grep 'skills/hands' -- docs AGENTS.md README.md .agro/scripts .agro/cli/README.md outside lifecycle-commands.md and decisions.json exit 1; git grep 'agro shell' same paths exit 1; AGENTS.md 104,106,181,182,185 use agro node; provision-python.sh:80 prints agro node recreate <name>; --docker-socket counts equal 12e8e300 in the 9 files that hold it; vitest provision-python, docs, docs-reference, hooks 473/473 exit 0. reasoned: agro destroy kept where it means brain teardown (E7); docs/hands-auto-pause.md keeps its name; the connecting-editor-shell.png alt text was reworded to describe a shell, because the screenshot shows agro shell. Process: one CC Safety Net block (zsh array from file); the worker reran with literal paths, which the worker states the hook asked for.",
       "dependsOn": [
         "US-001"
       ],
@@ -137,7 +137,8 @@
         ".agro/scripts/provision-python.sh",
         ".agro/scripts/__tests__/provision-python.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "967b6b96"
     },
     {
       "id": "US-005",
