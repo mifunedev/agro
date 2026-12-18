@@ -1,6 +1,6 @@
 # Advisor brief: finish and grade spec-agro-skill.md
 
-Status: paused. The 7-day usage limit was at 99% on 2026-12-15. The advisor stopped before any change. Resume after the reset on Thu Dec 17 18:00. Date: 2026-12-15. The supervisor wrote this brief for an advisor session that starts at `/home/sandbox/harness`.
+Status: done. The advisor resumed on 2026-12-17 and finished the run: `STOP-CONVERGED` at round 2 (mean 0.900), round 3 at 0.919, commit `5ea6c50b`. The close-out follows `brief-agro-skill-closeout.md`. Date: 2026-12-15. The supervisor wrote this brief for an advisor session that starts at `/home/sandbox/harness`.
 
 ## 1. Contract
 
