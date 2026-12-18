@@ -60,7 +60,7 @@ Status: APPROVED by the operator on 2026-12-17, with the answers to open questio
 
 **Acceptance Criteria:**
 
-- [ ] The grep of spec criterion 3 exits 1, and the third grep and the `jq` check of spec criterion 11 pass. `helpers/sandbox-routing.ts` names `agro-node`, and `skill-triggers/cases.json` has 20 `agro` rows and 20 `validate-agro` rows.
+- [ ] The grep of spec criterion 3 exits 1, and the `jq` check of spec criterion 11 passes. `helpers/sandbox-routing.ts` names `agro-node`, and `skill-triggers/cases.json` has 20 `agro` rows and 20 `validate-agro` rows. The third grep of spec criterion 11 moves to US-007, because its only hits are in `decisions.json` (operator decision 2026-12-17).
 - [ ] `pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0 (spec criterion 9).
 - [ ] The verb check of spec criterion 13 exits 0 against the branch bundle. The check reads `node .agro/cli/dist/agro.js node --help` after `pnpm build`, because the installed `agro` is 0.50.0 and `agro node --help` exits 1.
 - [ ] `.agro/tasks/agro-skill/evidence/freeze.md` records the commit and the SHA-256 of the `/agro` description, `skill-triggers/cases.json`, `sandbox-routing/cases.json`, and each of the nine files of `instructionFiles`.
@@ -72,7 +72,7 @@ Status: APPROVED by the operator on 2026-12-17, with the answers to open questio
 
 **Acceptance Criteria:**
 
-- [ ] Before the run, the advisor sets `blocked` in `prd.json` and asks the operator to approve the spend. The story runs only after the operator clears `blocked`.
+- [ ] Before the run, the advisor sets `blocked` in `prd.json` and asks the operator to approve the spend. The story runs only after the operator clears `blocked`. The operator approved this run on 2026-12-17: 60 calls, one run, 12 USD cap, right after the freeze.
 - [ ] Before the run, the SHA-256 values of the description and `skill-triggers/cases.json` equal the values of `evidence/freeze.md`. On a mismatch, the story sets `blocked` and runs nothing.
 - [ ] The runner is a copy of `.agro/tasks/split-sandbox-skill/evidence/trigger-eval/run.mts` at `.agro/tasks/agro-skill/evidence/trigger-eval/run.mts` with three changes: the evidence path (line 6), a filter to the rows with `skill` `agro` (lines 7-9), and the skill list `['agro']` (line 88). The run makes 60 calls, 20 rows 3 times each, with the flags of lines 13-17.
 - [ ] Hard cap: 60 calls and 12 USD. One run, no rerun. A failing row or a reached cap sets `blocked`, and US-007 does not run.
@@ -89,6 +89,7 @@ Status: APPROVED by the operator on 2026-12-17, with the answers to open questio
 - [ ] The driver follows `.agro/tasks/tiered-nodes/evidence/replay/replay.mts`: one fresh `claude -p --no-session-persistence` process for each case `R1` to `R17`. It writes one `R<N>.json` for each case to `.agro/tasks/agro-skill/evidence/replay/`.
 - [ ] Hard cap: 12 USD, separate from the eval cap. One run, no rerun. A reached cap sets `blocked`.
 - [ ] `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 with the re-recorded `decisions.json`, and `instructionFiles` names `.agro/skills/agro/SKILL.md`. `jq -s -e 'map(.total_cost_usd) | add <= 12' .agro/tasks/agro-skill/evidence/replay/R*.json` exits 0 (spec criterion 5).
+- [ ] The third grep of spec criterion 11, `git grep -n 'agro-hands' -- .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers`, prints no line and exits 1 after the re-record (moved from US-005, operator decision 2026-12-17).
 - [ ] `pnpm test` fails only on the baseline failures of `evidence/baseline.md`.
 
 ### US-008: Capture the manual review evidence
@@ -198,9 +199,11 @@ None. The operator answered each question on 2026-12-17:
 
 Before each paid run, the advisor sets `blocked` and stops for spend approval: the trigger eval and the routing replay, 12 USD each, one run each.
 
+The operator decided three items on 2026-12-17, before the freeze. The alias-table rows of `docs/lifecycle-commands.md` stay, and they pass the second grep of criterion 11. The third grep of criterion 11 moves from US-005 to US-007. The operator approves the US-006 trigger eval: 60 calls, one run, 12 USD cap.
+
 ## Acceptance Criteria
 
-- [ ] Spec criteria 1 to 9, 11, and 12 hold as written, with `$E10` = `.agro/tasks/agro-skill`. Spec criterion 10 moves to E2.
+- [ ] Spec criteria 1 to 9, 11, and 12 hold as written, with `$E10` = `.agro/tasks/agro-skill`. Spec criterion 10 moves to E2. In the second grep of criterion 11, the two alias-table lines of `docs/lifecycle-commands.md` (the `agro hands <verb>` and `agro hands destroy <name>` rows) pass (operator decision 2026-12-17).
 - [ ] Spec criterion 13 holds against `node .agro/cli/dist/agro.js node --help` after `pnpm build`.
 - [ ] The trigger eval ran once at 12 USD or less, and the routing replay ran once at 12 USD or less.
 - [ ] `pnpm typecheck` exits 0, and `pnpm test` fails only on the baseline failures of `evidence/baseline.md`.
