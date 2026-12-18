@@ -16,6 +16,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Changed
 
 - Align `docs/integrations/slack.md` and `/escalate` documentation with foreground `agro gateway pi`, webhook-only `agro escalate`, and legacy Web API helper boundaries ([#1783](https://github.com/mifunedev/agro/issues/1783)).
+- Rename the node verbs to `agro node`, keep `agro hands`, `agro shell`, and `agro destroy` as one-release aliases, and deny `agro node exec` in the secret-exposure hook ([#1789](https://github.com/mifunedev/agro/issues/1789)).
 
 ## [0.52.0] - 2026-12-17
 
