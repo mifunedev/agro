@@ -201,12 +201,12 @@
         "The driver follows `.agro/tasks/tiered-nodes/evidence/replay/replay.mts`: one fresh `claude -p --no-session-persistence` process for each case `R1` to `R17`. It writes one `R<N>.json` for each case to `.agro/tasks/agro-skill/evidence/replay/`.",
         "Hard cap: 12 USD, separate from the eval cap. One run, no rerun. A reached cap sets `blocked`.",
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 with the re-recorded `decisions.json`, and `instructionFiles` names `.agro/skills/agro/SKILL.md`. `jq -s -e 'map(.total_cost_usd) | add <= 12' .agro/tasks/agro-skill/evidence/replay/R*.json` exits 0 (spec criterion 5).",
-        "The third grep of spec criterion 11, `git grep -n 'agro-hands' -- .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers`, prints no line and exits 1 after the re-record (moved from US-005, operator decision 2026-12-17).",
+        "The owner check replaces the third grep of spec criterion 11 (operator decision 2026-12-17): `git grep -n 'agro-hands' -- .agro/scripts/__tests__/helpers` exits 1, and `jq -e '[.decisions[].response.owners[]] | index(\"agro-hands\") | not'` on `decisions.json` and `jq -e '[.cases[].oracle.owners[]] | index(\"agro-hands\") | not'` on `cases.json` exit 0. The grep proved skill decision 7, the owner rename. Model-written notes may name the Docker network `agro-hands`.",
         "`pnpm test` fails only on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish. Final run (operator correction, R12 oracle hands/agro-node) at 488bb4b0, not accepted: crit 11 third grep prints decisions.json:108 (R4 notes, docker network name). executed by advisor: owners in decisions.json are agro-node, exedev-api, herdr, host, lifecycle, validation-driver, worktrees; R*.json cost sum 7.0013; sandbox-routing.test.ts 33/33. executed by worker: pre-run hashes equal the R12 re-freeze; sums 0.7697, 1.5279, 3.9927, 6.4029, 7.0013; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline and one flaky slack-lock case.",
+      "passes": true,
+      "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish. Final run (operator correction, R12 oracle hands/agro-node) at 488bb4b0, accepted on the operator amendment (2026-12-17): the owner check replaces the third grep; helpers grep exit 1, jq decisions owners exit 0, jq cases owners exit 0. executed by advisor: owners in decisions.json are agro-node, exedev-api, herdr, host, lifecycle, validation-driver, worktrees; R*.json cost sum 7.0013; sandbox-routing.test.ts 33/33. executed by worker: pre-run hashes equal the R12 re-freeze; sums 0.7697, 1.5279, 3.9927, 6.4029, 7.0013; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline and one flaky slack-lock case.",
       "dependsOn": [
         "US-006"
       ],
@@ -239,6 +239,5 @@
       "external": false
     }
   ],
-  "pr": 1793,
-  "blocked": "US-007 final replay (488bb4b0): all 17 cases match, 7.0013 USD, sandbox-routing.test.ts 33/33, skills/hands grep exit 1. One check fails as written: spec criterion 11 third grep (git grep -n 'agro-hands' -- .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers) prints one line, decisions.json:108, the model-written R4 notes that name the docker network agro-hands (the network name in node.md:80,81,239 and lifecycle-commands.md:1155). No owner value is agro-hands; the grep's stated purpose is the owner rename. decisions.json must not be hand-edited, and no rerun is approved. Decision: (A) accept the line as the docker network name, as the spec already excludes the network in tier-banner.test.ts, and amend the criterion; or (B) other direction."
+  "pr": 1793
 }
