@@ -21,15 +21,16 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 884809ca. Executed: SIZES table test of six specs; create --spec n8 argv (--cpus 4, --memory 8g, --memory-swap 8g, label n8) in provider and CLI tests; invalid names n1, n3, n128 and others exit 1 with the rule text; n8 on a 2-CPU host refused with the host count; admission at the 75% limit for n8; default n4 argv. Tests written first (125 red before fix). typecheck 0, build 0, scoped vitest 1040/1040, full vitest baseline only (clipboard). Reasoned: hands.test.ts unchanged, its n2 values are list labels only. Interim recreate uses the table for table names and the old formula for other labels until US-003.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts"
-      ]
+      ],
+      "commit": "884809ca"
     },
     {
       "id": "US-002",
