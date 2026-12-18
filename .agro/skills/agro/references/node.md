@@ -60,7 +60,7 @@ The node verbs own this route: node selection, SSH transport, and git movement b
 The node is the isolation boundary. Application work runs directly in `projects/<owner>/<repo>` on the node.
 
 The validation driver's `console` adapter also uses the node verbs, with `--provider console --operator` and the `agro auth login` credentials.
-The adapter calls `agro node check`, `agro node create --json`, `agro node list --json`, and `agro node destroy <id> --yes`.
+The adapter calls `agro node check`, `agro node create --json`, `agro node list --json`, and `agro node destroy <id> --provider console --operator --yes`.
 A console node from `agro node create --operator` is not a hand unless a brain manages it.
 
 ## Prerequisites
@@ -210,7 +210,7 @@ Account for each node created, forked, or enrolled for this task.
 Within the approved scope, destroy a completed node:
 
 ```bash
-agro node destroy <node> --yes
+agro node destroy <node> --provider <provider> --yes
 ```
 
 Proposed until `--profile` lists `base`: destroy each base after its build and test.

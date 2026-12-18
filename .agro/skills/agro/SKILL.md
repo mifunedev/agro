@@ -51,7 +51,7 @@ A node has one profile. The installed CLI defaults to the profile `sandbox`. Pro
 | `hand` | Serves the dev environment, for example `pnpm dev`. Runs build and test until `--profile` lists `base`. | Yes |
 | `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
 
-- Destroy a hand with `agro node destroy <name> --yes`.
+- Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.
 - Proposed until `--profile` lists `base`: create a base for build and test, then destroy it with the same command.
   If the host has the capacity, the base keeps build and test off the CPUs and the memory of the dev server on the hand.
 - Only the host creates, recreates, or destroys a brain. Until E7 merges, destroy a brain with `agro destroy <brain>`.
@@ -77,7 +77,7 @@ For application runs, decide in this order:
    The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`.
    Use a node only if its status is `running` and it holds this project.
    Any other status does not count. Choose the node whose `DESC` matches the work.
-   If `DESC` does not select one running node that holds the project, ask the operator which node to use.
+   If two or more running nodes hold the project and `DESC` does not select one of them, ask the operator which node to use.
    If no running node holds the project and the work needs isolation or its own resources, ask the operator. Put the project on a node only when the operator asks.
 3. On the selected node, push the current branch to the brain remote `hand-<node>` (not `origin`), and confirm that the node HEAD equals the brain HEAD.
    Then run `agro node exec <node> --project <owner>/<repo> -- <command>`.
