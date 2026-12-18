@@ -224,7 +224,7 @@ describe("agro shell <name> across sandboxes and hands", () => {
 
     expect(await runShellCommand({ bin: "agro", name: "bb", run, handSources: sources, stdinIsTTY: () => tty }, io().io)).toBe(5);
     expect(calls.filter((call) => call.args[0] === "exec")).toEqual([
-      { cmd: "docker", args: ["exec", flag, "--user", "sandbox", "id-bb", "sh", "-c", HAND_LOGIN_SHELL], stdio: "inherit" },
+      { cmd: "docker", args: ["exec", flag, "--user", "sandbox", "-w", "/home/sandbox", "id-bb", "sh", "-c", HAND_LOGIN_SHELL], stdio: "inherit" },
     ]);
     expect(calls.some((call) => call.cmd === "ssh")).toBe(false);
   });

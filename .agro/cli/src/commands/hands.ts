@@ -1322,7 +1322,9 @@ export function execOnBase(
       error: `hand ${handName(hand)} is a base; run shell and exec on a base from the host or a brain, where Docker is reachable: ${reachable.error}`,
     };
   }
-  const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", "sandbox", hand.id, ...argv], { stdio: "inherit" });
+  const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", "sandbox", "-w", BRAIN_HOME, hand.id, ...argv], {
+    stdio: "inherit",
+  });
   return { ok: true, status: result.status ?? 255 };
 }
 
