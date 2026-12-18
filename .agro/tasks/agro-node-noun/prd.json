@@ -47,7 +47,7 @@
       ],
       "description": "As an operator, I want the hook `.agro/hooks/deny-env-dump.sh` to treat `agro node exec` as a remote exec. Then the rename opens no gap in the secret guard.",
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted at 384115a4 (cherry-pick of worker 5e6e2daf). C1, C2 reasoned from diff: REMOTE_EXEC and the perl branch match (hands|node) exec. C3 executed: grep shows both deny messages name agro node exec and agro hands exec. C4 executed: new deny cases for printenv, os.environ heredoc, base64 decode through agro node exec; old cases kept. C5 executed: npx vitest run hooks.test.ts agy-hooks.test.ts exit 0.",
       "dependsOn": [],
       "files": [
@@ -55,7 +55,8 @@
         ".agro/scripts/__tests__/hooks.test.ts"
       ],
       "external": false,
-      "commit": "384115a4"
+      "commit": "384115a4",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -71,7 +72,7 @@
       ],
       "description": "As an operator, I want `agro node shell` and `agro node destroy --keep-volume` so that every node verb lives under one noun (spec decision 16).",
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted at 78169ce0 + fd1f3534 (round 1: plan omitted invalid-entry.test.ts and retired-verbs.test.ts from files; scope extended). C1 executed: lifecycle.test stub runShellCommand called with {bin,name}. C2 executed: shell-hand.test registry (--keep-volume, no hand lookup) and docker hand paths; registry wins over a hand; two providers exit 1. C3 executed: shell-hand.test brain typed-name prompt, --yes, no terminal exit 1. C4, C5 executed: lifecycle.test one alias stderr line, same exit code, empty stdout. C6 executed: shell-hand, destroy, invalid-entry tests pass. C7 executed: npx vitest run .agro/cli 2571 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. Decision: --keep-volume on a non-brain hand exits 1; agro destroy <hand> now destroys the hand (one handler).",
       "dependsOn": [
         "US-001"
@@ -87,7 +88,7 @@
         ".agro/cli/src/__tests__/retired-verbs.test.ts"
       ],
       "external": false,
-      "rounds": 1,
+      "rounds": 2,
       "commit": "fd1f3534"
     },
     {
@@ -103,7 +104,7 @@
       ],
       "description": "As an operator with scripts on `agro hands`, I want the old noun to work for one release. Then my scripts do not break twice after 0.51.0 (spec decision 4, Migration).",
       "priority": 4,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted at e267f189 + 4392f6c9 (round 1: provider and runner messages outside the first owned paths still named agro hands; scope extended). C1 executed: lifecycle.test hands vs node list, exec, destroy equal exit and stdout. C2 executed: one alias stderr line. C3 executed: create/recreate --docker-socket map to the node form. C4 executed: git grep agro hands in .agro/cli/src non-test exits 1; remaining ${bin} hands lines are US-004 help/refusal text and the alias function. C5 reasoned: handsAliasNotice in commands/hands.ts is the one alias function, plus the argv rewrite in cli.ts. C6 executed: npx vitest run 4829 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. The noun parameter was removed (always node).",
       "dependsOn": [
         "US-001"
@@ -130,7 +131,7 @@
         ".agro/cli/src/lib/execution/status.ts"
       ],
       "external": false,
-      "rounds": 1,
+      "rounds": 2,
       "commit": "4392f6c9"
     },
     {
