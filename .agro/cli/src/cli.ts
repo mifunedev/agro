@@ -1371,6 +1371,8 @@ async function main(input: string[]): Promise<number> {
     return await runShellCommand(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
   }
 
+  if (input[0] === "hands" && second === "destroy") return await runHands(argv.slice(1), stdio(), {}, bin);
+
   if (first === "destroy" || (first === "node" && second === "destroy" && !namesHandProvider(argv.slice(2)))) {
     const command = first === "node" ? "node destroy" : "destroy";
     const a = parsedArgs(parseDestroyArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printDestroyHelp(bin, command));

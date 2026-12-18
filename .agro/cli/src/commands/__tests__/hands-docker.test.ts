@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -6,6 +6,29 @@ import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { INSPECT_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
 import { HAND_LOGIN_SHELL, runShellCommand } from "../lifecycle.js";
+import * as lifecycle from "../lifecycle.js";
+
+vi.mock("../hands.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../hands.js")>();
+  return { ...actual, runHands: vi.fn(actual.runHands) };
+});
+
+vi.mock("../lifecycle.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../lifecycle.js")>();
+  return { ...actual, runDestroyCommand: vi.fn(actual.runDestroyCommand) };
+});
+
+vi.mock("../../cli.js", async (importOriginal) => {
+  const original = process.exit;
+  process.exit = (() => {}) as never;
+  const mod = await importOriginal<typeof import("../../cli.js")>();
+  await new Promise((r) => setTimeout(r, 0));
+  process.exit = original;
+  return mod;
+});
+
+const { runCli } = await import("../../cli.js");
+const { runHands: actualRunHands } = await vi.importActual<typeof import("../hands.js")>("../hands.js");
 
 const VERSION = "0.41.1";
 const ID = "a1".repeat(32);
@@ -988,5 +1011,78 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toMatch(/agro node create \[--name <name>\].* \[--docker-socket\] \[--volume <volume>\]/);
     expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
     expect(help).toContain("agro destroy <old> --keep-volume");
+  });
+});
+
+describe("agro hands destroy keeps the direct hand path", () => {
+  beforeEach(() => {
+    vi.mocked(runHands).mockClear();
+    vi.mocked(lifecycle.runDestroyCommand).mockClear();
+  });
+
+  afterEach(() => {
+    vi.mocked(runHands).mockReset();
+    vi.mocked(lifecycle.runDestroyCommand).mockReset();
+    vi.restoreAllMocks();
+  });
+
+  function throughCli(r: ReturnType<typeof fakeDocker>) {
+    const h = harness(r.run);
+    vi.mocked(runHands).mockImplementation((args, io, _overrides, bin) => actualRunHands(args, io, h.deps, bin));
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return {
+      out: () => stdout.mock.calls.map((c) => String(c[0])).join(""),
+      err: () => stderr.mock.calls.map((c) => String(c[0])).join(""),
+    };
+  }
+
+  const ALIAS = "agro hands destroy: alias of `agro node destroy`; use `agro node destroy` instead\n";
+
+  it.each([["--yes"], ["-y"]])("refuses agro hands destroy <brain> %s through runHands and removes nothing", async (yes) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
+    const streams = throughCli(r);
+
+    expect(await runCli(["hands", "destroy", "alpha", yes])).toBe(1);
+    expect(vi.mocked(runHands).mock.calls.map((c) => c[0])).toEqual([["destroy", "alpha", yes]]);
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(streams.out()).toBe("");
+    expect(streams.err()).toBe(
+      ALIAS +
+        "agro node destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha on the host to remove the brain and its volume\n",
+    );
+    const writes = dockerCalls(r.calls).filter((args) => ["rm", "stop"].includes(args[0]) || (args[0] === "volume" && args[1] === "rm"));
+    expect(writes).toEqual([]);
+  });
+
+  it("exits 1 for agro hands destroy without a name and runs no docker call", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const streams = throughCli(r);
+
+    expect(await runCli(["hands", "destroy"])).toBe(1);
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(streams.err().startsWith(ALIAS + "agro node destroy: ")).toBe(true);
+    expect(dockerCalls(r.calls).filter((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toEqual([]);
+  });
+
+  it("destroys a plain hand with agro hands destroy <hand> --yes", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const streams = throughCli(r);
+
+    expect(await runCli(["hands", "destroy", "alpha", "--yes"])).toBe(0);
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(streams.out()).toBe("destroyed alpha\n");
+    expect(streams.err()).toBe(ALIAS);
+  });
+
+  it("refuses --keep-volume on agro hands destroy and removes nothing", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const streams = throughCli(r);
+
+    expect(await runCli(["hands", "destroy", "alpha", "--keep-volume"])).toBe(1);
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(streams.out()).toBe("");
+    expect(streams.err()).toBe(ALIAS + 'agro node destroy: unknown flag "--keep-volume"\n');
+    expect(dockerCalls(r.calls).filter((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toEqual([]);
   });
 });
