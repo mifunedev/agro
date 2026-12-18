@@ -233,5 +233,6 @@
       "external": false
     }
   ],
-  "pr": 1793
+  "pr": 1793,
+  "blocked": "Before the US-005 freeze (docs/lifecycle-commands.md is one of the nine hashed instruction files, so this must be decided before the freeze): (1) Spec criterion 11 second grep (git grep -n 'agro hands' -- docs AGENTS.md README.md .agro/cli/README.md .github) prints 2 lines, docs/lifecycle-commands.md:104-105, the alias table that US-003 criterion 1 allows. The task-level criterion says criteria 11 holds as written. Choose: (A) keep the alias rows and amend the task-level criterion to allow alias lines, or (B) a worker rewrites the two rows without the literal string, then the freeze. (2) US-005 criterion 1 requires the third grep of criterion 11 (agro-hands in fixtures/sandbox-routing and helpers) to pass at the freeze, but its only hits are in decisions.json, which the US-007 replay re-records. Approve moving that check to US-007. (3) Spend approval for US-006 (trigger eval, 60 calls, 12 USD cap, one run) may be given now or after the freeze."
 }
