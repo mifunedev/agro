@@ -164,6 +164,8 @@ function inspectLine(fields: {
   handName?: string;
   spec?: string;
   mode?: string;
+  profile?: string;
+  mounts?: string;
 }): RunResult {
   return ok(
     [
@@ -175,11 +177,18 @@ function inspectLine(fields: {
       fields.handName ?? fields.name.replace(/^agro-hand-/, ""),
       fields.spec ?? "n2",
       fields.mode ?? "",
+      fields.profile ?? "",
+      fields.mounts ?? "",
     ].join("\t") + "\n",
   );
 }
 
-function runArgv(name: string, n: number, network: string[], image = IMAGE): string[] {
+type Profile = "base" | "hand" | "brain";
+
+const BASE_START = "exec sleep infinity";
+
+function runArgv(name: string, n: number, network: string[], image = IMAGE, profile: Profile = "hand"): string[] {
+  const host = network[0] !== "--network";
   return [
     "run",
     "-d",
@@ -197,6 +206,8 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     "agro.hand.owner=c0ffee",
     "--label",
     network[0] === "--network" ? "agro.hand.mode=container" : "agro.hand.mode=host",
+    "--label",
+    `agro.hand.profile=${profile}`,
     "--label",
     'devcontainer.metadata=[{"remoteUser":"sandbox"}]',
     "--restart",
@@ -216,19 +227,19 @@ function runArgv(name: string, n: number, network: string[], image = IMAGE): str
     "1000",
     "-v",
     `agro-hand-${name}:/home/sandbox`,
-    "-e",
-    `AGRO_HAND_PUBKEY=${KEY}`,
+    ...(profile === "brain" ? ["-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`] : []),
+    ...(profile === "base" ? [] : ["-e", `AGRO_HAND_PUBKEY=${KEY}`]),
     "-e",
     `SANDBOX_NAME=${name}`,
     "-e",
     `SANDBOX_VOLUME=agro-hand-${name}`,
-    ...(network[0] === "--network" ? ["-e", "SANDBOX_NETWORK=agro-hands"] : []),
-    ...network,
+    ...(host ? [] : ["-e", "SANDBOX_NETWORK=agro-hands"]),
+    ...(host && profile === "base" ? [] : network),
     "--entrypoint",
     "sh",
     image,
     "-c",
-    START_SCRIPT,
+    profile === "base" ? BASE_START : profile === "brain" ? BRAIN_START_SCRIPT : START_SCRIPT,
   ];
 }
 
@@ -390,7 +401,7 @@ describe("docker provider list", () => {
         index: null,
         alias: "alpha",
         name: "alpha",
-        profile: null,
+        profile: "hand",
         status: "running",
         spec: "n2",
         sshHost: "127.0.0.1",
@@ -405,7 +416,7 @@ describe("docker provider list", () => {
         index: null,
         alias: "beta",
         name: "beta",
-        profile: null,
+        profile: "hand",
         status: "exited",
         spec: "n4",
         sshHost: null,
@@ -548,7 +559,7 @@ describe("docker provider create", () => {
         index: null,
         alias: name,
         name,
-        profile: null,
+        profile: "hand",
         status: "running",
         spec: "n2",
         sshHost: "127.0.0.1",
@@ -2747,13 +2758,7 @@ describe("docker provider graduation to a brain", () => {
     "A /usr/local/lib/node_modules/cc-safety-net/package.json",
   ];
   const diff = (lines: string[]) => ({ [key("diff", ID)]: ok(`${lines.join("\n")}\n`) });
-  const brainArgv = (network: string[]) => {
-    const argv = runArgv("alpha", 4, network);
-    const home = argv.indexOf("agro-hand-alpha:/home/sandbox");
-    argv.splice(home + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
-    argv[argv.length - 1] = BRAIN_START_SCRIPT;
-    return argv;
-  };
+  const brainArgv = (network: string[]) => runArgv("alpha", 4, network, IMAGE, "brain");
   const graduatedArgv = brainArgv(["-p", "127.0.0.1::22"]);
   const socketMounts = { [mounts(ID)]: ok(`${JSON.stringify([homeMount("agro-hand-alpha"), SOCKET_MOUNT])}\n`) };
 
@@ -3028,13 +3033,7 @@ describe("docker brain gateway restore on a local home", () => {
 });
 
 describe("docker provider create of a brain on the host", () => {
-  const brainRunArgv = () => {
-    const argv = runArgv("alpha", 2, ["-p", "127.0.0.1::22"]);
-    const home = argv.indexOf("agro-hand-alpha:/home/sandbox");
-    argv.splice(home + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
-    argv[argv.length - 1] = BRAIN_START_SCRIPT;
-    return argv;
-  };
+  const brainRunArgv = () => runArgv("alpha", 2, ["-p", "127.0.0.1::22"], IMAGE, "brain");
 
   it("runs mifunetu in host mode with the socket, the home volume, docker-init, and the brain start script", async () => {
     const { provider, calls } = setup(createScript("alpha", { [key(...brainRunArgv())]: ok(`${ID}\n`) }));
@@ -3129,12 +3128,9 @@ describe("docker provider create on an existing home volume", () => {
   const VOLUME_USERS = key("ps", "-a", "--filter", `volume=${VOLUME}`, "--format", "{{.Names}}");
   const cliProbe = (name: string) => key("exec", "--user", "sandbox", `agro-hand-${name}`, "test", "-x", "/home/sandbox/.local/bin/agro");
   const movedArgv = (name: string, socket: boolean) => {
-    const argv = runArgv(name, 2, ["-p", "127.0.0.1::22"]);
+    const argv = runArgv(name, 2, ["-p", "127.0.0.1::22"], IMAGE, socket ? "brain" : "hand");
     argv[argv.indexOf(`agro-hand-${name}:/home/sandbox`)] = `${VOLUME}:/home/sandbox`;
     argv[argv.indexOf(`SANDBOX_VOLUME=agro-hand-${name}`)] = `SANDBOX_VOLUME=${VOLUME}`;
-    if (!socket) return argv;
-    argv.splice(argv.indexOf(`${VOLUME}:/home/sandbox`) + 1, 0, "-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`);
-    argv[argv.length - 1] = BRAIN_START_SCRIPT;
     return argv;
   };
   const movedScript = (extra: Script = {}): Script =>
@@ -3242,5 +3238,197 @@ describe("docker provider create on an existing home volume", () => {
     });
     expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true } });
     expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, argv.join(" "), `rm ${ID}`]);
+  });
+});
+
+describe("docker provider profiles", () => {
+  const HOST = ["-p", "127.0.0.1::22"];
+  const NETWORK = ["--network", "agro-hands"];
+  const BACKUP = "agro-hand-alpha-recreate-old";
+  const execs = (calls: Call[]) => calls.filter((c) => c.args[0] === "exec").map((c) => ["docker", ...c.args].join(" "));
+  const labelOf = (argv: string[]) => argv.filter((_, i) => argv[i - 1] === "--label").find((label) => label.startsWith("agro.hand.profile="));
+
+  it("starts a hand on the current hand path with the label agro.hand.profile=hand", async () => {
+    const argv = runArgv("alpha", 2, HOST);
+    const { provider, calls } = setup(createScript("alpha", { [key(...argv)]: ok(`${ID}\n`) }));
+    const result = await provider.create({ name: "alpha", dockerProfile: "hand" }, silent);
+    expect(result).toMatchObject({ ok: true, value: { profile: "hand", sshDest: "sandbox@127.0.0.1", sshPort: 49153 } });
+    expect(dockerRuns(calls)).toEqual([argv]);
+    expect(labelOf(argv)).toBe("agro.hand.profile=hand");
+    expect(argv.at(-1)).toBe(START_SCRIPT);
+    expect(execs(calls)).toEqual([probe("alpha"), seed("alpha"), ...installs("alpha")]);
+  });
+
+  it("starts a brain on the --docker-socket path with the label agro.hand.profile=brain", async () => {
+    const argv = runArgv("alpha", 2, HOST, IMAGE, "brain");
+    const { provider, calls } = setup(createScript("alpha", { [key(...argv)]: ok(`${ID}\n`) }));
+    const result = await provider.create({ name: "alpha", dockerProfile: "brain" }, silent);
+    expect(result).toMatchObject({ ok: true, value: { profile: "brain", sshDest: "sandbox@127.0.0.1" } });
+    expect(dockerRuns(calls)).toEqual([argv]);
+    expect(labelOf(argv)).toBe("agro.hand.profile=brain");
+    expect(argv).toEqual(expect.arrayContaining(["-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`]));
+    expect(argv.at(-1)).toBe(BRAIN_START_SCRIPT);
+    expect(execs(calls)).toEqual([brainProbe("alpha"), seed("alpha"), ...installs("alpha")]);
+  });
+
+  it("starts a brain with the label brain when a caller passes only dockerSocket", async () => {
+    const argv = runArgv("alpha", 2, HOST, IMAGE, "brain");
+    const { provider, calls } = setup(createScript("alpha", { [key(...argv)]: ok(`${ID}\n`) }));
+    expect(await provider.create({ name: "alpha", dockerSocket: true }, silent)).toMatchObject({ ok: true, value: { profile: "brain" } });
+    expect(dockerRuns(calls)).toEqual([argv]);
+  });
+
+  it.each([
+    ["host", HOST, {}],
+    ["container", NETWORK, { inContainer: () => true }],
+  ] as const)(
+    "starts a base in %s mode with no socket, no published SSH port, no AGRO_HAND_PUBKEY, no sshd, no agro install, and no brain key",
+    async (mode, network, over) => {
+      const argv = runArgv("alpha", 2, [...network], IMAGE, "base");
+      const nets = mode === "container" ? brainNets("agro-sbx-local_default") : {};
+      const { provider, calls } = setup(createScript("alpha", { ...nets, [key(...argv)]: ok(`${ID}\n`) }), {
+        ...over,
+        publicKey: () => undefined,
+      });
+      const result = await provider.create({ name: "alpha", dockerProfile: "base" }, silent);
+      expect(result).toMatchObject({ ok: true, value: { profile: "base", sshHost: null, sshDest: null } });
+      expect(result.ok && result.value.sshPort).toBeUndefined();
+      const [run] = dockerRuns(calls);
+      expect(run).toEqual(argv);
+      expect(labelOf(run)).toBe("agro.hand.profile=base");
+      expect(run.join(" ")).not.toContain("docker.sock");
+      expect(run.join(" ")).not.toContain("AGRO_HAND_PUBKEY");
+      expect(run).not.toContain("127.0.0.1::22");
+      expect(run.slice(run.indexOf("--init") - 2, run.indexOf("--init") + 3)).toEqual(["--restart", "unless-stopped", "--init", "--user", "root"]);
+      expect(run.at(-1)).toBe(BASE_START);
+      expect(run.at(-1)).not.toContain("sshd");
+      expect(execs(calls)).toEqual([seed("alpha")]);
+      expect(calls.some((c) => c.args[0] === "port")).toBe(false);
+    },
+  );
+
+  it("reads the profile from the label and derives hand or brain for an unlabeled node in docker ps", async () => {
+    const line = (id: string, name: string, profile: string, mounts: string) => `${id}\tagro-hand-${name}\trunning\t${name}\tn2\thost\t${profile}\t${mounts}`;
+    const ids = ["1", "2", "3", "4"].map((d) => d.repeat(64));
+    const { provider, calls } = setup({
+      [LIST]: ok(
+        [
+          line(ids[0], "base", "base", "agro-hand-base"),
+          line(ids[1], "brain", "brain", "agro-hand-brain,/var/run/docker.sock"),
+          line(ids[2], "old", "", "agro-hand-old,/var/run/docker.sock"),
+          line(ids[3], "plain", "", "agro-hand-plain"),
+          "",
+        ].join("\n"),
+      ),
+      [port("brain")]: ok("127.0.0.1:49201\n"),
+      [port("old")]: ok("127.0.0.1:49202\n"),
+      [port("plain")]: ok("127.0.0.1:49203\n"),
+    });
+    const result = await provider.list();
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile, hand.sshDest])).toEqual([
+      ["base", "base", null],
+      ["brain", "brain", "sandbox@127.0.0.1"],
+      ["old", "brain", "sandbox@127.0.0.1"],
+      ["plain", "hand", "sandbox@127.0.0.1"],
+    ]);
+    expect(calls.some((c) => c.args.join(" ") === port("base").slice(7))).toBe(false);
+  });
+
+  it("resolves a labeled base with no SSH destination and an unlabeled socket node as a brain", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "host", profile: "base" }),
+      [inspect("agro-hand-beta")]: inspectLine({ id: ID2, name: "agro-hand-beta", mode: "host", mounts: "/home/sandbox,/var/run/docker.sock," }),
+      [port("beta")]: ok("127.0.0.1:49200\n"),
+    });
+    expect(await provider.resolve("alpha")).toMatchObject({ ok: true, value: { profile: "base", sshHost: null, sshDest: null } });
+    expect(await provider.resolve("beta")).toMatchObject({ ok: true, value: { profile: "brain", sshDest: "sandbox@127.0.0.1" } });
+  });
+
+  it("resumes a base without an sshd wait", async () => {
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", profile: "base" }),
+      [key("start", ID)]: ok(),
+    });
+    expect(await provider.resume("alpha")).toEqual({ ok: true, value: undefined });
+    expect(execs(calls)).toEqual([]);
+  });
+
+  it("forks a base into a base with the fork image and no sshd wait", async () => {
+    const argv = runArgv("copy", 2, HOST, FORK_IMAGE, "base");
+    const { provider, calls } = setup(
+      forkScript({
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", profile: "base" }),
+        [key(...argv)]: ok(`${ID2}\n`),
+      }),
+      { publicKey: () => undefined },
+    );
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toMatchObject({ ok: true, value: { hand: { profile: "base", sshDest: null } } });
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+    expect(execs(calls)).toEqual([seed("copy")]);
+  });
+
+  it("forks a labeled brain into a brain", async () => {
+    const argv = runArgv("copy", 2, HOST, FORK_IMAGE, "brain");
+    const { provider, calls } = setup(
+      forkScript({
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", profile: "brain" }),
+        [key(...argv)]: ok(`${ID2}\n`),
+        [brainProbe("copy")]: ok(),
+      }),
+    );
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toMatchObject({ ok: true, value: { hand: { profile: "brain" } } });
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+  });
+
+  function baseRecreate(extra: Script = {}): Script {
+    return {
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "host", profile: "base" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("diff", ID)]: ok("C /home/sandbox\n"),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...runArgv("alpha", 4, HOST, IMAGE, "base"))]: ok(`${ID2}\n`),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+      ...extra,
+    };
+  }
+
+  it("recreates a base as a base without a brain key", async () => {
+    const { provider, calls } = setup(baseRecreate(), { publicKey: () => undefined });
+    expect(await provider.recreate("alpha", false)).toMatchObject({
+      ok: true,
+      value: { kind: "recreated", dockerSocket: false, hand: { profile: "base", sshDest: null } },
+    });
+    expect(dockerRuns(calls)).toEqual([runArgv("alpha", 4, HOST, IMAGE, "base")]);
+  });
+
+  it("refuses recreate --docker-socket of a base, names E4, and changes nothing", async () => {
+    const { provider, calls } = setup(baseRecreate());
+    expect(await provider.recreate("alpha", false, true)).toEqual({
+      ok: false,
+      error: "recreate of a base cannot change its profile; E4 adds recreate --profile",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it("recreates a labeled brain as a brain and a labeled hand with --docker-socket as a brain", async () => {
+    const brainArgv = runArgv("alpha", 4, HOST, IMAGE, "brain");
+    const script = (profile: string): Script => ({
+      ...baseRecreate({
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "host", profile }),
+        [key(...brainArgv)]: ok(`${ID2}\n`),
+        [brainProbe("alpha")]: ok(),
+        [port("alpha")]: ok("127.0.0.1:49300\n"),
+      }),
+      [mounts(ID)]: ok(`${JSON.stringify(profile === "brain" ? [homeMount("agro-hand-alpha"), SOCKET_MOUNT] : [homeMount("agro-hand-alpha")])}\n`),
+    });
+    const brain = setup(script("brain"));
+    expect(await brain.provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, hand: { profile: "brain" } } });
+    expect(dockerRuns(brain.calls)).toEqual([brainArgv]);
+    const hand = setup(script("hand"));
+    expect(await hand.provider.recreate("alpha", false, true)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, hand: { profile: "brain" } } });
+    expect(dockerRuns(hand.calls)).toEqual([brainArgv]);
   });
 });

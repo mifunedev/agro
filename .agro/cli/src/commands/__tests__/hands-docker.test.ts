@@ -982,6 +982,45 @@ describe("agro node create --provider docker --profile", () => {
     expect(startRun(r.calls)).toBeUndefined();
   });
 
+  it.each([
+    [["--profile", "hand"], "hand"],
+    [[], "hand"],
+    [["--profile", "brain"], "brain"],
+    [["--docker-socket"], "brain"],
+    [["--profile", "base"], "base"],
+  ])("labels the node created with %j agro.hand.profile=%s", async (flags, profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags], h.io, h.deps)).toBe(0);
+    expect(labelValues(startRun(r.calls)!)).toContain(`agro.hand.profile=${profile}`);
+  });
+
+  it("starts a hand with the published SSH port, the hand key, sshd, and the agro install", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "hand"], h.io, h.deps)).toBe(0);
+    const run = startRun(r.calls)!;
+    expect(run).toEqual(expect.arrayContaining(["-p", "127.0.0.1::22", "-e", `AGRO_HAND_PUBKEY=${KEY}`]));
+    expect(run.at(-1)).toMatch(/exec \/usr\/sbin\/sshd -D -e$/);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args.at(-1)?.includes(`@mifune/agro@${VERSION}`))).toBe(true);
+  });
+
+  it("starts a base with no socket, no published SSH port, no hand key, no sshd, and no agro install", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "base"], h.io, h.deps)).toBe(0);
+    const run = startRun(r.calls)!;
+    expect(run).not.toContain(SOCKET);
+    expect(run).not.toContain("127.0.0.1::22");
+    expect(run.join(" ")).not.toContain("AGRO_HAND_PUBKEY");
+    expect(run).toEqual(expect.arrayContaining(["--init", "--user", "root"]));
+    expect(run.slice(-2)).toEqual(["-c", "exec sleep infinity"]);
+    const execs = dockerCalls(r.calls).filter((args) => args[0] === "exec");
+    expect(execs.some((args) => args.at(-1)?.includes("@mifune/agro@"))).toBe(false);
+    expect(execs.some((args) => args.at(-1)?.includes("sshd") || args.at(-1)?.includes("/proc/net/tcp"))).toBe(false);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "port")).toBe(false);
+  });
+
   it("keeps --profile out of docker fork", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const h = harness(r.run);
