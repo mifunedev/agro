@@ -280,5 +280,6 @@
       "external": true
     }
   ],
-  "pr": 1790
+  "pr": 1790,
+  "blocked": "US-007 (a492d04a, not accepted) edits docs/lifecycle-commands.md, which .agro/scripts/__tests__/helpers/sandbox-routing.ts:14 lists in instructionFiles. sandbox-routing.test.ts now fails with \"stale source: instructionSha256\" (reproduced: 1 failed, 32 passed). Decision needed, one of: (A) operator approves a paid routing replay now (last run 10.11 USD, cap 12 USD); (B) defer the docs/lifecycle-commands.md edits to E10, which already plans one paid replay for all doc changes; US-007 keeps only the CHANGELOG entry; (C) hand-refresh provenance.instructionSha256 as PR #1779 did; hand-shell-provider-list forbade this because the fixture then claims an observed replay that did not run. Advisor recommends B."
 }
