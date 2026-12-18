@@ -50,7 +50,7 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 
 ### US-004: Point each retired-verb refusal and help text at `agro node`
 
-**Description:** As an operator who types a removed verb, I want the refusal to name the `agro node` door so that I reach the current command in one step (spec E1, decision 6).
+**Description:** As an operator who types a removed verb, I want the refusal to name the `agro node` door. Then I reach the current command in one step (spec E1, decision 6).
 
 **Acceptance Criteria:**
 
