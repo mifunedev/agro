@@ -75,8 +75,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Accepted at f47a8757. executed: advisor reran vitest shell-hand + hands-docker + docker-provider + lifecycle 532/532 exit 0; pnpm typecheck exit 0; diff inspected: isBase reads Hand.profile; execOnBase runs dockerPreflight then docker exec [-it] --user sandbox <id>; exec on a base runs sh -lc with cd ~/<project path>; shell runs zsh -l via docker exec -it; handSsh refuses a base for fetch and update; create --profile base with --project or --clone refused at parse. worker: red run 9 failures before; full suite only the baseline clipboard failure. reasoned: the missing-endpoint refusal fires only when Docker drops between lookup and exec, because finding a base already needs Docker; without Docker the provider preflight exits first. Round 1 (review of PR 1795): exec on a base ran docker exec without -i, so stdin did not reach the command; repair: pass -i on the non-tty exec path. Round 1 accepted at d1a6bce1: execOnBase passes -i for exec, -it for shell; executed advisor vitest 4 files 533/533, typecheck 0; worker red run 2 failures before. Round 2 (second review of PR 1795): shellToBase always ran docker exec -it zsh -l, which fails without a terminal and has no shell fallback; repair: -it only when stdin is a TTY (else -i), and run HAND_LOGIN_SHELL through sh -c, as the ssh path does.",
+      "passes": true,
+      "notes": "Accepted at f47a8757. executed: advisor reran vitest shell-hand + hands-docker + docker-provider + lifecycle 532/532 exit 0; pnpm typecheck exit 0; diff inspected: isBase reads Hand.profile; execOnBase runs dockerPreflight then docker exec [-it] --user sandbox <id>; exec on a base runs sh -lc with cd ~/<project path>; shell runs zsh -l via docker exec -it; handSsh refuses a base for fetch and update; create --profile base with --project or --clone refused at parse. worker: red run 9 failures before; full suite only the baseline clipboard failure. reasoned: the missing-endpoint refusal fires only when Docker drops between lookup and exec, because finding a base already needs Docker; without Docker the provider preflight exits first. Round 1 (review of PR 1795): exec on a base ran docker exec without -i, so stdin did not reach the command; repair: pass -i on the non-tty exec path. Round 1 accepted at d1a6bce1: execOnBase passes -i for exec, -it for shell; executed advisor vitest 4 files 533/533, typecheck 0; worker red run 2 failures before. Round 2 (second review of PR 1795): shellToBase always ran docker exec -it zsh -l, which fails without a terminal and has no shell fallback; repair: -it only when stdin is a TTY (else -i), and run HAND_LOGIN_SHELL through sh -c, as the ssh path does. Round 2 accepted at 13821070: shellToBase passes -it only when stdin is a TTY (injectable stdinIsTTY), else -i, and runs sh -c HAND_LOGIN_SHELL; executed advisor vitest 4 files 534/534, typecheck 0; worker red run 2 failures before.",
       "dependsOn": [
         "US-002"
       ],
@@ -88,7 +88,7 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
       "external": false,
-      "commit": "d1a6bce1",
+      "commit": "13821070",
       "rounds": 2
     },
     {
