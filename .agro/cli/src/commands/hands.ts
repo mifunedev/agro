@@ -67,6 +67,7 @@ import {
   type HandOutcome,
   type HandProvider,
 } from "../lib/hands/provider.js";
+import { harnessIds } from "../lib/harnesses/catalog.js";
 import { DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
@@ -219,7 +220,7 @@ export function handsHelp(bin: string): string {
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
   ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
-  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
   ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
   ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
@@ -484,7 +485,10 @@ the host Docker socket.
 \`create --profile brain\` creates a brain: on the host,
 \`${bin} node create --provider docker --name <brain> --profile brain\` starts
 mifunetu with the host Docker socket, the same start script as a graduated
-brain, and the pinned agro install. Then run \`${bin} shell <brain>\`,
+brain, and the pinned agro install. Then create runs \`${bin} workspace create\`
+and \`${bin} harness install <id>\` in the brain. \`--harness <id>\` selects the
+harness; the default is \`claude\`. --harness applies only to docker brains.
+After a graduation with \`recreate --docker-socket\`, run \`${bin} shell <brain>\`,
 \`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
 \`--docker-socket\` is an alias of \`--profile brain\` for one release.
 --docker-socket applies only to docker hands.
@@ -828,10 +832,14 @@ interface CreateArgs {
   desc?: string;
   dockerSocket: boolean;
   volume?: string;
+  harness?: string;
 }
+
+const DEFAULT_BRAIN_HARNESS = "claude";
 
 const VALUE_FLAGS = [
   "--volume",
+  "--harness",
   "--name",
   "--spec",
   "--cpus",
@@ -906,6 +914,7 @@ function parseCreate(
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
     if (flag === "--name") args.name = value;
     else if (flag === "--volume") args.volume = value;
+    else if (flag === "--harness") args.harness = value;
     else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
     else if (flag === "--cpus") args.cpus = value;
@@ -945,6 +954,13 @@ function parseCreate(
   const notice = args.dockerSocket ? `${DOCKER_SOCKET_FLAG} is an alias of --profile brain for one release` : undefined;
   args.dockerProfile ??= args.dockerSocket ? "brain" : "hand";
   args.dockerSocket = args.dockerProfile === "brain";
+  if (args.harness !== undefined && args.dockerProfile !== "brain") {
+    return { ok: false, error: "--harness applies only to --profile brain" };
+  }
+  if (args.harness !== undefined && !harnessIds().includes(args.harness)) {
+    return { ok: false, error: `unknown harness "${args.harness}"; valid ids: ${harnessIds().join(", ")}` };
+  }
+  if (args.dockerProfile === "brain") args.harness ??= DEFAULT_BRAIN_HARNESS;
   return { ok: true, args, notice };
 }
 
@@ -1086,7 +1102,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
+  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume, harness } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1117,6 +1133,7 @@ async function runCreate(
     ...(dockerProfile === undefined ? {} : { dockerProfile }),
     ...(dockerSocket ? { dockerSocket } : {}),
     ...(volume === undefined ? {} : { volume }),
+    ...(harness === undefined ? {} : { harness }),
     ...(cpus === undefined ? {} : { cpus }),
     ...(memory === undefined ? {} : { memory }),
   };
@@ -1143,6 +1160,7 @@ async function runCreate(
   }
   printRunning(io, running, providerId);
   if (dockerSocket) io.stdout("docker socket: mounted\n");
+  if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
   if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
   const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
@@ -2010,11 +2028,15 @@ export async function runHands(
   if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--volume" || token.startsWith("--volume="))) {
     return failed(io, prefix, "--volume applies only to docker hands");
   }
+  if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--harness" || token.startsWith("--harness="))) {
+    return failed(io, prefix, "--harness applies only to docker brains");
+  }
   const dockerOnly = providerId === "docker" ? undefined : dockerOnlyFlag(verb, options);
   if (dockerOnly !== undefined) return failed(io, prefix, `${dockerOnly} applies only to docker hands; use --provider docker`);
   if (providerId !== "docker" && verb === "recreate") {
     return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");
   }
+  const create = verb === "create" ? parseCreate(rest, providerId) : undefined;
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -2029,6 +2051,7 @@ export async function runHands(
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
+    if (create?.ok === false) return failed(io, prefix, create.error);
     const preflight = commandPreflight(providerId, deps.run);
     if (!preflight.ok) {
       io.stderr(`${bin} node: ${preflight.error}\n`);
@@ -2052,12 +2075,12 @@ export async function runHands(
     return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
   };
   if (verb === "create") {
-    const create = parseCreate(rest, providerId);
-    if (!create.ok) return failed(io, prefix, create.error);
-    if (create.notice !== undefined) io.stderr(`${prefix}: ${create.notice}\n`);
-    printSpecMeaning(io, prefix, providerId, create.args.spec);
+    const parsed = create!;
+    if (!parsed.ok) return failed(io, prefix, parsed.error);
+    if (parsed.notice !== undefined) io.stderr(`${prefix}: ${parsed.notice}\n`);
+    printSpecMeaning(io, prefix, providerId, parsed.args.spec);
     const opened = open();
-    return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
+    return opened === undefined ? 2 : runCreate(parsed.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }
   const opened = open();
   if (opened === undefined) return 2;

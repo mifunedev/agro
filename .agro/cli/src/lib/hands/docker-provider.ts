@@ -1031,6 +1031,24 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return OK;
   }
 
+  function setUpBrain(name: string, harness: string): HandOutcome<void> {
+    const agro = `${HOME_DIR}/${BIN_LINK}`;
+    const steps = [
+      { step: "workspace", script: `${agro} workspace create` },
+      { step: "harness", script: `cd ${HARNESS_FOLDER} && ${shellQuote([agro, "harness", "install", harness])}` },
+    ];
+    for (const { step, script } of steps) {
+      const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
+      if (!succeeded(result)) {
+        return fail(
+          `brain setup on ${name} failed at step ${step}: ${failure("exec", result)}; the brain container stays; ` +
+            `run agro node shell ${name}, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install ${harness}`,
+        );
+      }
+    }
+    return OK;
+  }
+
   function installMissingAgro(name: string): HandOutcome<void> {
     const probed = docker(run, ["exec", "--user", "sandbox", containerName(name), "test", "-x", `${HOME_DIR}/${BIN_LINK}`]);
     if (succeeded(probed)) return OK;
@@ -1088,6 +1106,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (profile === "base") return { ok: true, value: describe(started.value) };
     const installed = volume === undefined ? installAgro(name) : installMissingAgro(name);
     if (!installed.ok) return installed;
+    if (profile === "brain" && request.harness !== undefined) {
+      const setUp = setUpBrain(name, request.harness);
+      if (!setUp.ok) return setUp;
+    }
     return { ok: true, value: describe(started.value) };
   }
 

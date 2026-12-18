@@ -4,7 +4,8 @@ import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
 import { INSPECT_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
-import { resolveHandProviderId } from "../../lib/hands/provider.js";
+import { resolveHandProviderId, type HandRequest } from "../../lib/hands/provider.js";
+import { harnessIds } from "../../lib/harnesses/catalog.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
 import { HAND_LOGIN_SHELL, runShellCommand } from "../lifecycle.js";
 import * as lifecycle from "../lifecycle.js";
@@ -17,6 +18,25 @@ vi.mock("../hands.js", async (importOriginal) => {
 vi.mock("../lifecycle.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../lifecycle.js")>();
   return { ...actual, runDestroyCommand: vi.fn(actual.runDestroyCommand) };
+});
+
+const dockerRequests = vi.hoisted(() => [] as HandRequest[]);
+
+vi.mock("../../lib/hands/docker-provider.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../../lib/hands/docker-provider.js")>();
+  return {
+    ...actual,
+    createDockerProvider: (...args: Parameters<typeof actual.createDockerProvider>) => {
+      const provider = actual.createDockerProvider(...args);
+      return {
+        ...provider,
+        create: (request: HandRequest, onStatus: Parameters<typeof provider.create>[1]) => {
+          dockerRequests.push(request);
+          return provider.create(request, onStatus);
+        },
+      };
+    },
+  };
 });
 
 vi.mock("../../cli.js", async (importOriginal) => {
@@ -87,6 +107,7 @@ interface FakeOptions {
   installSet?: string;
   volumes?: string[];
   volumeUsers?: string;
+  failingScript?: string;
 }
 
 const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
@@ -179,6 +200,9 @@ function fakeDocker(options: FakeOptions = {}) {
     if (first === "exec" && args.at(-1) === "/home/sandbox/.agro/install-set.json") return ok(options.installSet ?? "");
     if (first === "exec" && args.includes("test")) return { status: 1, stdout: "", stderr: "" };
     if (first === "exec" && args.at(-2) === "-lc" && args.at(-3) === "sh") return options.execResult ?? ok("");
+    if (first === "exec" && options.failingScript !== undefined && args.at(-1)?.includes(options.failingScript)) {
+      return { status: 7, stdout: "", stderr: `${options.failingScript} broke\n` };
+    }
     if (first === "exec") return ok(`added 1 package\n${VERSION}\n`);
     if (first === "port") return ok("127.0.0.1:49153\n");
     if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
@@ -230,6 +254,19 @@ function dockerCalls(calls: RunCall[]): string[][] {
 
 function labelValues(args: string[]): string[] {
   return args.filter((_, i) => args[i - 1] === "--label");
+}
+
+const WORKSPACE_SCRIPT = "/home/sandbox/.local/bin/agro workspace create";
+const harnessScript = (id: string) => `cd /home/sandbox/.agro/workspaces/harness && /home/sandbox/.local/bin/agro harness install ${id}`;
+const isSetupScript = (script: string | undefined) => /workspace create|harness install/.test(script ?? "");
+
+function setupScripts(calls: RunCall[], container: string): string[] {
+  return dockerCalls(calls)
+    .filter((args) => args[0] === "exec" && isSetupScript(args.at(-1)))
+    .map((args) => {
+      expect(args.slice(0, -1)).toEqual(["exec", "--user", "sandbox", container, "bash", "-lc"]);
+      return args.at(-1)!;
+    });
 }
 
 function harness(run: LifecycleRunner, overrides: Partial<HandsDeps> = {}, markers: string[] = []) {
@@ -959,7 +996,7 @@ describe("agro hands create --docker-socket on the host", () => {
     expect(execs[0].slice(0, 4)).toEqual(["exec", "--user", "root", "agro-hand-hb"]);
     expect(install).toBeGreaterThan(0);
     expect(execs.some((args) => args.at(-1)?.includes("install-set.json"))).toBe(true);
-    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nharness: claude\n");
   });
 
   it("mounts no socket and prints no socket line without --docker-socket", async () => {
@@ -1195,6 +1232,124 @@ describe("agro node create --provider docker --profile", () => {
   });
 });
 
+describe("agro node create --provider docker --harness", () => {
+  beforeEach(() => {
+    dockerRequests.length = 0;
+  });
+
+  it.each([
+    [["--profile", "brain"], "claude"],
+    [["--profile", "brain", "--harness", "codex"], "codex"],
+    [["--profile", "brain", "--harness=codex"], "codex"],
+    [["--docker-socket", "--harness", "codex"], "codex"],
+    [["--docker-socket"], "claude"],
+  ])("passes the harness of %j to the docker provider request as %s", async (flags, harnessId) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags], h.io, h.deps)).toBe(0);
+    expect(dockerRequests).toHaveLength(1);
+    expect(dockerRequests[0]).toMatchObject({ dockerProfile: "brain", harness: harnessId });
+  });
+
+  it.each([[["--profile", "hand"]], [["--profile", "base"]], [[]]])("sets no harness in the request for %j", async (flags) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags], h.io, h.deps)).toBe(0);
+    expect(dockerRequests).toHaveLength(1);
+    expect(dockerRequests[0]).not.toHaveProperty("harness");
+  });
+
+  it("refuses an unknown harness id, lists the valid ids, and runs no docker command", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness", "nope"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node create: unknown harness "nope"; valid ids: ${harnessIds().join(", ")}\n`);
+    expect(r.calls).toEqual([]);
+    expect(dockerRequests).toEqual([]);
+  });
+
+  it("refuses --harness with no value", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --harness requires a value\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it.each([[["--profile", "hand"]], [["--profile", "base"]], [[]]])("refuses --harness with %j and runs no docker command", async (flags) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags, "--harness", "claude"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --harness applies only to --profile brain\n");
+    expect(r.calls).toEqual([]);
+    expect(dockerRequests).toEqual([]);
+  });
+
+  it.each([
+    ["console", ["--harness", "claude"]],
+    ["console", ["--harness=claude"]],
+    ["exedev", ["--harness", "claude"]],
+  ])("refuses --harness with --provider %s %j and runs no command", async (provider, flags) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", provider, "--name", "hb", ...flags], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --harness applies only to docker brains\n");
+    expect(r.calls).toEqual([]);
+  });
+
+  it.each([
+    [["--profile", "brain"], "claude"],
+    [["--profile", "brain", "--harness", "codex"], "codex"],
+  ])("runs the workspace create, then the harness install, after the install-set exec for %j", async (flags, harnessId) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flags], h.io, h.deps)).toBe(0);
+    expect(setupScripts(r.calls, "agro-hand-hb")).toEqual([WORKSPACE_SCRIPT, harnessScript(harnessId)]);
+    const scripts = dockerCalls(r.calls).map((args) => (args[0] === "exec" ? args.at(-1) ?? "" : ""));
+    const installSet = scripts.map((script) => script.includes(".agro/install-set.json")).lastIndexOf(true);
+    const workspace = scripts.indexOf(WORKSPACE_SCRIPT);
+    expect(installSet).toBeGreaterThan(-1);
+    expect(workspace).toBeGreaterThan(installSet);
+    expect(scripts.indexOf(harnessScript(harnessId))).toBeGreaterThan(workspace);
+    expect(h.stdout()).toContain(`docker socket: mounted\nharness: ${harnessId}\n`);
+  });
+
+  it.each(["hand", "base"])("runs neither setup command for --profile %s and prints no harness line", async (profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", profile], h.io, h.deps)).toBe(0);
+    expect(dockerCalls(r.calls).filter((args) => args[0] === "exec" && args.some((arg) => isSetupScript(arg)))).toEqual([]);
+    expect(h.stdout()).not.toContain("harness:");
+  });
+
+  it.each([
+    ["workspace create", "workspace", []],
+    ["harness install", "harness", [WORKSPACE_SCRIPT]],
+  ])("exits 1 when %s fails, keeps the brain, and names the manual retry", async (failingScript, step, ran) => {
+    const r = fakeDocker({ failingScript });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness", "codex"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      `agro node create: brain setup on hb failed at step ${step}: docker exec failed with status 7: ${failingScript} broke; ` +
+        "the brain container stays; run agro node shell hb, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install codex\n",
+    );
+    const attempted = setupScripts(r.calls, "agro-hand-hb");
+    expect(attempted).toEqual([...ran, step === "workspace" ? WORKSPACE_SCRIPT : harnessScript("codex")]);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toBe(false);
+  });
+
+  it("shows --harness in the docker usage line and names the brain setup steps in the help", () => {
+    const help = handsHelp("agro");
+    const dockerUsage = help.split("\n").find((line) => line.includes("node create --provider docker"));
+    expect(dockerUsage).toContain("[--harness <id>]");
+    const flat = help.replace(/\s+/g, " ");
+    expect(flat).toContain("`agro workspace create`");
+    expect(flat).toContain("`agro harness install <id>`");
+    expect(flat).toContain("--harness <id>");
+    expect(flat).toContain("the default is `claude`");
+  });
+});
+
 describe("agro node exec, fetch, and update on a docker base", () => {
   const BASE: HandFixture = { id: ID, name: "agro-hand-bb", profile: "base" };
   const NO_DOCKER: RunResult = { status: 1, stdout: "", stderr: "Cannot connect to the Docker daemon at unix:///var/run/docker.sock\n" };
@@ -1275,7 +1430,16 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(run).not.toContain(`agro-hand-${OLD}:/home/sandbox`);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "create")).toBe(false);
     expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args.at(-1)?.includes(`@mifune/agro@${VERSION}`))).toBe(true);
-    expect(h.stdout()).toBe(`name: ${OLD}\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nhome volume: ${VOLUME}\n`);
+    expect(h.stdout()).toBe(
+      `name: ${OLD}\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nharness: claude\nhome volume: ${VOLUME}\n`,
+    );
+  });
+
+  it("runs the workspace create and the harness install in the moved brain", async () => {
+    const r = fakeDocker({ volumes: [VOLUME] });
+    const h = harness(r.run);
+    expect(await runHands([...MOVE, "--harness", "codex"], h.io, h.deps)).toBe(0);
+    expect(setupScripts(r.calls, `agro-hand-${OLD}`)).toEqual([WORKSPACE_SCRIPT, harnessScript("codex")]);
   });
 
   it("exits 1 and creates no container when a container uses the volume", async () => {
