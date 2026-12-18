@@ -662,7 +662,56 @@ describe("node command", () => {
     expect(streams.err()).toBe("");
   });
 
+  function registryHome(...names: string[]): void {
+    const home = mkdtempSync(join(tmpdir(), "agro-destroy-alias-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    for (const name of names) mkdirSync(join(home, "sandboxes", name), { recursive: true });
+  }
+
+  it.each([
+    [["--keep-volume"], "agro node destroy box --keep-volume"],
+    [["--yes"], "agro node destroy box --yes"],
+    [["--yes", "--keep-volume"], "agro node destroy box --keep-volume --yes"],
+  ])("keeps the flags %j in the agro destroy alias line for a registered name", async (flags, target) => {
+    registryHome("box");
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(0);
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "box", ...flags])).toBe(0);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(streams.err()).toBe(`agro destroy: alias of \`${target}\`; use \`${target}\` instead\n`);
+  });
+
+  it.each([
+    [["destroy", "brainy"]],
+    [["destroy", "brainy", "--keep-volume", "--yes"]],
+    [["destroy"]],
+    [["destroy", "--yes"]],
+  ])("names no replacement command in the alias line of agro %j without a registry entry", async (argv) => {
+    registryHome("box");
+    vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(0);
+    const streams = capturedStreams();
+
+    expect(await runCli(argv)).toBe(0);
+    expect(streams.err()).toBe("agro destroy: this alias remains for one release only\n");
+    expect(streams.err()).not.toContain("agro node destroy");
+  });
+
+  it("lists -y only in the agro node destroy --help flags", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "--help"])).toBe(0);
+    const destroyHelp = streams.out();
+    expect(destroyHelp).not.toMatch(/(^|[\s|,])-y\b/m);
+    expect(destroyHelp).toMatch(/^ {2}--yes {10}Skip the prompt\./m);
+
+    expect(await runCli(["node", "destroy", "--help"])).toBe(0);
+    expect(streams.out().slice(destroyHelp.length)).toContain("--yes, -y      Skip the prompt.");
+  });
+
   it("keeps agro destroy <name> as an alias that prints one line and calls runDestroy directly", async () => {
+    registryHome("box");
     const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(3);
     const streams = capturedStreams();
 

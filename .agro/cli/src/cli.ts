@@ -66,6 +66,7 @@ import {
 import { runToolSetup } from "./commands/t3-mobile.js";
 import { bakedInToolIds, hostCapableToolIds, hostOnlyToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
 import { sourceDocsUrl } from "./lib/docs.js";
+import { entryRoot, SANDBOX_NAME_PATTERN } from "./lib/registry.js";
 import { AGRO_PRODUCT, resolveProduct, stateNames, type Product } from "./lib/product.js";
 import { resolveControlDir } from "./lib/layout.js";
 import { sandboxFallbackWarning } from "./lib/execution/index.js";
@@ -508,7 +509,7 @@ omitted, and it runs only on the host. It never destroys a hand.
 
 \`${bin} node destroy <name>\` is an alias. When <name> has a registry entry under
 ~/.agro/sandboxes/, it runs \`${bin} destroy <name>\` with --keep-volume and
---yes or -y. Every other name runs \`${bin} hands destroy\` with the same
+${command === "node destroy" ? "--yes or -y" : "--yes"}. Every other name runs \`${bin} hands destroy\` with the same
 arguments. --provider or --operator always runs \`${bin} hands destroy\`. The
 hands destroy refuses a brain and refuses --keep-volume.
 
@@ -527,7 +528,7 @@ Flags:
                  removes the container and keeps the home volume. To move the
                  brain to mifunetu, then run \`${bin} node create --provider docker
                  --name <name> --docker-socket --volume <name>_workspace\`.
-  --yes, -y      Skip the prompt. Required when stdin is not a terminal — without a
+  ${command === "node destroy" ? "--yes, -y " : "--yes     "}     Skip the prompt. Required when stdin is not a terminal — without a
                  terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for the full mapping.
@@ -1233,6 +1234,21 @@ function aliasNotice(bin: string, verb: "shell" | "destroy", name: string | unde
   return `${bin} ${verb}: alias of \`${target}\`; use \`${target}\` instead\n`;
 }
 
+function destroyAliasNotice(bin: string, a: DestroyArgs): string {
+  if (a.name === undefined || !SANDBOX_NAME_PATTERN.test(a.name) || !existsSync(entryRoot(a.name))) {
+    return `${bin} destroy: this alias remains for one release only\n`;
+  }
+  const target = [
+    bin,
+    "node",
+    "destroy",
+    a.name,
+    ...(a.keepVolume === true ? ["--keep-volume"] : []),
+    ...(a.yes ? ["--yes"] : []),
+  ].join(" ");
+  return `${bin} destroy: alias of \`${target}\`; use \`${target}\` instead\n`;
+}
+
 function parsedArgs<T extends { help: boolean }>(
   parsed: ParseResult<T>,
   printHelp: () => void,
@@ -1398,7 +1414,7 @@ async function main(input: string[]): Promise<number> {
   if (first === "destroy") {
     const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
     if (typeof a === "number") return a;
-    process.stderr.write(aliasNotice(bin, "destroy", a.name));
+    process.stderr.write(destroyAliasNotice(bin, a));
     return await runDestroy(
       { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
       stdio(),

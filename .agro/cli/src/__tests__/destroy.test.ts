@@ -501,4 +501,18 @@ describe("destroy help", () => {
     expect(text).toContain("--keep-volume");
     expect(text).toContain("keeps the volumes");
   });
+
+  it("lists -y as a flag only in the agro node destroy help", () => {
+    const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    printDestroyHelp("agro", "destroy");
+    const destroyHelp = spy.mock.calls.map((c) => String(c[0])).join("");
+    spy.mockClear();
+    printDestroyHelp("agro", "node destroy");
+    const nodeHelp = spy.mock.calls.map((c) => String(c[0])).join("");
+
+    const flags = (text: string): string => text.slice(text.indexOf("Flags:"));
+    expect(destroyHelp).not.toMatch(/(^|[\s|,])-y\b/m);
+    expect(flags(destroyHelp)).toMatch(/^ {2}--yes {10}Skip the prompt\./m);
+    expect(flags(nodeHelp)).toMatch(/^ {2}--yes, -y {6}Skip the prompt\./m);
+  });
 });
