@@ -20,8 +20,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 670a9d49. executed: advisor reran vitest hands-docker + hands 471/471 exit 0; pnpm typecheck exit 0; diff inspected: DOCKER_PROFILES and HandRequest.dockerProfile in provider.ts, HAND_PROFILES unchanged; parseCreate(tokens, providerId) checks docker vs console profiles; --profile removed from docker create console-only list, kept for fork; --docker-socket maps to brain with stderr notice and conflicts exit 1. worker: red run 11 failures in hands-docker.test.ts before the change; full suite only baseline failures (clipboard, 2 slack-lock flakes). reasoned: default hand is set by dockerProfile ??= hand; provider reads it in US-002. hands.test.ts console/exedev cases were green before the change (they pin unchanged behavior).",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/provider.ts",
@@ -29,7 +29,8 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "670a9d49"
     },
     {
       "id": "US-002",
