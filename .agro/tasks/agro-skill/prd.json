@@ -178,15 +178,16 @@
         "The three checks of spec criterion 8 exit 0 with `$E10` = `.agro/tasks/agro-skill`."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "Worker commit 7a839d16, not accepted: spec crit 8 check 2 exits 1 (agro-07 fails). executed: pre-run hashes equal freeze.md; 60 calls, 0 skipped; cost 9.357 USD (crit 8 check 3 exit 0); trigger-eval.md exists (check 1 exit 0). Hook block: find -delete (rule find.delete); the worker previewed with -print as the hook named, then removed the 60 empty stderr files with an explicit rm target.",
+      "passes": true,
+      "notes": "Accepted by advisor at 7a839d16 with an operator exception (2026-12-17): agro-07 'restart my sandbox' over-triggered 3/3; this is an over-trigger on an agro lifecycle verb (agro restart), not a bare-word leak. The 4 bare-word near-miss rows (agro-11, agro-12, agro-19, agro-20) each passed at rate 0. Frozen record and cases.json unchanged. executed: pre-run description and cases.json hashes equal freeze.md; 60 calls once, 0 skipped; total_cost_usd sum 9.3570334 (crit 8 check 3 exit 0); trigger-eval.md exists (check 1 exit 0); crit 8 check 2 exits 1 only on agro-07. Runner diff: the three planned changes, the operator-directed cost stop, and a grade guard for a skipped call (never used). Hook block: find -delete (rule find.delete); the worker previewed with -print as the hook named, then removed the 60 empty stderr files by name. agro-20-3 hit the account 5-hour limit after it chose Skill git.",
       "dependsOn": [
         "US-005"
       ],
       "files": [
         ".agro/tasks/agro-skill/evidence/trigger-eval/"
       ],
-      "external": false
+      "external": false,
+      "commit": "7a839d16"
     },
     {
       "id": "US-007",
@@ -235,6 +236,5 @@
       "external": false
     }
   ],
-  "pr": 1793,
-  "blocked": "US-006 trigger eval ran once (commit 7a839d16): 60 calls, 9.357 USD of the 12 USD cap. 19/20 rows pass. agro-07 'restart my sandbox' (should-not-trigger, train) triggered /agro 3/3, so spec criterion 8 check 2 exits 1. Per the plan, a failing row sets blocked and US-007 does not run. Decision needed: how to treat agro-07 (no rerun without a new operator decision). Note: agro-20-3 hit the account 5-hour usage limit at the end of the run but had already chosen Skill git."
+  "pr": 1793
 }
