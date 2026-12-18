@@ -321,3 +321,54 @@ The description hash and the `skill-triggers/cases.json` hash are unchanged. The
 | `pnpm typecheck` | exit 0 |
 
 No test assertion pins the default-profile line, so `agro-skill.test.ts` did not change.
+
+## Re-freeze after the provider-flag repair
+
+The sections above are history. This section supersedes the re-freeze after the default-profile fix.
+
+- Reason: US-001 round 4. Commits `a6b521fd` and `cf067b8e` change two measured files. `.agro/skills/agro/SKILL.md:54` adds `--provider <provider>` to the hand destroy example. `.agro/skills/agro/SKILL.md:80` applies the rule to ask the operator only when two or more nodes run. `.agro/skills/agro/references/node.md:63` and `:213` add `--provider`.
+- Commit measured: `eea1924e28d97a26b3cad76933f10fde299b62f2` (`task: accept US-001 round 4 (provider flag, operator ask)`).
+- Date: 2026-12-18T07:00:08Z.
+- Location: sandbox, `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
+- Working tree before the measurement: clean (`git status --short` printed no line).
+
+### SHA-256 values
+
+Commands: the description `awk` command above, and `sha256sum <path>` from the worktree root. **Changed** marks a value that differs from the re-freeze after the default-profile fix.
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `/agro` description | `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64` | unchanged |
+| `.agro/skills/agro/SKILL.md` | `db23bdb40d8f75b052351d8a4612fe34c3c3bba6a56c88069ffccee9404af808` | **Changed** (was `4f6955df…72a6`) |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` | unchanged |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf` | unchanged |
+
+The nine files of `instructionFiles`:
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `.agro/skills/agro/SKILL.md` | `db23bdb40d8f75b052351d8a4612fe34c3c3bba6a56c88069ffccee9404af808` | **Changed** (was `4f6955df…72a6`) |
+| `.agro/skills/agro/references/node.md` | `b9540c4d3a1b6ba1706d659fe2362512aebbd3c05f9353ef3236fbf948e8868e` | **Changed** (was `54e23285…b656`) |
+| `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` | unchanged |
+| `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` | unchanged |
+| `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` | unchanged |
+| `.agro/skills/validate-agro/references/rationale.md` | `62ad9d478e72caf63d76b779a33911f20958720bb2fbd0954add206a96dea6fc` | unchanged |
+| `.agro/skills/validate-agro/references/validation.md` | `e19ddc8ed77a7a876f7699b24a65acd27490950afb21ae7e362be95ff898b169` | unchanged |
+| `.agro/skills/worktrees/SKILL.md` | `2c0b4aa6ba8c98d51900761d96fb559dc0068205dde6341cedfce993f87c6625` | unchanged |
+| `docs/lifecycle-commands.md` | `213e3e10012ff29c20f04b75a40fccdb8ccc61e2daf36dcef2e4ed25a78081a9` | unchanged |
+
+The description and `skill-triggers/cases.json` hashes match, so the US-006 eval stays valid; `SKILL.md` and `node.md` differ, so US-007 must re-record `decisions.json` against this freeze.
+
+### Checks at the measured commit
+
+| Check | Result |
+| --- | --- |
+| Description hash command | exit 0. Prints `4ce5bbef…ec64`, unchanged |
+| `wc -l < .agro/skills/agro/SKILL.md` | prints `120` |
+| Spec criterion 2, run under `bash` | exit 0 |
+| `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` | exit 0, no findings in 2 files |
+| Spec criterion 3 grep | exit 0, one line: `.agro/skills/delegate/SKILL.md:189`. The operator amended criterion 3 on 2026-12-17 to allow this line |
+| `pnpm build` | exit 0 (`dist/agro.js 519.3kb`) |
+| Spec criterion 13 verb check against `node .agro/cli/dist/agro.js node --help` | exit 0. Verbs checked: `check create describe destroy exec fetch fork lifecycle list pause resume shell` |
+| `pnpm exec vitest run` of `agro-skill`, `skill-triggers`, `validate-agro-skill`, and `remote-sandbox-adapters` tests | exit 0. Test Files 4 passed (4). Tests 62 passed (62) |
+| `pnpm typecheck` | exit 0 |
