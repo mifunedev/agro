@@ -1,0 +1,17 @@
+grader: R3-G1
+score: 0.927
+C1: 0.970 — Goal, the six owned sections, the content that stays in /t3, /agent-browser, /git, /ste, /validate-agro and /delegate, and an explicit Out of scope list are all stated; nothing has to be inferred.
+C2: 0.950 — Over 25 citations checked at fd4ad46e are accurate, including hands/SKILL.md:16-82, command-table.ts:12, hands-skill.test.ts:23-49, sandbox-routing.ts:5-20/44-47/79-81, manifest.json:6/19-22, link-providers.sh:23-35, install.sh:67/303-304, the 63-file grep count, and the 8.50/19.35 USD stream sums. Minor: the run.mts:7-9 filter note leaves out the hard-coded evidence path (line 6) and skill list (line 88) that the E10 runner must also change.
+C3: 0.900 — Skill decisions 1-8 are each labeled with the chosen option, a reason and a rejected alternative. Small tension: decision 7 renames agro-hands because it names a removed noun, while decision 8 keeps the route name `hands`. Retirement and Sequencing restate parts of decisions 3 and 6, though consistently.
+C4: 0.950 — Gives the name and its reason, draft frontmatter, the bare-word exclusion, routes to the neighbor skills, and checks the draft against the name form, length (924 chars measured, matches), 120-line entrypoint, HANDS_VERBS, and the route-phrase assertions. Notes that test line 25 changes.
+C5: 0.920 — The 63-file inventory reproduces exactly (8 skill / 18 docs / 10 scripts / 20 cli / 7 other), each file has a fate, the ste/t3/git/agent-browser lines are kept with reasons, and the extra skills/hands paths are named. hands-skill.test.ts:155-156, which reads CLI hands sources, gets no explicit fate.
+C6: 0.880 — 11 binary, runnable criteria cover the deletion, retire entry, limits, provider links, STE check, eval and replay, and the test files are named with lines. But no criterion proves that the duplicated Shared safety prose in validate-agro/SKILL.md became a pointer: the criterion-3 grep matches only commands, so one source per rule is only partly proven.
+C7: 0.930 — Both paid runs are named with call and USD caps, the cost basis is grounded (stream sums and replay.md costs checked), the invalidation rule and a 9-step order freeze the description, cases.json and hashed files before each run, and the epic dependencies are listed. The run.mts adaptation is not placed in the ordered steps.
+C8: 0.950 — Agrees with spec-agro.md decisions 4, 14, 15, 16, 21, line 259 and the E10 row (251, 254), with spec-agro-website.md:188-192/206 (verbs Proposed), and with spec-agro-console.md:83 (C8 is part of E10). Each cited line supports its claim.
+C9: 0.880 — Dense with little padding. Some facts repeat across Current state, the pointer table, the inventory and Affected surfaces.
+C10: 0.920 — States "None" with a reason that the sources settle skill decisions 6-8. Two small items are left to the E10 plan: the $E10 slug and the eval model.
+top_gaps:
+1. C6 — No runnable check proves that the validate-agro Shared safety copy and the delegate rule became pointers. The greps match command text only, not duplicated rule prose.
+2. C3 — Decision 8 keeps the route name `hands` while decision 7 renames the owner because it names a removed noun. Retirement and Sequencing partly restate decisions 3 and 6.
+3. C5 — hands-skill.test.ts:155-156 (reads commands/hands.ts and lib/hands/provider.ts) and the E10 runner edits (run.mts:6, 88) have no explicit fate or step.
+citation_errors: none

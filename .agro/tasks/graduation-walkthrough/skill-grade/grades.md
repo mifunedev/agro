@@ -149,3 +149,51 @@ Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
 Growth allowed: the sentences each defect needs.
 Result: commit `ec0f94d6`. D1–D4 fixed; none skipped. D2: skill decision 6 states that the E10 runner filters `cases.json` to the `agro` rows (run.mts:7-9), so the run makes 60 calls; the unchanged runner (run.mts:18, 79) would make 120.
 Words: 4830 → 4922. ste-check exit: 0.
+
+## Round 3 (rubric v1)
+
+Artifact: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md@ec0f94d65f1c896994cf062d8177ce90cac66385`. Rubric: v1 at `74c7e3a45ad1c53a49cd3665dfd3ba81999ee6d6`.
+Personas: G1 skill author · G2 routing and eval engineer · G3 operator who must accept the design · G4 E10 implementer · G5 citation auditor from `personas.md` at `74c7e3a45ad1c53a49cd3665dfd3ba81999ee6d6`
+Edits since the previous round: correctness fix (`ec0f94d6`): D1–D4.
+Graders so far: 20
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R3-G1 | 1 | 0.927 |
+| R3-G2 | 1 | 0.911 |
+| R3-G3 | 1 | 0.924 |
+| R3-G4 | 1 | 0.921 |
+| R3-G5 | 1 | 0.912 |
+
+```
+n: 5
+mean: 0.919
+min: 0.911
+max: 0.927
+sd: 0.007
+mean_prev: 0.900
+sd_prev: 0.025
+spread: 0.025
+delta: 0.019
+decision: stop
+```
+
+Arithmetic check: all ok. No outlier (median 0.921; the largest distance is R3-G2 at 0.010).
+Mean per criterion: C1 0.962 · C2 0.944 · C3 0.904 · C4 0.956 · C5 0.914 · C6 0.876 · C7 0.928 · C8 0.932 · C9 0.846 · C10 0.872
+First-gap counts: C6 5/5
+Top gaps: C6 (0.12 × 0.124 = 0.015), C3 (0.12 × 0.096 = 0.012), C5 (0.12 × 0.086 = 0.010), C10 (0.07 × 0.128 = 0.009), C2 (0.16 × 0.056 = 0.009)
+Verified findings (defects for the correctness channel):
+- D5: skill decision 7 and the Status line say decision 15 of `spec-agro.md` settles the owner rename `agro-hands` to `agro-node`; decision 15 states only the CLI refusal after the alias — spec-agro.md decision 15.
+- D6: skill decision 6 names only the case filter (run.mts:7-9), but `run.mts:6` hard-codes the split-sandbox evidence path and `run.mts:88` hard-codes the skill list `['hands', 'validate-agro']`, so the record does not land under `$E10` as criterion 8 expects — run.mts at fd4ad46e.
+Other verified completeness findings (no improvement round remains): no criterion proves that the `/validate-agro` Shared safety copy and route lines (validate-agro/SKILL.md:11-13, 20, 24-36, 48) become pointers; no fate for the file name `docs/hands-auto-pause.md`; uncited premises "the bare word occurs in nearly every task" and "no script calls a skill"; the E1/E8 owners for `deny-env-dump.sh`, `install.sh`, and `tier-banner.sh` are not in the `spec-agro.md` epic rows.
+Rejected findings: none
+Decision: scores only. The run keeps STOP-CONVERGED (round 2). The `--rounds 3` cap leaves no graded round, so the D5–D6 fix is an ungraded post-final edit.
+
+## Post-final edit (ungraded)
+
+Revision: `1f5fe0ac16ed951672256964daa4dab5e2982e21`. Defect: D5 (skill decision 7 and the Status line credited decision 15 of `spec-agro.md` with the owner rename; decision 15 names no fixture owner) and D6 (the E10 runner now changes `run.mts:6`, `:7-9`, and `:88`, so the record lands under `$E10/evidence/trigger-eval` as criterion 8 expects). Words: 4922 → 4994. ste-check exit: 0.
+Reason for no graded round: the `--rounds 3` cap is reached (rounds 1 to 3 under rubric v1).
+
+## Outcome
+
+STOP-CONVERGED at round 2 (delta 0.022 ≤ spread 0.025). Final graded mean: 0.919 (round 3, scores only, after the correctness fix). Rubric v1. Rounds: baseline plus 3. Graders: 20.
