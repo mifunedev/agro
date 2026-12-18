@@ -27,8 +27,7 @@ import {
   resolveSandboxEntry,
   type SandboxEntry,
 } from "../lib/registry.js";
-import type { HandSource, ListedHand } from "./hands.js";
-import type { HandProviderId } from "../lib/host-config.js";
+import type { HandSource, HandsDeps, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import * as prompt from "../lib/prompt.js";
@@ -411,58 +410,31 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
 }
 
 export interface DestroyCommandOptions extends DestroyOptions {
-  handSources?: () => HandSource[];
-  destroyHand?: (provider: HandProviderId, name: string, yes: boolean) => Promise<number>;
+  provider?: string;
+  operator?: boolean;
+  handsDeps?: Partial<HandsDeps>;
 }
 
 export async function runDestroyCommand(opts: DestroyCommandOptions, io: LifecycleIO): Promise<number> {
   const name = opts.name;
-  if (name === undefined) return runDestroy(opts, io);
-  const sandbox = registeredSandbox(name);
+  if (name === undefined || registeredSandbox(name)) return runDestroy(opts, io);
   const hands = await import("./hands.js");
-  if (sandbox) {
-    sandboxEntry(opts, `${opts.bin} destroy`);
-  } else {
-    const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider()).brain(name);
+  if (!runningInsideSandbox() && (opts.provider === undefined || opts.provider === "docker")) {
+    const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider(opts.handsDeps)).brain(name);
     if (brain.ok && brain.value !== undefined) return runDestroy(opts, io);
   }
-  const sources = opts.handSources?.() ?? hands.allHandSources(io, {}, opts.bin);
-  const fanOut = await hands.listAllHands({ sources, stderr: io.stderr });
-  const matches = hands.handsNamed(fanOut, name);
-  const handRoutes = [...new Set(matches.map((row) => row.provider))].map(
-    (provider) => `  the hand on ${provider}: ${opts.bin} node destroy ${name} --provider ${provider}\n`,
-  );
-  if (sandbox && matches.length > 0) {
-    io.stderr(
-      `\`${name}\` is ambiguous: it names a registered sandbox and a hand on ${hands.providersOf(matches)}\n` +
-        handRoutes.join("") +
-        `  the registered sandbox: ${opts.bin} node destroy ${name}, once no hand has this name; or rename one of them\n`,
-    );
-    return 1;
-  }
-  if (sandbox) return runDestroy(opts, io);
-  if (matches.length > 1) {
-    io.stderr(`\`${name}\` is ambiguous: hands with this name exist on ${hands.providersOf(matches)}\n` + handRoutes.join(""));
-    return 1;
-  }
-  const match = matches[0];
-  if (match === undefined) {
-    if (fanOut.failures.length === 0) return runDestroy(opts, io);
-    io.stderr(
-      `${opts.bin} node destroy: no sandbox or hand named \`${name}\`, and the hand list is incomplete: ` +
-        `${fanOut.failures.map((failure) => `${failure.provider}: ${failure.reason}`).join("; ")}\n`,
-    );
-    return 1;
-  }
   if (opts.keepVolume === true) {
-    io.stderr(
-      `${opts.bin} node destroy: --keep-volume applies to a registered sandbox or a brain, not to the hand \`${name}\` on ${match.provider}\n`,
-    );
+    io.stderr(`${opts.bin} node destroy: --keep-volume applies to a registered sandbox or a brain, not to the hand \`${name}\`\n`);
     return 1;
   }
-  const yes = opts.yes === true;
-  if (opts.destroyHand !== undefined) return opts.destroyHand(match.provider, name, yes);
-  return hands.runHands(["destroy", name, "--provider", match.provider, ...(yes ? ["--yes"] : [])], io, {}, opts.bin);
+  const args = [
+    "destroy",
+    name,
+    ...(opts.provider === undefined ? [] : ["--provider", opts.provider]),
+    ...(opts.operator === true ? ["--operator"] : []),
+    ...(opts.yes === true ? ["--yes"] : []),
+  ];
+  return hands.runHands(args, io, opts.handsDeps ?? {}, opts.bin);
 }
 
 export function runGateway(args: string[], opts: LifecycleOptions): number {

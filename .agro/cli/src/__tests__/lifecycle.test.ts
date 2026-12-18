@@ -691,13 +691,22 @@ describe("node command", () => {
     expect(streams.out()).toContain("agro node destroy [name] [--keep-volume] [--yes]");
   });
 
-  it("keeps the hand destroy of an explicit --provider", async () => {
-    const destroy = vi.mocked(lifecycle.runDestroyCommand);
-    const streams = capturedStreams();
+  it.each([
+    [["node", "destroy", "4", "--provider", "console", "--operator"]],
+    [["node", "destroy", "4", "--provider=console", "--operator"]],
+  ])("passes --provider and --operator of %j to runDestroyCommand", async (argv) => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    capturedStreams();
 
-    expect(await runCli(["node", "destroy", "h1", "--provider", "docker", "--help"])).toBe(0);
-    expect(destroy).not.toHaveBeenCalled();
-    expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
+    expect(await runCli(argv)).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({
+      bin: "agro",
+      name: "4",
+      yes: false,
+      keepVolume: false,
+      provider: "console",
+      operator: true,
+    });
   });
 });
 
@@ -730,7 +739,6 @@ describe("agro hands alias", () => {
   it.each([
     [["list", "--provider", "docker", "--json"]],
     [["exec", "box", "--", "echo", "hi"]],
-    [["destroy", "box", "--provider", "docker", "--yes"]],
   ])("runs agro hands %j as agro node with the same stdout and exit code", async (args) => {
     const run = stubHands();
     const streams = capturedStreams();

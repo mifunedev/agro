@@ -498,17 +498,16 @@ export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin, command = "dest
   process.stdout.write(`${bin} ${command} — Remove the sandbox and wipe its named volumes
 
 Usage:
-  ${bin} ${command} [name] [--keep-volume] [--yes]
+  ${bin} ${command} [name] [--keep-volume] [--yes] [--provider <provider>] [--operator]
 
 \`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release.
 \`${bin} node destroy\` needs [name]; only \`${bin} destroy\` falls back to the
-default sandbox. A docker brain with that name asks for its typed name before
-any hand listing. Otherwise [name] resolves like \`${bin} node shell\`: a
-registry entry under ~/.agro/sandboxes/ or the hands of each provider. A name
-that matches a registered sandbox and a hand, or hands of two providers, is
-ambiguous and exits 1 with the route of each. Pass --provider <provider> to
-destroy one hand. A hand refuses --keep-volume. When a provider listing fails
-and no sandbox or hand matches, it exits 1 with the listing error.
+default sandbox. [name] resolves in this order, with no lookup across providers:
+a registry entry under ~/.agro/sandboxes/; then a docker brain, when --provider
+is absent or docker, which asks for its typed name; then the hand destroy of
+the default provider, or of --provider <provider>, for a hand name or id. Inside
+a sandbox, a registry entry or a brain is refused; the hand destroy still runs.
+The hand destroy refuses --keep-volume.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -763,21 +762,30 @@ export interface DestroyArgs {
   help: boolean;
   yes: boolean;
   keepVolume?: boolean;
+  provider?: string;
+  operator?: boolean;
   name?: string;
 }
 
 export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin, command = "destroy"): ParseResult<DestroyArgs> {
   const args: DestroyArgs = { help: false, yes: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { ...args, help: true } };
-  for (const token of rest) {
+  for (let i = 0; i < rest.length; i++) {
+    const token = rest[i];
     if (token === "--yes" || token === "-y") {
       args.yes = true;
     } else if (token === "--keep-volume") {
       args.keepVolume = true;
+    } else if (token === "--operator") {
+      args.operator = true;
+    } else if (token === "--provider" || token.startsWith("--provider=")) {
+      const value = token === "--provider" ? rest[++i] : token.slice("--provider=".length);
+      if (value === undefined || value === "") return { ok: false, error: `${bin} ${command}: --provider requires a value` };
+      args.provider = value;
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: `${bin} ${command}: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes or -y`,
+        error: `${bin} ${command}: unknown flag "${token}" — accepts a name, --keep-volume, --provider, --operator, and --yes or -y`,
       };
     } else if (args.name === undefined) {
       args.name = token;
@@ -1231,10 +1239,6 @@ function aliasNotice(bin: string, verb: "shell" | "destroy", name: string | unde
   return `${bin} ${verb}: alias of \`${target}\`; use \`${target}\` instead\n`;
 }
 
-function namesHandProvider(rest: string[]): boolean {
-  return rest.some((token) => token === "--provider" || token.startsWith("--provider=") || token === "--operator");
-}
-
 function parsedArgs<T extends { help: boolean }>(
   parsed: ParseResult<T>,
   printHelp: () => void,
@@ -1373,7 +1377,7 @@ async function main(input: string[]): Promise<number> {
 
   if (input[0] === "hands" && second === "destroy") return await runHands(argv.slice(1), stdio(), {}, bin);
 
-  if (first === "destroy" || (first === "node" && second === "destroy" && !namesHandProvider(argv.slice(2)))) {
+  if (first === "destroy" || (first === "node" && second === "destroy")) {
     const command = first === "node" ? "node destroy" : "destroy";
     const a = parsedArgs(parseDestroyArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printDestroyHelp(bin, command));
     if (typeof a === "number") return a;
@@ -1383,7 +1387,14 @@ async function main(input: string[]): Promise<number> {
     }
     if (first === "destroy") process.stderr.write(aliasNotice(bin, "destroy", a.name));
     return await runDestroyCommand(
-      { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
+      {
+        bin,
+        yes: a.yes,
+        keepVolume: a.keepVolume === true,
+        ...(a.name !== undefined ? { name: a.name } : {}),
+        ...(a.provider !== undefined ? { provider: a.provider } : {}),
+        ...(a.operator === true ? { operator: true } : {}),
+      },
       stdio(),
     );
   }
