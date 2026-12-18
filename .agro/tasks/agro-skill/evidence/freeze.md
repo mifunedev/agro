@@ -268,3 +268,56 @@ The description hash and the `skill-triggers/cases.json` hash are unchanged. The
 | `bash .agro/scripts/link-providers.sh --check` | exit 0 |
 
 `agro-skill.test.ts` changed in commit `648e5937`: the assertions of the `hands` route row and of the hand destroy line follow the new text.
+
+## Re-freeze after the default-profile fix
+
+The sections above are history. This section supersedes the re-freeze after the review repair.
+
+- Reason: operator decision 2026-12-17. `.agro/skills/agro/SKILL.md:46` said that the default profile is `hand`. Installed help says that the profile defaults to `sandbox`. The line now states the installed default `sandbox` and marks the default `hand` Proposed until `--profile` lists `hand`.
+- Commit measured: `9f4fc10bd2da70ac3aebe0722fe6f33040575d60` (`fix: correct the default profile in the /agro skill (US-001 round 3)`).
+- Date: 2026-12-18T06:40:52Z (2026-12-17 local).
+- Location: sandbox, `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
+- Working tree before the measurement: clean (`git status --short` printed no line).
+
+### SHA-256 values
+
+Commands: the description `awk` command above, and `sha256sum <path>` from the worktree root. **Changed** marks a value that differs from the re-freeze after the review repair.
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `/agro` description | `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64` | unchanged |
+| `.agro/skills/agro/SKILL.md` | `4f6955df99668caed6e311092a28770701496ed79d1150d463c80fde47c872a6` | **Changed** (was `13792255…5fa5`) |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` | unchanged |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf` | unchanged |
+
+The nine files of `instructionFiles`:
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `.agro/skills/agro/SKILL.md` | `4f6955df99668caed6e311092a28770701496ed79d1150d463c80fde47c872a6` | **Changed** (was `13792255…5fa5`) |
+| `.agro/skills/agro/references/node.md` | `54e23285f9ce5f0bd5277351a909c3a667bdf6c11640e70e9f3f6e49e3c0b656` | unchanged |
+| `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` | unchanged |
+| `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` | unchanged |
+| `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` | unchanged |
+| `.agro/skills/validate-agro/references/rationale.md` | `62ad9d478e72caf63d76b779a33911f20958720bb2fbd0954add206a96dea6fc` | unchanged |
+| `.agro/skills/validate-agro/references/validation.md` | `e19ddc8ed77a7a876f7699b24a65acd27490950afb21ae7e362be95ff898b169` | unchanged |
+| `.agro/skills/worktrees/SKILL.md` | `2c0b4aa6ba8c98d51900761d96fb559dc0068205dde6341cedfce993f87c6625` | unchanged |
+| `docs/lifecycle-commands.md` | `213e3e10012ff29c20f04b75a40fccdb8ccc61e2daf36dcef2e4ed25a78081a9` | unchanged |
+
+The description hash and the `skill-triggers/cases.json` hash are unchanged. The US-006 trigger eval measured these bytes, so its result stays valid. `.agro/skills/agro/SKILL.md` changed, so the routing replay (US-007) must re-record `decisions.json` against this freeze.
+
+### Checks at the measured commit
+
+| Check | Result |
+| --- | --- |
+| Description hash command | prints `4ce5bbef…ec64`, unchanged |
+| `wc -l .agro/skills/agro/SKILL.md` | prints `120` |
+| Spec criterion 2 | exit 0 |
+| `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md` | exit 0, no findings |
+| Spec criterion 3 grep | exit 0, one line: `.agro/skills/delegate/SKILL.md:189`. The operator amended criterion 3 on 2026-12-17 to allow this line |
+| `pnpm build` | exit 0 |
+| Spec criterion 13 verb check against `node .agro/cli/dist/agro.js node --help` | exit 0. Verbs checked: `check create describe destroy exec fetch fork lifecycle list pause resume shell` |
+| `pnpm exec vitest run` of `agro-skill`, `skill-triggers`, `validate-agro-skill`, and `remote-sandbox-adapters` tests | exit 0. Test Files 4 passed (4). Tests 62 passed (62) |
+| `pnpm typecheck` | exit 0 |
+
+No test assertion pins the default-profile line, so `agro-skill.test.ts` did not change.
