@@ -191,8 +191,8 @@ describe("agro skill", () => {
   });
 
   it("names the node and brain destroy commands", () => {
-    expect(entrypoint).toContain("agro node destroy <name> --yes");
-    expect(entrypoint).toContain("Destroy a hand with `agro node destroy <name> --yes`.");
+    expect(entrypoint).toContain("agro node destroy <name> --provider <provider> --yes");
+    expect(entrypoint).toContain("Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.");
     expect(entrypoint).toContain("Until E7 merges, destroy a brain with `agro destroy <brain>`.");
   });
 
