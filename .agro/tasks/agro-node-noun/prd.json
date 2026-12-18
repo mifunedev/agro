@@ -104,8 +104,8 @@
       ],
       "description": "As an operator with scripts on `agro hands`, I want the old noun to work for one release. Then my scripts do not break twice after 0.51.0 (spec decision 4, Migration).",
       "priority": 4,
-      "passes": false,
-      "notes": "Accepted at e267f189 + 4392f6c9 (round 1: provider and runner messages outside the first owned paths still named agro hands; scope extended). C1 executed: lifecycle.test hands vs node list, exec, destroy equal exit and stdout. C2 executed: one alias stderr line. C3 executed: create/recreate --docker-socket map to the node form. C4 executed: git grep agro hands in .agro/cli/src non-test exits 1; remaining ${bin} hands lines are US-004 help/refusal text and the alias function. C5 reasoned: handsAliasNotice in commands/hands.ts is the one alias function, plus the argv rewrite in cli.ts. C6 executed: npx vitest run 4829 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. The noun parameter was removed (always node).",
+      "passes": true,
+      "notes": "Accepted at e267f189 + 4392f6c9 (round 1: provider and runner messages outside the first owned paths still named agro hands; scope extended). C1 executed: lifecycle.test hands vs node list, exec, destroy equal exit and stdout. C2 executed: one alias stderr line. C3 executed: create/recreate --docker-socket map to the node form. C4 executed: git grep agro hands in .agro/cli/src non-test exits 1; remaining ${bin} hands lines are US-004 help/refusal text and the alias function. C5 reasoned: handsAliasNotice in commands/hands.ts is the one alias function, plus the argv rewrite in cli.ts. C6 executed: npx vitest run 4829 passed, 1 failed (baseline clipboard); pnpm typecheck exit 0. The noun parameter was removed (always node). Round 2 (review findings): e8e2698c keeps the pre-E1 hand path for agro hands destroy (alias line, then runHands destroy): brain refused, no registry lookup, name required, -y accepted, --keep-volume refused as unknown flag. C1 now holds for list and exec; destroy keeps the old safety behavior during the alias window (deliberate divergence). Advisor rerun: npx vitest run 4849 passed, 2 failed (baseline clipboard; slack-lock flake, 28/28 twice alone); pnpm typecheck exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -132,7 +132,7 @@
       ],
       "external": false,
       "rounds": 2,
-      "commit": "4392f6c9"
+      "commit": "e8e2698c"
     },
     {
       "id": "US-004",
