@@ -114,3 +114,57 @@ Failing tests, both allowed:
 2. `.agro/cli/src/__tests__/bundle-identity.test.ts` > standalone clipboard inside the actual sandbox > serves, uploads, isolates, refuses collisions, and cleans only owned sessions. Baseline failure 1 (port 3500 held by an unrelated process, not stopped).
 
 The two flaky `slack-lock.test.ts` cases of the baseline passed in this run.
+
+## Re-freeze after the host-default repair
+
+The sections above are the original freeze. They stay as history.
+
+- Reason: the paid routing replay (US-007) failed case R12. Expected route `host`, observed `hands`. Operator decision 2026-12-17, option A.
+- Commit measured: `1d329bdd3b937e7c8d88f728976b363822e64630` (`fix: restore the host default in the /agro skill (US-001 repair)`).
+- Date: 2026-12-18T06:14:34Z (2026-12-17 local).
+- Location: sandbox, `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
+- Working tree before the measurement: clean (`git status --short` printed no line).
+- Repair: the `host` route row states that the host is the default, including build and test. The `hands` route row applies when the work needs isolation or its own resources, or the request names a node or a node verb. Step 2 of the application-run order applies only to isolation or resources, and states that a plain build or test needs neither, even when a running node holds the project. The base bullet of "Profiles and roles" applies only when a build or a test needs a node.
+
+### SHA-256 values
+
+Commands: the description `awk` command above, and `sha256sum <path>` from the worktree root. **Changed** marks a value that differs from the original freeze.
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `/agro` description | `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64` | unchanged |
+| `.agro/skills/agro/SKILL.md` | `d635da241b664dc46a825e055f343bf9d80ab55fa6134e4600285c9d2f487732` | **Changed** (was `2e5cd7bf…98ad`) |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` | unchanged |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `54cd89d664c55ea04c869c2b8088b559ba317a94c0f8ccbd208d0a81b85d6163` | unchanged |
+
+The nine files of `instructionFiles`:
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `.agro/skills/agro/SKILL.md` | `d635da241b664dc46a825e055f343bf9d80ab55fa6134e4600285c9d2f487732` | **Changed** |
+| `.agro/skills/agro/references/node.md` | `ddcc9300a0816446f1c243ded5a7c705580731b6bbf7154cbbff9b33bc69c56a` | unchanged |
+| `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` | unchanged |
+| `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` | unchanged |
+| `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` | unchanged |
+| `.agro/skills/validate-agro/references/rationale.md` | `62ad9d478e72caf63d76b779a33911f20958720bb2fbd0954add206a96dea6fc` | unchanged |
+| `.agro/skills/validate-agro/references/validation.md` | `e19ddc8ed77a7a876f7699b24a65acd27490950afb21ae7e362be95ff898b169` | unchanged |
+| `.agro/skills/worktrees/SKILL.md` | `2c0b4aa6ba8c98d51900761d96fb559dc0068205dde6341cedfce993f87c6625` | unchanged |
+| `docs/lifecycle-commands.md` | `213e3e10012ff29c20f04b75a40fccdb8ccc61e2daf36dcef2e4ed25a78081a9` | unchanged |
+
+The description hash and the `skill-triggers/cases.json` hash are unchanged. The US-006 trigger eval measured these bytes, so its result stays valid. Only `.agro/skills/agro/SKILL.md` changed, so the routing replay (US-007) must run again against this freeze.
+
+### Checks at the repair commit
+
+| Check | Result |
+| --- | --- |
+| Description hash command | prints `4ce5bbef…ec64`, unchanged |
+| Spec criterion 2 | exit 0. `wc -l < .agro/skills/agro/SKILL.md` prints `120` |
+| `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` | exit 0, no findings |
+| Spec criterion 3 grep | exit 1, no line |
+| `pnpm exec vitest run` of `agro-skill`, `skill-triggers`, `validate-agro-skill`, and `remote-sandbox-adapters` tests | exit 0. Test Files 4 passed (4). Tests 62 passed (62) |
+| `pnpm build` | exit 0 (`dist/agro.js 519.3kb`) |
+| Spec criterion 13 verb check | exit 0. Verbs checked: `check create describe destroy exec fetch fork lifecycle list pause resume shell` |
+| `bash .agro/scripts/link-providers.sh --check` | exit 0 |
+| `pnpm typecheck` | exit 0 |
+
+`agro-skill.test.ts` changed in the repair commit: its assertion of the `hands` route row text follows the new row.
