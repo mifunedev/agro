@@ -168,3 +168,50 @@ The description hash and the `skill-triggers/cases.json` hash are unchanged. The
 | `pnpm typecheck` | exit 0 |
 
 `agro-skill.test.ts` changed in the repair commit: its assertion of the `hands` route row text follows the new row.
+
+## Re-freeze after the R12 operator correction
+
+The sections above are history. This section supersedes the host-default re-freeze.
+
+- Reason: operator decision 2026-12-17. A build and test for a project that a running hand holds belongs on that hand. The observed R12 route `hands` was correct, and the R12 oracle was wrong.
+- Changes: commit `8e5ba726` reverts `1d329bdd`, so `.agro/skills/agro/SKILL.md` and `.agro/scripts/__tests__/agro-skill.test.ts` return to the first freeze. Commit `56b330d1` changes only the R12 oracle in `sandbox-routing/cases.json` to `{ "route": "hands", "owners": ["agro-node"] }`.
+- Commit measured: `56b330d1ff9f07a1026ffa6ff35a1c8a176503cc` (`fix: expect the hands route for R12 (operator decision 2026-12-17)`).
+- Date: 2026-12-18T06:17:33Z (2026-12-17 local).
+- Location: sandbox, `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
+- Working tree before the measurement: clean (`git status --short` printed no line).
+
+### SHA-256 values
+
+Commands: the description `awk` command above, and `sha256sum <path>` from the worktree root. **Changed** marks a value that differs from the FIRST freeze.
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `/agro` description | `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64` | unchanged |
+| `.agro/skills/agro/SKILL.md` | `2e5cd7bfaaab1caf5a7a389caf61e1ce7d40bfbabb0c2d76dbedd537366a98ad` | unchanged |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` | unchanged |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf` | **Changed** (was `54cd89d6…6163`) |
+
+The nine files of `instructionFiles`:
+
+| File | SHA-256 | Status |
+| --- | --- | --- |
+| `.agro/skills/agro/SKILL.md` | `2e5cd7bfaaab1caf5a7a389caf61e1ce7d40bfbabb0c2d76dbedd537366a98ad` | unchanged |
+| `.agro/skills/agro/references/node.md` | `ddcc9300a0816446f1c243ded5a7c705580731b6bbf7154cbbff9b33bc69c56a` | unchanged |
+| `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` | unchanged |
+| `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` | unchanged |
+| `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` | unchanged |
+| `.agro/skills/validate-agro/references/rationale.md` | `62ad9d478e72caf63d76b779a33911f20958720bb2fbd0954add206a96dea6fc` | unchanged |
+| `.agro/skills/validate-agro/references/validation.md` | `e19ddc8ed77a7a876f7699b24a65acd27490950afb21ae7e362be95ff898b169` | unchanged |
+| `.agro/skills/worktrees/SKILL.md` | `2c0b4aa6ba8c98d51900761d96fb559dc0068205dde6341cedfce993f87c6625` | unchanged |
+| `docs/lifecycle-commands.md` | `213e3e10012ff29c20f04b75a40fccdb8ccc61e2daf36dcef2e4ed25a78081a9` | unchanged |
+
+The US-006 trigger eval stays valid: its two inputs, the `/agro` description and `skill-triggers/cases.json`, are unchanged from the first freeze. Only `sandbox-routing/cases.json` differs from the first freeze, so the routing replay (US-007) must re-record `decisions.json` against this freeze.
+
+### Checks at the measured commit
+
+| Check | Result |
+| --- | --- |
+| `git diff 2531bc88~2 HEAD -- .agro/skills/agro/SKILL.md .agro/scripts/__tests__/agro-skill.test.ts` | exit 0, no output |
+| `pnpm exec vitest run` of `agro-skill`, `skill-triggers`, `validate-agro-skill`, and `remote-sandbox-adapters` tests | exit 0. Test Files 4 passed (4). Tests 62 passed (62) |
+| `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` | exit 1. Tests 1 failed, 32 passed (33). The only failure is the observed replay: `Error: stale source: instructionFiles`. Expected until US-007 re-records `decisions.json` |
+| `pnpm typecheck` | exit 0 |
