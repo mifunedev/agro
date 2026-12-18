@@ -1,0 +1,213 @@
+# PRD: E10 — one `/agro` skill replaces `/hands`, and the docs use `agro node`
+
+Status: BLOCKED. Open questions 1 to 3 change acceptance criteria 10 and 13 and the brain destroy text of the skill. Each question has a recommendation. The criteria below follow each recommendation.
+
+## User Stories
+
+### US-001: Move `/hands` to `/agro` from the draft branch
+
+**Description:** As an agent, I want one `/agro` skill for the node, app, and domain commands so that each node rule has one source.
+
+**Acceptance Criteria:**
+
+- [ ] The task branch holds the draft commit `5cb641d0` of `feat/agro-skill-draft`, brought in with `git cherry-pick 5cb641d0`. `git merge-tree --write-tree origin/development 5cb641d0` exits 0 at `12e8e300`, so no conflict is expected. A conflict stops the story, and the worker reports BLOCKED.
+- [ ] `test ! -e .agro/skills/hands` exits 0, and `jq -e '.retire | index("skills/hands/**")' .agro/manifest.json` exits 0 (spec criterion 1).
+- [ ] The name, line count, and description check of spec criterion 2 exits 0 for `.agro/skills/agro/SKILL.md`.
+- [ ] `.agro/scripts/__tests__/hands-skill.test.ts` moves with `git mv` to `agro-skill.test.ts`. The test reads `.agro/skills/agro`, asserts `name: agro`, the 1024-character cap, the 120-line cap, "offload work to a node", each verb of `NODE_VERBS`, and the `/agro` pointers of `/worktrees` and `/delegate`. `pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts` exits 0.
+- [ ] `sandbox-routing.test.ts:32` names `.agro/skills/agro/references/node.md`. The synthetic cases of `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts -t "invalidates provenance"` pass. The observed-replay case fails with `stale source` until US-007. This failure is expected and does not fail the story.
+- [ ] `bash .agro/scripts/link-providers.sh --check` exits 0, and `test -f .claude/skills/agro/SKILL.md && test -f .agents/skills/agro/SKILL.md` exits 0 (spec criterion 6).
+- [ ] `bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` exits 0 (spec criterion 7).
+- [ ] The skill teaches the brain destroy as open question 2 decides. With the recommendation, `.agro/skills/agro/SKILL.md` names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy <name> --yes` for a hand and a base.
+- [ ] `CHANGELOG.md` `[Unreleased]` has one `### Changed` entry of 250 characters or less that states that `/agro` replaces `/hands` and links the E10 issue.
+
+### US-002: Point `/validate-agro` to `/agro` and rename its validation commands
+
+**Description:** As a validating agent, I want `/validate-agro` to point to `/agro` and run `agro node` so that validation survives the alias end.
+
+**Acceptance Criteria:**
+
+- [ ] The pointer check of spec criterion 12 exits 0.
+- [ ] `git grep -n 'agro hands' -- .agro/skills` prints no line and exits 1 (spec criterion 4). The files are `adapters/console.sh`, `checks/agro-rows.sh`, `references/providers.md`, `references/rationale.md`, and `references/validation.md`, including "a hands HTTP 403" at `validation.md:153`.
+- [ ] `references/rationale.md:46` names `agro node shell`, not `agro shell`.
+- [ ] Each `--docker-socket` in `.agro/skills` follows open question 1. With the recommendation, the four lines keep `--docker-socket` (`checks/agro-rows.sh:56`, `references/rationale.md:41, 53`, `references/validation.md:89`), because `--profile` takes only `agro|sandbox` today (`.agro/cli/src/commands/hands.ts:217, 301`).
+- [ ] `validate-agro-skill.test.ts` (lines 43, 60, 88, 106, 138-146) and `remote-sandbox-adapters.test.ts` (lines 50-55, 133-153) assert the `/agro` pointers and the `agro node` calls. `pnpm exec vitest run .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0.
+
+### US-003: Rename the verb reference `docs/lifecycle-commands.md` to `agro node`
+
+**Description:** As an operator, I want the verb reference to document the shipped `agro node` noun so that the docs match the CLI.
+
+**Acceptance Criteria:**
+
+- [ ] `git grep -nE 'agro hands\b' -- docs/lifecycle-commands.md` prints only lines that describe the one-release alias. The worker lists each kept line in the report.
+- [ ] The reference documents E1 as shipped at `12e8e300`: `agro node <verb>` for each node verb plus `shell`; `agro hands`, `agro shell`, and `agro destroy` as one-release aliases with one stderr line each; `agro node destroy` as a plain alias, where a name with a registry entry goes to `agro destroy` and each other name goes to the `agro hands destroy` path. The text matches `node .agro/cli/dist/agro.js node destroy --help` after `pnpm build`.
+- [ ] Lines 25 and 696 link to `.agro/skills/agro/SKILL.md`. `git grep -n 'skills/hands' -- docs/lifecycle-commands.md` exits 1.
+- [ ] `pnpm exec vitest run .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0.
+
+### US-004: Rename `agro hands` in the other docs and root files
+
+**Description:** As an operator, I want each doc and root instruction to use `agro node` so that no text teaches a retiring noun.
+
+**Acceptance Criteria:**
+
+- [ ] `git grep -n 'agro hands' -- docs AGENTS.md README.md .agro/cli/README.md .github` prints only lines that describe the one-release alias, and `git grep -n 'skills/hands' -- docs AGENTS.md README.md .agro/scripts .agro/cli/README.md` exits 1 (the first two greps of spec criterion 11).
+- [ ] The 17 files under `docs/` other than `lifecycle-commands.md`, `AGENTS.md` (lines 104, 106, 181, 185), `README.md`, `.agro/cli/README.md`, and `.github/ISSUE_TEMPLATE/bug.md` use `agro node`. `docs/hands-auto-pause.md` keeps its file name (spec Retirement).
+- [ ] `.agro/scripts/provision-python.sh:80` prints `agro node recreate <name>`, and `provision-python.test.ts:64` asserts it. E1 left this row (spec inventory, E1 row). `pnpm exec vitest run .agro/scripts/__tests__/provision-python.test.ts` exits 0.
+- [ ] `--docker-socket` in these files follows open question 1.
+
+### US-005: Freeze the measured bytes
+
+**Description:** As the advisor, I want each static check green and the measured bytes recorded so that each paid run measures final text.
+
+**Acceptance Criteria:**
+
+- [ ] The grep of spec criterion 3 exits 1, and the third grep and the `jq` check of spec criterion 11 pass. `helpers/sandbox-routing.ts` names `agro-node`, and `skill-triggers/cases.json` has 20 `agro` rows and 20 `validate-agro` rows.
+- [ ] `pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0 (spec criterion 9).
+- [ ] The verb check of spec criterion 13 exits 0 against the help source that open question 3 decides. With the recommendation, the check reads `node .agro/cli/dist/agro.js node --help` after `pnpm build`, because the installed `agro` is 0.50.0 and `agro node --help` exits 1.
+- [ ] `.agro/tasks/agro-skill/evidence/freeze.md` records the commit and the SHA-256 of the `/agro` description, `skill-triggers/cases.json`, `sandbox-routing/cases.json`, and each of the nine files of `instructionFiles`.
+- [ ] `pnpm typecheck` exits 0. `pnpm test` fails only on the observed-replay case and on the baseline failures of `evidence/baseline.md`.
+
+### US-006: Run the one trigger eval for `/agro`
+
+**Description:** As the operator, I want one bounded trigger eval of the `/agro` description so that the bare-word exclusion has a measurement.
+
+**Acceptance Criteria:**
+
+- [ ] Before the run, the advisor sets `blocked` in `prd.json` and asks the operator to approve the spend. The story runs only after the operator clears `blocked`.
+- [ ] Before the run, the SHA-256 values of the description and `skill-triggers/cases.json` equal the values of `evidence/freeze.md`. On a mismatch, the story sets `blocked` and runs nothing.
+- [ ] The runner is a copy of `.agro/tasks/split-sandbox-skill/evidence/trigger-eval/run.mts` at `.agro/tasks/agro-skill/evidence/trigger-eval/run.mts` with three changes: the evidence path (line 6), a filter to the rows with `skill` `agro` (lines 7-9), and the skill list `['agro']` (line 88). The run makes 60 calls, 20 rows 3 times each, with the flags of lines 13-17.
+- [ ] Hard cap: 60 calls and 12 USD. One run, no rerun. A failing row or a reached cap sets `blocked`, and US-007 does not run.
+- [ ] The three checks of spec criterion 8 exit 0 with `$E10` = `.agro/tasks/agro-skill`.
+
+### US-007: Run the one paid routing replay
+
+**Description:** As the operator, I want one routing replay against the final instruction files so that `decisions.json` names `/agro` and the observed test passes (skill decision 5).
+
+**Acceptance Criteria:**
+
+- [ ] Before the run, the advisor sets `blocked` in `prd.json` and asks the operator to approve the spend. The story runs only after the operator clears `blocked`.
+- [ ] Before the run, the SHA-256 values of the nine instruction files and `sandbox-routing/cases.json` equal the values of `evidence/freeze.md`. On a mismatch, the story sets `blocked` and runs nothing.
+- [ ] The driver follows `.agro/tasks/tiered-nodes/evidence/replay/replay.mts`: one fresh `claude -p --no-session-persistence` process for each case `R1` to `R17`. It writes one `R<N>.json` for each case to `.agro/tasks/agro-skill/evidence/replay/`.
+- [ ] Hard cap: 12 USD, separate from the eval cap. One run, no rerun. A reached cap sets `blocked`.
+- [ ] `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0 with the re-recorded `decisions.json`, and `instructionFiles` names `.agro/skills/agro/SKILL.md`. `jq -s -e 'map(.total_cost_usd) | add <= 12' .agro/tasks/agro-skill/evidence/replay/R*.json` exits 0 (spec criterion 5).
+- [ ] `pnpm test` fails only on the baseline failures of `evidence/baseline.md`.
+
+### US-008: Capture the manual review evidence
+
+**Description:** As a reviewer, I want one transcript of the static checks and the two paid-run results so that the PR shows what shipped.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/tasks/agro-skill/evidence/manual-review.md` holds the command, the stdout, and the exit status of spec criteria 1, 2, 3, 4, 6, 10, 11, 12, and 13, each run through the command that the criterion names.
+- [ ] The transcript quotes the pass counts and the total cost of `evidence/trigger-eval/results.json` and `evidence/replay/R*.json`. The story starts no paid run.
+- [ ] The story edits no file of `evidence/freeze.md`. The SHA-256 values still equal the freeze values at the end of the story.
+- [ ] The story creates no live resource, writes no env file, and touches no protected node.
+
+## Summary
+
+E1 merged at `12e8e300` (PR #1790). `agro node <verb>` holds each node verb. `agro hands`, `agro shell`, and `agro destroy` stay as aliases for one release. E1 deferred `docs/lifecycle-commands.md` to E10, because an edit stales the sandbox-routing replay hash. E1 also made `agro node destroy` a plain alias. A name with a registry entry goes to `agro destroy`. Each other name goes to the `agro hands destroy` path, which refuses a brain. E7 owns smart destroy routing.
+
+`spec-agro-skill.md` at `origin/task/grade-sandbox-spec` (`59a0b6d5`) decides the skill. `/agro` replaces `/hands` with `git mv`, and `/validate-agro` points to `/agro`. One trigger eval (60 calls, 12 USD) runs first, then one routing replay (17 cases, 12 USD). The spec cites `fd4ad46e`. This plan cites `12e8e300`.
+
+The draft branch `feat/agro-skill-draft` (`5cb641d0`, local only) holds the move, `SKILL.md` (119 lines), `references/node.md`, the pointers in `/delegate`, `/worktrees`, and `/validate-agro`, and the fixture rows. The draft does not hold the manifest entry, the docs, the validation command renames, or the test renames. US-001 brings in the draft. Each later story completes the spec order.
+
+Verified current state at `12e8e300`:
+
+- `instructionFiles` names `.agro/skills/hands/SKILL.md` and `references/hands.md` (`.agro/scripts/__tests__/helpers/sandbox-routing.ts:5-15`). The owner list names `agro-hands` (line 19).
+- `.agro/manifest.json` `retire` holds `skills/sandbox/**` and `skills/remote-sandbox/**`.
+- `git grep -lE 'agro (hands|shell)\b'` finds 18 files under `docs/` (95 lines in `lifecycle-commands.md`), `AGENTS.md`, `README.md`, `.agro/cli/README.md`, `.github/ISSUE_TEMPLATE/bug.md`, 8 skill files, and `.agro/scripts/provision-python.sh:80`.
+- `--docker-socket` occurs on 4 lines in `.agro/skills` and 20 lines in `docs/`. `--profile` accepts only `agro|sandbox` (`.agro/cli/src/commands/hands.ts:217, 301`). E2 adds `base|hand|brain`.
+- The installed `agro` is 0.50.0. `agro node --help` exits 1. The branch bundle `node .agro/cli/dist/agro.js node --help` lists each node verb.
+
+## Key Integration Points
+
+| File | Function(s) / Symbol(s) | Role |
+|---|---|---|
+| `.agro/skills/agro/SKILL.md` | frontmatter `name`, `description`; § Shared safety, Profiles and roles, Select where work runs, Reach a node, Proposed verbs, Boundaries | The one skill for the node, app, and domain nouns. |
+| `.agro/skills/agro/references/node.md` | Choose when, Prerequisites, Execute, Verify, Cleanup, Failure remedies | The moved `references/hands.md`, with `agro node`. |
+| `.agro/manifest.json` | `retire` | `skills/hands/**` removes `/hands` from a project at `agro update`. |
+| `.agro/skills/validate-agro/` | `SKILL.md`, `adapters/console.sh`, `checks/agro-rows.sh`, `references/*.md` | Pointers to `/agro` and the `agro node` validation commands. |
+| `.agro/skills/worktrees/SKILL.md`, `.agro/skills/delegate/SKILL.md` | the brain projects path; the worker rule | Pointers to `/agro`. |
+| `.agro/scripts/__tests__/helpers/sandbox-routing.ts` | `instructionFiles`, `owners` | The hashed files and the owner `agro-node`. |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` | `instructionSha256`, `casesSha256`, decisions | Re-recorded by US-007. |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | rows `agro-NN` | The trigger eval rows. |
+| `.agro/tasks/split-sandbox-skill/evidence/trigger-eval/run.mts` | `evidence`, `cases`, skill list | The source of the eval runner copy. |
+| `.agro/tasks/tiered-nodes/evidence/replay/replay.mts` | the driver | The source of the replay driver. |
+| `docs/lifecycle-commands.md` | the verb reference | The E1 deferral. |
+
+## Interface Integration Points
+
+| Surface | Change Type | Description |
+|---|---|---|
+| `/agro` skill | New | Replaces `/hands`. Triggers on an `agro node`, `agro app`, or `agro domain` command, not on the word AGRO alone. |
+| `/hands` skill | Removed | `git mv` to `/agro`. `retire` removes it from projects at `agro update`. |
+| `/validate-agro` skill | Changed | Points to `/agro`. Its validation commands run `agro node`. |
+| `docs/`, `AGENTS.md`, `README.md` | Changed | Use `agro node`. |
+| `provision-python.sh` next step | Changed | Prints `agro node recreate <name>`. |
+
+## Storage
+
+N/A. The change edits skill text, docs, fixtures, and tests. The two paid runs write evidence files under `.agro/tasks/agro-skill/evidence/`.
+
+## Architectural Decisions
+
+- Each rule has one source. `/agro` owns the node guidance. `/validate-agro`, `/worktrees`, and `/delegate` point to it (spec skill decisions 1 and 4).
+- The skill teaches only `agro node` for nodes, except the brain destroy of open question 2.
+- A flag or column of an unmerged epic (E2, E3, E5, E6, E7) is marked Proposed. Installed help stays the authority (spec Sequencing inside E10).
+- The order is fixed: edits, then the freeze (US-005), then the trigger eval (US-006), then the replay (US-007). An edit to a measured file after a paid run invalidates that run.
+- Each paid run needs operator approval at run time: the advisor sets `blocked` before the run. Approval of this plan does not approve the spend.
+
+## Test Plan (TDD)
+
+| Test File | Case(s) | Validates |
+|---|---|---|
+| `.agro/scripts/__tests__/agro-skill.test.ts` | name, caps, description phrases, verbs, pointers | US-001 |
+| `.agro/scripts/__tests__/sandbox-routing.test.ts` | provenance invalidation; observed replay | US-001, US-007 |
+| `.agro/scripts/__tests__/validate-agro-skill.test.ts` | `/agro` pointers; `agro node` commands | US-002 |
+| `.agro/scripts/__tests__/remote-sandbox-adapters.test.ts` | stubbed `agro node` calls of `adapters/console.sh` | US-002 |
+| `.agro/cli/src/__tests__/docs-reference.test.ts`, `docs.test.ts` | the verb reference | US-003 |
+| `.agro/scripts/__tests__/provision-python.test.ts` | the `agro node recreate` next step | US-004 |
+| `.agro/scripts/__tests__/skill-triggers.test.ts` | 40 rows, near-miss strings keyed by `agro` | US-005 |
+
+## Design Principles
+
+- One source for each rule. A pointer replaces each copy.
+- Installed help is the authority. The skill names only verbs that the help lists.
+- A paid run measures final bytes. The freeze file proves it.
+- Each guard block uses only the remedy that the guard names, or the story sets `blocked`.
+
+## Out of Scope
+
+- A CLI change. The CLI epics own each verb and flag. E2 owns `--profile base|hand|brain`, and E7 owns smart destroy routing and the brain destroy of `agro node destroy`.
+- The end of the aliases (E1 US-008). US-008 cannot remove the `agro destroy` alias until E7 provides a brain destroy.
+- The CLI work for `agro app` and `agro domain`.
+- A rename of `/validate-agro`.
+- The console docs and tests of C8.
+- `agro tool`, `agro harness`, `agro auth`, and `agro config` guidance.
+- The hook `.agro/hooks/deny-env-dump.sh` and the banner `tier-banner.sh` (E1 and E8 rows).
+- The test leak of issue #1791.
+- `CHANGELOG.md` history and old task records under `.agro/tasks/`.
+
+## Open Questions
+
+1. `--docker-socket` (spec criterion 10). The spec renames `--docker-socket` to `--profile brain` in `.agro/skills`, but E2 has not merged, and `--profile` accepts only `agro|sandbox`. A validation command with `--profile brain` fails today.
+   - A. Keep `--docker-socket` in each command and doc until E2. Move spec criterion 10 to E2. (Recommended.)
+   - B. Make E10 depend on E2.
+   - C. Write `--profile brain` now and accept a broken validation until E2.
+2. Brain destroy in the skill. The spec teaches only `agro node destroy`, but under the E1 plain alias, `agro node destroy` refuses a brain with no registry entry. Only `agro destroy <brain>` destroys a brain or keeps its volume.
+   - A. The skill names `agro destroy <brain>` as the brain destroy until E7, and `agro node destroy` for each other node. (Recommended.)
+   - B. The skill names only `agro node destroy` and marks the brain destroy Proposed until E7.
+3. Help source of spec criterion 13. The installed `agro` is 0.50.0 and has no `node` noun. The check passes only after a release that holds E1, and the operator directed no release.
+   - A. Run the check against the branch bundle `node .agro/cli/dist/agro.js node --help` after `pnpm build`. (Recommended.)
+   - B. Wait for the release that holds E1, then run the check against the installed `agro`.
+4. `<issue number>`: the operator opens the E10 issue after approval (`/prd` § 7). The changelog entry of US-001 and `prd.json` need the number. This question does not block the plan.
+
+## Acceptance Criteria
+
+- [ ] Spec criteria 1 to 9, 11, and 12 hold as written, with `$E10` = `.agro/tasks/agro-skill`.
+- [ ] Spec criterion 10 holds as open question 1 decides.
+- [ ] Spec criterion 13 holds against the help source that open question 3 decides.
+- [ ] The trigger eval ran once at 12 USD or less, and the routing replay ran once at 12 USD or less.
+- [ ] `pnpm typecheck` exits 0, and `pnpm test` fails only on the baseline failures of `evidence/baseline.md`.
+- [ ] `.agro/tasks/agro-skill/evidence/manual-review.md` exists.
+
+## Lessons
