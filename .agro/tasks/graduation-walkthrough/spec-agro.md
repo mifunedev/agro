@@ -155,7 +155,7 @@ The docker socket gives host root (#1756 decision 8).
 15. `agro hands` after the alias (decided): exit 1 with `agro hands: removed. Use agro node <verb>.` `--docker-socket` gets the same refusal and names `--profile brain`. Reason: it names the new door, as retired-verbs.ts:9-23 does.
 16. Top-level verbs (decided): `agro shell` and `agro destroy` (lifecycle-commands.md:105-106) become aliases of `agro node shell` and `agro node destroy` for one release. `agro node destroy` takes `--keep-volume`. Reason: decision 6 puts every node verb under `agro node`.
 17. Console sizes (decided): the ADR lists the console values of each size. Reason: one vocabulary, one meaning.
-18. Old console profiles (decided): K1 stands. Reason: neither old profile gives the host socket.
+18. Old console profiles (decided; operator revision on 2026-12-17): for one release, `agro` maps to `brain` and `sandbox` maps to `hand` (K1). Reason: the console web UI sends `agro` for Brain (agro-console apps/web/components/node-role.ts:3). A brain token that sends `agro` gets HTTP 403, the same as for `brain` (K2).
 19. Console dockerd (decided): each console VM runs its own dockerd with no host socket, so the console diagram stands. Reason: the VM is the boundary.
 20. Console brain destroy test (decided): the console API refuses (decision 10), and C6 adds a test. Reason: a test holds decision 10.
 21. Roles (decided; operator decision on 2026-12-15): guidance for users and docs, not a CLI rule.
@@ -203,7 +203,7 @@ The docker socket gives host root (#1756 decision 8).
 | 1 `base` | Decision 1, the tier name `sandbox`. | `--profile sandbox`: a tautology. | The banner and the docs rename the tier (E8). |
 | 2 brain scope | Decision 9, the manual `agro workspace create` and `agro harness install` steps. Decision 7, the flag `--docker-socket`. | `--profile brain` as the socket only: the manual steps stay. | A brain create needs the network for the harness install. |
 | 3 sizes | None. #1756 has no size decision. | Keep docker `nN` and change the console names: the console default changes. Separate size flags per provider: two size vocabularies. Docker N GB with N/2 CPUs: `n16` to `n64` get more CPUs on docker than on the console. | Docker `--spec` changes meaning, and the CLI prints the old and the new meaning on stderr for one release (E5). |
-| K1 console profiles | None. #1756 covers docker nodes. | Map `agro` to `brain`: an `agro` node has no host socket. Keep `agro` and `sandbox`: two vocabularies. | Existing console nodes read as `hand`, and the API maps the old names for one release (C1). |
+| K1 console profiles | None. #1756 covers docker nodes. | Map both old profiles to `hand`: the console web UI sends `agro` for Brain (agro-console apps/web/components/node-role.ts:3). Keep `agro` and `sandbox`: two vocabularies. | For one release, the API maps `agro` to `brain` and `sandbox` to `hand` (C1). A brain token that sends `agro` gets HTTP 403, as for `brain`. |
 | K2 console brain | None. #1756 covers docker nodes. | A brain token creates a brain: a brain then multiplies its authority without the operator. | The C6 enforcement (console § Authority). |
 | K3 exe.dev | None. #1756 covers docker nodes. | Keep exe.dev outside the profiles: two vocabularies. | exe.dev gains `--profile`, and a brain create or destroy needs `--operator` (C7). |
 | 4 alias | Decision 10, the rule "no deprecation window", for this rename only. | No window: users break twice in two releases. | The CLI keeps the `agro hands` parser for one release. |
@@ -220,7 +220,7 @@ The docker socket gives host root (#1756 decision 8).
 | 15 `agro hands` refusal | None. | The generic unknown-verb error: the error does not name the new door. | Old scripts exit 1 with the new command (E1). |
 | 16 top-level verbs | #1710 option 3, with decision 6. | Both stay: two doors for one intent. | `agro shell` and `agro destroy` end after one release (E1, E7). |
 | 17 console sizes | None. | Docker values only: one size name gets two meanings. | The console team confirms the values (precondition in C4). |
-| 18 K1 stands | None. | Remap an old profile: no evidence shows one exceeds `hand`. | If one exceeds `hand`, C1 stops (precondition in C1). |
+| 18 K1 revised | None. | Map `agro` to `hand`: the console web UI sends `agro` for Brain (agro-console apps/web/components/node-role.ts:3). | `agro` maps to `brain` and needs `--operator` (K2). If `sandbox` exceeds `hand`, C1 stops (precondition in C1). |
 | 19 console dockerd | None. | Drop dockerd from the diagram: it contradicts the console design. | The console team confirms before C3 (precondition in C3). |
 | 20 console destroy test | None. | C6 changes the API: decision 10 needs a change only if the API permits the destroy. | C6 adds a test; if the API permits the destroy, C6 changes the API (precondition in C6). |
 | 21 roles | None. | Build and test on the hand: they compete with the dev server for the CPUs and memory of the hand. A CLI rule that refuses a test on a hand: the CLI cannot see the intent of a command. | The docs show a base for build and test and a hand for the dev server (E10). |
@@ -266,7 +266,7 @@ Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E
 - A hand from a brain graduates from the host: `agro node recreate <name> --profile brain` (decision 12).
 - Existing exe.dev nodes have no profile today (lifecycle-commands.md:856-858) and run `agro` (lifecycle-commands.md:871-872), so each reads as `hand` (precondition in C7).
 - Registry sandboxes, for example `agro-sbx-local`, follow the path of lifecycle-commands.md:117-122 with the new verbs: `agro node destroy <name> --keep-volume`, `agro node create <name> --profile brain --volume <volume>`, then `agro node shell <name>`. Each registry sandbox keeps its name, which still matches `agro-*`.
-- Existing console nodes (console C1): during the alias window, the CLI maps `--profile agro` and `--profile sandbox` to `hand` (K1) and prints the new name. After the API map ends, each old node keeps running and reads as `hand`.
+- Existing console nodes (console C1): during the alias window, the CLI maps `--profile agro` to `brain` and `--profile sandbox` to `hand` (K1) and prints the new name. After the API map ends, each old node keeps running. An old `agro` node reads as `brain`, and an old `sandbox` node reads as `hand`.
 - Node user (docker only): each existing docker node keeps the user `sandbox` until a recreate on the new image (decision 22, E11). The CLI reaches a docker node without the login-user label as `sandbox`. New docker images keep the symlink `/home/sandbox → /home/mifunetu` for one release, and the next release removes the symlink. Each stored git remote `sandbox@<host>` of a docker node needs a new URL. Console nodes keep the user `sandbox` and need no migration.
 
 ## Open decisions

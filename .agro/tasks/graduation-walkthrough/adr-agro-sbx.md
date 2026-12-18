@@ -77,7 +77,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
   `--memory` and `--cpus` are new docker-only overrides. The console refuses them and names `--spec` (C4). exe.dev `--spec` exits 1 until the operator confirms the exe.dev sizes (decision 13).
 - Docker brain authority (decision 7): host only. Inside a brain, the CLI refuses `create --profile brain`, `recreate --profile brain`, and the destroy of a brain. The CLI detects a brain by `/var/run/docker.sock` plus the `agro` install (tier-banner.sh:25-33).
 - Host recreate (decision 12): the host recreates a docker hand of either mode. The "other mode" refusal goes away.
-- Console and exe.dev (K1–K3, decisions 10, 18, 19, 20): the old console profiles `agro` and `sandbox` map to `hand` for one release. A console brain needs `--operator`. The console API refuses the destroy of an operator-made brain from a brain token. exe.dev gets the same profiles; a brain create or destroy needs `--operator`.
+- Console and exe.dev (K1–K3, decisions 10, 18, 19, 20): for one release, the old console profile `agro` maps to `brain`, and `sandbox` maps to `hand` (operator revision on 2026-12-17: the console web UI sends `agro` for Brain, agro-console apps/web/components/node-role.ts:3). A brain token that sends `agro` gets HTTP 403, the same as for `brain`. A console brain needs `--operator`. The console API refuses the destroy of an operator-made brain from a brain token. exe.dev gets the same profiles; a brain create or destroy needs `--operator`.
 - Operator credentials on a brain (decision 9): a documented rule only.
 - Vocabulary (decision 5): "sandbox" as a noun means a node of each profile, and the CLI noun is `node`. The other uses keep one meaning each (registry sandbox, `--sandbox` of `agro config`, the `.devcontainer/` sandbox, the `/etc/agro/sandbox` marker). Decision 22 renames the `sandbox` user.
 - Node user (decision 22, operator decision on 2026-12-15): the login user of the image `mifunetu` is `mifunetu`, uid 1000 (unchanged), home `/home/mifunetu`. The prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`. Reason: the user name matches the image name, so the prompt names the image that a visitor is in. Today the user is `sandbox` (current: .devcontainer/Dockerfile:64, 107-108). This applies to docker nodes. Console nodes keep the user `sandbox`. Epic: E11.
@@ -102,7 +102,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 
 - `--docker-socket`, replaced by `--profile brain`.
 - The `agro hands` noun, and the top-level `agro shell` and `agro destroy`, after the alias release.
-- The console profiles `agro` and `sandbox`, mapped to `hand` for one release (K1).
+- The console profiles `agro` and `sandbox`, mapped to `brain` and `hand` for one release (K1).
 - The manual `agro workspace create` and `agro harness install` steps for a new brain. The verbs stay for repair.
 - The "other mode" `recreate` refusal.
 - The docker scale "N CPUs and 2N GiB".
