@@ -681,8 +681,8 @@ function handSources(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: st
   return [consoleSource(io, deps, operator, prefix), commandSource(deps, "exedev"), commandSource(deps, "docker")];
 }
 
-export function allHandSources(io: HandsIO, overrides: Partial<HandsDeps> = {}, prefix = "agro"): HandSource[] {
-  return handSources(io, { ...defaultDeps(), ...overrides }, false, prefix);
+export function allHandSources(io: HandsIO, overrides: Partial<HandsDeps> = {}, prefix = "agro", operator = false): HandSource[] {
+  return handSources(io, { ...defaultDeps(), ...overrides }, operator, prefix);
 }
 
 interface ListFlags {
@@ -1778,6 +1778,11 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
   };
 }
 
+export function defaultHandProviderId(overrides: Partial<HandsDeps> = {}): HandProviderId {
+  const deps = { ...defaultDeps(), ...overrides };
+  return resolveHandProviderId(deps.env, deps.userHome());
+}
+
 export function dockerHandProvider(overrides: Partial<HandsDeps> = {}): DockerHandProvider {
   return createDockerProvider(dockerDeps({ ...defaultDeps(), ...overrides }));
 }
@@ -1786,7 +1791,7 @@ type GlobalFlags =
   | { ok: true; provider: string | undefined; operator: boolean; args: string[] }
   | { ok: false; error: string };
 
-function takeGlobalFlags(args: string[]): GlobalFlags {
+export function takeGlobalFlags(args: string[]): GlobalFlags {
   const end = args.includes("--") ? args.indexOf("--") : args.length;
   const kept: string[] = [];
   let provider: string | undefined;

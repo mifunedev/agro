@@ -209,6 +209,60 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls).toEqual([]);
   });
 
+  it("restricts the lookup to the --provider hand source", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const out = io();
+    const sources = [source("console", [hand("twin")]), source("exedev", "exe.dev unreachable"), source("docker", [hand("twin", "sandbox@10.0.0.9")])];
+
+    expect(await runShellCommand({ bin: "agro", name: "twin", provider: "docker", run, handSources: () => sources }, out.io)).toBe(0);
+    expect(out.err()).toBe("");
+    expect(calls.map((call) => call.args.slice(-2))).toEqual([["sandbox@10.0.0.9", HAND_LOGIN_SHELL]]);
+  });
+
+  it("skips a registered sandbox of the same name under --provider", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+
+    expect(await runShellCommand({ bin: "agro", name: "box", provider: "docker", run, handSources: () => [source("docker", [hand("box")])] }, io().io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["ssh"]);
+  });
+
+  it("gives the hand sources operator authority under --operator", async () => {
+    registry();
+    const { run } = recorder();
+    const handSources = vi.fn((_operator: boolean) => [source("console", [hand("op")])]);
+
+    expect(await runShellCommand({ bin: "agro", name: "op", operator: true, run, handSources }, io().io)).toBe(0);
+    expect(handSources).toHaveBeenCalledWith(true);
+  });
+
+  it("looks up without operator authority by default", async () => {
+    registry();
+    const { run } = recorder();
+    const handSources = vi.fn((_operator: boolean) => [source("console", [hand("op")])]);
+
+    expect(await runShellCommand({ bin: "agro", name: "op", run, handSources }, io().io)).toBe(0);
+    expect(handSources).toHaveBeenCalledWith(false);
+  });
+
+  it.each([
+    [{ provider: "nimbus" }, "agro node shell: --provider must be one of"],
+    [{ provider: "docker", operator: true }, "agro node shell: --operator applies only to console hands"],
+    [{ provider: "docker", name: undefined }, "agro node shell: --provider applies to a hand"],
+    [{ operator: true, name: undefined }, "agro node shell: --operator applies to a hand"],
+  ])("refuses %j with a message that names the flag", async (flags, message) => {
+    registry("solo");
+    const { calls, run } = recorder();
+    const handSources = vi.fn(() => [] as HandSource[]);
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "box", run, handSources, ...flags }, out.io)).toBe(1);
+    expect(out.err()).toContain(message);
+    expect(handSources).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
   it("keeps the sandbox-only path without a name and without a hand lookup", async () => {
     registry("solo");
     const { calls, run } = recorder();
@@ -262,6 +316,10 @@ function dockerKey(...args: string[]): string {
 
 function insideSandbox(): void {
   vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
+}
+
+function defaultProvider(provider: HandProviderId): void {
+  writeFileSync(join(process.env.AGRO_HOME!, "config.json"), `${JSON.stringify({ hands: { provider } })}\n`);
 }
 
 describe("agro node destroy <name> without a cross-provider lookup", () => {
@@ -343,13 +401,43 @@ describe("agro node destroy <name> without a cross-provider lookup", () => {
     expect(calls).toEqual([]);
   });
 
-  it("fails closed when the brain check fails", async () => {
+  it("fails closed when the brain check fails under the docker default provider", async () => {
     registry();
+    defaultProvider("docker");
     const failing = { brain: async () => ({ ok: false as const, error: "docker is not reachable: no daemon" }) } as unknown as DockerHandProvider;
     const out = capture();
 
     expect(await runDestroyCommand({ bin: "agro", name: "h1", yes: true, dockerHands: () => failing }, out.io)).toBe(1);
     expect(out.err()).toBe("agro node destroy: docker is not reachable: no daemon\n");
+    expect(vi.mocked(runHands)).not.toHaveBeenCalled();
+  });
+
+  it.each<[string, HandProviderId | undefined]>([
+    ["the console default provider", "console"],
+    ["the exedev default provider", "exedev"],
+    ["no configured provider", undefined],
+  ])("skips the brain check with Docker unreachable under %s and destroys the hand", async (_label, provider) => {
+    registry();
+    if (provider !== undefined) defaultProvider(provider);
+    const brain = vi.fn(async () => ({ ok: false as const, error: "docker is not reachable: no daemon" }));
+    const dockerHands = vi.fn(() => ({ brain }) as unknown as DockerHandProvider);
+    vi.mocked(runHands).mockResolvedValueOnce(0);
+
+    expect(await runDestroyCommand({ bin: "agro", name: "h1", yes: true, dockerHands }, capture().io)).toBe(0);
+    expect(brain).not.toHaveBeenCalled();
+    expect(dockerHands).not.toHaveBeenCalled();
+    expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["destroy", "h1", "--yes"]);
+  });
+
+  it("reports a malformed default provider and stops before the hand destroy", async () => {
+    registry();
+    writeFileSync(join(process.env.AGRO_HOME!, "config.json"), `${JSON.stringify({ hands: { provider: "nimbus" } })}\n`);
+    const dockerHands = vi.fn(docker(BRAIN).provider);
+    const out = capture();
+
+    expect(await runDestroyCommand({ bin: "agro", name: "h1", yes: true, dockerHands }, out.io)).toBe(1);
+    expect(out.err()).toMatch(/^agro node destroy: /);
+    expect(dockerHands).not.toHaveBeenCalled();
     expect(vi.mocked(runHands)).not.toHaveBeenCalled();
   });
 
@@ -364,6 +452,7 @@ describe("agro node destroy <name> without a cross-provider lookup", () => {
 
   it("asks for the typed brain name and removes the brain on the right answer", async () => {
     registry();
+    defaultProvider("docker");
     const node = docker(BRAIN);
     const out = capture(["brain"]);
 
@@ -375,6 +464,7 @@ describe("agro node destroy <name> without a cross-provider lookup", () => {
 
   it("skips the brain prompt under --yes", async () => {
     registry();
+    defaultProvider("docker");
     const node = docker(BRAIN);
     const out = capture(["unused"]);
 
@@ -385,6 +475,7 @@ describe("agro node destroy <name> without a cross-provider lookup", () => {
 
   it("refuses a brain without a terminal and without --yes", async () => {
     registry();
+    defaultProvider("docker");
     const node = docker(BRAIN);
     const out = capture();
 

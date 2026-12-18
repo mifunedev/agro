@@ -29,6 +29,7 @@ import {
 } from "../lib/registry.js";
 import type { HandSource, HandsDeps, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
+import { HAND_PROVIDER_IDS, isHandProviderId } from "../lib/host-config.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import * as prompt from "../lib/prompt.js";
 
@@ -152,7 +153,9 @@ export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
 }
 
 export interface ShellCommandOptions extends SandboxTargetOptions {
-  handSources?: () => HandSource[];
+  handSources?: (operator: boolean) => HandSource[];
+  provider?: string;
+  operator?: boolean;
 }
 
 function registeredSandbox(name: string): boolean {
@@ -184,13 +187,34 @@ function sshToHand(
   return r.status ?? 255;
 }
 
+function shellFlagRefusal(opts: ShellCommandOptions): string | undefined {
+  const operator = opts.operator === true;
+  if (opts.provider === undefined && !operator) return undefined;
+  const flag = opts.provider !== undefined ? "--provider" : "--operator";
+  if (opts.name === undefined) return `${flag} applies to a hand; name the hand to open`;
+  if (opts.provider !== undefined && !isHandProviderId(opts.provider)) {
+    return `--provider must be one of ${HAND_PROVIDER_IDS.join(", ")}`;
+  }
+  if (operator && opts.provider !== undefined && opts.provider !== "console") return "--operator applies only to console hands";
+  return undefined;
+}
+
 export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO): Promise<number> {
+  const refusal = shellFlagRefusal(opts);
+  if (refusal !== undefined) {
+    io.stderr(`${opts.bin} node shell: ${refusal}\n`);
+    return 1;
+  }
   const name = opts.name;
   if (name === undefined) return runShell(opts, io);
-  const sandbox = registeredSandbox(name);
+  const operator = opts.operator === true;
+  const explicitHand = opts.provider !== undefined || operator;
+  const sandbox = !explicitHand && registeredSandbox(name);
   if (sandbox) resolveSandboxTarget(opts, `${opts.bin} shell`);
   const { allHandSources, handsNamed, listAllHands, providersOf, sshOptions } = await import("./hands.js");
-  const sources = opts.handSources?.() ?? allHandSources(io, {}, opts.bin);
+  const sources = (opts.handSources?.(operator) ?? allHandSources(io, {}, opts.bin, operator)).filter(
+    (source) => opts.provider === undefined || source.provider === opts.provider,
+  );
   const fanOut = await listAllHands({ sources, stderr: io.stderr });
   const matches = handsNamed(fanOut, name);
   if (sandbox && matches.length > 0) {
@@ -421,12 +445,21 @@ export async function runDestroyCommand(opts: DestroyCommandOptions, io: Lifecyc
   if (name === undefined || (!explicitHand && registeredSandbox(name))) return runDestroy(opts, io);
   const hands = await import("./hands.js");
   if (!explicitHand && !runningInsideSandbox()) {
-    const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider(opts.handsDeps)).brain(name);
-    if (!brain.ok) {
-      io.stderr(`${opts.bin} node destroy: ${brain.error}\n`);
+    let provider: string;
+    try {
+      provider = hands.defaultHandProviderId(opts.handsDeps);
+    } catch (error) {
+      io.stderr(`${opts.bin} node destroy: ${error instanceof Error ? error.message : String(error)}\n`);
       return 1;
     }
-    if (brain.value !== undefined) return runDestroy(opts, io);
+    if (provider === "docker") {
+      const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider(opts.handsDeps)).brain(name);
+      if (!brain.ok) {
+        io.stderr(`${opts.bin} node destroy: ${brain.error}\n`);
+        return 1;
+      }
+      if (brain.value !== undefined) return runDestroy(opts, io);
+    }
   }
   if (opts.keepVolume === true) {
     io.stderr(`${opts.bin} node destroy: --keep-volume applies to a registered sandbox or a brain, not to the hand \`${name}\`\n`);

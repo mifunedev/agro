@@ -41,7 +41,7 @@ import {
 import { isRetiredVerb, retiredVerbRefusal } from "./retired-verbs.js";
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
 import { runAuth } from "./commands/auth.js";
-import { handsAliasNotice, runHands } from "./commands/hands.js";
+import { handsAliasNotice, runHands, takeGlobalFlags } from "./commands/hands.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
 import {
@@ -1375,12 +1375,23 @@ async function main(input: string[]): Promise<number> {
     );
   }
 
-  if (first === "shell" || (first === "node" && second === "shell")) {
-    const command = first === "node" ? "node shell" : "shell";
-    const a = parsedArgs(parseShellArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printShellHelp(bin, command));
+  const nodeFlags = first === "node" ? takeGlobalFlags(argv.slice(1)) : undefined;
+  const nodeShell = nodeFlags?.ok === true && nodeFlags.args[0] === "shell" ? nodeFlags : undefined;
+  if (first === "shell" || nodeShell !== undefined) {
+    const command = nodeShell !== undefined ? "node shell" : "shell";
+    const rest = nodeShell !== undefined ? nodeShell.args.slice(1) : argv.slice(1);
+    const a = parsedArgs(parseShellArgs(rest, bin, command), () => printShellHelp(bin, command));
     if (typeof a === "number") return a;
     if (first === "shell") process.stderr.write(aliasNotice(bin, "shell", a.name));
-    return await runShellCommand(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
+    return await runShellCommand(
+      {
+        bin,
+        ...(a.name !== undefined ? { name: a.name } : {}),
+        ...(nodeShell?.provider !== undefined ? { provider: nodeShell.provider } : {}),
+        ...(nodeShell?.operator === true ? { operator: true } : {}),
+      },
+      stdio(),
+    );
   }
 
   if (input[0] === "hands" && second === "destroy") return await runHands(argv.slice(1), stdio(), {}, bin);

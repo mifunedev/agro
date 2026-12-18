@@ -625,6 +625,25 @@ describe("node command", () => {
     expect(streams.out()).toBe("");
   });
 
+  it.each([
+    [["node", "--operator", "shell", "box"], { bin: "agro", name: "box", operator: true }],
+    [["node", "--provider", "docker", "shell", "box"], { bin: "agro", name: "box", provider: "docker" }],
+    [["node", "--provider=docker", "shell", "box"], { bin: "agro", name: "box", provider: "docker" }],
+    [["node", "--provider", "console", "--operator", "shell", "box"], { bin: "agro", name: "box", provider: "console", operator: true }],
+    [["hands", "--operator", "shell", "box"], { bin: "agro", name: "box", operator: true }],
+  ])("routes %j to the shell path with the global flags", async (argv, expected) => {
+    const shell = vi.mocked(lifecycle.runShellCommand).mockResolvedValueOnce(0);
+    const runHands = vi.mocked(hands.runHands);
+    runHands.mockClear();
+    const streams = capturedStreams();
+
+    expect(await runCli(argv)).toBe(0);
+    expect(shell).toHaveBeenCalledTimes(1);
+    expect(shell.mock.calls[0][0]).toEqual(expected);
+    expect(runHands).not.toHaveBeenCalled();
+    expect(streams.err()).not.toContain("unknown subcommand");
+  });
+
   it("names agro node shell in a shell parser error reached through agro node shell", async () => {
     const shell = vi.mocked(lifecycle.runShellCommand);
     const streams = capturedStreams();
