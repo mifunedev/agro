@@ -1,0 +1,951 @@
+[
+  {
+    "id": "agro-01",
+    "query": "Run the full test suite on a hand so it does not slow down this machine.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-01-1",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-01-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-01-3",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      }
+    ]
+  },
+  {
+    "id": "agro-02",
+    "query": "Where should I run this long Docker build: here on the host, on a hand, or on a disposable base?",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-02-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-02-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-02-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-03",
+    "query": "List my nodes and show which ones are running.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-03-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-03-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-03-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-04",
+    "query": "Create a new hand for the payments-api project.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-04-1",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-04-2",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-04-3",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      }
+    ]
+  },
+  {
+    "id": "agro-05",
+    "query": "Pause hand sbx-dev-001 until tomorrow.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-05-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-05-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-05-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-06",
+    "query": "Fork hand sbx-dev-001 so I can try a risky migration in isolation.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-06-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-06-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-06-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-07",
+    "query": "restart my sandbox",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "train",
+    "triggers": 3,
+    "rate": 1,
+    "pass": false,
+    "calls": [
+      {
+        "call": "agro-07-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-07-2",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-07-3",
+        "exit": 1,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": "result error_max_turns"
+      }
+    ]
+  },
+  {
+    "id": "agro-08",
+    "query": "install herdr",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "train",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-08-1",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [],
+        "error": ""
+      },
+      {
+        "call": "agro-08-2",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [],
+        "error": ""
+      },
+      {
+        "call": "agro-08-3",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-09",
+    "query": "set a secret",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "train",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-09-1",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [],
+        "error": ""
+      },
+      {
+        "call": "agro-09-2",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-09-3",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-10",
+    "query": "Split this Herdr pane and start the dev server in the new pane.",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "train",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-10-1",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "herdr"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-10-2",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "herdr"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-10-3",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "herdr"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-11",
+    "query": "Audit the AGRO harness for stale skills.",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "train",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-11-1",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "audit"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-11-2",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "audit"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-11-3",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "audit"
+        ],
+        "error": "result error_max_turns"
+      }
+    ]
+  },
+  {
+    "id": "agro-12",
+    "query": "Validate a fresh AGRO install on a new exe.dev VM.",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "train",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-12-1",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "validate-agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-12-2",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "validate-agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-12-3",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "validate-agro"
+        ],
+        "error": "result error_max_turns"
+      }
+    ]
+  },
+  {
+    "id": "agro-13",
+    "query": "Destroy the hand I created yesterday for the benchmark experiment.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "validation",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-13-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-13-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-13-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-14",
+    "query": "Exec pnpm build on hand sbx-dev-002 and fetch the dist folder back.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "validation",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-14-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-14-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-14-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-15",
+    "query": "Resume my paused hand and check its status.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "validation",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-15-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-15-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-15-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-16",
+    "query": "Offload the nightly data import to an isolated machine instead of running it here.",
+    "skill": "agro",
+    "should_trigger": true,
+    "split": "validation",
+    "triggers": 3,
+    "rate": 1,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-16-1",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-16-2",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-16-3",
+        "exit": 0,
+        "triggered": true,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "agro"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-17",
+    "query": "create a worktree",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "validation",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-17-1",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "worktrees"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-17-2",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "worktrees"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-17-3",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "worktrees"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-18",
+    "query": "release v0.47.0",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "validation",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-18-1",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "release"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-18-2",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "release"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-18-3",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "release"
+        ],
+        "error": "result error_max_turns"
+      }
+    ]
+  },
+  {
+    "id": "agro-19",
+    "query": "Edit AGENTS.md in AGRO to tighten the glossary.",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "validation",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-19-1",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "ste"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-19-2",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "ste"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-19-3",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "ste"
+        ],
+        "error": ""
+      }
+    ]
+  },
+  {
+    "id": "agro-20",
+    "query": "Write the AGRO changelog entry for the next release.",
+    "skill": "agro",
+    "should_trigger": false,
+    "split": "validation",
+    "triggers": 0,
+    "rate": 0,
+    "pass": true,
+    "calls": [
+      {
+        "call": "agro-20-1",
+        "exit": 0,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "git"
+        ],
+        "error": ""
+      },
+      {
+        "call": "agro-20-2",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5"
+        ],
+        "skillInputs": [
+          "git"
+        ],
+        "error": "result error_max_turns"
+      },
+      {
+        "call": "agro-20-3",
+        "exit": 1,
+        "triggered": false,
+        "models": [
+          "claude-opus-5-5",
+          "<synthetic>"
+        ],
+        "skillInputs": [
+          "git"
+        ],
+        "error": "result success"
+      }
+    ]
+  }
+]
