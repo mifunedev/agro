@@ -20,14 +20,15 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 2c9f31a9. C1-C5 executed: hands-docker.test.ts new --harness block asserts the provider request (brain and --docker-socket default claude; codex; unknown id, hand, base, no profile, console, exedev exit 1 with no docker call). C6 executed: help test checks [--harness <id>] on the docker usage line and the brain paragraph; manual steps kept for recreate --docker-socket (decision 3A). C7 executed: advisor rerun npx vitest run hands-docker.test.ts 144 passed; pnpm typecheck 0; npx vitest run .agro/cli 2801 passed, 1 failed (baseline clipboard). Accepted deviation: create flags parse before the docker version preflight, so every create parse error runs no docker command.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/lib/hands/provider.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "2c9f31a96c02026cb0c66c24b0b431f485a100bd"
     },
     {
       "id": "US-002",
