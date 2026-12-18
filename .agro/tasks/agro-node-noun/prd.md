@@ -1,6 +1,6 @@
 # PRD: E1, the `agro node` noun
 
-Status: BLOCKED
+Status: DRAFT
 
 Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674e4dd8f424125ec6a8` (v0.52.0). Each `file:line` below refers to that SHA. The spec is `spec-agro.md` on `origin/task/grade-sandbox-spec`, folder `.agro/tasks/graduation-walkthrough/`. The decision record is ADR mifunedev/agro#1766, which the operator accepted on 2026-12-17.
 
@@ -29,7 +29,7 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 **Acceptance Criteria:**
 
 - [ ] `agro node shell <name>` calls the same function as `agro shell <name>` (`runShellCommand`, `.agro/cli/src/cli.ts:1342-1346`). A unit test with a stubbed `runShellCommand` proves the call and its arguments.
-- [ ] `agro node destroy <name> --keep-volume` resolves `<name>` by the rule that Open Question 2 settles. A unit test covers a registry sandbox and a docker hand.
+- [ ] `agro node destroy <name> --keep-volume` resolves `<name>` in the order of `agro shell`: the registry entry first, then the hands of each provider. A unit test covers a registry sandbox and a docker hand.
 - [ ] `agro node destroy <brain>` keeps the typed-name prompt of `agro destroy` (`docs/lifecycle-commands.md:1240` section). `--yes` skips the prompt. Without a terminal and without `--yes`, the command exits 1.
 - [ ] `agro shell <name>` still runs, and stderr carries one line that names `agro node shell <name>`. Exit code and stdout stay unchanged.
 - [ ] `agro destroy <name>` still runs, and stderr carries one line that names `agro node destroy <name>`. Exit code and stdout stay unchanged.
@@ -44,7 +44,8 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 
 - [ ] `agro hands <verb> <args>` runs `agro node <verb> <args>`. Exit code and stdout match the `agro node` form. A unit test proves this for `list`, `exec`, and `destroy`.
 - [ ] `agro hands <verb>` writes one stderr line that names the new command, for example `agro hands list: use agro node list`.
-- [ ] `agro hands create --docker-socket` and `agro hands recreate <name> --docker-socket` map to the brain form that Open Question 1 settles. A unit test proves the mapped arguments.
+- [ ] `agro hands create --docker-socket` and `agro hands recreate <name> --docker-socket` run `agro node create --docker-socket` and `agro node recreate <name> --docker-socket`. A unit test proves the mapped arguments.
+- [ ] Each usage and error line under `agro hands <verb>` names `agro node <verb>`.
 - [ ] The alias line is one constant in `.agro/cli/src/retired-verbs.ts` or `.agro/cli/src/commands/hands.ts`, so that US-008 removes it in one place.
 - [ ] `npx vitest run .agro/cli` exits 0.
 
@@ -54,7 +55,8 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 
 **Acceptance Criteria:**
 
-- [ ] `agro sandbox install` exits 1, and stderr names `agro node create <name> --profile brain` (subject to Open Question 1).
+- [ ] `agro sandbox install` exits 1, and stderr names `agro node create --provider docker --docker-socket`, on the host. E2 changes this text to `--profile brain`.
+- [ ] No refusal and no help text names `--profile brain`. `git grep -n 'profile brain' .agro/cli/src/retired-verbs.ts .agro/cli/src/cli.ts` prints no line.
 - [ ] `agro sandbox list` exits 1, and stderr names `agro node list`.
 - [ ] `agro sandbox upgrade` exits 1, and stderr names `agro node recreate <name>`.
 - [ ] Bare `agro sandbox` exits 1 and lists the three doors above.
@@ -83,7 +85,7 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 
 **Acceptance Criteria:**
 
-- [ ] `.agro/scripts/install.sh:67` prints the brain create command that Open Question 1 settles, with the suffix `(on the host)`.
+- [ ] `.agro/scripts/install.sh:67` prints `agro node create --provider docker --docker-socket (on the host)`.
 - [ ] `.agro/scripts/install.sh:303-304` print the same brain create command and `agro node shell <name>`.
 - [ ] `git grep -n 'agro hands\|agro shell' .agro/scripts/install.sh` prints no line.
 - [ ] The assertions at `.agro/scripts/__tests__/install.test.ts:129` and `:850` change to the new text.
@@ -109,9 +111,9 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 
 - [ ] `external`: the release that ships US-001 to US-007 has a tag before this story starts.
 - [ ] `RETIRED_VERBS` in `.agro/cli/src/retired-verbs.ts` holds `hands`. `agro hands <any verb>` exits 1 with `agro hands: removed. Use agro node <verb>.`
-- [ ] `agro hands create --docker-socket` exits 1, and stderr names the brain form of Open Question 1.
+- [ ] `agro hands create --docker-socket` exits 1, and stderr names the brain create flag that the CLI accepts at that release. If E2 shipped, the flag is `--profile brain`. Otherwise, the flag is `--docker-socket`.
 - [ ] Top-level `agro shell` and `agro destroy` exit 1 and name `agro node shell` and `agro node destroy` (decision 16).
-- [ ] The `agro hands exec` branch of `.agro/hooks/deny-env-dump.sh` stays (Open Question 4).
+- [ ] The `agro hands exec` branch of `.agro/hooks/deny-env-dump.sh` stays (supervisor direction, 2026-12-17).
 - [ ] `npx vitest run .agro/cli .agro/scripts/__tests__/hooks.test.ts` exits 0.
 
 ### US-009: Capture the manual review transcript
@@ -169,7 +171,9 @@ N/A. E1 renames commands and adds no persistent state. Node labels stay as they 
 ## Architectural Decisions
 
 - One handler owns each verb. `agro node`, `agro hands`, `agro shell`, and `agro destroy` call the same functions. No verb gets a second implementation.
-- The noun is a parameter of `runHands`, so that each message names the noun that the user typed or the new noun. Open Question 3 settles which noun the alias messages print.
+- The noun is a parameter of `runHands`, so that each message names `agro node <verb>`. The alias messages also name `agro node <verb>`, after the one alias line.
+- E1 prints only flags that exist. E1 names `--docker-socket` for a brain. E2 owns `--profile` and changes each text.
+- `agro node destroy` resolves a name in the order of `agro shell`: the registry entry first, then the hands of each provider. A brain needs the typed name (spec "Safety rules").
 - The alias stderr line and the alias table live in one module, so that US-008 deletes one block.
 - The hook keeps matching `agro hands exec` after the alias ends. A guard that drops an old spelling of a remote exec costs nothing to keep and protects stale scripts.
 - The canonical source of each primitive is under `.agro/`. No story edits a provider mirror.
@@ -209,15 +213,15 @@ Run each test with `npx vitest run <path>` from the repository root. The root `v
 
 ## Open Questions
 
-1. `<brain create form>`: decision 6 and the E1 row make the `agro sandbox install` refusal and the installer name `agro node create <name> --profile brain`. E2 adds `--profile`, and E2 depends on E1. Which form does E1 print, and does `agro node create` accept `--profile brain` before E2? Options:
-   - A. E1 adds `--profile brain` to `agro node create` and `recreate` as a docker-only synonym of `--docker-socket`. E2 then adds `base` and `hand`.
-   - B. E1 prints `agro node create --provider docker --docker-socket`. E2 changes the text to `--profile brain`.
-   - C. E1 prints `--profile brain` before the flag exists.
-2. `<destroy resolution>`: `agro destroy` acts on registry sandboxes (`runDestroy`). `agro hands destroy` acts on hands and refuses a brain (`docs/lifecycle-commands.md:1072-1075`). Which handler does `agro node destroy <name>` call? The proposal: resolve as `agro shell` does (registry entry first, then hands of each provider), and keep the typed-name prompt for a brain. The spec does not settle this.
-3. `<alias message noun>`: during the alias window, do the usage and error lines of `agro hands <verb>` say `agro node <verb>` or `agro hands <verb>`? The proposal: `agro node <verb>`, after the one alias line.
-4. `<hook after alias>`: does the hook keep the `agro hands exec` match after US-008? The proposal: keep the match. The spec does not settle this.
-5. `<alias-end placement>`: does US-008 ship on this task branch as a second PR, or as its own task after the release? Decision 14 fixes the release, not the branch.
-6. `<issue number>`: the operator opens the issue after approval. The changelog entry of US-007 and `prd.json` need the number.
+1. `<issue number>`: the operator opens the issue after approval of this plan (`/prd` § 7). The changelog entry of US-007 and `prd.json` need the number. This question does not block the plan.
+
+Settled by supervisor direction on 2026-12-17:
+
+- Brain create form: option B. E1 prints `--docker-socket`, and E2 changes the text to `--profile brain`.
+- `agro node destroy` resolution: the registry entry first, then the hands of each provider. A brain needs the typed name.
+- Alias wording: each line under `agro hands <verb>` names `agro node <verb>`.
+- The hook keeps the `agro hands exec` match after the alias ends.
+- US-008 stays in this plan as an `external` story. US-008 lands after the alias release.
 
 ## Acceptance Criteria
 
