@@ -751,7 +751,7 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("docker hands:");
     expect(help).toContain("agro-hand-<name>");
     expect(help).toContain("agro.hand=1");
-    expect(help).toContain("2N GiB");
+    expect(help).toContain("n4 (2 CPUs, 4 GiB)");
     expect(help).toContain("75%");
     expect(help).toContain("docker version");
     expect(help).toContain("`exec` and `fetch` refuse a hand that a brain in\nthe other mode created.");
@@ -1021,6 +1021,53 @@ describe("agro hands create --docker-socket on the host", () => {
       vi.unstubAllEnvs();
     }
   });
+
+  it("prints the old and the new meaning of an explicit --spec on create", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n8"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toContain(
+      "agro node create: --spec n8 on docker now means 4 CPUs and 8 GiB; it meant 8 CPUs and 16 GiB before this release\n",
+    );
+    expect(h.stderr().match(/before this release/g)).toHaveLength(1);
+  });
+
+  it("prints the old and the new meaning of an explicit --spec on fork", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited" }] });
+    const h = harness(r.run);
+    expect(await runHands(["fork", "alpha", "--name", "copy", "--spec=n8"], h.io, h.deps)).toBe(0);
+    expect(h.stderr()).toContain(
+      "agro node fork: --spec n8 on docker now means 4 CPUs and 8 GiB; it meant 8 CPUs and 16 GiB before this release\n",
+    );
+  });
+
+  it.each([
+    [["create", "--provider", "docker", "--name", "dev"]],
+    [["create", "--provider", "docker", "--name", "dev", "--cpus", "2"]],
+    [["fork", "alpha", "--name", "copy"]],
+  ])("prints no size notice without --spec: %j", async (args) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited" }] });
+    const h = harness(r.run);
+    expect(await runHands(args, h.io, h.deps)).toBe(0);
+    expect(h.stderr()).not.toContain("before this release");
+  });
+
+  it("documents the docker size table, the default, --cpus, and --memory in the help", () => {
+    const help = handsHelp("agro");
+    const prose = help.replace(/\s+/g, " ");
+    expect(help).toContain(
+      "agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>]",
+    );
+    expect(help).toContain("agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]");
+    expect(help).toContain("agro node fork <hand> [--spec <spec>] [--name <name>]\n");
+    expect(prose).toContain(
+      "`--spec` takes n2 (1 CPU, 2 GiB), n4 (2 CPUs, 4 GiB), n8 (4 CPUs, 8 GiB), n16 (4 CPUs, 16 GiB), n32 (8 CPUs, 32 GiB), or n64 (8 CPUs, 64 GiB).",
+    );
+    expect(prose).toContain("The default is n4.");
+    expect(prose).toContain("`--cpus <n>` sets the CPUs: a positive number up to the host CPU count, with at most two decimals.");
+    expect(prose).toContain("`--memory <size>` sets the memory: <N>g or <N>m, at least 512m.");
+    expect(prose).toContain("Each flag replaces the value of the spec.");
+    expect(prose).toContain("The fork keeps the CPU and memory limits of the source unless --spec, --cpus, or --memory is given.");  });
 
   it("documents create --profile brain and the --docker-socket alias in the help", () => {
     const help = handsHelp("agro");

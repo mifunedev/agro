@@ -37,6 +37,7 @@ import {
   HAND_LABEL,
   HAND_PREFIX,
   handInstallSet,
+  specMeaningNotice,
   type ContainerChange,
   type DockerDeps,
   type DockerHandProvider,
@@ -218,8 +219,9 @@ export function handsHelp(bin: string): string {
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
   ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
-  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
+  ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
   ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} node update <hand> [--json]
   ${bin} node pause <hand>
@@ -428,12 +430,18 @@ containers. The verbs need no console token. They exit 2 when
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
-goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
-the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
-and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` needs a stopped source; run \`${bin} node pause\`
-first. It runs \`docker commit\` and copies the hand volume. The fork takes
-the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec\` takes
+n2 (1 CPU, 2 GiB), n4 (2 CPUs, 4 GiB), n8 (4 CPUs, 8 GiB), n16 (4 CPUs,
+16 GiB), n32 (8 CPUs, 32 GiB), or n64 (8 CPUs, 64 GiB). The default is n4.
+\`--cpus <n>\` sets the CPUs: a positive number up to the host CPU count,
+with at most two decimals. \`--memory <size>\` sets the memory: <N>g or <N>m,
+at least 512m. Each flag replaces the value of the spec. The label keeps the
+spec name. Swap is off. \`create\` and \`fork\` exit 1 when the memory
+caps of all hands would pass 75% of the host memory.
+\`fork\` needs a stopped source; run \`${bin} node pause\`
+first. It runs \`docker commit\` and copies the hand volume. The fork keeps
+the CPU and memory limits of the source unless --spec, --cpus, or --memory
+is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
 confirmation unless --yes is given. --disposable, --profile, --docker,
@@ -444,7 +452,7 @@ sshHost, sshPort, and installSet: the parsed
 
 \`recreate\` replaces the container of a docker hand with a container from
 the current \`docker run\` spec. The hand keeps its name, image, volume,
-spec, network mode, and run state. First it runs \`docker diff\` on the old
+spec, CPU and memory limits, network mode, and run state. First it runs \`docker diff\` on the old
 container and lists each changed path outside /home/sandbox, except the paths
 that the start script, the --init mount point, and SSH login records write.
 With such paths, \`recreate\` exits 1 and changes nothing.
@@ -1477,6 +1485,11 @@ function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false
   return { ok: true, args: { ref: refs[0], ...values } };
 }
 
+function printSpecMeaning(io: HandsIO, prefix: string, providerId: HandProviderId, spec: string | undefined): void {
+  const notice = providerId === "docker" ? specMeaningNotice(spec) : undefined;
+  if (notice !== undefined) io.stderr(`${prefix}: ${notice}\n`);
+}
+
 async function runFork(
   tokens: string[],
   io: HandsIO,
@@ -1490,6 +1503,7 @@ async function runFork(
     return 1;
   }
   const { ref, ...request } = parsed.args;
+  printSpecMeaning(io, prefix, providerId, request.spec);
   const forked = await provider.fork(ref, request, statusReporter(io, prefix));
   if (!forked.ok) return failed(io, prefix, forked.error);
   const { hand, job } = forked.value;
@@ -2041,6 +2055,7 @@ export async function runHands(
     const create = parseCreate(rest, providerId);
     if (!create.ok) return failed(io, prefix, create.error);
     if (create.notice !== undefined) io.stderr(`${prefix}: ${create.notice}\n`);
+    printSpecMeaning(io, prefix, providerId, create.args.spec);
     const opened = open();
     return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }

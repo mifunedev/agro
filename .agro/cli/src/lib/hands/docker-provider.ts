@@ -300,6 +300,17 @@ function sizeOf(spec: string): NodeSize | undefined {
   return Object.hasOwn(SIZES, spec) ? SIZES[spec] : undefined;
 }
 
+function cpuCount(cpus: number): string {
+  return `${cpus} ${cpus === 1 ? "CPU" : "CPUs"}`;
+}
+
+export function specMeaningNotice(spec: string | undefined): string | undefined {
+  const size = spec === undefined ? undefined : sizeOf(spec);
+  if (spec === undefined || size === undefined) return undefined;
+  const n = Number(spec.slice(1));
+  return `--spec ${spec} on docker now means ${cpuCount(size.cpus)} and ${size.memoryMiB / 1024} GiB; it meant ${cpuCount(n)} and ${2 * n} GiB before this release`;
+}
+
 function memoryMiBOf(value: string): number | undefined {
   const parsed = MEMORY_FLAG.exec(value);
   if (parsed === null) return undefined;

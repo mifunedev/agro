@@ -19,6 +19,7 @@ import {
   GATEWAY_RESTORE_SCRIPT,
   GUARD_SETTINGS,
   ZSHRC_SEED_SCRIPT,
+  specMeaningNotice,
   type DockerDeps,
   type DockerHandProvider,
   type InstallStep,
@@ -365,6 +366,23 @@ function handHostname(calls: Call[]): string | undefined {
 }
 
 function silent(): void {}
+
+describe("specMeaningNotice", () => {
+  it.each([
+    ["n2", "--spec n2 on docker now means 1 CPU and 2 GiB; it meant 2 CPUs and 4 GiB before this release"],
+    ["n4", "--spec n4 on docker now means 2 CPUs and 4 GiB; it meant 4 CPUs and 8 GiB before this release"],
+    ["n8", "--spec n8 on docker now means 4 CPUs and 8 GiB; it meant 8 CPUs and 16 GiB before this release"],
+    ["n16", "--spec n16 on docker now means 4 CPUs and 16 GiB; it meant 16 CPUs and 32 GiB before this release"],
+    ["n32", "--spec n32 on docker now means 8 CPUs and 32 GiB; it meant 32 CPUs and 64 GiB before this release"],
+    ["n64", "--spec n64 on docker now means 8 CPUs and 64 GiB; it meant 64 CPUs and 128 GiB before this release"],
+  ])("names the new and the old meaning of %s", (spec, line) => {
+    expect(specMeaningNotice(spec)).toBe(line);
+  });
+
+  it.each([undefined, "n3", "n128", "abc", "constructor"])("gives no notice for %j", (spec) => {
+    expect(specMeaningNotice(spec)).toBeUndefined();
+  });
+});
 
 describe("docker provider remoteCommand", () => {
   it("wraps the command in a login shell, quotes only unsafe words, and escapes single quotes", () => {
