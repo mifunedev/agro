@@ -4,6 +4,7 @@
   "branchName": "task/1789-agro-node-noun",
   "description": "E1: the agro node noun. agro node <verb> runs each node verb; agro hands, agro shell, and agro destroy stay as aliases for one release; refusals, the secret-exposure hook, the installer, and the verb reference name agro node.",
   "review": true,
+  "blocked": "Review pass 4 at c809f676 found a destroy defect (US-002, lifecycle.ts runDestroyCommand): without --provider or --operator, agro node destroy <hand> runs the docker brain check on the host and exits 1 when Docker is unreachable, so a console or exe.dev hand cannot be destroyed with Docker stopped; agro hands destroy did not need Docker. This follows from the fail-closed ruling but regresses non-docker default providers. Per supervisor direction there is no round 5: operator decision needed. Second finding (US-001/US-003, cli.ts:1378): agro node <global flag> shell <name> is rejected as an unknown subcommand.",
   "userStories": [
     {
       "id": "US-001",
