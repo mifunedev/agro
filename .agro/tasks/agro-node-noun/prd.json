@@ -119,9 +119,18 @@
         ".agro/cli/src/commands/__tests__/hands-project.test.ts",
         ".agro/cli/src/__tests__/retired-verbs.test.ts",
         ".agro/cli/src/__tests__/invalid-entry.test.ts",
-        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/lib/hands/exedev-provider.ts",
+        ".agro/cli/src/lib/execution/runner.ts",
+        ".agro/cli/src/lib/execution/status.ts"
       ],
-      "external": false
+      "external": false,
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -167,8 +176,8 @@
       ],
       "description": "As a new user, I want `.agro/scripts/install.sh` to print the `agro node` commands so that the first commands I type are the current doors.",
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 303aa7c8 (cherry-pick of worker 6e954a5b). C1, C2 executed: sed -n shows install.sh lines 67 and 303-304 with agro node create --provider docker --docker-socket and agro node shell <name>. C3 executed: git grep agro hands|agro shell on install.sh exit 1 (no line). C4 executed: install.test.ts lines 129 and 850 assert the new text; test failed before the script change. C5 executed: npx vitest run install.test.ts 47 passed.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -177,7 +186,8 @@
         ".agro/scripts/install.sh",
         ".agro/scripts/__tests__/install.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "303aa7c8"
     },
     {
       "id": "US-007",
