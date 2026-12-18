@@ -47,7 +47,7 @@
       ],
       "description": "As an operator, I want the hook `.agro/hooks/deny-env-dump.sh` to treat `agro node exec` as a remote exec. Then the rename opens no gap in the secret guard.",
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted at 384115a4 (cherry-pick of worker 5e6e2daf). C1, C2 reasoned from diff: REMOTE_EXEC and the perl branch match (hands|node) exec. C3 executed: grep shows both deny messages name agro node exec and agro hands exec. C4 executed: new deny cases for printenv, os.environ heredoc, base64 decode through agro node exec; old cases kept. C5 executed: npx vitest run hooks.test.ts agy-hooks.test.ts exit 0. Round 1 (review finding, security, pre-existing gap that the new noun repeats): 9c68288c lets --provider[=]X and --operator sit between the noun and exec in the regex and the perl check; hooks.test.ts and agy-hooks.test.ts 443 passed (advisor rerun); the --operator case failed before the fix.",
       "dependsOn": [],
       "files": [
@@ -56,7 +56,7 @@
       ],
       "external": false,
       "commit": "9c68288c",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-002",
