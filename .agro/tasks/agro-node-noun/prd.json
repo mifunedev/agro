@@ -290,5 +290,6 @@
     }
   ],
   "pr": 1790,
-  "reviewed": "55d6b46b2fefd73e35b60b3a346a96a779456df5"
+  "reviewed": "55d6b46b2fefd73e35b60b3a346a96a779456df5",
+  "blocked": "Review pass 6 at fe11e681 found new destroy defects (operator decision needed; no round 7 without approval). (1) cli.ts:1232 aliasNotice drops the user flags: agro destroy proj --keep-volume suggests agro node destroy proj, which deletes the volumes it meant to keep. (2) agro destroy <brain> (no registry entry) points to agro node destroy <brain>, which refuses a brain under the plain alias, so no replacement door destroys or moves a brain after the alias ends; agro destroy with no name points to a node destroy that needs a name. (3) The shared destroy help lists --yes, -y but parseDestroyArgs rejects -y for agro destroy. (4) agro node destroy picks a registry sandbox silently when a hand has the same name, while agro node shell refuses that ambiguity (by the plain-alias design; candidate for E7)."
 }
