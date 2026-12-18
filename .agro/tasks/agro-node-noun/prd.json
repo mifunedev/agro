@@ -202,8 +202,8 @@
       ],
       "description": "As a release reader, I want one changelog entry for the noun, the aliases, and the hook change. Then the release notes name the new door. The edits to `docs/lifecycle-commands.md` moved to E10 (supervisor direction, 2026-12-17). The file is an instruction file of the sandbox-routing replay, and E10 runs the one approved replay.",
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at a492d04a + 937798e4 (round 1: supervisor direction moved the docs/lifecycle-commands.md edits to E10 after they staled the sandbox-routing replay provenance). C1 executed: git diff 03d80e8a -- CHANGELOG.md shows one Changed entry with the #1789 link (225 chars). C2, C4 executed: npx vitest run sandbox-routing, docs-reference, docs tests 75 passed with slack-lock. C3 executed: git diff 03d80e8a -- docs/lifecycle-commands.md prints 0 lines. Worker full run saw one slack-lock.test failure; it passed 3 times alone and in the advisor rerun (flake).",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -220,7 +220,8 @@
         ".agro/scripts/__tests__/sandbox-routing.test.ts"
       ],
       "external": false,
-      "rounds": 1
+      "rounds": 1,
+      "commit": "937798e4"
     },
     {
       "id": "US-009",
