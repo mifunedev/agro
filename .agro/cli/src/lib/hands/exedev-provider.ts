@@ -8,7 +8,7 @@ import {
 } from "./provider.js";
 
 export const HAND_TAG = "agro-hand";
-export const CONTAINER_REFUSAL = "cannot identify this brain inside a container; run agro hands from the brain host";
+export const CONTAINER_REFUSAL = "cannot identify this brain inside a container; run agro node from the brain host";
 export const EXEDEV_MIN_POLL_MS = 5000;
 export const KEY_REMEDY =
   'register this brain\'s SSH public key with your exe.dev account: ssh exe.dev ssh-key add "<public key>"';
@@ -199,7 +199,7 @@ export function createExedevProvider(deps: ExedevDeps): HandProvider {
       const output = parseVmOutput(created.value);
       const target = output.vm_name ?? name;
       if (target === undefined) {
-        return { ok: false, error: "ssh exe.dev new named no vm_name; run agro hands list to find the hand" };
+        return { ok: false, error: "ssh exe.dev new named no vm_name; run agro node list to find the hand" };
       }
       return awaitRunning(target, output.ssh_dest ?? null, onStatus);
     },

@@ -769,7 +769,7 @@ describe("docker provider pinned install", () => {
     const { provider, calls } = setup(created({ [installStep("alpha", "verify")]: { status: 1, stdout: "", stderr: `${stderr}\n` } }));
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: `agro install on hand alpha failed at step verify: docker exec failed with status 1: ${stderr}; the hand container stays; run agro hands destroy alpha`,
+      error: `agro install on hand alpha failed at step verify: docker exec failed with status 1: ${stderr}; the hand container stays; run agro node destroy alpha`,
     });
     const ran = execScripts(calls).map((args) => args.at(-1));
     expect(ran).not.toContain(scriptOf("link"));
@@ -788,7 +788,7 @@ describe("docker provider pinned install", () => {
       const { provider, calls } = setup(created({ [installStep("alpha", step)]: { status: 1, stdout: "", stderr: "npm ERR! boom\n" } }));
       expect(await provider.create({ name: "alpha" }, silent)).toEqual({
         ok: false,
-        error: `agro install on hand alpha failed at step ${step}: docker exec failed with status 1: npm ERR! boom; the hand container stays; run agro hands destroy alpha`,
+        error: `agro install on hand alpha failed at step ${step}: docker exec failed with status 1: npm ERR! boom; the hand container stays; run agro node destroy alpha`,
       });
       const ran = execScripts(calls).slice(2).map((args) => args.at(-1));
       expect(ran).toEqual(STEPS.slice(0, STEPS.findIndex((s) => s.step === step) + 1).map((s) => s.script));
@@ -810,7 +810,7 @@ describe("docker provider pinned install", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toMatch(/^agro install on hand alpha failed at step verify: /);
-      expect(result.error).toMatch(/; the hand container stays; run agro hands destroy alpha$/);
+      expect(result.error).toMatch(/; the hand container stays; run agro node destroy alpha$/);
     }
     expect(execScripts(calls).map((args) => args.at(-1))).not.toContain(scriptOf("link"));
     expect(execScripts(calls).map((args) => args.at(-1))).not.toContain(scriptOf("record"));
@@ -1377,7 +1377,7 @@ describe("docker provider owner nonce", () => {
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "a volume named agro-hand-alpha already exists; run agro hands destroy alpha to remove a leftover volume after the volume is 10 minutes old",
+      error: "a volume named agro-hand-alpha already exists; run agro node destroy alpha to remove a leftover volume after the volume is 10 minutes old",
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
@@ -1461,7 +1461,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; run agro hands destroy alpha to remove a leftover volume after the volume is 10 minutes old",
+        "could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; run agro node destroy alpha to remove a leftover volume after the volume is 10 minutes old",
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
@@ -1479,7 +1479,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker rm failed with status 1: permission denied; run agro hands destroy alpha",
+        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker rm failed with status 1: permission denied; run agro node destroy alpha",
     });
   });
 
@@ -1510,7 +1510,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro hands destroy alpha after the volume is 10 minutes old",
+        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro node destroy alpha after the volume is 10 minutes old",
     });
   });
 
@@ -2050,7 +2050,7 @@ describe("docker provider stopped-source fork and placement mode", () => {
     const { provider, calls } = setup(forkScript({}, { state }));
     expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
       ok: false,
-      error: "fork needs a stopped source; run agro hands pause alpha first",
+      error: "fork needs a stopped source; run agro node pause alpha first",
     });
     expect(calls.map((c) => c.args.join(" "))).toEqual([inspect("agro-hand-alpha").slice(7)]);
   });
@@ -2597,7 +2597,7 @@ describe("docker provider recreate", () => {
     );
     expect(await provider.recreate("alpha", true)).toEqual({
       ok: false,
-      error: "refusing to recreate alpha: it is paused; run agro hands pause alpha to stop it first",
+      error: "refusing to recreate alpha: it is paused; run agro node pause alpha to stop it first",
     });
     expect(mutations(calls)).toEqual([]);
   });

@@ -337,7 +337,7 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
     const name = deps.env.SANDBOX_NAME || "<name>";
     io.stderr(
       `${PREFIX}: NEEDS-IMAGE: ${AGRO_PRODUCT.bin} ${target} needs baselayer contract ${needed}; this node runs ${runs}; nothing changed\n` +
-        `next (on the host): ${AGRO_PRODUCT.bin} hands recreate ${name}\n`,
+        `next (on the host): ${AGRO_PRODUCT.bin} node recreate ${name}\n`,
     );
     return 1;
   }

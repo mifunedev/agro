@@ -27,8 +27,9 @@ import {
   resolveSandboxEntry,
   type SandboxEntry,
 } from "../lib/registry.js";
-import type { HandSource, ListedHand } from "./hands.js";
+import type { HandSource, HandsDeps, ListedHand } from "./hands.js";
 import { handName } from "../lib/hands/provider.js";
+import { HAND_PROVIDER_IDS, isHandProviderId } from "../lib/host-config.js";
 import type { BrainNode, DockerHandProvider } from "../lib/hands/docker-provider.js";
 import * as prompt from "../lib/prompt.js";
 
@@ -152,7 +153,9 @@ export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
 }
 
 export interface ShellCommandOptions extends SandboxTargetOptions {
-  handSources?: () => HandSource[];
+  handSources?: (operator: boolean) => HandSource[];
+  provider?: string;
+  operator?: boolean;
 }
 
 function registeredSandbox(name: string): boolean {
@@ -171,7 +174,7 @@ function sshToHand(
   const dest = row.hand.sshDest;
   if (dest === null) {
     io.stderr(
-      `hand \`${name}\` on ${row.provider} has no ssh destination; start it with \`${opts.bin} hands resume ${name} --provider ${row.provider}\`\n`,
+      `hand \`${name}\` on ${row.provider} has no ssh destination; start it with \`${opts.bin} node resume ${name} --provider ${row.provider}\`\n`,
     );
     return 1;
   }
@@ -184,13 +187,34 @@ function sshToHand(
   return r.status ?? 255;
 }
 
+function shellFlagRefusal(opts: ShellCommandOptions): string | undefined {
+  const operator = opts.operator === true;
+  if (opts.provider === undefined && !operator) return undefined;
+  const flag = opts.provider !== undefined ? "--provider" : "--operator";
+  if (opts.name === undefined) return `${flag} applies to a hand; name the hand to open`;
+  if (opts.provider !== undefined && !isHandProviderId(opts.provider)) {
+    return `--provider must be one of ${HAND_PROVIDER_IDS.join(", ")}`;
+  }
+  if (operator && opts.provider !== undefined && opts.provider !== "console") return "--operator applies only to console hands";
+  return undefined;
+}
+
 export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO): Promise<number> {
+  const refusal = shellFlagRefusal(opts);
+  if (refusal !== undefined) {
+    io.stderr(`${opts.bin} node shell: ${refusal}\n`);
+    return 1;
+  }
   const name = opts.name;
   if (name === undefined) return runShell(opts, io);
-  const sandbox = registeredSandbox(name);
+  const operator = opts.operator === true;
+  const explicitHand = opts.provider !== undefined || operator;
+  const sandbox = !explicitHand && registeredSandbox(name);
   if (sandbox) resolveSandboxTarget(opts, `${opts.bin} shell`);
   const { allHandSources, handsNamed, listAllHands, providersOf, sshOptions } = await import("./hands.js");
-  const sources = opts.handSources?.() ?? allHandSources(io, {}, opts.bin);
+  const sources = (opts.handSources?.(operator) ?? allHandSources(io, {}, opts.bin, operator)).filter(
+    (source) => opts.provider === undefined || source.provider === opts.provider,
+  );
   const fanOut = await listAllHands({ sources, stderr: io.stderr });
   const matches = handsNamed(fanOut, name);
   if (sandbox && matches.length > 0) {
@@ -407,6 +431,51 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
     io.stdout(`removed the sandbox entry ${root}\n`);
   }
   return code;
+}
+
+export interface HandsDestroyFlags {
+  args: string[];
+  provider?: string;
+  operator?: boolean;
+}
+
+export function handsDestroyArgs(flags: HandsDestroyFlags): string[] {
+  return [
+    ...(flags.provider === undefined ? [] : ["--provider", flags.provider]),
+    ...(flags.operator === true ? ["--operator"] : []),
+    "destroy",
+    ...flags.args,
+  ];
+}
+
+export interface DestroyCommandOptions extends LifecycleOptions, HandsDestroyFlags {
+  handsDeps?: Partial<HandsDeps>;
+}
+
+export async function runDestroyCommand(opts: DestroyCommandOptions, io: LifecycleIO): Promise<number> {
+  const explicitHand = opts.provider !== undefined || opts.operator === true;
+  const name = opts.args.find((token) => !token.startsWith("-"));
+  if (!explicitHand && name !== undefined && registeredSandbox(name)) {
+    const unknown = opts.args.find(
+      (token, i) => i !== opts.args.indexOf(name) && token !== "--yes" && token !== "-y" && token !== "--keep-volume",
+    );
+    if (unknown !== undefined) {
+      io.stderr(`${opts.bin} node destroy: unexpected argument "${unknown}" — a registered sandbox accepts --keep-volume and --yes or -y\n`);
+      return 1;
+    }
+    return runDestroy(
+      {
+        bin: opts.bin,
+        name,
+        yes: opts.args.includes("--yes") || opts.args.includes("-y"),
+        keepVolume: opts.args.includes("--keep-volume"),
+        ...(opts.run !== undefined ? { run: opts.run } : {}),
+      },
+      io,
+    );
+  }
+  const { runHands } = await import("./hands.js");
+  return runHands(handsDestroyArgs(opts), io, opts.handsDeps ?? {}, opts.bin);
 }
 
 export function runGateway(args: string[], opts: LifecycleOptions): number {

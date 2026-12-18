@@ -1,15 +1,25 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { HAND_LOGIN_SHELL, runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
-import { sshOptions, type HandSource } from "../hands.js";
+import { HAND_LOGIN_SHELL, runDestroyCommand, runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
+import { runHands, sshOptions, type HandSource } from "../hands.js";
 import { agroConfigPath } from "../../lib/agro-config.js";
 import type { Hand } from "../../lib/hands/provider.js";
+import { INSPECT_FORMAT } from "../../lib/hands/docker-provider.js";
 import type { HandProviderId } from "../../lib/host-config.js";
 
+vi.mock("../hands.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../hands.js")>();
+  return { ...actual, runHands: vi.fn(actual.runHands) };
+});
+
 const cleanups: string[] = [];
+
+beforeEach(() => {
+  vi.mocked(runHands).mockClear();
+});
 
 afterEach(() => {
   while (cleanups.length > 0) rmSync(cleanups.pop()!, { recursive: true, force: true });
@@ -25,7 +35,8 @@ function registry(...names: string[]): void {
   for (const name of names) {
     const root = join(home, "sandboxes", name);
     mkdirSync(join(root, ".agro", "scripts"), { recursive: true });
-    writeFileSync(agroConfigPath(root), `${JSON.stringify({ version: 1, name })}\n`);
+    writeFileSync(join(root, ".agro", "scripts", "docker-compose.sh"), "#!/usr/bin/env bash\n");
+    writeFileSync(agroConfigPath(root),`${JSON.stringify({ version: 1, name })}\n`);
   }
 }
 
@@ -188,13 +199,67 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(lines.slice(1).join("\n")).toContain("exedev");
   });
 
-  it("refuses a hand without an ssh destination and names agro hands resume", async () => {
+  it("refuses a hand without an ssh destination and names agro node resume", async () => {
     registry();
     const { calls, run } = recorder();
     const out = io();
 
     expect(await runShellCommand({ bin: "agro", name: "zz", run, handSources: () => [source("docker", [hand("zz", null)])] }, out.io)).toBe(1);
-    expect(out.err()).toContain("agro hands resume zz");
+    expect(out.err()).toContain("agro node resume zz");
+    expect(calls).toEqual([]);
+  });
+
+  it("restricts the lookup to the --provider hand source", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const out = io();
+    const sources = [source("console", [hand("twin")]), source("exedev", "exe.dev unreachable"), source("docker", [hand("twin", "sandbox@10.0.0.9")])];
+
+    expect(await runShellCommand({ bin: "agro", name: "twin", provider: "docker", run, handSources: () => sources }, out.io)).toBe(0);
+    expect(out.err()).toBe("");
+    expect(calls.map((call) => call.args.slice(-2))).toEqual([["sandbox@10.0.0.9", HAND_LOGIN_SHELL]]);
+  });
+
+  it("skips a registered sandbox of the same name under --provider", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+
+    expect(await runShellCommand({ bin: "agro", name: "box", provider: "docker", run, handSources: () => [source("docker", [hand("box")])] }, io().io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["ssh"]);
+  });
+
+  it("gives the hand sources operator authority under --operator", async () => {
+    registry();
+    const { run } = recorder();
+    const handSources = vi.fn((_operator: boolean) => [source("console", [hand("op")])]);
+
+    expect(await runShellCommand({ bin: "agro", name: "op", operator: true, run, handSources }, io().io)).toBe(0);
+    expect(handSources).toHaveBeenCalledWith(true);
+  });
+
+  it("looks up without operator authority by default", async () => {
+    registry();
+    const { run } = recorder();
+    const handSources = vi.fn((_operator: boolean) => [source("console", [hand("op")])]);
+
+    expect(await runShellCommand({ bin: "agro", name: "op", run, handSources }, io().io)).toBe(0);
+    expect(handSources).toHaveBeenCalledWith(false);
+  });
+
+  it.each([
+    [{ provider: "nimbus" }, "agro node shell: --provider must be one of"],
+    [{ provider: "docker", operator: true }, "agro node shell: --operator applies only to console hands"],
+    [{ provider: "docker", name: undefined }, "agro node shell: --provider applies to a hand"],
+    [{ operator: true, name: undefined }, "agro node shell: --operator applies to a hand"],
+  ])("refuses %j with a message that names the flag", async (flags, message) => {
+    registry("solo");
+    const { calls, run } = recorder();
+    const handSources = vi.fn(() => [] as HandSource[]);
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "box", run, handSources, ...flags }, out.io)).toBe(1);
+    expect(out.err()).toContain(message);
+    expect(handSources).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
   });
 
@@ -206,5 +271,173 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(await runShellCommand({ bin: "agro", run, handSources }, io().io)).toBe(0);
     expect(handSources).not.toHaveBeenCalled();
     expect(calls).toEqual([{ cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "solo", "zsh"], stdio: "inherit" }]);
+  });
+});
+
+function capture(answers?: string[]): { out: () => string; err: () => string; asked: string[]; io: LifecycleIO } {
+  const out: string[] = [];
+  const err: string[] = [];
+  const asked: string[] = [];
+  const io: LifecycleIO = { stdout: (s) => out.push(s), stderr: (s) => err.push(s) };
+  if (answers !== undefined) {
+    const queue = [...answers];
+    io.ask = async (q) => {
+      asked.push(q);
+      return queue.shift() ?? "";
+    };
+  }
+  return { out: () => out.join(""), err: () => err.join(""), asked, io };
+}
+
+function dockerHost(script: Record<string, RunResult>): { run: LifecycleRunner; calls: string[] } {
+  const calls: string[] = [];
+  const run: LifecycleRunner = (cmd, args) => {
+    const line = [cmd, ...args].join(" ");
+    calls.push(line);
+    return script[line] ?? { status: 1, stdout: "", stderr: `unscripted: ${line}\n` };
+  };
+  return { run, calls };
+}
+
+function dockerKey(...args: string[]): string {
+  return ["docker", ...args].join(" ");
+}
+
+function insideSandbox(): void {
+  vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
+}
+
+describe("agro node destroy <name> as a plain alias", () => {
+  it("sends a registered sandbox to runDestroy and honors --keep-volume", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["box", "--keep-volume", "-y"], run }, capture().io)).toBe(0);
+    expect(vi.mocked(runHands)).not.toHaveBeenCalled();
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args.slice(-1)).toEqual(["down"]);
+  });
+
+  it("keeps the typed-name prompt for a registered sandbox", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const out = capture(["box"]);
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["box"], run }, out.io)).toBe(0);
+    expect(out.asked).toEqual(["Type the sandbox name `box` to destroy it:"]);
+    expect(calls[0].args.slice(-2)).toEqual(["down", "-v"]);
+    expect(vi.mocked(runHands)).not.toHaveBeenCalled();
+  });
+
+  it("refuses a registered sandbox without a terminal and without --yes", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const out = capture();
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["box"], run }, out.io)).toBe(1);
+    expect(out.err()).toContain("refusing to destroy `box` without a terminal");
+    expect(calls).toEqual([]);
+  });
+
+  it("rejects a hand flag on a registered sandbox", async () => {
+    registry("box");
+    const { calls, run } = recorder();
+    const out = capture();
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["box", "--bogus"], run }, out.io)).toBe(1);
+    expect(out.err()).toContain('agro node destroy: unexpected argument "--bogus"');
+    expect(calls).toEqual([]);
+    expect(vi.mocked(runHands)).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [{ provider: "console" }, ["--provider", "console", "destroy", "box", "--yes"]],
+    [{ operator: true }, ["--operator", "destroy", "box", "--yes"]],
+  ])("sends a registered name with %j to the hand destroy", async (flags, expected) => {
+    registry("box");
+    const { calls, run } = recorder();
+    vi.mocked(runHands).mockResolvedValueOnce(0);
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["box", "--yes"], run, ...flags }, capture().io)).toBe(0);
+    expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(expected);
+    expect(calls).toEqual([]);
+  });
+
+  it.each([
+    [["h1", "--yes"]],
+    [["h1", "-y", "--keep-volume"]],
+    [["--yes"]],
+    [[]],
+  ])("sends the unregistered arguments %j to the hand destroy unchanged", async (args) => {
+    registry();
+    const { calls, run } = recorder();
+    vi.mocked(runHands).mockResolvedValueOnce(0);
+
+    expect(await runDestroyCommand({ bin: "agro", args, run }, capture().io)).toBe(0);
+    expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["destroy", ...args]);
+    expect(calls).toEqual([]);
+  });
+
+  it("passes a console hand id to the hand destroy unchanged", async () => {
+    registry();
+    vi.mocked(runHands).mockResolvedValueOnce(0);
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["4", "--yes"], provider: "console" }, capture().io)).toBe(0);
+    expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["--provider", "console", "destroy", "4", "--yes"]);
+  });
+
+  it("removes the leftover volume of a docker hand without a container through the hand destroy", async () => {
+    registry();
+    const home = process.env.AGRO_HOME!;
+    writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider: "docker" } })}\n`);
+    const volume = "agro-hand-alpha";
+    const host = dockerHost({
+      [dockerKey("version", "--format", "{{.Server.Version}}")]: { status: 0, stdout: "27.0.0\n", stderr: "" },
+      [dockerKey("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")]: { status: 0, stdout: "", stderr: "" },
+      [dockerKey("container", "inspect", "--format", INSPECT_FORMAT, volume)]: {
+        status: 1,
+        stdout: "",
+        stderr: `Error: No such container: ${volume}\n`,
+      },
+      [dockerKey("volume", "inspect", "--format", '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}', volume)]: {
+        status: 0,
+        stdout: "1\talpha\n",
+        stderr: "",
+      },
+      [dockerKey("volume", "inspect", "--format", "{{.CreatedAt}}", volume)]: { status: 0, stdout: "2020-01-01T00:00:00Z\n", stderr: "" },
+      [dockerKey("ps", "-a", "-q", "--filter", `volume=${volume}`)]: { status: 0, stdout: "", stderr: "" },
+      [dockerKey("image", "ls", "--format", "{{.Tag}}", volume)]: { status: 0, stdout: "", stderr: "" },
+      [dockerKey("volume", "rm", volume)]: { status: 0, stdout: "", stderr: "" },
+    });
+    const out = capture();
+
+    expect(
+      await runDestroyCommand(
+        {
+          bin: "agro",
+          args: ["alpha", "--yes"],
+          handsDeps: { run: host.run, env: { AGRO_HOME: home, PATH: "/usr/bin" }, homeDir: () => home, userHome: () => home, exists: () => false },
+        },
+        out.io,
+      ),
+    ).toBe(0);
+    expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["destroy", "alpha", "--yes"]);
+    expect(host.calls).toContain(dockerKey("volume", "rm", volume));
+    expect(out.out()).toContain("destroyed alpha");
+  });
+
+  it("refuses a registered sandbox inside a sandbox before any hand call or file generation", async () => {
+    registry("box");
+    insideSandbox();
+    const root = join(process.env.AGRO_HOME!, "sandboxes", "box");
+    const before = readdirSync(root).sort();
+    const { calls, run } = recorder();
+    const out = capture();
+
+    expect(await runDestroyCommand({ bin: "agro", args: ["box", "--yes"], run }, out.io)).toBe(1);
+    expect(out.err()).toContain("agro destroy");
+    expect(vi.mocked(runHands)).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+    expect(readdirSync(root).sort()).toEqual(before);
   });
 });

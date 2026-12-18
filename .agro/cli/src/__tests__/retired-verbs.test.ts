@@ -64,6 +64,7 @@ vi.mock("../commands/lifecycle.js", async (importOriginal) => {
     runComposeVerb: vi.fn(() => 0),
     runComposeConfig: vi.fn(() => 0),
     runDestroy: vi.fn(async () => 0),
+    runDestroyCommand: vi.fn(async () => 0),
     runShellCommand: vi.fn(async () => 0),
     runShell: vi.fn(() => 0),
     runGateway: vi.fn(() => 0),
@@ -99,26 +100,26 @@ const { runCli, printComposeVerbHelp } = await import("../cli.js");
 
 const RETIRED = ["sandbox", "stop", "logs", "ps"] as const;
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");
-const G1 = "[name] is a registry entry under ~/.agro/sandboxes/ or a node from `agro hands list`";
+const G1 = "[name] is a registry entry under ~/.agro/sandboxes/ or a node from `agro node list`";
 
 const SANDBOX_DOORS =
   "agro sandbox: removed. Use the node lifecycle doors:\n" +
-  "  create a brain        agro hands create --provider docker --docker-socket (on the host)\n" +
-  "  list nodes            agro hands list\n" +
-  "  change the baselayer  agro hands recreate <name>\n";
+  "  create a brain        agro node create --provider docker --docker-socket (on the host)\n" +
+  "  list nodes            agro node list\n" +
+  "  change the baselayer  agro node recreate <name>\n";
 const INSTALL_DOOR =
   "agro sandbox install: removed. Create a brain on the host with " +
-  "`agro hands create --provider docker --docker-socket`.\n";
-const LIST_DOOR = "agro sandbox list: removed. List nodes with `agro hands list`.\n";
-const UPGRADE_DOOR = "agro sandbox upgrade: removed. Change the baselayer with `agro hands recreate <name>`.\n";
+  "`agro node create --provider docker --docker-socket`.\n";
+const LIST_DOOR = "agro sandbox list: removed. List nodes with `agro node list`.\n";
+const UPGRADE_DOOR = "agro sandbox upgrade: removed. Change the baselayer with `agro node recreate <name>`.\n";
 const STOP_DOOR =
-  "agro stop: removed. Stop and start a node with `agro hands pause <name>` and `agro hands resume <name>`.\n" +
+  "agro stop: removed. Stop and start a node with `agro node pause <name>` and `agro node resume <name>`.\n" +
   "agro stop: for a registry sandbox, run `docker stop <name>` and `docker start <name>` on the host, " +
   "or `agro restart <name>`.\n";
 const LOGS_DOOR =
   "agro logs: removed. No lifecycle door reads logs: Herdr panes and named tmux sessions hold the process " +
   "output, and `docker logs <name>` on the host is a recovery path.\n";
-const PS_DOOR = "agro ps: removed. List nodes with `agro hands list`.\n";
+const PS_DOOR = "agro ps: removed. List nodes with `agro node list`.\n";
 
 let home: string;
 
@@ -150,6 +151,7 @@ function expectNothingRan(): void {
   expect(vi.mocked(lifecycle.runComposeVerb)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runComposeConfig)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runDestroy)).not.toHaveBeenCalled();
+  expect(vi.mocked(lifecycle.runDestroyCommand)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runShellCommand)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runShell)).not.toHaveBeenCalled();
   expect(vi.mocked(lifecycle.runGateway)).not.toHaveBeenCalled();
@@ -232,7 +234,7 @@ describe("help that names a registry target", () => {
     [["shell", "--help"]],
     [["restart", "--help"]],
     [["egress", "--help"]],
-  ])("agro %j names the registry entry or a node from `agro hands list`", async (argv) => {
+  ])("agro %j names the registry entry or a node from `agro node list`", async (argv) => {
     const io = capture();
 
     expect(await runCli([...argv])).toBe(0);
@@ -271,9 +273,9 @@ describe("help that names a registry target", () => {
     await runCli(["config", "--help"]);
 
     const text = flat(io.out());
-    expect(text).toContain("`agro hands recreate <name>`");
+    expect(text).toContain("`agro node recreate <name>`");
     expect(text).toContain("`agro destroy <name> --keep-volume`");
-    expect(text).toContain("`agro hands create --provider docker --name <name> --docker-socket --volume <volume>`");
+    expect(text).toContain("`agro node create --provider docker --name <name> --docker-socket --volume <volume>`");
     expectNothingRan();
   });
 });

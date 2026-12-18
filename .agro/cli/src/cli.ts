@@ -29,6 +29,8 @@ import {
   runComposeConfig,
   runComposeVerb,
   runDestroy,
+  runDestroyCommand,
+  handsDestroyArgs,
   runEscalate,
   runGateway,
   runShellCommand,
@@ -40,7 +42,7 @@ import {
 import { isRetiredVerb, retiredVerbRefusal } from "./retired-verbs.js";
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
 import { runAuth } from "./commands/auth.js";
-import { runHands } from "./commands/hands.js";
+import { handsAliasNotice, runHands, takeGlobalFlags } from "./commands/hands.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
 import {
@@ -64,6 +66,7 @@ import {
 import { runToolSetup } from "./commands/t3-mobile.js";
 import { bakedInToolIds, hostCapableToolIds, hostOnlyToolIds, installableToolIds, toolIds } from "./lib/tools/catalog.js";
 import { sourceDocsUrl } from "./lib/docs.js";
+import { entryRoot, SANDBOX_NAME_PATTERN } from "./lib/registry.js";
 import { AGRO_PRODUCT, resolveProduct, stateNames, type Product } from "./lib/product.js";
 import { resolveControlDir } from "./lib/layout.js";
 import { sandboxFallbackWarning } from "./lib/execution/index.js";
@@ -132,18 +135,19 @@ export function printAgroHelp(product: Product = AGRO_PRODUCT): void {
   process.stdout.write(`${bin} — ${title} (v${VERSION})
 
 Usage:
-  ${bin} shell [name]           Open a zsh shell in the running sandbox container
+  ${bin} shell [name]           Alias of \`${bin} node shell [name]\` for one release
   ${bin} config <args...>       Read and write ${stateNames(bin).configFile} (show|set), or run a wizard
   ${bin} secret <args...>       Read and write the gitignored root .env (set|get|list)
   ${bin} langfuse <args...>     Render, check, or disable Langfuse tracing files (apply|status|disable)
   ${bin} self-upgrade           Upgrade the installed ${bin} CLI
   ${bin} vendor                 Vendor or upgrade the ${stateNames(bin).controlDir}/ control plane
   ${bin} restart [name]         Restart the sandbox service
-  ${bin} destroy [name]         Remove the sandbox and wipe its named volumes
+  ${bin} destroy [name]         Alias of \`${bin} node destroy [name]\` for one release
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
-  ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|update|destroy)
+  ${bin} hands <args...>        Alias of \`${bin} node <args...>\` for one release
+  ${bin} node <args...>         Manage nodes (list|create|check|exec|fetch|fork|pause|resume|update|destroy|shell)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
@@ -170,9 +174,9 @@ Usage:
 
 ${stateNames(bin).configFile} holds every non-secret setting and is tracked by git. Credentials live
 in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
-change to a node with \`${bin} hands recreate <name>\`. Move a registry sandbox first:
+change to a node with \`${bin} node recreate <name>\`. Move a registry sandbox first:
 run \`${bin} destroy <name> --keep-volume\` on the host, then
-\`${bin} hands create --provider docker --name <name> --docker-socket --volume <volume>\`. Field
+\`${bin} node create --provider docker --name <name> --docker-socket --volume <volume>\`. Field
 reference:
 ${sourceDocsUrl("docs/configuration.md")}
 
@@ -309,21 +313,23 @@ Flags:
 `);
 }
 
-export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} shell — Open a shell in the running sandbox container
+export function printShellHelp(bin: string = AGRO_PRODUCT.bin, command = "shell"): void {
+  process.stdout.write(`${bin} ${command} — Open a shell in the running sandbox container
 
 Usage:
-  ${bin} shell [name]
+  ${bin} ${command} [name]
+
+\`${bin} shell\` is an alias of \`${bin} node shell\` for one release.
 
 Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a registry entry
-under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox, or from inside a checkout a sandbox was created for, it can be
 omitted. The container is the
 entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits with docker's
 exit code.
 
 When [name] is not a registered sandbox, \`${bin} shell\` looks up the hands of
-every provider, as \`${bin} hands list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
+every provider, as \`${bin} node list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
 on the one hand with that name. When the hand has no zsh, it runs the login shell
 of the user with \`-l\` instead. A name that matches a sandbox and a hand, or
 hands of two providers, is ambiguous and exits 1.
@@ -484,18 +490,28 @@ Usage:
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh inside the sandbox entry, the single
 implementation. \`${bin}\` is the only lifecycle door. [name] is a registry entry
-under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox it can be omitted.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
 `);
 }
 
-export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin): void {
-  process.stdout.write(`${bin} destroy — Remove the sandbox and wipe its named volumes
+export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin, command = "destroy"): void {
+  process.stdout.write(`${bin} ${command} — Remove the sandbox and wipe its named volumes
 
 Usage:
-  ${bin} destroy [name] [--keep-volume] [--yes]
+  ${command === "node destroy" ? `${bin} node destroy <name> [--keep-volume] [--yes|-y] [--provider <provider>] [--operator]` : `${bin} destroy [name] [--keep-volume] [--yes]`}
+
+\`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release. It keeps
+its old behavior: [name] is a registry entry or a docker brain, [name] can be
+omitted, and it runs only on the host. It never destroys a hand.
+
+\`${bin} node destroy <name>\` is an alias. When <name> has a registry entry under
+~/.agro/sandboxes/, it runs \`${bin} destroy <name>\` with --keep-volume and
+${command === "node destroy" ? "--yes or -y" : "--yes"}. Every other name runs \`${bin} hands destroy\` with the same
+arguments. --provider or --operator always runs \`${bin} hands destroy\`. The
+hands destroy refuses a brain and refuses --keep-volume.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -510,9 +526,9 @@ Flags:
   --keep-volume  Run \`down\` without \`-v\`. It removes the containers and the
                  registry entry and keeps the volumes. For a mifunetu brain, it
                  removes the container and keeps the home volume. To move the
-                 brain to mifunetu, then run \`${bin} hands create --provider docker
+                 brain to mifunetu, then run \`${bin} node create --provider docker
                  --name <name> --docker-socket --volume <name>_workspace\`.
-  --yes          Skip the prompt. Required when stdin is not a terminal — without a
+  ${command === "node destroy" ? "--yes, -y " : "--yes     "}     Skip the prompt. Required when stdin is not a terminal — without a
                  terminal and without --yes, \`${bin} destroy\` refuses rather than guess.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for the full mapping.
@@ -529,7 +545,7 @@ Usage:
 Both verbs run ${stateNames(bin).controlDir}/scripts/docker-compose.sh \`exec proxy\` in the sandbox entry.
 The log is ${EGRESS_LOG_PATH} in the proxy container. \`reload\` keeps the sandbox running.
 Both verbs need a docker sandbox with access.egress allowlist; any other sandbox exits 1.
-[name] is a registry entry under ~/.agro/sandboxes/ or a node from \`${bin} hands list\`; with exactly one
+[name] is a registry entry under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox it can be omitted.
 
 See ${sourceDocsUrl("docs/lifecycle-commands.md")} for every verb.
@@ -925,15 +941,15 @@ export interface ShellArgs {
   name?: string;
 }
 
-export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<ShellArgs> {
+export function parseShellArgs(rest: string[], bin: string = AGRO_PRODUCT.bin, command = "shell"): ParseResult<ShellArgs> {
   const args: ShellArgs = { help: false };
   if (isHelpFlag(rest[0])) return { ok: true, args: { help: true } };
   for (const token of rest) {
     if (token.startsWith("-")) {
-      return { ok: false, error: `${bin} shell: unknown flag "${token}"` };
+      return { ok: false, error: `${bin} ${command}: unknown flag "${token}"` };
     }
     if (args.name !== undefined) {
-      return { ok: false, error: `${bin} shell: unexpected argument "${token}"` };
+      return { ok: false, error: `${bin} ${command}: unexpected argument "${token}"` };
     }
     args.name = token;
   }
@@ -1213,6 +1229,26 @@ export async function runWithRemoteSource(
   }
 }
 
+function aliasNotice(bin: string, verb: "shell" | "destroy", name: string | undefined): string {
+  const target = [bin, "node", verb, ...(name === undefined ? [] : [name])].join(" ");
+  return `${bin} ${verb}: alias of \`${target}\`; use \`${target}\` instead\n`;
+}
+
+function destroyAliasNotice(bin: string, a: DestroyArgs): string {
+  if (a.name === undefined || !SANDBOX_NAME_PATTERN.test(a.name) || !existsSync(entryRoot(a.name))) {
+    return `${bin} destroy: this alias remains for one release only\n`;
+  }
+  const target = [
+    bin,
+    "node",
+    "destroy",
+    a.name,
+    ...(a.keepVolume === true ? ["--keep-volume"] : []),
+    ...(a.yes ? ["--yes"] : []),
+  ].join(" ");
+  return `${bin} destroy: alias of \`${target}\`; use \`${target}\` instead\n`;
+}
+
 function parsedArgs<T extends { help: boolean }>(
   parsed: ParseResult<T>,
   printHelp: () => void,
@@ -1230,9 +1266,11 @@ function parsedArgs<T extends { help: boolean }>(
   return parsed.args;
 }
 
-async function main(argv: string[]): Promise<number> {
+async function main(input: string[]): Promise<number> {
   const product = resolveProduct(process.argv[1]);
   const bin = product.bin;
+  if (input[0] === "hands") process.stderr.write(handsAliasNotice(bin, input.slice(1)));
+  const argv = input[0] === "hands" ? ["node", ...input.slice(1)] : input;
   const [first, second] = argv;
 
   if (!first || isHelpFlag(first)) {
@@ -1339,15 +1377,44 @@ async function main(argv: string[]): Promise<number> {
     );
   }
 
-  if (first === "shell") {
-    const a = parsedArgs(parseShellArgs(argv.slice(1), bin), () => printShellHelp(bin));
+  const nodeFlags = first === "node" ? takeGlobalFlags(argv.slice(1)) : undefined;
+  const nodeShell = nodeFlags?.ok === true && nodeFlags.args[0] === "shell" ? nodeFlags : undefined;
+  if (first === "shell" || nodeShell !== undefined) {
+    const command = nodeShell !== undefined ? "node shell" : "shell";
+    const rest = nodeShell !== undefined ? nodeShell.args.slice(1) : argv.slice(1);
+    const a = parsedArgs(parseShellArgs(rest, bin, command), () => printShellHelp(bin, command));
     if (typeof a === "number") return a;
-    return await runShellCommand(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
+    if (first === "shell") process.stderr.write(aliasNotice(bin, "shell", a.name));
+    return await runShellCommand(
+      {
+        bin,
+        ...(a.name !== undefined ? { name: a.name } : {}),
+        ...(nodeShell?.provider !== undefined ? { provider: nodeShell.provider } : {}),
+        ...(nodeShell?.operator === true ? { operator: true } : {}),
+      },
+      stdio(),
+    );
+  }
+
+  const nodeDestroy = nodeFlags?.ok === true && nodeFlags.args[0] === "destroy" ? nodeFlags : undefined;
+  if (nodeDestroy !== undefined) {
+    const flags = {
+      args: nodeDestroy.args.slice(1),
+      ...(nodeDestroy.provider !== undefined ? { provider: nodeDestroy.provider } : {}),
+      ...(nodeDestroy.operator ? { operator: true } : {}),
+    };
+    if (input[0] === "hands") return await runHands(handsDestroyArgs(flags), stdio(), {}, bin);
+    if (isHelpFlag(flags.args[0])) {
+      printDestroyHelp(bin, "node destroy");
+      return 0;
+    }
+    return await runDestroyCommand({ bin, ...flags }, stdio());
   }
 
   if (first === "destroy") {
     const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
     if (typeof a === "number") return a;
+    process.stderr.write(destroyAliasNotice(bin, a));
     return await runDestroy(
       { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
       stdio(),
@@ -1379,14 +1446,7 @@ async function main(argv: string[]): Promise<number> {
     );
   }
 
-  if (first === "hands") {
-    return await runHands(
-      argv.slice(1),
-      stdio(),
-      {},
-      bin,
-    );
-  }
+  if (first === "node") return await runHands(argv.slice(1), stdio(), {}, bin);
 
   if (first === "workspace") {
     const a = parsedArgs(parseWorkspaceArgs(argv.slice(1), bin), () => printWorkspaceHelp(bin));

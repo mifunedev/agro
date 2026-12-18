@@ -700,7 +700,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       if (!labeled.ok) return labeled;
       return fail(
         labeled.value
-          ? `a volume named ${named} already exists; run agro hands destroy ${name} to remove a leftover volume after the volume is 10 minutes old`
+          ? `a volume named ${named} already exists; run agro node destroy ${name} to remove a leftover volume after the volume is 10 minutes old`
           : `a volume named ${named} already exists and is not a hand volume; remove it with docker volume rm ${named}`,
       );
     }
@@ -758,7 +758,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const owner = docker(run, ["volume", "inspect", "--format", VOLUME_OWNER_FORMAT, volume]);
     if (!succeeded(owner)) {
       return fail(
-        `could not verify the owner of volume ${volume}: ${failure("volume inspect", owner)}; run agro hands destroy ${name} to remove a leftover volume after the volume is 10 minutes old`,
+        `could not verify the owner of volume ${volume}: ${failure("volume inspect", owner)}; run agro node destroy ${name} to remove a leftover volume after the volume is 10 minutes old`,
       );
     }
     if ((owner.stdout ?? "").trim() !== nonce) return fail(`a volume named ${volume} already exists`);
@@ -787,7 +787,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const { failures, containerLeft } = cleanup(name, created);
     if (failures.length === 0) return fail(error);
     const wait = created.volume && !containerLeft ? " after the volume is 10 minutes old" : "";
-    return fail(`${error}; cleanup failed: ${failures.join("; ")}; run agro hands destroy ${name}${wait}`);
+    return fail(`${error}; cleanup failed: ${failures.join("; ")}; run agro node destroy ${name}${wait}`);
   }
 
   function waitForSshd(target: string, name: string, seconds = HAND_SSHD_WAIT_S): HandOutcome<void> {
@@ -894,7 +894,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   function installAgro(name: string): HandOutcome<void> {
     for (const { step, script } of installSteps(deps.version)) {
       const stepFailure = (detail: string) =>
-        fail(`agro install on hand ${name} failed at step ${step}: ${detail}; the hand container stays; run agro hands destroy ${name}`);
+        fail(`agro install on hand ${name} failed at step ${step}: ${detail}; the hand container stays; run agro node destroy ${name}`);
       const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
       if (!succeeded(result)) return stepFailure(failure("exec", result));
       const printed = (result.stdout ?? "").replace(/\r?\n$/, "").split(/\r?\n/).at(-1) ?? "";
@@ -909,7 +909,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const probed = docker(run, ["exec", "--user", "sandbox", containerName(name), "test", "-x", `${HOME_DIR}/${BIN_LINK}`]);
     if (succeeded(probed)) return OK;
     if (probed.status !== 1 || probed.error !== undefined) {
-      return fail(`agro probe on hand ${name} failed: ${failure("exec", probed)}; the hand container stays; run agro hands destroy ${name}`);
+      return fail(`agro probe on hand ${name} failed: ${failure("exec", probed)}; the hand container stays; run agro node destroy ${name}`);
     }
     return installAgro(name);
   }
@@ -967,7 +967,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const source = lookup("fork", ref);
     if (!source.ok) return source;
     const { id, handName, state, spec } = source.value;
-    if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro hands pause ${handName} first`);
+    if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro node pause ${handName} first`);
     const sourceVolume = handVolume(handName);
     if (!sourceVolume.ok) return sourceVolume;
     if (!sourceVolume.value) {
@@ -1038,7 +1038,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const old = found.value.container;
     const { handName: name, spec, image } = old;
     if (old.state === "paused") {
-      return fail(`refusing to recreate ${name}: it is paused; run agro hands pause ${name} to stop it first`);
+      return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} to stop it first`);
     }
     if (mismatched(old)) return modeRefusal(old);
     if (spec === null || image === null) return fail(`refusing to recreate ${name}: its spec label or its image is missing`);
