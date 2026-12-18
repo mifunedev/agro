@@ -32,7 +32,7 @@ import {
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
 const VSCODE_ATTACH_LABEL = 'devcontainer.metadata=[{"remoteUser":"sandbox"}]';
-const DEFAULT_SPEC = "n2";
+const DEFAULT_SPEC = "n4";
 const ADMISSION_RATIO = 0.75;
 const PUBLIC_KEY_PATH = "~/.ssh/id_ed25519.pub";
 export const PS_FORMAT = [
@@ -189,8 +189,17 @@ const VOLUME_LABELS_FORMAT = '{{index .Labels "agro.hand"}}\t{{index .Labels "ag
 const VOLUME_OWNER_FORMAT = '{{index .Labels "agro.hand.owner"}}';
 const CONTAINER_OWNER_FORMAT = '{{index .Config.Labels "agro.hand.owner"}}';
 const LOOPBACK_PORT = /^127\.0\.0\.1:([0-9]+)$/;
+const MIB = 1024 ** 2;
 const GIB = 1024 ** 3;
-const SPEC_RULE = "--spec must be nN with N from 1 to the host CPU count";
+const SIZES: Readonly<Record<string, NodeSize>> = {
+  n2: { cpus: 1, memoryMiB: 2 * 1024 },
+  n4: { cpus: 2, memoryMiB: 4 * 1024 },
+  n8: { cpus: 4, memoryMiB: 8 * 1024 },
+  n16: { cpus: 4, memoryMiB: 16 * 1024 },
+  n32: { cpus: 8, memoryMiB: 32 * 1024 },
+  n64: { cpus: 8, memoryMiB: 64 * 1024 },
+};
+const SPEC_RULE = `--spec must be one of ${Object.keys(SIZES).join(", ")}`;
 const MISSING_KEY = `the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`;
 const RUN_WRITES = [
   "/etc/ssh",
@@ -272,10 +281,27 @@ interface HandContainer {
   socket: boolean;
 }
 
-interface StartPlan {
+interface NodeSize {
+  cpus: number;
+  memoryMiB: number;
+}
+
+function sizeOf(spec: string): NodeSize | undefined {
+  return Object.hasOwn(SIZES, spec) ? SIZES[spec] : undefined;
+}
+
+function labeledSize(spec: string): NodeSize {
+  const n = Number(spec.slice(1));
+  return sizeOf(spec) ?? { cpus: n, memoryMiB: 2 * n * 1024 };
+}
+
+function dockerMemory(memoryMiB: number): string {
+  return memoryMiB % 1024 === 0 ? `${memoryMiB / 1024}g` : `${memoryMiB}m`;
+}
+
+interface StartPlan extends NodeSize {
   name: string;
   spec: string;
-  cpus: number;
   publicKey?: string;
   owner: string;
   mode: HandMode;
@@ -724,14 +750,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (isBrainName(name) || isBrainName(containerName(name))) return brainRefusal(verb, name);
     const owner = deps.randomHex();
     const spec = request.spec ?? fallbackSpec;
-    const parsed = SPEC.exec(spec);
-    if (parsed === null) return fail(`${SPEC_RULE} (got "${spec}")`);
+    const size = sizeOf(spec);
+    if (size === undefined) return fail(`${SPEC_RULE} (got "${spec}")`);
     const publicKey = keyFor(profile);
     if (!publicKey.ok) return publicKey;
     const facts = hostFacts();
     if (!facts.ok) return facts;
-    const cpus = Number(parsed[1]);
-    if (cpus > facts.value.cpus) return fail(`${SPEC_RULE} (${facts.value.cpus}; got "${spec}")`);
+    if (size.cpus > facts.value.cpus) {
+      return fail(`--spec ${spec} needs ${size.cpus} CPUs, above the host CPU count of ${facts.value.cpus}`);
+    }
     const named = containerName(name);
     const existing = docker(run, ["container", "inspect", "--format", "{{.Id}}", named]);
     if (succeeded(existing)) return fail(`a container named ${named} already exists`);
@@ -746,11 +773,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       );
     }
     const { memTotal } = facts.value;
-    const admitted = admit(spec, (2 * cpus + (verb === "fork" ? 1 : 0)) * GIB, memTotal);
+    const admitted = admit(spec, size.memoryMiB * MIB + (verb === "fork" ? GIB : 0), memTotal);
     if (!admitted.ok) return admitted;
     const mode = ready(true);
     if (!mode.ok) return mode;
-    return { ok: true, value: { name, spec, cpus, ...publicKey.value, memTotal, owner, mode: mode.value, profile } };
+    return { ok: true, value: { name, spec, ...size, ...publicKey.value, memTotal, owner, mode: mode.value, profile } };
   }
 
   function keyFor(profile: DockerProfile): HandOutcome<{ publicKey?: string }> {
@@ -872,11 +899,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function start(planned: StartPlan, image: string, created: Created): HandOutcome<HandContainer> {
-    const { name, spec, cpus, publicKey, owner, mode, profile } = planned;
+    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile } = planned;
     const socket = profile === "brain";
     const container = containerName(name);
     const home = planned.volume ?? container;
-    const memory = `${2 * cpus}g`;
+    const memory = dockerMemory(memoryMiB);
     const started = call([
       "run",
       "-d",
@@ -1125,7 +1152,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const planned: StartPlan = {
       name,
       spec,
-      cpus: Number(spec.slice(1)),
+      ...labeledSize(spec),
       ...publicKey.value,
       owner: deps.randomHex(),
       mode: mode.value,

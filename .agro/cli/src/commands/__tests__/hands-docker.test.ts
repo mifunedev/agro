@@ -75,6 +75,7 @@ interface FakeOptions {
   execResult?: RunResult;
   hands?: HandFixture[];
   memCaps?: number[];
+  ncpu?: number;
   remotes?: Record<string, string>;
   brainNetworks?: string;
   marks?: Record<string, string>;
@@ -115,7 +116,7 @@ function fakeDocker(options: FakeOptions = {}) {
       const preflight = options.preflight ?? ok("27.3.1\n");
       return Array.isArray(preflight) ? (preflight.length > 1 ? preflight.shift()! : preflight[0]) : preflight;
     }
-    if (first === "info") return ok(`${25 * GIB} 32\n`);
+    if (first === "info") return ok(`${25 * GIB} ${options.ncpu ?? 32}\n`);
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.some((arg) => arg.startsWith("volume="))) return ok(options.volumeUsers ?? "");
@@ -339,9 +340,11 @@ describe("agro hands with hands.provider docker", () => {
   it("creates a capped hand and prints its name, status, spec, and SSH port", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "dev", "--spec", "n4"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n8"], h.io, h.deps)).toBe(0);
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
-    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev", "--memory", "8g", "--cpus", "4"]));
+    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-dev"]));
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "8g", "--memory-swap", "8g", "--cpus", "4"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n8");
     expect(run).toContain(`AGRO_HAND_PUBKEY=${KEY}`);
     expect(run).toEqual(expect.arrayContaining(["-e", "SANDBOX_NAME=dev"]));
     expect(labelValues(run)).toContain('devcontainer.metadata=[{"remoteUser":"sandbox"}]');
@@ -358,7 +361,33 @@ describe("agro hands with hands.provider docker", () => {
       "-c",
       expect.stringContaining("test -s /home/sandbox/.zshrc"),
     ]);
-    expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+    expect(h.stdout()).toBe("name: dev\nstatus: running\nspec: n8\nssh host: 127.0.0.1\nssh port: 49153\n");
+  });
+
+  it("creates n4 with 2 CPUs and 4 GiB without --spec", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "2"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n4");
+    expect(h.stdout()).toContain("spec: n4\n");
+  });
+
+  it.each(["n1", "n3", "n128"])("exits 1 on --spec %s outside the table and runs no container", async (spec) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", spec], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`--spec must be one of n2, n4, n8, n16, n32, n64 (got "${spec}")`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it("exits 1 when the table CPUs of --spec pass the host CPU count", async () => {
+    const r = fakeDocker({ ncpu: 2 });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n8"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("--spec n8 needs 4 CPUs, above the host CPU count of 2");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
   });
 
   it("creates a hand with --project and pushes through the published port", async () => {
@@ -714,7 +743,7 @@ describe("agro hands recreate with docker", () => {
     expect(steps.map((args) => args.slice(0, 2).join(" "))).toEqual([`stop ${ID}`, `rename ${ID}`, "run -d", `rm ${ID}`]);
     const run = steps[2];
     expect(labelValues(run)).toEqual(expect.arrayContaining(["agro.hand=1", "agro.hand.name=alpha", "agro.hand.spec=n4", "agro.hand.mode=host", ATTACH]));
-    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "--cpus", "4", "--memory", "8g", "-p", "127.0.0.1::22"]));
+    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "--cpus", "2", "--memory", "4g", "-p", "127.0.0.1::22"]));
     expect(run[run.indexOf("--user") + 1]).toBe("root");
     expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args[4]?.startsWith("AGRO_ZSHRC="))).toBe(true);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
@@ -874,7 +903,7 @@ describe("agro hands create --docker-socket on the host", () => {
     expect(execs[0].slice(0, 4)).toEqual(["exec", "--user", "root", "agro-hand-hb"]);
     expect(install).toBeGreaterThan(0);
     expect(execs.some((args) => args.at(-1)?.includes("install-set.json"))).toBe(true);
-    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+    expect(h.stdout()).toBe("name: hb\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
   });
 
   it("mounts no socket and prints no socket line without --docker-socket", async () => {
@@ -1143,7 +1172,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(run).not.toContain(`agro-hand-${OLD}:/home/sandbox`);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "create")).toBe(false);
     expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args.at(-1)?.includes(`@mifune/agro@${VERSION}`))).toBe(true);
-    expect(h.stdout()).toBe(`name: ${OLD}\nstatus: running\nspec: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nhome volume: ${VOLUME}\n`);
+    expect(h.stdout()).toBe(`name: ${OLD}\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\nhome volume: ${VOLUME}\n`);
   });
 
   it("exits 1 and creates no container when a container uses the volume", async () => {
