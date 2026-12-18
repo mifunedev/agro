@@ -140,7 +140,7 @@ Because container boot never overwrites an existing `~/.gemini/antigravity-cli/s
 Antigravity CLI keeps its settings at `~/.gemini/antigravity-cli/settings.json` and global skills under `~/.gemini/antigravity-cli/skills/`. The single `/home/sandbox` mount persists `~/.gemini/antigravity-cli` across a container rebuild.
 
 :::warning Volume removal deletes Antigravity CLI state
-`agro destroy` and `docker compose down -v` delete the sandbox home volume, `~/.gemini/antigravity-cli` included. Use `agro hands pause <name>` when you want that state to survive.
+`agro destroy` and `docker compose down -v` delete the sandbox home volume, `~/.gemini/antigravity-cli` included. Use `agro node pause <name>` when you want that state to survive.
 :::
 
 ## Upstream documentation

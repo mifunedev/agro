@@ -5,7 +5,7 @@
 Use this route for approved validation work on an exe.dev VM.
 The SSH account API manages the VM. Commands run directly on the VM host through SSH.
 Provider VM ownership does not authorize other work on the VM.
-To use an exe.dev VM as a hand, use the `hands` route in [hands](../../hands/references/hands.md).
+To use an exe.dev VM as a hand, use the `hands` route in [node](../../agro/references/node.md).
 
 ## Prerequisites
 
@@ -17,7 +17,7 @@ To use an exe.dev VM as a hand, use the `hands` route in [hands](../../hands/ref
   Record the exact name, task owner, and allowed lifecycle operations.
 - Inspect the account with `ssh exe.dev whoami --json`.
 - For remote validation, send no GitHub token, Slack token, API token, or `.env` file into the VM.
-  This validation ban is separate from the hands fork credential rule.
+  This validation ban is separate from the fork credential rule of `/agro`.
   An account SSH key stays on the driver host; the adapter needs no API token.
 
 ## Execute

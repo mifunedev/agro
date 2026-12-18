@@ -31,7 +31,7 @@ With Node.js ≥ 22 on the host, install the npm package
 
 ```bash
 npm install -g @mifune/agro          # puts `agro` on your PATH
-npx @mifune/agro hands create --provider docker --docker-socket   # or run it without a global install
+npx @mifune/agro node create --provider docker --docker-socket   # or run it without a global install
 ```
 
 npm does not install Node. Without Node, use `install.sh`. The script downloads
@@ -109,11 +109,11 @@ with an existing nvm Node keeps that Node and its pin.
 
 ## Create the sandbox
 
-Run `agro hands create --provider docker --docker-socket` on the host:
+Run `agro node create --provider docker --docker-socket` on the host:
 
 ```bash
-agro hands create --provider docker --name <name> --docker-socket
-agro shell <name>
+agro node create --provider docker --name <name> --docker-socket
+agro node shell <name>
 ```
 
 Then run `agro workspace create` and `agro harness install <harness>` in the
@@ -122,7 +122,7 @@ brain. The images are in [The sandbox images](deployment-prebuilt-image.md).
 Check the sandbox health from the host:
 
 ```bash
-agro hands list
+agro node list
 docker inspect --format '{{json .State.Health}}' <name>
 ```
 
@@ -385,7 +385,7 @@ On every boot, the entrypoint copies each top-level entry of `/opt/home-seed`
 that the mount does not have. It never changes an entry that exists.
 
 `agro destroy` and `docker compose down -v` delete the named volume and every
-login in it. Use `agro hands pause <name>` to keep them. `agro destroy` does not delete a
+login in it. Use `agro node pause <name>` to keep them. `agro destroy` does not delete a
 `storage.homePath` directory.
 
 Add volumes or bind mounts with overlay paths in `composeOverrides[]` in

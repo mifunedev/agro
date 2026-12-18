@@ -46,7 +46,7 @@ before each tool call. `.claude/hooks` is a symlink to `.agro/hooks`.
 - `deny-env-dump.sh` denies a container or remote exec that prints a
   secret-named variable or dumps the environment. The runners are
   `docker exec`, `podman exec`, `nerdctl exec`, `kubectl exec`,
-  `agro hands exec`, `ssh`, and a shell `-c` runner. A local `printenv NAME` still asks.
+  `agro node exec`, `ssh`, and a shell `-c` runner. A local `printenv NAME` still asks.
 - `deny-env-dump.sh` decodes each literal payload of a `base64 -d`,
   `base64 --decode`, `base64 -D`, or `xxd -r` command. When the decoded text
   names an operator-only or secret path, the hook denies the command.
@@ -145,7 +145,7 @@ the host filesystem and out of host user state.
 **Docker socket (off by default).** The compose files mount no Docker socket.
 `access.dockerSocket: true` in `agro.json` adds
 [`docker-compose.docker-sock.yml`](../.devcontainer/docker-compose.docker-sock.yml),
-which mounts `/var/run/docker.sock`. `agro hands create` mounts the socket only
+which mounts `/var/run/docker.sock`. `agro node create` mounts the socket only
 with `--docker-socket`.
 
 > **Warning.** Socket access is host root. An agent with the socket can start a

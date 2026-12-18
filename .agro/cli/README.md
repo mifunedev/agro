@@ -23,7 +23,7 @@ agro --help
 Or run it once without installing:
 
 ```bash
-npx @mifune/agro hands create --provider docker --docker-socket
+npx @mifune/agro node create --provider docker --docker-socket
 ```
 
 Prefer a `curl | bash` bootstrap (also installs Node when missing)? `install.sh`
@@ -38,16 +38,16 @@ curl -fsSL https://github.com/mifunedev/agro/releases/latest/download/install.sh
 
 - **Node.js ≥ 22** (24 recommended) on your `PATH`. Unlike the `install.sh` bootstrap,
   npm will not install Node for you.
-- **Docker** and **git** for the sandbox lifecycle commands (`agro hands create`, `agro shell`).
+- **Docker** and **git** for the sandbox lifecycle commands (`agro node create`, `agro node shell`).
 
 ## Quick start
 
 Create a brain on the host — no project checkout needed:
 
 ```bash
-agro hands create --provider docker --name <name> --docker-socket
-agro hands list               # every node
-agro shell <name>             # open a zsh shell in the running container
+agro node create --provider docker --name <name> --docker-socket
+agro node list           # every node
+agro node shell <name>   # open a zsh shell in the running container
 ```
 
 Add an agent harness or a tool at any point — this needs no rebuild. The verb is
@@ -75,7 +75,7 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 
 | Command | What it does |
 |---|---|
-| `agro shell [name]` | Open a `zsh` shell in the running sandbox container. When `name` is not a registered sandbox, open an SSH login shell on the hand with that name from `agro hands list`. |
+| `agro node shell [name]` | Open a `zsh` shell in the running sandbox container. When `name` is not a registered sandbox, open an SSH login shell on the hand with that name from `agro node list`. |
 | `agro restart [name]` | Restart the sandbox service. |
 | `agro destroy [name] [--yes]` | Remove the sandbox, wipe its named volumes (`docker compose down -v`), then delete the registry entry. Names the volumes, then requires you to type the sandbox name; refuses without a TTY unless `--yes` is passed. |
 | `agro update [--dry-run]` | Upgrade the installed `agro` executable and nothing else, through the mechanism that installed it. npm-managed: when the owning prefix is the global npm prefix (`npm prefix -g`), run `npm i -g @mifune/agro@latest`; refuse any other prefix. Standalone (a regular `agro` file from `install.sh`): download `AGRO_JS_URL` (default: the latest `agro.js` release asset), verify its shebang and SemVer `--version`, and rename it over the file. Refuses image-shipped, source-checkout, symbolic-link, unresolvable, unwritable-directory, and downgrade cases; never uses `sudo`; a no-op when current. Project payload vendoring is `agro vendor` — see the compatibility note below. |

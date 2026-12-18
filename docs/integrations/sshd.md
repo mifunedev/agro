@@ -5,7 +5,7 @@ title: SSH
 # SSH
 
 The base sandbox publishes no ports and runs no SSH daemon. Reach it with
-`agro shell` or VS Code Attach (see [Connecting to the Sandbox](../connecting.md)).
+`agro node shell` or VS Code Attach (see [Connecting to the Sandbox](../connecting.md)).
 This integration adds an opt-in `sshd`, so you can `ssh` straight into the
 container. It also shows how one host-side `nginx` routes SSH to two or more
 sandboxes on one VM.
@@ -76,7 +76,7 @@ the entrypoint does these steps:
    PasswordAuthentication no
    ```
 
-3. Starts `sshd` next to the main process. The healthcheck and `agro shell`
+3. Starts `sshd` next to the main process. The healthcheck and `agro node shell`
    stay the same.
 
 When `access.sshAuthorizedKeys` is empty, the entrypoint keeps an existing

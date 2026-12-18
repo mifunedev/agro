@@ -5,7 +5,7 @@ title: "Runtimes Overview"
 # Runtimes Overview
 
 A **runtime** is the isolation boundary that the sandbox runs on. A **harness**
-is an agent CLI that runs inside the sandbox. `agro hands` creates the nodes on
+is an agent CLI that runs inside the sandbox. `agro node` creates the nodes on
 the runtime. [`agro harness`](../harnesses/overview.md) owns the harness catalog.
 
 AGRO runs on a Docker container. Docker is the only provisionable runtime.
@@ -15,8 +15,8 @@ AGRO runs on a Docker container. Docker is the only provisionable runtime.
 Run these commands on the host:
 
 ```bash
-agro hands create --provider docker --docker-socket   # create a brain on the Docker runtime
-agro hands list                                       # every node
+agro node create --provider docker --docker-socket   # create a brain on the Docker runtime
+agro node list                                       # every node
 ```
 
 See [The sandbox images](../deployment-prebuilt-image.md) and
@@ -29,7 +29,7 @@ the sandbox. The sandbox does not mount the host Docker socket
 (`/var/run/docker.sock`) by default.
 
 > **Warning.** A mounted socket gives the sandbox host root.
-> `agro hands create` mounts the socket only with `--docker-socket`. A registry
+> `agro node create` mounts the socket only with `--docker-socket`. A registry
 > entry records the choice in `access.dockerSocket` in its `agro.json`. The
 > default is no socket. See [Security considerations](../security-considerations.md).
 
@@ -37,7 +37,7 @@ the sandbox. The sandbox does not mount the host Docker socket
 
 | Runtime | Isolation | State | Entry point |
 |---|---|---|---|
-| [Docker container](#the-docker-daemon) | shared host kernel, namespaces and cgroups | provisionable | `agro hands create --provider docker` |
+| [Docker container](#the-docker-daemon) | shared host kernel, namespaces and cgroups | provisionable | `agro node create --provider docker` |
 
 A registry entry does not record a runtime. The `runtime` field in
 `agro.json` is a legacy field, and its only accepted value is `docker`. See
