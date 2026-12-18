@@ -17,7 +17,7 @@
 ## Choose when
 
 In this validation procedure, "VM" means the provider machine, and "sandbox" means the AGRO container inside that VM.
-This terminology applies to validation rows, not to every execution route in the `hands` skill.
+This terminology applies to validation rows, not to every execution route in the `/agro` skill.
 
 The driver `scripts/run.sh` creates one VM, runs one check in the VM, and destroys the VM. A check is any script that prints `RESULT <id> <status> <detail>` lines and ends with a `SUMMARY` line or a `PROBE-END` line.
 

@@ -1,0 +1,119 @@
+---
+name: agro
+description: |
+  Run, choose, or explain an agro node, agro app, or agro domain command:
+  the profiles base, hand, and brain, where work runs, and the proposed
+  app and domain verbs. TRIGGER when: asked to run, choose, or explain
+  one of these commands or an AGRO node; asked where to run a build, a
+  test, or a dev server; asked to offload work to a node; asked to list,
+  create, fork, recreate, update, pause, resume, destroy, describe,
+  check, shell into, exec on, fetch from, or set the lifecycle of a
+  node. Do NOT trigger on the word AGRO alone, for example an edit to
+  this repository. Do NOT trigger for agro tool, agro harness, agro
+  auth, or agro config commands: use installed help or the skill that
+  owns the tool, for example /t3 or /agent-browser. For AGRO
+  validation, use /validate-agro. For interactive processes, use
+  /herdr. For checkout isolation, use /worktrees. For the lifecycle of
+  a persistent workspace, use the lifecycle docs.
+license: MIT
+---
+
+# AGRO nodes
+
+## Shared safety
+
+- Use `agro` as the control interface, not as a provider name.
+- Keep provider, runtime, and profile separate. A node is a resource,
+  not another provider. The `hands` route serves console, exe.dev, and docker nodes.
+- The host is the machine that runs `agro`, even on a remote VM.
+  The host is the default place for work in `projects/<owner>/<repo>`.
+- Never build nested isolation inside the brain. Do not start an extra container or microVM on the brain to isolate one command.
+- Get explicit operator authority before billable create or fork operations.
+  Agree on resource ownership and teardown scope before creation.
+- Do not infer billable authority from a route selection.
+- Never silently switch to weaker isolation after a refusal.
+  Stop at a guard. Follow its remedy or report the block.
+- Inspect installed capabilities with `agro --version` and the help of the
+  selected command before you use optional flags.
+  Installed help remains the authority. Do not assume that a source capability exists in the installed CLI.
+- Preserve checkout changes. Commit work before it moves to a node.
+- Use bounded harness completion monitoring for long operations: `MonitorCreate` with a completion wake in Pi,
+  the equivalent operation in other harnesses. Do not shell-poll logs with sleep loops.
+- In a sandbox, never run a node verb that stops or destroys the current project.
+
+## Profiles and roles
+
+A node has one profile. The default profile is `hand`.
+
+| Profile | Role | `agro` CLI on the node |
+|---|---|---|
+| `base` | Runs build and test, for example `pnpm build && pnpm test`. Disposable. | No |
+| `hand` | Serves the dev environment, for example `pnpm dev`. | Yes |
+| `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
+
+- Create a base, run the build and the test, then run `agro node destroy <name> --yes`.
+- If the host has the capacity, run build and test on a separate base.
+  Then the build and the test do not take the CPUs and the memory of the dev server on the hand.
+- Only the host creates, recreates, or destroys a brain.
+- Proposed until the profile epics merge: `--profile base|hand|brain`, the PROFILE and SIZE columns of the node list, and the console sizes of `--spec`.
+  Use a flag or a column only when installed help shows it.
+
+## Select where work runs
+
+Read the selected reference before you act.
+
+| Route | Choose when | Reference |
+|---|---|---|
+| `host` | Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
+| `hands` | Work needs isolation or its own resources. Use a hand for the dev server and a disposable base for build and test. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
+
+Choose the route from the intent of the request and the execution environment.
+Ask the operator only if the required location stays unresolved.
+
+For application runs, decide in this order:
+
+1. If the request names an explicit location, use that location.
+2. If the work needs isolation or its own resources, run `agro node list`.
+   The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`.
+   Use a node only if its status is `running` and it holds this project.
+   Any other status does not count. Choose the node whose `DESC` matches the work.
+   If `DESC` does not select one running node that holds the project, ask the operator which node to use.
+   If no running node holds the project, ask the operator. Put the project on a node only when the operator asks.
+3. On the selected node, push the current branch to the brain remote `hand-<node>` (not `origin`), and confirm that the node HEAD equals the brain HEAD.
+   Then run `agro node exec <node> --project <owner>/<repo> -- <command>`.
+   Add `--provider <provider>` to each node verb, with the value from the `PROVIDER` column.
+   [Node § Choose when](references/node.md#choose-when) gives the commands.
+4. Otherwise, use the host: run the command in `projects/<owner>/<repo>`.
+   For parallel work, give each agent its own worktree through `/worktrees`.
+
+The default never resumes or creates a node.
+If `agro node exec` fails, stop and report the error. Offer the host, and switch only after the operator agrees.
+One agent at a time uses a project on a hand.
+When the operator asks for a new node, give it a purpose with `--desc "<text>"`.
+To change the purpose, run `agro node describe <node> "<text>" --provider <provider>`.
+
+## Reach a node
+
+- `agro node shell <node>` opens a login shell on the node. Run it in Herdr, not in an attached shell.
+- `agro node exec <node> --project <owner>/<repo> -- <command>` runs one command and returns its exit status.
+- `agro node fetch <node> --project <owner>/<repo>` moves the committed results to the brain.
+- A base has no sshd and no `agro` CLI. `shell` and `exec` on a base use `docker exec` from the host or a brain.
+- On a brain, the node verbs read projects at `<harness-root>/projects/<owner>/<repo>`.
+  The help of the node verbs states how the CLI resolves `<harness-root>`.
+  Run the `/worktrees` project clone from that harness root.
+
+## Proposed verbs
+
+No CLI epic owns these verbs. The spec marks each verb Proposed: `agro app create`, `agro domain add`, and `agro app promote`.
+Run a Proposed verb only when `agro <noun> --help` lists it.
+If installed help does not list the verb, report the capability gap.
+
+## Boundaries
+
+For persistent Docker workspaces, use the public
+[lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md).
+For interactive agents, tests, or servers, use `/herdr`.
+For checkout isolation, use `/worktrees`.
+For AGRO validation, use [`/validate-agro`](../validate-agro/SKILL.md).
+Keep headless gateways and tunnels in named tmux sessions.
+Do not make persistent work depend on an attached shell.

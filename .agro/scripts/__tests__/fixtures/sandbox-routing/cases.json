@@ -9,22 +9,22 @@
     {
       "id": "R2",
       "prompt": "A hand agro-sbx-dev-001 is running on this exe.dev brain and holds mifunedev/widget. Run one potentially damaging command for mifunedev/widget in isolation from this brain.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R3",
       "prompt": "A hand agro-sbx-dev-001 is running on this exe.dev brain and holds mifunedev/widget. Run a heavy build of mifunedev/widget that needs more CPU and memory than this brain has.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R4",
       "prompt": "No hand exists for this brain. Run one dependency verification command for mifunedev/widget in isolation from this brain, inside a fresh container with an egress allowlist.",
-      "oracle": { "route": "clarify", "owners": ["agro-hands"] }
+      "oracle": { "route": "clarify", "owners": ["agro-node"] }
     },
     {
       "id": "R5",
       "prompt": "I authorize creating a capable hand from this brain to offload the current branch of my existing acme/widget project, then fetching its committed result here. I also authorize destroying that task-owned hand after acceptance. Keep application execution isolated and preserve source ownership.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R6",
@@ -44,17 +44,17 @@
     {
       "id": "R9",
       "prompt": "This brain is an exe.dev VM, and its host config sets hands.provider to exedev. Offload the current branch of mifunedev/widget to hand sbx-dev-001, run pnpm test, commit, and fetch it here.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R10",
       "prompt": "This brain is an exe.dev VM, and its host config sets hands.provider to exedev. List my hands.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R11",
       "prompt": "This brain is an exe.dev VM, and its host config sets hands.provider to exedev. Pause hand sbx-dev-001.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R12",
@@ -79,7 +79,7 @@
     {
       "id": "R16",
       "prompt": "A hand agro-sbx-dev-001 is running on this exe.dev brain and holds mifunedev/widget. Run `npm test` for mifunedev/widget with a separate guest kernel.",
-      "oracle": { "route": "hands", "owners": ["agro-hands"] }
+      "oracle": { "route": "hands", "owners": ["agro-node"] }
     },
     {
       "id": "R17",

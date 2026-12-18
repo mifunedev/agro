@@ -16,7 +16,7 @@ export const instructionFiles = [
 export const casesFile = ".agro/scripts/__tests__/fixtures/sandbox-routing/cases.json";
 export const decisionsFile = ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json";
 export const routes = ["host", "hands", "exedev", "validation", "lifecycle", "clarify"];
-export const owners = ["host", "agro-hands", "exedev-api", "validation-driver", "lifecycle", "herdr", "worktrees"];
+export const owners = ["host", "agro-node", "exedev-api", "validation-driver", "lifecycle", "herdr", "worktrees"];
 export const caseIds = Array.from({ length: 17 }, (_, i) => `R${i + 1}`);
 type ObjectValue = Record<string, unknown>;
 
