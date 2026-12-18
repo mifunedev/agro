@@ -243,5 +243,7 @@
     }
   ],
   "pr": 1793,
-  "blocked": ""
+  "blocked": "",
+  "reviewed": "d6bc6915408434426e1cb4fa26ab14d0bc458ece",
+  "reviewNotes": "Second review pass (operator-allowed, at ac2b131c) found 3 findings; findings 1 and 2 repaired in US-001 round 4 (a6b521fd, cf067b8e) with re-freeze d5efa135 and fourth replay 9670da16 (decisions.json re-record); finding 3 dropped by operator. No third review pass, by operator direction (brief section 10). reviewed = the head that holds every repair and the re-recorded decisions.json."
 }
