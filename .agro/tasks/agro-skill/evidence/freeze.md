@@ -1,0 +1,116 @@
+# Freeze: measured bytes for US-006 and US-007
+
+- Commit measured: `b3845b697d9ef8dc98139f2f1815b068e9e9e4d6` (`git rev-parse HEAD` before the US-005 commit).
+- Date: 2026-12-18T05:18:41Z (2026-12-17 local).
+- Location: sandbox, `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
+- Working tree before the commit: clean (`git status --short` printed no line).
+
+## SHA-256 of the `/agro` description
+
+Command, run from the worktree root:
+
+```bash
+awk '/^description: \|$/{f=1;next} f&&/^(---|[a-z_]+:)/{exit} f{sub(/^  /,"");print}' .agro/skills/agro/SKILL.md | sha256sum
+```
+
+Result: `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64`
+
+## SHA-256 of the files
+
+Command: `sha256sum <path>` from the worktree root.
+
+| File | SHA-256 |
+| --- | --- |
+| `.agro/skills/agro/SKILL.md` | `2e5cd7bfaaab1caf5a7a389caf61e1ce7d40bfbabb0c2d76dbedd537366a98ad` |
+| `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` |
+| `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `54cd89d664c55ea04c869c2b8088b559ba317a94c0f8ccbd208d0a81b85d6163` |
+
+The nine files of `instructionFiles` (`.agro/scripts/__tests__/helpers/sandbox-routing.ts:5-15`):
+
+| File | SHA-256 |
+| --- | --- |
+| `.agro/skills/agro/SKILL.md` | `2e5cd7bfaaab1caf5a7a389caf61e1ce7d40bfbabb0c2d76dbedd537366a98ad` |
+| `.agro/skills/agro/references/node.md` | `ddcc9300a0816446f1c243ded5a7c705580731b6bbf7154cbbff9b33bc69c56a` |
+| `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` |
+| `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` |
+| `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` |
+| `.agro/skills/validate-agro/references/rationale.md` | `62ad9d478e72caf63d76b779a33911f20958720bb2fbd0954add206a96dea6fc` |
+| `.agro/skills/validate-agro/references/validation.md` | `e19ddc8ed77a7a876f7699b24a65acd27490950afb21ae7e362be95ff898b169` |
+| `.agro/skills/worktrees/SKILL.md` | `2c0b4aa6ba8c98d51900761d96fb559dc0068205dde6341cedfce993f87c6625` |
+| `docs/lifecycle-commands.md` | `213e3e10012ff29c20f04b75a40fccdb8ccc61e2daf36dcef2e4ed25a78081a9` |
+
+## Checks
+
+### Spec criterion 2 (name, line count, description length, required strings)
+
+Command: the block of spec criterion 2, run under `bash -c`. Exit 0. `wc -l < .agro/skills/agro/SKILL.md` prints `120`.
+
+### Spec criterion 3
+
+```bash
+git grep -nE 'agro (node|hands|shell|exec|fetch|destroy|app|domain)\b' -- '.agro/skills/*.md' ':!.agro/skills/agro' ':!.agro/skills/validate-agro/references' ':!.agro/skills/ste/references'
+```
+
+Exit 1. No line.
+
+### Spec criterion 11
+
+- `jq -e '[.[] | select(.skill == "agro" and .should_trigger == false and (.query | test("AGRO")) and (.query | test("agro (node|app|domain)") | not))] | length >= 3' .agro/scripts/__tests__/fixtures/skill-triggers/cases.json`: exit 0, prints `true`.
+- `grep -n 'agro-node' .agro/scripts/__tests__/helpers/sandbox-routing.ts`: exit 0, line 19 `export const owners = ["host", "agro-node", "exedev-api", "validation-driver", "lifecycle", "herdr", "worktrees"];`.
+- `jq -c 'group_by(.skill) | map({skill: .[0].skill, n: length})' .agro/scripts/__tests__/fixtures/skill-triggers/cases.json`: `[{"skill":"agro","n":20},{"skill":"validate-agro","n":20}]`.
+- First grep, recorded only: `git grep -n 'skills/hands' -- docs AGENTS.md README.md .agro/scripts .agro/cli/README.md` exits 0. Its only lines are in the recorded replay, which US-007 re-records:
+
+  ```text
+  .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json:6:      ".agro/skills/hands/SKILL.md",
+  .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json:7:      ".agro/skills/hands/references/hands.md",
+  ```
+
+- Second grep, recorded only: `git grep -n 'agro hands' -- docs AGENTS.md README.md .agro/cli/README.md .github` exits 0 with the two alias-table lines that the operator accepted:
+
+  ```text
+  docs/lifecycle-commands.md:104:| `agro hands <verb>` | `agro node <verb>` | `agro hands <verb>: alias of 'agro node <verb>'; use 'agro node <verb>' instead` |
+  docs/lifecycle-commands.md:105:| `agro hands destroy <name>` | `agro node destroy <name> --provider <provider>` | `agro hands destroy: alias of 'agro node destroy <name> --provider <provider>'; use 'agro node destroy <name> --provider <provider>' instead` |
+  ```
+
+- Third grep: not run. It moved to US-007 (operator decision 2026-12-17).
+
+### Spec criterion 9
+
+```bash
+pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts
+```
+
+Exit 0. Test Files 4 passed (4). Tests 62 passed (62).
+
+### Spec criterion 13 against the branch bundle
+
+`pnpm build`: exit 0 (`dist/agro.js 519.3kb`). Then, under `bash -c`:
+
+```bash
+(
+  set -e
+  h=$(node .agro/cli/dist/agro.js node --help)
+  v=$(grep -ohE 'agro node [a-z][a-z-]*' .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md | cut -d' ' -f3 | sort -u)
+  test -n "$v"
+  for x in $v; do
+    grep -qE "^[[:space:]]*(agro node )?$x([[:space:]]|$)" <<<"$h" || { echo "missing: agro node $x"; exit 1; }
+  done
+)
+```
+
+Exit 0. Verbs checked: `check create describe destroy exec fetch fork lifecycle list pause resume shell`.
+
+### Typecheck
+
+`pnpm typecheck`: exit 0 (`tsc --noEmit`).
+
+### Full suite
+
+`npx vitest run`: exit 1. Test Files 2 failed, 144 passed (146). Tests 2 failed, 4908 passed, 3 skipped (4913).
+
+Failing tests, both allowed:
+
+1. `.agro/scripts/__tests__/sandbox-routing.test.ts` > sandbox routing observed replay > grades actual fresh decision-only records against current instructions. `Error: stale source: instructionFiles`. Expected until US-007.
+2. `.agro/cli/src/__tests__/bundle-identity.test.ts` > standalone clipboard inside the actual sandbox > serves, uploads, isolates, refuses collisions, and cleans only owned sessions. Baseline failure 1 (port 3500 held by an unrelated process, not stopped).
+
+The two flaky `slack-lock.test.ts` cases of the baseline passed in this run.
