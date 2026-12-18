@@ -21,7 +21,7 @@
         "`CHANGELOG.md` `[Unreleased]` has one `### Changed` entry of 250 characters or less that states that `/agro` replaces `/hands` and links the E10 issue."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted by advisor at fc0304e0 (cherry-pick 57eb9e27 of 5cb641d0, clean). executed: cherry-pick exit 0; test ! -e .agro/skills/hands && jq retire index exit 0 (crit 1); spec crit 2 check exit 0 (120 lines, desc 924 chars); vitest agro-skill.test.ts 10/10; sandbox-routing -t invalidates provenance pass, observed replay fails stale source as expected until US-007; skill-triggers 8/8; link-providers --check exit 0 and both provider SKILL.md exist (crit 6); ste-check SKILL.md node.md exit 0 (crit 7); pnpm typecheck 0. reasoned: SKILL.md:54-55 names agro node destroy <name> --yes for base and hand, :58 names agro destroy <brain> until E7; CHANGELOG [Unreleased] ### Changed entry 175 chars links #1792. Known: validate-agro-skill.test.ts fails 5 cases from the draft's validate-agro pointer edits; US-002 owns that test. Round 1 repair (operator option A, 2026-12-17) accepted at 1d329bdd: body-only edit of the host and hands rows, the base bullet, and run-order step 2 so a plain build or test stays on the host. executed: description diff 0 lines, description hash 4ce5bbef unchanged; 120 lines; vitest 4 skill files 62/62; ste-check 0; typecheck 0. The advisor diagnosis was partly wrong: line 29 already held the host-default sentence; the pull to a node came from the build-and-test wording. Round 2 (operator correction 2026-12-17: R12 to the hand is correct) accepted at 56b330d1: 8e5ba726 reverts 1d329bdd, so SKILL.md sha256 is 2e5cd7bf (first freeze) and git diff 2531bc88~2..HEAD of SKILL.md and agro-skill.test.ts is empty; 56b330d1 changes only the R12 oracle in sandbox-routing/cases.json to hands/agro-node. executed: vitest 4 skill files 62/62; sandbox-routing 32/33 with only the observed-replay case stale; typecheck 0.",
       "dependsOn": [],
       "files": [
@@ -44,7 +44,7 @@
       ],
       "external": false,
       "commit": "56b330d1",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-002",
@@ -154,7 +154,7 @@
         "`pnpm typecheck` exits 0. `pnpm test` fails only on the observed-replay case and on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 5,
-      "passes": true,
+      "passes": false,
       "notes": "Accepted by advisor at 41b598a1 (freeze of b3845b69). executed by advisor: each of the 12 SHA-256 values in freeze.md equals sha256sum of the file now, and the description hash matches the awk command; spec crit 3 grep exit 1; crit 11 jq exit 0; cases.json 20 agro + 20 validate-agro; helpers owners names agro-node; crit 9 vitest 62/62; crit 13 against node .agro/cli/dist/agro.js node --help exit 0 (12 verbs). executed by worker and recorded in freeze.md: pnpm typecheck 0; npx vitest run fails only the observed-replay case and the clipboard baseline. Known: crit 11 first grep hits only decisions.json:6-7 (old instructionFiles paths); the US-007 re-record clears it, like the third grep. Round 1 re-freeze accepted at 2531bc88: freeze.md keeps the first freeze and adds a re-freeze section; only SKILL.md changed (d635da24); description and skill-triggers cases.json hashes unchanged, so the US-006 eval stays valid. Round 2 re-freeze accepted at 9efd3ab5: only sandbox-routing/cases.json differs from the first freeze (dd9ee867); description 4ce5bbef, SKILL.md 2e5cd7bf, and skill-triggers cases.json 5821fa18 equal the first freeze, so the US-006 eval stays valid.",
       "dependsOn": [
         "US-002",
@@ -166,7 +166,7 @@
       ],
       "external": false,
       "commit": "9efd3ab5",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-006",
@@ -205,7 +205,7 @@
         "`pnpm test` fails only on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 7,
-      "passes": true,
+      "passes": false,
       "notes": "Worker commit 2686b653, not accepted: R12 mismatch stopped the replay at part 3. executed: pre-run hashes equal freeze.md; driver diff only the evidence path and the replay1792- handle; sums 2.5673, 5.0231, 7.4416 USD; R1-R11 match; R12 oracle host/host, observed hands/agro-node; frozen files still equal freeze.md after the stop. Not run: R13-R17, build, sandbox-routing vitest, the two greps, full suite. The commit message says re-record, but the re-record did not finish. Final run (operator correction, R12 oracle hands/agro-node) at 488bb4b0, accepted on the operator amendment (2026-12-17): the owner check replaces the third grep; helpers grep exit 1, jq decisions owners exit 0, jq cases owners exit 0. executed by advisor: owners in decisions.json are agro-node, exedev-api, herdr, host, lifecycle, validation-driver, worktrees; R*.json cost sum 7.0013; sandbox-routing.test.ts 33/33. executed by worker: pre-run hashes equal the R12 re-freeze; sums 0.7697, 1.5279, 3.9927, 6.4029, 7.0013; skills/hands grep exit 1; typecheck 0; full suite fails only the clipboard baseline and one flaky slack-lock case.",
       "dependsOn": [
         "US-006"
@@ -215,7 +215,8 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ],
       "external": false,
-      "commit": "488bb4b0"
+      "commit": "488bb4b0",
+      "rounds": 1
     },
     {
       "id": "US-008",
@@ -240,6 +241,5 @@
       "commit": "594fcb09"
     }
   ],
-  "pr": 1793,
-  "blocked": "Review of PR #1793 (CI green at 9f5dfabc) found 5 findings; the advisor verified each. Any edit of /agro SKILL.md or node.md stales the paid replay (instructionFiles), and US-001 is at 2 rounds, so a repair would exceed the cap. (1) SAFETY, not measured: delegate/SKILL.md:189 dropped agro destroy from the worker ban and points to /agro Shared safety, whose rule (SKILL.md:42) covers only node verbs; top-level agro destroy is not a node verb. Fix: restore agro destroy in the delegate ban (one line, no replay impact). (2) SKILL.md:54,56,69 and node.md:101,125,199 state the base profile as current, but only line 59 marks it Proposed; the CLI has --profile agro|sandbox. (3) SKILL.md:59 says use a Proposed flag only when help shows it, but help already shows --profile; it should check the values base|hand|brain. (4) R12 oracle hands conflicts with run-order steps 2 and 4 (node only for isolation or resources, otherwise host). (5) agro-07 over-trigger (operator already accepted; propose drop). Decision: approve a round-3 repair of finding 1 only (no replay impact) and record 2-4 in Lessons as a proposed issue for E2/E7; or approve a measured-file repair of 2-4 plus a third replay (new spend)."
+  "pr": 1793
 }
