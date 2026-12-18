@@ -1027,11 +1027,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!sourceVolume.value) {
       return fail(`the volume ${containerName(handName)} of hand ${handName} is missing or is not a hand volume`);
     }
-    const profile = profileOf(source.value);
-    if (profile === "brain") {
-      const socket = requireSocketEndpoint();
-      if (!socket.ok) return socket;
-    }
+    const profile = profileOf(source.value) === "base" ? "base" : "hand";
     const planned = plan("fork", request, spec ?? DEFAULT_SPEC, profile);
     if (!planned.ok) return planned;
     const { name, owner } = planned.value;

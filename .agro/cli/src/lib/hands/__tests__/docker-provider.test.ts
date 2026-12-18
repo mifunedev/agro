@@ -3369,17 +3369,27 @@ describe("docker provider profiles", () => {
     expect(execs(calls)).toEqual([seed("copy")]);
   });
 
-  it("forks a labeled brain into a brain", async () => {
-    const argv = runArgv("copy", 2, HOST, FORK_IMAGE, "brain");
+  it.each([
+    ["a labeled brain", { profile: "brain" }],
+    ["an unlabeled socket node", { mounts: "/home/sandbox,/var/run/docker.sock," }],
+  ])("forks %s into a hand with no socket, no gateway restore, and no socket endpoint check", async (_, source) => {
+    const argv = runArgv("copy", 2, HOST, FORK_IMAGE, "hand");
     const { provider, calls } = setup(
       forkScript({
-        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", profile: "brain" }),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", ...source }),
         [key(...argv)]: ok(`${ID2}\n`),
-        [brainProbe("copy")]: ok(),
       }),
+      { env: { PATH: "/usr/bin", DOCKER_HOST: "unix:///run/user/1000/docker.sock" } },
     );
-    expect(await provider.fork("alpha", { name: "copy" }, silent)).toMatchObject({ ok: true, value: { hand: { profile: "brain" } } });
-    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toMatchObject({ ok: true, value: { hand: { profile: "hand" } } });
+    const run = dockerRuns(calls).at(-1)!;
+    expect(run).toEqual(argv);
+    expect(run).toContain("agro.hand.profile=hand");
+    expect(run.join(" ")).not.toContain("docker.sock");
+    expect(run.join(" ")).not.toContain("AGRO_GUARD_SETTINGS");
+    expect(run.at(-1)).toBe(START_SCRIPT);
+    expect(run.at(-1)).not.toContain("gateway");
+    expect(execs(calls)).toEqual([probe("copy"), seed("copy")]);
   });
 
   function baseRecreate(extra: Script = {}): Script {
