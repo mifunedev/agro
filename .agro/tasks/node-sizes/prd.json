@@ -125,14 +125,15 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 9bdc6006. Executed on local Docker 29.9.3 with build 1f81b93c: read-only docker version and node list before create, names free; agro-size-e5a default gives 2000000000 NanoCpus and 4294967296 bytes (n4) with no notice; agro-size-e5b --spec n4 --cpus 1 --memory 1g gives 1 CPU and 1 GiB, label n4, with the stderr notice; --spec n3 exits 1 with the rule text; both nodes destroyed, advisor confirmed no agro-size-e5 container or volume remains. Disclosure: the refusal used the unapproved name agro-size-e5c; the spec check refused before any resource existed and grep showed nothing was created.",
       "dependsOn": [
         "US-004"
       ],
       "files": [
         ".agro/tasks/node-sizes/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "9bdc6006"
     }
   ],
   "pr": 1797
