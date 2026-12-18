@@ -47,15 +47,15 @@
       ],
       "description": "As an operator, I want the hook `.agro/hooks/deny-env-dump.sh` to treat `agro node exec` as a remote exec. Then the rename opens no gap in the secret guard.",
       "priority": 2,
-      "passes": false,
-      "notes": "Accepted at 384115a4 (cherry-pick of worker 5e6e2daf). C1, C2 reasoned from diff: REMOTE_EXEC and the perl branch match (hands|node) exec. C3 executed: grep shows both deny messages name agro node exec and agro hands exec. C4 executed: new deny cases for printenv, os.environ heredoc, base64 decode through agro node exec; old cases kept. C5 executed: npx vitest run hooks.test.ts agy-hooks.test.ts exit 0. Round 1 (review finding, security, pre-existing gap that the new noun repeats): 9c68288c lets --provider[=]X and --operator sit between the noun and exec in the regex and the perl check; hooks.test.ts and agy-hooks.test.ts 443 passed (advisor rerun); the --operator case failed before the fix.",
+      "passes": true,
+      "notes": "Accepted at 384115a4 (cherry-pick of worker 5e6e2daf). C1, C2 reasoned from diff: REMOTE_EXEC and the perl branch match (hands|node) exec. C3 executed: grep shows both deny messages name agro node exec and agro hands exec. C4 executed: new deny cases for printenv, os.environ heredoc, base64 decode through agro node exec; old cases kept. C5 executed: npx vitest run hooks.test.ts agy-hooks.test.ts exit 0. Round 1 (review finding, security, pre-existing gap that the new noun repeats): 9c68288c lets --provider[=]X and --operator sit between the noun and exec in the regex and the perl check; hooks.test.ts and agy-hooks.test.ts 443 passed (advisor rerun); the --operator case failed before the fix. Round 2 (review pass 2, security, pre-existing): 9635b612 skips --provider, --operator, --project (bare and =) after exec and between the hand name and --, in the perl stdin-interpreter check; 8 new deny cases, 4 failed before the fix; advisor rerun hooks.test.ts + agy-hooks.test.ts 451 passed.",
       "dependsOn": [],
       "files": [
         ".agro/hooks/deny-env-dump.sh",
         ".agro/scripts/__tests__/hooks.test.ts"
       ],
       "external": false,
-      "commit": "9c68288c",
+      "commit": "9635b612",
       "rounds": 2
     },
     {
@@ -284,5 +284,6 @@
       "external": true
     }
   ],
-  "pr": 1790
+  "pr": 1790,
+  "blocked": "Review pass 2 on PR #1790 (a0aa5f61, CI green) found 4 defects in the agro node destroy resolution (US-002, already at rounds=2; one more repair makes rounds=3, which the rounds>2 rule blocks): (1) a leftover docker volume with no container cannot be destroyed, though provider messages tell the user to run agro node destroy <name>; (2) a hand id (console uuid) no longer resolves, though console-provider.ts:114 tells the user to run agro node destroy <uuid>; (3) agro destroy <sandbox> exits 1 as ambiguous when any provider has a hand with that name, with no route to the sandbox; (4) the cross-provider listing and sandboxEntry run before the host-only check. Proposed round 3, a simpler model with no cross-provider listing: a registered sandbox goes to runDestroy; else a docker brain goes to runDestroy (typed-name prompt); else the old hand destroy path on the default provider (any ref, leftover-volume cleanup, --provider honored). This restores registry-wins (the settled order \"registry first, then hands\"); agro hands destroy already keeps the hand path. Decision needed: allow US-002 round 3 with this model, or another direction."
 }
