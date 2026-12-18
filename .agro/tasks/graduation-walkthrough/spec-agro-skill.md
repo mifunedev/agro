@@ -324,7 +324,7 @@ E10 lands no later than the release that ends the alias (decision 14). After tha
     )
     ```
 
-    The check reads each `agro node <word>` in the two files as a verb. Each verb must start a line of `agro node --help`, with or without the prefix `agro node`. The check fails when `agro node --help` exits non-zero, when the two files name no verb, or when the help lists no line for a verb. At `fd4ad46e`, the check exits 1: the CLI has no noun `node`, and `agro node --help` prints `agro: unknown command "node"` and exits 1 (.agro/cli/src/cli.ts:1463-1466). The check cannot pass before E1 merges.
+    The two skill files write `agro node` only before a verb. Prose names "a node verb" instead. The check reads each `agro node <word>` in the two files as a verb. Each verb must start a line of `agro node --help`, with or without the prefix `agro node`. The check fails when `agro node --help` exits non-zero, when the two files name no verb, or when the help lists no line for a verb. At `fd4ad46e`, the check exits 1: the CLI has no noun `node`, and `agro node --help` prints `agro: unknown command "node"` and exits 1 (.agro/cli/src/cli.ts:1463-1466). The check cannot pass before E1 merges.
 
 ## Validation and falsifier
 
