@@ -1160,6 +1160,7 @@ async function runCreate(
   }
   printRunning(io, running, providerId);
   if (dockerSocket) io.stdout("docker socket: mounted\n");
+  if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
   if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
   const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
