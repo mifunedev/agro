@@ -21,8 +21,8 @@
         "`CHANGELOG.md` `[Unreleased]` has one `### Changed` entry of 250 characters or less that states that `/agro` replaces `/hands` and links the E10 issue."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by advisor at fc0304e0 (cherry-pick 57eb9e27 of 5cb641d0, clean). executed: cherry-pick exit 0; test ! -e .agro/skills/hands && jq retire index exit 0 (crit 1); spec crit 2 check exit 0 (120 lines, desc 924 chars); vitest agro-skill.test.ts 10/10; sandbox-routing -t invalidates provenance pass, observed replay fails stale source as expected until US-007; skill-triggers 8/8; link-providers --check exit 0 and both provider SKILL.md exist (crit 6); ste-check SKILL.md node.md exit 0 (crit 7); pnpm typecheck 0. reasoned: SKILL.md:54-55 names agro node destroy <name> --yes for base and hand, :58 names agro destroy <brain> until E7; CHANGELOG [Unreleased] ### Changed entry 175 chars links #1792. Known: validate-agro-skill.test.ts fails 5 cases from the draft's validate-agro pointer edits; US-002 owns that test.",
       "dependsOn": [],
       "files": [
         ".agro/skills/agro/",
@@ -42,7 +42,8 @@
         ".agro/scripts/__tests__/skill-triggers.test.ts",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "fc0304e0"
     },
     {
       "id": "US-002",
