@@ -29,12 +29,14 @@ Evidence base: `mifunedev/agro` `origin/development` at `03d80e8a5b6993e27d71674
 **Acceptance Criteria:**
 
 - [ ] `agro node shell <name>` calls the same function as `agro shell <name>` (`runShellCommand`, `.agro/cli/src/cli.ts:1342-1346`). A unit test with a stubbed `runShellCommand` proves the call and its arguments.
-- [ ] `agro node destroy <name>` does no lookup across providers. A registered sandbox goes to `runDestroy`. A docker brain goes to `runDestroy` with the typed-name prompt. Each other name goes to the hand destroy path of the default provider, and `--provider` selects another provider. A unit test covers each route.
+- [ ] `agro node destroy` is a plain alias (operator decision on 2026-12-17, after review pass 5). A name with a registry entry goes to `runDestroy`. Each other name goes to the pre-E1 `agro hands destroy` path with its flags unchanged, and that path refuses a brain. Global flags before `destroy`, for example `agro node --provider docker destroy box -y`, take the same route as the same flags after the name. `agro node destroy` runs no docker brain check and no default-provider lookup. A unit test covers each route.
+- [ ] A docker brain with no registry entry is never looked up by `agro node destroy`. A unit test with a default provider of console proves that no brain lookup runs and that `runHands` gets the same arguments as `agro hands destroy` (review pass 5, finding 1).
+- [ ] `agro node --provider <p> destroy <name> -y` and `agro node destroy <name> --provider <p> -y` call `runHands` with the same arguments. A unit test proves this (review pass 5, finding 2).
 - [ ] `agro node destroy <name>` removes a leftover docker volume of a hand with no container. A unit test proves the volume removal.
 - [ ] `agro node destroy <id>` resolves a console hand by its id through the hand path. A unit test proves the call.
 - [ ] `agro destroy <sandbox>` destroys the registered sandbox when a hand on a provider has the same name. A unit test proves that no hand source is called.
 - [ ] Inside a sandbox, the host-only refusal runs before any hand lookup and before any file generation. A unit test proves that no hand source and no `sandboxEntry` call runs.
-- [ ] `agro node destroy <brain>` keeps the typed-name prompt of `agro destroy` (`docs/lifecycle-commands.md:1240` section). `--yes` skips the prompt. Without a terminal and without `--yes`, the command exits 1.
+- [ ] `agro node destroy <registered brain>` keeps the typed-name prompt of `agro destroy` (`docs/lifecycle-commands.md:1240` section). `--yes` skips the prompt. Without a terminal and without `--yes`, the command exits 1.
 - [ ] `agro shell <name>` still runs, and stderr carries one line that names `agro node shell <name>`. Exit code and stdout stay unchanged.
 - [ ] `agro destroy <name>` still runs, and stderr carries one line that names `agro node destroy <name>`. Exit code and stdout stay unchanged.
 - [ ] The tests in `.agro/cli/src/commands/__tests__/shell-hand.test.ts` and `.agro/cli/src/__tests__/destroy.test.ts` pass with the new stderr line.
@@ -176,7 +178,7 @@ N/A. E1 renames commands and adds no persistent state. Node labels stay as they 
 - One handler owns each verb. `agro node`, `agro hands`, `agro shell`, and `agro destroy` call the same functions. No verb gets a second implementation.
 - The noun is a parameter of `runHands`, so that each message names `agro node <verb>`. The alias messages also name `agro node <verb>`, after the one alias line.
 - E1 prints only flags that exist. E1 names `--docker-socket` for a brain. E2 owns `--profile` and changes each text.
-- `agro node destroy` resolves a name in this order: a registered sandbox, then a docker brain, then the hand destroy path of the default provider. `agro node destroy` does no lookup across providers. `agro node shell` keeps its lookup. A brain needs the typed name (spec "Safety rules").
+- `agro node destroy` is a plain alias. A name with a registry entry goes to `runDestroy`. Each other name goes to the pre-E1 `agro hands destroy` path with its flags unchanged. E7 (Safety) owns smart destroy routing: a brain lookup, a default-provider lookup, and a resolution order across node kinds. `agro node shell` keeps its lookup. A brain needs the typed name (spec "Safety rules").
 - The alias stderr line and the alias table live in one module, so that US-008 deletes one block.
 - The hook keeps matching `agro hands exec` after the alias ends. A guard that drops an old spelling of a remote exec costs nothing to keep and protects stale scripts.
 - The canonical source of each primitive is under `.agro/`. No story edits a provider mirror.
@@ -208,7 +210,7 @@ Run each test with `npx vitest run <path>` from the repository root. The root `v
 
 ## Out of Scope
 
-- `--profile base|hand|brain` behavior (E2), brain setup (E3), profile change (E4), sizes (E5), list columns (E6), and the host-only brain refusals (E7).
+- `--profile base|hand|brain` behavior (E2), brain setup (E3), profile change (E4), sizes (E5), list columns (E6), and the host-only brain refusals and smart destroy routing (E7).
 - The banner `.devcontainer/mifunetu/tier-banner.sh` (E8).
 - Each doc and skill, `docs/lifecycle-commands.md` included, and the `/agro` skill (E10). E10 runs the one approved routing replay.
 - The `mifunetu` login user (E11).
@@ -221,7 +223,7 @@ Run each test with `npx vitest run <path>` from the repository root. The root `v
 Settled by supervisor direction on 2026-12-17:
 
 - Brain create form: option B. E1 prints `--docker-socket`, and E2 changes the text to `--profile brain`.
-- `agro node destroy` resolution (changed on 2026-12-17 after review pass 2): a registered sandbox, then a docker brain, then the hand path of the default provider. No lookup across providers.
+- `agro node destroy` resolution (changed on 2026-12-17 after review pass 5): a plain alias. A name with a registry entry goes to `runDestroy`. Each other name goes to the pre-E1 `agro hands destroy` path. E7 owns smart destroy routing.
 - Alias wording: each line under `agro hands <verb>` names `agro node <verb>`.
 - The hook keeps the `agro hands exec` match after the alias ends.
 - US-008 stays in this plan as an `external` story. US-008 lands after the alias release.
