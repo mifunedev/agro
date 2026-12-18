@@ -101,8 +101,8 @@
         "`pnpm typecheck` exits 0, and `pnpm test` fails only on the failures of `evidence/baseline.md`."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 17b6197d. executed: advisor pnpm typecheck exit 0; pnpm build exit 0; node .agro/cli/dist/agro.js node create --help shows a docker usage line with --profile base|hand|brain and keeps --profile agro|sandbox for console; diff inspected: install.sh:67 and :303 name --profile brain; CHANGELOG [Unreleased] ### Added entry 217 chars links #1794. worker: 8 affected test files 1027/1027; pnpm test only the baseline clipboard failure; shellcheck install.sh shows the same 9 findings before and after (untouched lines). Remaining --docker-socket hits: recreate usage and paragraph (E4 deferred), the alias sentence, the console/exedev refusal, the flag constant. Endpoint refusal reads: a brain mounts /var/run/docker.sock ... or create the node without --profile brain (covers create, recreate, fork).",
       "dependsOn": [
         "US-003"
       ],
@@ -123,7 +123,8 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "17b6197d"
     },
     {
       "id": "US-005",
