@@ -2,8 +2,8 @@
 
 Shape: server, CLI, or API (`.agro/skills/git/references/manual-review.md`).
 
-- Commit measured: `16a88f2d235fc630dfda0bb3ece23df5d5316542` (`task: fix an STE finding in the agro-skill Lessons`).
-- Date: 2026-12-18T06:25:27Z (2026-12-17 local).
+- Commit measured: `36da6bd515d7af5ed3efbf102df832e5779bb6ca` (`task: accept the third replay and reopen US-008 for current evidence`).
+- Date: 2026-12-18T06:45:58Z (2026-12-17 local).
 - Location: sandbox, local. Directory `/home/sandbox/harness/.worktrees/task/agro-skill`, branch `task/1792-agro-skill`.
 - Working tree before the checks: clean (`git status --short` printed no line).
 - Node: v24.22.1.
@@ -44,13 +44,21 @@ grep -qx 'name: agro' "$f" && [ "$(wc -l < "$f")" -le 120 ] && [ "${#d}" -le 102
 
 Output: none. Exit status: 0. Measured values: `SKILL.md` has 120 lines. The description has 924 characters.
 
-### 3. No skill outside `/agro` names a node verb
+### 3. No skill outside `/agro` names a node verb (amended)
+
+Operator amendment 2026-12-17: the grep may print exactly the worker-ban line `.agro/skills/delegate/SKILL.md:189`. The review repair restored the ban on `agro destroy` for workers in `/delegate`, and the grep matches `agro destroy`.
 
 ```bash
 git grep -nE 'agro (node|hands|shell|exec|fetch|destroy|app|domain)\b' -- '.agro/skills/*.md' ':!.agro/skills/agro' ':!.agro/skills/validate-agro/references' ':!.agro/skills/ste/references'
 ```
 
-Output: none. Exit status: 1.
+Output:
+
+```text
+.agro/skills/delegate/SKILL.md:189:- In a sandbox, never run `agro destroy`, `agro restart`, `docker stop`, or raw
+```
+
+Exit status: 0 (only the accepted worker-ban line).
 
 ### 4. No skill names `agro hands`
 
@@ -193,9 +201,6 @@ pnpm build
 Output (trimmed):
 
 ```text
-> @mifune/agro@0.52.0 build
-> node build.mjs
-
   dist/agro.js  519.3kb
 
 ⚡ Done in 24ms
@@ -248,7 +253,7 @@ Usage:
 | 1 | `test ! -e .agro/skills/hands` | 0 |
 | 1 | `jq -e '.retire \| index("skills/hands/**")' .agro/manifest.json` | 0 |
 | 2 | name, line count, description length, required strings | 0 |
-| 3 | node-verb grep outside `/agro` | 1, no line |
+| 3 | node-verb grep outside `/agro` (amended) | 0, only `.agro/skills/delegate/SKILL.md:189` (accepted) |
 | 4 | `git grep -n 'agro hands' -- .agro/skills` | 1, no line |
 | 6 | `link-providers.sh --check` | 0 |
 | 6 | `test -f` of both provider links | 0 |
@@ -263,13 +268,13 @@ Usage:
 | 13 | `pnpm build` | 0 |
 | 13 | verb check against `node .agro/cli/dist/agro.js node --help` | 0 |
 
-## B. Results of the two paid runs
+## B. Results of the paid runs
 
 The quotes below come from the committed evidence files. This story started no paid run.
 
 ### Trigger eval (US-006)
 
-Record: `trigger-eval.md`. Graded rows: `trigger-eval/results.json`.
+Record: `trigger-eval.md`. Graded rows: `trigger-eval/results.json`. The eval inputs (the `/agro` description and `skill-triggers/cases.json`) are unchanged since the eval, so the result stays valid.
 
 ```bash
 jq -r '[length, ([.[]|select(.pass==true)]|length), ([.[].calls[]]|length)] | @tsv' .agro/tasks/agro-skill/evidence/trigger-eval/results.json
@@ -307,9 +312,9 @@ Exit status: 0. Cap: 12 USD.
 - `agro-07` (`restart my sandbox`, should-not-trigger) fails with rate 1.00 (3/3).
 - The operator accepted `agro-07` as a known limitation (commit `799807e9`, `task: accept US-006 with the agro-07 exception`).
 
-### Routing replay (US-007), final run
+### Routing replay (US-007), third run (current)
 
-Record: `replay.md`. Per-case records: `replay/R1.json` to `replay/R17.json`.
+Record: `replay.md`. Per-case records: `replay/R1.json` to `replay/R17.json`. The run measured the `freeze.md` section "Re-freeze after the default-profile fix".
 
 ```bash
 jq -s 'map(.total_cost_usd) | add' .agro/tasks/agro-skill/evidence/replay/R*.json
@@ -318,17 +323,33 @@ jq -s 'map(.total_cost_usd) | add' .agro/tasks/agro-skill/evidence/replay/R*.jso
 Output:
 
 ```text
-7.001348599999998
+9.9737816
 ```
 
 Exit status: 0. Cap: 12 USD.
 
-- 17 of 17 cases match their oracles (`replay.md` § Per-case results). A recount of the 17 records against `fixtures/sandbox-routing/cases.json` with the rule of `helpers/sandbox-routing.ts:109-110` (same route, and the observed owners hold each oracle owner) gives `17/17 matched`.
+- 17 of 17 cases match their oracles (`replay.md`). A recount of the 17 records against `fixtures/sandbox-routing/cases.json` with the rule of `helpers/sandbox-routing.ts:109-110` (same route, and the observed owners hold each oracle owner) gives `17/17 matched`.
 - `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0: `Test Files 1 passed (1)`, `Tests 33 passed (33)`.
+
+### Routing replay, second run (history, superseded)
+
+Record: `replay-r2.md`. Per-case records: `replay-r2/R*.json` (17 records). The run matched 17 of 17 cases against the freeze before the review repair. The review repair changed `.agro/skills/agro/SKILL.md`, so the third run supersedes this run.
+
+```bash
+jq -s 'map(.total_cost_usd) | add' .agro/tasks/agro-skill/evidence/replay-r2/R*.json
+```
+
+Output:
+
+```text
+7.001348599999998
+```
+
+Exit status: 0.
 
 ### Routing replay, first run (history)
 
-Record: `replay-r1.md`. The first run stopped at part 3 on the R12 mismatch (oracle `host / host`, observed `hands / agro-node`). R13 to R17 did not run. Cost: 7.4416 USD.
+Record: `replay-r1.md`. Per-case records: `replay-r1/R*.json` (12 records). The run stopped at part 3 on the R12 mismatch (oracle `host / host`, observed `hands / agro-node`). R13 to R17 did not run. The operator then corrected the R12 oracle to `hands / agro-node` (commit `56b330d1`).
 
 ```bash
 jq -s 'map(.total_cost_usd) | add' .agro/tasks/agro-skill/evidence/replay-r1/R*.json
@@ -340,11 +361,23 @@ Output:
 7.4416366
 ```
 
-The operator then corrected the R12 oracle to `hands / agro-node` (commit `56b330d1`). The final run used that oracle.
+Exit status: 0.
+
+### Total paid spend
+
+| Run | Cost (USD) |
+| --- | --- |
+| Trigger eval | 9.3570334 |
+| Replay, first run (stopped at R12) | 7.4416366 |
+| Replay, second run (17/17, superseded) | 7.0013486 |
+| Replay, third run (17/17, current) | 9.9737816 |
+| **Total** | **33.7738002** |
+
+The total is the `jq -s 'add'` of the four sums above. Output: `33.773800200000004`. Exit status: 0.
 
 ## C. Frozen bytes
 
-Reference: `freeze.md` § Re-freeze after the R12 operator correction. Each value below was recomputed at the measured commit.
+Reference: `freeze.md` § Re-freeze after the default-profile fix. Each value below was recomputed at the measured commit.
 
 ```bash
 awk '/^description: \|$/{f=1;next} f&&/^(---|[a-z_]+:)/{exit} f{sub(/^  /,"");print}' .agro/skills/agro/SKILL.md | sha256sum
@@ -354,10 +387,10 @@ sha256sum .agro/skills/agro/SKILL.md .agro/scripts/__tests__/fixtures/skill-trig
 | File | Recomputed SHA-256 | Equals `freeze.md` |
 | --- | --- | --- |
 | `/agro` description | `4ce5bbef8f61709e32a24fd1e444cedc2171eb0d8e5d62a43b23e328d3e2ec64` | yes |
-| `.agro/skills/agro/SKILL.md` | `2e5cd7bfaaab1caf5a7a389caf61e1ce7d40bfbabb0c2d76dbedd537366a98ad` | yes |
+| `.agro/skills/agro/SKILL.md` | `4f6955df99668caed6e311092a28770701496ed79d1150d463c80fde47c872a6` | yes |
 | `.agro/scripts/__tests__/fixtures/skill-triggers/cases.json` | `5821fa1838004828da3b3c4ceaed93bf38063c9b3dd932332e8379efe4054e85` | yes |
 | `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` | `dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf` | yes |
-| `.agro/skills/agro/references/node.md` | `ddcc9300a0816446f1c243ded5a7c705580731b6bbf7154cbbff9b33bc69c56a` | yes |
+| `.agro/skills/agro/references/node.md` | `54e23285f9ce5f0bd5277351a909c3a667bdf6c11640e70e9f3f6e49e3c0b656` | yes |
 | `.agro/skills/validate-agro/SKILL.md` | `668c08f80da3ade77bcd4472c72b27b682d29def9b3c0b188f608d3d08e68410` | yes |
 | `.agro/skills/validate-agro/references/exedev.md` | `ac31b64c2367f47aa5f8ba7ec2c2978db122b393a038f5a41cbdb6c94dd64c71` | yes |
 | `.agro/skills/validate-agro/references/providers.md` | `28f8c7ef276bf4ed839326f730a65b9896c123c948c6c8064af464651438a8c9` | yes |
