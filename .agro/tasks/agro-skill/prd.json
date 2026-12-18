@@ -240,5 +240,6 @@
       "commit": "594fcb09"
     }
   ],
-  "pr": 1793
+  "pr": 1793,
+  "blocked": "Review of PR #1793 (CI green at 9f5dfabc) found 5 findings; the advisor verified each. Any edit of /agro SKILL.md or node.md stales the paid replay (instructionFiles), and US-001 is at 2 rounds, so a repair would exceed the cap. (1) SAFETY, not measured: delegate/SKILL.md:189 dropped agro destroy from the worker ban and points to /agro Shared safety, whose rule (SKILL.md:42) covers only node verbs; top-level agro destroy is not a node verb. Fix: restore agro destroy in the delegate ban (one line, no replay impact). (2) SKILL.md:54,56,69 and node.md:101,125,199 state the base profile as current, but only line 59 marks it Proposed; the CLI has --profile agro|sandbox. (3) SKILL.md:59 says use a Proposed flag only when help shows it, but help already shows --profile; it should check the values base|hand|brain. (4) R12 oracle hands conflicts with run-order steps 2 and 4 (node only for isolation or resources, otherwise host). (5) agro-07 over-trigger (operator already accepted; propose drop). Decision: approve a round-3 repair of finding 1 only (no replay impact) and record 2-4 in Lessons as a proposed issue for E2/E7; or approve a measured-file repair of 2-4 plus a third replay (new spend)."
 }
