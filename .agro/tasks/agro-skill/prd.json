@@ -57,8 +57,8 @@
         "`validate-agro-skill.test.ts` (lines 43, 60, 88, 106, 138-146) and `remote-sandbox-adapters.test.ts` (lines 50-55, 133-153) assert the `/agro` pointers and the `agro node` calls. `pnpm exec vitest run .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/scripts/__tests__/remote-sandbox-adapters.test.ts` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by advisor at 386ee010 (cherry-pick of worker 0a1b9423). executed: spec crit 12 check exit 0; git grep 'agro hands' -- .agro/skills exit 1, no line (crit 4); rationale.md:46 names agro node shell; git grep --docker-socket -- .agro/skills prints the same 4 lines (agro-rows.sh:56, rationale.md:41,53, validation.md:89), now agro node create ... --docker-socket, which node .agro/cli/dist/agro.js node create --help lists; vitest validate-agro-skill + remote-sandbox-adapters 44/44 exit 0; ste-check validate-agro references exit 0; pnpm typecheck 0. reasoned: validate-agro/SKILL.md already pointed to /agro from the US-001 cherry-pick, so it needed no edit.",
       "dependsOn": [
         "US-001"
       ],
@@ -72,7 +72,8 @@
         ".agro/scripts/__tests__/validate-agro-skill.test.ts",
         ".agro/scripts/__tests__/remote-sandbox-adapters.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "386ee010"
     },
     {
       "id": "US-003",
