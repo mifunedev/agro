@@ -205,7 +205,7 @@ The operator decided three items on 2026-12-17, before the freeze. The alias-tab
 
 - [ ] Spec criteria 1 to 9, 11, and 12 hold as written, with `$E10` = `.agro/tasks/agro-skill`. Spec criterion 10 moves to E2. In the second grep of criterion 11, the two alias-table lines of `docs/lifecycle-commands.md` (the `agro hands <verb>` and `agro hands destroy <name>` rows) pass (operator decision 2026-12-17). The third grep of criterion 11 becomes the owner check of US-007, because model-written notes may name the Docker network `agro-hands` (operator decision 2026-12-17). The grep of criterion 3 may print exactly the worker-ban line of `.agro/skills/delegate/SKILL.md`, which names `agro destroy` (operator amendment 2026-12-17).
 - [ ] Spec criterion 13 holds against `node .agro/cli/dist/agro.js node --help` after `pnpm build`.
-- [ ] The trigger eval ran once at 12 USD or less, and the routing replay ran once at 12 USD or less.
+- [ ] The trigger eval ran once at 12 USD or less, and the routing replay ran once at 12 USD or less. The operator amended the replay clause on 2026-12-18: the routing replay ran four times, each run had operator approval, and each run cost 12 USD or less. The paid spend is 43.95 USD in total.
 - [ ] `pnpm typecheck` exits 0, and `pnpm test` fails only on the baseline failures of `evidence/baseline.md`.
 - [ ] `.agro/tasks/agro-skill/evidence/manual-review.md` exists.
 
