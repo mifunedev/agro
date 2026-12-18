@@ -401,14 +401,14 @@ describe("parseDestroyArgs", () => {
     });
   });
 
-  it("accepts -y as --yes", () => {
-    expect(parseDestroyArgs(["acme", "-y"])).toEqual({
+  it("accepts -y, --provider, and --operator only for agro node destroy", () => {
+    expect(parseDestroyArgs(["acme", "-y", "--provider", "console", "--operator"], "agro", "node destroy")).toEqual({
       ok: true,
-      args: { help: false, yes: true, name: "acme" },
+      args: { help: false, yes: true, name: "acme", provider: "console", operator: true },
     });
   });
 
-  it.each([["--force"], ["-f"]])("rejects the flag %j — only --yes or -y confirms", (token) => {
+  it.each([["-y"], ["--provider"], ["--operator"], ["--force"], ["-f"]])("rejects the flag %j on agro destroy — only --yes confirms", (token) => {
     const parsed = parseDestroyArgs([token]);
     expect(parsed.ok).toBe(false);
     if (!parsed.ok) expect(parsed.error).toContain("--yes");

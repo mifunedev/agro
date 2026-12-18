@@ -24,6 +24,7 @@ vi.mock("../commands/lifecycle.js", async (importOriginal) => {
   return {
     ...actual,
     runShellCommand: vi.fn(actual.runShellCommand),
+    runDestroy: vi.fn(actual.runDestroy),
     runDestroyCommand: vi.fn(actual.runDestroyCommand),
   };
 });
@@ -642,15 +643,34 @@ describe("node command", () => {
     expect(streams.err()).toBe("");
   });
 
-  it("keeps agro destroy <name> as an alias with one stderr line that names agro node destroy <name>", async () => {
-    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(3);
+  it("keeps agro destroy <name> as an alias that prints one line and calls runDestroy directly", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(3);
     const streams = capturedStreams();
 
     expect(await runCli(["destroy", "box"])).toBe(3);
     expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: false, keepVolume: false });
-    expect(streams.err().split("\n").filter(Boolean)).toHaveLength(1);
-    expect(streams.err()).toContain("agro node destroy box");
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(streams.err()).toBe("agro destroy: alias of `agro node destroy box`; use `agro node destroy box` instead\n");
     expect(streams.out()).toBe("");
+  });
+
+  it("never reaches the hand path for agro destroy <unregistered>", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(1);
+    capturedStreams();
+
+    expect(await runCli(["destroy", "nowhere", "--yes"])).toBe(1);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "nowhere", yes: true, keepVolume: false });
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(hands.runHands).not.toHaveBeenCalled();
+  });
+
+  it.each([["-y"], ["--provider"], ["--operator"]])("keeps the old flag set of agro destroy and rejects %s", async (flag) => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "box", flag, "console"])).toBe(1);
+    expect(streams.err()).toContain(`agro destroy: unknown flag "${flag}"`);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
   });
 
   it("requires a name on agro node destroy and exits 1 with a usage error", async () => {
@@ -663,22 +683,20 @@ describe("node command", () => {
     expect(destroy).not.toHaveBeenCalled();
   });
 
-  it("keeps the no-name default sandbox on agro destroy", async () => {
-    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+  it("keeps the no-name default sandbox on agro destroy through runDestroy", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(0);
     capturedStreams();
 
     expect(await runCli(["destroy", "--yes"])).toBe(0);
     expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", yes: true, keepVolume: false });
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
   });
 
-  it.each([
-    [["node", "destroy", "box", "-y"]],
-    [["destroy", "box", "-y"]],
-  ])("accepts -y as --yes on %j", async (argv) => {
+  it("accepts -y as --yes on agro node destroy", async () => {
     const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
     capturedStreams();
 
-    expect(await runCli(argv)).toBe(0);
+    expect(await runCli(["node", "destroy", "box", "-y"])).toBe(0);
     expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: true, keepVolume: false });
   });
 
@@ -688,7 +706,7 @@ describe("node command", () => {
     expect(await runCli(["node", "--help"])).toBe(0);
     expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
     expect(await runCli(["node", "destroy", "--help"])).toBe(0);
-    expect(streams.out()).toContain("agro node destroy [name] [--keep-volume] [--yes]");
+    expect(streams.out()).toContain("agro node destroy <name> [--keep-volume] [--yes|-y] [--provider <provider>] [--operator]");
   });
 
   it.each([
@@ -760,9 +778,23 @@ describe("agro hands alias", () => {
     ]);
   });
 
-  it.each([[["box"]], [["box", "--yes"]], [["box", "-y"]], [[]]])(
-    "runs agro hands destroy %j through the hand path of runHands and never through runDestroyCommand",
-    async (rest) => {
+  function hostProvider(provider: string): void {
+    const home = mkdtempSync(join(tmpdir(), "agro-hands-alias-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider } })}\n`);
+  }
+
+  it.each([
+    [["box"], "agro node destroy box --provider exedev"],
+    [["box", "--yes"], "agro node destroy box --provider exedev"],
+    [["box", "-y"], "agro node destroy box --provider exedev"],
+    [["box", "--provider", "docker", "--yes"], "agro node destroy box --provider docker"],
+    [[], "agro node destroy <name> --provider exedev"],
+  ])(
+    "runs agro hands destroy %j through the hand path of runHands and names %s in the alias line",
+    async (rest, target) => {
+      hostProvider("exedev");
       const run = stubHands();
       const destroy = vi.mocked(lifecycle.runDestroyCommand);
       const streams = capturedStreams();
@@ -772,9 +804,20 @@ describe("agro hands alias", () => {
       expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([[["destroy", ...rest], "agro"]]);
       expect(destroy).not.toHaveBeenCalled();
       expect(streams.out()).toBe(`ran ${["destroy", ...rest].join(" ")}\n`);
-      expect(streams.err()).toBe("agro hands destroy: alias of `agro node destroy`; use `agro node destroy` instead\n");
+      expect(streams.err()).toBe(`agro hands destroy: alias of \`${target}\`; use \`${target}\` instead\n`);
     },
   );
+
+  it("writes the literal --provider <provider> when the default provider does not resolve", async () => {
+    hostProvider("bogus");
+    stubHands();
+    const streams = capturedStreams();
+
+    await runCli(["hands", "destroy", "box"]);
+    expect(streams.err()).toBe(
+      "agro hands destroy: alias of `agro node destroy box --provider <provider>`; use `agro node destroy box --provider <provider>` instead\n",
+    );
+  });
 
   it("maps agro hands create and recreate --docker-socket to the agro node arguments", async () => {
     const run = stubHands();

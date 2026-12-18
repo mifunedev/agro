@@ -328,6 +328,31 @@ describe("agro node destroy <name> without a cross-provider lookup", () => {
     expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["destroy", "4", "--provider", "console", "--yes"]);
   });
 
+  it.each([
+    [{ provider: "console" }, ["destroy", "acme", "--provider", "console", "--yes"]],
+    [{ operator: true }, ["destroy", "acme", "--operator", "--yes"]],
+  ])("sends a registered name with %j straight to the hand destroy", async (flags, expected) => {
+    registry("acme");
+    const { calls, run } = recorder();
+    const dockerHands = vi.fn(docker(BRAIN).provider);
+    vi.mocked(runHands).mockResolvedValueOnce(0);
+
+    expect(await runDestroyCommand({ bin: "agro", name: "acme", yes: true, run, dockerHands, ...flags }, capture().io)).toBe(0);
+    expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(expected);
+    expect(dockerHands).not.toHaveBeenCalled();
+    expect(calls).toEqual([]);
+  });
+
+  it("fails closed when the brain check fails", async () => {
+    registry();
+    const failing = { brain: async () => ({ ok: false as const, error: "docker is not reachable: no daemon" }) } as unknown as DockerHandProvider;
+    const out = capture();
+
+    expect(await runDestroyCommand({ bin: "agro", name: "h1", yes: true, dockerHands: () => failing }, out.io)).toBe(1);
+    expect(out.err()).toBe("agro node destroy: docker is not reachable: no daemon\n");
+    expect(vi.mocked(runHands)).not.toHaveBeenCalled();
+  });
+
   it("refuses --keep-volume on the hand destroy with an agro node destroy error", async () => {
     registry();
     const out = capture();

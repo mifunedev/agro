@@ -1842,7 +1842,22 @@ function openConsoleOrReport(io: HandsIO, deps: HandsDeps, operator: boolean, pr
   return session;
 }
 
-export function handsAliasNotice(bin: string, verb: string | undefined): string {
+function handsDestroyProvider(flag: string | undefined): string {
+  try {
+    return resolveHandProviderId(process.env, homedir(), flag);
+  } catch {
+    return "<provider>";
+  }
+}
+
+export function handsAliasNotice(bin: string, args: string[]): string {
+  const verb = args[0];
+  if (verb === "destroy") {
+    const flag = takeGlobalFlags(args.slice(1));
+    const name = (flag.ok ? flag.args : args.slice(1)).find((token) => !token.startsWith("-")) ?? "<name>";
+    const target = `${bin} node destroy ${name} --provider ${handsDestroyProvider(flag.ok ? flag.provider : undefined)}`;
+    return `${bin} hands destroy: alias of \`${target}\`; use \`${target}\` instead\n`;
+  }
   const tail = isOneOf(NODE_VERBS, verb) ? ` ${verb}` : "";
   return `${bin} hands${tail}: alias of \`${bin} node${tail}\`; use \`${bin} node${tail}\` instead\n`;
 }

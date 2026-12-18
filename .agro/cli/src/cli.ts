@@ -28,6 +28,7 @@ import {
 import {
   runComposeConfig,
   runComposeVerb,
+  runDestroy,
   runDestroyCommand,
   runEscalate,
   runGateway,
@@ -498,16 +499,20 @@ export function printDestroyHelp(bin: string = AGRO_PRODUCT.bin, command = "dest
   process.stdout.write(`${bin} ${command} — Remove the sandbox and wipe its named volumes
 
 Usage:
-  ${bin} ${command} [name] [--keep-volume] [--yes] [--provider <provider>] [--operator]
+  ${command === "node destroy" ? `${bin} node destroy <name> [--keep-volume] [--yes|-y] [--provider <provider>] [--operator]` : `${bin} destroy [name] [--keep-volume] [--yes]`}
 
-\`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release.
-\`${bin} node destroy\` needs [name]; only \`${bin} destroy\` falls back to the
-default sandbox. [name] resolves in this order, with no lookup across providers:
-a registry entry under ~/.agro/sandboxes/; then a docker brain, when --provider
-is absent or docker, which asks for its typed name; then the hand destroy of
-the default provider, or of --provider <provider>, for a hand name or id. Inside
-a sandbox, a registry entry or a brain is refused; the hand destroy still runs.
-The hand destroy refuses --keep-volume.
+\`${bin} destroy\` is an alias of \`${bin} node destroy\` for one release. It keeps
+its old behavior: [name] is a registry entry or a docker brain, [name] can be
+omitted, and it runs only on the host. It never destroys a hand.
+
+\`${bin} node destroy\` needs <name>. Without --provider and --operator, <name>
+resolves in this order, with no lookup across providers: a registry entry under
+~/.agro/sandboxes/; then a docker brain, which asks for its typed name; then the
+hand destroy of the default provider, for a hand name or id. When the brain
+check fails, it exits 1 with the docker error. --provider <provider> or
+--operator goes straight to the hand destroy. Inside a sandbox, a registry entry
+or a brain is refused; the hand destroy still runs. The hand destroy refuses
+--keep-volume.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -769,23 +774,26 @@ export interface DestroyArgs {
 
 export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin, command = "destroy"): ParseResult<DestroyArgs> {
   const args: DestroyArgs = { help: false, yes: false };
+  const node = command === "node destroy";
   if (isHelpFlag(rest[0])) return { ok: true, args: { ...args, help: true } };
   for (let i = 0; i < rest.length; i++) {
     const token = rest[i];
-    if (token === "--yes" || token === "-y") {
+    if (token === "--yes" || (node && token === "-y")) {
       args.yes = true;
     } else if (token === "--keep-volume") {
       args.keepVolume = true;
-    } else if (token === "--operator") {
+    } else if (node && token === "--operator") {
       args.operator = true;
-    } else if (token === "--provider" || token.startsWith("--provider=")) {
+    } else if (node && (token === "--provider" || token.startsWith("--provider="))) {
       const value = token === "--provider" ? rest[++i] : token.slice("--provider=".length);
       if (value === undefined || value === "") return { ok: false, error: `${bin} ${command}: --provider requires a value` };
       args.provider = value;
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: `${bin} ${command}: unknown flag "${token}" — accepts a name, --keep-volume, --provider, --operator, and --yes or -y`,
+        error: node
+          ? `${bin} ${command}: unknown flag "${token}" — accepts a name, --keep-volume, --provider, --operator, and --yes or -y`
+          : `${bin} ${command}: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
       };
     } else if (args.name === undefined) {
       args.name = token;
@@ -1259,7 +1267,7 @@ function parsedArgs<T extends { help: boolean }>(
 async function main(input: string[]): Promise<number> {
   const product = resolveProduct(process.argv[1]);
   const bin = product.bin;
-  if (input[0] === "hands") process.stderr.write(handsAliasNotice(bin, input[1]));
+  if (input[0] === "hands") process.stderr.write(handsAliasNotice(bin, input.slice(1)));
   const argv = input[0] === "hands" ? ["node", ...input.slice(1)] : input;
   const [first, second] = argv;
 
@@ -1377,21 +1385,29 @@ async function main(input: string[]): Promise<number> {
 
   if (input[0] === "hands" && second === "destroy") return await runHands(argv.slice(1), stdio(), {}, bin);
 
-  if (first === "destroy" || (first === "node" && second === "destroy")) {
-    const command = first === "node" ? "node destroy" : "destroy";
-    const a = parsedArgs(parseDestroyArgs(argv.slice(first === "node" ? 2 : 1), bin, command), () => printDestroyHelp(bin, command));
+  if (first === "destroy") {
+    const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
     if (typeof a === "number") return a;
-    if (first === "node" && a.name === undefined) {
+    process.stderr.write(aliasNotice(bin, "destroy", a.name));
+    return await runDestroy(
+      { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
+      stdio(),
+    );
+  }
+
+  if (first === "node" && second === "destroy") {
+    const a = parsedArgs(parseDestroyArgs(argv.slice(2), bin, "node destroy"), () => printDestroyHelp(bin, "node destroy"));
+    if (typeof a === "number") return a;
+    if (a.name === undefined) {
       process.stderr.write(`${bin} node destroy: a name is required — usage: ${bin} node destroy <name> [--yes] [--keep-volume]\n`);
       return 1;
     }
-    if (first === "destroy") process.stderr.write(aliasNotice(bin, "destroy", a.name));
     return await runDestroyCommand(
       {
         bin,
+        name: a.name,
         yes: a.yes,
         keepVolume: a.keepVolume === true,
-        ...(a.name !== undefined ? { name: a.name } : {}),
         ...(a.provider !== undefined ? { provider: a.provider } : {}),
         ...(a.operator === true ? { operator: true } : {}),
       },

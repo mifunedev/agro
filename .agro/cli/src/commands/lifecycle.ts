@@ -417,11 +417,16 @@ export interface DestroyCommandOptions extends DestroyOptions {
 
 export async function runDestroyCommand(opts: DestroyCommandOptions, io: LifecycleIO): Promise<number> {
   const name = opts.name;
-  if (name === undefined || registeredSandbox(name)) return runDestroy(opts, io);
+  const explicitHand = opts.provider !== undefined || opts.operator === true;
+  if (name === undefined || (!explicitHand && registeredSandbox(name))) return runDestroy(opts, io);
   const hands = await import("./hands.js");
-  if (!runningInsideSandbox() && (opts.provider === undefined || opts.provider === "docker")) {
+  if (!explicitHand && !runningInsideSandbox()) {
     const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider(opts.handsDeps)).brain(name);
-    if (brain.ok && brain.value !== undefined) return runDestroy(opts, io);
+    if (!brain.ok) {
+      io.stderr(`${opts.bin} node destroy: ${brain.error}\n`);
+      return 1;
+    }
+    if (brain.value !== undefined) return runDestroy(opts, io);
   }
   if (opts.keepVolume === true) {
     io.stderr(`${opts.bin} node destroy: --keep-volume applies to a registered sandbox or a brain, not to the hand \`${name}\`\n`);

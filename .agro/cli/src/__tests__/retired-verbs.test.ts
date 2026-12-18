@@ -287,19 +287,19 @@ describe("kept verbs still dispatch to their implementation", () => {
     expect(vi.mocked(lifecycle.runComposeVerb)).toHaveBeenCalledWith("restart", { bin: "agro", name: "p2tm-011-box" }, []);
   });
 
-  it("agro destroy <name> --keep-volume --yes runs the destroy command with keepVolume", async () => {
+  it("agro destroy <name> --keep-volume --yes runs destroy with keepVolume", async () => {
     capture();
     expect(await runCli(["destroy", "p2tm-011-box", "--keep-volume", "--yes"])).toBe(0);
-    expect(vi.mocked(lifecycle.runDestroyCommand)).toHaveBeenCalledWith(
+    expect(vi.mocked(lifecycle.runDestroy)).toHaveBeenCalledWith(
       { bin: "agro", yes: true, keepVolume: true, name: "p2tm-011-box" },
       expect.anything(),
     );
   });
 
-  it("agro destroy <name> --yes runs the destroy command without keepVolume", async () => {
+  it("agro destroy <name> --yes runs destroy without keepVolume", async () => {
     capture();
     expect(await runCli(["destroy", "p2tm-011-box", "--yes"])).toBe(0);
-    expect(vi.mocked(lifecycle.runDestroyCommand)).toHaveBeenCalledWith(
+    expect(vi.mocked(lifecycle.runDestroy)).toHaveBeenCalledWith(
       { bin: "agro", yes: true, keepVolume: false, name: "p2tm-011-box" },
       expect.anything(),
     );
