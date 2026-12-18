@@ -43,7 +43,7 @@ license: MIT
 
 ## Profiles and roles
 
-A node has one profile. The default profile is `hand`.
+A node has one profile. The installed CLI defaults to the profile `sandbox`. Proposed until `--profile` lists `hand`: the default profile is `hand`.
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|
