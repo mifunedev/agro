@@ -200,6 +200,10 @@ const SIZES: Readonly<Record<string, NodeSize>> = {
   n64: { cpus: 8, memoryMiB: 64 * 1024 },
 };
 const SPEC_RULE = `--spec must be one of ${Object.keys(SIZES).join(", ")}`;
+const MEMORY_FLAG = /^([1-9][0-9]*)([gm])$/;
+const MIN_MEMORY_MIB = 512;
+const MEMORY_RULE = "--memory must be <N>g or <N>m with a positive integer N, at least 512m";
+const CPUS_FLAG = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/;
 const MISSING_KEY = `the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`;
 const RUN_WRITES = [
   "/etc/ssh",
@@ -293,6 +297,22 @@ function sizeOf(spec: string): NodeSize | undefined {
 function labeledSize(spec: string): NodeSize {
   const n = Number(spec.slice(1));
   return sizeOf(spec) ?? { cpus: n, memoryMiB: 2 * n * 1024 };
+}
+
+function memoryMiBOf(value: string): number | undefined {
+  const parsed = MEMORY_FLAG.exec(value);
+  if (parsed === null) return undefined;
+  const memoryMiB = Number(parsed[1]) * (parsed[2] === "g" ? 1024 : 1);
+  return Number.isSafeInteger(memoryMiB) && memoryMiB >= MIN_MEMORY_MIB ? memoryMiB : undefined;
+}
+
+function cpusOf(value: string, host: number): number | undefined {
+  const cpus = Number(value);
+  return CPUS_FLAG.test(value) && cpus > 0 && cpus <= host ? cpus : undefined;
+}
+
+function cpusRule(host: number): string {
+  return `--cpus must be a positive number up to the host CPU count of ${host}, with at most two decimals`;
 }
 
 function dockerMemory(memoryMiB: number): string {
@@ -752,13 +772,18 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const spec = request.spec ?? fallbackSpec;
     const size = sizeOf(spec);
     if (size === undefined) return fail(`${SPEC_RULE} (got "${spec}")`);
+    const memoryMiB = request.memory === undefined ? size.memoryMiB : memoryMiBOf(request.memory);
+    if (memoryMiB === undefined) return fail(`${MEMORY_RULE} (got "${request.memory}")`);
     const publicKey = keyFor(profile);
     if (!publicKey.ok) return publicKey;
     const facts = hostFacts();
     if (!facts.ok) return facts;
-    if (size.cpus > facts.value.cpus) {
-      return fail(`--spec ${spec} needs ${size.cpus} CPUs, above the host CPU count of ${facts.value.cpus}`);
+    const host = facts.value.cpus;
+    if (request.cpus === undefined && size.cpus > host) {
+      return fail(`--spec ${spec} needs ${size.cpus} CPUs, above the host CPU count of ${host}`);
     }
+    const cpus = request.cpus === undefined ? size.cpus : cpusOf(request.cpus, host);
+    if (cpus === undefined) return fail(`${cpusRule(host)} (got "${request.cpus}")`);
     const named = containerName(name);
     const existing = docker(run, ["container", "inspect", "--format", "{{.Id}}", named]);
     if (succeeded(existing)) return fail(`a container named ${named} already exists`);
@@ -773,11 +798,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       );
     }
     const { memTotal } = facts.value;
-    const admitted = admit(spec, size.memoryMiB * MIB + (verb === "fork" ? GIB : 0), memTotal);
+    const admitted = admit(spec, memoryMiB * MIB + (verb === "fork" ? GIB : 0), memTotal);
     if (!admitted.ok) return admitted;
     const mode = ready(true);
     if (!mode.ok) return mode;
-    return { ok: true, value: { name, spec, ...size, ...publicKey.value, memTotal, owner, mode: mode.value, profile } };
+    return { ok: true, value: { name, spec, cpus, memoryMiB, ...publicKey.value, memTotal, owner, mode: mode.value, profile } };
   }
 
   function keyFor(profile: DockerProfile): HandOutcome<{ publicKey?: string }> {

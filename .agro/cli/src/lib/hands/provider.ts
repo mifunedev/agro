@@ -94,6 +94,8 @@ export type DockerProfile = (typeof DOCKER_PROFILES)[number];
 export interface HandRequest {
   name?: string;
   spec?: string;
+  cpus?: string;
+  memory?: string;
   disposable?: boolean;
   profile?: HandProfile;
   dockerProfile?: DockerProfile;

@@ -93,6 +93,7 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--idle-timeout",
 ] as const;
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const DOCKER_ONLY_SIZE_FLAGS = ["--cpus", "--memory"] as const;
 
 export const HAND_MISSING =
   "no <hand> given — an unquoted #<index> starts a shell comment; write the bare index (4) or quote '#4'";
@@ -803,6 +804,8 @@ async function runListAll(tokens: string[], io: HandsIO, deps: HandsDeps, operat
 interface CreateArgs {
   name?: string;
   spec?: string;
+  cpus?: string;
+  memory?: string;
   project?: ProjectSlug;
   clone?: ProjectSlug;
   disposable?: boolean;
@@ -823,6 +826,8 @@ const VALUE_FLAGS = [
   "--volume",
   "--name",
   "--spec",
+  "--cpus",
+  "--memory",
   "--project",
   "--clone",
   "--profile",
@@ -895,6 +900,8 @@ function parseCreate(
     else if (flag === "--volume") args.volume = value;
     else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
+    else if (flag === "--cpus") args.cpus = value;
+    else if (flag === "--memory") args.memory = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
     else if (flag === "--profile" && providerId === "docker") {
       if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
@@ -1071,7 +1078,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
+  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1102,6 +1109,8 @@ async function runCreate(
     ...(dockerProfile === undefined ? {} : { dockerProfile }),
     ...(dockerSocket ? { dockerSocket } : {}),
     ...(volume === undefined ? {} : { volume }),
+    ...(cpus === undefined ? {} : { cpus }),
+    ...(memory === undefined ? {} : { memory }),
   };
   const describeCreated = (hands: Hand[]) =>
     desc === undefined ? Promise.resolve(0) : storeDescriptions(io, deps, prefix, providerId, hands, desc);
@@ -1438,15 +1447,17 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
   return 0;
 }
 
-interface ForkArgs {
+const FORK_VALUE_FLAGS = { "--spec": "spec", "--name": "name", "--cpus": "cpus", "--memory": "memory" } as const;
+
+type ForkValues = Partial<Record<(typeof FORK_VALUE_FLAGS)[keyof typeof FORK_VALUE_FLAGS], string>>;
+
+interface ForkArgs extends ForkValues {
   ref: string;
-  spec?: string;
-  name?: string;
 }
 
 function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false; error: string } {
   const refs: string[] = [];
-  const values: { spec?: string; name?: string } = {};
+  const values: ForkValues = {};
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
     if (!token.startsWith("-")) {
@@ -1456,10 +1467,10 @@ function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false
     const [flag, inline] = token.startsWith("--") && token.includes("=")
       ? [token.slice(0, token.indexOf("=")), token.slice(token.indexOf("=") + 1)]
       : [token, undefined];
-    if (flag !== "--spec" && flag !== "--name") return { ok: false, error: `unknown flag "${token}"` };
+    if (!Object.hasOwn(FORK_VALUE_FLAGS, flag)) return { ok: false, error: `unknown flag "${token}"` };
     const value = inline ?? tokens[++i];
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
-    values[flag === "--spec" ? "spec" : "name"] = value;
+    values[FORK_VALUE_FLAGS[flag as keyof typeof FORK_VALUE_FLAGS]] = value;
   }
   if (refs.length === 0) return { ok: false, error: HAND_MISSING };
   if (refs.length !== 1) return { ok: false, error: "takes exactly one hand" };
@@ -1478,8 +1489,8 @@ async function runFork(
     io.stderr(`${prefix}: ${parsed.error}\n`);
     return 1;
   }
-  const { ref, name, spec } = parsed.args;
-  const forked = await provider.fork(ref, { name, spec }, statusReporter(io, prefix));
+  const { ref, ...request } = parsed.args;
+  const forked = await provider.fork(ref, request, statusReporter(io, prefix));
   if (!forked.ok) return failed(io, prefix, forked.error);
   const { hand, job } = forked.value;
   if (hand === undefined) {
@@ -1828,6 +1839,13 @@ function consoleOnlyFlag(
     .find((token) => refused.includes(token));
 }
 
+function dockerOnlyFlag(verb: string, options: string[]): string | undefined {
+  if (verb !== "create" && verb !== "fork") return undefined;
+  return options
+    .map((token) => (token.includes("=") ? token.slice(0, token.indexOf("=")) : token))
+    .find((token) => isOneOf(DOCKER_ONLY_SIZE_FLAGS, token));
+}
+
 const CONTAINERENV_FILE = "/run/.containerenv";
 
 function dockerDeps(deps: HandsDeps): DockerDeps {
@@ -1978,6 +1996,8 @@ export async function runHands(
   if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--volume" || token.startsWith("--volume="))) {
     return failed(io, prefix, "--volume applies only to docker hands");
   }
+  const dockerOnly = providerId === "docker" ? undefined : dockerOnlyFlag(verb, options);
+  if (dockerOnly !== undefined) return failed(io, prefix, `${dockerOnly} applies only to docker hands; use --provider docker`);
   if (providerId !== "docker" && verb === "recreate") {
     return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");
   }

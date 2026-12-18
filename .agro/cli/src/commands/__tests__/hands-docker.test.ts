@@ -390,6 +390,48 @@ describe("agro hands with hands.provider docker", () => {
     expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
   });
 
+  it("creates --spec n4 --cpus 3 with 3 CPUs, 4 GiB, and the n4 label", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--spec", "n4", "--cpus", "3"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "3"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n4");
+  });
+
+  it("creates --memory=6g with 6 GiB and the CPUs of the default spec", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory=6g"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "6g", "--memory-swap", "6g", "--cpus", "2"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n4");
+  });
+
+  it.each(["0", "-1", "abc", "33"])("exits 1 on --cpus %s and runs no container", async (cpus) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--cpus", cpus], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`--cpus must be a positive number up to the host CPU count of 32, with at most two decimals (got "${cpus}")`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it.each(["0g", "1.5g", "4G", "256m", "abc"])("exits 1 on --memory %s and runs no container", async (memory) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory", memory], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(`--memory must be <N>g or <N>m with a positive integer N, at least 512m (got "${memory}")`);
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
+  it("exits 1 when the --memory value passes the 75% admission limit", async () => {
+    const r = fakeDocker({ hands: [ALPHA], memCaps: [10 * GIB] });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--memory", "10g"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("refusing n4: hand memory caps would total 20.0 GiB, above the 75% limit of 18.8 GiB of host memory");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "run")).toBe(false);
+  });
+
   it("creates a hand with --project and pushes through the published port", async () => {
     const r = fakeDocker();
     const h = harness(r.run);
@@ -623,6 +665,15 @@ describe("agro hands with hands.provider docker", () => {
     expect(calls[seedAt]).toEqual(expect.arrayContaining(["--user", "sandbox", "agro-hand-copy"]));
     expect(calls.some((args) => args[0] === "pause" || args[0] === "unpause")).toBe(false);
     expect(h.stdout()).toBe("name: copy\nstatus: running\nspec: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+  });
+
+  it("forks with --cpus 2 --memory 4g and gives the fork those limits", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, state: "exited", spec: "n8" }], memCaps: [8 * GIB] });
+    const h = harness(r.run);
+    expect(await runHands(["fork", "alpha", "--name", "copy", "--cpus", "2", "--memory", "4g"], h.io, h.deps)).toBe(0);
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "2"]);
+    expect(labelValues(run)).toContain("agro.hand.spec=n8");
   });
 
   it("destroys the container and its labeled volume", async () => {

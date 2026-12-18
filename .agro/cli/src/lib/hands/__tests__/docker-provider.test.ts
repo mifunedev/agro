@@ -254,6 +254,18 @@ function runArgv(name: string, spec: string, network: string[], image = IMAGE, p
   ];
 }
 
+function withLimits(argv: string[], cpus: string, memory: string): string[] {
+  const sized = [...argv];
+  sized[sized.indexOf("--cpus") + 1] = cpus;
+  sized[sized.indexOf("--memory") + 1] = memory;
+  sized[sized.indexOf("--memory-swap") + 1] = memory;
+  return sized;
+}
+
+function limitsOf(argv: string[]): string[] {
+  return argv.slice(argv.indexOf("--memory"), argv.indexOf("--cpus") + 2);
+}
+
 function createScript(name: string, extra: Script = {}): Script {
   return {
     [INFO]: ok(`${MEM_TOTAL} 32\n`),
@@ -682,6 +694,79 @@ describe("docker provider create", () => {
       error: "refusing n8: hand memory caps would total 18.0 GiB, above the 75% limit of 17.6 GiB of host memory",
     });
     expect(dockerRuns(refused.calls)).toEqual([]);
+  });
+
+  it("overrides the table CPUs with --cpus and keeps the spec memory and label", async () => {
+    const name = "alpha";
+    const argv = withLimits(runArgv(name, "n4", ["-p", "127.0.0.1::22"]), "3", "4g");
+    const { provider, calls } = setup(createScript(name, { [key(...argv)]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name, spec: "n4", cpus: "3" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toEqual([argv]);
+    expect(limitsOf(argv)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "3"]);
+    expect(argv).toContain("agro.hand.spec=n4");
+  });
+
+  it.each([
+    ["6g", "6g"],
+    ["512m", "512m"],
+    ["2048m", "2g"],
+  ])("overrides the table memory with --memory %s and keeps the default CPUs", async (memory, flag) => {
+    const name = "alpha";
+    const argv = withLimits(runArgv(name, "n4", ["-p", "127.0.0.1::22"]), "2", flag);
+    const { provider, calls } = setup(createScript(name, { [key(...argv)]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name, memory }, silent)).ok).toBe(true);
+    expect(limitsOf(dockerRuns(calls)[0])).toEqual(["--memory", flag, "--memory-swap", flag, "--cpus", "2"]);
+  });
+
+  it("accepts --cpus with two decimals and up to the host CPU count", async () => {
+    const name = "alpha";
+    const argv = withLimits(runArgv(name, "n4", ["-p", "127.0.0.1::22"]), "1.25", "4g");
+    const { provider, calls } = setup(createScript(name, { [key(...argv)]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name, cpus: "1.25" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toEqual([argv]);
+    const full = withLimits(runArgv(name, "n4", ["-p", "127.0.0.1::22"]), "32", "4g");
+    const host = setup(createScript(name, { [key(...full)]: ok(`${ID}\n`) }));
+    expect((await host.provider.create({ name, cpus: "32" }, silent)).ok).toBe(true);
+  });
+
+  it("lets --cpus within the host count replace a spec whose table CPUs pass it", async () => {
+    const name = "alpha";
+    const argv = withLimits(runArgv(name, "n8", ["-p", "127.0.0.1::22"]), "2", "8g");
+    const { provider } = setup(createScript(name, { [INFO]: ok(`${MEM_TOTAL} 2\n`), [key(...argv)]: ok(`${ID}\n`) }));
+    expect((await provider.create({ name, spec: "n8", cpus: "2" }, silent)).ok).toBe(true);
+  });
+
+  it.each(["0", "-1", "abc", "33", "1.234", "0.00", "1.", ".5", "1e1", ""])(
+    "refuses --cpus %j and runs no container",
+    async (cpus) => {
+      const { provider, calls } = setup(createScript("alpha"));
+      expect(await provider.create({ name: "alpha", cpus }, silent)).toEqual({
+        ok: false,
+        error: `--cpus must be a positive number up to the host CPU count of 32, with at most two decimals (got "${cpus}")`,
+      });
+      expect(dockerRuns(calls)).toEqual([]);
+    },
+  );
+
+  it.each(["0g", "1.5g", "4G", "256m", "abc", "511m", "0m", "04g", "4", "4gb", ""])(
+    "refuses --memory %j and runs no container",
+    async (memory) => {
+      const { provider, calls } = setup(createScript("alpha"));
+      expect(await provider.create({ name: "alpha", memory }, silent)).toEqual({
+        ok: false,
+        error: `--memory must be <N>g or <N>m with a positive integer N, at least 512m (got "${memory}")`,
+      });
+      expect(dockerRuns(calls)).toEqual([]);
+    },
+  );
+
+  it("counts the --memory value in admission instead of the table memory", async () => {
+    const { provider, calls } = setup(createScript("alpha", { [IDS]: ok(`${ID}\n`), [mems(ID)]: ok(`${10 * GIB}\n`) }));
+    expect(await provider.create({ name: "alpha", spec: "n4", memory: "8g" }, silent)).toEqual({
+      ok: false,
+      error: "refusing n4: hand memory caps would total 18.0 GiB, above the 75% limit of 17.6 GiB of host memory",
+    });
+    expect(dockerRuns(calls)).toEqual([]);
   });
 
   it.each(["Alpha", "-alpha", "a_b", "x".repeat(41)])("refuses name %j", async (name) => {
@@ -1352,6 +1437,14 @@ describe("docker provider lifecycle verbs", () => {
       error: "refusing n8: hand memory caps would total 21.0 GiB, above the 75% limit of 17.6 GiB of host memory",
     });
     expect(mutations(calls)).toEqual([]);
+  });
+
+  it("fork --cpus 2 --memory 4g gives the fork those limits and keeps the source spec label", async () => {
+    const argv = withLimits(runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE), "2", "4g");
+    const { provider, calls } = setup(sourceN8({ [key(...argv)]: ok(`${ID2}\n`) }));
+    expect((await provider.fork("alpha", { name: "copy", cpus: "2", memory: "4g" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+    expect(argv).toContain("agro.hand.spec=n8");
   });
 
   it("counts the 1 GiB copy container in fork admission", async () => {
