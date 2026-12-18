@@ -156,6 +156,7 @@ export interface ShellCommandOptions extends SandboxTargetOptions {
   handSources?: (operator: boolean) => HandSource[];
   provider?: string;
   operator?: boolean;
+  stdinIsTTY?: () => boolean;
 }
 
 function registeredSandbox(name: string): boolean {
@@ -170,7 +171,8 @@ function shellToBase(opts: ShellCommandOptions, row: ListedHand, execOnBase: typ
     io.stderr(`base \`${name}\` on docker is ${row.hand.status}; start it with \`${opts.bin} node resume ${name} --provider docker\`\n`);
     return 1;
   }
-  const ran = execOnBase(opts.run ?? spawnRunner, row.hand, ["zsh", "-l"], true);
+  const tty = (opts.stdinIsTTY ?? (() => process.stdin.isTTY === true))();
+  const ran = execOnBase(opts.run ?? spawnRunner, row.hand, ["sh", "-c", HAND_LOGIN_SHELL], tty);
   if (ran.ok) return ran.status;
   io.stderr(`${ran.error}\n`);
   return 1;

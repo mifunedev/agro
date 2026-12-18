@@ -209,7 +209,10 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls).toEqual([]);
   });
 
-  it("opens a login zsh on a docker base through docker exec as sandbox and returns its status", async () => {
+  it.each([
+    [true, "-it"],
+    [false, "-i"],
+  ])("opens the login shell on a docker base through docker exec with a terminal %s and %s", async (tty, flag) => {
     registry();
     const { calls, run: record } = recorder();
     const run: LifecycleRunner = (cmd, args, opts) => {
@@ -217,10 +220,11 @@ describe("agro shell <name> across sandboxes and hands", () => {
       return args[0] === "exec" ? { status: 5 } : { ...result, stdout: "27.3.1\n" };
     };
     const base: Hand = { ...hand("bb", null), profile: "base", status: "running" };
+    const sources = () => [source("docker", [base])];
 
-    expect(await runShellCommand({ bin: "agro", name: "bb", run, handSources: () => [source("docker", [base])] }, io().io)).toBe(5);
+    expect(await runShellCommand({ bin: "agro", name: "bb", run, handSources: sources, stdinIsTTY: () => tty }, io().io)).toBe(5);
     expect(calls.filter((call) => call.args[0] === "exec")).toEqual([
-      { cmd: "docker", args: ["exec", "-it", "--user", "sandbox", "id-bb", "zsh", "-l"], stdio: "inherit" },
+      { cmd: "docker", args: ["exec", flag, "--user", "sandbox", "id-bb", "sh", "-c", HAND_LOGIN_SHELL], stdio: "inherit" },
     ]);
     expect(calls.some((call) => call.cmd === "ssh")).toBe(false);
   });
