@@ -154,8 +154,8 @@
         "`pnpm typecheck` exits 0. `pnpm test` fails only on the observed-replay case and on the baseline failures of `evidence/baseline.md`."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Accepted by advisor at 41b598a1 (freeze of b3845b69). executed by advisor: each of the 12 SHA-256 values in freeze.md equals sha256sum of the file now, and the description hash matches the awk command; spec crit 3 grep exit 1; crit 11 jq exit 0; cases.json 20 agro + 20 validate-agro; helpers owners names agro-node; crit 9 vitest 62/62; crit 13 against node .agro/cli/dist/agro.js node --help exit 0 (12 verbs). executed by worker and recorded in freeze.md: pnpm typecheck 0; npx vitest run fails only the observed-replay case and the clipboard baseline. Known: crit 11 first grep hits only decisions.json:6-7 (old instructionFiles paths); the US-007 re-record clears it, like the third grep. Round 1 re-freeze accepted at 2531bc88: freeze.md keeps the first freeze and adds a re-freeze section; only SKILL.md changed (d635da24); description and skill-triggers cases.json hashes unchanged, so the US-006 eval stays valid. Round 2 re-freeze accepted at 9efd3ab5: only sandbox-routing/cases.json differs from the first freeze (dd9ee867); description 4ce5bbef, SKILL.md 2e5cd7bf, and skill-triggers cases.json 5821fa18 equal the first freeze, so the US-006 eval stays valid. Round 3 re-freeze accepted at be350724 (sections: after the review repair, after the default-profile fix): SKILL.md 4f6955df, node.md 54e23285; description, both cases.json unchanged, so the US-006 eval stays valid. Criterion 3 grep prints only delegate/SKILL.md:189, allowed by the operator amendment.",
+      "passes": true,
+      "notes": "Accepted by advisor at 41b598a1 (freeze of b3845b69). executed by advisor: each of the 12 SHA-256 values in freeze.md equals sha256sum of the file now, and the description hash matches the awk command; spec crit 3 grep exit 1; crit 11 jq exit 0; cases.json 20 agro + 20 validate-agro; helpers owners names agro-node; crit 9 vitest 62/62; crit 13 against node .agro/cli/dist/agro.js node --help exit 0 (12 verbs). executed by worker and recorded in freeze.md: pnpm typecheck 0; npx vitest run fails only the observed-replay case and the clipboard baseline. Known: crit 11 first grep hits only decisions.json:6-7 (old instructionFiles paths); the US-007 re-record clears it, like the third grep. Round 1 re-freeze accepted at 2531bc88: freeze.md keeps the first freeze and adds a re-freeze section; only SKILL.md changed (d635da24); description and skill-triggers cases.json hashes unchanged, so the US-006 eval stays valid. Round 2 re-freeze accepted at 9efd3ab5: only sandbox-routing/cases.json differs from the first freeze (dd9ee867); description 4ce5bbef, SKILL.md 2e5cd7bf, and skill-triggers cases.json 5821fa18 equal the first freeze, so the US-006 eval stays valid. Round 3 re-freeze accepted at be350724 (sections: after the review repair, after the default-profile fix): SKILL.md 4f6955df, node.md 54e23285; description, both cases.json unchanged, so the US-006 eval stays valid. Criterion 3 grep prints only delegate/SKILL.md:189, allowed by the operator amendment. Round 4 accepted (d5efa135, section Re-freeze after the provider-flag repair, measured eea1924e): executed sha256sum SKILL.md db23bdb4…f808, node.md b9540c4d…868e, sandbox-routing cases dd9ee867 unchanged, skill-triggers 5821fa18 unchanged; description hash 4ce5bbef unchanged; checks in freeze.md all exit 0. Four PASSIVE STE findings sit in earlier history sections, unchanged.",
       "dependsOn": [
         "US-002",
         "US-003",
@@ -165,7 +165,7 @@
         ".agro/tasks/agro-skill/evidence/freeze.md"
       ],
       "external": false,
-      "commit": "be350724",
+      "commit": "d5efa135",
       "rounds": 4
     },
     {
