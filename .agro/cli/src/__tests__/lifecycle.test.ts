@@ -44,6 +44,13 @@ import {
   type RunResult,
 } from "../commands/lifecycle.js";
 import { agroConfigPath } from "../lib/agro-config.js";
+import * as hands from "../commands/hands.js";
+import { NODE_VERBS } from "../command-table.js";
+
+vi.mock("../commands/hands.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../commands/hands.js")>();
+  return { ...actual, runHands: vi.fn(actual.runHands) };
+});
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -662,5 +669,128 @@ describe("node command", () => {
     expect(await runCli(["node", "destroy", "h1", "--provider", "docker", "--help"])).toBe(0);
     expect(destroy).not.toHaveBeenCalled();
     expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
+  });
+});
+
+describe("agro hands alias", () => {
+  beforeEach(() => {
+    vi.mocked(hands.runHands).mockReset();
+    vi.mocked(lifecycle.runDestroyCommand).mockReset();
+  });
+
+  function capturedStreams() {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return {
+      out: () => stdout.mock.calls.map((c) => String(c[0])).join(""),
+      err: () => stderr.mock.calls.map((c) => String(c[0])).join(""),
+      reset: () => {
+        stdout.mockClear();
+        stderr.mockClear();
+      },
+    };
+  }
+
+  function stubHands() {
+    return vi.mocked(hands.runHands).mockImplementation(async (args, io) => {
+      io.stdout(`ran ${args.join(" ")}\n`);
+      return args[0] === "exec" ? 5 : 0;
+    });
+  }
+
+  it.each([
+    [["list", "--provider", "docker", "--json"]],
+    [["exec", "box", "--", "echo", "hi"]],
+    [["destroy", "box", "--provider", "docker", "--yes"]],
+  ])("runs agro hands %j as agro node with the same stdout and exit code", async (args) => {
+    const run = stubHands();
+    const streams = capturedStreams();
+
+    const nodeStatus = await runCli(["node", ...args]);
+    const nodeOut = streams.out();
+    const nodeErr = streams.err();
+    streams.reset();
+    const handsStatus = await runCli(["hands", ...args]);
+
+    expect(handsStatus).toBe(nodeStatus);
+    expect(streams.out()).toBe(nodeOut);
+    expect(nodeOut).toBe(`ran ${args.join(" ")}\n`);
+    expect(nodeErr).toBe("");
+    expect(streams.err()).toBe(`agro hands ${args[0]}: alias of \`agro node ${args[0]}\`; use \`agro node ${args[0]}\` instead\n`);
+    expect(run.mock.calls.map((c) => [c[0], c[3], c[4]])).toEqual([
+      [args, "agro", undefined],
+      [args, "agro", undefined],
+    ]);
+  });
+
+  it("runs agro hands destroy <name> as agro node destroy <name> through runDestroyCommand", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValue(3);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "box", "--keep-volume"])).toBe(3);
+    const nodeOut = streams.out();
+    streams.reset();
+    expect(await runCli(["hands", "destroy", "box", "--keep-volume"])).toBe(3);
+
+    expect(streams.out()).toBe(nodeOut);
+    expect(destroy).toHaveBeenCalledTimes(2);
+    expect(destroy.mock.calls[1][0]).toEqual(destroy.mock.calls[0][0]);
+    expect(destroy.mock.calls[1][0]).toEqual({ bin: "agro", name: "box", yes: false, keepVolume: true });
+    expect(streams.err()).toBe("agro hands destroy: alias of `agro node destroy`; use `agro node destroy` instead\n");
+    expect(hands.runHands).not.toHaveBeenCalled();
+  });
+
+  it("maps agro hands create and recreate --docker-socket to the agro node arguments", async () => {
+    const run = stubHands();
+    capturedStreams();
+
+    expect(await runCli(["hands", "create", "--docker-socket"])).toBe(0);
+    expect(await runCli(["hands", "recreate", "box", "--docker-socket"])).toBe(0);
+    expect(await runCli(["node", "create", "--docker-socket"])).toBe(0);
+    expect(await runCli(["node", "recreate", "box", "--docker-socket"])).toBe(0);
+
+    const calls = run.mock.calls.map((c) => [c[0], c[3], c[4]]);
+    expect(calls.slice(0, 2)).toEqual([
+      [["create", "--docker-socket"], "agro", undefined],
+      [["recreate", "box", "--docker-socket"], "agro", undefined],
+    ]);
+    expect(calls.slice(0, 2)).toEqual(calls.slice(2));
+  });
+
+  it("prints the agro node help and the alias line for agro hands --help and agro hands", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "--help"])).toBe(0);
+    const nodeHelp = streams.out();
+    streams.reset();
+    expect(await runCli(["hands", "--help"])).toBe(0);
+    expect(streams.out()).toBe(nodeHelp);
+    expect(streams.err()).toBe("agro hands: alias of `agro node`; use `agro node` instead\n");
+    streams.reset();
+    expect(await runCli(["hands"])).toBe(1);
+    expect(streams.out()).toBe(nodeHelp);
+    expect(nodeHelp).not.toContain("agro hands");
+  });
+
+  it("names agro node <verb> in usage and error lines reached through agro hands", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["hands", "exec", "box", "--provider", "exedev", "--discard-container-changes"])).toBe(1);
+    const lines = streams.err().split("\n").filter(Boolean);
+    expect(lines[0]).toBe("agro hands exec: alias of `agro node exec`; use `agro node exec` instead");
+    expect(lines.at(-1)).toBe("agro node exec: --discard-container-changes applies only to docker hands");
+    for (const line of lines.slice(1)) expect(line).not.toContain("agro hands");
+    streams.reset();
+    expect(await runCli(["hands", "list", "--provider"])).toBe(1);
+    expect(streams.err()).toBe(
+      "agro hands list: alias of `agro node list`; use `agro node list` instead\n" +
+        "agro node: --provider requires a value\n",
+    );
+    streams.reset();
+    expect(await runCli(["hands", "bogus"])).toBe(1);
+    expect(streams.err()).toBe(
+      "agro hands: alias of `agro node`; use `agro node` instead\n" +
+        `agro node: unknown subcommand "bogus" — expected ${NODE_VERBS.join(", ")}\n`,
+    );
   });
 });

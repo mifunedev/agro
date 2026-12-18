@@ -40,7 +40,7 @@ import {
 import { isRetiredVerb, retiredVerbRefusal } from "./retired-verbs.js";
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
 import { runAuth } from "./commands/auth.js";
-import { runHands } from "./commands/hands.js";
+import { handsAliasNotice, runHands } from "./commands/hands.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
 import {
@@ -143,7 +143,7 @@ Usage:
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
-  ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|update|destroy)
+  ${bin} hands <args...>        Alias of \`${bin} node <args...>\` for one release
   ${bin} node <args...>         Manage nodes (list|create|check|exec|fetch|fork|pause|resume|update|destroy|shell)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
@@ -1248,9 +1248,11 @@ function parsedArgs<T extends { help: boolean }>(
   return parsed.args;
 }
 
-async function main(argv: string[]): Promise<number> {
+async function main(input: string[]): Promise<number> {
   const product = resolveProduct(process.argv[1]);
   const bin = product.bin;
+  if (input[0] === "hands") process.stderr.write(handsAliasNotice(bin, input[1]));
+  const argv = input[0] === "hands" ? ["node", ...input.slice(1)] : input;
   const [first, second] = argv;
 
   if (!first || isHelpFlag(first)) {
@@ -1401,15 +1403,7 @@ async function main(argv: string[]): Promise<number> {
     );
   }
 
-  if (first === "hands" || first === "node") {
-    return await runHands(
-      argv.slice(1),
-      stdio(),
-      {},
-      bin,
-      first,
-    );
-  }
+  if (first === "node") return await runHands(argv.slice(1), stdio(), {}, bin);
 
   if (first === "workspace") {
     const a = parsedArgs(parseWorkspaceArgs(argv.slice(1), bin), () => printWorkspaceHelp(bin));

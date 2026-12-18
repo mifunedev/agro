@@ -231,7 +231,7 @@ describe("agro hands with hands.provider docker", () => {
     const h = harness(r.run);
     expect(await runHands(["list", "--provider", "docker"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(
-      "agro hands: docker is not reachable: Cannot connect to the Docker daemon; start Docker or mount the Docker socket into this brain\n",
+      "agro node: docker is not reachable: Cannot connect to the Docker daemon; start Docker or mount the Docker socket into this brain\n",
     );
     expect(dockerCalls(r.calls)).toEqual([["version", "--format", "{{.Server.Version}}"]]);
   });
@@ -366,7 +366,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
     expect(h.stdout()).toContain("remote: hand-w\n");
     expect(h.stderr()).toBe(
-      "agro hands create: remote hand-w pointed sandbox@127.0.0.1:projects/acme/widget -> sandbox@agro-hand-w:projects/acme/widget\n",
+      "agro node create: remote hand-w pointed sandbox@127.0.0.1:projects/acme/widget -> sandbox@agro-hand-w:projects/acme/widget\n",
     );
   });
 
@@ -385,7 +385,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.remotes[remote]).toBe(url);
     expect(r.marks[remote]).toBeUndefined();
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
-    expect(h.stderr()).toBe(`agro hands create: git remote add ${remote} failed: error: remote ${remote} already exists.\n`);
+    expect(h.stderr()).toBe(`agro node create: git remote add ${remote} failed: error: remote ${remote} already exists.\n`);
   });
 
   it("keeps a marked docker hand remote with the same URL without set-url or a notice", async () => {
@@ -429,7 +429,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(remoteCalls).toEqual([["add", "hand-7", "sandbox@calm-lynx:projects/acme/widget"]]);
     expect(r.remotes["hand-7"]).toBe("sandbox@old.example:projects/acme/widget");
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
-    expect(h.stderr()).toContain("agro hands create: git remote add hand-7 failed: error: remote hand-7 already exists.\n");
+    expect(h.stderr()).toContain("agro node create: git remote add hand-7 failed: error: remote hand-7 already exists.\n");
   });
 
   it.each([
@@ -444,7 +444,7 @@ describe("agro hands with hands.provider docker", () => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands(["create", ...flagArgs], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands create: ${flagArgs[0]} applies only to console hands\n`);
+    expect(h.stderr()).toBe(`agro node create: ${flagArgs[0]} applies only to console hands\n`);
     expect(r.calls).toEqual([]);
   });
 
@@ -454,7 +454,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["list", "--provider", "docker", "--operator"], h.io, h.deps)).toBe(1);
     expect(await runHands(["check"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      "agro hands list: --operator applies only to console hands\nagro hands check: check applies only to console hands\n",
+      "agro node list: --operator applies only to console hands\nagro node check: check applies only to console hands\n",
     );
     expect(r.calls).toEqual([]);
   });
@@ -573,7 +573,7 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
     expect(h.stdout()).toBe("");
     expect(h.stderr()).toBe(
-      "agro hands destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha on the host to remove the brain and its volume\n",
+      "agro node destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha on the host to remove the brain and its volume\n",
     );
     const writes = dockerCalls(r.calls).filter((args) => ["rm", "stop", "image"].includes(args[0]) || (args[0] === "volume" && args[1] !== "inspect"));
     expect(writes).toEqual([]);
@@ -613,7 +613,7 @@ describe("agro hands with hands.provider docker", () => {
     const r = fakeDocker({ hands: [{ id: ID, name: "agro-hand-alpha", label: "" }] });
     const h = harness(r.run);
     expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands destroy: refusing to destroy agro-hand-alpha: it is not labeled agro.hand=1\n");
+    expect(h.stderr()).toBe("agro node destroy: refusing to destroy agro-hand-alpha: it is not labeled agro.hand=1\n");
     expect(dockerCalls(r.calls).some((args) => args[0] === "rm")).toBe(false);
   });
 });
@@ -630,13 +630,13 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("docker version");
     expect(help).toContain("`exec` and `fetch` refuse a hand that a brain in\nthe other mode created.");
     expect(help).not.toContain("A verb refuses a hand");
-    expect(help).toContain("Use `agro hands fetch` or\n`agro hands exec` for the remote.");
+    expect(help).toContain("Use `agro node fetch` or\n`agro node exec` for the remote.");
     expect(help).toContain("A plain `git fetch hand-<name>` does\nnot know the published port.");
     expect(help).toContain("A brain container needs a user-defined network that is\nnot internal.");
     expect(help).toContain("A brain in a container reaches the hand by its container\nname on the agro-hands network.");
     expect(help).toContain("The provider connects the brain container\nto that network.");
     expect(help).not.toContain("on the brain network");
-    expect(help).toContain("`fork` needs a stopped source; run `agro hands pause`\nfirst.");
+    expect(help).toContain("`fork` needs a stopped source; run `agro node pause`\nfirst.");
     expect(help).toContain("/etc/ssh/agro_authorized_keys/sandbox");
     expect(help).toContain("needs a local Docker endpoint.");
     expect(help).toContain("`create` refuses the default bridge and internal networks.");
@@ -654,7 +654,7 @@ describe("agro hands recreate with docker", () => {
     const r = fakeDocker({ hands: [ALPHA], diff: DIRTY, live: true });
     const h = harness(r.run);
     expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toContain("agro hands recreate: hand alpha has 2 container changes outside /home/sandbox\n");
+    expect(h.stderr()).toContain("agro node recreate: hand alpha has 2 container changes outside /home/sandbox\n");
     expect(h.stderr()).toContain("  C /root\n  A /root/.cache/x\n");
     expect(h.stderr()).not.toContain("/etc");
     expect(h.stderr()).not.toContain("/run");
@@ -668,7 +668,7 @@ describe("agro hands recreate with docker", () => {
     const h = harness(r.run);
     expect(await runHands(["recreate", "alpha", "--discard-container-changes"], h.io, h.deps)).toBe(0);
     expect(h.stderr()).toContain("  C /root\n  A /root/.cache/x\n");
-    expect(h.stderr()).toContain("agro hands recreate: discarded 2 container changes of hand alpha\n");
+    expect(h.stderr()).toContain("agro node recreate: discarded 2 container changes of hand alpha\n");
     const steps = swaps(r.calls);
     expect(steps.map((args) => args.slice(0, 2).join(" "))).toEqual([`stop ${ID}`, `rename ${ID}`, "run -d", `rm ${ID}`]);
     const run = steps[2];
@@ -760,7 +760,7 @@ describe("agro hands recreate with docker", () => {
     const h = harness(r.run);
     expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      `agro hands recreate: hand alpha has an interrupted recreate: agro-hand-alpha (${ID2}) and agro-hand-alpha-recreate-old (${ID}) both exist; check agro-hand-alpha, then run docker rm agro-hand-alpha-recreate-old\n`,
+      `agro node recreate: hand alpha has an interrupted recreate: agro-hand-alpha (${ID2}) and agro-hand-alpha-recreate-old (${ID}) both exist; check agro-hand-alpha, then run docker rm agro-hand-alpha-recreate-old\n`,
     );
     expect(swaps(r.calls)).toEqual([]);
   });
@@ -805,7 +805,7 @@ describe("agro hands recreate with docker", () => {
 
   it("documents recreate in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toContain("agro hands recreate <hand> [--discard-container-changes] [--docker-socket]");
+    expect(help).toContain("agro node recreate <hand> [--discard-container-changes] [--docker-socket]");
     expect(help).toContain("`recreate` replaces the container of a docker hand");
     expect(help).toContain("`recreate --docker-socket` graduates a hand to a brain");
   });
@@ -848,7 +848,7 @@ describe("agro hands create --docker-socket on the host", () => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands(["create", "--provider", provider, "--name", "hb", "--docker-socket"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toContain("agro hands create: --docker-socket applies only to docker hands\n");
+    expect(h.stderr()).toContain("agro node create: --docker-socket applies only to docker hands\n");
     expect(r.calls).toEqual([]);
   });
 
@@ -898,7 +898,7 @@ describe("agro hands create --docker-socket on the host", () => {
 
   it("documents create --docker-socket in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toMatch(/agro hands create \[--name <name>\].* \[--docker-socket\]/);
+    expect(help).toMatch(/agro node create \[--name <name>\].* \[--docker-socket\]/);
     expect(help).toContain("`create --docker-socket` creates a brain");
   });
 });
@@ -944,7 +944,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands(["create", "--provider", provider, "--name", OLD, "--volume", VOLUME], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toContain("agro hands create: --volume applies only to docker hands\n");
+    expect(h.stderr()).toContain("agro node create: --volume applies only to docker hands\n");
     expect(r.calls).toEqual([]);
   });
 
@@ -985,7 +985,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
 
   it("documents create --volume in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toMatch(/agro hands create \[--name <name>\].* \[--docker-socket\] \[--volume <volume>\]/);
+    expect(help).toMatch(/agro node create \[--name <name>\].* \[--docker-socket\] \[--volume <volume>\]/);
     expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
     expect(help).toContain("agro destroy <old> --keep-volume");
   });

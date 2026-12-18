@@ -209,7 +209,7 @@ function defaultDeps(): HandsDeps {
   };
 }
 
-export function handsHelp(bin: string, noun: HandsNoun = "hands"): string {
+export function handsHelp(bin: string, noun: HandsNoun = "node"): string {
   return `${bin} ${noun} — Create and manage hands and console VMs from a brain or an operator host
 
 Usage:
@@ -220,12 +220,13 @@ Usage:
   ${bin} ${noun} update <hand> [--json]
   ${bin} ${noun} pause <hand>
   ${bin} ${noun} resume <hand>
-  ${noun === "node" ? `${bin} node destroy <name> [--yes] [--keep-volume]` : `${bin} hands destroy <hand> [--yes]`}
+  ${bin} ${noun} destroy <name> [--yes] [--keep-volume]
   ${bin} ${noun} describe <hand> "<text>"
   ${bin} ${noun} exec <hand> [--project <owner>/<repo>] -- <command...>
   ${bin} ${noun} fetch <hand> --project <owner>/<repo>
   ${bin} ${noun} check [--ssh-key <uuid>]...
-  ${bin} ${noun} lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]${noun === "node" ? `\n  ${bin} node shell [name]` : ""}
+  ${bin} ${noun} lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
+  ${bin} ${noun} shell [name]
 
 Providers:
   \`hands.provider\` in the host config \${AGRO_HOME:-~/.agro}/config.json
@@ -1222,7 +1223,7 @@ async function waitDesktop(
       ? `${prefix}: warning: hand ${hand.id} desktop state unknown: ${state.apiError}\n`
       : state.status !== null && state.status !== "running"
         ? `${prefix}: warning: hand ${hand.id} is ${state.status}; the desktop is not reachable\n`
-        : `${prefix}: warning: hand ${hand.id} is running but xrdp is not listening after ${waitedSeconds} s; check with agro hands exec ${hand.id} -- systemctl status xrdp\n`,
+        : `${prefix}: warning: hand ${hand.id} is running but xrdp is not listening after ${waitedSeconds} s; check with agro node exec ${hand.id} -- systemctl status xrdp\n`,
   );
   return state;
 }
@@ -1414,7 +1415,7 @@ async function runFork(
   if (!forked.ok) return failed(io, prefix, forked.error);
   const { hand, job } = forked.value;
   if (hand === undefined) {
-    io.stdout(`fork of ${ref} requested${job === null ? "" : ` (job ${job})`}; run agro hands list to find the fork\n`);
+    io.stdout(`fork of ${ref} requested${job === null ? "" : ` (job ${job})`}; run agro node list to find the fork\n`);
     return 0;
   }
   printRunning(io, hand, providerId);
@@ -1593,7 +1594,7 @@ function updateReport(name: string, target: string, command: string, result: Run
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: `${bin} hands recreate ${name}`,
+      next: `${bin} node recreate ${name}`,
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
@@ -1841,12 +1842,17 @@ function openConsoleOrReport(io: HandsIO, deps: HandsDeps, operator: boolean, pr
   return session;
 }
 
+export function handsAliasNotice(bin: string, verb: string | undefined): string {
+  const tail = isOneOf(NODE_VERBS, verb) ? ` ${verb}` : "";
+  return `${bin} hands${tail}: alias of \`${bin} node${tail}\`; use \`${bin} node${tail}\` instead\n`;
+}
+
 export async function runHands(
   args: string[],
   io: HandsIO,
   overrides: Partial<HandsDeps> = {},
   bin = "agro",
-  noun: HandsNoun = "hands",
+  noun: HandsNoun = "node",
 ): Promise<number> {
   const flag = takeGlobalFlags(args);
   if (!flag.ok) {
@@ -1859,7 +1865,7 @@ export async function runHands(
     return verb === undefined ? 1 : 0;
   }
   if (!isOneOf(HANDS_VERBS, verb)) {
-    io.stderr(`${bin} ${noun}: unknown subcommand "${verb}" — expected ${(noun === "node" ? NODE_VERBS : HANDS_VERBS).join(", ")}\n`);
+    io.stderr(`${bin} ${noun}: unknown subcommand "${verb}" — expected ${NODE_VERBS.join(", ")}\n`);
     return 1;
   }
   const options = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
