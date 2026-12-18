@@ -69,7 +69,7 @@ describe("agro skill", () => {
   it("retains capability, isolation, authority, and credential guards", () => {
     expect(entrypoint).toContain("The host is the machine that runs `agro`");
     expect(entrypoint).toContain("The host is the default place for work in `projects/<owner>/<repo>`");
-    expect(entrypoint).toContain("Work needs isolation or its own resources, or the request names a node or a node verb. On a node, use a hand for the dev server and a disposable base for build and test.");
+    expect(entrypoint).toContain("Work needs isolation or its own resources. Use a hand for the dev server and a disposable base for build and test.");
     expect(entrypoint).toContain("Never build nested isolation inside the brain");
     expect(entrypoint).toContain("explicit operator authority before billable create or fork");
     expect(entrypoint).toContain("Never silently switch to weaker isolation");

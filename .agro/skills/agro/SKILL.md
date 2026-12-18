@@ -53,7 +53,7 @@ A node has one profile. The default profile is `hand`.
 
 - Create a base, run the build and the test, then run `agro node destroy <name> --yes`.
   Destroy a hand with the same command.
-- When a build or a test needs a node, run it on a separate base, not on the hand.
+- If the host has the capacity, run build and test on a separate base.
   Then the build and the test do not take the CPUs and the memory of the dev server on the hand.
 - Only the host creates, recreates, or destroys a brain. Until E7 merges, destroy a brain with `agro destroy <brain>`.
 - Proposed until the profile epics merge: `--profile base|hand|brain`, the PROFILE and SIZE columns of the node list, and the console sizes of `--spec`.
@@ -65,16 +65,16 @@ Read the selected reference before you act.
 
 | Route | Choose when | Reference |
 |---|---|---|
-| `host` | Default. Work in `projects/<owner>/<repo>` on the host, including build and test. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
-| `hands` | Work needs isolation or its own resources, or the request names a node or a node verb. On a node, use a hand for the dev server and a disposable base for build and test. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
+| `host` | Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
+| `hands` | Work needs isolation or its own resources. Use a hand for the dev server and a disposable base for build and test. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
 
-Choose the route from the intent of the request and the execution environment. Ask the operator only if the required location stays unresolved.
+Choose the route from the intent of the request and the execution environment.
+Ask the operator only if the required location stays unresolved.
 
 For application runs, decide in this order:
 
 1. If the request names an explicit location, use that location.
-2. Only if the work needs isolation or its own resources, run `agro node list`.
-   A plain build or test needs neither, even when a running node holds the project.
+2. If the work needs isolation or its own resources, run `agro node list`.
    The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`.
    Use a node only if its status is `running` and it holds this project.
    Any other status does not count. Choose the node whose `DESC` matches the work.
