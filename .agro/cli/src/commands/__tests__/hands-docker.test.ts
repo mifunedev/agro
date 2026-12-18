@@ -68,6 +68,8 @@ interface HandFixture {
   handName?: string;
   socket?: boolean;
   profile?: string;
+  nanoCpus?: number;
+  memory?: number;
 }
 
 interface FakeOptions {
@@ -154,6 +156,9 @@ function fakeDocker(options: FakeOptions = {}) {
         return ok(`${JSON.stringify(found.socket ? [home, socket] : [home])}\n`);
       }
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
+      if (args[3] === "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}") {
+        return ok(`${found.nanoCpus ?? 2_000_000_000} ${found.memory ?? 4 * GIB}\n`);
+      }
       return ok(`${found.id}\n`);
     }
     if (first === "diff") return ok(options.diff ?? "");
@@ -785,7 +790,7 @@ describe("agro hands recreate with docker", () => {
   });
 
   it("lists the same paths, recreates at the current spec, keeps the volume, and agro shell connects to the new container", async () => {
-    const r = fakeDocker({ hands: [{ ...ALPHA, spec: "n4" }], diff: DIRTY, live: true });
+    const r = fakeDocker({ hands: [{ ...ALPHA, spec: "n4", nanoCpus: 4_000_000_000, memory: 8 * GIB }], diff: DIRTY, live: true });
     const h = harness(r.run);
     expect(await runHands(["recreate", "alpha", "--discard-container-changes"], h.io, h.deps)).toBe(0);
     expect(h.stderr()).toContain("  C /root\n  A /root/.cache/x\n");
@@ -794,7 +799,7 @@ describe("agro hands recreate with docker", () => {
     expect(steps.map((args) => args.slice(0, 2).join(" "))).toEqual([`stop ${ID}`, `rename ${ID}`, "run -d", `rm ${ID}`]);
     const run = steps[2];
     expect(labelValues(run)).toEqual(expect.arrayContaining(["agro.hand=1", "agro.hand.name=alpha", "agro.hand.spec=n4", "agro.hand.mode=host", ATTACH]));
-    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "--cpus", "2", "--memory", "4g", "-p", "127.0.0.1::22"]));
+    expect(run).toEqual(expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-e", "SANDBOX_NAME=alpha", "--cpus", "4", "--memory", "8g", "-p", "127.0.0.1::22"]));
     expect(run[run.indexOf("--user") + 1]).toBe("root");
     expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args[4]?.startsWith("AGRO_ZSHRC="))).toBe(true);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);

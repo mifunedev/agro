@@ -64,7 +64,14 @@ function fakeRunner(script: Script) {
 }
 
 function setup(script: Script, over: Partial<DockerDeps> = {}) {
-  const { calls, run } = fakeRunner({ [CONTEXT]: ok(""), [mounts(ID)]: ok("[]\n"), [mounts(ID2)]: ok("[]\n"), ...script });
+  const { calls, run } = fakeRunner({
+    [CONTEXT]: ok(""),
+    [mounts(ID)]: ok("[]\n"),
+    [mounts(ID2)]: ok("[]\n"),
+    [limits(ID)]: measured(2, 4),
+    [limits(ID2)]: measured(2, 4),
+    ...script,
+  });
   const temps = { made: [] as string[], removed: [] as string[] };
   const deps: DockerDeps = {
     run,
@@ -125,6 +132,8 @@ const probe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}
 const brainProbe = (name: string) => key("exec", "--user", "root", `agro-hand-${name}`, "sh", "-c", BRAIN_PROBE_SCRIPT);
 const probeId = key("exec", "--user", "root", ID, "sh", "-c", PROBE_SCRIPT);
 const port = (name: string) => key("port", `agro-hand-${name}`, "22/tcp");
+const limits = (id: string) => key("container", "inspect", "--format", "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}", id);
+const measured = (cpus: number, gib: number): RunResult => ok(`${cpus * 1_000_000_000} ${gib * GIB}\n`);
 const mems = (...ids: string[]) => key("container", "inspect", "--format", "{{.HostConfig.Memory}}", ...ids);
 const volumeExists = (name: string) => key("volume", "inspect", "--format", "{{.Name}}", `agro-hand-${name}`);
 const internal = (net: string) => key("network", "inspect", "--format", "{{.Internal}}", net);
@@ -1404,7 +1413,7 @@ describe("docker provider lifecycle verbs", () => {
   });
 
   const sourceN8 = (extra: Script = {}) =>
-    forkScript({ [IDS]: ok(`${ID}\n`), [mems(ID)]: ok(`${8 * GIB}\n`), ...extra }, { spec: "n8" });
+    forkScript({ [IDS]: ok(`${ID}\n`), [mems(ID)]: ok(`${8 * GIB}\n`), [limits(ID)]: measured(4, 8), ...extra }, { spec: "n8" });
 
   it("fork commits, copies the volume, and runs the copy with the source caps", async () => {
     const { provider, calls } = setup(sourceN8());
@@ -1439,12 +1448,59 @@ describe("docker provider lifecycle verbs", () => {
     expect(mutations(calls)).toEqual([]);
   });
 
+  it("fork without size flags gives the fork the measured limits of the source", async () => {
+    const argv = withLimits(runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE), "3", "6g");
+    const { provider, calls } = setup(sourceN8({ [limits(ID)]: measured(3, 6), [key(...argv)]: ok(`${ID2}\n`) }));
+    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+    expect(limitsOf(argv)).toEqual(["--memory", "6g", "--memory-swap", "6g", "--cpus", "3"]);
+    expect(argv).toContain("agro.hand.spec=n8");
+  });
+
+  it("fork --spec n8 gives the fork the n8 table values and reads no source limits", async () => {
+    const argv = runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE);
+    const { provider, calls } = setup(forkScript({ [limits(ID)]: measured(1, 2), [key(...argv)]: ok(`${ID2}\n`) }));
+    expect((await provider.fork("alpha", { name: "copy", spec: "n8" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+    expect(limitsOf(argv)).toEqual(["--memory", "8g", "--memory-swap", "8g", "--cpus", "4"]);
+    expect(calls.some((c) => c.args.join(" ") === limits(ID).slice(7))).toBe(false);
+  });
+
+  it.each([
+    [{ cpus: "3" }, "3", "8g"],
+    [{ memory: "6g" }, "4", "6g"],
+  ])("fork %j without --spec takes the flag and fills the other limit from the source", async (flags, cpus, memory) => {
+    const argv = withLimits(runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE), cpus, memory);
+    const { provider, calls } = setup(sourceN8({ [key(...argv)]: ok(`${ID2}\n`) }));
+    expect((await provider.fork("alpha", { name: "copy", ...flags }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+  });
+
+  it("refuses fork when the source limits cannot be read, names the container, and commits nothing", async () => {
+    const { provider, calls } = setup(sourceN8({ [limits(ID)]: ok("0 0\n") }));
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: 'could not read the CPU and memory limits of agro-hand-alpha: docker container inspect returned "0 0"',
+    });
+    expect(dockerRuns(calls)).toEqual([]);
+    expect(mutations(calls)).toEqual([]);
+  });
+
   it("fork --cpus 2 --memory 4g gives the fork those limits and keeps the source spec label", async () => {
     const argv = withLimits(runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE), "2", "4g");
     const { provider, calls } = setup(sourceN8({ [key(...argv)]: ok(`${ID2}\n`) }));
     expect((await provider.fork("alpha", { name: "copy", cpus: "2", memory: "4g" }, silent)).ok).toBe(true);
     expect(dockerRuns(calls).at(-1)).toEqual(argv);
     expect(argv).toContain("agro.hand.spec=n8");
+  });
+
+  it("counts the measured source memory, not the label table memory, in fork admission", async () => {
+    const { provider, calls } = setup(sourceN8({ [mems(ID)]: ok(`${11 * GIB}\n`), [limits(ID)]: measured(4, 6) }));
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error: "refusing n8: hand memory caps would total 18.0 GiB, above the 75% limit of 17.6 GiB of host memory",
+    });
+    expect(mutations(calls)).toEqual([]);
   });
 
   it("counts the 1 GiB copy container in fork admission", async () => {
@@ -2671,16 +2727,47 @@ describe("docker provider recreate", () => {
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
   });
 
-  it("recreates a hand whose spec label is outside the table with N CPUs and 2N GiB", async () => {
-    const legacy = runArgv("alpha", "n3", ["-p", "127.0.0.1::22"]);
+  it("recreates a hand with the old n2 limits at 2 CPUs and 4 GiB and keeps its label", async () => {
+    const kept = withLimits(runArgv("alpha", "n2", ["-p", "127.0.0.1::22"]), "2", "4g");
     const { provider, calls } = setup(
       recreateScript({
-        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n3", mode: "host" }),
-        [key(...legacy)]: ok(`${ID2}\n`),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n2", mode: "host" }),
+        [limits(ID)]: measured(2, 4),
+        [key(...kept)]: ok(`${ID2}\n`),
       }),
     );
     expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
-    expect(dockerRuns(calls)).toEqual([legacy]);
+    expect(dockerRuns(calls)).toEqual([kept]);
+    expect(limitsOf(kept)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "2"]);
+    expect(kept).toContain("agro.hand.spec=n2");
+  });
+
+  it("recreates a hand outside the table with its measured fractional limits", async () => {
+    const kept = withLimits(runArgv("alpha", "n3", ["-p", "127.0.0.1::22"]), "1.5", "1536m");
+    const { provider, calls } = setup(
+      recreateScript({
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n3", mode: "host" }),
+        [limits(ID)]: ok(`1500000000 ${1536 * 1024 * 1024}\n`),
+        [key(...kept)]: ok(`${ID2}\n`),
+      }),
+    );
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
+    expect(dockerRuns(calls)).toEqual([kept]);
+  });
+
+  it.each([
+    ["a failed inspect", { status: 1, stdout: "", stderr: "permission denied\n" }, "docker container inspect failed with status 1: permission denied"],
+    ["no CPU limit", ok(`0 ${4 * GIB}\n`), `docker container inspect returned "0 ${4 * GIB}"`],
+    ["no memory limit", ok("2000000000 0\n"), 'docker container inspect returned "2000000000 0"'],
+    ["garbage", ok("<no value>\n"), 'docker container inspect returned "<no value>"'],
+  ])("refuses recreate on %s, names the container, and starts nothing", async (_, reply, detail) => {
+    const { provider, calls } = setup(recreateScript({ [limits(ID)]: reply as RunResult }));
+    expect(await provider.recreate("alpha", false)).toEqual({
+      ok: false,
+      error: `could not read the CPU and memory limits of agro-hand-alpha: ${detail}`,
+    });
+    expect(dockerRuns(calls)).toEqual([]);
+    expect(mutations(calls)).toEqual([]);
   });
 
   it("sets the hostname of the recreated hand to its container name", async () => {
