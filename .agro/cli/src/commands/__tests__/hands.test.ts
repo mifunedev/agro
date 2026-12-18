@@ -4,7 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readConsoleCredentials, type ConsoleCredentials } from "../../lib/console-auth.js";
 import { CONSOLE_CONFIG_MISSING, resolveConsoleConfig } from "../../lib/console-api.js";
-import { HANDS_VERBS } from "../../command-table.js";
+import { HANDS_VERBS, NODE_VERBS } from "../../command-table.js";
 import {
   CONSOLE_TOKEN_MISSING,
   HAND_MISSING,
@@ -418,6 +418,63 @@ describe("agro hands help", () => {
     expect(await runHands(["ssh"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toContain('unknown subcommand "ssh"');
     expect(h.calls).toEqual([]);
+  });
+});
+
+describe("agro node noun", () => {
+  it("prints the node usage block with the noun node on each usage line", async () => {
+    const help = handsHelp("agro", "node");
+    const start = help.indexOf("Usage:\n") + "Usage:\n".length;
+    const usage = help.slice(start, help.indexOf("\n\n", start)).split("\n");
+    for (const verb of NODE_VERBS) expect(help).toContain(`agro node ${verb}`);
+    for (const line of usage) expect(line).toMatch(/^ {2}agro node /);
+    expect(help).not.toContain("agro hands ");
+    const h = harness([{ status: 200 }]);
+    expect(await runHands(["--help"], h.io, h.deps, "agro", "node")).toBe(0);
+    expect(h.stdout()).toBe(help);
+  });
+
+  it("prints the usage block and exits 1 without a verb", async () => {
+    const h = harness([{ status: 200 }]);
+    expect(await runHands([], h.io, h.deps, "agro", "node")).toBe(1);
+    expect(h.stdout()).toBe(handsHelp("agro", "node"));
+    expect(h.calls).toEqual([]);
+  });
+
+  it("rejects an unknown verb and names the expected verbs", async () => {
+    const h = harness([{ status: 200 }]);
+    expect(await runHands(["bogus"], h.io, h.deps, "agro", "node")).toBe(1);
+    expect(h.stderr()).toBe(`agro node: unknown subcommand "bogus" — expected ${NODE_VERBS.join(", ")}\n`);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("prefixes exec errors with agro node exec", async () => {
+    const missing = harness([{ status: 202 }]);
+    expect(await runHands(["exec"], missing.io, missing.deps, "agro", "node")).toBe(1);
+    expect(missing.stderr()).toBe(`agro node exec: ${HAND_MISSING}\n`);
+    const usage = harness([{ status: 202 }]);
+    expect(await runHands(["exec", "4"], usage.io, usage.deps, "agro", "node")).toBe(1);
+    expect(usage.stderr().startsWith("agro node exec: usage:")).toBe(true);
+    expect(usage.calls).toEqual([]);
+  });
+
+  it("runs node list --provider docker --json through the hands list path", async () => {
+    const hands = fleet([{ status: 200 }]);
+    const node = fleet([{ status: 200 }]);
+    const handsStatus = await runHands(["list", "--provider", "docker", "--json"], hands.io, hands.deps);
+    const nodeStatus = await runHands(["list", "--provider", "docker", "--json"], node.io, node.deps, "agro", "node");
+    expect(nodeStatus).toBe(0);
+    expect(nodeStatus).toBe(handsStatus);
+    expect(node.stdout()).toContain('"provider":"docker"');
+    expect(node.stdout()).toBe(hands.stdout());
+    expect(node.runner.order()).toEqual(hands.runner.order());
+  });
+
+  it("names node in a docker preflight failure", async () => {
+    const f = fleet([{ status: 200 }], { docker: true });
+    expect(await runHands(["list", "--provider", "docker"], f.io, f.deps, "agro", "node")).toBe(2);
+    expect(f.stderr()).toContain("agro node: docker is not reachable");
+    expect(f.stderr()).not.toContain("agro hands");
   });
 });
 

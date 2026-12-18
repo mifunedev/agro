@@ -144,6 +144,7 @@ Usage:
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
   ${bin} hands <args...>        Manage hands and console VMs (list|create|check|exec|fetch|fork|pause|resume|update|destroy)
+  ${bin} node <args...>         Manage nodes (list|create|check|exec|fetch|fork|pause|resume|update|destroy|shell)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
@@ -1339,8 +1340,8 @@ async function main(argv: string[]): Promise<number> {
     );
   }
 
-  if (first === "shell") {
-    const a = parsedArgs(parseShellArgs(argv.slice(1), bin), () => printShellHelp(bin));
+  if (first === "shell" || (first === "node" && second === "shell")) {
+    const a = parsedArgs(parseShellArgs(argv.slice(first === "node" ? 2 : 1), bin), () => printShellHelp(bin));
     if (typeof a === "number") return a;
     return await runShellCommand(a.name === undefined ? { bin } : { bin, name: a.name }, stdio());
   }
@@ -1379,12 +1380,13 @@ async function main(argv: string[]): Promise<number> {
     );
   }
 
-  if (first === "hands") {
+  if (first === "hands" || first === "node") {
     return await runHands(
       argv.slice(1),
       stdio(),
       {},
       bin,
+      first,
     );
   }
 

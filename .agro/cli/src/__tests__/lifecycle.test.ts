@@ -554,12 +554,21 @@ describe("docker verb routing", () => {
   });
 });
 
-describe("retired node command", () => {
-  it("routes the retired node command through the unknown-command path with exit 1", async () => {
+describe("node command", () => {
+  it("routes agro node list to the node verbs instead of the unknown-command path", async () => {
     const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
 
-    expect(await runCli(["node", "list"])).toBe(1);
-    expect(stderr.mock.calls.map((c) => String(c[0])).join("")).toContain('agro: unknown command "node"');
+    expect(await runCli(["node", "list", "--help"])).toBe(0);
+    expect(stderr.mock.calls.map((c) => String(c[0])).join("")).not.toContain('unknown command "node"');
+    expect(stdout.mock.calls.map((c) => String(c[0])).join("")).toContain("agro node list");
+  });
+
+  it("routes agro node shell through the shell parser", async () => {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    expect(await runCli(["node", "shell", "--help"])).toBe(0);
+    expect(stdout.mock.calls.map((c) => String(c[0])).join("")).toContain("shell");
   });
 });
