@@ -117,7 +117,11 @@
         ".agro/cli/src/__tests__/execution-target.test.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         ".agro/scripts/__tests__/install.test.ts",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        ".agro/scripts/install.sh",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
       "external": false
     },
