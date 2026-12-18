@@ -68,15 +68,16 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted 86e50f66. Executed at run commit 9c5a58b4: four banners via /bin/sh -ic with a temp MIFUNETU_ROOT, HOME, and PATH set inline (base without agro: npm step; base with agro: create (on the brain); hand alpha: recreate --docker-socket (on the host); brain: create --name <hand>), each exit 0; the /etc/agro/sandbox case printed 0 bytes; temp dir removed and ls exits 2. A plain file stood in for the socket; no node or container touched. Each run printed the sh no-tty notice on stderr.",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
         ".agro/tasks/banner-wording/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "86e50f66"
     }
   ],
   "pr": 1799
