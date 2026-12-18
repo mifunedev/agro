@@ -47,8 +47,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": true,
-      "notes": "Accepted at 71b6bf83. executed: advisor reran vitest docker-provider + hands-docker + destroy + hands 832/832 exit 0; pnpm typecheck exit 0; diff inspected: agro.hand.profile label at create; START_SCRIPTS per profile, base = exec sleep infinity with no socket, no -p 22, no AGRO_HAND_PUBKEY, no key, no agro install, no sshd wait; brain keeps socket, AGRO_GUARD_SETTINGS, BRAIN_START_SCRIPT; describe reads label, unlabeled = brain if socket mount else hand; base sshHost/sshDest null; fork and recreate keep source profile; recreate --docker-socket of a base exits 1 naming E4. PS_FORMAT reads {{.Mounts}} with docker ps --no-trunc. worker: red run 176 failures before; full suite only baseline failures. Advisor accepted two worker choices: ps/inspect parsers accept the old field counts (6-8, 8-10) because destroy.test.ts and hands.test.ts fixtures use the old format; fork of a brain now makes a brain (criterion 6), which needs the socket endpoint and so the caller already holds the socket. Round 1 (review of PR 1795): fork of a brain ran BRAIN_START_SCRIPT, whose GATEWAY_RESTORE_SCRIPT restarts the Slack and Pi gateways of the copied home; repair: a fork of a brain makes a hand, as before E2 (criterion 6 amended). Round 1 accepted at dbe9ccd4: fork profile = base if source is base, else hand; no socket check; executed advisor vitest 4 files 533/533, typecheck 0; worker red run 2 failures before.",
+      "passes": false,
+      "notes": "Accepted at 71b6bf83. executed: advisor reran vitest docker-provider + hands-docker + destroy + hands 832/832 exit 0; pnpm typecheck exit 0; diff inspected: agro.hand.profile label at create; START_SCRIPTS per profile, base = exec sleep infinity with no socket, no -p 22, no AGRO_HAND_PUBKEY, no key, no agro install, no sshd wait; brain keeps socket, AGRO_GUARD_SETTINGS, BRAIN_START_SCRIPT; describe reads label, unlabeled = brain if socket mount else hand; base sshHost/sshDest null; fork and recreate keep source profile; recreate --docker-socket of a base exits 1 naming E4. PS_FORMAT reads {{.Mounts}} with docker ps --no-trunc. worker: red run 176 failures before; full suite only baseline failures. Advisor accepted two worker choices: ps/inspect parsers accept the old field counts (6-8, 8-10) because destroy.test.ts and hands.test.ts fixtures use the old format; fork of a brain now makes a brain (criterion 6), which needs the socket endpoint and so the caller already holds the socket. Round 1 (review of PR 1795): fork of a brain ran BRAIN_START_SCRIPT, whose GATEWAY_RESTORE_SCRIPT restarts the Slack and Pi gateways of the copied home; repair: a fork of a brain makes a hand, as before E2 (criterion 6 amended). Round 1 accepted at dbe9ccd4: fork profile = base if source is base, else hand; no socket check; executed advisor vitest 4 files 533/533, typecheck 0; worker red run 2 failures before. | Reopened round 2 (third review, operator decision 2026-12-18): node list decides the profile from the bind source of the socket mount, while other verbs use the in-container mount path; use the in-container path in both.",
       "dependsOn": [
         "US-001"
       ],
@@ -60,7 +60,7 @@
       ],
       "external": false,
       "commit": "dbe9ccd4",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-003",
@@ -75,8 +75,8 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 3,
-      "passes": true,
-      "notes": "Accepted at f47a8757. executed: advisor reran vitest shell-hand + hands-docker + docker-provider + lifecycle 532/532 exit 0; pnpm typecheck exit 0; diff inspected: isBase reads Hand.profile; execOnBase runs dockerPreflight then docker exec [-it] --user sandbox <id>; exec on a base runs sh -lc with cd ~/<project path>; shell runs zsh -l via docker exec -it; handSsh refuses a base for fetch and update; create --profile base with --project or --clone refused at parse. worker: red run 9 failures before; full suite only the baseline clipboard failure. reasoned: the missing-endpoint refusal fires only when Docker drops between lookup and exec, because finding a base already needs Docker; without Docker the provider preflight exits first. Round 1 (review of PR 1795): exec on a base ran docker exec without -i, so stdin did not reach the command; repair: pass -i on the non-tty exec path. Round 1 accepted at d1a6bce1: execOnBase passes -i for exec, -it for shell; executed advisor vitest 4 files 533/533, typecheck 0; worker red run 2 failures before. Round 2 (second review of PR 1795): shellToBase always ran docker exec -it zsh -l, which fails without a terminal and has no shell fallback; repair: -it only when stdin is a TTY (else -i), and run HAND_LOGIN_SHELL through sh -c, as the ssh path does. Round 2 accepted at 13821070: shellToBase passes -it only when stdin is a TTY (injectable stdinIsTTY), else -i, and runs sh -c HAND_LOGIN_SHELL; executed advisor vitest 4 files 534/534, typecheck 0; worker red run 2 failures before.",
+      "passes": false,
+      "notes": "Accepted at f47a8757. executed: advisor reran vitest shell-hand + hands-docker + docker-provider + lifecycle 532/532 exit 0; pnpm typecheck exit 0; diff inspected: isBase reads Hand.profile; execOnBase runs dockerPreflight then docker exec [-it] --user sandbox <id>; exec on a base runs sh -lc with cd ~/<project path>; shell runs zsh -l via docker exec -it; handSsh refuses a base for fetch and update; create --profile base with --project or --clone refused at parse. worker: red run 9 failures before; full suite only the baseline clipboard failure. reasoned: the missing-endpoint refusal fires only when Docker drops between lookup and exec, because finding a base already needs Docker; without Docker the provider preflight exits first. Round 1 (review of PR 1795): exec on a base ran docker exec without -i, so stdin did not reach the command; repair: pass -i on the non-tty exec path. Round 1 accepted at d1a6bce1: execOnBase passes -i for exec, -it for shell; executed advisor vitest 4 files 533/533, typecheck 0; worker red run 2 failures before. Round 2 (second review of PR 1795): shellToBase always ran docker exec -it zsh -l, which fails without a terminal and has no shell fallback; repair: -it only when stdin is a TTY (else -i), and run HAND_LOGIN_SHELL through sh -c, as the ssh path does. Round 2 accepted at 13821070: shellToBase passes -it only when stdin is a TTY (injectable stdinIsTTY), else -i, and runs sh -c HAND_LOGIN_SHELL; executed advisor vitest 4 files 534/534, typecheck 0; worker red run 2 failures before. | Reopened round 3 (third review, operator decision 2026-12-18, exception to the round limit): node exec on a stopped base prints only the raw docker error; print an agro error with a resume hint.",
       "dependsOn": [
         "US-002"
       ],
@@ -89,7 +89,7 @@
       ],
       "external": false,
       "commit": "13821070",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-004",
