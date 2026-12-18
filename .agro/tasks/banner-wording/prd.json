@@ -80,5 +80,6 @@
       "commit": "86e50f66"
     }
   ],
-  "pr": 1799
+  "pr": 1799,
+  "blocked": "Review of PR 1799 on 9a8b-head: finding 2 is confirmed and conflicts with operator decision Q3. The banner prints the hand graduation step only for a hand on the network agro-hands, which a brain in container mode creates. On the host, recreate of that hand exits 1 with: hand <name> was created by a brain in container mode; run this verb from a brain in container mode (docker-provider.ts:665-671, mismatched and modeRefusal). docs/lifecycle-commands.md:50 and :1070 also say to graduate on the brain that created the hand. So (on the host) names a command that fails today. Operator: choose (A) revert the step to (on the brain) and let E7 reconcile decision 7 with the mode rule, or (B) keep (on the host). Advisor proposes to drop finding 1 (decision 7 covers only brain creation; create of a hand or base on a brain stays valid) and finding 3 (the glossary follows the spec profiles; the banner fallback that labels an agro node off agro-hands as base is unchanged detection, and E6 owns profile derivation)."
 }
