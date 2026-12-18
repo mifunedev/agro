@@ -151,5 +151,6 @@
       "external": false
     }
   ],
-  "pr": 1795
+  "pr": 1795,
+  "blocked": "US-005 partly met at de2c669d. Live: agro-base-e2 (label base, no socket, no sshd, docker exec uname exit 0, fetch refused exit 1) and agro-hand-e2 (label hand, sshd running, no socket) created and destroyed; cleanup verified (only the pre-existing agro-hand-mifune remains; no e2 volume). Not created: agro-brain-e2. agro node destroy refuses a socket-mounting node (docker-provider.ts:429: run agro destroy <name> on the host), and the brief bans agro destroy in the sandbox, so a brain created here could not be cleaned up. Brain docker run arguments (socket, AGRO_GUARD_SETTINGS, BRAIN_START_SCRIPT, profile label) are covered only by US-002 unit tests. E7 owns agro node destroy of a brain. Decision: (A) accept US-005 with the brain row reasoned from unit tests, record the gap in What remains unverified, and capture the live brain in E7; (B) the operator runs the transcript host commands (create agro-brain-e2 --profile brain, inspect, agro destroy agro-brain-e2) on the host and pastes the output; (C) approve the advisor to run agro destroy agro-brain-e2 once from the sandbox for cleanup. Recommendation: A."
 }
