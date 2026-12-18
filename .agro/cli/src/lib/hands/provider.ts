@@ -87,11 +87,16 @@ export const HAND_PROFILES = ["agro", "sandbox"] as const;
 
 export type HandProfile = (typeof HAND_PROFILES)[number];
 
+export const DOCKER_PROFILES = ["base", "hand", "brain"] as const;
+
+export type DockerProfile = (typeof DOCKER_PROFILES)[number];
+
 export interface HandRequest {
   name?: string;
   spec?: string;
   disposable?: boolean;
   profile?: HandProfile;
+  dockerProfile?: DockerProfile;
   docker?: boolean;
   t3?: boolean;
   codeServer?: boolean;

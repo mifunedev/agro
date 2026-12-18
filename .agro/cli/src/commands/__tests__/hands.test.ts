@@ -1556,6 +1556,27 @@ describe("agro hands create profile and app flags", () => {
     expect(h.calls).toEqual([]);
   });
 
+  it.each(["base", "hand", "brain"])("rejects the docker profile %s on a console create before any request", async (profile) => {
+    const h = harness([QUEUED, RUNNING]);
+    expect(await runHands([...BASE_CREATE, "--provider", "console", "--profile", profile], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --profile must be agro or sandbox\n");
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each(["agro", "base", "hand", "brain"])("refuses --profile %s on an exedev create before any ssh call", async (profile) => {
+    const runs: string[] = [];
+    const h = harness([QUEUED, RUNNING], {
+      run: (command) => {
+        runs.push(command);
+        return { status: 0 };
+      },
+    });
+    expect(await runHands(["create", "--provider", "exedev", "--profile", profile], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --profile applies only to console hands\n");
+    expect(runs).toEqual([]);
+    expect(h.calls).toEqual([]);
+  });
+
   it("rejects --profile without a value before any request", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, "--profile"], h.io, h.deps)).toBe(1);

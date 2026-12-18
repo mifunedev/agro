@@ -459,7 +459,6 @@ describe("agro hands with hands.provider docker", () => {
   it.each([
     ["--count", "2"],
     ["--json"],
-    ["--profile", "agro"],
     ["--disposable"],
     ["--desktop"],
     ["--docker"],
@@ -924,6 +923,71 @@ describe("agro hands create --docker-socket on the host", () => {
     const help = handsHelp("agro");
     expect(help).toMatch(/agro node create \[--name <name>\].* \[--docker-socket\]/);
     expect(help).toContain("`create --docker-socket` creates a brain");
+  });
+});
+
+describe("agro node create --provider docker --profile", () => {
+  const SOCKET = "/var/run/docker.sock:/var/run/docker.sock";
+  const ALIAS_NOTICE = "agro node create: --docker-socket is an alias of --profile brain for one release\n";
+  const startRun = (calls: RunCall[]) => dockerCalls(calls).find((args) => args[0] === "run" && args[1] === "-d");
+
+  it.each([[["--profile", "brain"]], [["--profile=brain"]]])("starts a brain with the socket for %j and prints no alias notice", async (flag) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flag], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).toContain(SOCKET);
+    expect(h.stdout()).toContain("docker socket: mounted\n");
+    expect(h.stderr()).toBe("");
+  });
+
+  it.each(["base", "hand"])("accepts --profile %s and mounts no socket", async (profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", profile], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).not.toContain(SOCKET);
+    expect(h.stdout()).not.toContain("docker socket");
+    expect(h.stderr()).toBe("");
+  });
+
+  it.each(["agro", "sandbox", "desktop"])("refuses --profile %s before any docker run", async (profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", profile], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --profile must be base, hand, or brain\n");
+    expect(startRun(r.calls)).toBeUndefined();
+  });
+
+  it("maps --docker-socket to --profile brain and prints the alias notice on stderr", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--docker-socket"], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).toContain(SOCKET);
+    expect(h.stdout()).toContain("docker socket: mounted\n");
+    expect(h.stderr()).toBe(ALIAS_NOTICE);
+  });
+
+  it("accepts --docker-socket with --profile brain", async () => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--docker-socket", "--profile", "brain"], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).toContain(SOCKET);
+    expect(h.stderr()).toBe(ALIAS_NOTICE);
+  });
+
+  it.each(["base", "hand"])("refuses --docker-socket with --profile %s and names both flags", async (profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", profile, "--docker-socket"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node create: --docker-socket excludes --profile ${profile}; use --profile brain\n`);
+    expect(startRun(r.calls)).toBeUndefined();
+  });
+
+  it("keeps --profile out of docker fork", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["fork", "alpha", "--profile", "hand"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("--profile");
+    expect(startRun(r.calls)).toBeUndefined();
   });
 });
 

@@ -54,8 +54,10 @@ import {
 } from "../lib/hands/descriptions.js";
 import {
   brainHarnessRoot,
+  DOCKER_PROFILES,
   HAND_PROFILES,
   handName,
+  type DockerProfile,
   type HandProfile,
   resolveHandProviderId,
   retiredHandsNotice,
@@ -796,6 +798,7 @@ interface CreateArgs {
   disposable?: boolean;
   desktop: boolean;
   profile?: HandProfile;
+  dockerProfile?: DockerProfile;
   apps: Set<(typeof APP_FLAGS)[number]>;
   sshKeyIds: string[];
   json: boolean;
@@ -831,7 +834,10 @@ function parseCount(value: string | undefined): number | undefined {
   return count <= MAX_COUNT ? count : undefined;
 }
 
-function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: false; error: string } {
+function parseCreate(
+  tokens: string[],
+  providerId: HandProviderId,
+): { ok: true; args: CreateArgs; notice?: string } | { ok: false; error: string } {
   const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1, dockerSocket: false };
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -880,7 +886,10 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
     else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
-    else if (flag === "--profile") {
+    else if (flag === "--profile" && providerId === "docker") {
+      if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
+      args.dockerProfile = value;
+    } else if (flag === "--profile") {
       if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be agro or sandbox" };
       args.profile = value;
     } else {
@@ -897,9 +906,17 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
   }
   if (args.count > 1 && (args.project !== undefined || args.clone !== undefined)) {
     return { ok: false, error: "--count excludes --project and --clone" };
-  }  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
+  }
+  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
-  return { ok: true, args };
+  if (providerId !== "docker") return { ok: true, args };
+  if (args.dockerSocket && args.dockerProfile !== undefined && args.dockerProfile !== "brain") {
+    return { ok: false, error: `${DOCKER_SOCKET_FLAG} excludes --profile ${args.dockerProfile}; use --profile brain` };
+  }
+  const notice = args.dockerSocket ? `${DOCKER_SOCKET_FLAG} is an alias of --profile brain for one release` : undefined;
+  args.dockerProfile ??= args.dockerSocket ? "brain" : "hand";
+  args.dockerSocket = args.dockerProfile === "brain";
+  return { ok: true, args, notice };
 }
 
 function rdpAddress(state: DesktopState): string | null {
@@ -1040,7 +1057,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
+  const { name, spec, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1068,6 +1085,7 @@ async function runCreate(
     desktop,
     sshKeyIds,
     ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
+    ...(dockerProfile === undefined ? {} : { dockerProfile }),
     ...(dockerSocket ? { dockerSocket } : {}),
     ...(volume === undefined ? {} : { volume }),
   };
@@ -1751,7 +1769,7 @@ function consoleOnlyFlag(
 ): string | undefined {
   const refused: readonly string[] =
     verb === "create"
-      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || flag !== "--spec")
+      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || (flag !== "--spec" && flag !== "--profile"))
       : verb === "fork" && providerId === "exedev"
         ? ["--spec"]
         : [];
@@ -1950,8 +1968,9 @@ export async function runHands(
     return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
   };
   if (verb === "create") {
-    const create = parseCreate(rest);
+    const create = parseCreate(rest, providerId);
     if (!create.ok) return failed(io, prefix, create.error);
+    if (create.notice !== undefined) io.stderr(`${prefix}: ${create.notice}\n`);
     const opened = open();
     return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }
