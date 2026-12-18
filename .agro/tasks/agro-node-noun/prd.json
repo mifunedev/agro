@@ -113,7 +113,13 @@
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/retired-verbs.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
-        ".agro/cli/src/__tests__/lifecycle.test.ts"
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts",
+        ".agro/cli/src/__tests__/retired-verbs.test.ts",
+        ".agro/cli/src/__tests__/invalid-entry.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
       ],
       "external": false
     },
