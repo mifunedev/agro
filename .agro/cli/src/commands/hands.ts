@@ -54,8 +54,10 @@ import {
 } from "../lib/hands/descriptions.js";
 import {
   brainHarnessRoot,
+  DOCKER_PROFILES,
   HAND_PROFILES,
   handName,
+  type DockerProfile,
   type HandProfile,
   resolveHandProviderId,
   retiredHandsNotice,
@@ -214,7 +216,8 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]
+  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
   ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
   ${bin} node update <hand> [--json]
@@ -298,7 +301,8 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-\`--profile\` sets the hand profile. The profile defaults to sandbox.
+For a console hand, \`--profile agro|sandbox\` sets the hand profile. The
+profile defaults to sandbox.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
@@ -461,11 +465,19 @@ keeps the socket. The socket is host root: the guards reduce accidents only.
 \`${bin} workspace create\` and \`${bin} harness install\` add their versions
 to the install set.
 
-\`create --docker-socket\` creates a brain: on the host,
-\`${bin} node create --provider docker --name <brain> --docker-socket\` starts
+For a docker node, \`--profile\` sets the role. The profile defaults to hand.
+A hand serves the dev environment: sshd and the pinned agro install. A base
+runs build and test: it has no sshd and no agro, and \`${bin} node shell\` and
+\`${bin} node exec\` reach it through docker exec from the host or a brain.
+\`fetch\`, \`update\`, \`--project\`, and \`--clone\` refuse a base. A brain holds
+the host Docker socket.
+
+\`create --profile brain\` creates a brain: on the host,
+\`${bin} node create --provider docker --name <brain> --profile brain\` starts
 mifunetu with the host Docker socket, the same start script as a graduated
 brain, and the pinned agro install. Then run \`${bin} shell <brain>\`,
 \`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
+\`--docker-socket\` is an alias of \`--profile brain\` for one release.
 --docker-socket applies only to docker hands.
 
 \`create --volume <volume>\` mounts an existing home volume at /home/sandbox
@@ -474,7 +486,7 @@ volume that any container uses, running or stopped. When the home has no
 ~/.local/bin/agro, create runs the pinned agro install into it. Other home
 files stay. To move an agro-sbx brain to mifunetu, run on the host:
 \`${bin} destroy <old> --keep-volume\`, then
-\`${bin} node create --provider docker --name <old> --docker-socket --volume <old>_workspace\`,
+\`${bin} node create --provider docker --name <old> --profile brain --volume <old>_workspace\`,
 then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} node destroy\`
 of a hand on such a volume removes the container and keeps the volume.
 --volume applies only to docker hands.
@@ -796,6 +808,7 @@ interface CreateArgs {
   disposable?: boolean;
   desktop: boolean;
   profile?: HandProfile;
+  dockerProfile?: DockerProfile;
   apps: Set<(typeof APP_FLAGS)[number]>;
   sshKeyIds: string[];
   json: boolean;
@@ -831,7 +844,10 @@ function parseCount(value: string | undefined): number | undefined {
   return count <= MAX_COUNT ? count : undefined;
 }
 
-function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: false; error: string } {
+function parseCreate(
+  tokens: string[],
+  providerId: HandProviderId,
+): { ok: true; args: CreateArgs; notice?: string } | { ok: false; error: string } {
   const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1, dockerSocket: false };
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
@@ -880,7 +896,10 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
     else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
-    else if (flag === "--profile") {
+    else if (flag === "--profile" && providerId === "docker") {
+      if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
+      args.dockerProfile = value;
+    } else if (flag === "--profile") {
       if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be agro or sandbox" };
       args.profile = value;
     } else {
@@ -897,9 +916,21 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
   }
   if (args.count > 1 && (args.project !== undefined || args.clone !== undefined)) {
     return { ok: false, error: "--count excludes --project and --clone" };
-  }  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
+  }
+  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
-  return { ok: true, args };
+  if (providerId !== "docker") return { ok: true, args };
+  if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
+    const flag = args.project !== undefined ? "--project" : "--clone";
+    return { ok: false, error: `${flag} needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand` };
+  }
+  if (args.dockerSocket && args.dockerProfile !== undefined && args.dockerProfile !== "brain") {
+    return { ok: false, error: `${DOCKER_SOCKET_FLAG} excludes --profile ${args.dockerProfile}; use --profile brain` };
+  }
+  const notice = args.dockerSocket ? `${DOCKER_SOCKET_FLAG} is an alias of --profile brain for one release` : undefined;
+  args.dockerProfile ??= args.dockerSocket ? "brain" : "hand";
+  args.dockerSocket = args.dockerProfile === "brain";
+  return { ok: true, args, notice };
 }
 
 function rdpAddress(state: DesktopState): string | null {
@@ -1040,7 +1071,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
+  const { name, spec, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -1068,6 +1099,7 @@ async function runCreate(
     desktop,
     sshKeyIds,
     ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
+    ...(dockerProfile === undefined ? {} : { dockerProfile }),
     ...(dockerSocket ? { dockerSocket } : {}),
     ...(volume === undefined ? {} : { volume }),
   };
@@ -1267,7 +1299,37 @@ async function resolveHand(
   return target.ok ? { ok: true, hand: resolved.value, sshDest: target.sshDest } : target;
 }
 
+export function isBase(hand: Hand): boolean {
+  return hand.profile === "base";
+}
+
+export function stoppedBase(hand: Hand, bin: string): string | undefined {
+  if (hand.status === "running") return undefined;
+  const name = handName(hand);
+  return `base \`${name}\` on docker is ${hand.status}; start it with \`${bin} node resume ${name} --provider docker\``;
+}
+
+export function execOnBase(
+  run: LifecycleRunner,
+  hand: Hand,
+  argv: string[],
+  tty: boolean,
+): { ok: true; status: number } | { ok: false; error: string } {
+  const reachable = dockerPreflight(run);
+  if (!reachable.ok) {
+    return {
+      ok: false,
+      error: `hand ${handName(hand)} is a base; run shell and exec on a base from the host or a brain, where Docker is reachable: ${reachable.error}`,
+    };
+  }
+  const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", "sandbox", "-w", BRAIN_HOME, hand.id, ...argv], {
+    stdio: "inherit",
+  });
+  return { ok: true, status: result.status ?? 255 };
+}
+
 function handSsh(hand: Hand, ref = handName(hand)): { ok: true; sshDest: string } | { ok: false; error: string } {
+  if (isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
   return { ok: true, sshDest: hand.sshDest };
 }
@@ -1291,7 +1353,7 @@ function parseHandProject(
   return { ok: true, ref, project };
 }
 
-async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
+async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string, bin: string) {
   const split = tokens.indexOf("--");
   const command = split === -1 ? [] : tokens.slice(split + 1);
   const parsed = parseHandProject(split === -1 ? tokens : tokens.slice(0, split));
@@ -1307,14 +1369,20 @@ async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider:
     io.stderr(`${prefix}: usage: exec <hand> [--project <owner>/<repo>] -- <command...>\n`);
     return 1;
   }
-  const resolved = await resolveHand(provider, parsed.ref);
-  if (!resolved.ok) {
-    io.stderr(`${prefix}: ${resolved.error}\n`);
-    return 1;
-  }
+  const found = await provider.resolve(parsed.ref);
+  if (!found.ok) return failed(io, prefix, found.error);
   const quoted = shellQuote(command);
+  if (isDockerHandProvider(provider) && isBase(found.value)) {
+    const stopped = stoppedBase(found.value, bin);
+    if (stopped !== undefined) return failed(io, prefix, stopped);
+    const local = parsed.project === undefined ? quoted : `cd ~/${handProjectPath(parsed.project)} && ${quoted}`;
+    const ran = execOnBase(deps.run, found.value, ["sh", "-lc", local], false);
+    return ran.ok ? ran.status : failed(io, prefix, ran.error);
+  }
+  const target = handSsh(found.value, parsed.ref);
+  if (!target.ok) return failed(io, prefix, target.error);
   const remote = parsed.project === undefined ? quoted : `cd ${handProjectPath(parsed.project)} && ${quoted}`;
-  return runSsh(deps, provider, resolved.hand, resolved.sshDest, remote);
+  return runSsh(deps, provider, found.value, target.sshDest, remote);
 }
 
 async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -1751,7 +1819,7 @@ function consoleOnlyFlag(
 ): string | undefined {
   const refused: readonly string[] =
     verb === "create"
-      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || flag !== "--spec")
+      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || (flag !== "--spec" && flag !== "--profile"))
       : verb === "fork" && providerId === "exedev"
         ? ["--spec"]
         : [];
@@ -1950,8 +2018,9 @@ export async function runHands(
     return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
   };
   if (verb === "create") {
-    const create = parseCreate(rest);
+    const create = parseCreate(rest, providerId);
     if (!create.ok) return failed(io, prefix, create.error);
+    if (create.notice !== undefined) io.stderr(`${prefix}: ${create.notice}\n`);
     const opened = open();
     return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }
@@ -1962,7 +2031,7 @@ export async function runHands(
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
   if (verb === "describe") return runDescribe(rest, safe, deps, providerId, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
-  if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);
+  if (verb === "exec") return runExec(rest, safe, deps, provider, prefix, bin);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);
   if (verb === "update") return runUpdate(rest, safe, deps, provider, prefix, bin);
   return runAction(verb, rest, safe, provider, prefix);

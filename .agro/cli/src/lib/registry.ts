@@ -162,7 +162,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
     if (!isDirectory(root)) {
       throw new Error(
         `no sandbox named \`${opts.name}\` in ${registryRoot()} — ` +
-          `create a brain on the host with \`${activeBin()} hands create --provider docker --name ${opts.name} --docker-socket\``,
+          `create a brain on the host with \`${activeBin()} node create --provider docker --name ${opts.name} --profile brain\``,
       );
     }
     return root;
@@ -184,7 +184,7 @@ function findSandboxRoot(opts: ResolveSandboxOptions): string {
   if (names.length === 0) {
     throw new Error(
       `no sandbox is registered in ${registryRoot()} — create a brain on the host with ` +
-        `\`${activeBin()} hands create --provider docker --docker-socket\``,
+        `\`${activeBin()} node create --provider docker --profile brain\``,
     );
   }
   throw new Error(

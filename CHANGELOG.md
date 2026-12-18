@@ -12,6 +12,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Add Antigravity CLI `PreToolUse` security hooks (secret-exposure and `cc-safety-net`) via `.agro/hooks/agy-hooks.json`, linked at `.agents/hooks.json` and seeded to `~/.gemini/config/` ([#1787](https://github.com/mifunedev/agro/issues/1787)).
 - Add Microsoft Teams Incoming Webhook support (`AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) to `agro escalate`, taking priority over Slack when configured and posting an Adaptive Card ([#1785](https://github.com/mifunedev/agro/issues/1785)).
+- Add `--profile base|hand|brain` to docker nodes; `hand` is the default, a base has no sshd, and `--docker-socket` is a one-release alias of `--profile brain` ([#1794](https://github.com/mifunedev/agro/issues/1794)).
 
 ### Changed
 

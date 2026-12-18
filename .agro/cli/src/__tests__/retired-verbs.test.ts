@@ -104,12 +104,12 @@ const G1 = "[name] is a registry entry under ~/.agro/sandboxes/ or a node from `
 
 const SANDBOX_DOORS =
   "agro sandbox: removed. Use the node lifecycle doors:\n" +
-  "  create a brain        agro node create --provider docker --docker-socket (on the host)\n" +
+  "  create a brain        agro node create --provider docker --profile brain (on the host)\n" +
   "  list nodes            agro node list\n" +
   "  change the baselayer  agro node recreate <name>\n";
 const INSTALL_DOOR =
   "agro sandbox install: removed. Create a brain on the host with " +
-  "`agro node create --provider docker --docker-socket`.\n";
+  "`agro node create --provider docker --profile brain`.\n";
 const LIST_DOOR = "agro sandbox list: removed. List nodes with `agro node list`.\n";
 const UPGRADE_DOOR = "agro sandbox upgrade: removed. Change the baselayer with `agro node recreate <name>`.\n";
 const STOP_DOOR =
@@ -275,7 +275,7 @@ describe("help that names a registry target", () => {
     const text = flat(io.out());
     expect(text).toContain("`agro node recreate <name>`");
     expect(text).toContain("`agro destroy <name> --keep-volume`");
-    expect(text).toContain("`agro node create --provider docker --name <name> --docker-socket --volume <volume>`");
+    expect(text).toContain("`agro node create --provider docker --name <name> --profile brain --volume <volume>`");
     expectNothingRan();
   });
 });

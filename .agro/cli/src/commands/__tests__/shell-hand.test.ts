@@ -209,6 +209,48 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls).toEqual([]);
   });
 
+  it.each([
+    [true, "-it"],
+    [false, "-i"],
+  ])("opens the login shell on a docker base through docker exec with a terminal %s and %s", async (tty, flag) => {
+    registry();
+    const { calls, run: record } = recorder();
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      const result = record(cmd, args, opts);
+      return args[0] === "exec" ? { status: 5 } : { ...result, stdout: "27.3.1\n" };
+    };
+    const base: Hand = { ...hand("bb", null), profile: "base", status: "running" };
+    const sources = () => [source("docker", [base])];
+
+    expect(await runShellCommand({ bin: "agro", name: "bb", run, handSources: sources, stdinIsTTY: () => tty }, io().io)).toBe(5);
+    expect(calls.filter((call) => call.args[0] === "exec")).toEqual([
+      { cmd: "docker", args: ["exec", flag, "--user", "sandbox", "-w", "/home/sandbox", "id-bb", "sh", "-c", HAND_LOGIN_SHELL], stdio: "inherit" },
+    ]);
+    expect(calls.some((call) => call.cmd === "ssh")).toBe(false);
+  });
+
+  it("refuses a docker base without a reachable Docker endpoint and names the host or a brain", async () => {
+    registry();
+    const { calls, run } = recorder({ status: 1, stderr: "Cannot connect to the Docker daemon\n" });
+    const base: Hand = { ...hand("bb", null), profile: "base", status: "running" };
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "bb", run, handSources: () => [source("docker", [base])] }, out.io)).toBe(1);
+    expect(out.err()).toContain("hand bb is a base; run shell and exec on a base from the host or a brain, where Docker is reachable");
+    expect(calls.some((call) => call.args[0] === "exec")).toBe(false);
+  });
+
+  it("refuses a stopped docker base and names agro node resume", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const base: Hand = { ...hand("bb", null), profile: "base", status: "exited" };
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "bb", run, handSources: () => [source("docker", [base])] }, out.io)).toBe(1);
+    expect(out.err()).toContain("agro node resume bb");
+    expect(calls).toEqual([]);
+  });
+
   it("restricts the lookup to the --provider hand source", async () => {
     registry();
     const { calls, run } = recorder();
