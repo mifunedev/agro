@@ -46,8 +46,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Accepted at 3e89da41. C1 executed: hands-docker.test.ts asserts exec --user sandbox bash -lc with /home/sandbox/.local/bin/agro workspace create, then cd /home/sandbox/.agro/workspaces/harness && agro harness install <id>, after the install-set exec (claude and codex). C2 executed: hand and base run neither step. C3, C4 executed: a failed workspace or harness step exits 1, names the step, keeps the brain, names the manual retry; nothing removed (decision 4A). C5 executed: --volume path runs both steps. C6 text half executed: brain output prints harness: <id> after docker socket: mounted. C6 JSON half not applicable, plan defect: docker create refuses --json (CONSOLE_ONLY_CREATE_FLAGS, hands.ts:84-93, pinned by an existing test), so no JSON output exists; adding --json to docker create is out of scope. Recorded for Lessons. C7 executed: one #1800 entry under Unreleased Added, 202 characters. C8 executed: advisor rerun hands-docker.test.ts 151 passed; pnpm typecheck 0; npx vitest run .agro/cli 2808 passed, 1 failed (baseline clipboard).",
+      "passes": true,
+      "notes": "Accepted at 3e89da41. C1 executed: hands-docker.test.ts asserts exec --user sandbox bash -lc with /home/sandbox/.local/bin/agro workspace create, then cd /home/sandbox/.agro/workspaces/harness && agro harness install <id>, after the install-set exec (claude and codex). C2 executed: hand and base run neither step. C3, C4 executed: a failed workspace or harness step exits 1, names the step, keeps the brain, names the manual retry; nothing removed (decision 4A). C5 executed: --volume path runs both steps. C6 text half executed: brain output prints harness: <id> after docker socket: mounted. C6 JSON half not applicable, plan defect: docker create refuses --json (CONSOLE_ONLY_CREATE_FLAGS, hands.ts:84-93, pinned by an existing test), so no JSON output exists; adding --json to docker create is out of scope. Recorded for Lessons. C7 executed: one #1800 entry under Unreleased Added, 202 characters. C8 executed: advisor rerun hands-docker.test.ts 151 passed; pnpm typecheck 0; npx vitest run .agro/cli 2808 passed, 1 failed (baseline clipboard). Round 1 (review finding F4): 6b2861b3. The setup retry text names cd ~/.agro/workspaces/harness before agro harness install, matching the provider. Executed: worker saw both failure-message cases fail on the old text; advisor rerun hands-docker.test.ts 151 passed; pnpm typecheck 0; npx vitest run .agro/cli 2808 passed, 1 failed (baseline clipboard).",
       "dependsOn": [
         "US-001"
       ],
@@ -57,7 +57,7 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "3e89da41a9f80a7c74c0760fd055100b04882816",
+      "commit": "6b2861b30b84e6b19e916444d6e47881f81b52bf",
       "rounds": 1
     },
     {
