@@ -83,7 +83,10 @@ if command -v perl >/dev/null 2>&1; then
           splice @w, 0, 2;
           while (@w && $w[0] =~ /^--(operator|provider)(=.*)?$/) { my $o = shift @w; shift @w if $o eq "--provider" }
           return 0 unless @w && shift(@w) eq "exec";
+          my $skip = sub { while (@w && $w[0] =~ /^--(operator|provider|project)(=.*)?$/) { my $o = shift @w; shift @w if $o =~ /^--(provider|project)$/ } };
+          $skip->();
           shift @w;
+          $skip->();
           shift @w if @w && $w[0] eq "--";
         }
         elsif ($word eq "ssh") {
