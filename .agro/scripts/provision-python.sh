@@ -77,7 +77,7 @@ fi
 command -v uv >/dev/null 2>&1 || die \
   "uv is not on PATH" \
   "the image installs it to /usr/local/bin/uv; change the baselayer on the host:" \
-  "  agro hands recreate <name>"
+  "  agro node recreate <name>"
 
 check_writable() {
   local dir="$1"

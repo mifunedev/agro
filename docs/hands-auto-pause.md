@@ -1,30 +1,30 @@
 # Hands auto-pause
 
 A console hand pauses itself after the idle timeout passes with no activity.
-`agro hands lifecycle` reads and sets the idle timeout of an existing hand.
-`agro hands create --idle-timeout` sets the idle timeout of a new hand.
+`agro node lifecycle` reads and sets the idle timeout of an existing hand.
+`agro node create --idle-timeout` sets the idle timeout of a new hand.
 The command reference is [Lifecycle commands](lifecycle-commands.md).
 
 ## Synopsis
 
 ```bash
-agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
-agro hands create --idle-timeout <minutes|off|default>
+agro node lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
+agro node create --idle-timeout <minutes|off|default>
 ```
 
 ## Example
 
 ```bash
-agro hands lifecycle 4 --operator                      # read the auto-pause setting of hand 4
-agro hands lifecycle 4 --operator --idle-timeout 60    # pause hand 4 after 60 idle minutes
-agro hands lifecycle 4 --operator --idle-timeout off   # turn auto-pause off
-agro hands lifecycle 4 --operator --idle-timeout default
-agro hands create --idle-timeout 30                    # create a hand that pauses after 30 idle minutes
+agro node lifecycle 4 --operator                      # read the auto-pause setting of hand 4
+agro node lifecycle 4 --operator --idle-timeout 60    # pause hand 4 after 60 idle minutes
+agro node lifecycle 4 --operator --idle-timeout off   # turn auto-pause off
+agro node lifecycle 4 --operator --idle-timeout default
+agro node create --idle-timeout 30                    # create a hand that pauses after 30 idle minutes
 ```
 
 ## Read the setting
 
-- `agro hands lifecycle <hand>` prints the auto-pause setting of a console hand
+- `agro node lifecycle <hand>` prints the auto-pause setting of a console hand
   in five lines: `hand`, `tier`, `auto-pause`, `range`, and `last auto-pause`.
 - `--json` prints one JSON line with `id`, `index`, `alias`, `tier`,
   `autoPauseApplies`, `idleTimeoutMinutes`, `storedIdleTimeoutMinutes`,
@@ -42,9 +42,9 @@ agro hands create --idle-timeout 30                    # create a hand that paus
   1 before they send a request.
 - The console checks the range of the tier. If the console returns HTTP 422
   `LIFECYCLE_SETTING_OUT_OF_RANGE`, the command prints
-  `--idle-timeout <value> is outside the allowed range for hand <hand>; run agro hands lifecycle <hand> --operator to see the range`
+  `--idle-timeout <value> is outside the allowed range for hand <hand>; run agro node lifecycle <hand> --operator to see the range`
   and exits 1. For `create`, the line is
-  `--idle-timeout <value> is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range`.
+  `--idle-timeout <value> is outside the allowed range for this account; run agro node lifecycle <hand> --operator to see the range`.
 
 ## Authority
 

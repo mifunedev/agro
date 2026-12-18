@@ -61,7 +61,7 @@ describe("provision-python.sh", () => {
 
   it("names the baselayer door when uv is missing", () => {
     const text = script();
-    expect(text).toContain('"  agro hands recreate <name>"');
+    expect(text).toContain('"  agro node recreate <name>"');
     expect(text).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
   });
 

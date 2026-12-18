@@ -28,10 +28,10 @@ Review-first install, PATH rules, and upgrades are in
 
 ## 2. Create the sandbox
 
-Run `agro hands create --provider docker --docker-socket` on the host:
+Run `agro node create --provider docker --docker-socket` on the host:
 
 ```bash
-agro hands create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --docker-socket
 ```
 
 The brain runs the published image and needs no project checkout. See
@@ -40,11 +40,11 @@ The brain runs the published image and needs no project checkout. See
 ## 3. Enter the sandbox
 
 ```bash
-agro hands list     # every node
-agro shell <name>   # zsh in the container, as the sandbox user
+agro node list           # every node
+agro node shell <name>   # zsh in the container, as the sandbox user
 ```
 
-![The editor terminal shows the agro shell banner and the zsh prompt in the sandbox.](img/quickstart-shell.png)
+![The editor terminal shows the agro node shell banner and the zsh prompt in the sandbox.](img/quickstart-shell.png)
 Callouts: 1 is the sandbox name. 2 is the next step. 3 is the shell in the sandbox.
 
 Omit `<name>` when the registry holds one sandbox. The working directory is
@@ -144,10 +144,10 @@ them on the host:
 ```bash
 agro config set --sandbox <name> <field> <value>
 agro secret set --sandbox <name> <KEY>
-agro hands recreate <name>
+agro node recreate <name>
 ```
 
-A registry sandbox moves to a node before `agro hands recreate`; see
+A registry sandbox moves to a node before `agro node recreate`; see
 [Removed verbs](./lifecycle-commands.md#removed-verbs).
 
 The field reference and the secret allow-list are in
@@ -161,8 +161,8 @@ Run these commands on the host.
 Stop the sandbox and keep its home volume, logins included:
 
 ```bash
-agro hands pause <name>
-agro hands resume <name>   # start it again
+agro node pause <name>
+agro node resume <name>   # start it again
 ```
 
 Warning: `agro destroy` deletes the home volume, with every agent login and

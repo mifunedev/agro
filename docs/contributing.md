@@ -13,7 +13,7 @@ in `.agro/skills/git/SKILL.md`.
 
 Prepare a contribution inside a sandbox, not in a checkout on the host. To
 create the sandbox, follow [Installation](./installation.md#get-the-cli-agro) and
-the [Quickstart](./quickstart.md). After `agro shell <name>`, start Herdr first:
+the [Quickstart](./quickstart.md). After `agro node shell <name>`, start Herdr first:
 
 ```bash
 agro tool install herdr

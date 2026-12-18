@@ -9,11 +9,11 @@ Each release publishes two images:
 
 A node gets its tier from installs, not from the image. See
 [Lifecycle commands → Tiers](lifecycle-commands.md#tiers). To create a brain,
-run `agro hands create` on the host:
+run `agro node create` on the host:
 
 ```bash
-agro hands create --provider docker --name <name> --docker-socket
-agro shell <name>             # attach as the sandbox user
+agro node create --provider docker --name <name> --docker-socket
+agro node shell <name>   # attach as the sandbox user
 ```
 
 ## The mifunetu image
@@ -28,7 +28,7 @@ ghcr.io/mifunedev/mifunetu:sha-<sha>   # the release commit
 
 The image has no `latest` tag. After the first push, a new GHCR package is
 private. Until the operator makes the package public, an anonymous pull fails.
-`agro hands create` runs the tag of the CLI version.
+`agro node create` runs the tag of the CLI version.
 
 The image holds Node 24 on Debian Trixie slim and the general tools: the apt
 tool set, `gh`, the Docker CLI with the Compose plugin, `hadolint`, `uv`, and
@@ -64,7 +64,7 @@ docker run -it --init --name <name> \
 
 Without the `/home/sandbox` volume, a container removal deletes every login and
 every edit. The banner prints tier `sandbox`. A hand also needs the network
-`agro-hands`, `sshd`, and a home volume. Only `agro hands create` gives a node
+`agro-hands`, `sshd`, and a home volume. Only `agro node create` gives a node
 these three parts. See
 [Lifecycle commands → Docker hands](lifecycle-commands.md#docker-hands).
 
@@ -79,7 +79,7 @@ a new docker node from the agro image. The image stays for two uses:
   runs systemd as PID 1, and systemd runs `agro-bootstrap.service`. Issue
   [#1755](https://github.com/mifunedev/agro/issues/1755) tracks the end of
   life of the image.
-- A registry sandbox that existed before the tier model. `agro shell`,
+- A registry sandbox that existed before the tier model. `agro node shell`,
   `agro restart`, `agro destroy`, and `agro compose config` act on the
   sandbox. The fields `image.ref`, `image.mode`, and `image.pullPolicy` are in
   [Configuration → Prebuilt image](configuration.md#prebuilt-image).

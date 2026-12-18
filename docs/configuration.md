@@ -50,7 +50,7 @@ the `.env` of the project checkout at `/home/sandbox/harness`. `agro langfuse ap
 keys with `agro secret set <KEY>` and no flag. No container process reads
 `META_API_KEY` from a `.env` file. `agro config set` refuses a secret key and `agro secret set` refuses a non-secret
 key, each pointing at the other command. Apply a change to a node with
-`agro hands recreate <name>`. A registry sandbox moves to a node first; see
+`agro node recreate <name>`. A registry sandbox moves to a node first; see
 [Removed verbs](lifecycle-commands.md#removed-verbs).
 
 ## How `agro.json` reaches the sandbox
@@ -196,10 +196,10 @@ field, and `agro config show` prints its value to stderr.
 
 | Field | Type | Default | What the field does |
 | --- | --- | --- | --- |
-| `hands.provider` | enum: `console`, `exedev`, `docker` | `console` | Selects the `agro hands` provider. An absent file or field means `console`. Any other value makes `agro hands` exit 1 with an error that names the field. |
+| `hands.provider` | enum: `console`, `exedev`, `docker` | `console` | Selects the `agro node` provider. An absent file or field means `console`. Any other value makes `agro node` exit 1 with an error that names the field. |
 
 `agro.json` no longer holds `hands.provider`. When an `agro.json` keeps a `hands`
-section, `agro hands` and `agro config` ignore it and print a notice that names
+section, `agro node` and `agro config` ignore it and print a notice that names
 the host config and `agro config set hands.provider <value>`.
 
 ## Secrets

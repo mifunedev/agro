@@ -68,17 +68,17 @@ agro --help
 
 ### 2. Create the sandbox
 
-`agro hands create --provider docker --docker-socket` runs on the host and needs
+`agro node create --provider docker --docker-socket` runs on the host and needs
 no project checkout.
 
 Create the brain, then enter it. See [Create the sandbox](docs/installation.md#create-the-sandbox).
 
 ```bash
 # Create a brain; replace <name> with your sandbox name
-agro hands create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --docker-socket
 
 # Enter the sandbox
-agro shell <name>
+agro node shell <name>
 ```
 
 ### 3. Install tools
@@ -259,7 +259,7 @@ configuration.
 For a sandbox running on your local machine:
 
 1. Install VS Code's [Dev Containers extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-containers).
-2. On the host, run `agro hands list`. Confirm the status of your sandbox.
+2. On the host, run `agro node list`. Confirm the status of your sandbox.
 3. Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`).
 4. Run **Dev Containers: Attach to Running Container**, then pick your sandbox.
 5. With **File → Open Folder**, open `/home/sandbox/harness`, the `~/harness` folder of the sandbox user.

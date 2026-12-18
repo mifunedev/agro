@@ -26,7 +26,7 @@ bridge.
 
 ## 1. Prerequisites
 
-- The sandbox runs (`agro hands list`).
+- The sandbox runs (`agro node list`).
 - Inside the sandbox, `pi --version` works.
 - You can create apps in a Slack workspace. If your company workspace blocks app
   creation, create a free workspace at
