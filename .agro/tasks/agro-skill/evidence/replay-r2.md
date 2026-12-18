@@ -1,5 +1,7 @@
 # Sandbox-routing replay (US-007), final run
 
+This record is the second run, kept as history in `replay-r2/`. A later review repair changed the frozen files, so a third run in `replay.md` supersedes it.
+
 This is the second and final run. The first run is in `replay-r1.md` (stopped at
 the R12 mismatch). After that run, the operator decided on 2026-12-17 that the
 R12 oracle is `hands / agro-node` (commit `56b330d1`).
@@ -30,13 +32,13 @@ operator correction" of `freeze.md`. `sandbox-routing/cases.json` is
 `.agro/skills/agro/SKILL.md` is
 `2e5cd7bfaaab1caf5a7a389caf61e1ce7d40bfbabb0c2d76dbedd537366a98ad`.
 
-Frozen provenance (`replay/frozen.json`):
+Frozen provenance (`replay-r2/frozen.json`):
 `instructionSha256` `0e23cd0ebe930a51a8e0ec1d196c163c26274d0357541fc20362ac997321f055`,
 `casesSha256` `dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf`.
 
 ## Driver
 
-`replay/replay.mts` is a byte copy of `replay-r1/replay.mts`. The evidence path
+`replay-r2/replay.mts` is a byte copy of `replay-r1/replay.mts`. The evidence path
 (line 12) is `.agro/tasks/agro-skill/evidence/replay`, and the handle prefix
 (line 111) is `replay1792-`. Nothing changed.
 
@@ -55,7 +57,7 @@ node .agro/tasks/agro-skill/evidence/replay/replay.mts run 17 17   # exit 0, sum
 node .agro/tasks/agro-skill/evidence/replay/replay.mts build       # exit 0
 ```
 
-The sum is `jq -s 'map(.total_cost_usd) | add' replay/R*.json`, checked after
+The sum is `jq -s 'map(.total_cost_usd) | add' replay-r2/R*.json`, checked after
 each part. The cost stop `sum + 4 * max >= 12` did not trigger (3.09, 3.86,
 6.61, 9.02, 9.62).
 
@@ -92,7 +94,7 @@ Cost sum over 17 outputs: 7.0013 USD (cap 12 USD).
   (33 passed).
 - `decisions.json` provenance `instructionFiles` names
   `.agro/skills/agro/SKILL.md`; `casesSha256` is `dd9ee867…a8bf`: yes.
-- `jq -s -e 'map(.total_cost_usd) | add <= 12' replay/R*.json`: exit 0.
+- `jq -s -e 'map(.total_cost_usd) | add <= 12' replay-r2/R*.json`: exit 0.
 - `git grep -n 'agro-hands' -- .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers`:
   **exit 0, one line. FAILED** (expected exit 1). The line is
   `decisions.json:108`, the observed R4 `notes` text: "hands share the
