@@ -101,3 +101,51 @@ Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
 Growth allowed: W1 (rows for the omitted files), W2 (new criteria), W5 (one decision). Offset with W8.
 Result: commit `dda4970b`. W1–W8 done; none skipped. W1: measurement `git grep -lE 'agro (hands|shell)' fd4ad46e -- . ':!.agro/tasks'` lists 63 files, each group with a fate. W2(d) narrowed to `fixtures/sandbox-routing` and `helpers`, because `tier-banner.test.ts:77, 94-96` names the Docker network `agro-hands`, which no spec renames. W5: new skill decision 8 (routes `host` and `hands`). W6: description 924 characters.
 Words: 4342 → 4830. Growth maps to W1, W2, W5 and the W6 description clauses; the advisor accepted it. ste-check exit: 0.
+
+## Round 2 (rubric v1)
+
+Artifact: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md@dda4970b1e5a3ec7205c9111e98e87fa335fb039`. Rubric: v1 at `74c7e3a45ad1c53a49cd3665dfd3ba81999ee6d6`.
+Personas: G1 skill author · G2 routing and eval engineer · G3 operator who must accept the design · G4 E10 implementer · G5 citation auditor from `personas.md` at `74c7e3a45ad1c53a49cd3665dfd3ba81999ee6d6`
+Edits since the previous round: fix round 2 (`dda4970b`): W1–W8.
+Graders so far: 15
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R2-G1 | 1 | 0.924 |
+| R2-G2 | 1 | 0.876 |
+| R2-G3 | 1 | 0.900 |
+| R2-G4 | 1 | 0.875 |
+| R2-G5 | 1 | 0.927 |
+
+```
+n: 5
+mean: 0.900
+min: 0.875
+max: 0.927
+sd: 0.025
+mean_prev: 0.878
+sd_prev: 0.013
+spread: 0.025
+delta: 0.022
+decision: stop
+```
+
+Arithmetic check: all ok. No outlier (median 0.900; the largest distance is R2-G5 at 0.027).
+Mean per criterion: C1 0.968 · C2 0.934 · C3 0.900 · C4 0.954 · C5 0.808 · C6 0.864 · C7 0.912 · C8 0.924 · C9 0.842 · C10 0.870
+First-gap counts: C5 3/5, C6 1/5, C3 1/5
+Top gaps: C5 (0.12 × 0.192 = 0.023), C6 (0.12 × 0.136 = 0.016), C3 (0.12 × 0.100 = 0.012), C2 (0.16 × 0.066 = 0.011), C10 (0.07 × 0.130 = 0.009), C7 (0.09 × 0.088 = 0.008)
+Verified findings (defects for the correctness channel):
+- D1: the Status line cites `brief-agro-skill.md` § 2 step 2 as directing skill decisions 6 to 8; the step directs only the trigger eval (skill decision 6) — brief-agro-skill.md § 2 step 2.
+- D2: criterion 8 and skill decision 6 expect 20 rows and 60 calls, but `run.mts` runs and grades every row of `cases.json` (the `calls` and `results` maps over `cases`), so after E10 the unchanged runner makes 120 calls and 40 rows — split-sandbox-skill/evidence/trigger-eval/run.mts at fd4ad46e.
+- D3: criterion 4 says the `agro hands` grep finds lines in each `/validate-agro` file of Current state; `validate-agro/SKILL.md` and `references/exedev.md` hold none.
+- D4: the inventory omits `.agro/scripts/install.sh:304` (`agro shell`).
+Other verified completeness findings (not defects; no further improvement round): files that restate the top-level `agro destroy` (decision 16 alias), for example `docs/harnesses/hermes.md:140`, `docs/integrations/langfuse.md:133`, `destroy.test.ts`; no fate for the file name `docs/hands-auto-pause.md`; uncited premises "the bare word occurs in nearly every task" and "no script calls a skill"; Retirement partly restates skill decision 3.
+Rejected findings: "C8 edits the hashed docs/lifecycle-commands.md without an order before the replay" (R2-G2) — the spec places C8 with E10 and its order step finalizes every hashed file before the replay, so the order holds; recorded as no defect.
+Decision: stop: STOP-CONVERGED (delta 0.022 ≤ spread 0.025). The correctness channel fixes D1–D4; the `--rounds 3` cap allows one more round, which records scores only.
+
+Fix brief, round 3 (correctness only): rubric v1. Targets: defects D1–D4.
+Verified findings: D1–D4 above.
+Owned write path: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
+Growth allowed: the sentences each defect needs.
+Result: commit `ec0f94d6`. D1–D4 fixed; none skipped. D2: skill decision 6 states that the E10 runner filters `cases.json` to the `agro` rows (run.mts:7-9), so the run makes 60 calls; the unchanged runner (run.mts:18, 79) would make 120.
+Words: 4830 → 4922. ste-check exit: 0.

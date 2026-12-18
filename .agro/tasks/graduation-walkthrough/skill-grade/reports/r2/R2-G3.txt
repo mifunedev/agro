@@ -1,0 +1,17 @@
+grader: R2-G3
+score: 0.900
+C1: 0.950 — The Goal, the six owned sections, the "Content that stays in its skill" list and Out of scope are all explicit; the only scope gap is that the fate of the filename docs/hands-auto-pause.md is not stated.
+C2: 0.920 — Every one of 14 citations checked at fd4ad46e is accurate, and the 63-file count and the 8.50/19.35 USD sums reproduce; a few reasons that decisions rest on are uncited ("agro" occurs in nearly every task, "No script calls a skill").
+C3: 0.900 — Skill decisions 1 to 8 each have a status, a chosen option, a reason and a rejected alternative, with no contradiction; Retirement and Affected surfaces restate parts of decisions 3 and 8.
+C4: 0.950 — The spec gives the name with its reason, draft frontmatter, the bare-word exclusion, the neighbor routes and checks against the name form, the length (924 reproduced), the 120-line entrypoint, HANDS_VERBS and the test route regexes; "this repository" in the exclusion reads oddly in a shipped user project.
+C5: 0.900 — The inventory reproduces at 63 files and gives each group a fate, and the skills/hands grep hits are all covered; the fate of the filename docs/hands-auto-pause.md and of the other CLI sources under lib/hands is not stated.
+C6: 0.820 — The 11 criteria are binary commands, but criterion 8 expects a results.json of 20 rows, and the cited run.mts grades every cases.json row (40 after E10), so it would produce 40; no driver change or driver path is named, and the 12 USD cap can only be checked after the spend.
+C7: 0.880 — The spec names both paid runs, gives call and cost caps with grounded cost bases, states the invalidation rule and orders the steps (no hashed file changes after step 7); the cap enforcement for the trigger eval is only an after-the-fact jq check, and the driver is unnamed.
+C8: 0.950 — The noun, the alias window and its end, the refusal, the top-level verbs, the roles, the E10 row, the Proposed status of the app and domain verbs, and console C8:83 all match; spec-agro-website.md:190-192 only lists the verbs and does not state that they are not node verbs.
+C9: 0.850 — "shell and exec on a base use docker exec" appears in four sections, and Retirement and Validation restate earlier content; each decision is still findable in one place.
+C10: 0.850 — The spec states "None" with a reason, but the Status line cites brief-agro-skill.md § 2 step 2 as directing the settlement of skill decisions 6 to 8, and that step covers only the trigger eval; the owner rename (7) and the route set (8) were settled without that direction.
+top_gaps:
+1. C6 — The trigger eval driver is unspecified: run.mts at fd4ad46e grades every cases.json row (40 after E10), so its results.json would have 40 rows, and criterion 8 expects 20; no filtered driver or driver path is named.
+2. C2 — Some reasons that decisions rest on are uncited and not labeled as proposals ("the bare word occurs in nearly every task", "No script calls a skill").
+3. C5 — The inventory gives no fate for the filename docs/hands-auto-pause.md or for the lib/hands CLI sources that the text grep did not list.
+citation_errors: none
