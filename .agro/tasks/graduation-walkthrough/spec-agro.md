@@ -1,6 +1,6 @@
 # Spec: one node noun with profiles (docker provider)
 
-Status: PROPOSAL. The operator decided each item under "Decisions". One open item remains: does the console VM use the image `mifunetu` (decision 22)? An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. ADR #1766 supersedes them, and the operator accepted ADR #1766 on 2026-12-17. `spec-agro-console.md` holds the console and exe.dev providers. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
+Status: PROPOSAL. The operator decided each item under "Decisions". No open item remains in this file. `spec-agro-console.md` C2 holds one open console item. The last item of this file closed on 2026-12-17: console nodes keep the agro-node VM image and the user sandbox (decision 22). An ADR must supersede the naming and verb parts of ADR #1756 before any implementation. ADR #1766 supersedes them, and the operator accepted ADR #1766 on 2026-12-17. `spec-agro-console.md` holds the console and exe.dev providers. Each citation `file:line` refers to `mifunedev/agro` at `fd4ad46e` (v0.51.2).
 
 ## Goal
 
@@ -23,13 +23,13 @@ In scope: the `agro node` verbs and flags, the profiles, the docker, console, an
 Not in scope:
 
 - Implementation before the ADR is accepted.
-- A change to the image `mifunetu`, except the login user (decision 22). Each profile uses the image as it is.
+- A change to the one docker image `mifunetu`, except the login user (decision 22). Each docker profile uses the image as it is. A move of console nodes from the console VM image `agro-node` to `mifunetu` is a separate effort (council, 2026-12-17).
 - A rename of the other uses of "sandbox" (decision 5).
 - A new provider.
 
 ## Profiles
 
-Each profile uses the one image `mifunetu`. The profile sets the installs and the mounts.
+On docker, each profile uses the one docker image `mifunetu`. On console, each profile uses the console VM image `agro-node` (agro-console@f9d11cc3 scripts/node-image.mts:67, provider-catalog.yaml:41). The profile sets the installs and the mounts. The diagram shows the docker image.
 
 ```
 base    ┌───────────────┐
@@ -130,7 +130,7 @@ The docker socket gives host root (#1756 decision 8).
    - `--sandbox <name>` of `agro config` and `agro secret` (lifecycle-commands.md:76-78): it names a registry sandbox.
    - The `.devcontainer/` sandbox (AGENTS.md:100): the project container of a registry sandbox.
    - The `/etc/agro/sandbox` marker (#1756 decision 12): a file name only.
-   - The `sandbox` user (current: .devcontainer/Dockerfile:64): the Linux account, uid 1000. Decision 22 renames the account to `mifunetu`.
+   - The `sandbox` user (current: .devcontainer/Dockerfile:64): the Linux account, uid 1000. Decision 22 renames the account to `mifunetu` on docker nodes. Console nodes keep the account `sandbox`.
 6. Noun (decided; operator decision on 2026-12-14): `agro node <verb>` holds every node verb, `shell` included. Reason: one command meets each intent. Five independent design graders recommended `node`, and the operator approved it:
    - The hero copy, the CLI output, and the Console already say "node".
    - "sbx" is an opaque abbreviation. A screen reader spells it letter by letter.
@@ -165,10 +165,10 @@ The docker socket gives host root (#1756 decision 8).
    - If the host has the capacity, run build and test on a separate base. Then the build and the test do not starve the dev server of the hand of CPUs and memory.
 
    Reason: the build and the test need no `agro` CLI and keep no state, so a short-lived base fits them.
-22. Node user (decided; operator decision on 2026-12-15): the login user of the image `mifunetu` is `mifunetu`, not `sandbox`.
+22. Node user (decided; operator decision on 2026-12-15): the login user of the docker image `mifunetu` is `mifunetu`, not `sandbox`. Decision 22 applies only to docker nodes. Console nodes keep the user `sandbox` (console-provider.ts:210).
    - The uid stays 1000.
    - The home directory is `/home/mifunetu`.
-   - The prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`.
+   - On a docker node, the prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`.
 
    Reason: the user name matches the image name, so the prompt names the image that a visitor is in.
 
@@ -177,22 +177,22 @@ The docker socket gives host root (#1756 decision 8).
    Blast radius: 76 files hold 353 lines with `/home/sandbox` under `.devcontainer`, `.agro/scripts`, `.agro/install`, `.agro/cli/src`, and `docs`. Of the 76 files, 30 are tests and 23 are docs. The kinds of reference:
    - Image build: the account, the sudoers file, the `docker` group, each `chown`, `USER`, `WORKDIR`, the `ENV` paths of tools, and `remoteUser` (.devcontainer/Dockerfile:51-218).
    - Mounts: the home volume at `/home/sandbox` and the harness bind mount at `/home/sandbox/harness` (docker-compose.yml:12-13, docker-compose.image-only.yml:9), `workspaceFolder` (devcontainer.json:5), and the healthcheck path (docker-compose.yml:34).
-   - Login user in the CLI: the ssh destination `sandbox@<host>` (docker-provider.ts:589, console-provider.ts:210, hands.ts:507-512), and `docker exec -u sandbox` (cli.ts:316, lifecycle.ts:141, and `user: "sandbox"` in harness.ts, tool.ts, and execution/status.ts).
+   - Login user in the CLI: the ssh destination `sandbox@<host>` of docker nodes (docker-provider.ts:589, hands.ts:507-512), and `docker exec -u sandbox` (cli.ts:316, lifecycle.ts:141, and `user: "sandbox"` in harness.ts, tool.ts, and execution/status.ts).
    - Scripts: the healthcheck, the smoke scripts, `gateway.sh`, `banner.sh`, and `path-env.sh`.
    - Docs: the 23 doc files, and the harness folder in the `AGENTS.md` glossary.
    - Stored state outside the image: git remotes `sandbox@<host>:projects/<owner>/<repo>` that the CLI writes (hands-docker.test.ts:338), and absolute paths in dotfiles on each home volume.
 
    Migration consequences:
    - The harness bind mount moves from `/home/sandbox/harness` to `/home/mifunetu/harness`. Each script and doc that names `/home/sandbox` changes.
-   - The ssh user changes from `sandbox` to `mifunetu`, so each stored git remote `sandbox@<host>` needs a new URL.
-   - An existing node keeps the user `sandbox` until a recreate on the new image. During that time, the CLI reaches old nodes as `sandbox` and new nodes as `mifunetu`.
+   - On docker nodes, the ssh user changes from `sandbox` to `mifunetu`, so each stored git remote `sandbox@<host>` of a docker node needs a new URL.
+   - An existing docker node keeps the user `sandbox` until a recreate on the new image. During that time, the CLI reaches old docker nodes as `sandbox` and new docker nodes as `mifunetu`.
    - `recreate` keeps the home volume, and the uid stays 1000, so file ownership on the volume stays valid. Absolute paths in the volume that name `/home/sandbox` break.
-   - Console nodes: console-provider.ts:210 also uses `sandbox@`. Open: `<does the console VM use the image mifunetu?>`. The console team answers before C1.
+   - Console nodes: console-provider.ts:210 uses `sandbox@`, and that stays. Closed: does the console VM use the image `mifunetu`? No. Console nodes keep the agro-node VM image and the user sandbox. A console image change is a separate effort (council, 2026-12-17).
 
    Migration rule (decided; operator decision on 2026-12-15):
    - New images create only `mifunetu` (uid 1000) with the home `/home/mifunetu`. The image adds no second account.
    - New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the alias window of `agro hands` (decision 14). The next release removes the symlink.
-   - At create, the CLI records the login user in a node label. The CLI reaches a node without the label as `sandbox`.
+   - At create, the CLI records the login user in a docker node label. The CLI reaches a docker node without the label as `sandbox`.
 
    Reason for the rule: the symlink keeps old absolute paths in the home volume and in scripts working for one release. The label lets one CLI reach old and new nodes.
 
@@ -246,10 +246,10 @@ Each epic maps one gap between the current CLI and this spec.
 | E5 Sizes | Docker and console `--spec` use two scales (lifecycle-commands.md:1091-1092, 784-786). The docker default is `n2`. | Docker maps `--spec` to `--cpus` and `--memory` from the console table (decision 3). Default `n2` → `n4` (a change for docker users; decision 3). New `--memory` and `--cpus` override it. For one release, docker `--spec` prints the old and the new meaning on stderr. Console sizes: decision 17 (precondition in C4). | E0 |
 | E6 List | Columns NAME, PROVIDER, STATUS, DESC (lifecycle-commands.md:625-626). | Columns NAME, PROVIDER, PROFILE, SIZE, STATUS. `--json` adds `profile` and `size`. `list` derives the profile of a node without a profile label from the socket mount and the `agro` install. Proposal: for a docker node with the old `nN` meaning in its `agro.hand.spec` label (docker-provider.ts:844), SIZE shows the container limits, for example `2c/4g` (docker-provider.ts:856-861). | E2, E5 |
 | E7 Safety | `agro hands destroy` refuses a brain (lifecycle-commands.md:1072-1075). `agro destroy` asks for the brain name (lifecycle-commands.md:1257-1259). `recreate` exits 1 only for a paused hand, a hand from a brain in the other mode, or a missing volume (lifecycle-commands.md:986-988). | `agro node destroy` asks for the typed name of a brain. The host-only refusals (decision 7). A host `recreate` accepts either mode (decision 12). | E1, E2 |
-| E8 Vocabulary | The banner `.devcontainer/mifunetu/tier-banner.sh` prints the tiers `sandbox`, `hand`, and `brain` (tier-banner.sh:26-39). Its next-step commands name `agro hands` (tier-banner.sh:34, 37, 40). | The banner prints `base`, `hand`, and `brain`. E8 edits `.devcontainer/mifunetu/tier-banner.sh` for the rename: the next-step commands name `agro node`. The `AGENTS.md` glossary applies decision 5. | E0 |
+| E8 Vocabulary (docker only) | The banner `.devcontainer/mifunetu/tier-banner.sh` exists only in docker nodes. It prints the tiers `sandbox`, `hand`, and `brain` (tier-banner.sh:26-39). Its next-step commands name `agro hands` (tier-banner.sh:34, 37, 40). | The banner prints `base`, `hand`, and `brain`. E8 edits `.devcontainer/mifunetu/tier-banner.sh` for the rename: the next-step commands name `agro node`. The `AGENTS.md` glossary applies decision 5. | E0 |
 | E9 Console | See `spec-agro-console.md` C1. | See C1. | See C1. |
 | E10 Docs and replay | `docs/lifecycle-commands.md` (line 87) and `.agro/skills/hands/SKILL.md` (lines 54, 61) use `agro hands`. | Each doc, skill, and CLI test uses `agro node` and the profiles. One skill, `/agro`, replaces `/hands` and holds the agent guidance for the CLI (`spec-agro-skill.md`). One bounded trigger eval for `/agro` (60 calls, cap 12 USD) runs before the paid replay. One paid routing replay re-records the hashes. The replay has its own cap of 12 USD, separate from the eval cap (decided 2026-12-17). The last replay had a cap of 12 USD per run (.agro/tasks/tier-model/brief.md:27). | E1 |
-| E11 Node user | The image creates the user `sandbox` with the home `/home/sandbox` (.devcontainer/Dockerfile:64, 107-108). The CLI reaches each node as `sandbox` (docker-provider.ts:589, lifecycle.ts:141). | The image creates `mifunetu`, uid 1000, home `/home/mifunetu` (decision 22). The prompt reads `mifunetu@agro-brain`. The mounts, scripts, tests, and docs name `/home/mifunetu`. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`. The symlink `/home/sandbox → /home/mifunetu` stays for one release (decision 22). | E0 |
+| E11 Node user (docker only) | The image creates the user `sandbox` with the home `/home/sandbox` (.devcontainer/Dockerfile:64, 107-108). The CLI reaches each docker node as `sandbox` (docker-provider.ts:589, lifecycle.ts:141). | The docker image creates `mifunetu`, uid 1000, home `/home/mifunetu` (decision 22). On a docker node, the prompt reads `mifunetu@agro-brain`. The mounts, scripts, tests, and docs of the docker image name `/home/mifunetu`. The CLI records the login user in a docker node label at create, and reaches a docker node without the label as `sandbox`. Console nodes keep the user `sandbox` (console-provider.ts:210). The symlink `/home/sandbox → /home/mifunetu` stays for one release (decision 22). | E0 |
 
 Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E7. E10 depends only on E1 (operator decision, 2026-12-17): E10 starts after E1 and runs in parallel with the later epics. E9 = C1 (console order).
 
@@ -267,10 +267,10 @@ Order: E0, then E1, E5, E8, and E11 in parallel, then E2, then E3, E4, E6, and E
 - Existing exe.dev nodes have no profile today (lifecycle-commands.md:856-858) and run `agro` (lifecycle-commands.md:871-872), so each reads as `hand` (precondition in C7).
 - Registry sandboxes, for example `agro-sbx-local`, follow the path of lifecycle-commands.md:117-122 with the new verbs: `agro node destroy <name> --keep-volume`, `agro node create <name> --profile brain --volume <volume>`, then `agro node shell <name>`. Each registry sandbox keeps its name, which still matches `agro-*`.
 - Existing console nodes (console C1): during the alias window, the CLI maps `--profile agro` and `--profile sandbox` to `hand` (K1) and prints the new name. After the API map ends, each old node keeps running and reads as `hand`.
-- Node user: each existing node keeps the user `sandbox` until a recreate on the new image (decision 22, E11). The CLI reaches a node without the login-user label as `sandbox`. New images keep the symlink `/home/sandbox → /home/mifunetu` for one release, and the next release removes the symlink. Each stored git remote `sandbox@<host>` needs a new URL.
+- Node user (docker only): each existing docker node keeps the user `sandbox` until a recreate on the new image (decision 22, E11). The CLI reaches a docker node without the login-user label as `sandbox`. New docker images keep the symlink `/home/sandbox → /home/mifunetu` for one release, and the next release removes the symlink. Each stored git remote `sandbox@<host>` of a docker node needs a new URL. Console nodes keep the user `sandbox` and need no migration.
 
 ## Open decisions
 
-- Does the console VM use the image `mifunetu` (decision 22)? The console team answers before C1.
+None. Each former open item is a decision (13–22). Preconditions sit in their epics.
 
-Each other former open item is a decision (13–22). Preconditions sit in their epics.
+- Closed: does the console VM use the image `mifunetu` (decision 22)? No. Console nodes keep the agro-node VM image and the user sandbox. A console image change is a separate effort (council, 2026-12-17).

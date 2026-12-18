@@ -1,4 +1,4 @@
-Status: Draft. Supersedes: parts of #1756 (`ADR: one baselayer image for docker nodes (mifunetu), tiers by install, and the Docker socket only on a brain`) and #1710 (`ADR: Node model — name = hostname, provider/role labels, a network per brain, and one agro shell`).
+**Status:** Accepted. The operator accepted this record on 2026-12-17. Supersedes: parts of #1756 (`ADR: one baselayer image for docker nodes (mifunetu), tiers by install, and the Docker socket only on a brain`) and #1710 (`ADR: Node model — name = hostname, provider/role labels, a network per brain, and one agro shell`).
 
 Superseded parts:
 
@@ -81,6 +81,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - Operator credentials on a brain (decision 9): a documented rule only.
 - Vocabulary (decision 5): "sandbox" as a noun means a node of each profile, and the CLI noun is `node`. The other uses keep one meaning each (registry sandbox, `--sandbox` of `agro config`, the `.devcontainer/` sandbox, the `/etc/agro/sandbox` marker). Decision 22 renames the `sandbox` user.
 - Node user (decision 22, operator decision on 2026-12-15): the login user of the image `mifunetu` is `mifunetu`, uid 1000 (unchanged), home `/home/mifunetu`. The prompt reads `mifunetu@<node name>`, for example `mifunetu@agro-brain`. Reason: the user name matches the image name, so the prompt names the image that a visitor is in. Today the user is `sandbox` (current: .devcontainer/Dockerfile:64, 107-108). Epic: E11.
+- Agent skill (operator decision on 2026-12-17): the `/agro` skill replaces `/hands` inside E10, with no pointer skill. The skill triggers on `agro` CLI use, not on the bare word AGRO. Source: `.agro/tasks/graduation-walkthrough/spec-agro-skill.md`.
 
 ### Tradeoffs / Consequences
 
@@ -96,6 +97,7 @@ Option 3, in the epic order of spec-agro.md § Delta as epics.
 - An existing node keeps the user `sandbox` until a recreate on the new image. The uid stays 1000, so the home volume keeps valid ownership. Absolute paths in the volume that name `/home/sandbox` break.
 - Migration rule (decision 22, operator decision on 2026-12-15): new images create only `mifunetu` (uid 1000, home `/home/mifunetu`). New images keep a compatibility symlink `/home/sandbox → /home/mifunetu` for one release, the same window as the `agro hands` alias (decision 14). The next release removes the symlink. The CLI records the login user in a node label at create, and reaches a node without the label as `sandbox`.
 - Open: does the console VM use the image `mifunetu`? console-provider.ts:210 uses `sandbox@`. The console team answers before C1.
+  - Resolved 2026-12-17: No. Console keeps agro-node and user sandbox; see spec-agro.md.
 
 ### Retirement / Consolidation
 

@@ -6,7 +6,7 @@ Status: ready for handoff. Date: 2026-12-15. The supervisor wrote this brief for
 
 - Spec: `.agro/tasks/graduation-walkthrough/spec-agro-website.md`, sections `### Hero terminal (W8)` and the node lifecycle scroll section (W8a), the W8 row of `## Epics`, `## Verification`, and `## Open items`.
 - Source of truth for the design: the mock in `projects/ryaneggz/pages/agro-website-hero/`. PR https://github.com/ryaneggz/pages/pull/135 is merged to `ryaneggz/pages` `main` (merge `7751e8f`). The later commit `0887247` sets the hero session to 45.0 s. Read `README.md` (focus rules, motion, open decisions 1 to 32) and `HISTORY.md` (one commit per version) in that folder.
-- Upstream decisions: `.agro/tasks/graduation-walkthrough/spec-agro.md` decisions 6 (noun `agro node`, machine names `agro-<profile>[-<n>]`), 21 (hand = dev environment, base = disposable build and test), and 22 (node user `mifunetu`). ADR: https://github.com/mifunedev/agro/issues/1766 (Draft).
+- Upstream decisions: `.agro/tasks/graduation-walkthrough/spec-agro.md` decisions 6 (noun `agro node`, machine names `agro-<profile>[-<n>]`), 21 (hand = dev environment, base = disposable build and test), and 22 (docker node user `mifunetu`; console nodes keep `sandbox`). ADR: https://github.com/mifunedev/agro/issues/1766 (Accepted 2026-12-17).
 - Target repository: `mifunedev/website`. The clone is `projects/mifunedev/website`. It is 43 commits behind `origin/master`. Pull before you branch.
 
 The operator approved the mock, and the spec W8 and W8a text now matches it (README decisions 10 and 29). Where the spec and the mock differ, the mock wins. Record each difference in the PR body.
@@ -50,14 +50,15 @@ The operator approved each other README recommendation ("accept") as written. Th
 
 - The mock passes `pnpm build` and 4407 tests (`pnpm exec vitest run`) in `projects/ryaneggz/pages/agro-website-hero/`.
 - Five design graders scored the mock 0.898 under rubric v1 (STOP-CONVERGED). The record is `.agro/tasks/graduation-walkthrough/hero-grade/grades.md` on branch `task/grade-sandbox-spec`.
-- The specs and ADR #1766 already use `agro node`, `agro-<profile>` names, the `mifunetu` user, and `agro app create <app> --node <node> --port <port>`.
+- The specs and ADR #1766 already use `agro node`, `agro-<profile>` names, the `mifunetu` user on docker nodes, and `agro app create <app> --node <node> --port <port>`.
 
 ## 6. Facts not in a file
 
 - The operator views the mock on port 3500. A Vite dev server in Herdr tab `dev-terminal-mock` (pane `wB:pB`) serves `projects/ryaneggz/pages/agro-website-hero`. Do not stop it. Use another port for the website dev server, and check that the port is free first.
 - The operator's browser may be narrower than 1440 px, for example about 1230 CSS px at 125% scaling. Test that width.
 - The operator may keep VS Code open on these folders. A stale editor buffer reverted one file once. After each edit round, compare the edited files against a copy.
-- Open operator items: does a console VM use the `mifunetu` image; confirm the `TLS certificate issued` output line.
+- Open operator item: confirm the `TLS certificate issued` output line.
+- Closed item: does a console VM use the `mifunetu` image? No. Console nodes keep the agro-node VM image and the user sandbox. A console image change is a separate effort (council, 2026-12-17).
 - The old folder `.agro/tasks/graduation-walkthrough/spec-agro-website-terminal/` and its `src.old/` are superseded. Do not edit them.
 
 ## 7. Role
