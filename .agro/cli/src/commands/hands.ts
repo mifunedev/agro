@@ -1778,11 +1778,6 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
   };
 }
 
-export function defaultHandProviderId(overrides: Partial<HandsDeps> = {}): HandProviderId {
-  const deps = { ...defaultDeps(), ...overrides };
-  return resolveHandProviderId(deps.env, deps.userHome());
-}
-
 export function dockerHandProvider(overrides: Partial<HandsDeps> = {}): DockerHandProvider {
   return createDockerProvider(dockerDeps({ ...defaultDeps(), ...overrides }));
 }

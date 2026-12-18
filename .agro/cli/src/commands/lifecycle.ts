@@ -433,46 +433,49 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
   return code;
 }
 
-export interface DestroyCommandOptions extends DestroyOptions {
+export interface HandsDestroyFlags {
+  args: string[];
   provider?: string;
   operator?: boolean;
+}
+
+export function handsDestroyArgs(flags: HandsDestroyFlags): string[] {
+  return [
+    ...(flags.provider === undefined ? [] : ["--provider", flags.provider]),
+    ...(flags.operator === true ? ["--operator"] : []),
+    "destroy",
+    ...flags.args,
+  ];
+}
+
+export interface DestroyCommandOptions extends LifecycleOptions, HandsDestroyFlags {
   handsDeps?: Partial<HandsDeps>;
 }
 
 export async function runDestroyCommand(opts: DestroyCommandOptions, io: LifecycleIO): Promise<number> {
-  const name = opts.name;
   const explicitHand = opts.provider !== undefined || opts.operator === true;
-  if (name === undefined || (!explicitHand && registeredSandbox(name))) return runDestroy(opts, io);
-  const hands = await import("./hands.js");
-  if (!explicitHand && !runningInsideSandbox()) {
-    let provider: string;
-    try {
-      provider = hands.defaultHandProviderId(opts.handsDeps);
-    } catch (error) {
-      io.stderr(`${opts.bin} node destroy: ${error instanceof Error ? error.message : String(error)}\n`);
+  const name = opts.args.find((token) => !token.startsWith("-"));
+  if (!explicitHand && name !== undefined && registeredSandbox(name)) {
+    const unknown = opts.args.find(
+      (token, i) => i !== opts.args.indexOf(name) && token !== "--yes" && token !== "-y" && token !== "--keep-volume",
+    );
+    if (unknown !== undefined) {
+      io.stderr(`${opts.bin} node destroy: unexpected argument "${unknown}" — a registered sandbox accepts --keep-volume and --yes or -y\n`);
       return 1;
     }
-    if (provider === "docker") {
-      const brain = await (opts.dockerHands?.() ?? hands.dockerHandProvider(opts.handsDeps)).brain(name);
-      if (!brain.ok) {
-        io.stderr(`${opts.bin} node destroy: ${brain.error}\n`);
-        return 1;
-      }
-      if (brain.value !== undefined) return runDestroy(opts, io);
-    }
+    return runDestroy(
+      {
+        bin: opts.bin,
+        name,
+        yes: opts.args.includes("--yes") || opts.args.includes("-y"),
+        keepVolume: opts.args.includes("--keep-volume"),
+        ...(opts.run !== undefined ? { run: opts.run } : {}),
+      },
+      io,
+    );
   }
-  if (opts.keepVolume === true) {
-    io.stderr(`${opts.bin} node destroy: --keep-volume applies to a registered sandbox or a brain, not to the hand \`${name}\`\n`);
-    return 1;
-  }
-  const args = [
-    "destroy",
-    name,
-    ...(opts.provider === undefined ? [] : ["--provider", opts.provider]),
-    ...(opts.operator === true ? ["--operator"] : []),
-    ...(opts.yes === true ? ["--yes"] : []),
-  ];
-  return hands.runHands(args, io, opts.handsDeps ?? {}, opts.bin);
+  const { runHands } = await import("./hands.js");
+  return runHands(handsDestroyArgs(opts), io, opts.handsDeps ?? {}, opts.bin);
 }
 
 export function runGateway(args: string[], opts: LifecycleOptions): number {

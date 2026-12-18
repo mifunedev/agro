@@ -30,6 +30,7 @@ import {
   runComposeVerb,
   runDestroy,
   runDestroyCommand,
+  handsDestroyArgs,
   runEscalate,
   runGateway,
   runShellCommand,
@@ -505,14 +506,11 @@ Usage:
 its old behavior: [name] is a registry entry or a docker brain, [name] can be
 omitted, and it runs only on the host. It never destroys a hand.
 
-\`${bin} node destroy\` needs <name>. Without --provider and --operator, <name>
-resolves in this order, with no lookup across providers: a registry entry under
-~/.agro/sandboxes/; then a docker brain, which asks for its typed name; then the
-hand destroy of the default provider, for a hand name or id. When the brain
-check fails, it exits 1 with the docker error. --provider <provider> or
---operator goes straight to the hand destroy. Inside a sandbox, a registry entry
-or a brain is refused; the hand destroy still runs. The hand destroy refuses
---keep-volume.
+\`${bin} node destroy <name>\` is an alias. When <name> has a registry entry under
+~/.agro/sandboxes/, it runs \`${bin} destroy <name>\` with --keep-volume and
+--yes or -y. Every other name runs \`${bin} hands destroy\` with the same
+arguments. --provider or --operator always runs \`${bin} hands destroy\`. The
+hands destroy refuses a brain and refuses --keep-volume.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named
@@ -767,38 +765,26 @@ export interface DestroyArgs {
   help: boolean;
   yes: boolean;
   keepVolume?: boolean;
-  provider?: string;
-  operator?: boolean;
   name?: string;
 }
 
-export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin, command = "destroy"): ParseResult<DestroyArgs> {
+export function parseDestroyArgs(rest: string[], bin: string = AGRO_PRODUCT.bin): ParseResult<DestroyArgs> {
   const args: DestroyArgs = { help: false, yes: false };
-  const node = command === "node destroy";
   if (isHelpFlag(rest[0])) return { ok: true, args: { ...args, help: true } };
-  for (let i = 0; i < rest.length; i++) {
-    const token = rest[i];
-    if (token === "--yes" || (node && token === "-y")) {
+  for (const token of rest) {
+    if (token === "--yes") {
       args.yes = true;
     } else if (token === "--keep-volume") {
       args.keepVolume = true;
-    } else if (node && token === "--operator") {
-      args.operator = true;
-    } else if (node && (token === "--provider" || token.startsWith("--provider="))) {
-      const value = token === "--provider" ? rest[++i] : token.slice("--provider=".length);
-      if (value === undefined || value === "") return { ok: false, error: `${bin} ${command}: --provider requires a value` };
-      args.provider = value;
     } else if (token.startsWith("-")) {
       return {
         ok: false,
-        error: node
-          ? `${bin} ${command}: unknown flag "${token}" — accepts a name, --keep-volume, --provider, --operator, and --yes or -y`
-          : `${bin} ${command}: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
+        error: `${bin} destroy: unknown flag "${token}" — accepts a sandbox name, --keep-volume, and --yes`,
       };
     } else if (args.name === undefined) {
       args.name = token;
     } else {
-      return { ok: false, error: `${bin} ${command}: unexpected argument "${token}"` };
+      return { ok: false, error: `${bin} destroy: unexpected argument "${token}"` };
     }
   }
   return { ok: true, args };
@@ -1394,7 +1380,20 @@ async function main(input: string[]): Promise<number> {
     );
   }
 
-  if (input[0] === "hands" && second === "destroy") return await runHands(argv.slice(1), stdio(), {}, bin);
+  const nodeDestroy = nodeFlags?.ok === true && nodeFlags.args[0] === "destroy" ? nodeFlags : undefined;
+  if (nodeDestroy !== undefined) {
+    const flags = {
+      args: nodeDestroy.args.slice(1),
+      ...(nodeDestroy.provider !== undefined ? { provider: nodeDestroy.provider } : {}),
+      ...(nodeDestroy.operator ? { operator: true } : {}),
+    };
+    if (input[0] === "hands") return await runHands(handsDestroyArgs(flags), stdio(), {}, bin);
+    if (isHelpFlag(flags.args[0])) {
+      printDestroyHelp(bin, "node destroy");
+      return 0;
+    }
+    return await runDestroyCommand({ bin, ...flags }, stdio());
+  }
 
   if (first === "destroy") {
     const a = parsedArgs(parseDestroyArgs(argv.slice(1), bin), () => printDestroyHelp(bin));
@@ -1402,26 +1401,6 @@ async function main(input: string[]): Promise<number> {
     process.stderr.write(aliasNotice(bin, "destroy", a.name));
     return await runDestroy(
       { bin, yes: a.yes, keepVolume: a.keepVolume === true, ...(a.name !== undefined ? { name: a.name } : {}) },
-      stdio(),
-    );
-  }
-
-  if (first === "node" && second === "destroy") {
-    const a = parsedArgs(parseDestroyArgs(argv.slice(2), bin, "node destroy"), () => printDestroyHelp(bin, "node destroy"));
-    if (typeof a === "number") return a;
-    if (a.name === undefined) {
-      process.stderr.write(`${bin} node destroy: a name is required — usage: ${bin} node destroy <name> [--yes] [--keep-volume]\n`);
-      return 1;
-    }
-    return await runDestroyCommand(
-      {
-        bin,
-        name: a.name,
-        yes: a.yes,
-        keepVolume: a.keepVolume === true,
-        ...(a.provider !== undefined ? { provider: a.provider } : {}),
-        ...(a.operator === true ? { operator: true } : {}),
-      },
       stdio(),
     );
   }

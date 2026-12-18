@@ -401,13 +401,6 @@ describe("parseDestroyArgs", () => {
     });
   });
 
-  it("accepts -y, --provider, and --operator only for agro node destroy", () => {
-    expect(parseDestroyArgs(["acme", "-y", "--provider", "console", "--operator"], "agro", "node destroy")).toEqual({
-      ok: true,
-      args: { help: false, yes: true, name: "acme", provider: "console", operator: true },
-    });
-  });
-
   it.each([["-y"], ["--provider"], ["--operator"], ["--force"], ["-f"]])("rejects the flag %j on agro destroy — only --yes confirms", (token) => {
     const parsed = parseDestroyArgs([token]);
     expect(parsed.ok).toBe(false);

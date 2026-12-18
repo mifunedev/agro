@@ -50,7 +50,7 @@ import { NODE_VERBS } from "../command-table.js";
 
 vi.mock("../commands/hands.js", async (importOriginal) => {
   const actual = await importOriginal<typeof import("../commands/hands.js")>();
-  return { ...actual, runHands: vi.fn(actual.runHands) };
+  return { ...actual, runHands: vi.fn(actual.runHands), dockerHandProvider: vi.fn(actual.dockerHandProvider) };
 });
 
 vi.mock("../cli.js", async (importOriginal) => {
@@ -658,7 +658,7 @@ describe("node command", () => {
     const streams = capturedStreams();
 
     expect(await runCli(["node", "destroy", "box", "--keep-volume", "--yes"])).toBe(0);
-    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: true, keepVolume: true });
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", args: ["box", "--keep-volume", "--yes"] });
     expect(streams.err()).toBe("");
   });
 
@@ -692,14 +692,14 @@ describe("node command", () => {
     expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
   });
 
-  it("requires a name on agro node destroy and exits 1 with a usage error", async () => {
-    const destroy = vi.mocked(lifecycle.runDestroyCommand);
-    const streams = capturedStreams();
+  it("sends agro node destroy without a name to the hand destroy, which reports the missing name", async () => {
+    const runHands = vi.mocked(hands.runHands);
+    runHands.mockReset().mockResolvedValueOnce(1);
+    capturedStreams();
 
     expect(await runCli(["node", "destroy", "--yes"])).toBe(1);
-    expect(streams.err()).toContain("agro node destroy: a name is required");
-    expect(streams.err()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
-    expect(destroy).not.toHaveBeenCalled();
+    expect(runHands.mock.calls.map((c) => c[0])).toEqual([["destroy", "--yes"]]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
   });
 
   it("keeps the no-name default sandbox on agro destroy through runDestroy", async () => {
@@ -716,7 +716,7 @@ describe("node command", () => {
     capturedStreams();
 
     expect(await runCli(["node", "destroy", "box", "-y"])).toBe(0);
-    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: true, keepVolume: false });
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", args: ["box", "-y"] });
   });
 
   it("shows agro node destroy usage in the node help", async () => {
@@ -731,19 +731,123 @@ describe("node command", () => {
   it.each([
     [["node", "destroy", "4", "--provider", "console", "--operator"]],
     [["node", "destroy", "4", "--provider=console", "--operator"]],
+    [["node", "--provider", "console", "--operator", "destroy", "4"]],
   ])("passes --provider and --operator of %j to runDestroyCommand", async (argv) => {
     const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
     capturedStreams();
 
     expect(await runCli(argv)).toBe(0);
-    expect(destroy.mock.calls[0][0]).toEqual({
-      bin: "agro",
-      name: "4",
-      yes: false,
-      keepVolume: false,
-      provider: "console",
-      operator: true,
-    });
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", args: ["4"], provider: "console", operator: true });
+  });
+});
+
+describe("agro node destroy as a plain alias of agro hands destroy", () => {
+  beforeEach(() => {
+    vi.mocked(hands.runHands).mockReset().mockResolvedValue(0);
+    vi.mocked(hands.dockerHandProvider).mockReset();
+    vi.mocked(lifecycle.runDestroy).mockClear();
+  });
+
+  afterEach(() => {
+    vi.mocked(hands.runHands).mockReset();
+    vi.mocked(hands.dockerHandProvider).mockReset();
+  });
+
+  function capturedStreams() {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return { out: () => stdout.mock.calls.map((c) => String(c[0])).join("") };
+  }
+
+  function hostProvider(provider: string): void {
+    const home = mkdtempSync(join(tmpdir(), "agro-node-destroy-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider } })}\n`);
+  }
+
+  it("never looks up a docker brain without a registry entry and gives runHands the agro hands destroy arguments", async () => {
+    hostProvider("console");
+    const brain = vi.fn(async (ref: string) => ({
+      ok: true as const,
+      value: { name: ref, id: "b1", container: `agro-hand-${ref}`, volume: `agro-hand-${ref}` },
+    }));
+    vi.mocked(hands.dockerHandProvider).mockImplementation(() => ({ brain }) as never);
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "acme", "--yes"])).toBe(0);
+    expect(await runCli(["hands", "destroy", "acme", "--yes"])).toBe(0);
+
+    const calls = vi.mocked(hands.runHands).mock.calls.map((c) => [c[0], c[3]]);
+    expect(calls).toEqual([
+      [["destroy", "acme", "--yes"], "agro"],
+      [["destroy", "acme", "--yes"], "agro"],
+    ]);
+    expect(hands.dockerHandProvider).not.toHaveBeenCalled();
+    expect(brain).not.toHaveBeenCalled();
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("describes the plain alias in the node destroy help and promises no brain step", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "--help"])).toBe(0);
+    const help = streams.out();
+    const nodeSection = help.slice(help.indexOf("`agro node destroy <name>` is an alias"));
+    expect(nodeSection).toContain("Every other name runs `agro hands destroy` with the same");
+    expect(nodeSection.slice(0, nodeSection.indexOf("Runs "))).not.toMatch(/brain check|docker brain|typed name/);
+  });
+
+  it.each([
+    ["node", ["node", "--provider", "docker", "destroy", "box", "-y"], ["node", "destroy", "box", "--provider", "docker", "-y"]],
+    ["hands", ["hands", "--provider", "docker", "destroy", "box", "-y"], ["hands", "destroy", "box", "--provider", "docker", "-y"]],
+  ])("gives runHands the same arguments for both %s spellings and never calls runDestroy", async (_noun, before, after) => {
+    hostProvider("exedev");
+    mkdirSync(join(process.env.AGRO_HOME!, "sandboxes", "box"), { recursive: true });
+    capturedStreams();
+
+    expect(await runCli(before)).toBe(0);
+    expect(await runCli(after)).toBe(0);
+
+    const calls = vi.mocked(hands.runHands).mock.calls.map((c) => [c[0], c[3]]);
+    expect(calls).toEqual([
+      [["--provider", "docker", "destroy", "box", "-y"], "agro"],
+      [["--provider", "docker", "destroy", "box", "-y"], "agro"],
+    ]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("sends a registered name with --provider to runHands", async () => {
+    hostProvider("exedev");
+    const root = join(process.env.AGRO_HOME!, "sandboxes", "box");
+    mkdirSync(root, { recursive: true });
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "box", "--provider", "docker", "-y"])).toBe(0);
+    expect(vi.mocked(hands.runHands).mock.calls[0][0]).toEqual(["--provider", "docker", "destroy", "box", "-y"]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("sends a registered name to the sandbox destroy, which reaches the compose script of the entry", async () => {
+    hostProvider("exedev");
+    mkdirSync(join(process.env.AGRO_HOME!, "sandboxes", "box"), { recursive: true });
+    capturedStreams();
+
+    await expect(runCli(["node", "destroy", "box", "--keep-volume", "-y"])).rejects.toThrow(
+      /sandboxes\/box\/\.agro\/scripts\/docker-compose\.sh/,
+    );
+    expect(hands.runHands).not.toHaveBeenCalled();
+  });
+
+  it("sends an unregistered name to runHands with the flags unchanged", async () => {
+    hostProvider("exedev");
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "h1", "--keep-volume", "-y"])).toBe(0);
+    expect(vi.mocked(hands.runHands).mock.calls[0][0]).toEqual(["destroy", "h1", "--keep-volume", "-y"]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
   });
 });
 
@@ -805,14 +909,14 @@ describe("agro hands alias", () => {
   }
 
   it.each([
-    [["box"], "agro node destroy box --provider exedev"],
-    [["box", "--yes"], "agro node destroy box --provider exedev"],
-    [["box", "-y"], "agro node destroy box --provider exedev"],
-    [["box", "--provider", "docker", "--yes"], "agro node destroy box --provider docker"],
-    [[], "agro node destroy <name> --provider exedev"],
+    [["box"], ["destroy", "box"], "agro node destroy box --provider exedev"],
+    [["box", "--yes"], ["destroy", "box", "--yes"], "agro node destroy box --provider exedev"],
+    [["box", "-y"], ["destroy", "box", "-y"], "agro node destroy box --provider exedev"],
+    [["box", "--provider", "docker", "--yes"], ["--provider", "docker", "destroy", "box", "--yes"], "agro node destroy box --provider docker"],
+    [[], ["destroy"], "agro node destroy <name> --provider exedev"],
   ])(
-    "runs agro hands destroy %j through the hand path of runHands and names %s in the alias line",
-    async (rest, target) => {
+    "runs agro hands destroy %j through the hand path of runHands as %j and names %s in the alias line",
+    async (rest, expected, target) => {
       hostProvider("exedev");
       const run = stubHands();
       const destroy = vi.mocked(lifecycle.runDestroyCommand);
@@ -820,9 +924,9 @@ describe("agro hands alias", () => {
 
       expect(await runCli(["hands", "destroy", ...rest])).toBe(0);
 
-      expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([[["destroy", ...rest], "agro"]]);
+      expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([[expected, "agro"]]);
       expect(destroy).not.toHaveBeenCalled();
-      expect(streams.out()).toBe(`ran ${["destroy", ...rest].join(" ")}\n`);
+      expect(streams.out()).toBe(`ran ${expected.join(" ")}\n`);
       expect(streams.err()).toBe(`agro hands destroy: alias of \`${target}\`; use \`${target}\` instead\n`);
     },
   );
