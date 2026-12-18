@@ -53,7 +53,7 @@ if [ $MODE = host ]; then
   docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && result R01-docker PASS "$(docker info --format 'server={{.ServerVersion}} cgroup={{.CgroupVersion}} driver={{.CgroupDriver}}')" || result R01-docker FAIL "docker or compose unavailable"
 
   echo "== R05"
-  t0=$(date +%s); agro hands create --provider docker --name "$SBX" --docker-socket >/tmp/r05.log 2>&1; rc=$?
+  t0=$(date +%s); agro node create --provider docker --name "$SBX" --docker-socket >/tmp/r05.log 2>&1; rc=$?
   st=$(docker inspect --format '{{.State.Status}}' "$CTR" 2>/dev/null || echo missing)
   if [ $rc = 0 ] && [ "$st" = running ] && in_sbx "agro workspace create ${AGRO_REF:+--ref $AGRO_REF}" >>/tmp/r05.log 2>&1; then
     result R05-sandbox-boot PASS "$(( $(date +%s)-t0 ))s"
@@ -93,10 +93,10 @@ in_sbx 'git ls-remote https://github.com/mifunedev/agro.git HEAD' >/tmp/r12.log 
 
 if [ $MODE = host ]; then
   echo "== R15"
-  agro hands pause "$SBX" >/tmp/r15s.log 2>&1
+  agro node pause "$SBX" >/tmp/r15s.log 2>&1
   (cd "$HOME/.agro/workspaces/harness" && env -u HERMES_HOME agro harness install hermes --host) >/tmp/r15.log 2>&1; rc=$?
   [ $rc = 0 ] && grep -qF 'Hermes OK: .hermes/skills/agro -> .agro/skills' /tmp/r15.log && result R15-hermes-host-install PASS || result R15-hermes-host-install FAIL "exit=$rc $(tail -2 /tmp/r15.log | tr '\n' ' ')"
-  agro hands resume "$SBX" >>/tmp/r15s.log 2>&1
+  agro node resume "$SBX" >>/tmp/r15s.log 2>&1
   st=$(docker inspect --format '{{.State.Status}}' "$CTR" 2>/dev/null || echo missing)
   [ "$st" = running ] || { echo "-- r15 resume: state=$st"; tail -5 /tmp/r15s.log; }
 fi

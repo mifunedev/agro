@@ -44,7 +44,7 @@ The driver `scripts/run.sh` creates one VM, runs one check in the VM, and destro
    bash "$SKILL/scripts/run.sh" exedev --preflight
    ```
 
-4. For the `console` provider, the preflight runs `agro hands check --provider console --operator`. When `CONSOLE_SSH_KEY_ID` holds a value, the preflight adds `--ssh-key "$CONSOLE_SSH_KEY_ID"`. The preflight prints each check line and fails when one check fails. `console_create` runs the preflight first. When the preflight fails, `console_create` creates no node.
+4. For the `console` provider, the preflight runs `agro node check --provider console --operator`. When `CONSOLE_SSH_KEY_ID` holds a value, the preflight adds `--ssh-key "$CONSOLE_SSH_KEY_ID"`. The preflight prints each check line and fails when one check fails. `console_create` runs the preflight first. When the preflight fails, `console_create` creates no node.
 
 ### Main scenario: fresh install
 
@@ -86,7 +86,7 @@ Run these steps in order. A failed probe makes the later steps on that provider 
    tmux new-session -d -s rs-probe "bash $SKILL/scripts/run.sh exedev checks/cg-probe.sh"
    ```
 
-2. Run the rows `R01` to `R15` and `R02b`. On a plain VM, `checks/agro-rows.sh` uses host mode: the check creates the brain `oh-hermes-mx` with `agro hands create --provider docker --name oh-hermes-mx --docker-socket` and runs `agro workspace create` in it. On a VM that booted the AGRO image, the check uses image mode:
+2. Run the rows `R01` to `R15` and `R02b`. On a plain VM, `checks/agro-rows.sh` uses host mode: the check creates the brain `oh-hermes-mx` with `agro node create --provider docker --name oh-hermes-mx --docker-socket` and runs `agro workspace create` in it. On a VM that booted the AGRO image, the check uses image mode:
 
    ```bash
    tmux new-session -d -s rs-rows "bash $SKILL/scripts/run.sh exedev checks/agro-rows.sh"
@@ -150,7 +150,7 @@ Delete only resources recorded for this approved run.
 ## Failure remedies
 
 If preflight refuses, stop before creation and follow the reported remedy.
-Do not retry a hands HTTP 403 or bypass a provider guard.
+Do not retry an `agro node` HTTP 403 or bypass a provider guard.
 For `poll miss 6` or `poll deadline reached`, inspect the log for failed exec calls or the 2400-second deadline.
 The driver skips later driver rows and cleans up.
 Do not claim a pass from incomplete output.
@@ -178,13 +178,13 @@ Do not claim a pass from incomplete output.
 | `VERCEL_SCOPE` | none | The Vercel team slug. The `vercel` adapter needs this variable. |
 | `AGRO_CONSOLE_URL` | CLI default | The console API URL. The `agro` CLI reads this variable. |
 | `AGRO_CONSOLE_TOKEN` | none | The console API token on the driver host. The CLI reads it before the credentials file from `agro auth login`. |
-| `CONSOLE_SSH_KEY_ID` | none | Optional. The UUID of the console SSH key. Without this variable, `agro hands create` registers `~/.ssh/id_ed25519.pub` of the driver host. |
+| `CONSOLE_SSH_KEY_ID` | none | Optional. The UUID of the console SSH key. Without this variable, `agro node create` registers `~/.ssh/id_ed25519.pub` of the driver host. |
 | `CONSOLE_SSH_IDENTITY` | none | The private key file for `ssh -i`. The `console` adapter needs this variable. |
-| `CONSOLE_SPEC` | `n4` | The node spec of the `console` adapter. When the console refuses the spec with `PAYMENTS_DISABLED`, `agro hands create` creates `n4` in the free tier. |
+| `CONSOLE_SPEC` | `n4` | The node spec of the `console` adapter. When the console refuses the spec with `PAYMENTS_DISABLED`, `agro node create` creates `n4` in the free tier. |
 
 `run.sh` forwards `INSTALL_URL`, `AGRO_JS_URL`, and `AGRO_REF` into the VM and writes the build under test into the log. `run.sh` names each VM `agro-mx-<date>-<time>`. `run.sh` writes each log to `$MATRIX_OUT/<provider>-<check>-<YYYYmmdd-HHMMSS>.log`. `restart-test.sh` writes each log to `$MATRIX_OUT/<provider>-restart-<mode>-<YYYYmmdd-HHMMSS>.log`.
 
-A branch run has two sources. `AGRO_JS_URL` sets the CLI bundle. `AGRO_REF` sets the host workspace scripts and the workspace in the brain. Host mode runs the `mifunetu` image that `agro hands create` pins. Image mode ignores `AGRO_REF`, because image mode uses the image seed.
+A branch run has two sources. `AGRO_JS_URL` sets the CLI bundle. `AGRO_REF` sets the host workspace scripts and the workspace in the brain. Host mode runs the `mifunetu` image that `agro node create` pins. Image mode ignores `AGRO_REF`, because image mode uses the image seed.
 
 The driver rows run only after `checks/agro-rows.sh`. After that check prints `SUMMARY`, the driver runs three rows from outside the VM: `R09-disconnect`, `R10-ssh-inbound`, and `R11-https-port`. A run of any other check prints no driver row.
 
