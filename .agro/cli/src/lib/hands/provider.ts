@@ -70,6 +70,7 @@ export interface Hand {
   profile: string | null;
   status: string;
   spec: string | null;
+  size?: string | null;
   sshHost: string | null;
   sshDest: string | null;
   sshPort?: number;

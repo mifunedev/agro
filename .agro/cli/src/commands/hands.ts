@@ -254,9 +254,14 @@ Listing:
   prints \`skipped <provider>: <reason>\` on stderr. \`list\` exits 0 when at
   least one provider answers, else 1. With \`--provider <p>\`, \`list\` shows
   only provider <p> and exits 2 when its preflight fails.
-  \`list\` prints one table with NAME, PROVIDER, STATUS, and DESC. DESC is
-  the description of the hand in \${AGRO_HOME:-~/.agro}/hands.json, else -.
-  \`list --json\` prints the keys of each provider plus provider and desc.
+  \`list\` prints one table with NAME, PROVIDER, PROFILE, SIZE, and STATUS.
+  A - marks a value that the provider does not supply or that agro cannot
+  read. An exe.dev row has no PROFILE and no SIZE. SIZE is the spec name. For
+  a docker hand whose container limits differ from the \`--spec\` table, SIZE
+  is the limits, for example 2c/4g for 2 CPUs and 4 GiB.
+  \`list --json\` prints the keys of each provider plus provider, profile,
+  size, and desc. An absent value is null. desc is the description of the
+  hand in \${AGRO_HOME:-~/.agro}/hands.json.
   \`list\` removes the descriptions of the hands that an answering provider
   no longer lists.
 
@@ -455,8 +460,9 @@ For a brain, \`destroy\` asks for the typed brain name instead, and
 unless --yes is given. --keep-volume keeps the home volume of a brain and
 applies to no other node. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
-to \`create\` for console hands. \`list --json\` prints name, status, spec,
-sshHost, sshPort, and installSet: the parsed
+to \`create\` for console hands. \`list --json\` prints name, provider,
+profile, size, status, spec, sshHost, sshPort, desc, and installSet. spec is
+the spec label. installSet is the parsed
 /home/sandbox/.agro/install-set.json of a running hand, else null.
 
 \`recreate\` replaces the container of a docker hand with a container from
@@ -749,6 +755,10 @@ function providerRow(provider: HandProviderId, hand: Hand, run: LifecycleRunner)
   return { id, index: index === null ? null : Number(index), alias, name, profile, status, spec, sshHost };
 }
 
+function rowSize({ provider, hand }: ListedHand): string | null {
+  return (provider === "console" ? hand.spec : hand.size) ?? null;
+}
+
 function descriptionStore(deps: HandsDeps): DescriptionStoreOptions {
   return { env: deps.env, home: deps.userHome() };
 }
@@ -787,10 +797,15 @@ async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, 
 
 async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut, flags: ListFlags): Promise<void> {
   const descriptions = await storedDescriptions(io, deps, prefix, fanOut);
-  const desc = ({ provider, hand }: ListedHand): string | undefined => descriptions[descriptionKey(provider, handName(hand))];
   const shown = flags.all ? fanOut.rows : fanOut.rows.filter((row) => row.hand.status !== "destroyed");
   if (flags.json) {
-    const rows = shown.map((row) => ({ ...providerRow(row.provider, row.hand, deps.run), provider: row.provider, desc: desc(row) ?? null }));
+    const rows = shown.map((row) => ({
+      ...providerRow(row.provider, row.hand, deps.run),
+      provider: row.provider,
+      profile: row.hand.profile,
+      size: rowSize(row),
+      desc: descriptions[descriptionKey(row.provider, handName(row.hand))] ?? null,
+    }));
     io.stdout(`${JSON.stringify(rows)}\n`);
     return;
   }
@@ -798,8 +813,8 @@ async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: 
     shown.length === 0
       ? "no hands\n"
       : formatTable(
-          ["NAME", "PROVIDER", "STATUS", "DESC"],
-          shown.map((row) => [handName(row.hand), row.provider, row.hand.status, desc(row) ?? "-"]),
+          ["NAME", "PROVIDER", "PROFILE", "SIZE", "STATUS"],
+          shown.map((row) => [handName(row.hand), row.provider, row.hand.profile ?? "-", rowSize(row) ?? "-", row.hand.status]),
         ),
   );
 }
