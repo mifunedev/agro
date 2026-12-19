@@ -954,7 +954,7 @@ describe("agro node refuses brain operations inside a brain", () => {
     expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(1);
     expect(asked).toEqual([]);
     expect(h.stdout()).toBe("");
-    expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", "agro node destroy alpha --provider docker"));
+    expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", `agro node destroy alpha --provider docker${flags.includes("--keep-volume") ? " --keep-volume" : ""}`));
     expect(writes(r.calls)).toEqual([]);
   });
 
@@ -1021,7 +1021,7 @@ describe("agro node refuses brain operations inside a brain", () => {
       expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(1);
       expect(asked).toEqual([]);
       expect(h.stdout()).toBe("");
-      expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", "agro node destroy alpha --provider docker"));
+      expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", `agro node destroy alpha --provider docker${flags.includes("--keep-volume") ? " --keep-volume" : ""}`));
       expect(writes(r.calls)).toEqual([]);
     },
   );

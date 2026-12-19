@@ -1861,7 +1861,10 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
     const brain = await provider.brain(ref);
     if (!brain.ok) return failed(io, prefix, brain.error);
     if (brain.value !== undefined) {
-      if (deps.inContainer() || insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref} --provider docker`));
+      if (deps.inContainer() || insideBrain(deps)) {
+        const command = `${prefix} ${ref} --provider docker${keepVolume ? ` ${KEEP_VOLUME_FLAG}` : ""}`;
+        return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, command));
+      }
       const { destroyBrain } = await import("./lifecycle.js");
       const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
       return destroyBrain(confirmation, io, provider, brain.value);
