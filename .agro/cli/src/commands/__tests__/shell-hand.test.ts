@@ -428,7 +428,7 @@ describe("agro node destroy <name> as a plain alias", () => {
     expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["--provider", "console", "destroy", "4", "--yes"]);
   });
 
-  it("removes the leftover volume of a docker hand without a container through the hand destroy", async () => {
+  it("keeps the volume of a docker hand without a container through the hand destroy", async () => {
     registry();
     const home = process.env.AGRO_HOME!;
     writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider: "docker" } })}\n`);
@@ -462,10 +462,12 @@ describe("agro node destroy <name> as a plain alias", () => {
         },
         out.io,
       ),
-    ).toBe(0);
+    ).toBe(1);
     expect(vi.mocked(runHands).mock.calls[0][0]).toEqual(["destroy", "alpha", "--yes"]);
-    expect(host.calls).toContain(dockerKey("volume", "rm", volume));
-    expect(out.out()).toContain("destroyed alpha");
+    expect(host.calls).not.toContain(dockerKey("volume", "rm", volume));
+    expect(out.out()).not.toContain("destroyed alpha");
+    expect(out.err()).toContain(`no docker hand named alpha; volume ${volume} stays`);
+    expect(out.err()).toContain(`docker volume rm ${volume}`);
   });
 
   it("refuses a registered sandbox inside a sandbox before any hand call or file generation", async () => {

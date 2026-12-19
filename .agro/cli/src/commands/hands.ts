@@ -454,7 +454,8 @@ the CPU and memory limits of the source unless --spec, --cpus, or --memory
 is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given.
+confirmation unless --yes is given. Without a container, \`destroy\` keeps the
+hand volume and exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
 \`docker volume rm\` removes its home volume. Without a terminal, it exits 1
 unless --yes is given. --keep-volume keeps the home volume of a brain and

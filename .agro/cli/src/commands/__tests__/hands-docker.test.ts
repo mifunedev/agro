@@ -1825,6 +1825,10 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toContain("For a brain, `destroy` asks for the typed brain name");
     expect(help).toContain("--keep-volume keeps the home volume of a brain");
   });
+
+  it("documents that a destroy without a container keeps the volume in the help", () => {
+    expect(handsHelp("agro")).toContain("Without a container, `destroy` keeps the\nhand volume and exits 1.");
+  });
 });
 
 describe("agro hands destroy keeps the direct hand path", () => {
