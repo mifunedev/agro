@@ -311,6 +311,11 @@ describe("agro skill", () => {
       expect.soft(cleanup).toContain("Never destroy an unrelated node or a borrowed VM. A base under the exception is not an unrelated node.");
     });
 
+    it("keeps a volume that an error names and reports the delete command to the operator", () => {
+      expect.soft(cleanup).toContain("If `agro node destroy`, `agro node create`, or `agro node fork` prints an error that names `docker volume rm`, do not run `docker volume rm`.");
+      expect.soft(cleanup).toContain("Report the volume and the command to the operator.");
+    });
+
     it("sends a destroy without a build to the cleanup and keeps a base when the build procedure stops", () => {
       expect.soft(procedure).toContain("If the operator asks only for the destroy of a base, skip this procedure and follow [Cleanup](#cleanup).");
       expect.soft(procedure).toContain("If the procedure stops before step 9, do not destroy the base, even when the request also asks for its destroy.");

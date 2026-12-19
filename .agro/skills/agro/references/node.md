@@ -313,6 +313,8 @@ Within the approved scope, destroy a completed node or a base under the exceptio
 agro node destroy <node> --provider <provider> --yes
 ```
 
+If `agro node destroy`, `agro node create`, or `agro node fork` prints an error that names `docker volume rm`, do not run `docker volume rm`. Report the volume and the command to the operator.
+
 If the same task needs a hand again, use `agro node pause <node>`.
 Use `agro node resume <node>` before continuing that task.
 All three providers support `pause` and `resume`.
