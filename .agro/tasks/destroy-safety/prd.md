@@ -194,3 +194,15 @@ None. The advisor recorded these recommendations as the answers under the operat
 - [ ] external: the operator records the US-006 capture on the host.
 
 ## Lessons
+
+1. The plan read criterion 10 of US-001 from the main checkout, which was behind `origin/development`. The usage line already read `<name>`. Evidence: `lifecycle.test.ts:775` failed at `539055c2`. Outcome: fixed in this PR (amended plan `7f5563ef`, repair `c137a438`). Ground a plan on the task worktree, not on the main checkout.
+2. The plan command `git grep "Type the" .agro/cli/src -- ':!...'` fails, because git reads a path before `--` as a revision. Outcome: fixed in this PR (amended plan).
+3. Review F1: `agro node destroy <brain>` removed a brain from inside a registry sandbox that holds the Docker socket. The refusal keyed only on `/etc/mifunetu-contract`. Outcome: fixed in this PR (`42a6d512`). The refusal now covers any container, as `agro destroy` does.
+4. Review F2: the help did not say that a brain destroy removes a moved `<old>_workspace` home volume. Outcome: fixed in this PR (`42a6d512`).
+5. Review F3 and the second review pass: `agro node destroy <brain> --yes` on the host skips the typed name. The `/agro` skill tells agents to pass `--yes` for cleanup (`.agro/skills/agro/references/node.md:213`). Outcome: dropped. The operator chose the spec rule (safety table: `--yes` skips the prompt). Task 6a adds a brain warning to the cleanup step of the skill.
+6. The refusal text says "inside a brain" when a registry sandbox refuses the destroy. Outcome: dropped. The command and the remedy (`on the host`) are correct, and the change is wording only.
+7. `agro node destroy --help` prints the alias help from `cli.ts`. The destroy, guards, and recreate paragraphs are in `agro node --help`. The US-005 transcript records both. Outcome: dropped. The alias ends in the next release (decision 14).
+8. On the host, a recreated container-mode hand shows no SSH address, because the host does not resolve names on the `agro-hands` network. The brain that made the hand reaches it. Outcome: dropped. The host keeps the mode by design (decision 12).
+9. CC Safety Net blocked one advisor command that ran the plan converter through a variable path (`analysis.dynamic-shell-source`). The advisor ran the converter by its literal path, which is the named remedy. Outcome: disclosed. No other guard block occurred.
+10. The live capture (US-006) needs a live resource and a host action, so the operator runs it on the host after the merge. The brain runs the pinned released `agro`, so the in-brain refusals of US-002 wait for the next release. Outcome: external.
+11. `npx vitest run` fails only the known flakes: `slack-lock` US-009 signal and lock cases, and the `bundle-identity` clipboard test on port 3500. Outcome: dropped.
