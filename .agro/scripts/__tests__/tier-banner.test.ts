@@ -113,7 +113,7 @@ describe("tier banner", () => {
 
   it("prints the graduation step on a hand with a workspace and a harness", () => {
     expect(banner({ ...HAND, workspace: true, harness: true })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --docker-socket (on the brain)"),
+      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --docker-socket (on the host)"),
     );
   });
 
