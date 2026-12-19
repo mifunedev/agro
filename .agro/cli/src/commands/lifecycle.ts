@@ -346,36 +346,55 @@ export function destroyConfirmationPhrase(root: string): string {
   return sandboxName(root);
 }
 
+export interface TypedNameConfirmation {
+  prefix: string;
+  yes: boolean;
+  interactive: boolean;
+  ask: (question: string) => Promise<string>;
+}
+
+function lifecycleConfirmation(opts: DestroyOptions, io: LifecycleIO): TypedNameConfirmation {
+  return {
+    prefix: `${opts.bin} destroy`,
+    yes: opts.yes === true,
+    interactive: process.stdin.isTTY === true || io.ask !== undefined,
+    ask: io.ask ?? prompt.ask,
+  };
+}
+
 async function confirmByName(
-  opts: DestroyOptions,
+  confirmation: TypedNameConfirmation,
   io: LifecycleIO,
   name: string,
   noun: string,
   explain: () => void,
 ): Promise<boolean> {
-  if (opts.yes === true) return true;
-  const interactive = process.stdin.isTTY === true || io.ask !== undefined;
-  if (!interactive) {
+  if (confirmation.yes) return true;
+  if (!confirmation.interactive) {
     io.stderr(
-      `${opts.bin} destroy: refusing to destroy \`${name}\` without a terminal — ` +
+      `${confirmation.prefix}: refusing to destroy \`${name}\` without a terminal — ` +
         "re-run with --yes to confirm non-interactively\n",
     );
     return false;
   }
-  io.stdout(`\n${prompt.bold(`${opts.bin} destroy — ${name}`)}\n\n`);
+  io.stdout(`\n${prompt.bold(`${confirmation.prefix} — ${name}`)}\n\n`);
   explain();
-  const askFn = io.ask ?? prompt.ask;
-  const answer = (await askFn(`Type the ${noun} name \`${name}\` to destroy it:`)).trim();
+  const answer = (await confirmation.ask(`Type the ${noun} name \`${name}\` to destroy it:`)).trim();
   if (answer !== name) {
-    io.stderr(`${opts.bin} destroy: aborted — nothing was removed\n`);
+    io.stderr(`${confirmation.prefix}: aborted — nothing was removed\n`);
     return false;
   }
   return true;
 }
 
-async function destroyBrain(opts: DestroyOptions, io: LifecycleIO, provider: DockerHandProvider, brain: BrainNode): Promise<number> {
-  const keep = opts.keepVolume === true;
-  const confirmed = await confirmByName(opts, io, brain.name, "brain", () => {
+export async function destroyBrain(
+  confirmation: TypedNameConfirmation & { keepVolume: boolean },
+  io: LifecycleIO,
+  provider: Pick<DockerHandProvider, "destroyBrain">,
+  brain: BrainNode,
+): Promise<number> {
+  const keep = confirmation.keepVolume;
+  const confirmed = await confirmByName(confirmation, io, brain.name, "brain", () => {
     io.stdout(
       keep
         ? `\`docker rm -f\` removes the brain container ${brain.container} and keeps its home volume:\n\n  ${brain.volume}\n\n`
@@ -388,7 +407,7 @@ async function destroyBrain(opts: DestroyOptions, io: LifecycleIO, provider: Doc
   if (!confirmed) return 1;
   const removed = await provider.destroyBrain(brain, keep);
   if (!removed.ok) {
-    io.stderr(`${opts.bin} destroy: ${removed.error}\n`);
+    io.stderr(`${confirmation.prefix}: ${removed.error}\n`);
     return 1;
   }
   const volume = keep ? `kept the volume ${brain.volume}` : `the volume ${brain.volume}`;
@@ -408,13 +427,15 @@ export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise
       io.stderr(`${opts.bin} destroy: ${brain.error}\n`);
       return 1;
     }
-    if (brain.value !== undefined) return destroyBrain(opts, io, provider, brain.value);
+    if (brain.value !== undefined) {
+      return destroyBrain({ ...lifecycleConfirmation(opts, io), keepVolume: opts.keepVolume === true }, io, provider, brain.value);
+    }
   }
   const { root, config } = sandboxEntry(opts, `${opts.bin} destroy`);
   const name = destroyConfirmationPhrase(root);
 
   const keep = opts.keepVolume === true;
-  const confirmed = await confirmByName(opts, io, name, "sandbox", () => {
+  const confirmed = await confirmByName(lifecycleConfirmation(opts, io), io, name, "sandbox", () => {
     const homePath = config.storage?.homePath;
     if (keep) {
       const volumes = namedVolumes(root).map((volume) => `${name}_${volume}`);

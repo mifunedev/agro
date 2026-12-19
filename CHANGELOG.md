@@ -22,6 +22,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Print the profile names `base`, `hand`, and `brain` and the `agro node` next steps in the docker node banner ([#1798](https://github.com/mifunedev/agro/issues/1798)).
 - Replace the `/hands` skill with `/agro`, which owns the `agro node` guidance and the base, hand, and brain profiles ([#1792](https://github.com/mifunedev/agro/issues/1792)).
 - Map docker `--spec` to the console size table, default docker nodes to `n4`, and add the `--cpus` and `--memory` overrides ([#1796](https://github.com/mifunedev/agro/issues/1796)).
+- Ask for a brain's typed name in `agro node destroy` and add `--keep-volume`, refuse each brain create, recreate, and destroy inside a brain, and let the host recreate a hand of either mode ([#1802](https://github.com/mifunedev/agro/issues/1802)).
 
 ## [0.52.0] - 2026-12-17
 

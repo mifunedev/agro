@@ -1342,7 +1342,7 @@ describe("docker provider lifecycle verbs", () => {
   it.each([
     ["the hand volume", "agro-hand-alpha"],
     ["a moved home volume", "agro-sbx-old_workspace"],
-  ])("destroy refuses a node with the Docker socket mount and names %s and agro destroy", async (_, volume) => {
+  ])("destroy refuses a node with the Docker socket mount and names %s and agro node destroy", async (_, volume) => {
     const { provider, calls } = setup({
       [inspect("agro-hand-alpha")]: SOURCE,
       [mounts(ID)]: ok(`${JSON.stringify([homeMount(volume), SOCKET_MOUNT])}\n`),
@@ -1352,7 +1352,7 @@ describe("docker provider lifecycle verbs", () => {
     });
     expect(await provider.destroy("alpha")).toEqual({
       ok: false,
-      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy alpha on the host to remove the brain and its volume`,
+      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy alpha on the host to remove the brain and its volume`,
     });
     expect(mutations(calls)).toEqual([]);
   });
@@ -2889,13 +2889,30 @@ describe("docker provider recreate", () => {
     expect(mutations(calls)).toEqual([]);
   });
 
-  it("refuses a hand that a brain in the other mode created", async () => {
+  it("recreates a container-mode hand on the host and keeps the container mode", async () => {
+    const containerArgv = runArgv("alpha", "n4", ["--network", "agro-hands"]);
     const { provider, calls } = setup(
-      recreateScript({ [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "container" }) }),
+      recreateScript({
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "container" }),
+        [key(...containerArgv)]: ok(`${ID2}\n`),
+      }),
+    );
+    const result = await provider.recreate("alpha", true);
+    expect(result.ok && result.value.kind).toBe("recreated");
+    expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, containerArgv.join(" "), `rm ${ID}`]);
+    expect(containerArgv).toEqual(expect.arrayContaining(["agro.hand.mode=container", "--network", "agro-hands", "SANDBOX_NETWORK=agro-hands"]));
+    expect(containerArgv).not.toContain("-p");
+    expect(networkCalls(calls)).toEqual([]);
+  });
+
+  it("refuses a host-mode hand from a brain in container mode and names the host", async () => {
+    const { provider, calls } = setup(
+      { ...recreateScript(), ...brainNets("agro-sbx-local_default", "agro-hands") },
+      { inContainer: () => true },
     );
     expect(await provider.recreate("alpha", true)).toEqual({
       ok: false,
-      error: "hand alpha was created by a brain in container mode; run this verb from a brain in container mode",
+      error: "hand alpha was created by a brain in host mode; run this verb from a brain in host mode or run it from the host",
     });
     expect(mutations(calls)).toEqual([]);
   });

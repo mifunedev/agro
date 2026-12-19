@@ -511,7 +511,8 @@ omitted, and it runs only on the host. It never destroys a hand.
 ~/.agro/sandboxes/, it runs \`${bin} destroy <name>\` with --keep-volume and
 ${command === "node destroy" ? "--yes or -y" : "--yes"}. Every other name runs \`${bin} hands destroy\` with the same
 arguments. --provider or --operator always runs \`${bin} hands destroy\`. The
-hands destroy refuses a brain and refuses --keep-volume.
+hands destroy asks for the typed name of a docker brain and takes
+--keep-volume for a docker brain only.
 
 Runs ${stateNames(bin).controlDir}/scripts/docker-compose.sh with \`down -v\`. This is the one destructive
 lifecycle verb: \`-v\` deletes the named

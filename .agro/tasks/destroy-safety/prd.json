@@ -1,0 +1,179 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1802-destroy-safety",
+  "description": "Destroy safety (E7): agro node destroy asks for the typed name of a brain and takes --keep-volume, a brain refuses brain create, recreate, and destroy, and the host recreates a hand of either mode.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Typed-name destroy of a brain through agro node destroy",
+      "description": "As an operator, I want `agro node destroy <brain>` to ask for the typed name so that a mistake keeps the operator history.",
+      "acceptanceCriteria": [
+        "On the host, `agro node destroy <brain>` with a terminal prints the brain container and its home volume. Then it asks `Type the brain name \\`<brain>\\` to destroy it:`. The typed name removes the container with `docker rm -f` and the volume with `docker volume rm`. The command exits 0.",
+        "A wrong typed name exits 1, prints `aborted — nothing was removed`, and the fake docker records no `rm` and no `volume rm` call.",
+        "Without a terminal and without `--yes`, `agro node destroy <brain>` exits 1 with the refusal `refusing to destroy \\`<brain>\\` without a terminal — re-run with --yes to confirm non-interactively`, and the fake docker records no `rm` call.",
+        "`agro node destroy <brain> --yes` skips the prompt, removes the container and the volume, and exits 0.",
+        "`agro node destroy <brain> --keep-volume --yes` removes the container, records no `volume rm` call, and exits 0.",
+        "`agro node destroy <hand> --keep-volume` and `--keep-volume` with `--provider console` or `--provider exedev` exit 1 with `--keep-volume applies only to a docker brain`, and the fake docker records no `rm` call.",
+        "`agro node destroy <hand>` keeps its yes/no confirmation and its current output.",
+        "`agro destroy <brain>` keeps its current behavior. `agro destroy` and `agro node destroy` share one typed-name prompt function. `git grep -n \"Type the\" -- .agro/cli/src ':!*__tests__*'` prints one prompt line for the brain noun.",
+        "`brainDestroyRefusal` names `agro node destroy <brain>` on the host, not `agro destroy`.",
+        "The `node` help usage line keeps `agro node destroy <name> [--yes] [--keep-volume]`, and `.agro/cli/src/__tests__/lifecycle.test.ts` passes. The `printDestroyHelp` text in `cli.ts` states that the hands destroy asks for the typed name of a docker brain and takes `--keep-volume` for a docker brain only. The destroy paragraph states the typed-name prompt for a brain and `--keep-volume`. The brain move procedure in the help names `agro node destroy <old> --keep-volume`.",
+        "`pnpm typecheck` exits 0. `npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/cli/src/__tests__/destroy.test.ts .agro/cli/src/commands/__tests__/shell-hand.test.ts .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted at c137a438 (539055c2 + round-1 repair c137a438; round 1 for plan defect in criterion 10). C1-C7 executed: hands-docker tests (typed name, wrong name, no terminal, --yes/-y, --keep-volume, keep-volume refusals for hand/console/exedev, hand yes/no unchanged). C8 executed: destroy.test.ts unchanged and green; git grep Type the prints one line lifecycle.ts:382. C9 executed: docker-provider.test refusal text names agro node destroy. C10 executed as amended: usage <name> kept, printDestroyHelp sentence updated, lifecycle.test.ts green (one alias test renamed to assert the new text, accepted). C11 executed: advisor reran pnpm typecheck exit 0 and 5-file vitest 713/713 exit 0. Behavior: agro hands destroy <brain> --yes (alias) now destroys a brain on confirmation. | Review round (reopened, round 2): F1 brain destroy must refuse inside any container (deps.inContainer), not only inside a mifunetu brain; F2 help: node destroy of a brain removes its mounted home volume, including a moved <old>_workspace volume, unless --keep-volume. F3 dropped: --yes skipping the typed name is the spec safety-table rule. | Round 2 accepted at 42a6d512: F1 executed (runDestroy refuses a docker brain when deps.inContainer() or insideBrain; registry-sandbox tests exit 1 with no rm; hand destroy in a container unchanged; host typed-name unchanged). F2 executed (help states brain destroy removes mounted home incl. <old>_workspace unless --keep-volume; test pins it). Advisor reran pnpm typecheck exit 0 and 5-file vitest 738/738.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ],
+      "rounds": 2,
+      "commit": "42a6d512"
+    },
+    {
+      "id": "US-002",
+      "title": "Host-only brain refusals inside a brain",
+      "description": "As an operator, I want a brain to refuse brain operations so that only the host holds brain authority (decision 7).",
+      "acceptanceCriteria": [
+        "The CLI detects \"inside a brain\" when both `/etc/mifunetu-contract` and `/var/run/docker.sock` exist. The check reads these paths through the injected `exists` dependency. A registry sandbox without `/etc/mifunetu-contract` is not a brain for this check.",
+        "Inside a brain, `agro node create --provider docker --name <x> --profile brain` exits 1 with a refusal that names `on the host`. The refusal comes before the `docker version` preflight, and the fake docker records no call.",
+        "Inside a brain, `agro node create --provider docker --name <x> --docker-socket` exits 1 with the same refusal and records no docker call.",
+        "Inside a brain, `agro node recreate <hand> --docker-socket` exits 1 with a refusal that names `on the host`, and the fake docker records no call.",
+        "Inside a brain, `agro node recreate <brain>` exits 1 with a refusal that names `on the host`. The fake docker records only read calls (`inspect`, `ps`, `version`), and no `rename`, `run`, `rm`, or `start` call.",
+        "Inside a brain, `agro node destroy <brain>` and `agro node destroy <brain> --yes` exit 1 with a refusal that names `on the host`, and the fake docker records no `rm` and no `volume rm` call.",
+        "Inside a brain, `agro node create` with `--profile hand` or `--profile base`, `agro node recreate <hand>`, and `agro node destroy <hand>` keep their current behavior.",
+        "On the host (no `/etc/mifunetu-contract`), each command above keeps its current behavior.",
+        "The `node` help guards paragraph states that only the host creates, recreates to, or destroys a docker brain.",
+        "`pnpm typecheck` exits 0. `npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted at 67de11e8. C1 executed: insideBrain = exists(/etc/mifunetu-contract) && exists(/var/run/docker.sock) via deps.exists; contract-only, socket-only, and /etc/agro/sandbox+socket keep brain create. C2-C3 executed: create --profile brain / --docker-socket refused before preflight, no docker call. C4 executed: recreate --docker-socket refused, no call. C5 executed: recreate <brain> refused after read-only lookup (no rename/run/rm/start). C6 executed: destroy <brain> with none, --yes, -y, --keep-volume --yes refused, no rm/volume rm, no prompt. C7-C8 executed: hand/base create, hand recreate, hand destroy unchanged inside a brain; host tests unchanged plus US-001 typed-name destroy on host. C9 executed: help guards sentence test. C10 executed: advisor reran pnpm typecheck exit 0 and 5-file vitest 731/731 exit 0. Note: inside a brain, a failing recreate lookup stops with the lookup error (fails closed).",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "commit": "67de11e8"
+    },
+    {
+      "id": "US-003",
+      "title": "Host recreate of a hand in either mode",
+      "description": "As an operator, I want the host to recreate a hand of either mode so that each docker hand can graduate (decision 12).",
+      "acceptanceCriteria": [
+        "On the host, `agro node recreate <hand>` of a hand with the label `agro.hand.mode=container` exits 0. The new container keeps the label `agro.hand.mode=container`. It runs with `--network agro-hands` and `SANDBOX_NETWORK=agro-hands`, and it publishes no port.",
+        "On the host, `agro node recreate <hand> --docker-socket` of a container-mode hand exits 0, and the new container mounts `/var/run/docker.sock` and keeps the container mode.",
+        "On the host, recreate of a host-mode hand keeps its current behavior.",
+        "Inside a brain in container mode, recreate of a host-mode hand still exits 1. The refusal names the brain mode and adds `or run it from the host`.",
+        "`exec`, `fetch`, `shell`, and the other verbs keep their mode refusal.",
+        "The `node` help recreate paragraph states that the host recreates a hand of either mode.",
+        "`pnpm typecheck` exits 0. `npx vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Accepted at 3847b301. C1-C2 executed: provider and command tests, host recreate of container-mode hand exits 0 with agro.hand.mode=container, --network agro-hands, SANDBOX_NETWORK, no port, no network join; --docker-socket mounts the socket and keeps container mode. C3 executed: existing host-mode recreate tests unchanged. C4 executed: container-mode brain recreate of a host-mode hand exits 1 with suffix or run it from the host, no change. C5 executed: other verbs keep modeRefusal text (suffix only on recreate). C6 executed: help test. C7 executed: advisor reran pnpm typecheck exit 0; docker-provider+hands-docker+lifecycle vitest 647/647 exit 0. Host mode = caller not in container mode; a containerized brain is container mode or fails, so host mode is the host.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "commit": "3847b301"
+    },
+    {
+      "id": "US-004",
+      "title": "Banner graduation step and changelog",
+      "description": "As a hand user, I want the banner graduation step to name the host so that the step runs on the host.",
+      "acceptanceCriteria": [
+        "In `.devcontainer/mifunetu/tier-banner.sh`, the hand `next:` line reads `agro node recreate <name> --docker-socket (on the host)`.",
+        "The base and brain `next:` lines do not change.",
+        "`.agro/scripts/__tests__/tier-banner.test.ts` expects the new hand line. `npx vitest run .agro/scripts/__tests__/tier-banner.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exits 0.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` for #1802. The entry states three facts. `agro node destroy` asks for the typed name of a brain and takes `--keep-volume`. The CLI inside a brain refuses each brain create, recreate, and destroy. The host recreates a hand of either mode. The entry has 250 characters or less.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Accepted at 302e64d5. C1 executed: tier-banner.sh hand line names (on the host); test changed first and failed. C2 executed: base and brain lines unchanged, tests pass. C3 executed: advisor reran tier-banner + mifunetu-image vitest 120/120 exit 0; shellcheck exit 0 (worker). C4 executed: one #1802 entry under Unreleased/Changed, 248 chars with the bullet.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".devcontainer/mifunetu/tier-banner.sh",
+        ".agro/scripts/__tests__/tier-banner.test.ts",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "302e64d5"
+    },
+    {
+      "id": "US-005",
+      "title": "Manual review transcript",
+      "description": "As a reviewer, I want a transcript from the built CLI so that I can see the new behavior without a live brain.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/destroy-safety/evidence/manual-review.md` records `pnpm build:harness` with exit 0.",
+        "The transcript records `node .agro/cli/dist/agro.js node destroy --help` with the usage line and the destroy, guards, and recreate paragraphs.",
+        "The transcript records `node .agro/cli/dist/agro.js node destroy agro-e7-missing-<random> --keep-volume --yes` with its exit status and output. The name does not exist before the run.",
+        "The transcript records the banner hand line from `sh`. The run sets `MIFUNETU_ROOT` to a new temp directory that holds `etc/ssh/sshd_config.d/agro.conf`. It passes `SANDBOX_NETWORK=agro-hands` and `SANDBOX_NAME=alpha` inline, with a fake `agro` on `PATH`. The run deletes the temp directory.",
+        "The transcript records `docker ps -a --filter name=agro-hand- --format '{{.Names}}'` before and after. The two lists are identical. The run creates no container, no volume, and no brain.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Accepted at cb1671dc. C1 executed: pnpm build:harness exit 0. C2 executed with deviation: node destroy --help prints the cli.ts alias help; the usage line and destroy/guards/recreate paragraphs are in node --help, so both are recorded (exit 0). C3 executed: docker ps for agro-hand-agro-e7-missing-1797642453 empty; node destroy ... --keep-volume --yes exit 1 with --keep-volume applies only to a docker brain. C4 executed: mktemp fixture, sh -i banner prints next: agro node recreate alpha --docker-socket (on the host); temp dir deleted (test -e exit 1). C5 executed: docker ps agro-hand- before and after = agro-hand-mifune; nothing created.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/destroy-safety/evidence/manual-review.md"
+      ],
+      "commit": "cb1671dc"
+    },
+    {
+      "id": "US-006",
+      "title": "Live brain capture on the host",
+      "description": "As the operator, I want a live brain capture on the host so that real Docker proves the E3 create and the E7 destroy.",
+      "acceptanceCriteria": [
+        "external: the operator runs the capture on the host after the merge. The checkout is `development` at the merge commit. The build is `pnpm install --frozen-lockfile && pnpm build:harness`. The entry point is `node .agro/cli/dist/agro.js`.",
+        "external: before the create, `docker info` exits 0 and `docker ps -a --filter name=agro-hand-agro-brain-e7` prints no container.",
+        "external: `node create --provider docker --name agro-brain-e7 --profile brain` exits 0 and prints `harness: claude`.",
+        "external: `node list` shows `agro-brain-e7`. `docker exec --user sandbox agro-hand-agro-brain-e7 test -d /home/sandbox/.agro/workspaces/harness` exits 0.",
+        "external: `node destroy agro-brain-e7` with a wrong typed name exits 1, and `docker ps -a` still shows the container.",
+        "external: `node destroy agro-brain-e7` with the typed name exits 0. `docker ps -a` shows no `agro-hand-agro-brain-e7`, and `docker volume ls` shows no `agro-hand-agro-brain-e7`.",
+        "external: the in-brain refusals of US-002 wait for the next release, because the brain runs the pinned released `agro`.",
+        "external: the capture touches no protected node."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [],
+      "external": true
+    }
+  ],
+  "pr": 1803,
+  "reviewed": "191a9ef28ba0ee6d096331ce5a58c3fe7861efa1"
+}

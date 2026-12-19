@@ -58,7 +58,7 @@ export const INSPECT_FORMAT = [
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const MOUNTS_FORMAT = "{{json .Mounts}}";
-const DOCKER_SOCKET = "/var/run/docker.sock";
+export const DOCKER_SOCKET = "/var/run/docker.sock";
 const HOME_DIR = "/home/sandbox";
 export const START_SCRIPT = [
   "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
@@ -255,7 +255,7 @@ export interface BrainNode {
 
 export interface DockerHandProvider extends HandProvider {
   recreate(ref: string, discardContainerChanges: boolean, dockerSocket?: boolean): Promise<HandOutcome<Recreated>>;
-  brain(ref: string): Promise<HandOutcome<BrainNode | undefined>>;
+  brain(ref: string, verb?: string): Promise<HandOutcome<BrainNode | undefined>>;
   destroyBrain(brain: BrainNode, keepVolume?: boolean): Promise<HandOutcome<void>>;
 }
 
@@ -483,7 +483,7 @@ function containerChanges(diff: string, runWrites: string[]): HandOutcome<Contai
 }
 
 export function brainDestroyRefusal({ name, volume }: BrainNode): string {
-  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy ${name} on the host to remove the brain and its volume`;
+  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy ${name} on the host to remove the brain and its volume`;
 }
 
 export function isDockerHandProvider(provider: HandProvider): provider is DockerHandProvider {
@@ -666,8 +666,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return container.mode !== null && container.mode !== (containerMode() ? "container" : "host");
   }
 
-  function modeRefusal({ handName, mode }: HandContainer): Failure {
-    return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode`);
+  function modeRefusal({ handName, mode }: HandContainer, alternative = ""): Failure {
+    return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode${alternative}`);
   }
 
   function describe(container: HandContainer): Hand {
@@ -1193,7 +1193,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (old.state === "paused") {
       return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} to stop it first`);
     }
-    if (mismatched(old)) return modeRefusal(old);
+    const fromHost = mode.value === "host";
+    if (!fromHost && mismatched(old)) return modeRefusal(old, " or run it from the host");
     if (spec === null || image === null) return fail(`refusing to recreate ${name}: its spec label or its image is missing`);
     const mounted = mountsOf(old);
     if (!mounted.ok) return mounted;
@@ -1229,7 +1230,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       ...size.value,
       ...publicKey.value,
       owner: deps.randomHex(),
-      mode: mode.value,
+      mode: fromHost ? (old.mode ?? mode.value) : mode.value,
       profile,
       ...(moved ? { volume: home } : {}),
     };
@@ -1377,10 +1378,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return { ok: true, value: { name: container.handName, id: container.id, container: container.name, volume } };
   }
 
-  async function brain(ref: string): Promise<HandOutcome<BrainNode | undefined>> {
+  async function brain(ref: string, verb = "destroy"): Promise<HandOutcome<BrainNode | undefined>> {
     const mode = ready(false);
     if (!mode.ok) return mode;
-    const found = findContainer("destroy", ref);
+    const found = findContainer(verb, ref);
     if (!found.ok) return found;
     return found.value.kind === "hand" ? brainOf(found.value.container) : { ok: true, value: undefined };
   }

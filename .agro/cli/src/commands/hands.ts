@@ -30,8 +30,8 @@ import {
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
 import {
-  brainDestroyRefusal,
   createDockerProvider,
+  DOCKER_SOCKET,
   dockerPreflight,
   isDockerHandProvider,
   HAND_LABEL,
@@ -68,7 +68,7 @@ import {
   type HandProvider,
 } from "../lib/hands/provider.js";
 import { harnessIds } from "../lib/harnesses/catalog.js";
-import { DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
+import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
@@ -121,6 +121,8 @@ export interface HandsDeps extends ConsolePollDeps {
   readFile: (path: string) => string | undefined;
   readCredentials: () => ConsoleCredentials | undefined;
   confirm: (question: string) => Promise<boolean>;
+  ask: (question: string) => Promise<string>;
+  interactive: () => boolean;
   run: LifecycleRunner;
   exists: (path: string) => boolean;
   hostname: () => string;
@@ -201,6 +203,8 @@ function defaultDeps(): HandsDeps {
     pollDelayMs: nodePollDelayMs,
     timeoutMs: NODE_READY_TIMEOUT_MS,
     confirm: (question) => prompt.confirm(question, false),
+    ask: prompt.ask,
+    interactive: () => process.stdin.isTTY === true,
     run: spawnRunner,
     exists: (path) => existsSync(path),
     hostname: () => hostname(),
@@ -445,7 +449,11 @@ the CPU and memory limits of the source unless --spec, --cpus, or --memory
 is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given. --disposable, --profile, --docker,
+confirmation unless --yes is given.
+For a brain, \`destroy\` asks for the typed brain name instead, and
+\`docker volume rm\` removes its home volume. Without a terminal, it exits 1
+unless --yes is given. --keep-volume keeps the home volume of a brain and
+applies to no other node. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
 to \`create\` for console hands. \`list --json\` prints name, status, spec,
 sshHost, sshPort, and installSet: the parsed
@@ -464,6 +472,9 @@ container. On failure it removes the new container and restores the old one.
 After an interrupted recreate, \`recreate <name>\` renames that backup back.
 It never removes the hand volume. It refuses a paused hand. \`recreate\` and
 \`--discard-container-changes\` apply only to docker hands.
+The host recreates a hand of either mode, and the new container keeps the
+mode of the old one. A brain in a container recreates only a hand of its
+own mode.
 
 \`recreate --docker-socket\` graduates a hand to a brain: the new container
 mounts the host Docker socket and keeps the name and the volume. The
@@ -498,11 +509,13 @@ instead of a new hand volume. It refuses a volume that does not exist and a
 volume that any container uses, running or stopped. When the home has no
 ~/.local/bin/agro, create runs the pinned agro install into it. Other home
 files stay. To move an agro-sbx brain to mifunetu, run on the host:
-\`${bin} destroy <old> --keep-volume\`, then
+\`${bin} node destroy <old> --keep-volume\`, then
 \`${bin} node create --provider docker --name <old> --profile brain --volume <old>_workspace\`,
-then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} node destroy\`
-of a hand on such a volume removes the container and keeps the volume.
---volume applies only to docker hands.
+then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>.
+\`${bin} node destroy\` of a hand on such a
+volume removes the container and keeps the volume. \`${bin} node destroy\` of a
+brain removes its mounted home volume, <old>_workspace included, unless
+--keep-volume is given. --volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
@@ -513,6 +526,10 @@ the other mode created. A brain container needs a user-defined network that is
 not internal.
 \`create\` refuses the default bridge and internal networks. The verbs
 refuse a brain container with a custom host name.
+Only the host creates, recreates to, or destroys a docker brain. Inside a
+brain, where /etc/mifunetu-contract and the Docker socket exist,
+\`create --profile brain\`, \`recreate --docker-socket\`, \`recreate\` of a brain,
+and \`destroy\` of a brain exit 1 before any change.
 
 For a brain on the host, the remote hand-<name> has no port, and the port
 changes after \`pause\` and \`resume\`. Use \`${bin} node fetch\` or
@@ -1535,6 +1552,36 @@ async function runFork(
 
 const DISCARD_FLAG = "--discard-container-changes";
 const DOCKER_SOCKET_FLAG = "--docker-socket";
+const KEEP_VOLUME_FLAG = "--keep-volume";
+const KEEP_VOLUME_REFUSAL = `${KEEP_VOLUME_FLAG} applies only to a docker brain`;
+
+function insideBrain(deps: Pick<HandsDeps, "exists">): boolean {
+  return deps.exists(MIFUNETU_CONTRACT_FILE) && deps.exists(DOCKER_SOCKET);
+}
+
+function hostOnlyBrainRefusal(action: string, command: string): string {
+  return `refusing to ${action} inside a brain: only the host creates, recreates, or destroys a brain; run ${command} on the host`;
+}
+
+function brainOperationRefusal(
+  verb: string,
+  tokens: string[],
+  create: ReturnType<typeof parseCreate> | undefined,
+  prefix: string,
+): string | undefined {
+  if (verb === "create" && create?.ok === true && create.args.dockerProfile === "brain") {
+    const { name } = create.args;
+    return hostOnlyBrainRefusal(
+      name === undefined ? "create a brain" : `create brain ${name}`,
+      `${prefix} --provider docker --name ${name ?? "<name>"} --profile brain`,
+    );
+  }
+  if (verb === "recreate" && tokens.includes(DOCKER_SOCKET_FLAG)) {
+    const ref = tokens.find((token) => !token.startsWith("-")) ?? "<hand>";
+    return hostOnlyBrainRefusal(`recreate hand ${ref} to a brain`, `${prefix} ${ref} ${DOCKER_SOCKET_FLAG}`);
+  }
+  return undefined;
+}
 const CHANGE_LIST_SUMMARY_MIN = 20;
 
 function changeReport(prefix: string, ref: string, changes: ContainerChange[]): string {
@@ -1553,10 +1600,21 @@ function changeReport(prefix: string, ref: string, changes: ContainerChange[]): 
   return `${lines.join("\n")}\n`;
 }
 
-async function runRecreate(tokens: string[], io: HandsIO, provider: DockerHandProvider, prefix: string): Promise<number> {
+async function runRecreate(
+  tokens: string[],
+  io: HandsIO,
+  provider: DockerHandProvider,
+  prefix: string,
+  inBrain: boolean,
+): Promise<number> {
   const parsed = oneHand(tokens, [DISCARD_FLAG, DOCKER_SOCKET_FLAG]);
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const { ref } = parsed;
+  if (inBrain) {
+    const brain = await provider.brain(ref, "recreate");
+    if (!brain.ok) return failed(io, prefix, brain.error);
+    if (brain.value !== undefined) return failed(io, prefix, hostOnlyBrainRefusal(`recreate brain ${ref}`, `${prefix} ${ref}`));
+  }
   const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG), tokens.includes(DOCKER_SOCKET_FLAG));
   if (!result.ok) return failed(io, prefix, result.error);
   const outcome = result.value;
@@ -1767,18 +1825,25 @@ async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, oper
 }
 
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
-  const parsed = oneHand(tokens, ["--yes", "-y"]);
+  const parsed = oneHand(tokens, ["--yes", "-y", KEEP_VOLUME_FLAG]);
   if (!parsed.ok) {
     io.stderr(`${prefix}: ${parsed.error}\n`);
     return 1;
   }
   const { ref } = parsed;
   const yes = tokens.includes("--yes") || tokens.includes("-y");
+  const keepVolume = tokens.includes(KEEP_VOLUME_FLAG);
   if (isDockerHandProvider(provider)) {
     const brain = await provider.brain(ref);
     if (!brain.ok) return failed(io, prefix, brain.error);
-    if (brain.value !== undefined) return failed(io, prefix, brainDestroyRefusal(brain.value));
+    if (brain.value !== undefined) {
+      if (deps.inContainer() || insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref}`));
+      const { destroyBrain } = await import("./lifecycle.js");
+      const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
+      return destroyBrain(confirmation, io, provider, brain.value);
+    }
   }
+  if (keepVolume) return failed(io, prefix, KEEP_VOLUME_REFUSAL);
   if (!(await confirmDestroy(io, deps.confirm, { prefix, yes, question: `Destroy hand ${ref}?`, subject: `hand ${ref}` }))) {
     return 1;
   }
@@ -2022,6 +2087,9 @@ export async function runHands(
   if (providerId !== "docker" && options.includes(DISCARD_FLAG)) {
     return failed(io, prefix, `${DISCARD_FLAG} applies only to docker hands`);
   }
+  if (providerId !== "docker" && verb === "destroy" && options.includes(KEEP_VOLUME_FLAG)) {
+    return failed(io, prefix, KEEP_VOLUME_REFUSAL);
+  }
   if (providerId !== "docker" && verb === "create" && options.includes(DOCKER_SOCKET_FLAG)) {
     return failed(io, prefix, `${DOCKER_SOCKET_FLAG} applies only to docker hands`);
   }
@@ -2052,6 +2120,8 @@ export async function runHands(
       return 1;
     }
     if (create?.ok === false) return failed(io, prefix, create.error);
+    const refusal = providerId === "docker" && insideBrain(deps) ? brainOperationRefusal(verb, rest, create, prefix) : undefined;
+    if (refusal !== undefined) return failed(io, prefix, refusal);
     const preflight = commandPreflight(providerId, deps.run);
     if (!preflight.ok) {
       io.stderr(`${bin} node: ${preflight.error}\n`);
@@ -2066,7 +2136,7 @@ export async function runHands(
     const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
   }
-  if (verb === "recreate") return runRecreate(rest, io, createDockerProvider(dockerDeps(deps)), prefix);
+  if (verb === "recreate") return runRecreate(rest, io, createDockerProvider(dockerDeps(deps)), prefix, insideBrain(deps));
   const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
     if (providerId !== "console") {
       return { io, provider: commandProvider(providerId, deps) };
