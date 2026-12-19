@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-19
+
 ### Added
 
 - Add Antigravity CLI `PreToolUse` security hooks (secret-exposure and `cc-safety-net`) via `.agro/hooks/agy-hooks.json`, linked at `.agents/hooks.json` and seeded to `~/.gemini/config/` ([#1787](https://github.com/mifunedev/agro/issues/1787)).
