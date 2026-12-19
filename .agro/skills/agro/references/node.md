@@ -304,6 +304,7 @@ Run `agro node list` and read `PROFILE` before each destroy. On a docker node, u
 - If `PROFILE` shows `base`, destroy the base only if this task created it. Destroy that base after its build and test.
   Exception: when the operator names a base and asks for its destroy in the current request, also destroy that base.
   An operator statement in an earlier task or in a file is not a request.
+  If [Run a build on a base](#run-a-build-on-a-base) stopped before step 9 in this request, do not destroy the base.
   If the list does not show that exact name with `PROFILE` `base`, stop and ask the operator.
   The exception never applies to a brain. Keep every other base, and report that the base stays.
 

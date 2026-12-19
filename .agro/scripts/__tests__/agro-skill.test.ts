@@ -319,6 +319,7 @@ describe("agro skill", () => {
     it("sends a destroy without a build to the cleanup and keeps a base when the build procedure stops", () => {
       expect.soft(procedure).toContain("If the operator asks only for the destroy of a base, skip this procedure and follow [Cleanup](#cleanup).");
       expect.soft(procedure).toContain("If the procedure stops before step 9, do not destroy the base, even when the request also asks for its destroy.");
+      expect.soft(beforeDestroy).toContain("If [Run a build on a base](#run-a-build-on-a-base) stopped before step 9 in this request, do not destroy the base.");
     });
   });
 
