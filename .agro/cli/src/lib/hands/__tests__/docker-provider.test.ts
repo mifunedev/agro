@@ -2270,6 +2270,78 @@ describe("docker provider agro-hands network", () => {
     expect(networkCalls(calls)).toEqual(connects);
   });
 
+  it("creates and resolves a hand from a node brain that has only agro-hands and changes no network", async () => {
+    const name = "alpha";
+    const argv = runArgv(name, "n4", ["--network", "agro-hands"]);
+    const { provider, calls } = setup(
+      createScript(name, {
+        [BRAIN_FACTS]: brainFacts({ networks: ["agro-hands"] }),
+        [internal("agro-hands")]: ok("false\n"),
+        [NET_LABEL]: ok("1\n"),
+        [key(...argv)]: ok(`${ID}\n`),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+      }),
+      onNodeBrain,
+    );
+    const resolved = await provider.resolve(name);
+    expect.soft(resolved.ok && resolved.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    const created = await provider.create({ name }, silent);
+    expect.soft(created.ok && created.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    expect.soft(dockerRuns(calls)).toEqual([argv]);
+    expect.soft(networkCalls(calls)).toEqual([]);
+  });
+
+  it.each([
+    {
+      reason: "an internal agro-hands",
+      isInternal: "true",
+      label: "1",
+      error:
+        "the brain networks (agro-hands) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true",
+    },
+    {
+      reason: "an agro-hands without the hand network label",
+      isInternal: "false",
+      label: "",
+      error: "a network named agro-hands exists without the label agro.hand.network=1; remove or rename it",
+    },
+  ])("refuses a node brain that has only $reason", async ({ isInternal, label, error }) => {
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [BRAIN_FACTS]: brainFacts({ networks: ["agro-hands"] }),
+        [internal("agro-hands")]: ok(`${isInternal}\n`),
+        [NET_LABEL]: ok(`${label}\n`),
+      }),
+      onNodeBrain,
+    );
+    expect.soft(await provider.create({ name: "alpha" }, silent)).toEqual({ ok: false, error });
+    expect.soft(await provider.resolve("alpha")).toEqual({ ok: false, error });
+    expect(dockerRuns(calls)).toEqual([]);
+    expect(networkCalls(calls)).toEqual([]);
+  });
+
+  it.each([
+    { form: "hex", networks: ["agro-hands"], named: "", inspected: [] },
+    { form: "hex", networks: ["agro-hands", "locked"], named: "locked", inspected: ["locked"] },
+    { form: "node", networks: ["agro-hands", "locked"], named: "locked", inspected: ["locked"] },
+  ])("refuses a $form brain on $networks", async ({ form, networks, named, inspected }) => {
+    const { provider, calls } = setup(
+      {
+        [NETS]: ok(`${BRAIN_ID} ${networks.join(" ")}\n`),
+        [BRAIN_FACTS]: brainFacts({ networks }),
+        [internal("agro-hands")]: ok("false\n"),
+        [internal("locked")]: ok("true\n"),
+        [NET_LABEL]: ok("1\n"),
+      },
+      form === "node" ? onNodeBrain : inContainer,
+    );
+    expect(await provider.resolve("alpha")).toEqual({
+      ok: false,
+      error: `the brain networks (${named}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`,
+    });
+    expect(calls.filter((c) => c.args[0] === "network").map((c) => key(...c.args))).toEqual(inspected.map(internal));
+  });
+
   it("creates, resolves, lists, and destroys a hand from a node brain on the default bridge", async () => {
     const name = "alpha";
     const argv = runArgv(name, "n4", ["--network", "agro-hands"]);
