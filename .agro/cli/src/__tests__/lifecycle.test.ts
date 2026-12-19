@@ -775,6 +775,10 @@ describe("node command", () => {
     expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
     expect(await runCli(["node", "destroy", "--help"])).toBe(0);
     expect(streams.out()).toContain("agro node destroy <name> [--keep-volume] [--yes|-y] [--provider <provider>] [--operator]");
+    expect(streams.out()).toContain(
+      "hands destroy asks for the typed name of a docker brain and takes\n--keep-volume for a docker brain only.",
+    );
+    expect(streams.out()).not.toContain("refuses a brain and refuses --keep-volume");
   });
 
   it.each([
@@ -839,14 +843,14 @@ describe("agro node destroy as a plain alias of agro hands destroy", () => {
     expect(lifecycle.runDestroy).not.toHaveBeenCalled();
   });
 
-  it("describes the plain alias in the node destroy help and promises no brain step", async () => {
+  it("describes the plain alias in the node destroy help and the typed-name destroy of a docker brain", async () => {
     const streams = capturedStreams();
 
     expect(await runCli(["node", "destroy", "--help"])).toBe(0);
     const help = streams.out();
     const nodeSection = help.slice(help.indexOf("`agro node destroy <name>` is an alias"));
     expect(nodeSection).toContain("Every other name runs `agro hands destroy` with the same");
-    expect(nodeSection.slice(0, nodeSection.indexOf("Runs "))).not.toMatch(/brain check|docker brain|typed name/);
+    expect(nodeSection.slice(0, nodeSection.indexOf("Runs "))).toContain("typed name of a docker brain");
   });
 
   it.each([

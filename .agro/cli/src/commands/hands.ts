@@ -230,7 +230,7 @@ Usage:
   ${bin} node update <hand> [--json]
   ${bin} node pause <hand>
   ${bin} node resume <hand>
-  ${bin} node destroy <hand> [--yes] [--keep-volume]
+  ${bin} node destroy <name> [--yes] [--keep-volume]
   ${bin} node describe <hand> "<text>"
   ${bin} node exec <hand> [--project <owner>/<repo>] -- <command...>
   ${bin} node fetch <hand> --project <owner>/<repo>

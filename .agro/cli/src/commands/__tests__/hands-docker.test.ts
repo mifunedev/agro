@@ -1609,7 +1609,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
 
   it("documents the typed-name destroy of a brain and --keep-volume in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toContain("  agro node destroy <hand> [--yes] [--keep-volume]\n");
+    expect(help).toContain("  agro node destroy <name> [--yes] [--keep-volume]\n");
     expect(help).toContain("For a brain, `destroy` asks for the typed brain name");
     expect(help).toContain("--keep-volume keeps the home volume of a brain");
   });
