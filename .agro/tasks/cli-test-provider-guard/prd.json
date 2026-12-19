@@ -21,15 +21,17 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor on 1b3b017c: the new test file exits 0 with 9 cases for the three fetch forms, loopback, runHands, the child process, ssh, and NODE_OPTIONS. The Docker guard tests pass. pnpm typecheck and pnpm build:harness exit 0. npx vitest run: 5232 passed, 3 failed, 3 skipped; the failures are the 3 baseline failures. The red run on the old config is the worker report.",
       "dependsOn": [],
       "files": [
         "vitest.config.ts",
         ".agro/scripts/__tests__/vitest-provider-guard.test.ts",
         ".agro/scripts/__tests__/helpers/provider-guard/fetch.mjs",
         ".agro/scripts/__tests__/helpers/provider-guard/ssh"
-      ]
+      ],
+      "commit": "1b3b017c"
     }
-  ]
+  ],
+  "pr": 1821
 }
