@@ -18,13 +18,14 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor, 2026-12-18. Executed: vitest on lib/hands and commands 1225 passed (exit 0); pnpm typecheck 0; git diff --check 0; diff inspected. The tests cover the accepted identity, six failed checks with one inspect and no mutation, web and five malformed names without an inspect, and the self refusal of pause, resume, destroy, recreate, and fork by short name, container name, and full id. Red run by the worker: 27 failed before the change. Deviation: the three fork rows passed before the change, because fork already refused by name or id; they are regression guards. Commits ed825734 and 455ff265 (one restored space).",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
-      ]
+      ],
+      "commit": "455ff265"
     },
     {
       "id": "US-002",
@@ -40,15 +41,16 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor, 2026-12-18. Executed: the same vitest run; bridge is accepted only for the agro-hand-<name> form after the identity check; host, none, and internal-only stay refused for both forms; hex with only bridge stays refused; the end-to-end test changes the brain only with network connect agro-hands agro-hand-b1. Red run by the worker: 4 failed. Deviation: the host, none, and internal-only tests are in the US-001 commit. Reasoned: no live brain run; the runner is a fake.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
-      ]
+      ],
+      "commit": "d1b26a26"
     },
     {
       "id": "US-003",
@@ -67,8 +69,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor, 2026-12-18. Executed: full vitest 3 failed (two baseline, one expected stale routing hash), 5176 passed; typecheck 0; build 0; ste-check 0 on three files; frontmatter identical; SKILL.md 120 lines; changelog entry under 250 characters. Red run by the worker: 7 tests failed on the old text. The folder check uses exit 44, because agro node exec returns 1 for its own refusals. Reasoned: the docs page text, by reading the diff. Added: the uncommitted-change step and the missing SSH key sentence.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -81,7 +83,8 @@
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "3d9ad939"
     },
     {
       "id": "US-004",
