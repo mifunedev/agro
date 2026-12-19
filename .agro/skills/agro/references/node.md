@@ -48,7 +48,7 @@ These operator requests select this route:
 
 - "Offload the current branch of mifunedev/<repo> to hand sbx-dev-001, run pnpm test, commit, and fetch it here."
 - "Run <command> on hand sbx-dev-001 in mifunedev/<repo>."
-- "Run the build and the tests on a fresh base, then destroy it."
+- "Run the build and the tests on a fresh base, then destroy it." Follow [Run a build on a base](#run-a-build-on-a-base).
 - "List my nodes."
 - "Pause hand sbx-dev-001" and "Resume hand sbx-dev-001".
 - "Make agro-sbx-dev-001 a hand." This request enrolls an existing exe.dev VM.
@@ -76,7 +76,7 @@ A console node from `agro node create --operator` is not a hand unless a brain m
 - For `exedev`, the brain SSH key must be on the exe.dev account. The CLI checks it with `ssh exe.dev whoami`.
   Send no token, `.env` file, or private key to a node.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, the CLI exits 2.
-  A docker node gets only the brain SSH public key.
+  A docker hand gets only the brain SSH public key. A base gets no key.
   The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
   The docker provider runs each docker node on the network `agro-hands`. The provider connects the brain container to `agro-hands` before a verb uses a node.
   Every node and the brain container share `agro-hands`, so a node can reach ports that the brain container or another node listens on.
@@ -88,6 +88,8 @@ A console node from `agro node create --operator` is not a hand unless a brain m
   `agro harness install <name> --host` procedure.
 
 ## Execute
+
+For a base, follow only [Run a build on a base](#run-a-build-on-a-base). The other steps of this section need SSH, and a base has no sshd.
 
 Run these commands on the brain.
 Write a console node index without `#`; an unquoted `#7` starts a shell comment.
@@ -198,9 +200,50 @@ Do not inspect credentials or bypass lifecycle, guard, or HTTP 403 refusals for 
 For an approved fork, use `agro node fork <node>` with flags from installed help.
 Do not infer fork authority from permission to create a different node.
 
+### Run a build on a base
+
+Use this procedure only when the operator requests a base. Run the commands on the host or on a brain.
+These limits apply:
+
+- No node verb pushes a commit to a base, so the base clones the branch from GitHub.
+- A base has no GitHub credential, so the HTTPS clone works only for a public repository.
+  For a private repository, stop and ask the operator. Do not copy a credential to the base.
+
+1. Commit the work. If GitHub does not have the commit, push the branch to GitHub.
+   The push to GitHub needs operator authority. Without that authority, stop and ask the operator.
+2. Create the base:
+
+   ```bash
+   agro node create --provider docker --profile base --name <base>
+   ```
+
+3. Clone the branch into the project folder of the base:
+
+   ```bash
+   agro node exec <base> --provider docker -- git clone --branch <branch> https://github.com/<owner>/<repo>.git projects/<owner>/<repo>
+   ```
+
+   Without `--project`, `agro node exec` starts in `/home/sandbox` on a base. Thus `--project <owner>/<repo>` selects the same folder in the next steps.
+4. Compare the commit on the base with the local commit. If the values differ, stop and report:
+
+   ```bash
+   agro node exec <base> --provider docker --project <owner>/<repo> -- git rev-parse HEAD
+   ```
+
+5. Run each install, build, or test command with its own `agro node exec`:
+
+   ```bash
+   agro node exec <base> --provider docker --project <owner>/<repo> -- <command>
+   ```
+
+   The local shell runs the text after an unquoted `&&`, so do not join commands with `&&`.
+   The exit status of `agro node exec` is the result. A base refuses `agro node fetch`, so no commit comes back.
+6. Report the result. Then destroy the base through [Cleanup](#cleanup).
+
 ## Verify
 
-Inspect the execution exit code and fetched commits on the brain.
+For a base, inspect only the exit status of each command.
+For another node, inspect the execution exit code and fetched commits on the brain.
 The advisor, not the node, accepts the result.
 Run `agro node list` before finishing.
 Account for each node created, forked, or enrolled for this task.

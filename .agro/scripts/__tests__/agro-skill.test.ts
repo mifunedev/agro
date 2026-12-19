@@ -212,6 +212,32 @@ describe("agro skill", () => {
     expect.soft(node).toContain("On a base, the CLI uses `docker exec` from the host or a brain");
   });
 
+  it("keeps a base out of the default order and gives it its own build procedure", () => {
+    const select = entrypoint.slice(entrypoint.indexOf("## Select where work runs"), entrypoint.indexOf("## Reach a node"));
+    expect.soft(select).toContain("Any other status does not count. A node with `PROFILE` `base` does not count.");
+    expect.soft(select).toContain("If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
+    const execute = node.slice(node.indexOf("\n## Execute"), node.indexOf("\n## Verify"));
+    expect.soft(execute).toContain("For a base, follow only [Run a build on a base](#run-a-build-on-a-base).");
+    const start = execute.indexOf("\n### Run a build on a base\n");
+    expect(start).toBeGreaterThan(0);
+    const procedure = execute.slice(start);
+    const commands = [
+      "agro node create --provider docker --profile base --name <base>",
+      "agro node exec <base> --provider docker -- git clone --branch <branch> https://github.com/<owner>/<repo>.git projects/<owner>/<repo>",
+      "agro node exec <base> --provider docker --project <owner>/<repo> -- git rev-parse HEAD",
+      "agro node exec <base> --provider docker --project <owner>/<repo> -- <command>",
+    ];
+    const positions = commands.map((command) => procedure.indexOf(command));
+    expect.soft(positions).not.toContain(-1);
+    expect.soft(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect.soft(procedure).toContain("Use this procedure only when the operator requests a base.");
+    expect.soft(procedure).toContain("The push to GitHub needs operator authority.");
+    expect.soft(procedure).toContain("A base has no GitHub credential, so the HTTPS clone works only for a public repository.");
+    expect.soft(procedure).toContain("For a private repository, stop and ask the operator. Do not copy a credential to the base.");
+    expect.soft(procedure).toContain("(#cleanup)");
+    expect.soft(procedure).not.toMatch(/agro node fetch <base>/);
+  });
+
   it("warns about a brain before the cleanup command that passes --yes", () => {
     const cleanup = node.slice(node.indexOf("\n## Cleanup"), node.indexOf("\n## Failure remedies"));
     const command = cleanup.indexOf("agro node destroy <node> --provider <provider> --yes");

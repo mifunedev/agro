@@ -72,11 +72,11 @@ Ask the operator only if the required location stays unresolved.
 
 For application runs, decide in this order:
 
-1. If the request names an explicit location, use that location.
+1. If the request names an explicit location, use that location. If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.
 2. If the work is a build or a test, or needs isolation or its own resources, run `agro node list`.
    The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS`. The key `desc` in `agro node list --json` holds the purpose of each node.
    Use a node only if its status is `running` and it holds this project.
-   Any other status does not count. Choose the node whose `desc` matches the work.
+   Any other status does not count. A node with `PROFILE` `base` does not count. Choose the node whose `desc` matches the work.
    If two or more running nodes hold the project and `desc` does not select one of them, ask the operator which node to use.
    If no running node holds the project and the work needs isolation or its own resources, ask the operator. Put the project on a node only when the operator asks.
 3. On the selected node, push the current branch to the brain remote `hand-<node>` (not `origin`), and confirm that the node HEAD equals the brain HEAD.
