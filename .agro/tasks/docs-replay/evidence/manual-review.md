@@ -2,8 +2,8 @@
 
 Shape: server, CLI, or API (`.agro/skills/git/references/manual-review.md`).
 
-- Commit measured: `b3c2fca746b4053f9a0deb168f8525d356bb8782`.
-- Date: 2026-12-19T03:51:33Z.
+- Commit measured: `3943b2497fec730335cace2800f062f8d348fb00`. This run replaces an earlier run at `b3c2fca7`.
+- Date: 2026-12-19T03:59:15Z.
 - Location: sandbox, local. Directory `/home/sandbox/harness/.worktrees/task/docs-replay`, branch `task/1806-docs-replay`.
 - Node: v24.22.1.
 - CLI: `.agro/cli/dist/agro.js`, built from this branch by the step in Setup. Git ignores `.agro/cli/dist`.
@@ -37,10 +37,12 @@ Exit status: 0.
 Prerequisites: Setup. Runs in the sandbox, local.
 
 ```bash
-node .agro/cli/dist/agro.js node --help
+node .agro/cli/dist/agro.js node --help > <scratch>/help.txt
 ```
 
-Output:
+Redirect the output to a file. In this run, the output through a pipe stopped after 8192 or 16384 of the 20544 bytes. The table below gives this fact as disagreement 3.
+
+Content of the file:
 
 ```text
 agro node — Create and manage hands and console VMs from a brain or an operator host
@@ -50,6 +52,9 @@ Usage:
   agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]
 [...]
   agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
+[...]
+  agro node exec <hand> [--project <owner>/<repo>] -- <command...>
+  agro node fetch <hand> --project <owner>/<repo>
 [...]
   `list` prints one table with NAME, PROVIDER, PROFILE, SIZE, and STATUS.
   A - marks a value that the provider does not supply or that agro cannot
@@ -182,7 +187,7 @@ Prerequisites: a checkout of the branch with its dependencies installed. Runs in
 
    ```text
     Test Files  1 passed (1)
-         Tests  12 passed (12)
+         Tests  13 passed (13)
    ```
 
    Exit status: 0.
@@ -197,18 +202,24 @@ Prerequisites: a checkout of the branch with its dependencies installed. Runs in
 | A | Docker `fork` takes `--spec`, `--cpus`, and `--memory` | Docs 102 | Agrees |
 | A | The docker profile defaults to `hand` | Docs 35, Skill 46 | Agrees |
 | A | A base has no sshd and no `agro`. A brain holds the Docker socket | Docs 39 to 41, Skill 50 to 52 | Agrees |
-| A | The six sizes and the default `n4` | Docs 1198 to 1205 | Agrees |
-| A | A brain destroy asks for the typed name, removes the home volume, and exits 1 without a terminal and without `--yes` | Docs 1174 to 1177, Skill 55 to 56, Node reference 210 | Agrees |
-| A | `--keep-volume` applies only to a brain | Docs 1177 to 1178 | Agrees |
-| A | Only the host creates, recreates, or destroys a brain | Docs 1121 to 1123, Skill 56 | Agrees |
+| A | The six sizes and the default `n4` | Docs 1209 to 1216 | Agrees |
+| A | A brain destroy asks for the typed name, removes the home volume, and exits 1 without a terminal and without `--yes` | Docs 1184 to 1187, Skill 55 to 56, Node reference 253 | Agrees |
+| A | `--keep-volume` applies only to a brain | Docs 1187 to 1188 | Agrees |
+| A | Only the host creates, recreates, or destroys a brain | Docs 1131 to 1133, Skill 56 | Agrees |
 | A, B | The columns are `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS` | Docs 676 to 677, Skill 77 | Agrees |
 | B | `mifune` has the spec label `n2` and the size `2c/4g`, because its limits differ from the `n2` row | Docs 680 to 682 | Agrees |
 | B | The JSON has `provider`, `profile`, `size`, and `desc` | Docs 685 to 687, Skill 77 | Agrees |
-| B | `installSet` is `null` for the running hand `mifune` | Docs 1307 to 1309 | Disagrees, see 1 |
+| B | `installSet` is `null` for the running hand `mifune` | Docs 1319 to 1322 | Agrees: the docs give `null` also for a file that the CLI cannot read or parse |
 | C | A base refuses `--project` and exits 1 | Docs 774 to 775, Skill 101 | Agrees |
-| A | The help says that `--profile` applies only to `create` for console hands | Docs 923 to 924, Skill 46 | Disagrees, see 2 |
+| A | The help says that `--profile` applies only to `create` for console hands | Docs 923 to 924, Skill 46 | Disagrees, see 1 |
+| A | Base procedure: the help gives `create --provider docker --profile base --name`, `exec <hand> [--project <owner>/<repo>] -- <command...>`, and `exec` on a base through `docker exec` from the host or a brain. A base refuses `fetch` | Node reference 203 to 241, Skill 75 | Agrees, with the help wording in 2. The review ran no step of the procedure on a base |
 
 Disagreements:
 
-1. The docs define `installSet` as the parsed file "of a running hand, else `null`". A running hand also gives `null` when the CLI cannot read or parse the file (`handInstallSet` in `.agro/cli/src/lib/hands/docker-provider.ts`). The help has the same gap. The review did not inspect `mifune` to find which case applies.
-2. The help contradicts itself. The docker section lists `--profile` as a flag "only to `create` for console hands". The usage line and a later paragraph of the same help give `--profile base|hand|brain` for docker. The docs and the skill agree with the usage line. The defect is in the help text, which is out of scope for this task.
+1. The help contradicts itself. The docker section lists `--profile` as a flag "only to `create` for console hands". The usage line and a later paragraph of the same help give `--profile base|hand|brain` for docker. The docs and the skill agree with the usage line.
+2. The help says that "`--project`" refuses a base, and names no verb. Only `create --project` refuses a base (docs 774, skill 101). `runExec` in `.agro/cli/src/commands/hands.ts` accepts `exec --project` on a base, and the base procedure uses `exec --project`.
+3. The help is incomplete through a pipe. `node .agro/cli/dist/agro.js node --help | wc -c` printed 8192 in one run and 16384 in two runs. The redirected file has 20544 bytes. The skill tells an agent to read installed help, so an agent that filters the help through a pipe can miss the docker section.
+
+The three defects are in the CLI, which is out of scope for this task. The task changes no file in `.agro/cli`.
+
+The earlier run recorded a disagreement about `installSet`. Commit `9c483134` repaired the docs. The help still omits the case of a file that the CLI cannot read or parse. The review did not inspect `mifune` to find the cause of its `null`.
