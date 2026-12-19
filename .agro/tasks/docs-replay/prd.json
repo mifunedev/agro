@@ -81,8 +81,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 456db67c. executed: advisor recomputed the SHA-256 of the nine instruction files and both cases files (equal to freeze.md), and diffed the replay driver against E10 (evidence path and handle prefix only). Two review passes finished before the freeze; freeze.md lists each finding. reasoned: the transcript agrees with the docs.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -91,7 +91,8 @@
         ".agro/tasks/docs-replay/evidence/manual-review.md",
         ".agro/tasks/docs-replay/evidence/freeze.md",
         ".agro/tasks/docs-replay/evidence/replay/replay.mts"
-      ]
+      ],
+      "commit": "456db67c"
     },
     {
       "id": "US-004",
