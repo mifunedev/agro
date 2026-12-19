@@ -91,13 +91,22 @@ describe("tier banner", () => {
   });
 
   it.each([
-    ["without sshd or agro-hands", {}],
-    ["with sshd but without agro-hands", { sshd: true }],
+    ["without sshd", {}],
     ["with agro-hands but without sshd", { network: "agro-hands" }],
-    ["on another network", { sshd: true, network: "bridge" }],
   ])("prints the base profile and the node create step on a node with agro %s", (_, extra) => {
     expect(banner({ commands: AGRO, name: "box", volume: "box", ...extra })).toBe(
       lines("box", "base", kept("box"), "agro node create --provider docker --name <name> (on the brain)"),
+    );
+  });
+
+  it.each([
+    ["without SANDBOX_NETWORK", undefined],
+    ["on another network", "bridge"],
+  ])("prints the hand profile and the next step of a hand %s", (_, network) => {
+    const hand = { ...HAND, network };
+    expect(banner(hand)).toBe(lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"));
+    expect(banner({ ...hand, workspace: true, harness: true })).toBe(
+      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --docker-socket (on the host)"),
     );
   });
 

@@ -32,7 +32,7 @@ mifunetu_tier_banner() (
   elif [ -e "$root/var/run/docker.sock" ]; then
     profile=brain
     next="agro node create --provider docker --name <hand>"
-  elif [ -e "$root/etc/ssh/sshd_config.d/agro.conf" ] && [ "${SANDBOX_NETWORK:-}" = agro-hands ]; then
+  elif [ -e "$root/etc/ssh/sshd_config.d/agro.conf" ]; then
     profile=hand
     next="agro node recreate $name --docker-socket (on the host)"
   else
