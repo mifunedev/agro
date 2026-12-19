@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1806-docs-replay",
+  "description": "Docs and routing replay for the node profiles (6a): the lifecycle docs and the /agro skill match E2 to E8, and one capped replay records the routing decisions.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The public docs match the node verbs",
+      "description": "As an operator, I want the lifecycle docs to describe the merged node verbs so that each documented command works as written.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` has a `## Profiles` section for `base`, `hand`, and `brain`, and no `## Tiers` section. No tracked file outside `.agro/tasks/` links to `#tiers`.",
+        "The section states which profile has sshd, the `agro` CLI, and the Docker socket. It states that `hand` is the default docker profile.",
+        "The docker `create` usage names `--profile base|hand|brain`, `--cpus`, `--memory`, `--volume`, and `--harness`. The docker `fork` usage names `--spec`, `--cpus`, and `--memory`.",
+        "Each brain create example uses `--profile brain`. The doc names `--docker-socket` on `create` only as a one-release alias. `recreate <hand> --docker-socket` stays the graduation command.",
+        "The doc states that a brain create runs the workspace step and the harness step, that the default harness is `claude`, and that a failed step keeps the brain and exits 1.",
+        "The `--spec` table shows `n2`, `n4`, `n8`, `n16`, `n32`, and `n64` with the CPUs and the memory of `SIZES` in `docker-provider.ts`. The default is `n4`. No text says that `nN` means N CPUs.",
+        "The list section names the columns `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS`, the `-` rule, the container-limit form of `SIZE`, and the `--json` keys `profile`, `size`, and `desc`. `grep -n 'DESC' docs/lifecycle-commands.md` prints no line.",
+        "The doc states the destroy rules of a brain: the typed name, `--yes`, the refusal without a terminal, and `--keep-volume`. No text says that `agro node destroy` refuses a brain on the host.",
+        "The doc states that only the host creates, recreates, or destroys a brain, and that the host recreates a hand of either mode.",
+        "The doc states that `shell` and `exec` reach a base through `docker exec`, and that `fetch`, `update`, `--project`, and `--clone` refuse a base.",
+        "`docs/deployment-prebuilt-image.md` says \"the profile\" in the banner row, names the printed line `profile: base`, and links to `lifecycle-commands.md#profiles`.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]`, `### Changed`, of 250 characters or less, with the issue link.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on a line that this story adds.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "docs/deployment-prebuilt-image.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "The /agro skill matches the node verbs",
+      "description": "As an agent, I want the `/agro` skill to name the real columns and the brain risk so that I never destroy a brain accidentally.",
+      "acceptanceCriteria": [
+        "The node selection step of `SKILL.md` names the five columns and reads `desc` from `agro node list --json`. `grep -rn 'DESC' .agro/skills/agro` prints no line.",
+        "The cleanup step of `references/node.md` warns that `--yes` skips the typed name of a brain, and that the destroy then deletes the brain home volume.",
+        "The cleanup step permits `--yes` on a docker node only when `agro node list` shows the profile `base` or `hand`. For a brain, the operator runs the destroy on the host without `--yes`.",
+        "`SKILL.md` describes `base`, `hand`, and `brain` as current docker profiles. It states that an agent uses a profile, a column, or a size only when installed help shows it.",
+        "The default route does not change: the default never creates a node, and an agent creates a base only on operator request.",
+        "The skill keeps the `app` and `domain` verbs marked Proposed.",
+        "The frontmatter of `SKILL.md` is byte-identical to `origin/development`. `SKILL.md` has 120 lines or less.",
+        "`agro-skill.test.ts` pins the five columns, the `desc` key, the brain warning, and the host-only rule. Each new assertion fails on the old skill text.",
+        "`npx vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/skill-triggers.test.ts` exits 0.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/agro/SKILL.md .agro/skills/agro/references/node.md` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "The final text is checked and frozen",
+      "description": "As an operator, I want every edit finished before the paid run so that one replay is enough.",
+      "acceptanceCriteria": [
+        "`evidence/manual-review.md` holds a transcript of the built CLI: `node --help`, `node list --provider docker`, the same list with `--json`, and one refusal that runs no change. The transcript agrees with the docs and the skill.",
+        "The story creates no node and changes no node.",
+        "One code review of the diff `origin/development...HEAD` finished before the freeze. Each finding has a repair or a recorded reason.",
+        "`evidence/freeze.md` holds the SHA-256 of the nine `instructionFiles` and of both `cases.json` files. Both `cases.json` files equal `origin/development`.",
+        "`evidence/replay/replay.mts` differs from the E10 driver only in the evidence path and the handle prefix.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/docs-replay/evidence/manual-review.md",
+        ".agro/tasks/docs-replay/evidence/freeze.md",
+        ".agro/tasks/docs-replay/evidence/replay/replay.mts"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "One routing replay records the new decisions",
+      "description": "As an operator, I want one capped replay against the frozen text so that the routing evidence matches the shipped skill.",
+      "acceptanceCriteria": [
+        "The run uses the frozen bytes, the model `claude-opus-5-5`, and the 17 cases R1 to R17, each one time.",
+        "The total cost is 12 USD or less. Before each part, the advisor stops when the sum plus the case count of the part times the largest case cost is 12 USD or more.",
+        "At the first mismatch, the run stops, the task sets `blocked`, and no second paid run starts.",
+        "The driver step `build` writes `decisions.json`. No hand edit changes a hash or a decision.",
+        "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`evidence/replay.md` records the commit, the CLI version, the cost of each case, the total cost, and each result.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/docs-replay/evidence/replay/",
+        ".agro/tasks/docs-replay/evidence/replay.md"
+      ]
+    }
+  ]
+}
