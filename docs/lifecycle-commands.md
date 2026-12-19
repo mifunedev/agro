@@ -1063,6 +1063,16 @@ agro node update web --json   # one JSON line
 - The host recreates a hand of either mode, and the new container keeps the
   mode of the old container. A brain in a container recreates only a hand of
   its own mode, and exits 1 for a hand of the other mode.
+- `recreate` of a hand or a brain changes the SSH key. The new container gets
+  the `~/.ssh/id_ed25519.pub` of the machine that runs `recreate`, in place of
+  the key of the old container. Without that file, `recreate` exits 1.
+- When the host recreates a hand of a brain in a container, the host key
+  replaces the brain key. If the two keys differ, `exec`, `fetch`, `update`, and
+  `shell` from that brain lose SSH access. The brain keeps access only when
+  `/home/sandbox/.ssh/authorized_keys` on the hand volume holds the brain key.
+  To write the brain key again, run
+  `agro node recreate <hand> --provider docker` from that brain. This remedy does
+  not apply to a graduated brain, because only the host recreates a brain.
 - `recreate` and `--discard-container-changes` apply only to docker hands. With
   another provider, the command exits 1.
 - `fork` copies the volume in a temporary copy container. The copy container
@@ -1186,8 +1196,9 @@ agro node update web --json   # one JSON line
 - Only the default brain SSH public key goes to the hand. No token, secret
   file, or private key goes to the hand. If the brain SSH public key does not
   exist, `create` exits 1. A base gets no key and needs no key.
-- Each start of a hand or a brain writes the brain public key to the root-owned file
-  `/etc/ssh/agro_authorized_keys/sandbox`. sshd reads that file and the
+- Each start of a hand or a brain writes one public key to the root-owned file
+  `/etc/ssh/agro_authorized_keys/sandbox`. The key comes from the machine that
+  ran `create`, `fork`, or the last `recreate`. sshd reads that file and the
   `.ssh/authorized_keys` file of the user. The start script never writes to
   the hand volume. A key that a user adds to the user `authorized_keys`
   file on the hand stays after a restart.
@@ -1306,7 +1317,9 @@ agro node update web --json   # one JSON line
   brain also gets the SSH port. `list --json` prints `name`, `provider`,
   `profile`, `size`, `status`, `spec`, `sshHost`, `sshPort`, `desc`, and
   `installSet` for each docker node. `spec` is the spec label. `installSet` is
-  the parsed `~/.agro/install-set.json` of a running hand, else `null`.
+  the parsed `~/.agro/install-set.json` of a running node. `installSet` is
+  `null` when the node does not run, or when the CLI cannot read or parse the
+  file.
 - The verbs map to Docker commands:
 
   | Verb | Docker command |
