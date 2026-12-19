@@ -174,5 +174,6 @@
       "external": true
     }
   ],
-  "pr": 1803
+  "pr": 1803,
+  "blocked": "Operator decision needed (review pass 2 on 191a9ef2): agro node destroy <brain> --yes on the host skips the typed name and removes the brain and its home volume; the /agro skill (references/node.md:213) tells agents to run agro node destroy <node> --provider <provider> --yes. Spec safety table says --yes skips the prompt. Options: A keep the spec rule, record in Lessons, and have 6a add a brain warning to the skill (recommended); B require the typed name for a brain on the node door even with --yes; C require a separate explicit flag with --yes for a brain. B or C is US-001 round 3 (rounds > 2)."
 }
