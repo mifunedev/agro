@@ -86,8 +86,8 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 3847b301. C1-C2 executed: provider and command tests, host recreate of container-mode hand exits 0 with agro.hand.mode=container, --network agro-hands, SANDBOX_NETWORK, no port, no network join; --docker-socket mounts the socket and keeps container mode. C3 executed: existing host-mode recreate tests unchanged. C4 executed: container-mode brain recreate of a host-mode hand exits 1 with suffix or run it from the host, no change. C5 executed: other verbs keep modeRefusal text (suffix only on recreate). C6 executed: help test. C7 executed: advisor reran pnpm typecheck exit 0; docker-provider+hands-docker+lifecycle vitest 647/647 exit 0. Host mode = caller not in container mode; a containerized brain is container mode or fails, so host mode is the host.",
       "dependsOn": [
         "US-002"
       ],
@@ -96,7 +96,8 @@
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "3847b301"
     },
     {
       "id": "US-004",
