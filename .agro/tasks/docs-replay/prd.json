@@ -121,5 +121,6 @@
       "commit": "c135a85d"
     }
   ],
-  "pr": 1807
+  "pr": 1807,
+  "blocked": "Formal review of PR #1807 at d80e3999 found two defects that the advisor confirmed in the source. Each text repair changes a frozen file and needs a second paid replay, which is not approved. F1: a docker brain from agro node create --profile brain has the host name agro-hand-<name>, and docker-provider.ts readBrainNetworks accepts only a 12-hex host name, so docker node verbs inside that brain exit 1; docs/lifecycle-commands.md and node.md say they work. F2: the base procedure in node.md has no branch for a base that already exists, and its last step destroys the base, so an agent can delete a base of the operator. Question: merge 6a as is and repair both in a follow-up task before the release, or repair now with a second replay (about 11 USD)? The advisor recommends the follow-up task before the release."
 }
