@@ -108,13 +108,16 @@ describe("agro skill", () => {
     expect(choose).toContain("../SKILL.md#select-where-work-runs");
   });
 
-  it("selects a node from the cross-provider list by DESC and passes its PROVIDER", () => {
+  it("selects a node from the cross-provider list by desc and passes its PROVIDER", () => {
     const select = entrypoint.slice(entrypoint.indexOf("## Select where work runs"), entrypoint.indexOf("## Reach a node"));
     expect(entrypoint).toContain("agro node list");
     expect(entrypoint).toContain("PROVIDER");
     expect(select).toContain("`agro node list`");
-    expect(select).toMatch(/`NAME`, `PROVIDER`, `STATUS`, and `DESC`/);
-    expect(select).toMatch(/Choose the node whose `DESC`/);
+    expect.soft(select).toContain("the columns `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS`");
+    expect.soft(select).toContain("The key `desc` in `agro node list --json` holds the purpose of each node.");
+    expect.soft(select).toContain("Choose the node whose `desc` matches the work.");
+    expect.soft(select).toContain("If two or more running nodes hold the project and `desc` does not select one of them, ask the operator");
+    expect.soft(entrypoint + node).not.toContain("DESC");
     expect(select).toMatch(/`--provider <provider>`[^.]*`PROVIDER` column/);
     expect(select).toContain('agro node describe <node> "<text>"');
     expect(select).toContain('--desc "<text>"');
@@ -193,7 +196,58 @@ describe("agro skill", () => {
   it("names the node and brain destroy commands", () => {
     expect(entrypoint).toContain("agro node destroy <name> --provider <provider> --yes");
     expect(entrypoint).toContain("Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.");
-    expect(entrypoint).toContain("Until E7 merges, destroy a brain with `agro destroy <brain>`.");
+    expect.soft(entrypoint).toContain("An agent never passes `--yes` for a brain: `--yes` skips the typed brain name, and the destroy deletes the brain home volume.");
+    expect.soft(entrypoint).toContain("Only the host creates, recreates, or destroys a brain. To destroy a brain, the operator runs `agro node destroy <brain> --provider docker` on the host and types the brain name.");
+    expect.soft(entrypoint).not.toContain("Until E7 merges");
+  });
+
+  it("describes the docker profiles as current and a base as operator-requested", () => {
+    const profiles = entrypoint.slice(entrypoint.indexOf("## Profiles and roles"), entrypoint.indexOf("## Select where work runs"));
+    expect.soft(profiles).toContain("`base`, `hand`, and `brain` are docker profiles, and `hand` is the docker default.");
+    expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
+    expect.soft(profiles).toContain("Create a base only on operator request.");
+    expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");
+    expect.soft(node).not.toContain("Proposed");
+    expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a base.");
+    expect.soft(node).toContain("On a base, the CLI uses `docker exec` from the host or a brain");
+  });
+
+  it("keeps a base out of the default order and gives it its own build procedure", () => {
+    const select = entrypoint.slice(entrypoint.indexOf("## Select where work runs"), entrypoint.indexOf("## Reach a node"));
+    expect.soft(select).toContain("Any other status does not count. A node with `PROFILE` `base` does not count.");
+    expect.soft(select).toContain("If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
+    const execute = node.slice(node.indexOf("\n## Execute"), node.indexOf("\n## Verify"));
+    expect.soft(execute).toContain("For a base, follow only [Run a build on a base](#run-a-build-on-a-base).");
+    const start = execute.indexOf("\n### Run a build on a base\n");
+    expect(start).toBeGreaterThan(0);
+    const procedure = execute.slice(start);
+    const commands = [
+      "agro node create --provider docker --profile base --name <base>",
+      "agro node exec <base> --provider docker -- git clone --branch <branch> https://github.com/<owner>/<repo>.git projects/<owner>/<repo>",
+      "agro node exec <base> --provider docker --project <owner>/<repo> -- git rev-parse HEAD",
+      "agro node exec <base> --provider docker --project <owner>/<repo> -- <command>",
+    ];
+    const positions = commands.map((command) => procedure.indexOf(command));
+    expect.soft(positions).not.toContain(-1);
+    expect.soft(positions).toEqual([...positions].sort((a, b) => a - b));
+    expect.soft(procedure).toContain("Use this procedure only when the operator requests a base.");
+    expect.soft(procedure).toContain("The push to GitHub needs operator authority.");
+    expect.soft(procedure).toContain("A base has no GitHub credential, so the HTTPS clone works only for a public repository.");
+    expect.soft(procedure).toContain("For a private repository, stop and ask the operator. Do not copy a credential to the base.");
+    expect.soft(procedure).toContain("(#cleanup)");
+    expect.soft(procedure).not.toMatch(/agro node fetch <base>/);
+  });
+
+  it("warns about a brain before the cleanup command that passes --yes", () => {
+    const cleanup = node.slice(node.indexOf("\n## Cleanup"), node.indexOf("\n## Failure remedies"));
+    const command = cleanup.indexOf("agro node destroy <node> --provider <provider> --yes");
+    expect(command).toBeGreaterThan(0);
+    const before = cleanup.slice(0, command);
+    expect.soft(before).toContain("`--yes` skips the typed name of a brain. The destroy then deletes the brain home volume with the logins and the projects in it.");
+    expect.soft(before).toContain("Run `agro node list` and read `PROFILE`");
+    expect.soft(before).toContain("use `--yes` only when `PROFILE` shows `base` or `hand`");
+    expect.soft(before).toContain("If `PROFILE` shows `brain`, do not destroy the node. Ask the operator to run `agro node destroy <brain> --provider docker` on the host without `--yes`.");
+    expect.soft(before).toMatch(/If `PROFILE` of a docker node shows `-`[^.]*, stop and ask the operator\./);
   });
 
   it("is the target of the /worktrees and /delegate pointers", () => {

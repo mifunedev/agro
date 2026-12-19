@@ -24,6 +24,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Map docker `--spec` to the console size table, default docker nodes to `n4`, and add the `--cpus` and `--memory` overrides ([#1796](https://github.com/mifunedev/agro/issues/1796)).
 - Ask for a brain's typed name in `agro node destroy` and add `--keep-volume`, refuse each brain create, recreate, and destroy inside a brain, and let the host recreate a hand of either mode ([#1802](https://github.com/mifunedev/agro/issues/1802)).
 - Replace the `DESC` column of `agro node list` with `PROFILE` and `SIZE`, and add `profile` and `size` to `--json`, which keeps `desc` ([#1804](https://github.com/mifunedev/agro/issues/1804)).
+- Match the lifecycle docs and the `/agro` skill to the node profiles, sizes, columns, and brain destroy rules ([#1806](https://github.com/mifunedev/agro/issues/1806)).
 
 ## [0.52.0] - 2026-12-17
 
