@@ -26,15 +26,16 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": true,
-      "notes": "Accepted at 54bda25b. executed: advisor reran the STE check on both pages (exit 0), the DESC and #tiers greps (no line), pnpm typecheck (exit 0), and vitest compose-verbs, docs, herdr-default (44/44). reasoned: the advisor read the full diff against handsHelp, SIZES, destroy, removeLeftover, and the sshd limits in docker-provider.ts. Deviations: the worker corrected false statements that predate E2 in the same file (recreate keeps the image, describe without --provider, the sshd limit of a brain).",
+      "passes": false,
+      "notes": "Accepted at 54bda25b. executed: advisor reran the STE check on both pages (exit 0), the DESC and #tiers greps (no line), pnpm typecheck (exit 0), and vitest compose-verbs, docs, herdr-default (44/44). reasoned: the advisor read the full diff against handsHelp, SIZES, destroy, removeLeftover, and the sshd limits in docker-provider.ts. Deviations: the worker corrected false statements that predate E2 in the same file (recreate keeps the image, describe without --provider, the sshd limit of a brain). Reopened, round 1: the pre-replay review found that the docs omit the key change of a host recreate, and the transcript found that the installSet text omits an unreadable file.",
       "dependsOn": [],
       "files": [
         "docs/lifecycle-commands.md",
         "docs/deployment-prebuilt-image.md",
         "CHANGELOG.md"
       ],
-      "commit": "54bda25b"
+      "commit": "54bda25b",
+      "rounds": 1
     },
     {
       "id": "US-002",
