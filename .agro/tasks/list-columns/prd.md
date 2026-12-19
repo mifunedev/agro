@@ -136,3 +136,11 @@ None. The advisor recorded these recommendations as the answers under the operat
 - [ ] `pnpm typecheck` and `pnpm build:harness` exit 0, and `npx vitest run` shows only the baseline failures.
 
 ## Lessons
+
+1. Claim: review pass 1, finding 2. A stuck container could take the SSH address from healthy nodes. Evidence: the one inspect call ran before the `docker port` calls, also for labeled nodes, and used the whole 15-second limit. Outcome: fixed in this PR (`9703f7b0`). `list` reads the ports first, and the inspect call has a 5-second limit.
+2. Claim: review pass 1, finding 1, and the only finding of pass 2. The `/agro` skill (`SKILL.md` lines 76-80) and `docs/lifecycle-commands.md` still name the `DESC` column. Evidence: both files. Outcome: dropped from this PR. The approved spec removes the column (Open Questions, answer 1), and task 6a owns both files and the one routing replay. Task 6a must change the skill step to read `desc` from `agro node list --json`.
+3. Claim: an inspect failure shows `-` and prints no reason. Evidence: review pass 1, finding 2. Outcome: dropped. The help states that `-` marks a value that agro cannot read, and the other columns stay correct.
+4. Claim: the E2 list showed an unlabeled node with unreadable mounts as a hand. Evidence: the E2 test in `docker-provider.test.ts`. Outcome: fixed in this PR. The list shows `-`.
+5. Claim: the live run proves one row only. Evidence: the Docker endpoint had one node, an unlabeled old `n2` hand. Outcome: dropped. The tests cover the other rows, and a new node needs operator approval.
+6. Claim: two guard blocks occurred. Evidence: CC Safety Net blocked an advisor command with a variable script path. The container-inspect guard blocked an advisor tracker entry. The entry named the inspect command without a template. Outcome: dropped. The advisor used the named remedy each time: a literal path, and an explicit narrow `--format` template in the entry. The evidence used that template form. No guarded effect ran.
+7. Claim: the advisor started a CI wait and a review before the blocked push. Evidence: both ran against the old PR head. Outcome: dropped. The advisor stopped both and started them again on the pushed head.
