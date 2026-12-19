@@ -126,14 +126,16 @@ describe("agro hands with hands.provider exedev", () => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
-    expect(h.stdout()).toBe(`NAME              PROVIDER  STATUS   DESC\n${HAND}  exedev    running  -\n`);
+    expect(h.stdout()).toBe(`NAME              PROVIDER  PROFILE  SIZE  STATUS\n${HAND}  exedev    -        -     running\n`);
     expect(r.calls.every((c) => c.stdio === "capture")).toBe(true);
   });
 
   it("lists rows as JSON", async () => {
     const h = harness(fakeRunner().run);
     expect(await runHands(["list", "--provider", "exedev", "--json"], h.io, h.deps)).toBe(0);
-    expect(JSON.parse(h.stdout())).toEqual([{ name: HAND, status: "running", sshHost: DEST, provider: "exedev", desc: null }]);
+    expect(JSON.parse(h.stdout())).toEqual([
+      { name: HAND, status: "running", sshHost: DEST, provider: "exedev", profile: null, size: null, desc: null },
+    ]);
   });
 
   it("prints no hands when no VM carries the tag", async () => {
