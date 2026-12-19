@@ -28,36 +28,49 @@ Here, the host is the node that runs `agro`, even on a remote VM.
 For AGRO validation on provider VMs, use the
 [validate-agro skill](https://github.com/mifunedev/agro/blob/main/.agro/skills/validate-agro/SKILL.md).
 
-## Tiers
+## Profiles
 
-Each docker node runs one image, `ghcr.io/mifunedev/mifunetu`. A node gets its
-tier from installs, not from the image.
+Each docker node runs one image, `ghcr.io/mifunedev/mifunetu`. The flag
+`--profile` of `agro node create --provider docker` sets the role of the node.
+The default docker profile is `hand`.
 
-| Tier | Composition | Docker inside |
-|---|---|---|
-| baselayer | `mifunetu` | no |
-| sandbox | baselayer under docker | no |
-| hand | sandbox + `agro` CLI | no |
-| brain | hand + workspace + harness + host Docker socket | socket only |
+| Profile | Role | sshd | `agro` CLI | Host Docker socket |
+|---|---|---|---|---|
+| `base` | build and test runs | no | no | no |
+| `hand` | the dev environment | yes | yes | no |
+| `brain` | a hand with a workspace and a harness | yes | yes | yes |
 
-A node moves up a tier with one door for each step:
+Each step has one door:
 
 | Step | Door |
 |---|---|
-| create a brain | on the host, `agro node create --provider docker --name <brain> --docker-socket` |
-| equip a brain | in the brain, `agro workspace create`, then `agro harness install <harness>` |
-| create a hand | on a brain, `agro node create --provider docker --name <hand>` |
-| graduate a hand to a brain | on the brain that created the hand, `agro node recreate <hand> --docker-socket` |
+| create a base | on the host or a brain, `agro node create --provider docker --name <base> --profile base` |
+| create a hand | on the host or a brain, `agro node create --provider docker --name <hand>` |
+| create a brain | on the host, `agro node create --provider docker --name <brain> --profile brain` |
+| graduate a hand to a brain | on the host, `agro node recreate <hand> --docker-socket` |
+| equip a graduated brain | in the brain, `agro workspace create`, then `agro harness install <harness>` |
 | upgrade the CLI | in the node, `agro update`; for a hand, `agro node update <hand>` |
-| change the baselayer | `agro node recreate <name>` |
+| replace the container | `agro node recreate <name>`; for a brain, on the host |
+| remove a node | `agro node destroy <name>`; for a brain, on the host |
 
-`agro node recreate` keeps the name and the home volume of the node. Only a
-brain gets the host Docker socket. The socket gives host root. The guards
-`cc-safety-net` and the hooks reduce accidents, but the guards are not a
+Without `--provider`, `agro node recreate` and `agro node destroy` use
+`hands.provider`, and its default is `console`. For a docker node, set
+`hands.provider` to `docker` or add `--provider docker`.
+
+Only the host creates, recreates, or destroys a brain. Inside a brain, each of
+these operations on a brain exits 1 before any change. The host recreates a
+hand of either mode. See [Docker hands](#docker-hands).
+
+A brain create runs the workspace step and the harness step itself. Only a
+graduated brain needs the equip step.
+
+`agro node recreate` keeps the name, the image, and the home volume of the
+node. Only a brain gets the host Docker socket. The socket gives host root. The
+guards `cc-safety-net` and the hooks reduce accidents, but the guards are not a
 security boundary.
 
-Each login shell on a `mifunetu` node prints a banner with the node name, the
-tier, the home volume, and the next step. The image also sets a colored `zsh`
+Each login shell on a `mifunetu` node prints a banner with the lines `name:`,
+`profile:`, `volume:`, and `next:`. The image also sets a colored `zsh`
 prompt and colored `ls` and `grep` output. A user `~/.zshrc` overrides that
 default.
 
@@ -65,9 +78,9 @@ default.
 
 | Verb | Runs |
 |---|---|
-| `agro node shell [name]` | an interactive `zsh` in the sandbox container, or an SSH login shell on a hand — see below |
+| `agro node shell [name]` | an interactive `zsh` in the sandbox container, an SSH login shell on a hand, or a `docker exec` login shell on a base — see below |
 | `agro restart [name]` | `docker-compose.sh restart` |
-| `agro node destroy <name> [--keep-volume] [--yes\|-y] [--provider <provider>] [--operator]` | for a name with a registry entry, `agro destroy <name>`; for each other name, the hand destroy — see below |
+| `agro node destroy <name> [--keep-volume] [--yes\|-y] [--provider <provider>] [--operator]` | for a name with a registry entry, `agro destroy <name>`; for each other name, the node destroy — see below |
 | `agro destroy [name] [--yes] [--keep-volume]` | `docker-compose.sh down -v`, then remove the registry entry; for a brain, remove the brain container and its home volume — see below |
 | `agro compose config` | `docker-compose.sh config` — the resolved compose file |
 | `agro egress log [name]` | print the last 1000 lines of the proxy access log; mark each denied line `DENIED` — needs `access.egress: "allowlist"` |
@@ -86,7 +99,7 @@ default.
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--docker-socket] [--volume <volume>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--docker-socket]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage hands and console VMs, and move projects to them over SSH — see below |
+| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--docker-socket]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -108,16 +121,18 @@ for one release. Each alias prints one line on stderr, then runs:
 
 The stderr lines use backticks where this table shows single quotes.
 
-`agro node destroy <name>` is a plain alias:
+`agro node destroy <name>` selects its target by the name:
 
 - When `<name>` has a registry entry under `~/.agro/sandboxes/`,
   `agro node destroy <name>` runs `agro destroy <name>`. It passes
   `--keep-volume`, `--yes`, and `-y` when given. `agro destroy` keeps the typed-name confirmation.
-- For each other name, `agro node destroy <name>` runs the hand destroy with
-  the same arguments. `--provider` or `--operator` always selects the hand
-  destroy. The hand destroy refuses a brain and refuses `--keep-volume`.
-- To remove a docker brain without a registry entry, run
-  `agro destroy <brain>` on the host.
+- For each other name, `agro node destroy <name>` destroys the node of the
+  selected provider. `--provider` or `--operator` always selects this path.
+- To remove a docker brain, run
+  `agro node destroy <brain> --provider docker` on the host. The command asks
+  for the typed brain name. `--keep-volume` applies only to a brain on this
+  path. See
+  [the confirmation policy](#agro-destroy-and-its-confirmation-policy).
 
 ## Removed verbs
 
@@ -126,13 +141,13 @@ its door. Each lifecycle step keeps a door:
 
 | Step | Removed verb | Door |
 |---|---|---|
-| create a brain | `sandbox install` | `agro node create --provider docker --docker-socket`, on the host |
+| create a brain | `sandbox install` | `agro node create --provider docker --profile brain`, on the host |
 | list nodes | `sandbox list`, `ps` | `agro node list` |
 | stop and start | `stop` | `agro node pause <name>`, then `agro node resume <name>` |
 | upgrade the CLI | none | `agro update` in the node, `agro node update <hand>` for a hand |
-| change the baselayer | `sandbox upgrade` | `agro node recreate <name>` |
+| change the baselayer | `sandbox upgrade` | for a registry sandbox, the move to a brain below; `agro node recreate <name>` keeps the image of a node |
 | enter | none | `agro node shell <name>` |
-| tear down | none | `agro node destroy <name>`; for a docker brain without a registry entry, `agro destroy <name>` on the host |
+| tear down | none | `agro node destroy <name>`; for a docker brain, `agro node destroy <name> --provider docker` on the host |
 | read logs | `logs` | no door: Herdr panes and named tmux sessions hold the process output |
 
 `agro node` verbs other than `shell` and `destroy` act only on a node that
@@ -144,16 +159,17 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
 - To read the container log, run `docker logs <name>`. This is a recovery
   path.
 - To change the baselayer or apply a configuration change, move the sandbox
-  to a `mifunetu` brain, then recreate the brain:
+  to a `mifunetu` brain:
   1. Run `agro node destroy <name> --keep-volume`.
-  2. Run `agro node create --provider docker --name <name> --docker-socket --volume <volume>`.
+  2. Run `agro node create --provider docker --name <name> --profile brain --volume <volume>`.
      `<volume>` is the home volume of the sandbox, `<name>_workspace`.
   3. Run `agro node shell <name>`.
-  4. Run `agro node recreate <name>` for each later change.
 
   Step 1 removes the container and the registry entry and keeps the home
-  volume. Step 2 mounts that volume at `/home/sandbox` and keeps each file in
-  it. Step 2 installs `agro` only when the home has no `~/.local/bin/agro`.
+  volume. Step 2 mounts that volume at `/home/sandbox` and keeps the other
+  files in it. Step 2 installs `agro` only when the home has no
+  `~/.local/bin/agro`. Then step 2 runs the workspace step and the harness
+  step of a brain create.
 
 ## How a verb finds your sandbox
 
@@ -184,15 +200,18 @@ With a name, `agro node shell` resolves the name in this order:
 | Result | Action |
 |---|---|
 | A registered sandbox and no hand | run `docker exec -it -u sandbox <container> zsh` |
-| No registered sandbox and one hand | run `ssh -t <ssh options> -- <ssh destination> zsh -l` |
+| No registered sandbox and one hand with sshd | run `ssh -t <ssh options> -- <ssh destination>` with `zsh -l`, or with the login shell of the user when the hand has no `zsh` |
+| No registered sandbox and one docker base | run the same login shell through `docker exec -it --user sandbox -w /home/sandbox <container id>` |
 | A registered sandbox and a hand | exit 1 with an `ambiguous` error that names the provider of the hand |
 | Hands of two or more providers | exit 1 with an `ambiguous` error that names each provider |
 | No sandbox and no hand | exit 1 with an error that lists the registered sandboxes, the hand names, and each failed provider |
-| One hand with no SSH destination | exit 1 with an error that names `agro node resume <name> --provider <provider>` |
+| One hand with no SSH destination, or one stopped base | exit 1 with an error that names `agro node resume <name> --provider <provider>` |
 
 - The SSH options are the options of `agro node exec`: the pinned host key
   alias, and the port of a host-mode docker hand.
-- On a docker hand or a console hand, the shell runs as the user `sandbox`
+- A base has no sshd. Run `agro node shell <base>` on the host or a brain,
+  where Docker is reachable.
+- On a docker node or a console hand, the shell runs as the user `sandbox`
   with the home `/home/sandbox`.
 - On an exe.dev hand, the user comes from the SSH destination of the exe.dev
   hand.
@@ -345,8 +364,9 @@ next (on the host): agro node recreate <name>
 
 `<name>` is `SANDBOX_NAME` of the node, else the literal `<name>`. A
 CLI-only release keeps the contract, so the update needs no new image and
-recreates no container. Only a NEEDS-IMAGE release needs a new image. A
-registry sandbox moves to a node before `agro node recreate`; see
+recreates no container. Only a NEEDS-IMAGE release needs a new image.
+`agro node recreate` keeps the image of the node. `agro node create` runs the
+image of the CLI version. To move a registry sandbox to a node, see
 [Removed verbs](#removed-verbs).
 
 ## Equipping a checkout: `agro vendor`
@@ -458,7 +478,7 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when neither a harness root nor that prefix exists | reports the real state of this environment |
 | `agro tool setup t3-mobile` | acts on the host | acts in the sandbox |
 | `agro clipboard start/stop` | refuses; enter the existing sandbox | manages the detached project upload service |
-| `agro node shell` | `docker exec` into the container, or `ssh` to a hand | opens a local `zsh`, or `ssh` to a hand |
+| `agro node shell` | `docker exec` into the container or a base, or `ssh` to a hand | opens a local `zsh`, `docker exec` into a base, or `ssh` to a hand |
 
 `agro harness` and `agro tool` treat an unspawnable container runtime as an
 unreachable sandbox. On a host with no Docker, `install`, `uninstall`, `list` and
@@ -624,7 +644,7 @@ If a required tool is unavailable on the hand, stop and report the capability ga
 
 ```bash
 agro node create --project <owner>/<repo>   # create a hand, push the current branch
-agro node list                              # every provider: NAME, PROVIDER, STATUS, DESC
+agro node list                              # every provider, in one table
 agro node exec 4 --project <owner>/<repo> -- npm test
 agro node fetch 4 --project <owner>/<repo>  # git fetch hand-4 in the brain project
 agro node destroy 4                         # destroy one hand after a confirmation
@@ -653,20 +673,25 @@ agro node fetch agro-sbx-dev-001 --project <owner>/<repo>  # git fetch hand-agro
 
 - The command exits 0 when at least one provider answers. The command exits 1
   when no provider answers.
-- The text output is one table with the columns `NAME`, `PROVIDER`, `STATUS`,
-  and `DESC`. `DESC` shows `-` when the hand has no description. A list with
-  no hand prints `no hands`.
+- The text output is one table with the columns `NAME`, `PROVIDER`, `PROFILE`,
+  `SIZE`, and `STATUS`. A list with no hand prints `no hands`.
+- A `-` marks a value that the provider does not supply or that `agro` cannot
+  read. An exe.dev row has no `PROFILE` and no `SIZE`.
+- `SIZE` is the spec name. When the container limits of a docker node differ
+  from the [`--spec` table](#docker-hands), `SIZE` shows the limits. For
+  example, `2c/4g` means 2 CPUs and 4 GiB.
 - This table replaces the per-provider text output of earlier releases. A
   script that parses the text output must change. Use `--json` in scripts.
-- `--json` prints the keys of each provider, plus the keys `provider` and
-  `desc`. `desc` is `null` when the hand has no description.
+- `--json` prints the keys of each provider, plus the keys `provider`,
+  `profile`, `size`, and `desc`. An absent value is `null`. `desc` is the
+  description of the hand. The text output does not show the description.
 - `--provider <p>` lists only the hands of provider `<p>`, in the same table.
   When the preflight of `<p>` fails, the command exits 2.
 
 ### Hand descriptions
 
-A description is a short text that tells agents the purpose of a hand. The
-`DESC` column of `agro node list` shows the description.
+A description is a short text that tells agents the purpose of a hand. The key
+`desc` of `agro node list --json` holds the description.
 
 ```bash
 agro node create --provider docker --name web --desc "web app test runner"
@@ -675,12 +700,12 @@ agro node describe web "web app test runner" --provider docker
 
 - `create --desc "<text>"` stores `<text>` for each created hand. With
   `--count <N>`, each created hand gets the same description.
-- `agro node describe <hand> "<text>"` finds `<hand>` with the selected
-  provider: `--provider`, else `hands.provider`, else `console`. Then the
-  command stores `<text>` and prints `described <hand>`. A second
-  `describe` replaces the description.
-- When the provider does not find `<hand>`, `agro node describe` exits 1 and
-  writes nothing.
+- `agro node describe <hand> "<text>"` finds `<hand>` on any provider, like
+  `agro node list`. With `--provider <p>`, it finds `<hand>` with provider
+  `<p>` only. Then the command stores `<text>` and prints `described <hand>`.
+  A second `describe` replaces the description.
+- When the command does not find `<hand>`, it exits 1 and writes nothing. The
+  result is the same when two or more providers have a hand with the name.
 - When the write fails, `create` still prints the created hands, and both
   verbs exit 1.
 - The descriptions are in `${AGRO_HOME:-~/.agro}/hands.json`. Each key is
@@ -710,6 +735,8 @@ agro node update web --json   # one JSON line
   provider `<p>` only.
 - The command runs `agro update --version <brain version>` on the hand over
   SSH. The hand runs [the staged update](#the-staged-update).
+- The command refuses a base and exits 1, because a base has no sshd and no
+  `agro` CLI.
 - On success, the command prints `<hand>: <old> -> <new>`, or
   `<hand>: already at <version>`, and exits 0.
 - When the hand needs a new image, the command prints
@@ -739,10 +766,13 @@ agro node update web --json   # one JSON line
 - `create --clone <owner>/<repo>` clones
   `https://github.com/<owner>/<repo>.git` on the hand with the git credential of
   the hand. The brain pushes nothing.
-- `agro node exec` is SSH transport, not a container or runtime boundary.
+- `agro node exec` is a transport, not a container or runtime boundary.
   It runs the command after the first `--` over SSH and exits with the command's exit status.
+  For a docker base, it runs the command through `docker exec` as the user `sandbox`.
   `--project` runs the command in the project folder of the hand.
   The hand itself supplies the isolation from the brain.
+- `create --project`, `create --clone`, `fetch`, and `update` refuse a base
+  and exit 1.
 - `agro node fetch` runs `git fetch` for the brain remote in the brain project.
   Commit the result on the hand before you fetch. A fetch transfers commits only.
 - SSH uses the default brain key. The first contact accepts the host key, and
@@ -750,8 +780,10 @@ agro node update web --json   # one JSON line
   new host key.
 - `agro node fork <hand>` copies the hand with its credentials. `--name` sets
   the fork name.
-- `agro node destroy` asks for a confirmation. `--yes` skips the confirmation.
-- `agro node` owns hand selection, SSH transport, and git movement. The
+- `agro node destroy` asks for a confirmation. For a docker brain, it asks for
+  the typed brain name. `--yes` skips each confirmation. For a brain, `--yes`
+  without `--keep-volume` deletes the home volume without a question.
+- `agro node` owns hand selection, transport, and git movement. The
   command that `agro node exec` runs on the hand owns application execution:
   tests, builds, and installs.
 - `create --project` is the only verb that pushes a branch. To put a project on
@@ -884,9 +916,13 @@ agro node update web --json   # one JSON line
   keys. Without `--ssh-key`, `check` finds `~/.ssh/id_ed25519.pub` there. The
   command prints one line for the SSH key check, the free tier eligibility, and
   the org credit. The credit line never changes the exit status.
-- `--profile`, `--docker`, `--t3`, `--code-server`, `--desktop`,
-  `--disposable`, `--ssh-key`, `--count`, `--json` on `create`, and the `check` verb apply only to console
-  hands. The exe.dev and docker providers refuse them and exit 1.
+- `--docker`, `--t3`, `--code-server`, `--desktop`, `--disposable`,
+  `--ssh-key`, `--count`, `--idle-timeout`, `--json` on `create`, and the
+  `check` and `lifecycle` verbs apply only to console hands. The exe.dev and
+  docker providers refuse them and exit 1.
+- The `--profile` values `agro` and `sandbox` apply only to console hands. A
+  docker node takes the [docker profiles](#profiles). The exe.dev provider
+  refuses `--profile` and exits 1.
 
 ### exe.dev hands
 
@@ -937,7 +973,8 @@ agro node update web --json   # one JSON line
   `agro-hand-foo`. A short id prefix never matches a hand. After the label
   check, each verb acts on the hand by its full container id.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
-  `agro.hand.name=<name>`, and `agro.hand.spec=<spec>`. The named volume
+  `agro.hand.name=<name>`, `agro.hand.spec=<spec>`, and
+  `agro.hand.profile=<profile>`. The named volume
   `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
   The brain pins the host key by the full container id.
 - Each hand has the label `agro.hand.mode=container` or
@@ -945,6 +982,8 @@ agro node update web --json   # one JSON line
   other mode. `list` shows no SSH host for that hand. `exec` and `fetch` exit
   1 with
   `hand <name> was created by a brain in <mode> mode; run this verb from a brain in <mode> mode`.
+  `agro node shell` reaches a base of either mode through `docker exec`. The
+  host recreates a hand of either mode, and the new container keeps the mode.
 - Host keys: a fork and a recreated hand get new sshd host keys. A restart of
   a hand keeps the sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
@@ -981,15 +1020,19 @@ agro node update web --json   # one JSON line
   includes the label `devcontainer.metadata=[{"remoteUser":"sandbox"}]`, so
   VS Code "Attach to Running Container" attaches as `sandbox`. The spec also
   includes `SANDBOX_NAME=<name>` and the agro `zsh` prompt seed. The new
-  container keeps the hand name, the image, the volume `agro-hand-<name>` at
-  `/home/sandbox`, the hand labels, the spec caps, and the network mode. It
+  container keeps the hand name, the image, the home volume at
+  `/home/sandbox`, the profile, the spec label, and the network mode. It also
+  keeps the CPU and memory limits of the old container. It
   gets a new owner value and a new container id.
 - Before a change, `recreate` runs `docker diff` on the old container. It
   ignores the paths that each start writes: `/etc/ssh` and below,
   `/run/sshd`, and `/run/sshd.pid` from the start script, and the `--init`
   mount point `/usr/sbin/docker-init`. It ignores the login records that sshd
-  writes at each SSH login: `/var/log/wtmp`, `/var/log/btmp`,
-  `/var/log/lastlog`, and `/run/utmp`. It also ignores the `C` entries of
+  writes at each SSH login: `/var/log/wtmp`, `/var/log/wtmp.db`,
+  `/var/log/btmp`, `/var/log/lastlog`, `/run/utmp`, and `/run/motd.dynamic`.
+  For a brain, it ignores the guard files, the group files in `/etc`, and the
+  socket mount point that each brain start writes.
+  It also ignores the `C` entries of
   their parent folders, such as `/etc`, `/run`, `/usr`, `/usr/sbin`, `/var`,
   and `/var/log`, when no other change is below them. It also ignores
   `/home/sandbox`.
@@ -1000,7 +1043,8 @@ agro node update web --json   # one JSON line
   hand. Recreate discards these changes.
 - `recreate` stops a running old container and renames it to
   `agro-hand-<name>-recreate-old`. Then it starts the new container under the
-  hand name, waits for sshd, and seeds the prompt. On success it removes the
+  hand name, waits for sshd, and seeds the prompt. A base has no sshd, so
+  `recreate` does not wait for it. On success it removes the
   old container. On failure it removes the new container, renames the old
   container back, starts the old container if the old container was running, and exits 1.
   `recreate` never removes the hand volume. `recreate` keeps the run state:
@@ -1014,10 +1058,13 @@ agro node update web --json   # one JSON line
   recreate. When a container has that name too, the command exits 1, names
   both containers and their ids, and names the remedy
   `docker rm agro-hand-<name>-recreate-old` after you check the new container.
-- `recreate` exits 1 for a paused hand, for a hand that a brain in the other
-  mode created, and for a hand without its labeled volume. `recreate` and
-  `--discard-container-changes` apply only to docker hands. With another
-  provider, the command exits 1 and names the docker provider.
+- `recreate` exits 1 for a paused hand. It also exits 1 for a hand without its
+  labeled volume, unless the hand mounts another home volume.
+- The host recreates a hand of either mode, and the new container keeps the
+  mode of the old container. A brain in a container recreates only a hand of
+  its own mode, and exits 1 for a hand of the other mode.
+- `recreate` and `--discard-container-changes` apply only to docker hands. With
+  another provider, the command exits 1.
 - `fork` copies the volume in a temporary copy container. The copy container
   has empty `agro.hand`, `agro.hand.name`, `agro.hand.spec`, and
   `agro.hand.owner` labels. The copy container has fixed caps: 1 GiB memory
@@ -1025,9 +1072,10 @@ agro node update web --json   # one JSON line
   apply to the copy container. The copy container runs with no network
   (`--network none`).
 - Readiness: before `create` and `fork` return, the command waits up to 30
-  seconds for sshd on IPv4 or IPv6. If sshd does not start, the command
+  seconds for sshd on IPv4 or IPv6. For a brain, the limit is 180 seconds. For
+  a base, the command does not wait for sshd. If sshd does not start, the command
   removes the new hand and exits 1. The error adds the `docker exec` failure
-  detail after the 30-second message.
+  detail after the time limit message.
 - The image is `ghcr.io/mifunedev/mifunetu:<CLI version>`. A dev or prerelease
   CLI build refuses `create` with `docker hands need a released CLI version`.
 - `create` pulls the image only when the image is missing. The pull uses an
@@ -1041,7 +1089,8 @@ agro node update web --json   # one JSON line
   Docker config folder: `DOCKER_CONFIG`, else `~/.docker`. The pull does not
   change these settings for a `unix://` or `npipe://` endpoint.
 - `create` installs the pinned `@mifune/agro@<CLI version>` and the pinned
-  `cc-safety-net` in the hand as the user `sandbox`, in four steps:
+  `cc-safety-net` in a hand or a brain as the user `sandbox`. A base gets no
+  install. The install has four steps:
   1. install: stage both packages in `~/.agro/cli/<CLI version>/` with one
      `npm i`.
   2. verify: the staged `cc-safety-net` must have the pinned version and an
@@ -1066,19 +1115,38 @@ agro node update web --json   # one JSON line
 
   | Door | Where | Result |
   |---|---|---|
-  | `agro node create --provider docker --name <brain> --docker-socket` | the host | a new brain with a new home volume and the pinned `agro` install |
-  | `agro node recreate <hand> --docker-socket` | the brain that created the hand | the hand graduates to a brain and keeps its name and its volume |
+  | `agro node create --provider docker --name <brain> --profile brain` | the host | a new brain with a home volume, the pinned `agro` install, a workspace, and a harness |
+  | `agro node recreate <hand> --docker-socket` | the host | the hand graduates to a brain and keeps its name and its volume |
 
-  The graduation runs the `recreate` checks first. When `recreate` refuses,
-  the graduation exits 1 and mounts no socket. A later
-  `agro node recreate <brain>` keeps the socket. After either door, run
+  Only the host creates, recreates, or destroys a brain. Inside a brain,
+  `create --profile brain`, `recreate --docker-socket`, `recreate` of a brain,
+  and `destroy` of a brain exit 1 before any change.
+- After the `agro` install, `create --profile brain` runs two setup steps in
+  the brain:
+  1. The workspace step runs `agro workspace create`.
+  2. The harness step runs `agro harness install <id>` in
+     `~/.agro/workspaces/harness`.
+
+  `--harness <id>` selects the harness. The default harness is `claude`.
+  `--harness` applies only to `--profile brain`. An unknown id exits 1 before
+  any change. When a setup step fails, `create` keeps the brain and exits 1.
+  The error names the failed step and the commands that complete the setup.
+- The graduation runs the `recreate` checks first. When `recreate` refuses,
+  the graduation exits 1 and mounts no socket. A base cannot graduate. A later
+  `agro node recreate <brain>` keeps the socket. After a graduation, run
   `agro node shell <brain>`, then `agro workspace create` and
-  `agro harness install <harness>` in the brain. These two verbs add their
+  `agro harness install <harness>` in the brain. The host cannot reach a brain
+  of container mode over SSH. For that brain, use the `docker exec` command in
+  [Attaching](#attaching-to-a-sandbox-or-a-hand-agro-node-shell-sandboxhand).
+- `agro workspace create` and `agro harness install` add their
   versions to `~/.agro/install-set.json`. `agro harness uninstall <harness>`
   removes the harness from that file.
-  `--docker-socket` mounts `/var/run/docker.sock`. When the Docker endpoint is
+- On `create`, `--docker-socket` is an alias of `--profile brain` for one
+  release. The alias prints one line on stderr. `create` refuses
+  `--docker-socket` with `--profile base` or `--profile hand`.
+- A brain mounts `/var/run/docker.sock`. When the Docker endpoint is
   another unix socket, for example rootless Docker or a custom `DOCKER_HOST`,
-  `create` and `recreate` refuse `--docker-socket` and exit 1.
+  `create --profile brain` and `recreate` to a brain exit 1.
 - At each start, a brain runs these steps as root, in this order:
   1. Install the pinned `cc-safety-net` in `/usr/local` and the Claude Code
      managed settings in `/etc/claude-code`.
@@ -1098,15 +1166,17 @@ agro node update web --json   # one JSON line
 - `create --volume <volume>` mounts an existing home volume at
   `/home/sandbox` in place of a new hand volume. `create` refuses a missing
   volume. `create` also refuses a volume in use by a container, running or
-  stopped. When the home has no `~/.local/bin/agro`, `create` runs the
-  pinned `agro` install. Other home files stay. `agro node destroy` of a
-  hand on such a volume removes the container and keeps the volume.
-- For a name without a registry entry, `agro node destroy <name>` refuses a
-  node with the Docker socket mount. The
-  command exits 1, names the home volume, names `agro destroy <name>`, and
-  removes no container and no volume. On the host, `agro destroy <name>`
-  removes the brain container and its home volume after the
-  [confirmation policy](#agro-destroy-and-its-confirmation-policy).
+  stopped. When the home of a hand or a brain has no `~/.local/bin/agro`,
+  `create` runs the pinned `agro` install. Other home files stay.
+  `agro node destroy` of a hand on such a volume removes the container and
+  keeps the volume. `agro node destroy` of a brain without `--keep-volume`
+  removes the volume.
+- On the host, `agro node destroy <brain> --provider docker` asks for the typed
+  brain name. Then it removes the brain container and the mounted home volume.
+  Without a terminal and without `--yes`, the command exits 1 and removes
+  nothing. `--keep-volume` keeps the home volume of a brain. For another node,
+  `--keep-volume` exits 1. See
+  [the confirmation policy](#agro-destroy-and-its-confirmation-policy).
 - `create` and `fork` write the agro `zsh` prompt to `/home/sandbox/.zshrc`
   as the user `sandbox`, only when the file is empty or missing. A non-empty
   `~/.zshrc` stays unchanged. Each hand gets `SANDBOX_NAME=<name>` in the
@@ -1115,21 +1185,39 @@ agro node update web --json   # one JSON line
   gets the prompt when the copied `~/.zshrc` is empty.
 - Only the default brain SSH public key goes to the hand. No token, secret
   file, or private key goes to the hand. If the brain SSH public key does not
-  exist, `create` exits 1.
-- Each container start writes the brain public key to the root-owned file
+  exist, `create` exits 1. A base gets no key and needs no key.
+- Each start of a hand or a brain writes the brain public key to the root-owned file
   `/etc/ssh/agro_authorized_keys/sandbox`. sshd reads that file and the
   `.ssh/authorized_keys` file of the user. The start script never writes to
   the hand volume. A key that a user adds to the user `authorized_keys`
   file on the hand stays after a restart.
-- `--spec nN` gives the hand N CPUs and 2N GiB memory. N is an integer from 1
-  to the host CPU count. The default spec is `n2`. `fork` takes the spec of the
-  source hand. `fork --spec` sets another spec.
-- Each hand always gets these caps:
+- `--spec` sets the CPUs and the memory of a docker node:
+
+  | `--spec` | CPUs | Memory |
+  |---|---|---|
+  | `n2` | 1 | 2 GiB |
+  | `n4` | 2 | 4 GiB |
+  | `n8` | 4 | 8 GiB |
+  | `n16` | 4 | 16 GiB |
+  | `n32` | 8 | 32 GiB |
+  | `n64` | 8 | 64 GiB |
+
+  The default spec is `n4`. Another value exits 1. With `--spec`, `create` and
+  `fork` print one line on stderr with the new meaning and the old meaning:
+  `--spec <spec> on docker now means <new size>; it meant <old size> before this release`.
+- `--cpus <n>` sets the CPUs: a positive number up to the host CPU count, with
+  at most two decimals. `--memory <size>` sets the memory: `<N>g` or `<N>m`, at
+  least `512m`. Each flag replaces the value of the spec. The label keeps the
+  spec name. Without `--cpus`, a spec with more CPUs than the host exits 1.
+- Without `--spec`, `--cpus`, and `--memory`, `fork` keeps the CPU and memory
+  limits of the source. `recreate` keeps the limits of the old container and
+  takes none of these flags.
+- Each docker node always gets these caps:
 
   | Cap | `docker run` flags |
   |---|---|
-  | Memory | `--memory 2Ng --memory-swap 2Ng` (swap off) |
-  | CPU | `--cpus N` |
+  | Memory | `--memory <memory> --memory-swap <memory>` (swap off) |
+  | CPU | `--cpus <cpus>` |
   | Processes | `--pids-limit 1024` |
   | OOM priority | `--oom-score-adj 1000` |
   | Restart | `--restart unless-stopped` |
@@ -1185,7 +1273,8 @@ agro node update web --json   # one JSON line
   gone. Run `agro node destroy <hand>` to remove each hand.
 - Without `/.dockerenv` and `/run/.containerenv`, the brain uses host mode. A
   VM booted from the AGRO image has neither file and uses host mode. In host mode, the hand publishes sshd on `127.0.0.1`
-  with an ephemeral port. Each call reads the port with `docker port`.
+  with an ephemeral port. Each call reads the port with `docker port`. A base
+  publishes no port.
 - In host mode, the Docker endpoint must be local. The endpoint is
   `DOCKER_HOST`, else the endpoint of the current docker context. The
   endpoint must be a `unix://` or `npipe://` socket, or a local TCP endpoint:
@@ -1203,7 +1292,7 @@ agro node update web --json   # one JSON line
   the hand. A plain `git fetch hand-<name>` does not know the port.
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on
   `PATH`. `exec`, `fetch`, and `create --project` use SSH as for the other
-  providers. Docker `create --project` marks each remote that it creates with
+  providers. `exec` on a base uses `docker exec` and `sh -lc`. Docker `create --project` marks each remote that it creates with
   `git config remote.<remote>.agroHand docker`. If the brain remote
   `hand-<name>` exists and has this marker, `create --project` points the
   remote at the new hand. The command then prints
@@ -1214,18 +1303,20 @@ agro node update web --json   # one JSON line
   remote without the marker, and for console and exe.dev hands,
   `create --project` fails when the remote exists.
 - `create` prints the name, the status, the spec, and the SSH host. A host
-  brain also gets the SSH port. `list --json` prints `name`, `status`,
-  `spec`, `sshHost`, `sshPort`, `provider`, and `desc` for each hand.
+  brain also gets the SSH port. `list --json` prints `name`, `provider`,
+  `profile`, `size`, `status`, `spec`, `sshHost`, `sshPort`, `desc`, and
+  `installSet` for each docker node. `spec` is the spec label. `installSet` is
+  the parsed `~/.agro/install-set.json` of a running hand, else `null`.
 - The verbs map to Docker commands:
 
   | Verb | Docker command |
   |---|---|
   | `list` | `docker ps -a --filter label=agro.hand=1` |
-  | `create` | `docker volume create`, `docker run`, then the agro install in the hand |
+  | `create` | `docker volume create`, `docker run`, then the agro install in a hand or a brain, then the setup steps of a brain |
   | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork-<owner value>`, a volume copy, then `docker run` |
   | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
   | `resume` | `docker start`; for a paused hand, `docker unpause` |
-  | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image; refused for a brain |
+  | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image; for a brain, `docker rm -f`, then `docker volume rm` of the home volume |
 
 - If `destroy` removes the container but not the volume, run
   `agro node destroy <name>` again. The second call removes the leftover
@@ -1240,15 +1331,15 @@ agro node update web --json   # one JSON line
 - Operator exception: the operator allows two changes to the brain container:
   `docker network connect agro-hands <brain>` and
   `docker network disconnect agro-hands <brain>`. The provider runs only
-  `docker network connect agro-hands <brain>`. No verb makes another change
-  to the brain container.
+  `docker network connect agro-hands <brain>`. A verb that runs in a brain
+  makes no other change to the container of that brain.
 - The two brain guards apply only to a brain in a container. One guard
   compares the host name, and the other guard compares the container id. A
   brain in host mode can give a hand the host name of the brain.
-- The docker provider refuses `--operator`, the `check` verb, and the
-  console-only `create` flags except `--spec`: `--disposable`, `--profile`,
-  `--docker`, `--t3`, `--code-server`, `--desktop`, `--ssh-key`, `--count`,
-  and `--json`. Each refusal exits 1.
+- The docker provider refuses `--operator`, the `check` and `lifecycle` verbs,
+  and the console-only `create` flags: `--disposable`, `--docker`, `--t3`,
+  `--code-server`, `--desktop`, `--ssh-key`, `--count`, `--idle-timeout`, and
+  `--json`. Each refusal exits 1.
 - Docker hands have no disk or IO caps, no GPUs, no desktop, and no Docker
   inside the hand. The provider uses only the local Docker host, not a remote
   Docker host.
@@ -1277,8 +1368,8 @@ you can omit `[name]`. `agro destroy` never destroys a hand.
 registry entry. See [One-release aliases](#one-release-aliases).
 
 `down -v` wipes the sandbox home volume, and that volume holds provider
-authentication. `agro destroy` is therefore the only lifecycle verb that asks
-before it runs. `agro destroy` names the volumes to delete, as read
+authentication. `agro destroy` and `agro node destroy` are therefore the only
+lifecycle verbs that ask before they run. `agro destroy` names the volumes to delete, as read
 from `.devcontainer/docker-compose.yml`, not hardcoded. Next, `agro destroy`
 requires you to type the sandbox name. Any other input, including a blank line or
 a wrong name, aborts with a non-zero exit and removes nothing.
@@ -1298,11 +1389,32 @@ sandbox and names a docker node with the Docker socket mount, `agro destroy <nam
 name with the same policy. Then it runs `docker rm -f` on the brain container
 and `docker volume rm` on its home volume.
 
-With `--keep-volume`, `agro destroy` keeps the home volume. For a registered
+`agro node destroy <brain> --provider docker` applies the same policy to a
+brain, also only on the host:
+
+- The command names the home volume and asks for the typed brain name. Another
+  input exits 1 and removes nothing.
+- `--yes` skips the typed name. Without `--keep-volume`, the command then
+  deletes the home volume.
+- Without a terminal and without `--yes`, the command exits 1 and removes
+  nothing.
+
+For a hand or a base, `agro node destroy` asks a yes or no question.
+
+With `--keep-volume`, both commands keep the home volume. For a registered
 sandbox, the command runs `docker-compose.sh down` without `-v` and removes
 the registry entry. For a brain, the command removes only the container. Mount
 the kept volume on a new brain with
-`agro node create --provider docker --name <name> --docker-socket --volume <volume>`.
+`agro node create --provider docker --name <name> --profile brain --volume <volume>`.
+When the kept volume is `agro-hand-<old>`, use a `<name>` other than `<old>`.
+`create` refuses a name whose `agro-hand-<name>` volume exists.
+
+:::danger A second destroy deletes a kept hand volume
+After `--keep-volume`, do not run `agro node destroy <old>` again. With no
+container, that command treats the kept `agro-hand-<old>` volume as a leftover.
+The command deletes the volume after a yes or no question, when the volume is
+10 minutes old or older.
+:::
 
 ## `agro compose config`, not `agro config`
 

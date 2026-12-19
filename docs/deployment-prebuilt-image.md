@@ -4,15 +4,15 @@ Each release publishes two images:
 
 | Image | Runs |
 |---|---|
-| `ghcr.io/mifunedev/mifunetu:<X.Y.Z>` | each docker node: sandbox, hand, and brain |
+| `ghcr.io/mifunedev/mifunetu:<X.Y.Z>` | each docker node: base, hand, and brain |
 | `ghcr.io/mifunedev/agro:<X.Y.Z>` | VM image mode, and each registry sandbox (`agro-sbx-*`) before its move to `mifunetu` |
 
-A node gets its tier from installs, not from the image. See
-[Lifecycle commands → Tiers](lifecycle-commands.md#tiers). To create a brain,
-run `agro node create` on the host:
+A node gets its profile from `agro node create --profile`, not from the image.
+See [Lifecycle commands → Profiles](lifecycle-commands.md#profiles). To create a
+brain, run `agro node create` on the host:
 
 ```bash
-agro node create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --profile brain
 agro node shell <name>   # attach as the sandbox user
 ```
 
@@ -39,7 +39,7 @@ sets the pnpm version. The image holds no agro, no bun, and no
 | File | Purpose |
 |---|---|
 | `/etc/mifunetu-contract` | the baselayer contract of the image; see [NEEDS-IMAGE](lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image) |
-| `/etc/profile.d/mifunetu-tier.sh` | the login banner: the node name, the tier, the home volume, and the next step |
+| `/etc/profile.d/mifunetu-tier.sh` | the login banner: the node name, the profile, the home volume, and the next step |
 | `/etc/zsh/mifunetu.zshrc` | the image `zsh` default: a colored prompt with the user, the node name, the path, and the git branch, and colored `ls` and `grep` output |
 
 A user `~/.zshrc` overrides the image `zsh` default.
@@ -52,8 +52,10 @@ no SSH host keys. Before you start `sshd`, run `ssh-keygen -A` as root.
 
 ## Run a sandbox
 
-A sandbox is the baselayer under docker. No `agro` verb creates a sandbox.
-Start the image with `docker run`, and put `/home/sandbox` on a named volume:
+To run the image as a managed node, run
+`agro node create --provider docker --name <name> --profile base`. To run the
+image without `agro`, start the image with `docker run`, and put
+`/home/sandbox` on a named volume:
 
 ```bash
 docker run -it --init --name <name> \
@@ -63,9 +65,9 @@ docker run -it --init --name <name> \
 ```
 
 Without the `/home/sandbox` volume, a container removal deletes every login and
-every edit. The banner prints tier `sandbox`. A hand also needs the network
-`agro-hands`, `sshd`, and a home volume. Only `agro node create` gives a node
-these three parts. See
+every edit. The banner prints `profile: base`. `agro node list` does not show
+this container. A hand also needs `sshd` and the `agro` CLI. Only
+`agro node create` creates a hand. See
 [Lifecycle commands → Docker hands](lifecycle-commands.md#docker-hands).
 
 ## The agro image
@@ -79,7 +81,7 @@ a new docker node from the agro image. The image stays for two uses:
   runs systemd as PID 1, and systemd runs `agro-bootstrap.service`. Issue
   [#1755](https://github.com/mifunedev/agro/issues/1755) tracks the end of
   life of the image.
-- A registry sandbox that existed before the tier model. `agro node shell`,
+- A registry sandbox that existed before the docker profiles. `agro node shell`,
   `agro restart`, `agro destroy`, and `agro compose config` act on the
   sandbox. The fields `image.ref`, `image.mode`, and `image.pullPolicy` are in
   [Configuration → Prebuilt image](configuration.md#prebuilt-image).
