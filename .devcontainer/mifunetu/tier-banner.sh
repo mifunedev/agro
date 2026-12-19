@@ -29,12 +29,12 @@ mifunetu_tier_banner() (
     else
       next="curl -fsSL https://mifune.dev/install.sh | sh"
     fi
-  elif [ -e "$root/var/run/docker.sock" ]; then
+  elif [ -S "$root/var/run/docker.sock" ]; then
     profile=brain
     next="agro node create --provider docker --name <hand>"
-  elif [ -e "$root/etc/ssh/sshd_config.d/agro.conf" ] && [ "${SANDBOX_NETWORK:-}" = agro-hands ]; then
+  elif [ -e "$root/etc/ssh/sshd_config.d/agro.conf" ]; then
     profile=hand
-    next="agro node recreate $name --docker-socket (on the host)"
+    next="agro node recreate $name --provider docker --docker-socket (on the host)"
   else
     profile=base
     next="agro node create --provider docker --name <name> (on the brain)"

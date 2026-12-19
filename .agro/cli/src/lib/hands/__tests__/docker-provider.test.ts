@@ -97,7 +97,6 @@ function setup(script: Script, over: Partial<DockerDeps> = {}) {
       temps.removed.push(path);
     },
     randomHex: () => "c0ffee",
-    now: () => NOW,
     home: () => "/home/brain",
     ...over,
   };
@@ -157,11 +156,9 @@ const noObject = (what: string): RunResult => ({ status: 1, stdout: "", stderr: 
 const NET_LABEL = key("network", "inspect", "--format", '{{index .Labels "agro.hand.network"}}', "agro-hands");
 const NET_CREATE = key("network", "create", "--label", "agro.hand.network=1", "agro-hands");
 const brainConnect = (host = BRAIN_HOST) => key("network", "connect", "agro-hands", host);
-const volumeCreated = (name: string) => key("volume", "inspect", "--format", "{{.CreatedAt}}", `agro-hand-${name}`);
 const imageTags = (name: string) => key("image", "ls", "--format", "{{.Tag}}", `agro-hand-${name}`);
-const volumeUsers = (name: string) => key("ps", "-a", "-q", "--filter", `volume=agro-hand-${name}`);
-const NOW = Date.parse("2026-12-01T12:00:00Z");
-const OLD_VOLUME = ok("2026-12-01T11:00:00Z\n");
+const volumeRemedy = (name: string) =>
+  `it can hold kept data; mount it on a new node that has another name with --volume agro-hand-${name}, or delete it with docker volume rm agro-hand-${name}`;
 const CLEANUP_OK: Script = {
   [key("rm", "-f", ID)]: ok(),
   [key("rm", "-f", ID2)]: ok(),
@@ -1065,7 +1062,7 @@ describe("docker provider pinned install", () => {
     const { provider, calls } = setup(created({ [installStep("alpha", "verify")]: { status: 1, stdout: "", stderr: `${stderr}\n` } }));
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: `agro install on hand alpha failed at step verify: docker exec failed with status 1: ${stderr}; the hand container stays; run agro node destroy alpha`,
+      error: `agro install on hand alpha failed at step verify: docker exec failed with status 1: ${stderr}; the hand container stays; run agro node destroy alpha --provider docker`,
     });
     const ran = execScripts(calls).map((args) => args.at(-1));
     expect(ran).not.toContain(scriptOf("link"));
@@ -1084,7 +1081,7 @@ describe("docker provider pinned install", () => {
       const { provider, calls } = setup(created({ [installStep("alpha", step)]: { status: 1, stdout: "", stderr: "npm ERR! boom\n" } }));
       expect(await provider.create({ name: "alpha" }, silent)).toEqual({
         ok: false,
-        error: `agro install on hand alpha failed at step ${step}: docker exec failed with status 1: npm ERR! boom; the hand container stays; run agro node destroy alpha`,
+        error: `agro install on hand alpha failed at step ${step}: docker exec failed with status 1: npm ERR! boom; the hand container stays; run agro node destroy alpha --provider docker`,
       });
       const ran = execScripts(calls).slice(2).map((args) => args.at(-1));
       expect(ran).toEqual(STEPS.slice(0, STEPS.findIndex((s) => s.step === step) + 1).map((s) => s.script));
@@ -1106,7 +1103,7 @@ describe("docker provider pinned install", () => {
     expect(result.ok).toBe(false);
     if (!result.ok) {
       expect(result.error).toMatch(/^agro install on hand alpha failed at step verify: /);
-      expect(result.error).toMatch(/; the hand container stays; run agro node destroy alpha$/);
+      expect(result.error).toMatch(/; the hand container stays; run agro node destroy alpha --provider docker$/);
     }
     expect(execScripts(calls).map((args) => args.at(-1))).not.toContain(scriptOf("link"));
     expect(execScripts(calls).map((args) => args.at(-1))).not.toContain(scriptOf("record"));
@@ -1459,7 +1456,7 @@ describe("docker provider lifecycle verbs", () => {
     });
     expect(await provider.destroy("alpha")).toEqual({
       ok: false,
-      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy alpha on the host to remove the brain and its volume`,
+      error: `refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy alpha --provider docker on the host to remove the brain and its volume`,
     });
     expect(mutations(calls)).toEqual([]);
   });
@@ -1728,19 +1725,19 @@ describe("docker provider owner nonce", () => {
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "a volume named agro-hand-alpha already exists; run agro node destroy alpha to remove a leftover volume after the volume is 10 minutes old",
+      error: `a volume named agro-hand-alpha already exists; ${volumeRemedy("alpha")}`,
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "create")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
   });
 
-  it("names docker volume rm for an existing volume that is not a hand volume", async () => {
+  it("names both volume remedies for an existing volume that is not a hand volume", async () => {
     const { provider, calls } = setup(
       createScript("alpha", { [volumeExists("alpha")]: ok("agro-hand-alpha\n"), [volumeLabels("alpha")]: ok("\t\n") }),
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "a volume named agro-hand-alpha already exists and is not a hand volume; remove it with docker volume rm agro-hand-alpha",
+      error: `a volume named agro-hand-alpha already exists and is not a hand volume; ${volumeRemedy("alpha")}`,
     });
     expect(dockerRuns(calls)).toEqual([]);
   });
@@ -1811,8 +1808,7 @@ describe("docker provider owner nonce", () => {
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error:
-        "could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; run agro node destroy alpha to remove a leftover volume after the volume is 10 minutes old",
+      error: `could not verify the owner of volume agro-hand-alpha: docker volume inspect failed with status 1: Error response from daemon: timeout; the volume stays; ${volumeRemedy("alpha")}`,
     });
     expect(calls.some((c) => c.args[0] === "volume" && c.args[1] === "rm")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
@@ -1830,7 +1826,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker rm failed with status 1: permission denied; run agro node destroy alpha",
+        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker rm failed with status 1: permission denied; run agro node destroy alpha --provider docker",
     });
   });
 
@@ -1849,7 +1845,49 @@ describe("docker provider owner nonce", () => {
     });
   });
 
-  it("names the volume age in the destroy remedy when cleanup removes the container but not the volume", async () => {
+  it("names docker volume rm and then agro node destroy when a fork image and the volume stay", async () => {
+    const { provider, calls } = setup(
+      forkScript({
+        ...CLEANUP_OK,
+        [key(...COPY_ARGV)]: { status: 1, stderr: "cp: no space\n" },
+        [key("image", "rm", FORK_IMAGE)]: { status: 1, stderr: "conflict\n" },
+      }),
+    );
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error:
+        "docker run failed with status 1: cp: no space; cleanup failed: docker image rm failed with status 1: conflict; run docker volume rm agro-hand-copy, then agro node destroy copy --provider docker",
+    });
+    expect(calls.some((c) => c.args.join(" ") === "volume rm agro-hand-copy")).toBe(false);
+  });
+
+  it("names only docker volume rm when cleanup of a fork removes the image but not the volume", async () => {
+    const { provider } = setup(
+      forkScript({
+        ...CLEANUP_OK,
+        [key(...COPY_ARGV)]: { status: 1, stderr: "cp: no space\n" },
+        [key("volume", "rm", "agro-hand-copy")]: { status: 1, stderr: "volume is in use\n" },
+      }),
+    );
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error:
+        "docker run failed with status 1: cp: no space; cleanup failed: docker volume rm failed with status 1: volume is in use; run docker volume rm agro-hand-copy",
+    });
+  });
+
+  it("names only docker image rm when a losing fork leaves its image, so the remedy never reaches the winner", async () => {
+    const { provider } = setup(
+      forkScript({ [owner("copy")]: ok("beef01\n"), [key("image", "rm", FORK_IMAGE)]: { status: 1, stderr: "conflict\n" } }),
+    );
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
+      ok: false,
+      error:
+        "a volume named agro-hand-copy already exists; cleanup failed: docker image rm failed with status 1: conflict; run docker image rm agro-hand-copy:fork-c0ffee",
+    });
+  });
+
+  it("names docker volume rm when cleanup removes the container but not the volume", async () => {
     const { provider } = setup(
       createScript("alpha", {
         [hostRun("alpha")]: ok(`${ID}\n`),
@@ -1861,7 +1899,7 @@ describe("docker provider owner nonce", () => {
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
       error:
-        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker volume rm failed with status 1: volume is in use; run agro node destroy alpha after the volume is 10 minutes old",
+        "zshrc seed on hand alpha failed: docker exec failed with status 1: sh: denied; cleanup failed: docker volume rm failed with status 1: volume is in use; run docker volume rm agro-hand-alpha",
     });
   });
 
@@ -2128,13 +2166,12 @@ describe("docker provider exact-name references and brain guard", () => {
       [inspect("agro-hand-foo")]: inspectLine({ id: ID2, name: "agro-hand-foo" }),
       [volumeLabels("foo")]: ok("1\tfoo\n"),
       [volumeLabels("agro-hand-foo")]: ok("1\tagro-hand-foo\n"),
-      [volumeCreated("agro-hand-foo")]: OLD_VOLUME,
-      [key("volume", "rm", "agro-hand-agro-hand-foo")]: ok(),
-      [imageTags("agro-hand-foo")]: ok(""),
-      [volumeUsers("agro-hand-foo")]: ok(""),
     });
-    expect(await provider.destroy("agro-hand-foo")).toEqual({ ok: true, value: undefined });
-    expect(mutations(calls)).toEqual(["volume rm agro-hand-agro-hand-foo"]);
+    expect(await provider.destroy("agro-hand-foo")).toEqual({
+      ok: false,
+      error: `no docker hand named agro-hand-foo; volume agro-hand-agro-hand-foo stays; ${volumeRemedy("agro-hand-foo")}`,
+    });
+    expect(mutations(calls)).toEqual([]);
     expect(calls.some((c) => c.args.at(-1) === "agro-hand-foo" || c.args.at(-1) === ID2)).toBe(false);
   });
 
@@ -2535,7 +2572,7 @@ describe("docker provider stopped-source fork and placement mode", () => {
     const { provider, calls } = setup(forkScript({}, { state }));
     expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
       ok: false,
-      error: "fork needs a stopped source; run agro node pause alpha first",
+      error: "fork needs a stopped source; run agro node pause alpha --provider docker first",
     });
     expect(calls.map((c) => c.args.join(" "))).toEqual([inspect("agro-hand-alpha").slice(7)]);
   });
@@ -2602,69 +2639,53 @@ describe("docker provider stopped-source fork and placement mode", () => {
 });
 
 describe("docker provider destroy leftovers", () => {
+  const volumeCreated = key("volume", "inspect", "--format", "{{.CreatedAt}}", "agro-hand-alpha");
+  const volumeUsers = key("ps", "-a", "-q", "--filter", "volume=agro-hand-alpha");
   const leftover = (extra: Script = {}): Script => ({
     [inspect("agro-hand-alpha")]: noSuch("agro-hand-alpha"),
     [volumeLabels("alpha")]: ok("1\talpha\n"),
-    [volumeCreated("alpha")]: OLD_VOLUME,
+    [volumeCreated]: ok("2026-01-01T11:00:00Z\n"),
+    [volumeUsers]: ok(""),
     [key("volume", "rm", "agro-hand-alpha")]: ok(),
     [imageTags("alpha")]: ok("fork-c0ffee\nfork-beef01\nlatest\n"),
-    [volumeUsers("alpha")]: ok(""),
     [key("image", "rm", "agro-hand-alpha:fork-c0ffee")]: ok(),
     [key("image", "rm", "agro-hand-alpha:fork-beef01")]: ok(),
     ...extra,
   });
 
-  it("removes the fork images of a leftover volume before the volume", async () => {
-    const { provider, calls } = setup(leftover());
-    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
-    expect(mutations(calls)).toEqual(["image rm agro-hand-alpha:fork-c0ffee", "image rm agro-hand-alpha:fork-beef01", "volume rm agro-hand-alpha"]);
-  });
-
-  it("reports a fork image removal failure on the leftover path and keeps the volume", async () => {
-    const { provider, calls } = setup(
-      leftover({ [key("image", "rm", "agro-hand-alpha:fork-c0ffee")]: { status: 1, stderr: "Error: conflict: image is in use\n" } }),
-    );
+  it.each([
+    ["an old unused volume", {}],
+    ["a young volume", { [volumeCreated]: ok("2099-12-01T11:55:00Z\n") }],
+    ["a volume in use", { [volumeUsers]: ok(`${ID2}\n`) }],
+  ])("refuses a destroy without a container and keeps %s and the fork images", async (_, extra: Script) => {
+    const { provider, calls } = setup(leftover(extra));
     expect(await provider.destroy("alpha")).toEqual({
       ok: false,
-      error: "docker image rm failed with status 1: Error: conflict: image is in use",
-    });
-    expect(mutations(calls)).not.toContain("volume rm agro-hand-alpha");
-  });
-
-  it("refuses to remove a leftover volume younger than 10 minutes", async () => {
-    const { provider, calls } = setup(leftover({ [volumeCreated("alpha")]: ok("2026-12-01T11:55:00Z\n") }));
-    expect(await provider.destroy("alpha")).toEqual({
-      ok: false,
-      error: "volume agro-hand-alpha is less than 10 minutes old and may belong to a create in progress; retry later",
+      error: `no docker hand named alpha; volume agro-hand-alpha stays; ${volumeRemedy("alpha")}`,
     });
     expect(mutations(calls)).toEqual([]);
   });
 
-  it("refuses a leftover destroy while a container uses the volume", async () => {
-    const { provider, calls } = setup(leftover({ [volumeUsers("alpha")]: ok(`${ID2}\n`) }));
-    expect(await provider.destroy("alpha")).toEqual({
-      ok: false,
-      error: "volume agro-hand-alpha is in use by a container; retry later",
-    });
-    expect(mutations(calls)).toEqual([]);
+  it("keeps the volume that destroyBrain kept when destroy runs again for the same name", async () => {
+    const { provider, calls } = setup(leftover({ [key("rm", "-f", ID)]: ok() }));
+    const brain = { name: "alpha", id: ID, container: "agro-hand-alpha", volume: "agro-hand-alpha" };
+    expect(await provider.destroyBrain(brain, true)).toEqual({ ok: true, value: undefined });
+    expect((await provider.destroy("alpha")).ok).toBe(false);
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
   });
 
-  it("removes a labeled leftover volume next to an unrelated unlabeled container", async () => {
+  it("keeps a labeled volume next to an unrelated unlabeled container", async () => {
     const { provider, calls } = setup({
       [inspect("agro-hand-web")]: noSuch("agro-hand-web"),
       [inspect("web")]: inspectLine({ id: ID2, name: "web", label: "", handName: "", spec: "" }),
       [volumeLabels("web")]: ok("1\tweb\n"),
-      [volumeCreated("web")]: OLD_VOLUME,
-      [imageTags("web")]: ok(""),
-      [volumeUsers("web")]: ok(""),
-      [key("volume", "rm", "agro-hand-web")]: ok(),
     });
-    expect(await provider.destroy("web")).toEqual({ ok: true, value: undefined });
-    expect(calls.some((c) => c.args[0] === "rm")).toBe(false);
+    expect(await provider.destroy("web")).toEqual({
+      ok: false,
+      error: `no docker hand named web; volume agro-hand-web stays; ${volumeRemedy("web")}`,
+    });
     expect(calls.some((c) => c.args.at(-1) === "web" && c.args[3] === INSPECT_FORMAT)).toBe(false);
-    expect(calls.filter((c) => c.args[0] === "volume" && c.args[1] === "rm").map((c) => c.args[2])).toEqual([
-      "agro-hand-web",
-    ]);
+    expect(mutations(calls)).toEqual([]);
   });
 
   it("leaves a volume whose name label does not match", async () => {
@@ -3125,7 +3146,7 @@ describe("docker provider recreate", () => {
     );
     expect(await provider.recreate("alpha", true)).toEqual({
       ok: false,
-      error: "refusing to recreate alpha: it is paused; run agro node pause alpha to stop it first",
+      error: "refusing to recreate alpha: it is paused; run agro node pause alpha --provider docker to stop it first",
     });
     expect(mutations(calls)).toEqual([]);
   });
@@ -3718,7 +3739,7 @@ describe("docker provider create on an existing home volume", () => {
     const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
     expect(result).toEqual({
       ok: false,
-      error: `refusing to mount volume ${VOLUME}: it is in use by ${users.trim().split("\n").join(", ")}; remove the container first, for example with agro destroy <name> --keep-volume on the host`,
+      error: `refusing to mount volume ${VOLUME}: it is in use by ${users.trim().split("\n").join(", ")}; remove the container and keep the volume: docker rm -f <container> for a hand, or on the host, agro node destroy <name> --provider docker --keep-volume for a brain and agro node destroy <name> --keep-volume for a registered sandbox`,
     });
     expect(mutations(calls)).toEqual([]);
     expect(execs(calls)).toEqual([]);
@@ -3743,6 +3764,33 @@ describe("docker provider create on an existing home volume", () => {
     const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
     expect(result).toEqual({ ok: false, error: `sshd did not start in hand ${NAME} within 180 s` });
     expect(mutations(calls)).toEqual([movedArgv(NAME, true).join(" "), `rm -f ${ID}`]);
+  });
+
+  it.each([
+    ["a brain", true, ` --keep-volume`],
+    ["a hand", false, ""],
+  ])("names a destroy that keeps the mounted volume when the container of %s stays", async (_, socket, flag) => {
+    const { provider } = setup(
+      movedScript({
+        [key(...movedArgv(NAME, socket))]: ok(`${ID}\n`),
+        [seed(NAME)]: { status: 1, stderr: "sh: denied\n" },
+        [key("rm", "-f", ID)]: { status: 1, stderr: "permission denied\n" },
+      }),
+    );
+    expect(await provider.create({ name: NAME, dockerSocket: socket, volume: VOLUME }, silent)).toEqual({
+      ok: false,
+      error: `zshrc seed on hand ${NAME} failed: docker exec failed with status 1: sh: denied; cleanup failed: docker rm failed with status 1: permission denied; run agro node destroy ${NAME} --provider docker${flag}`,
+    });
+  });
+
+  it.each([
+    ["the agro probe", { [cliProbe(NAME)]: { status: 125, stderr: "daemon: timeout\n" } }],
+    ["the agro install", { [install(NAME)]: { status: 1, stderr: "npm ERR! boom\n" } }],
+  ])("names a destroy that keeps the mounted volume of a brain when %s fails", async (_, extra: Script) => {
+    const { provider } = setup(movedScript(extra));
+    const result = await provider.create({ name: NAME, dockerSocket: true, volume: VOLUME }, silent);
+    if (result.ok) throw new Error("expected a failure");
+    expect(result.error).toMatch(new RegExp(`; the hand container stays; run agro node destroy ${NAME} --provider docker --keep-volume$`));
   });
 
   it("destroy of a hand on that volume removes the container and keeps the volume", async () => {

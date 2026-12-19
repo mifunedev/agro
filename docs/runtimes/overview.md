@@ -15,7 +15,7 @@ AGRO runs on a Docker container. Docker is the only provisionable runtime.
 Run these commands on the host:
 
 ```bash
-agro node create --provider docker --docker-socket   # create a brain on the Docker runtime
+agro node create --provider docker --profile brain   # create a brain on the Docker runtime
 agro node list                                       # every node
 ```
 
@@ -29,7 +29,9 @@ the sandbox. The sandbox does not mount the host Docker socket
 (`/var/run/docker.sock`) by default.
 
 > **Warning.** A mounted socket gives the sandbox host root.
-> `agro node create` mounts the socket only with `--docker-socket`. A registry
+> `agro node create` mounts the socket only with `--profile brain` or its
+> one-release alias `--docker-socket`. `agro node recreate <hand> --docker-socket`
+> graduates a hand to a brain and also mounts the socket. A registry
 > entry records the choice in `access.dockerSocket` in its `agro.json`. The
 > default is no socket. See [Security considerations](../security-considerations.md).
 

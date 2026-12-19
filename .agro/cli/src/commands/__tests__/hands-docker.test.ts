@@ -923,7 +923,7 @@ describe("agro node refuses brain operations inside a brain", () => {
     const h = harness(r.run, {}, IN_BRAIN);
     expect(await runHands(["recreate", "alpha", "--docker-socket"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      refusal("agro node recreate", "recreate hand alpha to a brain", "agro node recreate alpha --docker-socket"),
+      refusal("agro node recreate", "recreate hand alpha to a brain", "agro node recreate alpha --provider docker --docker-socket"),
     );
     expect(r.calls).toEqual([]);
   });
@@ -932,7 +932,7 @@ describe("agro node refuses brain operations inside a brain", () => {
     const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }], live: true });
     const h = harness(r.run, {}, IN_BRAIN);
     expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(refusal("agro node recreate", "recreate brain alpha", "agro node recreate alpha"));
+    expect(h.stderr()).toBe(refusal("agro node recreate", "recreate brain alpha", "agro node recreate alpha --provider docker"));
     expect(writes(r.calls)).toEqual([]);
     expect(dockerCalls(r.calls).every((args) => ["version", "container", "ps", "info", "context", "network"].includes(args[0]))).toBe(true);
   });
@@ -954,7 +954,7 @@ describe("agro node refuses brain operations inside a brain", () => {
     expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(1);
     expect(asked).toEqual([]);
     expect(h.stdout()).toBe("");
-    expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", "agro node destroy alpha"));
+    expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", `agro node destroy alpha --provider docker${flags.includes("--keep-volume") ? " --keep-volume" : ""}`));
     expect(writes(r.calls)).toEqual([]);
   });
 
@@ -1021,7 +1021,7 @@ describe("agro node refuses brain operations inside a brain", () => {
       expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(1);
       expect(asked).toEqual([]);
       expect(h.stdout()).toBe("");
-      expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", "agro node destroy alpha"));
+      expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", `agro node destroy alpha --provider docker${flags.includes("--keep-volume") ? " --keep-volume" : ""}`));
       expect(writes(r.calls)).toEqual([]);
     },
   );
@@ -1637,7 +1637,7 @@ describe("agro node create --provider docker --harness", () => {
     expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain", "--harness", "codex"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
       `agro node create: brain setup on hb failed at step ${step}: docker exec failed with status 7: ${failingScript} broke; ` +
-        "the brain container stays; run agro node shell hb, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install codex\n",
+        "the brain container stays; run agro node shell hb --provider docker, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install codex\n",
     );
     const attempted = setupScripts(r.calls, "agro-hand-hb");
     expect(attempted).toEqual([...ran, step === "workspace" ? WORKSPACE_SCRIPT : harnessScript("codex")]);
@@ -1824,6 +1824,10 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toContain("  agro node destroy <name> [--yes] [--keep-volume]\n");
     expect(help).toContain("For a brain, `destroy` asks for the typed brain name");
     expect(help).toContain("--keep-volume keeps the home volume of a brain");
+  });
+
+  it("documents that a destroy without a container keeps the volume in the help", () => {
+    expect(handsHelp("agro")).toContain("Without a container, `destroy` keeps the\nhand volume and exits 1.");
   });
 });
 

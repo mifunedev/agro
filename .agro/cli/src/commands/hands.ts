@@ -454,7 +454,8 @@ the CPU and memory limits of the source unless --spec, --cpus, or --memory
 is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given.
+confirmation unless --yes is given. Without a container, \`destroy\` keeps the
+hand volume and exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
 \`docker volume rm\` removes its home volume. Without a terminal, it exits 1
 unless --yes is given. --keep-volume keeps the home volume of a brain and
@@ -1601,7 +1602,7 @@ function brainOperationRefusal(
   }
   if (verb === "recreate" && tokens.includes(DOCKER_SOCKET_FLAG)) {
     const ref = tokens.find((token) => !token.startsWith("-")) ?? "<hand>";
-    return hostOnlyBrainRefusal(`recreate hand ${ref} to a brain`, `${prefix} ${ref} ${DOCKER_SOCKET_FLAG}`);
+    return hostOnlyBrainRefusal(`recreate hand ${ref} to a brain`, `${prefix} ${ref} --provider docker ${DOCKER_SOCKET_FLAG}`);
   }
   return undefined;
 }
@@ -1636,7 +1637,7 @@ async function runRecreate(
   if (inBrain) {
     const brain = await provider.brain(ref, "recreate");
     if (!brain.ok) return failed(io, prefix, brain.error);
-    if (brain.value !== undefined) return failed(io, prefix, hostOnlyBrainRefusal(`recreate brain ${ref}`, `${prefix} ${ref}`));
+    if (brain.value !== undefined) return failed(io, prefix, hostOnlyBrainRefusal(`recreate brain ${ref}`, `${prefix} ${ref} --provider docker`));
   }
   const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG), tokens.includes(DOCKER_SOCKET_FLAG));
   if (!result.ok) return failed(io, prefix, result.error);
@@ -1860,7 +1861,10 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
     const brain = await provider.brain(ref);
     if (!brain.ok) return failed(io, prefix, brain.error);
     if (brain.value !== undefined) {
-      if (deps.inContainer() || insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref}`));
+      if (deps.inContainer() || insideBrain(deps)) {
+        const command = `${prefix} ${ref} --provider docker${keepVolume ? ` ${KEEP_VOLUME_FLAG}` : ""}`;
+        return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, command));
+      }
       const { destroyBrain } = await import("./lifecycle.js");
       const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
       return destroyBrain(confirmation, io, provider, brain.value);

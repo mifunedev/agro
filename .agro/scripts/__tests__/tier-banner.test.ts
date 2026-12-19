@@ -1,6 +1,7 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
@@ -14,7 +15,7 @@ interface Node {
   network?: string;
   workspace?: boolean;
   harness?: boolean;
-  socket?: boolean;
+  socket?: boolean | "regular file";
   name?: string;
   hostname?: string;
   volume?: string;
@@ -22,6 +23,16 @@ interface Node {
 }
 
 const roots: string[] = [];
+const socketDir = mkdtempSync(path.join(tmpdir(), "tier-socket-"));
+const socketFile = path.join(socketDir, "docker.sock");
+const socketServer = createServer();
+
+beforeAll(() => new Promise<void>((done) => socketServer.listen(socketFile, done)));
+
+afterAll(async () => {
+  await new Promise((done) => socketServer.close(done));
+  rmSync(socketDir, { recursive: true, force: true });
+});
 
 afterEach(() => {
   while (roots.length > 0) rmSync(roots.pop()!, { recursive: true, force: true });
@@ -43,7 +54,11 @@ function fakeNode(node: Node): { env: NodeJS.ProcessEnv } {
   mkdirSync(home, { recursive: true });
   for (const command of node.commands ?? ["node"]) touch(path.join(bin, command), 0o755);
   if (node.sshd) touch(path.join(root, "etc/ssh/sshd_config.d/agro.conf"));
-  if (node.socket) touch(path.join(root, "var/run/docker.sock"));
+  if (node.socket === "regular file") touch(path.join(root, "var/run/docker.sock"));
+  else if (node.socket) {
+    mkdirSync(path.join(root, "var/run"), { recursive: true });
+    symlinkSync(socketFile, path.join(root, "var/run/docker.sock"));
+  }
   if (node.agroImage) touch(path.join(root, "etc/agro/sandbox"));
   if (node.workspace) mkdirSync(path.join(home, ".agro/workspaces/harness/.git"), { recursive: true });
   if (node.harness) touch(path.join(home, ".local/share/agro/harnesses/claude.installed"));
@@ -91,13 +106,28 @@ describe("tier banner", () => {
   });
 
   it.each([
-    ["without sshd or agro-hands", {}],
-    ["with sshd but without agro-hands", { sshd: true }],
+    ["without sshd", {}],
     ["with agro-hands but without sshd", { network: "agro-hands" }],
-    ["on another network", { sshd: true, network: "bridge" }],
   ])("prints the base profile and the node create step on a node with agro %s", (_, extra) => {
     expect(banner({ commands: AGRO, name: "box", volume: "box", ...extra })).toBe(
       lines("box", "base", kept("box"), "agro node create --provider docker --name <name> (on the brain)"),
+    );
+  });
+
+  it.each([
+    ["without SANDBOX_NETWORK", undefined],
+    ["on another network", "bridge"],
+  ])("prints the hand profile and the next step of a hand %s", (_, network) => {
+    const hand = { ...HAND, network };
+    expect(banner(hand)).toBe(lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"));
+    expect(banner({ ...hand, workspace: true, harness: true })).toBe(
+      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --provider docker --docker-socket (on the host)"),
+    );
+  });
+
+  it("prints the hand profile on a fork of a brain with a regular file at the Docker socket path", () => {
+    expect(banner({ ...HAND, socket: "regular file" })).toBe(
+      lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"),
     );
   });
 
@@ -113,7 +143,7 @@ describe("tier banner", () => {
 
   it("prints the graduation step on a hand with a workspace and a harness", () => {
     expect(banner({ ...HAND, workspace: true, harness: true })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --docker-socket (on the host)"),
+      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --provider docker --docker-socket (on the host)"),
     );
   });
 

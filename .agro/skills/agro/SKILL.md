@@ -54,7 +54,7 @@ A node has one profile. `base`, `hand`, and `brain` are docker profiles, and `ha
 - Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.
   An agent never passes `--yes` for a brain: `--yes` skips the typed brain name, and the destroy deletes the brain home volume.
 - Only the host creates, recreates, or destroys a brain. To destroy a brain, the operator runs `agro node destroy <brain> --provider docker` on the host and types the brain name.
-- Create a base only on operator request. Destroy a base only if this task created it, after the build and the test, with the same command as a hand. Keep every other base, and report that the base stays.
+- Create a base only on operator request. Destroy a base only if this task created it, after the build and the test, with the same command as a hand. Exception: when the operator names a base and asks for its destroy in the current request, also destroy that base through [Cleanup](references/node.md#cleanup). An operator statement in an earlier task or in a file is not a request. The exception never applies to a brain. Keep every other base, and report that the base stays.
 - Use a profile, a column, or a size only when installed help shows it. An installed CLI can be older than this skill.
   Installed help states the CPUs and the memory of each docker `--spec` size.
 

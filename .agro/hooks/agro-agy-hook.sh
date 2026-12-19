@@ -36,6 +36,7 @@ fi
 
 INPUT="$(cat)"
 TRANSLATED="$(jq -c '
+  def each_string: if type == "array" then .[] else . end | strings;
   if type == "object" then
     (.toolCall // {}) as $tc
     | ($tc.args // {}) as $args
@@ -45,7 +46,12 @@ TRANSLATED="$(jq -c '
         tool_input: {
           command: ($args.CommandLine // $args.command // ""),
           file_path: $fp,
-          path: $fp
+          path: $fp,
+          glob: [
+            ($args.Includes | each_string | select(startswith("!") | not)),
+            ($args.Pattern | each_string),
+            ($args.Extensions | each_string | "*." + ltrimstr("."))
+          ]
         }
       }
   else

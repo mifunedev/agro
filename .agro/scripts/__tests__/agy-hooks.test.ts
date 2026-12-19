@@ -81,7 +81,7 @@ function runCommandPayload(command: string) {
   };
 }
 
-function fileToolPayload(name: string, args: Record<string, string>) {
+function fileToolPayload(name: string, args: Record<string, unknown>) {
   return {
     hookEventName: "PreToolUse",
     toolCall: {
@@ -146,7 +146,7 @@ describe.concurrent("Antigravity CLI adapter (warn-devtcp.sh)", () => {
 });
 
 describe.concurrent("Antigravity CLI adapter (deny-secret-paths.sh)", () => {
-  const cases: ["allow" | "deny", string, Record<string, string>][] = [
+  const cases: ["allow" | "deny", string, Record<string, unknown>][] = [
     ["deny", "read_file", { Path: ".env" }],
     ["deny", "view_file", { AbsolutePath: "/home/sandbox/.ssh/id_rsa" }],
     ["deny", "write_to_file", { TargetFile: "/home/sandbox/.config/gh/hosts.yml" }],
@@ -156,6 +156,24 @@ describe.concurrent("Antigravity CLI adapter (deny-secret-paths.sh)", () => {
     ["allow", "read_file", { Path: ".example.env" }],
     ["allow", "read_file", { Path: "src/index.ts" }],
     ["allow", "grep_search", { SearchPath: "src" }],
+    ["deny", "grep_search", { SearchPath: "src", Includes: [".env"] }],
+    ["deny", "grep_search", { SearchPath: "src", Includes: "*.pem" }],
+    ["deny", "grep_search", { SearchPath: "src", Includes: ["*.ts", ".env"] }],
+    ["deny", "grep_search", { SearchPath: "src", Includes: [7, null, { a: 1 }, ".env"] }],
+    ["deny", "find_by_name", { SearchDirectory: ".", Pattern: "*.pem" }],
+    ["deny", "find_by_name", { SearchDirectory: ".", Pattern: ["*.ts", "*.pem"] }],
+    ["deny", "find_by_name", { SearchDirectory: ".", Extensions: ["pem"] }],
+    ["deny", "find_by_name", { SearchDirectory: ".", Extensions: ["go", ".pem"] }],
+    ["deny", "find_by_name", { SearchDirectory: ".", Extensions: "pem" }],
+    ["deny", "grep_search", { SearchPath: ".env", Includes: { a: 1 }, Extensions: 7, Pattern: null }],
+    ["allow", "grep_search", { SearchPath: "src", Includes: ["!**/.env"] }],
+    ["allow", "grep_search", { SearchPath: "src", Includes: "!**/.env" }],
+    ["allow", "find_by_name", { SearchDirectory: ".", Pattern: "*.md", Excludes: [".env"] }],
+    ["allow", "grep_search", { SearchPath: "src", Includes: ["*.ts"] }],
+    ["allow", "grep_search", { SearchPath: "src", Includes: [".example.env"] }],
+    ["allow", "find_by_name", { SearchDirectory: ".", Pattern: "*.md" }],
+    ["allow", "find_by_name", { SearchDirectory: ".", Extensions: ["go"] }],
+    ["allow", "grep_search", { SearchPath: "src", Query: ".env" }],
   ];
 
   it.each(cases)("%s: %s %j", async (want, tool, args) => {
@@ -167,6 +185,32 @@ describe.concurrent("Antigravity CLI adapter (deny-secret-paths.sh)", () => {
       expect(typeof out.reason).toBe("string");
       expect(out.reason.length).toBeGreaterThan(0);
     }
+  });
+});
+
+describe.concurrent("deny-secret-paths.sh glob input", () => {
+  const cases: ["allow" | "deny", unknown][] = [
+    ["deny", ".env"],
+    ["deny", [".env"]],
+    ["deny", ["*.ts", "*.pem"]],
+    ["deny", [7, null, "*.pem"]],
+    ["deny", "-x.pem"],
+    ["allow", "*.ts"],
+    ["allow", ["*.ts", ".example.env"]],
+    ["allow", []],
+    ["allow", { a: ".env" }],
+  ];
+
+  it.each(cases)("%s: glob %j", async (want, glob) => {
+    const result = await runWithInput(
+      "bash",
+      [join(ROOT, ".agro/hooks/deny-secret-paths.sh")],
+      JSON.stringify({ tool_name: "Grep", tool_input: { path: "src", glob } }),
+    );
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    if (want === "allow") expect(result.stdout).toBe("");
+    else expect(JSON.parse(result.stdout).hookSpecificOutput.permissionDecision).toBe("deny");
   });
 });
 
