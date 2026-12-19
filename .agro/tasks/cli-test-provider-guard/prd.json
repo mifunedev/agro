@@ -22,7 +22,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Executed by the advisor on 1b3b017c: the new test file exits 0 with 9 cases for the three fetch forms, loopback, runHands, the child process, ssh, and NODE_OPTIONS. The Docker guard tests pass. pnpm typecheck and pnpm build:harness exit 0. npx vitest run: 5232 passed, 3 failed, 3 skipped; the failures are the 3 baseline failures. The red run on the old config is the worker report.",
+      "notes": "Executed by the advisor on 1b3b017c: the new test file exits 0 with 9 cases for the three fetch forms, loopback, runHands, the child process, ssh, and NODE_OPTIONS. The Docker guard tests pass. pnpm typecheck and pnpm build:harness exit 0. npx vitest run: 5232 passed, 3 failed, 3 skipped; the failures are the 3 baseline failures. The worker executed the red run on the plan commit: 8 of 9 cases failed, exit 1.",
       "dependsOn": [],
       "files": [
         "vitest.config.ts",
@@ -33,5 +33,6 @@
       "commit": "1b3b017c"
     }
   ],
-  "pr": 1821
+  "pr": 1821,
+  "reviewed": "e0b4c5e226c144ca73daa7cb2909d8755070d5e2"
 }

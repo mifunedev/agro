@@ -10,15 +10,15 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] A new test file, `.agro/scripts/__tests__/vitest-provider-guard.test.ts`, fails on `36e1abff` and passes after the change. Each request in the file names a host under `.invalid`.
-- [ ] In a test process, `fetch` to a host that is not loopback rejects with the text `agro vitest guard: unstubbed request to <host>`. The test covers a string, a `URL`, and a `Request`.
-- [ ] In a test process, `fetch` to a server on `127.0.0.1` still succeeds.
-- [ ] A test calls `runHands(["list", ...])` with the console provider and no injected `fetch`. The command exits with a nonzero status, and stderr contains the guard text.
-- [ ] A child `node` process that inherits the test environment rejects the same `fetch` with the guard text.
-- [ ] `ssh` on the test `PATH` exits 97 with the text `agro vitest guard: unstubbed ssh call` on stderr.
-- [ ] The guard keeps a value of `NODE_OPTIONS` that the caller set.
-- [ ] `npx vitest run` gives no failure that the baseline does not have.
-- [ ] Typecheck passes.
+- [x] A new test file, `.agro/scripts/__tests__/vitest-provider-guard.test.ts`, fails on `36e1abff` and passes after the change. Each request in the file names a host under `.invalid`.
+- [x] In a test process, `fetch` to a host that is not loopback rejects with the text `agro vitest guard: unstubbed request to <host>`. The test covers a string, a `URL`, and a `Request`.
+- [x] In a test process, `fetch` to a server on `127.0.0.1` still succeeds.
+- [x] A test calls `runHands(["list", ...])` with the console provider and no injected `fetch`. The command exits with a nonzero status, and stderr contains the guard text.
+- [x] A child `node` process that inherits the test environment rejects the same `fetch` with the guard text.
+- [x] `ssh` on the test `PATH` exits 97 with the text `agro vitest guard: unstubbed ssh call` on stderr.
+- [x] The guard keeps a value of `NODE_OPTIONS` that the caller set.
+- [x] `npx vitest run` gives no failure that the baseline does not have.
+- [x] Typecheck passes.
 
 ## Summary
 
@@ -84,8 +84,21 @@ None. § Architectural Decisions holds the recommended answers. No choice change
 
 ## Acceptance Criteria
 
-- [ ] A CLI test with no injected provider config fails closed and sends no request to a remote host.
-- [ ] The diff changes no file under `.agro/cli/src/` and no file that the routing replay hashes.
-- [ ] `pnpm typecheck` and `pnpm build:harness` exit 0.
+- [x] A CLI test with no injected provider config fails closed and sends no request to a remote host.
+- [x] The diff changes no file under `.agro/cli/src/` and no file that the routing replay hashes.
+- [x] `pnpm typecheck` and `pnpm build:harness` exit 0.
 
 ## Lessons
+
+1. **Test isolation belongs in the vitest configuration.**
+   - Claim: a default in product code can reach a live provider from any test that forgets an injection.
+   - Evidence: the new `runHands` case had no guard text before the change. With the guard, it gets the refusal text and a nonzero status.
+   - Outcome: fixed in this PR.
+2. **The guard does not follow redirects.**
+   - Claim: a loopback test server that redirects to a remote host passes the guard, because the guard checks only the requested URL.
+   - Evidence: reasoned from `fetch.mjs`. No run tested this case.
+   - Outcome: dropped. A live provider request does not start from a loopback redirect.
+3. **The code review found no defect.**
+   - Claim: the review of PR #1821 at `e0b4c5e2` gave no finding.
+   - Evidence: `/code-review low 1821`.
+   - Outcome: dropped, no action.
