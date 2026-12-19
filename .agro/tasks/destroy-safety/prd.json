@@ -137,8 +137,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at cb1671dc. C1 executed: pnpm build:harness exit 0. C2 executed with deviation: node destroy --help prints the cli.ts alias help; the usage line and destroy/guards/recreate paragraphs are in node --help, so both are recorded (exit 0). C3 executed: docker ps for agro-hand-agro-e7-missing-1797642453 empty; node destroy ... --keep-volume --yes exit 1 with --keep-volume applies only to a docker brain. C4 executed: mktemp fixture, sh -i banner prints next: agro node recreate alpha --docker-socket (on the host); temp dir deleted (test -e exit 1). C5 executed: docker ps agro-hand- before and after = agro-hand-mifune; nothing created.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -147,7 +147,8 @@
       ],
       "files": [
         ".agro/tasks/destroy-safety/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "cb1671dc"
     },
     {
       "id": "US-006",
