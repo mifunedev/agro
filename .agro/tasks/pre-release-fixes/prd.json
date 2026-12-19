@@ -22,7 +22,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Executed by the advisor: 732 tests in the five story test files pass, typecheck 0, build 0. Executed by the worker: each new behavior test failed on the old source. Reasoned: a base uses the same destroy path as a hand. Deviation: for a brain that mounts an existing volume, a failed create names agro node destroy <name> --keep-volume, so the remedy does not delete the existing home.",
+      "notes": "Executed by the advisor: typecheck 0, build 0, full vitest fails only baseline tests and the stale routing hash. Repairs after review 1 (56116686, 922231b6): each remedy names --provider docker, so it cannot reach a registered sandbox of the same name, and the in-brain refusal keeps --keep-volume. Repair after review 2 (fb1ba50e): when only the fork image stays, the remedy is docker image rm, because a destroy can reach the hand of another call. Reasoned: a base uses the same destroy path as a hand.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -31,7 +31,8 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
       ],
-      "commit": "423ab2ef"
+      "commit": "fb1ba50e",
+      "rounds": 2
     },
     {
       "id": "US-002",
@@ -50,14 +51,15 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Executed: agy-hooks tests pass, and 12 new deny cases failed on the old source. The argument names come from the struct tags of the installed agy 1.6.0 binary, a free check. Reasoned: a live agy session did not run.",
+      "notes": "Executed: agy-hooks tests pass; each new deny case failed on the old source. The argument names come from the struct tags of the installed agy 1.6.0 binary, a free check. Review 1 repair: a glob that starts with a dash gets a decision. Reasoned: a live agy session did not run.",
       "dependsOn": [],
       "files": [
         ".agro/hooks/agro-agy-hook.sh",
         ".agro/hooks/deny-secret-paths.sh",
         ".agro/scripts/__tests__/agy-hooks.test.ts"
       ],
-      "commit": "0df5d690"
+      "commit": "56116686",
+      "rounds": 1
     },
     {
       "id": "US-003",
@@ -72,13 +74,14 @@
       ],
       "priority": 3,
       "passes": true,
-      "notes": "Executed: tier-banner tests pass, and the two new hand cases failed on the old source.",
+      "notes": "Executed: tier-banner tests pass. Review 1 repair: a fork of a brain holds a regular file at the socket path and shows hand. Review 2 repair: the graduation step names --provider docker.",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/tier-banner.sh",
         ".agro/scripts/__tests__/tier-banner.test.ts"
       ],
-      "commit": "9d069e7a"
+      "commit": "fb1ba50e",
+      "rounds": 2
     },
     {
       "id": "US-004",
@@ -97,8 +100,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: agro-skill tests pass, ste-check exits 0 on each changed prose file, SKILL.md has 120 lines and an unchanged frontmatter. Reasoned: two reviews checked each changed statement against the code. Added by the advisor: an agent does not run docker volume rm that an error names.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -113,7 +116,9 @@
         ".agro/skills/agro/references/node.md",
         ".agro/scripts/__tests__/agro-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "fb1ba50e",
+      "rounds": 2
     },
     {
       "id": "US-005",
