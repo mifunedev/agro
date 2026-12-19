@@ -26,14 +26,15 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 54bda25b. executed: advisor reran the STE check on both pages (exit 0), the DESC and #tiers greps (no line), pnpm typecheck (exit 0), and vitest compose-verbs, docs, herdr-default (44/44). reasoned: the advisor read the full diff against handsHelp, SIZES, destroy, removeLeftover, and the sshd limits in docker-provider.ts. Deviations: the worker corrected false statements that predate E2 in the same file (recreate keeps the image, describe without --provider, the sshd limit of a brain).",
       "dependsOn": [],
       "files": [
         "docs/lifecycle-commands.md",
         "docs/deployment-prebuilt-image.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "54bda25b"
     },
     {
       "id": "US-002",
