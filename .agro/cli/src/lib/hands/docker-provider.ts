@@ -666,8 +666,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return container.mode !== null && container.mode !== (containerMode() ? "container" : "host");
   }
 
-  function modeRefusal({ handName, mode }: HandContainer): Failure {
-    return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode`);
+  function modeRefusal({ handName, mode }: HandContainer, alternative = ""): Failure {
+    return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode${alternative}`);
   }
 
   function describe(container: HandContainer): Hand {
@@ -1193,7 +1193,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (old.state === "paused") {
       return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} to stop it first`);
     }
-    if (mismatched(old)) return modeRefusal(old);
+    const fromHost = mode.value === "host";
+    if (!fromHost && mismatched(old)) return modeRefusal(old, " or run it from the host");
     if (spec === null || image === null) return fail(`refusing to recreate ${name}: its spec label or its image is missing`);
     const mounted = mountsOf(old);
     if (!mounted.ok) return mounted;
@@ -1229,7 +1230,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       ...size.value,
       ...publicKey.value,
       owner: deps.randomHex(),
-      mode: mode.value,
+      mode: fromHost ? (old.mode ?? mode.value) : mode.value,
       profile,
       ...(moved ? { volume: home } : {}),
     };

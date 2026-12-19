@@ -1172,6 +1172,39 @@ describe("agro hands recreate with docker", () => {
     expect(h.stdout()).toContain("docker socket: mounted\n");
   });
 
+  it("recreates a container-mode hand on the host and keeps the container mode", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    const run = swaps(r.calls).find((args) => args[0] === "run")!;
+    expect(labelValues(run)).toContain("agro.hand.mode=container");
+    expect(labelValues(run)).not.toContain("agro.hand.mode=host");
+    expect(run).toEqual(expect.arrayContaining(["--network", "agro-hands", "-e", "SANDBOX_NETWORK=agro-hands"]));
+    expect(run).not.toContain("-p");
+    expect(dockerCalls(r.calls).some((args) => args[0] === "network" && args[1] === "connect")).toBe(false);
+  });
+
+  it("graduates a container-mode hand on the host with --docker-socket and keeps the container mode", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--docker-socket"], h.io, h.deps)).toBe(0);
+    const run = swaps(r.calls).find((args) => args[0] === "run")!;
+    expect(run).toEqual(expect.arrayContaining(["-v", "/var/run/docker.sock:/var/run/docker.sock", "--network", "agro-hands"]));
+    expect(labelValues(run)).toContain("agro.hand.mode=container");
+    expect(run).not.toContain("-p");
+    expect(h.stdout()).toContain("docker socket: mounted\n");
+  });
+
+  it("refuses recreate of a host-mode hand from a brain in container mode and names the host", async () => {
+    const r = fakeDocker({ hands: [ALPHA], live: true });
+    const h = harness(r.run, { inContainer: () => true }, ["/.dockerenv"]);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      "agro node recreate: hand alpha was created by a brain in host mode; run this verb from a brain in host mode or run it from the host\n",
+    );
+    expect(swaps(r.calls)).toEqual([]);
+  });
+
   it("refuses --docker-socket outside the docker provider", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const h = harness(r.run);
@@ -1185,6 +1218,7 @@ describe("agro hands recreate with docker", () => {
     expect(help).toContain("agro node recreate <hand> [--discard-container-changes] [--docker-socket]");
     expect(help).toContain("`recreate` replaces the container of a docker hand");
     expect(help).toContain("`recreate --docker-socket` graduates a hand to a brain");
+    expect(help).toContain("The host recreates a hand of either mode");
   });
 });
 

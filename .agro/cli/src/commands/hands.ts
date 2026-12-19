@@ -472,6 +472,9 @@ container. On failure it removes the new container and restores the old one.
 After an interrupted recreate, \`recreate <name>\` renames that backup back.
 It never removes the hand volume. It refuses a paused hand. \`recreate\` and
 \`--discard-container-changes\` apply only to docker hands.
+The host recreates a hand of either mode, and the new container keeps the
+mode of the old one. A brain in a container recreates only a hand of its
+own mode.
 
 \`recreate --docker-socket\` graduates a hand to a brain: the new container
 mounts the host Docker socket and keeps the name and the volume. The
