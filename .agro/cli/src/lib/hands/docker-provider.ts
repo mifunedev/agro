@@ -894,11 +894,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (succeeded(docker(run, ["volume", "inspect", "--format", "{{.Name}}", named]))) {
       const labeled = handVolume(name);
       if (!labeled.ok) return labeled;
-      return fail(
-        labeled.value
-          ? `a volume named ${named} already exists; ${volumeRemedy(name)}`
-          : `a volume named ${named} already exists and is not a hand volume; remove it with docker volume rm ${named}`,
-      );
+      const kind = labeled.value ? "" : " and is not a hand volume";
+      return fail(`a volume named ${named} already exists${kind}; ${volumeRemedy(name)}`);
     }
     const { memTotal } = facts.value;
     const admitted = admit(spec, memoryMiB * MIB + (verb === "fork" ? GIB : 0), memTotal);
@@ -982,10 +979,14 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   function abandon(planned: StartPlan, created: Created, error: string): Failure {
     const { failures, left } = cleanup(planned.name, created);
     if (failures.length === 0) return fail(error);
-    const remedies: string[] = [];
-    if (left.has("volume rm") && !left.has("rm")) remedies.push(volumeRemoval(planned.name));
-    if (left.has("image rm") || left.has("rm")) remedies.push(destroyCommand(planned));
-    return fail(`${error}; cleanup failed: ${failures.join("; ")}; run ${remedies.join(", then ")}`);
+    return fail(`${error}; cleanup failed: ${failures.join("; ")}; run ${cleanupRemedy(planned, created, left)}`);
+  }
+
+  function cleanupRemedy(planned: StartPlan, created: Created, left: Set<string>): string {
+    if (left.has("rm")) return destroyCommand(planned);
+    if (!left.has("volume rm")) return `docker image rm ${created.image}`;
+    const removal = volumeRemoval(planned.name);
+    return left.has("image rm") ? `${removal}, then ${destroyCommand(planned)}` : removal;
   }
 
   function waitForSshd(target: string, name: string, seconds = HAND_SSHD_WAIT_S): HandOutcome<void> {

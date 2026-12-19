@@ -1731,13 +1731,13 @@ describe("docker provider owner nonce", () => {
     expect(dockerRuns(calls)).toEqual([]);
   });
 
-  it("names docker volume rm for an existing volume that is not a hand volume", async () => {
+  it("names both volume remedies for an existing volume that is not a hand volume", async () => {
     const { provider, calls } = setup(
       createScript("alpha", { [volumeExists("alpha")]: ok("agro-hand-alpha\n"), [volumeLabels("alpha")]: ok("\t\n") }),
     );
     expect(await provider.create({ name: "alpha" }, silent)).toEqual({
       ok: false,
-      error: "a volume named agro-hand-alpha already exists and is not a hand volume; remove it with docker volume rm agro-hand-alpha",
+      error: `a volume named agro-hand-alpha already exists and is not a hand volume; ${volumeRemedy("alpha")}`,
     });
     expect(dockerRuns(calls)).toEqual([]);
   });
@@ -1876,14 +1876,14 @@ describe("docker provider owner nonce", () => {
     });
   });
 
-  it("names only agro node destroy when a losing fork leaves its image", async () => {
+  it("names only docker image rm when a losing fork leaves its image, so the remedy never reaches the winner", async () => {
     const { provider } = setup(
       forkScript({ [owner("copy")]: ok("beef01\n"), [key("image", "rm", FORK_IMAGE)]: { status: 1, stderr: "conflict\n" } }),
     );
     expect(await provider.fork("alpha", { name: "copy" }, silent)).toEqual({
       ok: false,
       error:
-        "a volume named agro-hand-copy already exists; cleanup failed: docker image rm failed with status 1: conflict; run agro node destroy copy --provider docker",
+        "a volume named agro-hand-copy already exists; cleanup failed: docker image rm failed with status 1: conflict; run docker image rm agro-hand-copy:fork-c0ffee",
     });
   });
 

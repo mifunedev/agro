@@ -987,15 +987,13 @@ agro node update web --json   # one JSON line
 - Host keys: a fork and a recreated hand get new sshd host keys. A restart of
   a hand keeps the sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
-  named `agro-hand-<name>` exists. For a labeled hand volume, the refusal
-  says that the volume can hold kept data and names two remedies. To keep the
-  data, mount the volume with `--volume agro-hand-<name>` on a new node that
-  has another name. To delete the data, run
-  `docker volume rm agro-hand-<name>`. For a volume without hand labels, the
-  refusal says that the volume is not a hand volume and names the remedy
-  `docker volume rm agro-hand-<name>`. If the command cannot verify the owner
-  of the new volume, the command exits 1, keeps the volume, and names the same
-  two remedies as for a labeled hand volume.
+  named `agro-hand-<name>` exists. For a volume, the refusal says that the
+  volume can hold kept data and names two remedies. To keep the data, mount
+  the volume with `--volume agro-hand-<name>` on a new node with another
+  name. To delete the data, run `docker volume rm agro-hand-<name>`. For a
+  volume without hand labels, the refusal also says that the volume is not a
+  hand volume. If the command cannot verify the owner of the new volume, the
+  command exits 1, keeps the volume, and names the same two remedies.
 - Each call labels its new volume and its new container with the same owner
   value. When `create` or `fork` fails, the command removes only the resources
   with its own owner value. If `docker run` fails after Docker creates the
@@ -1012,7 +1010,8 @@ agro node update web --json   # one JSON line
   - Only the volume: `docker volume rm agro-hand-<name>`.
   - The fork image and the volume: `docker volume rm agro-hand-<name>`, then
     `agro node destroy <name> --provider docker`.
-  - Only the fork image: `agro node destroy <name> --provider docker`.
+  - Only the fork image:
+    `docker image rm agro-hand-<name>:fork-<owner value>`.
 - If a volume inspect fails with an error other than "not found", `create`,
   `fork`, and `destroy` exit 1 with that error.
 - When two calls use the same name, the losing call never removes the hand or
