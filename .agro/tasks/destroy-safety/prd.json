@@ -59,8 +59,8 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 67de11e8. C1 executed: insideBrain = exists(/etc/mifunetu-contract) && exists(/var/run/docker.sock) via deps.exists; contract-only, socket-only, and /etc/agro/sandbox+socket keep brain create. C2-C3 executed: create --profile brain / --docker-socket refused before preflight, no docker call. C4 executed: recreate --docker-socket refused, no call. C5 executed: recreate <brain> refused after read-only lookup (no rename/run/rm/start). C6 executed: destroy <brain> with none, --yes, -y, --keep-volume --yes refused, no rm/volume rm, no prompt. C7-C8 executed: hand/base create, hand recreate, hand destroy unchanged inside a brain; host tests unchanged plus US-001 typed-name destroy on host. C9 executed: help guards sentence test. C10 executed: advisor reran pnpm typecheck exit 0 and 5-file vitest 731/731 exit 0. Note: inside a brain, a failing recreate lookup stops with the lookup error (fails closed).",
       "dependsOn": [
         "US-001"
       ],
@@ -68,7 +68,8 @@
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "67de11e8"
     },
     {
       "id": "US-003",
