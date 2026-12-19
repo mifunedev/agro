@@ -64,7 +64,7 @@ export const NODE_BRAIN_FORMAT = [
   "{{range .Mounts}}{{.Destination}},{{end}}",
   "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}",
 ].join("\t");
-export const MOUNTS_FORMAT ="{{json .Mounts}}";
+export const MOUNTS_FORMAT = "{{json .Mounts}}";
 export const LIST_FORMAT = ["{{.Id}}", "{{.HostConfig.NanoCpus}}", "{{.HostConfig.Memory}}", MOUNTS_FORMAT].join("\t");
 export const DOCKER_SOCKET = "/var/run/docker.sock";
 const HOME_DIR = "/home/sandbox";
