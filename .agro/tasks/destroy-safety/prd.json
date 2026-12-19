@@ -111,8 +111,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 302e64d5. C1 executed: tier-banner.sh hand line names (on the host); test changed first and failed. C2 executed: base and brain lines unchanged, tests pass. C3 executed: advisor reran tier-banner + mifunetu-image vitest 120/120 exit 0; shellcheck exit 0 (worker). C4 executed: one #1802 entry under Unreleased/Changed, 248 chars with the bullet.",
       "dependsOn": [
         "US-003"
       ],
@@ -121,7 +121,8 @@
         ".agro/scripts/__tests__/tier-banner.test.ts",
         ".agro/scripts/__tests__/mifunetu-image.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "302e64d5"
     },
     {
       "id": "US-005",
