@@ -989,6 +989,42 @@ describe("agro node refuses brain operations inside a brain", () => {
     ]);
   });
 
+  it.each([[[]], [["--yes"]]])(
+    "refuses destroy of a brain with %j from a registry sandbox with the socket and no contract",
+    async (flags) => {
+      const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
+      const asked: string[] = [];
+      const h = harness(
+        r.run,
+        {
+          inContainer: () => true,
+          interactive: () => true,
+          ask: async (question: string) => {
+            asked.push(question);
+            return "alpha";
+          },
+        },
+        ["/etc/agro/sandbox", SOCKET_FILE],
+      );
+      expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(1);
+      expect(asked).toEqual([]);
+      expect(h.stdout()).toBe("");
+      expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", "agro node destroy alpha"));
+      expect(writes(r.calls)).toEqual([]);
+    },
+  );
+
+  it("keeps destroy of a hand inside a container", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run, { inContainer: () => true }, ["/etc/agro/sandbox", SOCKET_FILE]);
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("destroyed alpha\n");
+    expect(writes(r.calls)).toEqual([
+      ["rm", "-f", ID],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
+  });
+
   it("states the host-only brain rule in the guards paragraph of the help", () => {
     const help = handsHelp("agro");
     expect(help).toContain("Only the host creates, recreates to, or destroys a docker brain");
@@ -1756,6 +1792,9 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
     expect(help).toContain("agro node destroy <old> --keep-volume");
     expect(help).not.toContain("agro destroy <old>");
+    expect(help).toContain(
+      "`agro node destroy` of a hand on such a\nvolume removes the container and keeps the volume. `agro node destroy` of a\nbrain removes its mounted home volume, <old>_workspace included, unless\n--keep-volume is given.",
+    );
   });
 
   it("documents the typed-name destroy of a brain and --keep-volume in the help", () => {

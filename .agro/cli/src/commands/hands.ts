@@ -511,9 +511,11 @@ volume that any container uses, running or stopped. When the home has no
 files stay. To move an agro-sbx brain to mifunetu, run on the host:
 \`${bin} node destroy <old> --keep-volume\`, then
 \`${bin} node create --provider docker --name <old> --profile brain --volume <old>_workspace\`,
-then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>. \`${bin} node destroy\`
-of a hand on such a volume removes the container and keeps the volume.
---volume applies only to docker hands.
+then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>.
+\`${bin} node destroy\` of a hand on such a
+volume removes the container and keeps the volume. \`${bin} node destroy\` of a
+brain removes its mounted home volume, <old>_workspace included, unless
+--keep-volume is given. --volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
@@ -1835,7 +1837,7 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
     const brain = await provider.brain(ref);
     if (!brain.ok) return failed(io, prefix, brain.error);
     if (brain.value !== undefined) {
-      if (insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref}`));
+      if (deps.inContainer() || insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref}`));
       const { destroyBrain } = await import("./lifecycle.js");
       const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
       return destroyBrain(confirmation, io, provider, brain.value);
