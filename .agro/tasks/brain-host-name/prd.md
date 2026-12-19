@@ -23,6 +23,7 @@ Status: APPROVED
 **Acceptance Criteria:**
 
 - [ ] For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `bridge` as a usable network. The provider then connects the brain to `agro-hands`.
+- [ ] For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `agro-hands` as the only network when `agro-hands` has the label `agro.hand.network=1` and is not internal. The provider then makes no network connect.
 - [ ] The provider still refuses `host`, `none`, and a brain with only internal networks, for each host name form.
 - [ ] A brain container with a hex host name and only `bridge` is still refused.
 - [ ] The only change to the brain container is `docker network connect agro-hands <brain>`.
@@ -37,6 +38,7 @@ Status: APPROVED
 
 - [ ] The procedure `Run a build on a base` in `references/node.md` starts with `agro node list`. If the named base exists and is `running`, the agent uses the base and skips the create step.
 - [ ] If the name belongs to a node of another profile, or the base is not `running`, the agent stops and asks the operator.
+- [ ] Step 1 of the procedure states that `agro node exec` refuses a base that a brain in the other mode created. The agent then stops and asks the operator.
 - [ ] If the project folder exists on the base, the agent does not clone, reset, or delete the folder. The agent compares the commits and stops when the values differ.
 - [ ] The procedure and the cleanup section permit a destroy only for a base that this task created. `SKILL.md` states the same rule.
 - [ ] `references/node.md`, `docs/lifecycle-commands.md`, and the node help in `hands.ts` state the accepted host names and the accepted networks of US-001 and US-002.
@@ -133,6 +135,7 @@ None. On 2026-12-18 the operator chose option A for question 1:
 
 - The provider accepts the network `bridge` only for a brain that passes the US-001 identity check: name, configured host name, label, and socket mount.
 - The networks `host` and `none` stay refused. A brain with only internal networks stays refused.
+- After review 1, the operator chose option A for a brain that the host graduated from a hand. The provider also accepts `agro-hands` as the only network, only for a brain that passes the same identity check.
 - Rejected: start each brain on `agro-hands` (B), and fix only the host name (C).
 
 ## Acceptance Criteria

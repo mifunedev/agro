@@ -33,6 +33,7 @@
       "description": "As an operator, I want a brain on the default `bridge` network to reach its nodes so that `create`, `exec`, and `fetch` work inside the brain.",
       "acceptanceCriteria": [
         "For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `bridge` as a usable network. The provider then connects the brain to `agro-hands`.",
+        "For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `agro-hands` as the only network when `agro-hands` has the label `agro.hand.network=1` and is not internal. The provider then makes no network connect.",
         "The provider still refuses `host`, `none`, and a brain with only internal networks, for each host name form.",
         "A brain container with a hex host name and only `bridge` is still refused.",
         "The only change to the brain container is `docker network connect agro-hands <brain>`.",
@@ -41,7 +42,7 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Advisor, 2026-12-18. Executed: the same vitest run; bridge is accepted only for the agro-hand-<name> form after the identity check; host, none, and internal-only stay refused for both forms; hex with only bridge stays refused; the end-to-end test changes the brain only with network connect agro-hands agro-hand-b1. Red run by the worker: 4 failed. Deviation: the host, none, and internal-only tests are in the US-001 commit. Reasoned: no live brain run; the runner is a fake.",
       "dependsOn": [
         "US-001"
@@ -50,7 +51,8 @@
         ".agro/cli/src/lib/hands/docker-provider.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
       ],
-      "commit": "d1b26a26"
+      "commit": "d1b26a26",
+      "rounds": 1
     },
     {
       "id": "US-003",
@@ -59,6 +61,7 @@
       "acceptanceCriteria": [
         "The procedure `Run a build on a base` in `references/node.md` starts with `agro node list`. If the named base exists and is `running`, the agent uses the base and skips the create step.",
         "If the name belongs to a node of another profile, or the base is not `running`, the agent stops and asks the operator.",
+        "Step 1 of the procedure states that `agro node exec` refuses a base that a brain in the other mode created. The agent then stops and asks the operator.",
         "If the project folder exists on the base, the agent does not clone, reset, or delete the folder. The agent compares the commits and stops when the values differ.",
         "The procedure and the cleanup section permit a destroy only for a base that this task created. `SKILL.md` states the same rule.",
         "`references/node.md`, `docs/lifecycle-commands.md`, and the node help in `hands.ts` state the accepted host names and the accepted networks of US-001 and US-002.",
@@ -69,7 +72,7 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Advisor, 2026-12-18. Executed: full vitest 3 failed (two baseline, one expected stale routing hash), 5176 passed; typecheck 0; build 0; ste-check 0 on three files; frontmatter identical; SKILL.md 120 lines; changelog entry under 250 characters. Red run by the worker: 7 tests failed on the old text. The folder check uses exit 44, because agro node exec returns 1 for its own refusals. Reasoned: the docs page text, by reading the diff. Added: the uncommitted-change step and the missing SSH key sentence.",
       "dependsOn": [
         "US-001",
@@ -84,7 +87,8 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
       ],
-      "commit": "3d9ad939"
+      "commit": "3d9ad939",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -135,6 +139,5 @@
       ]
     }
   ],
-  "pr": 1817,
-  "blocked": "Review 1, finding 1: a hand that a container-mode brain created and the host graduated to a brain has only the network agro-hands. The provider refuses it. Accepting agro-hands relaxes the network guard beyond decision 1A. Operator decision: A accept agro-hands for an identified brain, or B keep the refusal and state the limit. The freeze and the replay wait."
+  "pr": 1817
 }
