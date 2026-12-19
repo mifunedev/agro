@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1816-brain-host-name",
+  "description": "A docker brain manages its own nodes (6b): the provider accepts the host name and the bridge network of an agro brain, the base procedure keeps an existing base, and one capped replay records the routing decisions.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The provider accepts the host name of an agro brain",
+      "description": "As an operator, I want a brain from `agro node create --profile brain` to pass the brain identity check so that the docker node verbs run inside the brain.",
+      "acceptanceCriteria": [
+        "When the host name is `agro-hand-<name>`, the provider inspects that container. The provider accepts the container only when its name and its configured host name equal the host name, its label `agro.hand` is `1`, and it mounts the Docker socket.",
+        "When one of these checks fails, the verb exits 1 with the current \"does not know by its host name\" error and changes nothing.",
+        "A 12-character hex host name keeps its current check. Each other host name, such as `web`, is still refused.",
+        "`pause`, `resume`, `destroy`, `recreate`, and `fork` refuse the brain itself by name and by full id with `it is this brain`.",
+        "Each new test fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "An agro brain joins the hands network from the default bridge",
+      "description": "As an operator, I want a brain on the default `bridge` network to reach its nodes so that `create`, `exec`, and `fetch` work inside the brain.",
+      "acceptanceCriteria": [
+        "For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `bridge` as a usable network. The provider then connects the brain to `agro-hands`.",
+        "The provider still refuses `host`, `none`, and a brain with only internal networks, for each host name form.",
+        "A brain container with a hex host name and only `bridge` is still refused.",
+        "The only change to the brain container is `docker network connect agro-hands <brain>`.",
+        "A test runs `create`, `resolve`, `list`, and `destroy` of a hand from a brain with the host name `agro-hand-b1` and the network `bridge`. Each verb passes.",
+        "Each new test fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "The base procedure keeps an existing base",
+      "description": "As an operator, I want an agent to leave my existing base in place so that I keep the base and its volume.",
+      "acceptanceCriteria": [
+        "The procedure `Run a build on a base` in `references/node.md` starts with `agro node list`. If the named base exists and is `running`, the agent uses the base and skips the create step.",
+        "If the name belongs to a node of another profile, or the base is not `running`, the agent stops and asks the operator.",
+        "If the project folder exists on the base, the agent does not clone, reset, or delete the folder. The agent compares the commits and stops when the values differ.",
+        "The procedure and the cleanup section permit a destroy only for a base that this task created. `SKILL.md` states the same rule.",
+        "`references/node.md`, `docs/lifecycle-commands.md`, and the node help in `hands.ts` state the accepted host names and the accepted networks of US-001 and US-002.",
+        "`agro-skill.test.ts` pins the existing-base branch and the destroy rule. Each new assertion fails on the old text.",
+        "The frontmatter of `SKILL.md` is byte-identical to `origin/development`. `SKILL.md` has 120 lines or less.",
+        "`CHANGELOG.md` has one entry under `### Fixed` of 250 characters or less, with the issue link.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on the two skill files and the docs page.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "The final text is reviewed and frozen",
+      "description": "As an operator, I want the full review before the paid run so that one replay is enough.",
+      "acceptanceCriteria": [
+        "`evidence/manual-review.md` holds a transcript of the built CLI: the changed help paragraph, `node list --provider docker`, and one refusal. The story creates no node.",
+        "Two code reviews of `origin/development...HEAD` finish before the freeze. The second review returns no finding that needs an edit.",
+        "`evidence/freeze.md` holds the SHA-256 of the nine `instructionFiles` and of both `cases.json` files. Both `cases.json` files equal `origin/development`.",
+        "`evidence/replay/replay.mts` differs from the 6a driver only in the evidence path and the handle prefix.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/brain-host-name/evidence/manual-review.md",
+        ".agro/tasks/brain-host-name/evidence/freeze.md",
+        ".agro/tasks/brain-host-name/evidence/replay/replay.mts"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "One routing replay records the new decisions",
+      "description": "As an operator, I want one capped replay against the frozen text so that the routing evidence matches the shipped skill.",
+      "acceptanceCriteria": [
+        "The run uses the frozen bytes, the model `claude-opus-5-5`, and the 17 cases R1 to R17, each one time.",
+        "The total cost is 12 USD or less. Before each part, the advisor stops when the sum plus the case count of the part times the largest case cost is 12 USD or more.",
+        "At the first mismatch, the run stops, the task sets `blocked`, and no second paid run starts.",
+        "The driver step `build` writes `decisions.json`. No hand edit changes a hash or a decision.",
+        "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`evidence/replay.md` records the commit, the CLI version, the cost of each case, the total cost, and each result.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/brain-host-name/evidence/replay/",
+        ".agro/tasks/brain-host-name/evidence/replay.md"
+      ]
+    }
+  ]
+}
