@@ -181,6 +181,7 @@ const HANDS_NETWORK = "agro-hands";
 const HANDS_NETWORK_LABEL = "agro.hand.network=1";
 const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
 const YOUNG_VOLUME_MS = 10 * 60 * 1000;
+const LIST_INSPECT_TIMEOUT_MS = 5_000;
 const FULL_ID = /^[0-9a-f]{64}$/;
 const VOLUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]+$/;
 const SHORT_ID = /^[0-9a-f]{12}$/;
@@ -1406,7 +1407,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function detailsOf(containers: HandContainer[]): Map<string, NodeDetails> {
     if (containers.length === 0) return new Map();
-    const read = docker(run, ["container", "inspect", "--format", LIST_FORMAT, ...containers.map((container) => container.id)]);
+    const read = run("docker", ["container", "inspect", "--format", LIST_FORMAT, ...containers.map((container) => container.id)], {
+      stdio: "capture",
+      timeoutMs: LIST_INSPECT_TIMEOUT_MS,
+    });
     return new Map(
       (read.stdout ?? "").split(/\r?\n/).map((line) => {
         const [id, nanoCpus, memory, mounts = ""] = line.split("\t");
@@ -1415,12 +1419,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     );
   }
 
-  function describeListed(container: HandContainer, { limits, mounts }: NodeDetails = {}): Hand {
-    const hand = describe({ ...container, socket: mounts?.socket ?? false });
+  function listedFacts({ profile, spec }: HandContainer, { limits, mounts }: NodeDetails = {}): Pick<Hand, "profile" | "size"> {
     return {
-      ...hand,
-      profile: container.profile === null && mounts === undefined ? null : hand.profile,
-      size: limits === undefined ? null : sizeLabel(container.spec, limits),
+      profile: mounts === undefined ? profile : profileOf({ profile, socket: mounts.socket }),
+      size: limits === undefined ? null : sizeLabel(spec, limits),
     };
   }
 
@@ -1495,8 +1497,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
         .split(/\r?\n/)
         .map(parsePsLine)
         .filter((container): container is HandContainer => container !== undefined);
+      const hands = containers.map(describe);
       const details = detailsOf(containers);
-      return { ok: true, value: containers.map((container) => describeListed(container, details.get(container.id))) };
+      return { ok: true, value: hands.map((hand, i) => ({ ...hand, ...listedFacts(containers[i], details.get(hand.id)) })) };
     },
     async resolve(ref) {
       const mode = ready(true);

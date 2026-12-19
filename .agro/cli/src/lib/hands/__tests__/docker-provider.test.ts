@@ -45,6 +45,7 @@ interface Call {
   cmd: string;
   args: string[];
   env?: NodeJS.ProcessEnv;
+  timeoutMs?: number;
 }
 
 type Script = Record<string, RunResult | RunResult[]>;
@@ -56,7 +57,12 @@ function key(...args: string[]): string {
 function fakeRunner(script: Script) {
   const calls: Call[] = [];
   const run: LifecycleRunner = (cmd, args, opts) => {
-    calls.push({ cmd, args, ...(opts.env === undefined ? {} : { env: opts.env }) });
+    calls.push({
+      cmd,
+      args,
+      ...(opts.env === undefined ? {} : { env: opts.env }),
+      ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
+    });
     const reply = script[[cmd, ...args].join(" ")];
     if (reply === undefined) return { status: 1, stderr: `unscripted: ${[cmd, ...args].join(" ")}\n` };
     if (Array.isArray(reply)) return reply.length > 1 ? reply.shift()! : reply[0];
@@ -3699,6 +3705,44 @@ describe("docker provider profiles", () => {
       ["old", "brain", "n4"],
     ]);
     expect(containerInspects(calls)).toEqual([details(gone, labeled, old)]);
+  });
+
+  it("keeps the SSH destination and the label profile when the inspect stalls and the runner refuses each later call", async () => {
+    const { run } = fakeRunner({
+      [CONTEXT]: ok(""),
+      [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn4\thost\tbrain\n${ID2}\tagro-hand-beta\trunning\tbeta\tn4\thost\t\n`),
+      [port("alpha")]: ok("127.0.0.1:49201\n"),
+      [port("beta")]: ok("127.0.0.1:49202\n"),
+    });
+    const timedOut: RunResult = { status: null, stdout: "", stderr: "", error: { code: "ETIMEDOUT", message: "spawnSync docker ETIMEDOUT" } };
+    let stalled = false;
+    const stallingRun: LifecycleRunner = (cmd, args, opts) => {
+      stalled ||= args.includes(LIST_FORMAT);
+      return stalled ? timedOut : run(cmd, args, opts);
+    };
+    const { provider } = setup({}, { run: stallingRun });
+    const result = await provider.list();
+    expect(stalled).toBe(true);
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile, hand.size, hand.sshDest, hand.sshPort])).toEqual([
+      ["alpha", "brain", null, "sandbox@127.0.0.1", 49201],
+      ["beta", null, null, "sandbox@127.0.0.1", 49202],
+    ]);
+  });
+
+  it("reads every published port before the inspect call and limits only the inspect call to 5 seconds", async () => {
+    const { provider, calls } = setup({
+      [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn4\thost\thand\n${ID2}\tagro-hand-beta\trunning\tbeta\tn4\thost\t\n`),
+      [details(ID, ID2)]: ok(detailLine(ID, 2, 4, []) + detailLine(ID2, 2, 4, [])),
+      [port("alpha")]: ok("127.0.0.1:49201\n"),
+      [port("beta")]: ok("127.0.0.1:49202\n"),
+    });
+    expect((await provider.list()).ok).toBe(true);
+    expect(calls.slice(-3).map((c) => [key(...c.args), c.timeoutMs])).toEqual([
+      [port("alpha"), undefined],
+      [port("beta"), undefined],
+      [details(ID, ID2), 5_000],
+    ]);
+    expect(calls.filter((c) => c.timeoutMs !== undefined)).toHaveLength(1);
   });
 
   it("makes no inspect call when no node is listed", async () => {
