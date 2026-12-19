@@ -1602,7 +1602,7 @@ function brainOperationRefusal(
   }
   if (verb === "recreate" && tokens.includes(DOCKER_SOCKET_FLAG)) {
     const ref = tokens.find((token) => !token.startsWith("-")) ?? "<hand>";
-    return hostOnlyBrainRefusal(`recreate hand ${ref} to a brain`, `${prefix} ${ref} ${DOCKER_SOCKET_FLAG}`);
+    return hostOnlyBrainRefusal(`recreate hand ${ref} to a brain`, `${prefix} ${ref} --provider docker ${DOCKER_SOCKET_FLAG}`);
   }
   return undefined;
 }
@@ -1637,7 +1637,7 @@ async function runRecreate(
   if (inBrain) {
     const brain = await provider.brain(ref, "recreate");
     if (!brain.ok) return failed(io, prefix, brain.error);
-    if (brain.value !== undefined) return failed(io, prefix, hostOnlyBrainRefusal(`recreate brain ${ref}`, `${prefix} ${ref}`));
+    if (brain.value !== undefined) return failed(io, prefix, hostOnlyBrainRefusal(`recreate brain ${ref}`, `${prefix} ${ref} --provider docker`));
   }
   const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG), tokens.includes(DOCKER_SOCKET_FLAG));
   if (!result.ok) return failed(io, prefix, result.error);
@@ -1861,7 +1861,7 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
     const brain = await provider.brain(ref);
     if (!brain.ok) return failed(io, prefix, brain.error);
     if (brain.value !== undefined) {
-      if (deps.inContainer() || insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref}`));
+      if (deps.inContainer() || insideBrain(deps)) return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, `${prefix} ${ref} --provider docker`));
       const { destroyBrain } = await import("./lifecycle.js");
       const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
       return destroyBrain(confirmation, io, provider, brain.value);

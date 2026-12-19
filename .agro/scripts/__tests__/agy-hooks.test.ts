@@ -194,6 +194,7 @@ describe.concurrent("deny-secret-paths.sh glob input", () => {
     ["deny", [".env"]],
     ["deny", ["*.ts", "*.pem"]],
     ["deny", [7, null, "*.pem"]],
+    ["deny", "-x.pem"],
     ["allow", "*.ts"],
     ["allow", ["*.ts", ".example.env"]],
     ["allow", []],

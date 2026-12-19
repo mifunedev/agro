@@ -63,7 +63,7 @@ done
 
 for path in "${paths[@]}"; do
   if grep -qEi -- "$DENY_PATH" <<<"$path"; then
-    base=$(basename "$path")
+    base=$(basename -- "$path")
     if grep -qiE '\.env' <<<"$base" && grep -qiE '(example|sample|template)' <<<"$base"; then
       continue
     fi

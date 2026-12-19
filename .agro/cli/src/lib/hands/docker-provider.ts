@@ -419,7 +419,7 @@ function volumeRemedy(name: string): string {
 }
 
 function destroyCommand({ name, profile, volume }: StartPlan): string {
-  return `agro node destroy ${name}${profile === "brain" && volume !== undefined ? " --keep-volume" : ""}`;
+  return `agro node destroy ${name} --provider docker${profile === "brain" && volume !== undefined ? " --keep-volume" : ""}`;
 }
 
 function voided<T>(outcome: HandOutcome<T>): HandOutcome<void> {
@@ -554,7 +554,7 @@ function containerChanges(diff: string, runWrites: string[]): HandOutcome<Contai
 }
 
 export function brainDestroyRefusal({ name, volume }: BrainNode): string {
-  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy ${name} on the host to remove the brain and its volume`;
+  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy ${name} --provider docker on the host to remove the brain and its volume`;
 }
 
 export function isDockerHandProvider(provider: HandProvider): provider is DockerHandProvider {
@@ -1124,7 +1124,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       if (!succeeded(result)) {
         return fail(
           `brain setup on ${name} failed at step ${step}: ${failure("exec", result)}; the brain container stays; ` +
-            `run agro node shell ${name}, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install ${harness}`,
+            `run agro node shell ${name} --provider docker, then agro workspace create, then cd ~/.agro/workspaces/harness and agro harness install ${harness}`,
         );
       }
     }
@@ -1151,7 +1151,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const names = users.value.split(/\s+/).filter((user) => user !== "");
     if (names.length === 0) return OK;
     return fail(
-      `refusing to mount volume ${volume}: it is in use by ${names.join(", ")}; remove the container first, for example with agro destroy <name> --keep-volume on the host`,
+      `refusing to mount volume ${volume}: it is in use by ${names.join(", ")}; remove the container and keep the volume: docker rm -f <container> for a hand, or on the host, agro node destroy <name> --provider docker --keep-volume for a brain and agro node destroy <name> --keep-volume for a registered sandbox`,
     );
   }
 
@@ -1200,7 +1200,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const source = lookup("fork", ref);
     if (!source.ok) return source;
     const { id, handName, state, spec } = source.value;
-    if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro node pause ${handName} first`);
+    if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro node pause ${handName} --provider docker first`);
     const sourceVolume = handVolume(handName);
     if (!sourceVolume.ok) return sourceVolume;
     if (!sourceVolume.value) {
@@ -1274,7 +1274,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const old = found.value.container;
     const { handName: name, spec, image } = old;
     if (old.state === "paused") {
-      return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} to stop it first`);
+      return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} --provider docker to stop it first`);
     }
     const fromHost = mode.value === "host";
     if (!fromHost && mismatched(old)) return modeRefusal(old, " or run it from the host");
