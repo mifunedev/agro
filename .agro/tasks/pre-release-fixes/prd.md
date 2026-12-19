@@ -170,3 +170,46 @@ None. The advisor recorded these recommendations as the answers under sections 1
 - [ ] The run creates no live resource and touches no protected node.
 
 ## Lessons
+
+1. Claim: a kept volume and a leftover volume look the same to the CLI.
+   Evidence: both have the same labels, and Docker cannot change the labels of an existing volume (#1812).
+   Outcome: fixed in this PR (`423ab2ef`). A destroy without a container keeps the volume.
+2. Claim: a remedy without `--provider docker` can reach another node.
+   Evidence: review 1. A registered sandbox with the same name gets the destroy, and the default provider is `console`.
+   Outcome: fixed in this PR (`56116686`).
+3. Claim: the remedy for a leftover fork image could destroy the hand of another call.
+   Evidence: review 2. Only the image stays when another call won the name, and the remedy named a destroy of that name.
+   Outcome: fixed in this PR (`fb1ba50e`). The remedy is `docker image rm`.
+4. Claim: the in-brain refusal lost `--keep-volume` in the host command.
+   Evidence: the worker found the loss during the review 1 repair.
+   Outcome: fixed in this PR (`922231b6`). Inside a sandbox, `agro destroy` still names only the verb. Its prompt on the host lists the volumes.
+5. Claim: an agent can follow an error text that names `docker volume rm`.
+   Evidence: the new errors name the command, and the skill had no rule against it.
+   Outcome: fixed in this PR (`218095f6`). The agent reports the volume to the operator.
+6. Claim: a docs sentence read as an instruction to delete a kept volume.
+   Evidence: review 1. The condition also matched the normal result of `--keep-volume`.
+   Outcome: fixed in this PR (`87cd7881`).
+7. Claim: a free check can confirm the argument names of `agy`.
+   Evidence: the struct tags in the installed `agy` 1.6.0 binary name `Includes`, `Pattern`, `Excludes`, and `Extensions`. No live session ran.
+   Outcome: fixed in this PR (`0df5d690`).
+8. Claim: the secret-path guard allows the glob `*.env`.
+   Evidence: the pattern needs `.env` at the start of a name. The gap is older than this task and applies to each coding harness.
+   Outcome: dropped. The plan keeps the guard patterns. The final report names the gap to the operator.
+9. Claim: the help stops early in a pipe because the CLI exits before the output drains.
+   Evidence: review 2 measured 8192 of 21174 bytes in six of seven runs. `cli.ts` calls `process.exit` directly after the write.
+   Outcome: issue #1813.
+10. Claim: the NEEDS-IMAGE remedy names no provider.
+    Evidence: review 2. With the default provider `console`, the command exits 1 and changes nothing.
+    Outcome: dropped. Issue #1814 changes the same text.
+11. Claim: the reviews before the freeze kept the replay to one paid run.
+    Evidence: the two reviews found three required defects. The PR review found nothing. The replay cost 11.3610 USD, with 17 of 17 matches.
+    Outcome: dropped. The plan already held this order.
+12. Claim: `npx tsx` fetched a package from npm for the freeze step.
+    Evidence: the repository does not have `tsx`. Node 24 runs the driver directly, and each later step used `node`.
+    Outcome: dropped. The next replay uses `node`.
+13. Claim: guards blocked commands of the advisor, the worker, and the reviewers.
+    Evidence: `analysis.dynamic-shell-source` blocked the advisor once before the last replay case, and blocked review 2 once. `analysis.unsupported-heredoc` blocked the worker once and the PR review once. The secret and path guards denied inline hook payloads of the worker and of the three reviews, and one search of review 2. The permission layer denied one test command of the worker. Each rerun used a literal path, a simpler command, or the repository tests. The reviews did not retry the hook payloads.
+    Outcome: dropped. The guards work as designed.
+14. Claim: no live run proves the fixes.
+    Evidence: the provider tests and the transcript use a fake `docker` program.
+    Outcome: dropped. The operator runs the live capture on the host before the release.
