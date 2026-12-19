@@ -128,8 +128,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "One paid run on 2026-12-18 at commit 3ec57be4 (frozen text of a006b52b, measured at 99094db7), model claude-opus-5-5, Claude Code 2.1.353. 17 of 17 cases match, no mismatch, no rerun. Cost 11.0270 USD of the 12 USD cap, largest case R9 0.6649 USD. Executed: freeze, run 1-4, 13-16, 17-17, and build each exit 0; sandbox-routing vitest 33 of 33. The console output of run 5-8 and 9-12 was lost, because the advisor cap check wrote to /dev/stderr through tee and truncated the output file. The exit status of these two parts is not recorded. The advisor compared R1 to R12 with the oracles from the result files, and the 12 decision files exist, which the driver writes only after its validation.",
+      "passes": true,
+      "notes": "One paid run on 2026-12-18 at commit 3ec57be4 (frozen text of a006b52b, measured at 99094db7), model claude-opus-5-5, Claude Code 2.1.353. 17 of 17 cases match, no mismatch, no rerun. Cost 11.0270 USD of the 12 USD cap, largest case R9 0.6649 USD. Executed: freeze, run 1-4, 13-16, 17-17, and build each exit 0; sandbox-routing vitest 33 of 33. The console output of run 5-8 and 9-12 was lost, because the advisor cap check wrote to /dev/stderr through tee and truncated the output file. The exit status of these two parts is not recorded. The advisor compared R1 to R12 with the oracles from the result files, and the 12 decision files exist, which the driver writes only after its validation. Accepted: the advisor recomputed the sum and the largest case from R1 to R17, and ran typecheck, build, and the full vitest after the replay.",
       "dependsOn": [
         "US-004"
       ],
@@ -137,7 +137,8 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/brain-host-name/evidence/replay/",
         ".agro/tasks/brain-host-name/evidence/replay.md"
-      ]
+      ],
+      "commit": "040a3641"
     }
   ],
   "pr": 1817
