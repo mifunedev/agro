@@ -1067,7 +1067,7 @@ describe("agro hands help for docker", () => {
 
   it("states the accepted brain host names and the network rule of each", () => {
     const help = handsHelp("agro").replace(/\s+/g, " ");
-    expect.soft(help).toContain("the first 12 characters of the container id, or agro-hand-<name>, which `create --profile brain` sets.");
+    expect.soft(help).toContain("the first 12 characters of the container id, or agro-hand-<name>, which `create --profile brain` and `recreate --docker-socket` set.");
     expect.soft(help).toContain("the container name, the configured host name, the label agro.hand=1, and the Docker socket mount.");
     expect.soft(help).toContain("The verbs refuse each other host name.");
     expect.soft(help).toContain("Only a brain container with the host name agro-hand-<name> can use the default bridge network, or agro-hands as its only network, for example after `recreate --docker-socket` of a hand.");

@@ -80,7 +80,7 @@ A console node from `agro node create --operator` is not a hand unless a brain m
   A create or fork of a docker hand needs `~/.ssh/id_ed25519.pub` on the brain. If the file is missing, the CLI exits 1 and prints the `ssh-keygen` command.
   The docker provider accepts two host names for a brain container:
   - The default host name, which is the first 12 characters of the container id.
-  - `agro-hand-<name>`, which `agro node create --profile brain` sets.
+  - `agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --docker-socket` set.
     For this host name, the provider checks the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount.
 
   The provider refuses each other host name.
@@ -235,6 +235,9 @@ These limits apply:
    agro node create --provider docker --profile base --name <base>
    ```
 
+   If the procedure stops before step 9, keep the base that this task created. Do not destroy the base, because the operator can need the base to find the cause.
+   Report the base name and that this task created the base.
+
 4. Find out if the project folder exists on the base:
 
    ```bash
@@ -242,7 +245,7 @@ These limits apply:
    ```
 
    - Exit status 0: the folder exists. Do not clone, reset, or delete the folder. Skip step 5.
-   - Exit status 44: the folder does not exist. Continue with step 5.
+   - Exit status 44: the folder does not exist. This status is an answer, not a failed `agro node exec`. Continue with step 5.
    - Any other exit status: the check failed. Stop and report the error.
 
    A failed `agro node exec` can also exit 1, so this check uses 44 for a missing folder.

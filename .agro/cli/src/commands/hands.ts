@@ -530,10 +530,10 @@ to that network. Another brain reaches the hand on a port of 127.0.0.1 and
 needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
 the other mode created.
 A brain container needs one of two host names: the first 12 characters of the
-container id, or ${HAND_PREFIX}<name>, which \`create --profile brain\` sets. For
-${HAND_PREFIX}<name>, the provider checks the container name, the configured
-host name, the label ${HAND_LABEL}, and the Docker socket mount. The verbs
-refuse each other host name.
+container id, or ${HAND_PREFIX}<name>, which \`create --profile brain\` and
+\`recreate --docker-socket\` set. For ${HAND_PREFIX}<name>, the provider checks
+the container name, the configured host name, the label ${HAND_LABEL}, and the
+Docker socket mount. The verbs refuse each other host name.
 Only a brain container with the host name ${HAND_PREFIX}<name> can use the
 default bridge network, or agro-hands as its only network, for example after
 \`recreate --docker-socket\` of a hand. Each other brain container needs a

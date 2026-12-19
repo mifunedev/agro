@@ -267,7 +267,7 @@ describe("agro skill", () => {
     it("keeps an existing project folder and tells a failed check from a missing folder", () => {
       expect.soft(step(FOLDER_CHECK)).toBe(3);
       expect.soft(steps[3]).toContain("Exit status 0: the folder exists. Do not clone, reset, or delete the folder. Skip step 5.");
-      expect.soft(steps[3]).toContain("Exit status 44: the folder does not exist. Continue with step 5.");
+      expect.soft(steps[3]).toContain("Exit status 44: the folder does not exist. This status is an answer, not a failed `agro node exec`. Continue with step 5.");
       expect.soft(steps[3]).toContain("Any other exit status: the check failed. Stop and report the error.");
       expect.soft(step("-- git clone --branch <branch>")).toBe(4);
     });
@@ -277,6 +277,11 @@ describe("agro skill", () => {
       expect.soft([head, status, build]).toEqual([5, 6, 7]);
       expect.soft(steps[5]).toContain("If the command fails or the values differ, stop and report.");
       expect.soft(steps[6]).toContain("If the command fails or prints a line, stop and report.");
+    });
+
+    it("keeps a base that this task created when the procedure stops early", () => {
+      expect.soft(steps[2]).toContain("If the procedure stops before step 9, keep the base that this task created. Do not destroy the base, because the operator can need the base to find the cause.");
+      expect.soft(steps[2]).toContain("Report the base name and that this task created the base.");
     });
 
     it("permits a destroy only for a base that this task created", () => {
@@ -296,7 +301,7 @@ describe("agro skill", () => {
   it("states the accepted brain host names, the bridge rule, and the hand SSH key", () => {
     const prerequisites = node.slice(node.indexOf("## Prerequisites"), node.indexOf("## Execute"));
     expect.soft(prerequisites).toContain("the first 12 characters of the container id");
-    expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` sets");
+    expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --docker-socket` set.");
     expect.soft(prerequisites).toContain("the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount");
     expect.soft(prerequisites).toContain("Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network, or `agro-hands` as its only network.");
     expect.soft(prerequisites).toContain("Each other brain container needs a user-defined Docker network other than `agro-hands`, without `internal: true`.");

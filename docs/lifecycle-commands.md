@@ -1248,10 +1248,10 @@ agro node update web --json   # one JSON line
   container mode, the provider accepts two host names for the brain container:
   - The default host name, which is the first 12 characters of the container
     id. The provider checks that the container id starts with the host name.
-  - `agro-hand-<name>`, which `agro node create --profile brain` sets. The
-    provider checks that the container name and the configured host name equal
-    the host name. The provider also checks the label `agro.hand=1` and the
-    Docker socket mount.
+  - `agro-hand-<name>`, which `agro node create --profile brain` and
+    `agro node recreate <hand> --docker-socket` set. The provider checks that
+    the container name and the configured host name equal the host name. The
+    provider also checks the label `agro.hand=1` and the Docker socket mount.
 
   The provider does this identity check before a network connect. `pause`,
   `resume`, and `destroy` do the same check. If the check fails, or for any
@@ -1262,8 +1262,8 @@ agro node update web --json   # one JSON line
   network when the network is missing. The provider refuses a network named
   `agro-hands` without that label. SSH connects to `sandbox@agro-hand-<name>`
   on port 22.
-- Before `create`, `fork`, and each verb that resolves a hand, the provider
-  connects the brain container to `agro-hands` when the brain is not on the
+- Before `create`, `fork`, `recreate`, and each verb that resolves a hand, the
+  provider connects the brain container to `agro-hands` when the brain is not on the
   network. The verbs that resolve a hand include `exec`, `fetch`, and
   `create --project`. Thus a recreated brain container reaches its hands again
   on its next verb that resolves a hand. `list` does not connect the brain to
