@@ -663,7 +663,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function requireUsableBrainNetwork(networks: string[]): HandOutcome<void> {
     const own = networks.filter((network) => network !== HANDS_NETWORK);
+    const identifiedNode = isNodeContainerName(brainHost());
     for (const network of own) {
+      if (identifiedNode && network === "bridge") return OK;
       if (UNROUTABLE_NETWORKS.includes(network)) continue;
       const internal = call(["network", "inspect", "--format", "{{.Internal}}", network]);
       if (!internal.ok) return internal;

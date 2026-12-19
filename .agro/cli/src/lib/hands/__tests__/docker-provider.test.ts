@@ -2251,6 +2251,68 @@ describe("docker provider agro-hands network", () => {
     expect(dockerRuns(calls)).toEqual([]);
   });
 
+  it.each([
+    { networks: ["bridge"], connects: [`network connect agro-hands ${NODE_BRAIN}`] },
+    { networks: ["bridge", "locked"], connects: [`network connect agro-hands ${NODE_BRAIN}`] },
+    { networks: ["agro-hands", "bridge"], connects: [] },
+  ])("accepts a node brain on $networks with $connects.length network connects", async ({ networks, connects }) => {
+    const { provider, calls } = setup(
+      {
+        [BRAIN_FACTS]: brainFacts({ networks }),
+        [internal("locked")]: ok("true\n"),
+        ...handsNetwork(NODE_BRAIN),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+      },
+      onNodeBrain,
+    );
+    const result = await provider.resolve("alpha");
+    expect(result.ok && result.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    expect(networkCalls(calls)).toEqual(connects);
+  });
+
+  it("creates, resolves, lists, and destroys a hand from a node brain on the default bridge", async () => {
+    const name = "alpha";
+    const argv = runArgv(name, "n4", ["--network", "agro-hands"]);
+    const script = createScript(name, {
+      [BRAIN_FACTS]: [brainFacts({ networks: ["bridge"] }), brainFacts({ networks: ["agro-hands", "bridge"] })],
+      ...handsNetwork(NODE_BRAIN),
+      [key(...argv)]: ok(`${ID}\n`),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container", profile: "hand" }),
+      [LIST]: ok(
+        `${BRAIN_ID}\t${NODE_BRAIN}\trunning\tb1\tn4\thost\tbrain\n${ID}\tagro-hand-alpha\trunning\talpha\tn4\tcontainer\thand\n`,
+      ),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels(name)]: ok(`1\t${name}\n`),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    const calls: Call[] = [];
+    const eachCommand = async <T>(command: (provider: DockerHandProvider) => Promise<T>): Promise<T> => {
+      const session = setup(script, onNodeBrain);
+      const result = await command(session.provider);
+      calls.push(...session.calls);
+      return result;
+    };
+
+    const created = await eachCommand((provider) => provider.create({ name }, silent));
+    expect(created.ok && created.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    const resolved = await eachCommand((provider) => provider.resolve(name));
+    expect(resolved.ok && resolved.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    const listed = await eachCommand((provider) => provider.list());
+    expect(listed.ok && listed.value.map((hand) => [hand.name, hand.sshHost])).toEqual([
+      ["b1", null],
+      ["alpha", "agro-hand-alpha"],
+    ]);
+    expect(await eachCommand((provider) => provider.destroy(name))).toEqual({ ok: true, value: undefined });
+
+    expect(dockerRuns(calls)).toEqual([argv]);
+    expect(mutations(calls).slice(-2)).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+    const brainCalls = calls.filter((c) => c.args.includes(NODE_BRAIN) || c.args.includes(BRAIN_ID));
+    expect(brainCalls.filter((c) => c.args[1] !== "inspect").map((c) => c.args.join(" "))).toEqual([
+      `network connect agro-hands ${NODE_BRAIN}`,
+    ]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${NODE_BRAIN}`]);
+  });
+
   it("never connects an egress-mode brain on an internal network to agro-hands", async () => {
     const { provider, calls } = setup(
       createScript("alpha", {
