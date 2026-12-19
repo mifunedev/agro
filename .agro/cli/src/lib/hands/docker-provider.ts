@@ -57,6 +57,13 @@ export const INSPECT_FORMAT = [
   "{{range .Mounts}}{{.Destination}},{{end}}",
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
+export const NODE_BRAIN_FORMAT = [
+  "{{.Name}}",
+  "{{.Config.Hostname}}",
+  '{{index .Config.Labels "agro.hand"}}',
+  "{{range .Mounts}}{{.Destination}},{{end}}",
+  "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}",
+].join("\t");
 export const MOUNTS_FORMAT = "{{json .Mounts}}";
 export const LIST_FORMAT = ["{{.Id}}", "{{.HostConfig.NanoCpus}}", "{{.HostConfig.Memory}}", MOUNTS_FORMAT].join("\t");
 export const DOCKER_SOCKET = "/var/run/docker.sock";
@@ -445,6 +452,16 @@ function containerName(name: string): string {
   return `${HAND_PREFIX}${name}`;
 }
 
+function isNodeContainerName(name: string): boolean {
+  return name.startsWith(HAND_PREFIX) && HAND_NAME.test(name.slice(HAND_PREFIX.length));
+}
+
+function nodeBrainNetworks(host: string, facts: string): string[] | undefined {
+  const [name, hostname, label, mounts = "", networks = ""] = facts.split("\t");
+  const identified = name === `/${host}` && hostname === host && label === "1" && mountsSocket(mounts);
+  return identified ? networks.split(/\s+/).filter((network) => network !== "") : undefined;
+}
+
 function modeOf(value: string): HandMode | null {
   return value === "host" || value === "container" ? value : null;
 }
@@ -594,9 +611,14 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const unknownBrain = fail(
       `this brain runs in a container that Docker does not know by its host name ${host}; run the brain container with its default host name on a user-defined network, not the host network`,
     );
-    if (!SHORT_ID.test(host)) return unknownBrain;
-    const result = docker(run, ["container", "inspect", "--format", NETWORKS_FORMAT, host]);
+    const node = isNodeContainerName(host);
+    if (!node && !SHORT_ID.test(host)) return unknownBrain;
+    const result = docker(run, ["container", "inspect", "--format", node ? NODE_BRAIN_FORMAT : NETWORKS_FORMAT, host]);
     if (!succeeded(result)) return notFound(result) ? unknownBrain : fail(failure("container inspect", result));
+    if (node) {
+      const value = nodeBrainNetworks(host, result.stdout ?? "");
+      return value === undefined ? unknownBrain : { ok: true, value };
+    }
     const [id = "", ...networks] = (result.stdout ?? "").split(/\s+/).filter((field) => field !== "");
     if (!id.startsWith(host)) return unknownBrain;
     return { ok: true, value: networks };
@@ -640,8 +662,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function requireUsableBrainNetwork(networks: string[]): HandOutcome<void> {
-    const own = networks.filter((network) => network !== HANDS_NETWORK);
+    const identifiedNode = isNodeContainerName(brainHost());
+    const onlyHands = identifiedNode && networks.every((network) => network === HANDS_NETWORK);
+    const own = onlyHands ? networks : networks.filter((network) => network !== HANDS_NETWORK);
     for (const network of own) {
+      if (identifiedNode && network === "bridge") return OK;
       if (UNROUTABLE_NETWORKS.includes(network)) continue;
       const internal = call(["network", "inspect", "--format", "{{.Internal}}", network]);
       if (!internal.ok) return internal;

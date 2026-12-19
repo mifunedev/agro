@@ -12,6 +12,7 @@ import {
   LIST_FORMAT,
   MOUNTS_FORMAT,
   NETWORKS_FORMAT,
+  NODE_BRAIN_FORMAT,
   PS_FORMAT,
   installSteps,
   PENDING_RECORD,
@@ -174,6 +175,17 @@ const brainNets = (...nets: string[]): Script => ({
   ...Object.fromEntries(nets.map((net) => [internal(net), ok("false\n")])),
   ...handsNetwork(),
 });
+const NODE_BRAIN = "agro-hand-b1";
+const BRAIN_FACTS = key("container", "inspect", "--format", NODE_BRAIN_FORMAT, NODE_BRAIN);
+const onNodeBrain: Partial<DockerDeps> = { hostname: () => NODE_BRAIN, inContainer: () => true };
+const brainFacts = ({
+  name = NODE_BRAIN,
+  hostname = NODE_BRAIN,
+  label = "1",
+  mounts = "/home/sandbox,/var/run/docker.sock,",
+  networks = ["user_net"],
+}: { name?: string; hostname?: string; label?: string; mounts?: string; networks?: string[] }): RunResult =>
+  ok(`${[`/${name}`, hostname, label, mounts, networks.join(" ")].join("\t")}\n`);
 const networkCalls = (calls: Call[]) =>
   calls.filter((c) => c.args[0] === "network" && c.args[1] !== "inspect").map((c) => c.args.join(" "));
 
@@ -578,25 +590,105 @@ describe("docker provider guards", () => {
     expect(mutations(calls)).toEqual([]);
   });
 
-  it.each(VERBS)("%s refuses a labeled container that is the brain", async (verb) => {
+  it.each(
+    VERBS.flatMap((verb) => [
+      { verb, form: "node name", ref: "b1" },
+      { verb, form: "container name", ref: NODE_BRAIN },
+      { verb, form: "full id", ref: BRAIN_ID },
+    ]),
+  )("$verb refuses a labeled container that is the brain by its $form", async ({ verb, ref }) => {
+    const itself = inspectLine({ id: BRAIN_ID, name: NODE_BRAIN, state: "exited", mode: "host", profile: "brain" });
     const { provider, calls } = setup(
       {
-        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
-        [key("container", "inspect", "--format", NETWORKS_FORMAT, "agro-hand-alpha")]: ok(`${ID} agro-sbx-local_default\n`),
-        [internal("agro-sbx-local_default")]: ok("false\n"),
-        ...handsNetwork("agro-hand-alpha"),
+        [BRAIN_FACTS]: brainFacts({ networks: ["agro-hands", "user_net"] }),
+        [internal("user_net")]: ok("false\n"),
+        [NET_LABEL]: ok("1\n"),
+        [inspect(NODE_BRAIN)]: itself,
+        [inspect(`agro-hand-${BRAIN_ID}`)]: noSuch(`agro-hand-${BRAIN_ID}`),
+        [inspect(BRAIN_ID)]: itself,
       },
-      { hostname: () => "agro-hand-alpha", inContainer: () => true },
+      onNodeBrain,
     );
-    const result = await act(provider, verb, "alpha");
-    expect(result).toEqual({
-      ok: false,
-      error:
-        verb !== "fork"
-          ? "this brain runs in a container that Docker does not know by its host name agro-hand-alpha; run the brain container with its default host name on a user-defined network, not the host network"
-          : `refusing to ${verb} alpha: it is this brain`,
-    });
+    expect(await act(provider, verb, ref)).toEqual({ ok: false, error: `refusing to ${verb} ${ref}: it is this brain` });
     expect(mutations(calls)).toEqual([]);
+    expect(networkCalls(calls)).toEqual([]);
+  });
+
+  it("lists and destroys a hand from a brain that Docker knows by its node host name", async () => {
+    const { provider, calls } = setup(
+      {
+        [BRAIN_FACTS]: brainFacts({ networks: ["user_net"] }),
+        [LIST]: ok(`${ID}\tagro-hand-alpha\trunning\talpha\tn4\tcontainer\thand\n`),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+        [key("rm", "-f", ID)]: ok(),
+        [volumeLabels("alpha")]: ok("1\talpha\n"),
+        [key("volume", "rm", "agro-hand-alpha")]: ok(),
+      },
+      onNodeBrain,
+    );
+    const listed = await provider.list();
+    expect(listed.ok && listed.value.map((hand) => hand.sshHost)).toEqual(["agro-hand-alpha"]);
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+    expect(networkCalls(calls)).toEqual([]);
+  });
+
+  it.each<[string, RunResult]>([
+    ["another container name", brainFacts({ name: "agro-hand-other" })],
+    ["another configured host name", brainFacts({ hostname: "web" })],
+    ["no agro.hand=1 label", brainFacts({ label: "" })],
+    ["no Docker socket mount", brainFacts({ mounts: "/home/sandbox," })],
+    ["unreadable facts", ok("\n")],
+    ["no container", noSuch(NODE_BRAIN)],
+  ])("refuses a node host name when Docker reports %s", async (_case, facts) => {
+    const { provider, calls } = setup(
+      {
+        [BRAIN_FACTS]: facts,
+        ...handsNetwork(NODE_BRAIN),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+        [key("rm", "-f", ID)]: ok(),
+      },
+      onNodeBrain,
+    );
+    for (const verb of ["resolve", "pause", "resume", "destroy", "recreate"] as const) {
+      expect(await act(provider, verb, "alpha")).toEqual({
+        ok: false,
+        error: `this brain runs in a container that Docker does not know by its host name ${NODE_BRAIN}; run the brain container with its default host name on a user-defined network, not the host network`,
+      });
+    }
+    expect(calls.map((c) => key(...c.args))).toEqual([BRAIN_FACTS]);
+  });
+
+  it("reports a Docker failure when the inspect of a node host name fails", async () => {
+    const { provider } = setup(
+      { [BRAIN_FACTS]: { status: 1, stdout: "", stderr: "permission denied on the Docker socket\n" } },
+      onNodeBrain,
+    );
+    expect(await provider.destroy("alpha")).toEqual({
+      ok: false,
+      error: "docker container inspect failed with status 1: permission denied on the Docker socket",
+    });
+  });
+
+  it("inspects only a host name that is agro-hand- plus a valid node name", async () => {
+    const inspected: string[] = [];
+    for (const host of [NODE_BRAIN, "web", "agro-hand-", "agro-hand-B1", "agro-hand-b1-", "agro-hand-b1.local", "x-agro-hand-b1"]) {
+      const { provider, calls } = setup({}, { hostname: () => host, inContainer: () => true });
+      expect((await provider.destroy("alpha")).ok).toBe(false);
+      inspected.push(...calls.map((c) => c.args.at(-1)!));
+    }
+    expect(inspected).toEqual([NODE_BRAIN]);
+  });
+
+  it.each([["host"], ["none"], ["locked"]])("refuses to join agro-hands from a node brain with only the %s network", async (net) => {
+    const { provider, calls } = setup(
+      { [BRAIN_FACTS]: brainFacts({ networks: [net] }), [internal("locked")]: ok("true\n"), ...handsNetwork(NODE_BRAIN) },
+      onNodeBrain,
+    );
+    expect(await provider.resolve("alpha")).toEqual({
+      ok: false,
+      error: `the brain networks (${net}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`,
+    });
     expect(networkCalls(calls)).toEqual([]);
   });
 
@@ -2157,6 +2249,140 @@ describe("docker provider agro-hands network", () => {
     });
     expect(calls.some((c) => c.args[0] === "network")).toBe(false);
     expect(dockerRuns(calls)).toEqual([]);
+  });
+
+  it.each([
+    { networks: ["bridge"], connects: [`network connect agro-hands ${NODE_BRAIN}`] },
+    { networks: ["bridge", "locked"], connects: [`network connect agro-hands ${NODE_BRAIN}`] },
+    { networks: ["agro-hands", "bridge"], connects: [] },
+  ])("accepts a node brain on $networks with $connects.length network connects", async ({ networks, connects }) => {
+    const { provider, calls } = setup(
+      {
+        [BRAIN_FACTS]: brainFacts({ networks }),
+        [internal("locked")]: ok("true\n"),
+        ...handsNetwork(NODE_BRAIN),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+      },
+      onNodeBrain,
+    );
+    const result = await provider.resolve("alpha");
+    expect(result.ok && result.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    expect(networkCalls(calls)).toEqual(connects);
+  });
+
+  it("creates and resolves a hand from a node brain that has only agro-hands and changes no network", async () => {
+    const name = "alpha";
+    const argv = runArgv(name, "n4", ["--network", "agro-hands"]);
+    const { provider, calls } = setup(
+      createScript(name, {
+        [BRAIN_FACTS]: brainFacts({ networks: ["agro-hands"] }),
+        [internal("agro-hands")]: ok("false\n"),
+        [NET_LABEL]: ok("1\n"),
+        [key(...argv)]: ok(`${ID}\n`),
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container" }),
+      }),
+      onNodeBrain,
+    );
+    const resolved = await provider.resolve(name);
+    expect.soft(resolved.ok && resolved.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    const created = await provider.create({ name }, silent);
+    expect.soft(created.ok && created.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    expect.soft(dockerRuns(calls)).toEqual([argv]);
+    expect.soft(networkCalls(calls)).toEqual([]);
+  });
+
+  it.each([
+    {
+      reason: "an internal agro-hands",
+      isInternal: "true",
+      label: "1",
+      error:
+        "the brain networks (agro-hands) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true",
+    },
+    {
+      reason: "an agro-hands without the hand network label",
+      isInternal: "false",
+      label: "",
+      error: "a network named agro-hands exists without the label agro.hand.network=1; remove or rename it",
+    },
+  ])("refuses a node brain that has only $reason", async ({ isInternal, label, error }) => {
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [BRAIN_FACTS]: brainFacts({ networks: ["agro-hands"] }),
+        [internal("agro-hands")]: ok(`${isInternal}\n`),
+        [NET_LABEL]: ok(`${label}\n`),
+      }),
+      onNodeBrain,
+    );
+    expect.soft(await provider.create({ name: "alpha" }, silent)).toEqual({ ok: false, error });
+    expect.soft(await provider.resolve("alpha")).toEqual({ ok: false, error });
+    expect(dockerRuns(calls)).toEqual([]);
+    expect(networkCalls(calls)).toEqual([]);
+  });
+
+  it.each([
+    { form: "hex", networks: ["agro-hands"], named: "", inspected: [] },
+    { form: "hex", networks: ["agro-hands", "locked"], named: "locked", inspected: ["locked"] },
+    { form: "node", networks: ["agro-hands", "locked"], named: "locked", inspected: ["locked"] },
+  ])("refuses a $form brain on $networks", async ({ form, networks, named, inspected }) => {
+    const { provider, calls } = setup(
+      {
+        [NETS]: ok(`${BRAIN_ID} ${networks.join(" ")}\n`),
+        [BRAIN_FACTS]: brainFacts({ networks }),
+        [internal("agro-hands")]: ok("false\n"),
+        [internal("locked")]: ok("true\n"),
+        [NET_LABEL]: ok("1\n"),
+      },
+      form === "node" ? onNodeBrain : inContainer,
+    );
+    expect(await provider.resolve("alpha")).toEqual({
+      ok: false,
+      error: `the brain networks (${named}) give the hand no registry access or name resolution; run the brain on a user-defined network without internal: true`,
+    });
+    expect(calls.filter((c) => c.args[0] === "network").map((c) => key(...c.args))).toEqual(inspected.map(internal));
+  });
+
+  it("creates, resolves, lists, and destroys a hand from a node brain on the default bridge", async () => {
+    const name = "alpha";
+    const argv = runArgv(name, "n4", ["--network", "agro-hands"]);
+    const script = createScript(name, {
+      [BRAIN_FACTS]: [brainFacts({ networks: ["bridge"] }), brainFacts({ networks: ["agro-hands", "bridge"] })],
+      ...handsNetwork(NODE_BRAIN),
+      [key(...argv)]: ok(`${ID}\n`),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", mode: "container", profile: "hand" }),
+      [LIST]: ok(
+        `${BRAIN_ID}\t${NODE_BRAIN}\trunning\tb1\tn4\thost\tbrain\n${ID}\tagro-hand-alpha\trunning\talpha\tn4\tcontainer\thand\n`,
+      ),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels(name)]: ok(`1\t${name}\n`),
+      [key("volume", "rm", "agro-hand-alpha")]: ok(),
+    });
+    const calls: Call[] = [];
+    const eachCommand = async <T>(command: (provider: DockerHandProvider) => Promise<T>): Promise<T> => {
+      const session = setup(script, onNodeBrain);
+      const result = await command(session.provider);
+      calls.push(...session.calls);
+      return result;
+    };
+
+    const created = await eachCommand((provider) => provider.create({ name }, silent));
+    expect(created.ok && created.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    const resolved = await eachCommand((provider) => provider.resolve(name));
+    expect(resolved.ok && resolved.value.sshDest).toBe("sandbox@agro-hand-alpha");
+    const listed = await eachCommand((provider) => provider.list());
+    expect(listed.ok && listed.value.map((hand) => [hand.name, hand.sshHost])).toEqual([
+      ["b1", null],
+      ["alpha", "agro-hand-alpha"],
+    ]);
+    expect(await eachCommand((provider) => provider.destroy(name))).toEqual({ ok: true, value: undefined });
+
+    expect(dockerRuns(calls)).toEqual([argv]);
+    expect(mutations(calls).slice(-2)).toEqual([`rm -f ${ID}`, "volume rm agro-hand-alpha"]);
+    const brainCalls = calls.filter((c) => c.args.includes(NODE_BRAIN) || c.args.includes(BRAIN_ID));
+    expect(brainCalls.filter((c) => c.args[1] !== "inspect").map((c) => c.args.join(" "))).toEqual([
+      `network connect agro-hands ${NODE_BRAIN}`,
+    ]);
+    expect(networkCalls(calls)).toEqual([`network connect agro-hands ${NODE_BRAIN}`]);
   });
 
   it("never connects an egress-mode brain on an internal network to agro-hands", async () => {
