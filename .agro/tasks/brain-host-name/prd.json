@@ -102,8 +102,8 @@
         "Typecheck passes"
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "In progress. Review 1 of origin/development...HEAD is complete at 48685a14: finding 1 waits on the operator; finding 2 is the expected stale routing hash (US-005); finding 3 is a text fix in node.md step 1 (a base of the other mode refuses agro node exec). For Lessons: the advisor ran a bare cd into this worktree at the start of the run, and the session stayed there until the supervisor corrected it. Review 2 of origin/development...task/1816-brain-host-name at 366ca30b returned only the expected stale routing hash and no finding that needs an edit.",
+      "passes": true,
+      "notes": "In progress. Review 1 of origin/development...HEAD is complete at 48685a14: finding 1 waits on the operator; finding 2 is the expected stale routing hash (US-005); finding 3 is a text fix in node.md step 1 (a base of the other mode refuses agro node exec). For Lessons: the advisor ran a bare cd into this worktree at the start of the run, and the session stayed there until the supervisor corrected it. Review 2 of origin/development...task/1816-brain-host-name at 366ca30b returned only the expected stale routing hash and no finding that needs an edit. Executed: the advisor compared the four hashes of the changed files and the sandbox-routing cases with freeze.md, and the driver diff shows two changed lines; manual-review.md read. No node was created. Reasoned: no live agro brain ran.",
       "dependsOn": [
         "US-003"
       ],
@@ -111,7 +111,8 @@
         ".agro/tasks/brain-host-name/evidence/manual-review.md",
         ".agro/tasks/brain-host-name/evidence/freeze.md",
         ".agro/tasks/brain-host-name/evidence/replay/replay.mts"
-      ]
+      ],
+      "commit": "a006b52b"
     },
     {
       "id": "US-005",
