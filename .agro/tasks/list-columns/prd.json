@@ -1,0 +1,92 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1804-list-columns",
+  "description": "Profile and size columns in agro node list (E6): the table shows NAME, PROVIDER, PROFILE, SIZE, and STATUS, and --json adds profile and size.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Docker list reads the size and the profile of each node",
+      "description": "As an operator, I want the docker list to read real limits and mounts so that old nodes also show true values.",
+      "acceptanceCriteria": [
+        "`Hand` has an optional field `size`. The docker `list()` sets `size` on each row. The other docker verbs do not set it.",
+        "`list()` reads the limits and the mounts of all nodes with one `docker container inspect` call. With no node, `list()` makes no inspect call. Tests assert both call counts.",
+        "A node with the label `agro.hand.spec=n4`, 2 CPUs, and 4 GiB has the size `n4`.",
+        "A node with the label `agro.hand.spec=n2`, 2 CPUs, and 4 GiB (the old `nN` meaning) has the size `2c/4g`.",
+        "A node with the label `agro.hand.spec=n4`, 1.5 CPUs, and 1536 MiB (the `--cpus` and `--memory` overrides) has the size `1.5c/1536m`.",
+        "A node with no valid spec label shows its limits. A node with no readable limits has the size `null`, and the other rows keep their sizes.",
+        "A node with a profile label keeps that profile. An unlabeled node with a mount at `/var/run/docker.sock` has the profile `brain`. An unlabeled node without that mount has the profile `hand`.",
+        "An unlabeled node with unreadable mounts has the profile `null`, not `hand`. `list()` still returns that row and the other rows.",
+        "When the inspect call exits 1 because one node disappeared, `list()` uses the rows that the call printed and returns `ok: true`.",
+        "`pnpm typecheck` exits 0. `npx vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/cli/src/commands/__tests__/hands.test.ts .agro/cli/src/commands/__tests__/shell-hand.test.ts` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "PROFILE and SIZE in the table and the JSON output",
+      "description": "As an operator, I want `agro node list` to show the profile and the size so that I can tell a brain from a hand.",
+      "acceptanceCriteria": [
+        "The text table has the columns `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS`, in that order, with and without `--provider`.",
+        "A value that a provider does not supply shows `-` in the table and `null` in `--json`. An exe.dev row shows `-` for both columns.",
+        "A console row shows the profile and the spec name that the console API returns.",
+        "Each `--json` row of each provider has the keys `profile` and `size`. Each key that exists today, including `spec` and `desc`, keeps its name and its value.",
+        "`list` still removes the stored descriptions of nodes that an answering provider no longer lists. The existing prune tests pass.",
+        "The `node` help text names the five columns, the `-` rule, the container-limit form of `SIZE`, and the `--json` keys `profile`, `size`, and `desc`. It does not name a `DESC` column.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]`, `### Changed`, of 250 characters or less, with the issue link.",
+        "`git diff --name-only origin/development` prints no path under `docs/` and no path under `.agro/skills/`.",
+        "`pnpm typecheck` and `pnpm build:harness` exit 0. `npx vitest run .agro/cli/src/commands/__tests__ .agro/cli/src/lib/hands/__tests__` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Manual review evidence",
+      "description": "As a reviewer, I want a transcript of the built CLI so that I can see the new columns on a real Docker endpoint.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/list-columns/evidence/manual-review.md` records each command, its output, and its exit status. Each command uses the entry point `node .agro/cli/dist/agro.js` and an inline `AGRO_HOME` that names a new temp directory.",
+        "The transcript has `node list --provider docker`, `node list --provider docker --json`, and the listing paragraph of `node --help`.",
+        "The transcript compares each row with the `docker container inspect` limits, the socket mount, and the labels of that node.",
+        "The run reads existing nodes only. It creates, changes, and removes no container and no volume. `docker ps -a --filter label=agro.hand=1 --format '{{.Names}} {{.State}}'` prints the same lines before and after.",
+        "The transcript does not contact console or exe.dev, and it states which cases only the tests prove.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/list-columns/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
