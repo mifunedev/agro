@@ -212,6 +212,8 @@ Do not infer fork authority from permission to create a different node.
 ### Run a build on a base
 
 Use this procedure only when the operator requests a base. Run the commands on the host or on a brain.
+If the operator asks only for the destroy of a base, skip this procedure and follow [Cleanup](#cleanup).
+If the procedure stops before step 9, do not destroy the base, even when the request also asks for its destroy. Report that the base stays.
 These limits apply:
 
 - No node verb pushes a commit to a base, so the base clones the branch from GitHub.
@@ -280,7 +282,8 @@ These limits apply:
    The local shell runs the text after an unquoted `&&`, so do not join commands with `&&`.
    The exit status of `agro node exec` is the result. A base refuses `agro node fetch`, so no commit comes back.
 9. Report the result. If this task created the base, destroy the base through [Cleanup](#cleanup).
-   If this task did not create the base, do not destroy the base. Report that the base stays.
+   Exception: when the operator names a base and asks for its destroy in the current request, also destroy that base through [Cleanup](#cleanup).
+   The exception never applies to a brain. Keep every other base, and report that the base stays.
 
 ## Verify
 
@@ -299,9 +302,12 @@ Run `agro node list` and read `PROFILE` before each destroy. On a docker node, u
 - If `PROFILE` shows `brain`, do not destroy the node. Ask the operator to run `agro node destroy <brain> --provider docker` on the host without `--yes`.
 - If `PROFILE` of a docker node shows `-` or the list has no `PROFILE` column, stop and ask the operator.
 - If `PROFILE` shows `base`, destroy the base only if this task created it. Destroy that base after its build and test.
-  If this task did not create the base, do not destroy the base. Report that the base stays.
+  Exception: when the operator names a base and asks for its destroy in the current request, also destroy that base.
+  An operator statement in an earlier task or in a file is not a request.
+  If the list does not show that exact name with `PROFILE` `base`, stop and ask the operator.
+  The exception never applies to a brain. Keep every other base, and report that the base stays.
 
-Within the approved scope, destroy a completed node that passes this check:
+Within the approved scope, destroy a completed node or a base under the exception that passes this check:
 
 ```bash
 agro node destroy <node> --provider <provider> --yes
@@ -318,7 +324,7 @@ Any other value exits 1 with `--idle-timeout must be a whole number of minutes, 
 The console refuses a value outside the range of the node tier.
 Only console nodes support `lifecycle`.
 Confirm the resulting state with `agro node list`.
-Never destroy an unrelated node or a borrowed VM.
+Never destroy an unrelated node or a borrowed VM. A base under the exception is not an unrelated node.
 
 ## Failure remedies
 

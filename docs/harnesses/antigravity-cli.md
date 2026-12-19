@@ -103,7 +103,7 @@ The configuration runs four `PreToolUse` guards before tool calls:
 
 - `deny-env-dump.sh` blocks environment dumps and secret-file reads on `run_command`.
 - `warn-devtcp.sh` warns on `/dev/tcp` and `/dev/udp` use in `run_command`.
-- `deny-secret-paths.sh` blocks secret paths on file-access tools.
+- `deny-secret-paths.sh` blocks secret paths on file-access tools. The guard checks the paths and the search filters `Includes`, `Pattern`, and `Extensions`.
 - `cc-safety-net hook --agy-cli` blocks destructive shell commands on `run_command`.
 
 To bypass `cc-safety-net` for one command, set `CC_SAFETY_NET_OFF=1`.

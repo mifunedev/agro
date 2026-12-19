@@ -25,10 +25,15 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Ask for a brain's typed name in `agro node destroy` and add `--keep-volume`, refuse each brain create, recreate, and destroy inside a brain, and let the host recreate a hand of either mode ([#1802](https://github.com/mifunedev/agro/issues/1802)).
 - Replace the `DESC` column of `agro node list` with `PROFILE` and `SIZE`, and add `profile` and `size` to `--json`, which keeps `desc` ([#1804](https://github.com/mifunedev/agro/issues/1804)).
 - Match the lifecycle docs and the `/agro` skill to the node profiles, sizes, columns, and brain destroy rules ([#1806](https://github.com/mifunedev/agro/issues/1806)).
+- Let an agent with the `/agro` skill destroy a base that the operator names in the current request ([#1818](https://github.com/mifunedev/agro/issues/1818)).
 
 ### Fixed
 
 - Let a brain from `agro node create --profile brain` run the docker node verbs on the default bridge, and keep an existing base in the `/agro` base procedure ([#1816](https://github.com/mifunedev/agro/issues/1816)).
+- Keep the home volume when `agro node destroy` finds no container, and name `docker volume rm` as the delete command ([#1812](https://github.com/mifunedev/agro/issues/1812)).
+- Check the search filters of Antigravity CLI `grep_search` and `find_by_name` in the secret-path guard ([#1809](https://github.com/mifunedev/agro/issues/1809)).
+- Show `profile: hand` in the login banner of each hand, including a hand that the host created ([#1815](https://github.com/mifunedev/agro/issues/1815)).
+- Name `--profile brain`, its alias `--docker-socket`, and the graduation command as the Docker socket flags in the security and runtime docs ([#1811](https://github.com/mifunedev/agro/issues/1811)).
 
 ## [0.52.0] - 2026-12-17
 

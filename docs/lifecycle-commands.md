@@ -988,21 +988,29 @@ agro node update web --json   # one JSON line
   a hand keeps the sshd host keys.
 - Name collisions: `create` and `fork` exit 1 when a container or a volume
   named `agro-hand-<name>` exists. For a labeled hand volume, the refusal
-  names the remedy `agro node destroy <name>` after the volume is 10 minutes
-  old. For a volume without hand labels, the refusal says that the volume is
-  not a hand volume and names the remedy `docker volume rm agro-hand-<name>`.
-  If the command cannot verify the owner of the new volume, the command exits
-  1 and names the remedy `agro node destroy <name>` after the volume is 10
-  minutes old.
+  says that the volume can hold kept data and names two remedies. To keep the
+  data, mount the volume with `--volume agro-hand-<name>` on a new node that
+  has another name. To delete the data, run
+  `docker volume rm agro-hand-<name>`. For a volume without hand labels, the
+  refusal says that the volume is not a hand volume and names the remedy
+  `docker volume rm agro-hand-<name>`. If the command cannot verify the owner
+  of the new volume, the command exits 1, keeps the volume, and names the same
+  two remedies as for a labeled hand volume.
 - Each call labels its new volume and its new container with the same owner
   value. When `create` or `fork` fails, the command removes only the resources
   with its own owner value. If `docker run` fails after Docker creates the
   container, the command removes that container and its own volume. The
   command never removes a resource with another owner value. If the command
   cannot remove its own container, volume, or image, the error names the
-  cleanup failure and the remedy `agro node destroy <name>`. When cleanup
-  removes the container but not the volume, the remedy applies after the
-  volume is 10 minutes old. Cleanup removes fork images before the volume.
+  cleanup failure and a remedy. Cleanup removes the container first, then the
+  fork image, then the volume. The remedy depends on the resources that stay:
+  - The container, alone or with the others: `agro node destroy <name>`. For a
+    brain on a volume that `--volume` mounted, the remedy is
+    `agro node destroy <name> --keep-volume`, which keeps that volume.
+  - Only the volume: `docker volume rm agro-hand-<name>`.
+  - The fork image and the volume: `docker volume rm agro-hand-<name>`, then
+    `agro node destroy <name>`.
+  - Only the fork image: `agro node destroy <name>`.
 - If a volume inspect fails with an error other than "not found", `create`,
   `fork`, and `destroy` exit 1 with that error.
 - When two calls use the same name, the losing call never removes the hand or
@@ -1119,7 +1127,9 @@ agro node update web --json   # one JSON line
      See [The staged update](#the-staged-update).
 
   If a step fails, `create` exits 1. The error names the failed step and ends
-  with `the hand container stays; run agro node destroy <name>`.
+  with `the hand container stays; run agro node destroy <name>`. For a brain on
+  a volume that `--volume` mounted, the command in the error also has
+  `--keep-volume`, which keeps that volume.
 - A brain is a docker node with the host Docker socket mounted at
   `/var/run/docker.sock`. Two doors make a brain:
 
@@ -1344,16 +1354,17 @@ agro node update web --json   # one JSON line
   | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork-<owner value>`, a volume copy, then `docker run` |
   | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
   | `resume` | `docker start`; for a paused hand, `docker unpause` |
-  | `destroy` | `docker rm -f`, then `docker volume rm` of the labeled hand volume and the fork image; for a brain, `docker rm -f`, then `docker volume rm` of the home volume |
+  | `destroy` | `docker rm -f`, then `docker image rm` of the fork image, then `docker volume rm` of the labeled hand volume; for a brain, `docker rm -f`, then `docker volume rm` of the home volume |
 
+- Without a container, `destroy` never deletes a volume. If the labeled volume
+  `agro-hand-<name>` exists, `destroy <name>` exits 1 and changes nothing. The
+  error says that the volume stays and names the same two remedies as a name
+  collision. When only a leftover fork image `agro-hand-<name>:fork-...`
+  remains, `destroy <name>` removes the image.
 - If `destroy` removes the container but not the volume, run
-  `agro node destroy <name>` again. The second call removes the leftover
-  labeled volume and the fork image. `destroy` refuses a leftover volume
-  less than 10 minutes old, because the volume can belong to a create in
-  progress. `destroy` also refuses a leftover volume while a container uses
-  the volume, with `volume agro-hand-<name> is in use by a container; retry later`.
-  If only a leftover fork image `agro-hand-<name>:fork-...` remains,
-  `destroy <name>` removes the image.
+  `docker volume rm agro-hand-<name>`. For a brain on another home volume,
+  name that volume. If a fork image also stays, then run
+  `agro node destroy <name>`.
 - Guards: no verb changes a container without the label `agro.hand=1`. A
   refused verb exits 1 without a change.
 - Operator exception: the operator allows two changes to the brain container:
@@ -1437,12 +1448,12 @@ the kept volume on a new brain with
 When the kept volume is `agro-hand-<old>`, use a `<name>` other than `<old>`.
 `create` refuses a name whose `agro-hand-<name>` volume exists.
 
-:::danger A second destroy deletes a kept hand volume
-After `--keep-volume`, do not run `agro node destroy <old>` again. With no
-container, that command treats the kept `agro-hand-<old>` volume as a leftover.
-The command deletes the volume after a yes or no question, when the volume is
-10 minutes old or older.
-:::
+A second `agro node destroy <old>` keeps the volume `agro-hand-<old>`. With no
+container, the command exits 1, changes nothing, and names the volume.
+
+**Warning:** `docker volume rm agro-hand-<old>` permanently deletes the logins
+and the projects in the volume. Run `docker volume rm agro-hand-<old>` on the
+host only to delete the kept volume.
 
 ## `agro compose config`, not `agro config`
 

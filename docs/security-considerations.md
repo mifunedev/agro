@@ -146,7 +146,9 @@ the host filesystem and out of host user state.
 `access.dockerSocket: true` in `agro.json` adds
 [`docker-compose.docker-sock.yml`](../.devcontainer/docker-compose.docker-sock.yml),
 which mounts `/var/run/docker.sock`. `agro node create` mounts the socket only
-with `--docker-socket`.
+with `--profile brain` or its one-release alias `--docker-socket`.
+`agro node recreate <hand> --docker-socket` graduates a hand to a brain and also
+mounts the socket.
 
 > **Warning.** Socket access is host root. An agent with the socket can start a
 > privileged container that mounts the host filesystem. With the socket mounted,
