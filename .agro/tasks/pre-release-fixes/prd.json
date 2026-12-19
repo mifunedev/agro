@@ -21,8 +21,8 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: 732 tests in the five story test files pass, typecheck 0, build 0. Executed by the worker: each new behavior test failed on the old source. Reasoned: a base uses the same destroy path as a hand. Deviation: for a brain that mounts an existing volume, a failed create names agro node destroy <name> --keep-volume, so the remedy does not delete the existing home.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -30,7 +30,8 @@
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
-      ]
+      ],
+      "commit": "423ab2ef"
     },
     {
       "id": "US-002",
@@ -48,14 +49,15 @@
         "Typecheck passes"
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: agy-hooks tests pass, and 12 new deny cases failed on the old source. The argument names come from the struct tags of the installed agy 1.6.0 binary, a free check. Reasoned: a live agy session did not run.",
       "dependsOn": [],
       "files": [
         ".agro/hooks/agro-agy-hook.sh",
         ".agro/hooks/deny-secret-paths.sh",
         ".agro/scripts/__tests__/agy-hooks.test.ts"
-      ]
+      ],
+      "commit": "0df5d690"
     },
     {
       "id": "US-003",
@@ -69,13 +71,14 @@
         "Typecheck passes"
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: tier-banner tests pass, and the two new hand cases failed on the old source.",
       "dependsOn": [],
       "files": [
         ".devcontainer/mifunetu/tier-banner.sh",
         ".agro/scripts/__tests__/tier-banner.test.ts"
-      ]
+      ],
+      "commit": "9d069e7a"
     },
     {
       "id": "US-004",
