@@ -1,0 +1,3 @@
+#!/bin/sh
+echo "agro vitest guard: unstubbed ssh call" >&2
+exit 97
