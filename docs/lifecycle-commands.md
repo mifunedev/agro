@@ -1271,13 +1271,18 @@ agro node update web --json   # one JSON line
 - Exposure: all hands and the brain container share the `agro-hands` bridge.
   A hand can reach a service that the brain or another hand listens on, on
   any interface. Bind a service for the brain only to `127.0.0.1`.
-- The brain container needs one network of its own that the provider accepts.
-  For each brain container, the provider accepts a user-defined network without
-  `internal: true`. The provider accepts the default `bridge` network only for a
-  brain container with the host name `agro-hand-<name>`. The provider refuses
-  `host`, `none`, and internal networks for each brain container. If the
-  provider accepts no network of the brain, the verbs that connect the brain
-  exit 1 and name the networks. The provider never connects that brain to
+- The brain container needs one network that the provider accepts. For each
+  brain container, the provider accepts a user-defined network other than
+  `agro-hands`, without `internal: true`. Only for a brain container with the
+  host name `agro-hand-<name>`, the provider also accepts these networks:
+  - The default `bridge` network.
+  - `agro-hands` as the only network. For example, a brain that the host
+    graduated from a hand of container mode has only `agro-hands`. The provider
+    then makes no network connect.
+
+  The provider refuses `host`, `none`, and internal networks for each brain
+  container. If the provider accepts no network of the brain, the verbs that
+  connect the brain exit 1. The provider never connects that brain to
   `agro-hands`. A brain in egress mode has only an internal network, so the
   brain cannot run docker hands.
 - Concurrent first calls are safe. A `docker network create` or

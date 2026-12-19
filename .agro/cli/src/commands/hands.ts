@@ -535,9 +535,11 @@ ${HAND_PREFIX}<name>, the provider checks the container name, the configured
 host name, the label ${HAND_LABEL}, and the Docker socket mount. The verbs
 refuse each other host name.
 Only a brain container with the host name ${HAND_PREFIX}<name> can use the
-default bridge network. Each other brain container needs a user-defined
-network that is not internal. The provider refuses host, none, and a brain
-with only internal networks (egress mode) for each host name.
+default bridge network, or agro-hands as its only network, for example after
+\`recreate --docker-socket\` of a hand. Each other brain container needs a
+user-defined network other than agro-hands that is not internal. The provider
+refuses host, none, and a brain with only internal networks (egress mode) for
+each host name.
 Only the host creates, recreates to, or destroys a docker brain. Inside a
 brain, where /etc/mifunetu-contract and the Docker socket exist,
 \`create --profile brain\`, \`recreate --docker-socket\`, \`recreate\` of a brain,

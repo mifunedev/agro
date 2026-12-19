@@ -84,8 +84,9 @@ A console node from `agro node create --operator` is not a hand unless a brain m
     For this host name, the provider checks the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount.
 
   The provider refuses each other host name.
-  Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network.
-  Each other brain container needs a user-defined Docker network without `internal: true`.
+  Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network, or `agro-hands` as its only network.
+  For example, a brain that the host graduated from a hand can have only `agro-hands`.
+  Each other brain container needs a user-defined Docker network other than `agro-hands`, without `internal: true`.
   The provider refuses `host`, `none`, and a brain with only internal networks (egress mode) for each host name.
   The docker provider runs each docker node on the network `agro-hands`. The provider connects the brain container to `agro-hands` before a verb uses a node.
   Every node and the brain container share `agro-hands`, so a node can reach ports that the brain container or another node listens on.
@@ -221,6 +222,9 @@ These limits apply:
    If the command fails or reports a `docker` error, stop and report.
    If the operator gives no base name, choose a name that the list does not show.
    - If `<base>` shows `PROVIDER` `docker`, `PROFILE` `base`, and `STATUS` `running`, use the base. Skip step 3.
+     `agro node exec` refuses a base that a brain in the other mode created. The list does not show the mode.
+     If step 4 prints `hand <base> was created by a brain in <mode> mode`, stop and ask the operator.
+     Do not create a second base. Do not destroy the first base.
    - If the list shows the name `<base>` with any other value in one of these columns, stop and ask the operator.
      Do not create, resume, recreate, or destroy that node.
 2. Commit the work. If GitHub does not have the commit, push the branch to GitHub.

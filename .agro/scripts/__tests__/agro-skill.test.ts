@@ -256,6 +256,14 @@ describe("agro skill", () => {
       expect.soft(steps[0]).toContain("Do not create, resume, recreate, or destroy that node.");
     });
 
+    it("stops when the exec refuses a base that a brain in the other mode created", () => {
+      expect.soft(steps[0]).toContain("`agro node exec` refuses a base that a brain in the other mode created. The list does not show the mode.");
+      expect.soft(steps[0]).toContain("If step 4 prints `hand <base> was created by a brain in <mode> mode`, stop and ask the operator.");
+      expect.soft(steps[0]).toContain("Do not create a second base. Do not destroy the first base.");
+      const provider = readFileSync(join(root, ".agro/cli/src/lib/hands/docker-provider.ts"), "utf8");
+      expect(provider).toContain("hand ${handName} was created by a brain in ${mode} mode");
+    });
+
     it("keeps an existing project folder and tells a failed check from a missing folder", () => {
       expect.soft(step(FOLDER_CHECK)).toBe(3);
       expect.soft(steps[3]).toContain("Exit status 0: the folder exists. Do not clone, reset, or delete the folder. Skip step 5.");
@@ -290,7 +298,8 @@ describe("agro skill", () => {
     expect.soft(prerequisites).toContain("the first 12 characters of the container id");
     expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` sets");
     expect.soft(prerequisites).toContain("the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount");
-    expect.soft(prerequisites).toContain("Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network.");
+    expect.soft(prerequisites).toContain("Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network, or `agro-hands` as its only network.");
+    expect.soft(prerequisites).toContain("Each other brain container needs a user-defined Docker network other than `agro-hands`, without `internal: true`.");
     expect.soft(prerequisites).toContain("The provider refuses `host`, `none`, and a brain with only internal networks (egress mode) for each host name.");
     expect.soft(prerequisites).toContain("the CLI exits 1 and prints the `ssh-keygen` command");
   });
