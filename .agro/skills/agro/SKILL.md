@@ -43,20 +43,20 @@ license: MIT
 
 ## Profiles and roles
 
-A node has one profile. The installed CLI defaults to the profile `sandbox`. Proposed until `--profile` lists `hand`: the default profile is `hand`.
+A node has one profile. `base`, `hand`, and `brain` are docker profiles, and `hand` is the docker default. A console node has the profile `agro` or `sandbox`, and `sandbox` is the console default.
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|
-| `base` (Proposed) | Runs build and test, for example `pnpm build && pnpm test`. Disposable. | No |
-| `hand` | Serves the dev environment, for example `pnpm dev`. Runs build and test until `--profile` lists `base`. | Yes |
+| `base` | Runs build and test, for example `pnpm build && pnpm test`. Disposable. Exists only on operator request. | No |
+| `hand` | Serves the dev environment, for example `pnpm dev`. Runs build and test. | Yes |
 | `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
 
 - Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.
-- Proposed until `--profile` lists `base`: create a base for build and test, then destroy it with the same command.
-  If the host has the capacity, the base keeps build and test off the CPUs and the memory of the dev server on the hand.
-- Only the host creates, recreates, or destroys a brain. Until E7 merges, destroy a brain with `agro destroy <brain>`.
-- Proposed until the profile epics merge: `--profile base|hand|brain`, the PROFILE and SIZE columns of the node list, and the console sizes of `--spec`.
-  Use a profile only when `agro node create --help` lists its value `base`, `hand`, or `brain`. Use a column or a size only when installed help shows it.
+  An agent never passes `--yes` for a brain: `--yes` skips the typed brain name, and the destroy deletes the brain home volume.
+- Only the host creates, recreates, or destroys a brain. To destroy a brain, the operator runs `agro node destroy <brain> --provider docker` on the host and types the brain name.
+- Create a base only on operator request. After the build and the test, destroy the base with the same command as a hand.
+- Use a profile, a column, or a size only when installed help shows it. An installed CLI can be older than this skill.
+  Installed help states the CPUs and the memory of each docker `--spec` size.
 
 ## Select where work runs
 
@@ -65,7 +65,7 @@ Read the selected reference before you act.
 | Route | Choose when | Reference |
 |---|---|---|
 | `host` | No running hand holds the project. Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
-| `hands` | A running hand holds the project, or work needs isolation or its own resources. Use the hand for the dev server, the build, and the test. Proposed: a disposable base for build and test. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
+| `hands` | A running hand holds the project, or work needs isolation or its own resources. Use the hand for the dev server, the build, and the test. Use a disposable base only on operator request. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
 
 Choose the route from the intent of the request and the execution environment.
 Ask the operator only if the required location stays unresolved.
@@ -74,10 +74,10 @@ For application runs, decide in this order:
 
 1. If the request names an explicit location, use that location.
 2. If the work is a build or a test, or needs isolation or its own resources, run `agro node list`.
-   The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`.
+   The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS`. The key `desc` in `agro node list --json` holds the purpose of each node.
    Use a node only if its status is `running` and it holds this project.
-   Any other status does not count. Choose the node whose `DESC` matches the work.
-   If two or more running nodes hold the project and `DESC` does not select one of them, ask the operator which node to use.
+   Any other status does not count. Choose the node whose `desc` matches the work.
+   If two or more running nodes hold the project and `desc` does not select one of them, ask the operator which node to use.
    If no running node holds the project and the work needs isolation or its own resources, ask the operator. Put the project on a node only when the operator asks.
 3. On the selected node, push the current branch to the brain remote `hand-<node>` (not `origin`), and confirm that the node HEAD equals the brain HEAD.
    Then run `agro node exec <node> --project <owner>/<repo> -- <command>`.
@@ -98,7 +98,7 @@ To change the purpose, run `agro node describe <node> "<text>" --provider <provi
 - `agro node shell <node>` opens a login shell on the node. Run it in Herdr, not in an attached shell.
 - `agro node exec <node> --project <owner>/<repo> -- <command>` runs one command and returns its exit status.
 - `agro node fetch <node> --project <owner>/<repo>` moves the committed results to the brain.
-- Proposed: a base has no sshd and no `agro` CLI. `shell` and `exec` on a base use `docker exec` from the host or a brain.
+- A base has no sshd and no `agro` CLI. `agro node shell` and `agro node exec` reach a base through `docker exec` from the host or a brain. `fetch`, `update`, `create --project`, and `create --clone` refuse a base.
 - On a brain, the node verbs read projects at `<harness-root>/projects/<owner>/<repo>`.
   The help of the node verbs states how the CLI resolves `<harness-root>`.
   Run the `/worktrees` project clone from that harness root.
