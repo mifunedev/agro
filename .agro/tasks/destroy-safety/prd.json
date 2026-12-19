@@ -24,8 +24,8 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Accepted at c137a438 (539055c2 + round-1 repair c137a438; round 1 for plan defect in criterion 10). C1-C7 executed: hands-docker tests (typed name, wrong name, no terminal, --yes/-y, --keep-volume, keep-volume refusals for hand/console/exedev, hand yes/no unchanged). C8 executed: destroy.test.ts unchanged and green; git grep Type the prints one line lifecycle.ts:382. C9 executed: docker-provider.test refusal text names agro node destroy. C10 executed as amended: usage <name> kept, printDestroyHelp sentence updated, lifecycle.test.ts green (one alias test renamed to assert the new text, accepted). C11 executed: advisor reran pnpm typecheck exit 0 and 5-file vitest 713/713 exit 0. Behavior: agro hands destroy <brain> --yes (alias) now destroys a brain on confirmation. | Review round (reopened, round 2): F1 brain destroy must refuse inside any container (deps.inContainer), not only inside a mifunetu brain; F2 help: node destroy of a brain removes its mounted home volume, including a moved <old>_workspace volume, unless --keep-volume. F3 dropped: --yes skipping the typed name is the spec safety-table rule.",
+      "passes": true,
+      "notes": "Accepted at c137a438 (539055c2 + round-1 repair c137a438; round 1 for plan defect in criterion 10). C1-C7 executed: hands-docker tests (typed name, wrong name, no terminal, --yes/-y, --keep-volume, keep-volume refusals for hand/console/exedev, hand yes/no unchanged). C8 executed: destroy.test.ts unchanged and green; git grep Type the prints one line lifecycle.ts:382. C9 executed: docker-provider.test refusal text names agro node destroy. C10 executed as amended: usage <name> kept, printDestroyHelp sentence updated, lifecycle.test.ts green (one alias test renamed to assert the new text, accepted). C11 executed: advisor reran pnpm typecheck exit 0 and 5-file vitest 713/713 exit 0. Behavior: agro hands destroy <brain> --yes (alias) now destroys a brain on confirmation. | Review round (reopened, round 2): F1 brain destroy must refuse inside any container (deps.inContainer), not only inside a mifunetu brain; F2 help: node destroy of a brain removes its mounted home volume, including a moved <old>_workspace volume, unless --keep-volume. F3 dropped: --yes skipping the typed name is the spec safety-table rule. | Round 2 accepted at 42a6d512: F1 executed (runDestroy refuses a docker brain when deps.inContainer() or insideBrain; registry-sandbox tests exit 1 with no rm; hand destroy in a container unchanged; host typed-name unchanged). F2 executed (help states brain destroy removes mounted home incl. <old>_workspace unless --keep-volume; test pins it). Advisor reran pnpm typecheck exit 0 and 5-file vitest 738/738.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/hands.ts",
@@ -39,7 +39,7 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts"
       ],
       "rounds": 2,
-      "commit": "c137a438"
+      "commit": "42a6d512"
     },
     {
       "id": "US-002",
