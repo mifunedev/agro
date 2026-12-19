@@ -26,6 +26,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Replace the `DESC` column of `agro node list` with `PROFILE` and `SIZE`, and add `profile` and `size` to `--json`, which keeps `desc` ([#1804](https://github.com/mifunedev/agro/issues/1804)).
 - Match the lifecycle docs and the `/agro` skill to the node profiles, sizes, columns, and brain destroy rules ([#1806](https://github.com/mifunedev/agro/issues/1806)).
 
+### Fixed
+
+- Let a brain from `agro node create --profile brain` run the docker node verbs on the default bridge, and keep an existing base in the `/agro` base procedure ([#1816](https://github.com/mifunedev/agro/issues/1816)).
+
 ## [0.52.0] - 2026-12-17
 
 ### Added

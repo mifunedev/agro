@@ -47,14 +47,14 @@ A node has one profile. `base`, `hand`, and `brain` are docker profiles, and `ha
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|
-| `base` | Runs build and test, for example `pnpm build && pnpm test`. Disposable. Exists only on operator request. | No |
+| `base` | Runs build and test, for example `pnpm build && pnpm test`. Exists only on operator request. | No |
 | `hand` | Serves the dev environment, for example `pnpm dev`. Runs build and test. | Yes |
 | `brain` | Holds the Docker socket, the projects, and the history. Creates and manages the other nodes. | Yes |
 
 - Destroy a hand with `agro node destroy <name> --provider <provider> --yes`.
   An agent never passes `--yes` for a brain: `--yes` skips the typed brain name, and the destroy deletes the brain home volume.
 - Only the host creates, recreates, or destroys a brain. To destroy a brain, the operator runs `agro node destroy <brain> --provider docker` on the host and types the brain name.
-- Create a base only on operator request. After the build and the test, destroy the base with the same command as a hand.
+- Create a base only on operator request. Destroy a base only if this task created it, after the build and the test, with the same command as a hand. Keep every other base, and report that the base stays.
 - Use a profile, a column, or a size only when installed help shows it. An installed CLI can be older than this skill.
   Installed help states the CPUs and the memory of each docker `--spec` size.
 
@@ -65,7 +65,7 @@ Read the selected reference before you act.
 | Route | Choose when | Reference |
 |---|---|---|
 | `host` | No running hand holds the project. Work in `projects/<owner>/<repo>` on the host. Use a worktree for parallel work. | [`/worktrees`](../worktrees/SKILL.md) |
-| `hands` | A running hand holds the project, or work needs isolation or its own resources. Use the hand for the dev server, the build, and the test. Use a disposable base only on operator request. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
+| `hands` | A running hand holds the project, or work needs isolation or its own resources. Use the hand for the dev server, the build, and the test. Use a base only on operator request. Providers: `console`, `exedev`, `docker`. | [Node](references/node.md) |
 
 Choose the route from the intent of the request and the execution environment.
 Ask the operator only if the required location stays unresolved.

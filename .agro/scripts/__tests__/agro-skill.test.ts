@@ -238,6 +238,63 @@ describe("agro skill", () => {
     expect.soft(procedure).not.toMatch(/agro node fetch <base>/);
   });
 
+  describe("an existing base", () => {
+    const procedure = node.slice(node.indexOf("\n### Run a build on a base"), node.indexOf("\n## Verify"));
+    const steps = procedure.split(/^(?=\d+\. )/m).slice(1);
+    const step = (text: string) => steps.findIndex((body) => body.includes(text));
+    const FOLDER_CHECK = "agro node exec <base> --provider docker -- sh -c 'test -d projects/<owner>/<repo> || exit 44'";
+
+    it("starts with the node list and uses a running base without a create", () => {
+      expect.soft(steps[0]).toMatch(/^1\. Run `agro node list`/);
+      expect.soft(steps[0]).toContain("If `<base>` shows `PROVIDER` `docker`, `PROFILE` `base`, and `STATUS` `running`, use the base. Skip step 3.");
+      expect.soft(steps[2]).toContain("agro node create --provider docker --profile base --name <base>");
+      expect.soft(steps[2]).toMatch(/^3\. If step 1 found no node with the name `<base>`, create the base/);
+    });
+
+    it("stops for a name that another profile or a stopped base holds", () => {
+      expect.soft(steps[0]).toContain("If the list shows the name `<base>` with any other value in one of these columns, stop and ask the operator.");
+      expect.soft(steps[0]).toContain("Do not create, resume, recreate, or destroy that node.");
+    });
+
+    it("keeps an existing project folder and tells a failed check from a missing folder", () => {
+      expect.soft(step(FOLDER_CHECK)).toBe(3);
+      expect.soft(steps[3]).toContain("Exit status 0: the folder exists. Do not clone, reset, or delete the folder. Skip step 5.");
+      expect.soft(steps[3]).toContain("Exit status 44: the folder does not exist. Continue with step 5.");
+      expect.soft(steps[3]).toContain("Any other exit status: the check failed. Stop and report the error.");
+      expect.soft(step("-- git clone --branch <branch>")).toBe(4);
+    });
+
+    it("stops on another commit or an uncommitted change before the build", () => {
+      const [head, status, build] = ["-- git rev-parse HEAD", "-- git status --porcelain", "--project <owner>/<repo> -- <command>"].map(step);
+      expect.soft([head, status, build]).toEqual([5, 6, 7]);
+      expect.soft(steps[5]).toContain("If the command fails or the values differ, stop and report.");
+      expect.soft(steps[6]).toContain("If the command fails or prints a line, stop and report.");
+    });
+
+    it("permits a destroy only for a base that this task created", () => {
+      const cleanup = node.slice(node.indexOf("\n## Cleanup"), node.indexOf("\n## Failure remedies"));
+      const beforeDestroy = cleanup.slice(0, cleanup.indexOf("agro node destroy <node> --provider <provider> --yes"));
+      const keep = "If this task did not create the base, do not destroy the base. Report that the base stays.";
+      expect.soft(steps.at(-1)).toContain("If this task created the base, destroy the base through [Cleanup](#cleanup).");
+      expect.soft(steps.at(-1)).toContain(keep);
+      expect.soft(beforeDestroy).toContain(keep);
+      expect.soft(entrypoint).toContain("Destroy a base only if this task created it");
+      expect.soft(entrypoint).toContain("Keep every other base, and report that the base stays.");
+      expect.soft(node).not.toContain("Destroy each base after its build and test.");
+      expect.soft(entrypoint + node).not.toMatch(/disposable/i);
+    });
+  });
+
+  it("states the accepted brain host names, the bridge rule, and the hand SSH key", () => {
+    const prerequisites = node.slice(node.indexOf("## Prerequisites"), node.indexOf("## Execute"));
+    expect.soft(prerequisites).toContain("the first 12 characters of the container id");
+    expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` sets");
+    expect.soft(prerequisites).toContain("the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount");
+    expect.soft(prerequisites).toContain("Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network.");
+    expect.soft(prerequisites).toContain("The provider refuses `host`, `none`, and a brain with only internal networks (egress mode) for each host name.");
+    expect.soft(prerequisites).toContain("the CLI exits 1 and prints the `ssh-keygen` command");
+  });
+
   it("warns about a brain before the cleanup command that passes --yes", () => {
     const cleanup = node.slice(node.indexOf("\n## Cleanup"), node.indexOf("\n## Failure remedies"));
     const command = cleanup.indexOf("agro node destroy <node> --provider <provider> --yes");

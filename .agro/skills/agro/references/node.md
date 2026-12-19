@@ -14,7 +14,7 @@
 A brain is an AGRO node that holds the operator's projects and history.
 A hand is a node that a brain creates and manages through the node verbs.
 The hand serves the dev environment and runs build and test. The brain keeps the history.
-A base is a disposable docker node that runs build and test. Create a base only on operator request.
+A base is a docker node that runs build and test. Create a base only on operator request.
 Choose a node for more CPU, memory, or disk, isolated parallel work, or potentially damaging commands.
 For application runs, follow the default order in [Select where work runs](../SKILL.md#select-where-work-runs). These steps support steps 2 and 3:
 
@@ -77,10 +77,18 @@ A console node from `agro node create --operator` is not a hand unless a brain m
   Send no token, `.env` file, or private key to a node.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, the CLI exits 2.
   A docker hand gets only the brain SSH public key. A base gets no key.
-  The brain container needs a user-defined Docker network without `internal: true`. The docker provider refuses a brain in egress mode.
+  A create or fork of a docker hand needs `~/.ssh/id_ed25519.pub` on the brain. If the file is missing, the CLI exits 1 and prints the `ssh-keygen` command.
+  The docker provider accepts two host names for a brain container:
+  - The default host name, which is the first 12 characters of the container id.
+  - `agro-hand-<name>`, which `agro node create --profile brain` sets.
+    For this host name, the provider checks the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount.
+
+  The provider refuses each other host name.
+  Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network.
+  Each other brain container needs a user-defined Docker network without `internal: true`.
+  The provider refuses `host`, `none`, and a brain with only internal networks (egress mode) for each host name.
   The docker provider runs each docker node on the network `agro-hands`. The provider connects the brain container to `agro-hands` before a verb uses a node.
   Every node and the brain container share `agro-hands`, so a node can reach ports that the brain container or another node listens on.
-  The brain container needs its default host name. The docker provider refuses a brain container with a custom `--hostname`.
 - A fork copies the node disk, including credentials.
   Fork only when every credential on the source node can go to the new node.
 - Use `/worktrees` for checkout isolation.
@@ -209,28 +217,54 @@ These limits apply:
 - A base has no GitHub credential, so the HTTPS clone works only for a public repository.
   For a private repository, stop and ask the operator. Do not copy a credential to the base.
 
-1. Commit the work. If GitHub does not have the commit, push the branch to GitHub.
+1. Run `agro node list`. Look for the name `<base>`.
+   If the command fails or reports a `docker` error, stop and report.
+   If the operator gives no base name, choose a name that the list does not show.
+   - If `<base>` shows `PROVIDER` `docker`, `PROFILE` `base`, and `STATUS` `running`, use the base. Skip step 3.
+   - If the list shows the name `<base>` with any other value in one of these columns, stop and ask the operator.
+     Do not create, resume, recreate, or destroy that node.
+2. Commit the work. If GitHub does not have the commit, push the branch to GitHub.
    The push to GitHub needs operator authority. Without that authority, stop and ask the operator.
-2. Create the base:
+3. If step 1 found no node with the name `<base>`, create the base. Record that this task created the base:
 
    ```bash
    agro node create --provider docker --profile base --name <base>
    ```
 
-3. Clone the branch into the project folder of the base:
+4. Find out if the project folder exists on the base:
+
+   ```bash
+   agro node exec <base> --provider docker -- sh -c 'test -d projects/<owner>/<repo> || exit 44'
+   ```
+
+   - Exit status 0: the folder exists. Do not clone, reset, or delete the folder. Skip step 5.
+   - Exit status 44: the folder does not exist. Continue with step 5.
+   - Any other exit status: the check failed. Stop and report the error.
+
+   A failed `agro node exec` can also exit 1, so this check uses 44 for a missing folder.
+5. Clone the branch into the project folder of the base:
 
    ```bash
    agro node exec <base> --provider docker -- git clone --branch <branch> https://github.com/<owner>/<repo>.git projects/<owner>/<repo>
    ```
 
+   If the clone fails, stop and report the error.
+
    Without `--project`, `agro node exec` starts in `/home/sandbox` on a base. Thus `--project <owner>/<repo>` selects the same folder in the next steps.
-4. Compare the commit on the base with the local commit. If the values differ, stop and report:
+6. Compare the commit on the base with the local commit. If the command fails or the values differ, stop and report.
+   Do not change the folder to make the values equal:
 
    ```bash
    agro node exec <base> --provider docker --project <owner>/<repo> -- git rev-parse HEAD
    ```
 
-5. Run each install, build, or test command with its own `agro node exec`:
+7. Look for uncommitted changes on the base. If the command fails or prints a line, stop and report. Do not discard the changes:
+
+   ```bash
+   agro node exec <base> --provider docker --project <owner>/<repo> -- git status --porcelain
+   ```
+
+8. Run each install, build, or test command with its own `agro node exec`:
 
    ```bash
    agro node exec <base> --provider docker --project <owner>/<repo> -- <command>
@@ -238,7 +272,8 @@ These limits apply:
 
    The local shell runs the text after an unquoted `&&`, so do not join commands with `&&`.
    The exit status of `agro node exec` is the result. A base refuses `agro node fetch`, so no commit comes back.
-6. Report the result. Then destroy the base through [Cleanup](#cleanup).
+9. Report the result. If this task created the base, destroy the base through [Cleanup](#cleanup).
+   If this task did not create the base, do not destroy the base. Report that the base stays.
 
 ## Verify
 
@@ -256,6 +291,8 @@ Run `agro node list` and read `PROFILE` before each destroy. On a docker node, u
 
 - If `PROFILE` shows `brain`, do not destroy the node. Ask the operator to run `agro node destroy <brain> --provider docker` on the host without `--yes`.
 - If `PROFILE` of a docker node shows `-` or the list has no `PROFILE` column, stop and ask the operator.
+- If `PROFILE` shows `base`, destroy the base only if this task created it. Destroy that base after its build and test.
+  If this task did not create the base, do not destroy the base. Report that the base stays.
 
 Within the approved scope, destroy a completed node that passes this check:
 
@@ -263,7 +300,6 @@ Within the approved scope, destroy a completed node that passes this check:
 agro node destroy <node> --provider <provider> --yes
 ```
 
-Destroy each base after its build and test.
 If the same task needs a hand again, use `agro node pause <node>`.
 Use `agro node resume <node>` before continuing that task.
 All three providers support `pause` and `resume`.

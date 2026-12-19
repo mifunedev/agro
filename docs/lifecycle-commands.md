@@ -1245,11 +1245,17 @@ agro node update web --json   # one JSON line
   both hands roll back, and each call that rolls back exits 1.
 - Network: the brain uses container mode when `/.dockerenv` or
   `/run/.containerenv` (Podman) exists. In
-  container mode, the brain container must keep its default host name: the
-  12-character prefix of its container id. Before a network connect, the
-  provider checks that the brain container id starts with the host name.
-  `pause`, `resume`, and `destroy` do the same brain identity check. For
-  another host name, the verbs exit 1 with the remedy: run the brain container
+  container mode, the provider accepts two host names for the brain container:
+  - The default host name, which is the first 12 characters of the container
+    id. The provider checks that the container id starts with the host name.
+  - `agro-hand-<name>`, which `agro node create --profile brain` sets. The
+    provider checks that the container name and the configured host name equal
+    the host name. The provider also checks the label `agro.hand=1` and the
+    Docker socket mount.
+
+  The provider does this identity check before a network connect. `pause`,
+  `resume`, and `destroy` do the same check. If the check fails, or for any
+  other host name, the verbs exit 1 with the remedy: run the brain container
   with its default host name.
 - In container mode, each hand runs only on the Docker network `agro-hands`.
   The network has the label `agro.hand.network=1`. The provider creates the
@@ -1265,11 +1271,15 @@ agro node update web --json   # one JSON line
 - Exposure: all hands and the brain container share the `agro-hands` bridge.
   A hand can reach a service that the brain or another hand listens on, on
   any interface. Bind a service for the brain only to `127.0.0.1`.
-- The brain needs one network of its own other than `bridge`, `host`, `none`,
-  and internal networks. If no such network remains, the verbs exit 1 and name
-  the networks. The provider never connects that brain to `agro-hands`. A
-  brain in egress mode has only an internal network, so the brain cannot run
-  docker hands.
+- The brain container needs one network of its own that the provider accepts.
+  For each brain container, the provider accepts a user-defined network without
+  `internal: true`. The provider accepts the default `bridge` network only for a
+  brain container with the host name `agro-hand-<name>`. The provider refuses
+  `host`, `none`, and internal networks for each brain container. If the
+  provider accepts no network of the brain, the verbs that connect the brain
+  exit 1 and name the networks. The provider never connects that brain to
+  `agro-hands`. A brain in egress mode has only an internal network, so the
+  brain cannot run docker hands.
 - Concurrent first calls are safe. A `docker network create` or
   `docker network connect` that finds the network or the endpoint already
   there counts as a success, after the label check.

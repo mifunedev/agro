@@ -1057,15 +1057,22 @@ describe("agro hands help for docker", () => {
     expect(help).not.toContain("A verb refuses a hand");
     expect(help).toContain("Use `agro node fetch` or\n`agro node exec` for the remote.");
     expect(help).toContain("A plain `git fetch hand-<name>` does\nnot know the published port.");
-    expect(help).toContain("A brain container needs a user-defined network that is\nnot internal.");
     expect(help).toContain("A brain in a container reaches the hand by its container\nname on the agro-hands network.");
     expect(help).toContain("The provider connects the brain container\nto that network.");
     expect(help).not.toContain("on the brain network");
     expect(help).toContain("`fork` needs a stopped source; run `agro node pause`\nfirst.");
     expect(help).toContain("/etc/ssh/agro_authorized_keys/sandbox");
     expect(help).toContain("needs a local Docker endpoint.");
-    expect(help).toContain("`create` refuses the default bridge and internal networks.");
-    expect(help).toContain("refuse a brain container with a custom host name.");
+  });
+
+  it("states the accepted brain host names and the network rule of each", () => {
+    const help = handsHelp("agro").replace(/\s+/g, " ");
+    expect.soft(help).toContain("the first 12 characters of the container id, or agro-hand-<name>, which `create --profile brain` sets.");
+    expect.soft(help).toContain("the container name, the configured host name, the label agro.hand=1, and the Docker socket mount.");
+    expect.soft(help).toContain("The verbs refuse each other host name.");
+    expect.soft(help).toContain("Only a brain container with the host name agro-hand-<name> can use the default bridge network. Each other brain container needs a user-defined network that is not internal.");
+    expect.soft(help).toContain("The provider refuses host, none, and a brain with only internal networks (egress mode) for each host name.");
+    expect.soft(help).not.toContain("`create` refuses the default bridge");
   });
 });
 
