@@ -146,3 +146,37 @@ None. On 2026-12-18 the operator chose option A for question 1:
 - [ ] The run created no container, volume, or brain, and touched no protected node.
 
 ## Lessons
+
+1. Claim: the host name fix alone did not make the docs true.
+   Evidence: the plan found a second refusal. A brain from the host has only the network `bridge`, and the provider refused it.
+   Outcome: fixed in this PR (`d1b26a26`), by operator decision 1A.
+2. Claim: a brain that the host graduated from a hand could not use its nodes.
+   Evidence: review 1. The hand came from a container brain, so the new brain has only `agro-hands`, and the provider refused it with an empty network list.
+   Outcome: fixed in this PR (`74824d4c`), by operator decision A.
+3. Claim: the base procedure did not name the mode limit of a base.
+   Evidence: review 1. `agro node exec` refuses a base that a brain in the other mode created.
+   Outcome: fixed in this PR (`e3c47765`). The text states the limit; the command did not change.
+4. Claim: the base procedure had unclear steps for a missing folder and for an early stop.
+   Evidence: the worker reread the final text before review 2.
+   Outcome: fixed in this PR (`366ca30b`).
+5. Claim: the reviews before the freeze kept the replay to one paid run.
+   Evidence: review 1 found two defects in frozen-file scope. Review 2 and the PR review found nothing to edit. The replay cost 11.0270 USD.
+   Outcome: dropped. The plan already held this order.
+6. Claim: an agent does not destroy an older base, even when the operator names that base for a destroy.
+   Evidence: the destroy rule in `SKILL.md` and `node.md` has no exception. The rule follows the operator decision "never destroy a base that the procedure did not create".
+   Outcome: dropped. An exception changes the frozen text and needs a new replay.
+7. Claim: no live run proves the fix.
+   Evidence: the provider tests use a fake Docker runner. A brain runs the pinned released `agro`.
+   Outcome: dropped. Only a run after the release can prove the fix on real Docker.
+8. Claim: the first hand create in a new brain can exit 1 because the brain has no SSH key.
+   Evidence: source reading by the US-001 worker. The CLI names the `ssh-keygen` command.
+   Outcome: fixed in this PR (`3d9ad939`). The skill now states the requirement; the create behavior did not change.
+9. Claim: the advisor broke the harness-root rule again.
+   Evidence: a bare `cd` moved the session into the 6b worktree from the first setup call to the start of review 1. Task 6a had the same mistake. All commits went to the task branch.
+   Outcome: dropped. The supervisor corrected the advisor, and the session returned to the root.
+10. Claim: the exit status of two replay parts is not recorded.
+    Evidence: the advisor cap check used `tee /dev/stderr`, which truncated the console output of parts 5-8 and 9-12. The result files and the decision files prove the eight results.
+    Outcome: dropped. `evidence/replay.md` states the limit.
+11. Claim: guards blocked seven commands.
+    Evidence: `analysis.dynamic-shell-source` blocked the advisor twice, the US-003 worker once, and the US-004 worker once. `analysis.unsupported-heredoc` blocked the advisor once, while the advisor wrote the issue texts, and the `replay.md` worker once. Each rerun used the remedy that the guard names. The secret-exposure guard denied one documentation search that named a key file, and the worker did not retry it.
+    Outcome: dropped. The guards work as designed.
