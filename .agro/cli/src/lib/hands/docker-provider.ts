@@ -58,6 +58,7 @@ export const INSPECT_FORMAT = [
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const MOUNTS_FORMAT = "{{json .Mounts}}";
+export const LIST_FORMAT = ["{{.Id}}", "{{.HostConfig.NanoCpus}}", "{{.HostConfig.Memory}}", MOUNTS_FORMAT].join("\t");
 export const DOCKER_SOCKET = "/var/run/docker.sock";
 const HOME_DIR = "/home/sandbox";
 export const START_SCRIPT = [
@@ -329,6 +330,48 @@ function cpusRule(host: number): string {
 
 function dockerMemory(memoryMiB: number): string {
   return memoryMiB % 1024 === 0 ? `${memoryMiB / 1024}g` : `${memoryMiB}m`;
+}
+
+function parseLimits(nanoCpusField: string | undefined, memoryField: string | undefined): NodeSize | undefined {
+  const nanoCpus = Number(nanoCpusField);
+  const memory = Number(memoryField);
+  if (!Number.isSafeInteger(nanoCpus) || !Number.isSafeInteger(memory) || nanoCpus <= 0 || memory <= 0 || memory % MIB !== 0) {
+    return undefined;
+  }
+  return { cpus: nanoCpus / 1e9, memoryMiB: memory / MIB };
+}
+
+function sizeLabel(spec: string | null, limits: NodeSize): string {
+  const named = spec === null ? undefined : sizeOf(spec);
+  return spec !== null && named?.cpus === limits.cpus && named.memoryMiB === limits.memoryMiB
+    ? spec
+    : `${limits.cpus}c/${dockerMemory(limits.memoryMiB)}`;
+}
+
+interface NodeMounts {
+  socket: boolean;
+  home?: string;
+}
+
+function parseMounts(json: string): NodeMounts | undefined {
+  let mounts: unknown;
+  try {
+    mounts = JSON.parse(json);
+  } catch {
+    return undefined;
+  }
+  if (!Array.isArray(mounts)) return undefined;
+  const records = mounts.filter((mount): mount is Record<string, unknown> => mount !== null && typeof mount === "object");
+  const socket = records.some((mount) => mount.Destination === DOCKER_SOCKET);
+  const home = records.find(
+    (mount) => mount.Destination === HOME_DIR && mount.Type === "volume" && typeof mount.Name === "string" && mount.Name !== "",
+  )?.Name;
+  return typeof home === "string" ? { socket, home } : { socket };
+}
+
+interface NodeDetails {
+  limits?: NodeSize;
+  mounts?: NodeMounts;
 }
 
 interface StartPlan extends NodeSize {
@@ -780,11 +823,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const read = docker(run, ["container", "inspect", "--format", LIMITS_FORMAT, container.id]);
     if (!succeeded(read)) return fail(`could not read the CPU and memory limits of ${container.name}: ${failure("container inspect", read)}`);
     const line = (read.stdout ?? "").trim();
-    const [nanoCpus, memory] = line.split(/\s+/).map(Number);
-    if (!Number.isSafeInteger(nanoCpus) || !Number.isSafeInteger(memory) || nanoCpus <= 0 || memory <= 0 || memory % MIB !== 0) {
+    const [nanoCpus, memory] = line.split(/\s+/);
+    const size = parseLimits(nanoCpus, memory);
+    if (size === undefined) {
       return fail(`could not read the CPU and memory limits of ${container.name}: docker container inspect returned "${line}"`);
     }
-    return { ok: true, value: { cpus: nanoCpus / 1e9, memoryMiB: memory / MIB } };
+    return { ok: true, value: size };
   }
 
   function plan(verb: string, request: HandRequest, fallback: SizedSpec, profile: DockerProfile): HandOutcome<Plan> {
@@ -1352,22 +1396,32 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return volume.value ? removeVolume(container.handName) : OK;
   }
 
-  function mountsOf(container: HandContainer): HandOutcome<{ socket: boolean; home?: string }> {
+  function mountsOf(container: HandContainer): HandOutcome<NodeMounts> {
     const read = call(["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
     if (!read.ok) return read;
-    let mounts: unknown;
-    try {
-      mounts = JSON.parse(read.value);
-    } catch {
-      mounts = undefined;
-    }
-    if (!Array.isArray(mounts)) return fail(`docker container inspect returned unreadable mounts for ${container.name}`);
-    const records = mounts.filter((mount): mount is Record<string, unknown> => mount !== null && typeof mount === "object");
-    const socket = records.some((mount) => mount.Destination === DOCKER_SOCKET);
-    const home = records.find(
-      (mount) => mount.Destination === HOME_DIR && mount.Type === "volume" && typeof mount.Name === "string" && mount.Name !== "",
-    )?.Name;
-    return { ok: true, value: typeof home === "string" ? { socket, home } : { socket } };
+    const mounts = parseMounts(read.value);
+    if (mounts === undefined) return fail(`docker container inspect returned unreadable mounts for ${container.name}`);
+    return { ok: true, value: mounts };
+  }
+
+  function detailsOf(containers: HandContainer[]): Map<string, NodeDetails> {
+    if (containers.length === 0) return new Map();
+    const read = docker(run, ["container", "inspect", "--format", LIST_FORMAT, ...containers.map((container) => container.id)]);
+    return new Map(
+      (read.stdout ?? "").split(/\r?\n/).map((line) => {
+        const [id, nanoCpus, memory, mounts = ""] = line.split("\t");
+        return [id, { limits: parseLimits(nanoCpus, memory), mounts: parseMounts(mounts) }];
+      }),
+    );
+  }
+
+  function describeListed(container: HandContainer, { limits, mounts }: NodeDetails = {}): Hand {
+    const hand = describe({ ...container, socket: mounts?.socket ?? false });
+    return {
+      ...hand,
+      profile: container.profile === null && mounts === undefined ? null : hand.profile,
+      size: limits === undefined ? null : sizeLabel(container.spec, limits),
+    };
   }
 
   function brainOf(container: HandContainer): HandOutcome<BrainNode | undefined> {
@@ -1441,12 +1495,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
         .split(/\r?\n/)
         .map(parsePsLine)
         .filter((container): container is HandContainer => container !== undefined);
-      for (const container of containers) {
-        if (container.profile !== null) continue;
-        const mounted = mountsOf(container);
-        container.socket = mounted.ok && mounted.value.socket;
-      }
-      return { ok: true, value: containers.map(describe) };
+      const details = detailsOf(containers);
+      return { ok: true, value: containers.map((container) => describeListed(container, details.get(container.id))) };
     },
     async resolve(ref) {
       const mode = ready(true);

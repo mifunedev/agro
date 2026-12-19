@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
-import { INSPECT_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
+import { INSPECT_FORMAT, LIST_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT } from "../../lib/hands/docker-provider.js";
 import { resolveHandProviderId, type HandRequest } from "../../lib/hands/provider.js";
 import { harnessIds } from "../../lib/harnesses/catalog.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
@@ -130,6 +130,12 @@ function inspectLine(hand: HandFixture): RunResult {
   );
 }
 
+function mountsJson(hand: HandFixture): string {
+  const home = { Type: "volume", Name: hand.name, Destination: "/home/sandbox" };
+  const socket = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock" };
+  return JSON.stringify(hand.socket ? [home, socket] : [home]);
+}
+
 function fakeDocker(options: FakeOptions = {}) {
   const calls: RunCall[] = [];
   const hands = (options.hands ?? []).map((hand) => ({ ...hand }));
@@ -167,15 +173,19 @@ function fakeDocker(options: FakeOptions = {}) {
       if (args[3] === NETWORKS_FORMAT) {
         return target === BRAIN_HOST ? ok(`${BRAIN_ID} ${options.brainNetworks ?? "agro-sbx-local_default agro-hands"}\n`) : noSuch(target);
       }
+      if (args[3] === LIST_FORMAT) {
+        return ok(
+          hands
+            .filter((hand) => args.slice(4).includes(hand.id))
+            .map((hand) => `${[hand.id, hand.nanoCpus ?? 2_000_000_000, hand.memory ?? 4 * GIB, mountsJson(hand)].join("\t")}\n`)
+            .join(""),
+        );
+      }
       const index = hands.findIndex((hand) => hand.name === target || hand.id === target);
       const found = hands[index];
       if (found === undefined) return noSuch(target);
       if (args[3] === INSPECT_FORMAT) return inspectLine(found);
-      if (args[3] === MOUNTS_FORMAT) {
-        const home = { Type: "volume", Name: found.name, Destination: "/home/sandbox" };
-        const socket = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock" };
-        return ok(`${JSON.stringify(found.socket ? [home, socket] : [home])}\n`);
-      }
+      if (args[3] === MOUNTS_FORMAT) return ok(`${mountsJson(found)}\n`);
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
       if (args[3] === "{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}") {
         return ok(`${found.nanoCpus ?? 2_000_000_000} ${found.memory ?? 4 * GIB}\n`);
@@ -1312,7 +1322,9 @@ describe("agro hands create --docker-socket on the host", () => {
     const sources = allHandSources(h.io, h.deps).filter((source) => source.provider === "docker");
     const { listAllHands } = await import("../hands.js");
     const fanOut = await listAllHands({ sources, stderr: h.io.stderr });
-    expect(fanOut.rows.map((row) => [row.provider, row.hand.name, row.hand.sshDest])).toEqual([["docker", "hb", "sandbox@127.0.0.1"]]);
+    expect(fanOut.rows.map((row) => [row.provider, row.hand.name, row.hand.profile, row.hand.size, row.hand.sshDest])).toEqual([
+      ["docker", "hb", "brain", "2c/4g", "sandbox@127.0.0.1"],
+    ]);
   });
 
   it("opens a login shell as user sandbox on the brain with agro shell on the host", async () => {

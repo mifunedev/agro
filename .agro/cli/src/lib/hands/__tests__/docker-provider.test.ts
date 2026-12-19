@@ -9,6 +9,7 @@ import {
   createDockerProvider,
   dockerPreflight,
   INSPECT_FORMAT,
+  LIST_FORMAT,
   MOUNTS_FORMAT,
   NETWORKS_FORMAT,
   PS_FORMAT,
@@ -109,6 +110,11 @@ const LIST = key("ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--f
 const exists = (name: string) => key("container", "inspect", "--format", "{{.Id}}", `agro-hand-${name}`);
 const inspect = (target: string) => key("container", "inspect", "--format", INSPECT_FORMAT, target);
 const mounts = (target: string) => key("container", "inspect", "--format", MOUNTS_FORMAT, target);
+const details = (...ids: string[]) => key("container", "inspect", "--format", LIST_FORMAT, ...ids);
+const detailLine = (id: string, cpus: number, gib: number, mounted: object[]) =>
+  `${[id, cpus * 1_000_000_000, gib * GIB, JSON.stringify(mounted)].join("\t")}\n`;
+const containerInspects = (calls: Call[]) =>
+  calls.filter((c) => c.args[0] === "container" && c.args[1] === "inspect").map((c) => key(...c.args));
 const homeMount = (name: string) => ({ Type: "volume", Name: name, Source: `/var/lib/docker/volumes/${name}/_data`, Destination: "/home/sandbox", RW: true });
 const SOCKET_MOUNT = { Type: "bind", Source: "/var/run/docker.sock", Destination: "/var/run/docker.sock", RW: true };
 const volumeCreate = (name: string) =>
@@ -435,6 +441,7 @@ describe("docker provider list", () => {
           "",
         ].join("\n"),
       ),
+      [details(ID, ID2)]: ok(detailLine(ID, 1, 2, []) + detailLine(ID2, 3, 6, [])),
       [port("alpha")]: ok("127.0.0.1:49153\n"),
     });
     const result = await provider.list();
@@ -454,6 +461,7 @@ describe("docker provider list", () => {
         profile: "hand",
         status: "running",
         spec: "n2",
+        size: "n2",
         sshHost: "127.0.0.1",
         sshDest: "sandbox@127.0.0.1",
         sshPort: 49153,
@@ -469,6 +477,7 @@ describe("docker provider list", () => {
         profile: "hand",
         status: "exited",
         spec: "n3",
+        size: "3c/6g",
         sshHost: null,
         sshDest: null,
         hostKeyAlias: ID2,
@@ -3615,8 +3624,14 @@ describe("docker provider profiles", () => {
           "",
         ].join("\n"),
       ),
-      [mounts(ids[2])]: ok(`${JSON.stringify([homeMount("agro-hand-old"), SOCKET_MOUNT])}\n`),
-      [mounts(ids[3])]: ok(`${JSON.stringify([homeMount("agro-hand-plain")])}\n`),
+      [details(...ids)]: ok(
+        [
+          detailLine(ids[0], 2, 4, [homeMount("agro-hand-base")]),
+          detailLine(ids[1], 2, 4, [homeMount("agro-hand-brain")]),
+          detailLine(ids[2], 2, 4, [homeMount("agro-hand-old"), SOCKET_MOUNT]),
+          detailLine(ids[3], 2, 4, [homeMount("agro-hand-plain")]),
+        ].join(""),
+      ),
       [port("brain")]: ok("127.0.0.1:49201\n"),
       [port("old")]: ok("127.0.0.1:49202\n"),
       [port("plain")]: ok("127.0.0.1:49203\n"),
@@ -3629,7 +3644,7 @@ describe("docker provider profiles", () => {
       ["plain", "hand", "sandbox@127.0.0.1"],
     ]);
     expect(calls.some((c) => c.args.join(" ") === port("base").slice(7))).toBe(false);
-    expect(calls.filter((c) => c.args.includes(MOUNTS_FORMAT)).map((c) => c.args.at(-1))).toEqual([ids[2], ids[3]]);
+    expect(containerInspects(calls)).toEqual([details(...ids)]);
   });
 
   it("lists an unlabeled node as a brain when the socket bind source differs but its destination is the socket", async () => {
@@ -3637,27 +3652,90 @@ describe("docker provider profiles", () => {
     const rewritten = { ...SOCKET_MOUNT, Source: "/run/host-services/docker.proxy.sock" };
     const { provider } = setup({
       [LIST]: ok(`${id}\tagro-hand-old\trunning\told\tn2\thost\t\n`),
-      [mounts(id)]: ok(`${JSON.stringify([homeMount("agro-hand-old"), rewritten])}\n`),
+      [details(id)]: ok(detailLine(id, 2, 4, [homeMount("agro-hand-old"), rewritten])),
       [port("old")]: ok("127.0.0.1:49202\n"),
     });
     const result = await provider.list();
     expect(result.ok && result.value.map((hand) => [hand.name, hand.profile])).toEqual([["old", "brain"]]);
   });
 
-  it("lists an unlabeled node as a hand when its mounts cannot be read and keeps the real profile of the others", async () => {
+  it.each(["null", "{broken", ""])("lists an unlabeled node with the unreadable mounts %j with no profile and keeps the other rows", async (unreadable) => {
     const [broken, old] = ["6", "7"].map((d) => d.repeat(64));
     const { provider } = setup({
       [LIST]: ok(`${broken}\tagro-hand-broken\trunning\tbroken\tn2\thost\t\n${old}\tagro-hand-old\trunning\told\tn2\thost\t\n`),
-      [mounts(broken)]: { status: 1, stdout: "", stderr: "Error response from daemon: permission denied\n" },
-      [mounts(old)]: ok(`${JSON.stringify([homeMount("agro-hand-old"), SOCKET_MOUNT])}\n`),
+      [details(broken, old)]: ok(
+        `${broken}\t2000000000\t${4 * GIB}\t${unreadable}\n${detailLine(old, 2, 4, [homeMount("agro-hand-old"), SOCKET_MOUNT])}`,
+      ),
       [port("broken")]: ok("127.0.0.1:49201\n"),
       [port("old")]: ok("127.0.0.1:49202\n"),
     });
     const result = await provider.list();
-    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile])).toEqual([
-      ["broken", "hand"],
-      ["old", "brain"],
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile, hand.size, hand.sshDest])).toEqual([
+      ["broken", null, "2c/4g", "sandbox@127.0.0.1"],
+      ["old", "brain", "2c/4g", "sandbox@127.0.0.1"],
     ]);
+  });
+
+  it("uses the printed rows when the inspect call exits 1 because one node disappeared", async () => {
+    const [gone, labeled, old] = ["6", "7", "8"].map((d) => d.repeat(64));
+    const { provider, calls } = setup({
+      [LIST]: ok(
+        [
+          `${gone}\tagro-hand-gone\texited\tgone\tn4\thost\t`,
+          `${labeled}\tagro-hand-labeled\texited\tlabeled\tn4\thost\tbase`,
+          `${old}\tagro-hand-old\texited\told\tn4\thost\t`,
+          "",
+        ].join("\n"),
+      ),
+      [details(gone, labeled, old)]: {
+        ...noSuch(gone),
+        stdout: detailLine(labeled, 2, 4, []) + detailLine(old, 2, 4, [SOCKET_MOUNT]),
+      },
+    });
+    const result = await provider.list();
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.profile, hand.size])).toEqual([
+      ["gone", null, null],
+      ["labeled", "base", "n4"],
+      ["old", "brain", "n4"],
+    ]);
+    expect(containerInspects(calls)).toEqual([details(gone, labeled, old)]);
+  });
+
+  it("makes no inspect call when no node is listed", async () => {
+    const { provider, calls } = setup({ [LIST]: ok("") });
+    expect(await provider.list()).toEqual({ ok: true, value: [] });
+    expect(containerInspects(calls)).toEqual([]);
+  });
+
+  it.each([
+    ["the spec name for matching limits", "n4", 2e9, 4 * GIB, "n4"],
+    ["the limits of an old nN node", "n2", 2e9, 4 * GIB, "2c/4g"],
+    ["the limits of a node with overrides", "n4", 1.5e9, 1.5 * GIB, "1.5c/1536m"],
+    ["the limits when only the CPUs match", "n4", 2e9, 8 * GIB, "2c/8g"],
+    ["the limits when only the memory matches", "n4", 1e9, 4 * GIB, "1c/4g"],
+    ["the limits of a node with no spec label", "", 2e9, 4 * GIB, "2c/4g"],
+    ["the limits of a node with an invalid spec label", "toString", 2e9, 4 * GIB, "2c/4g"],
+    ["no size without a CPU limit", "n4", 0, 4 * GIB, null],
+    ["no size without a memory limit", "n4", 2e9, 0, null],
+    ["no size for a negative limit", "n4", -1, 4 * GIB, null],
+    ["no size for unreadable limits", "n4", "<no value>", "", null],
+  ])("lists %s and keeps the size of the other row", async (_case, spec, nanoCpus, memory, size) => {
+    const { provider } = setup({
+      [LIST]: ok(`${ID}\tagro-hand-alpha\texited\talpha\t${spec}\thost\thand\n${ID2}\tagro-hand-beta\texited\tbeta\tn8\thost\thand\n`),
+      [details(ID, ID2)]: ok(`${ID}\t${nanoCpus}\t${memory}\t[]\n${detailLine(ID2, 4, 8, [])}`),
+    });
+    const result = await provider.list();
+    expect(result.ok && result.value.map((hand) => [hand.name, hand.size])).toEqual([
+      ["alpha", size],
+      ["beta", "n8"],
+    ]);
+  });
+
+  it("sets no size on a resolved node", async () => {
+    const { provider } = setup({ [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited" }) });
+    const result = await provider.resolve("alpha");
+    expect(result.ok && Object.hasOwn(result.value, "size")).toBe(false);
+    expect(result.ok).toBe(true);
   });
 
   it("resolves a labeled base with no SSH destination and an unlabeled socket node as a brain", async () => {
