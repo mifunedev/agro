@@ -24,8 +24,8 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Round 1 repair: plan defect in criterion 10 (usage line already <name> on development; cli.ts printDestroyHelp stale). Worker commit 539055c2 met criteria 1-9 and 11.",
+      "passes": true,
+      "notes": "Accepted at c137a438 (539055c2 + round-1 repair c137a438; round 1 for plan defect in criterion 10). C1-C7 executed: hands-docker tests (typed name, wrong name, no terminal, --yes/-y, --keep-volume, keep-volume refusals for hand/console/exedev, hand yes/no unchanged). C8 executed: destroy.test.ts unchanged and green; git grep Type the prints one line lifecycle.ts:382. C9 executed: docker-provider.test refusal text names agro node destroy. C10 executed as amended: usage <name> kept, printDestroyHelp sentence updated, lifecycle.test.ts green (one alias test renamed to assert the new text, accepted). C11 executed: advisor reran pnpm typecheck exit 0 and 5-file vitest 713/713 exit 0. Behavior: agro hands destroy <brain> --yes (alias) now destroys a brain on confirmation.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/hands.ts",
@@ -38,7 +38,8 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts"
       ],
-      "rounds": 1
+      "rounds": 1,
+      "commit": "c137a438"
     },
     {
       "id": "US-002",
