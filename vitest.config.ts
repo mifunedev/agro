@@ -1,11 +1,14 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { defineConfig } from "vitest/config";
 
 const ASSET_PREFIX = "agro-asset:";
 const repoRoot = dirname(fileURLToPath(import.meta.url));
 const dockerGuardDir = resolve(repoRoot, ".agro/scripts/__tests__/helpers/docker-guard");
+const providerGuardDir = resolve(repoRoot, ".agro/scripts/__tests__/helpers/provider-guard");
+const fetchGuard = resolve(providerGuardDir, "fetch.mjs");
+const fetchGuardImport = `--import=${pathToFileURL(fetchGuard).href}`;
 
 export default defineConfig({
   plugins: [
@@ -32,11 +35,13 @@ export default defineConfig({
     ],
     globals: true,
     globalSetup: [".agro/cli/vitest.global-setup.mjs"],
+    setupFiles: [fetchGuard],
     env: {
       AGRO_EXECUTION_TARGET: "docker-compose",
       DOCKER_HOST: "unix:///nonexistent/agro-vitest-guard.sock",
       DOCKER_CONFIG: dockerGuardDir,
-      PATH: `${dockerGuardDir}:${process.env.PATH ?? ""}`,
+      PATH: `${dockerGuardDir}:${providerGuardDir}:${process.env.PATH ?? ""}`,
+      NODE_OPTIONS: process.env.NODE_OPTIONS ? `${process.env.NODE_OPTIONS} ${fetchGuardImport}` : fetchGuardImport,
     },
     coverage: {
       provider: "v8",
