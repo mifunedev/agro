@@ -17,9 +17,9 @@ Status: DRAFT
 - [ ] `agro node destroy <brain> --keep-volume --yes` removes the container, records no `volume rm` call, and exits 0.
 - [ ] `agro node destroy <hand> --keep-volume` and `--keep-volume` with `--provider console` or `--provider exedev` exit 1 with `--keep-volume applies only to a docker brain`, and the fake docker records no `rm` call.
 - [ ] `agro node destroy <hand>` keeps its yes/no confirmation and its current output.
-- [ ] `agro destroy <brain>` keeps its current behavior. `agro destroy` and `agro node destroy` share one typed-name prompt function. `git grep -n "Type the" .agro/cli/src -- ':!*__tests__*'` prints one prompt line for the brain noun.
+- [ ] `agro destroy <brain>` keeps its current behavior. `agro destroy` and `agro node destroy` share one typed-name prompt function. `git grep -n "Type the" -- .agro/cli/src ':!*__tests__*'` prints one prompt line for the brain noun.
 - [ ] `brainDestroyRefusal` names `agro node destroy <brain>` on the host, not `agro destroy`.
-- [ ] The `node` help usage line reads `destroy <hand> [--yes] [--keep-volume]`. The destroy paragraph states the typed-name prompt for a brain and `--keep-volume`. The brain move procedure in the help names `agro node destroy <old> --keep-volume`.
+- [ ] The `node` help usage line keeps `agro node destroy <name> [--yes] [--keep-volume]`, and `.agro/cli/src/__tests__/lifecycle.test.ts` passes. The `printDestroyHelp` text in `cli.ts` states that the hands destroy asks for the typed name of a docker brain and takes `--keep-volume` for a docker brain only. The destroy paragraph states the typed-name prompt for a brain and `--keep-volume`. The brain move procedure in the help names `agro node destroy <old> --keep-volume`.
 - [ ] `pnpm typecheck` exits 0. `npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/cli/src/__tests__/destroy.test.ts .agro/cli/src/commands/__tests__/shell-hand.test.ts .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` exits 0.
 
 ### US-002: Host-only brain refusals inside a brain
