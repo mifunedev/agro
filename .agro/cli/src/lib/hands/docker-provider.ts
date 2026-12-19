@@ -58,7 +58,7 @@ export const INSPECT_FORMAT = [
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const MOUNTS_FORMAT = "{{json .Mounts}}";
-const DOCKER_SOCKET = "/var/run/docker.sock";
+export const DOCKER_SOCKET = "/var/run/docker.sock";
 const HOME_DIR = "/home/sandbox";
 export const START_SCRIPT = [
   "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
@@ -255,7 +255,7 @@ export interface BrainNode {
 
 export interface DockerHandProvider extends HandProvider {
   recreate(ref: string, discardContainerChanges: boolean, dockerSocket?: boolean): Promise<HandOutcome<Recreated>>;
-  brain(ref: string): Promise<HandOutcome<BrainNode | undefined>>;
+  brain(ref: string, verb?: string): Promise<HandOutcome<BrainNode | undefined>>;
   destroyBrain(brain: BrainNode, keepVolume?: boolean): Promise<HandOutcome<void>>;
 }
 
@@ -1377,10 +1377,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return { ok: true, value: { name: container.handName, id: container.id, container: container.name, volume } };
   }
 
-  async function brain(ref: string): Promise<HandOutcome<BrainNode | undefined>> {
+  async function brain(ref: string, verb = "destroy"): Promise<HandOutcome<BrainNode | undefined>> {
     const mode = ready(false);
     if (!mode.ok) return mode;
-    const found = findContainer("destroy", ref);
+    const found = findContainer(verb, ref);
     if (!found.ok) return found;
     return found.value.kind === "hand" ? brainOf(found.value.container) : { ok: true, value: undefined };
   }

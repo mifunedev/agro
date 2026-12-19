@@ -878,6 +878,123 @@ describe("agro node destroy <brain> asks for the typed name", () => {
   });
 });
 
+describe("agro node refuses brain operations inside a brain", () => {
+  const CONTRACT = "/etc/mifunetu-contract";
+  const SOCKET_FILE = "/var/run/docker.sock";
+  const IN_BRAIN = [CONTRACT, SOCKET_FILE];
+  const SOCKET = "/var/run/docker.sock:/var/run/docker.sock";
+  const refusal = (prefix: string, action: string, command: string) =>
+    `${prefix}: refusing to ${action} inside a brain: only the host creates, recreates, or destroys a brain; run ${command} on the host\n`;
+  const writes = (calls: RunCall[]) =>
+    dockerCalls(calls).filter(
+      (args) => ["rename", "run", "rm", "start", "stop"].includes(args[0]) || (args[0] === "volume" && args[1] === "rm"),
+    );
+  const startRun = (calls: RunCall[]) => dockerCalls(calls).find((args) => args[0] === "run" && args[1] === "-d");
+
+  it.each([
+    [["--profile", "brain"]],
+    [["--profile=brain"]],
+    [["--docker-socket"]],
+  ])("refuses create %j before the docker preflight", async (flag) => {
+    const r = fakeDocker();
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", ...flag], h.io, h.deps)).toBe(1);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toContain(
+      refusal("agro node create", "create brain hb", "agro node create --provider docker --name hb --profile brain"),
+    );
+    expect(r.calls).toEqual([]);
+  });
+
+  it("refuses recreate --docker-socket of a hand before any docker call", async () => {
+    const r = fakeDocker({ hands: [ALPHA], live: true });
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["recreate", "alpha", "--docker-socket"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      refusal("agro node recreate", "recreate hand alpha to a brain", "agro node recreate alpha --docker-socket"),
+    );
+    expect(r.calls).toEqual([]);
+  });
+
+  it("refuses recreate of a brain after read calls only", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }], live: true });
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(refusal("agro node recreate", "recreate brain alpha", "agro node recreate alpha"));
+    expect(writes(r.calls)).toEqual([]);
+    expect(dockerCalls(r.calls).every((args) => ["version", "container", "ps", "info", "context", "network"].includes(args[0]))).toBe(true);
+  });
+
+  it.each([[[]], [["--yes"]], [["-y"]], [["--keep-volume", "--yes"]]])("refuses destroy of a brain with %j and removes nothing", async (flags) => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
+    const asked: string[] = [];
+    const h = harness(
+      r.run,
+      {
+        interactive: () => true,
+        ask: async (question: string) => {
+          asked.push(question);
+          return "alpha";
+        },
+      },
+      IN_BRAIN,
+    );
+    expect(await runHands(["destroy", "alpha", ...flags], h.io, h.deps)).toBe(1);
+    expect(asked).toEqual([]);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toBe(refusal("agro node destroy", "destroy brain alpha", "agro node destroy alpha"));
+    expect(writes(r.calls)).toEqual([]);
+  });
+
+  it.each(["base", "hand"])("keeps create --profile %s inside a brain", async (profile) => {
+    const r = fakeDocker();
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", profile], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).not.toContain(SOCKET);
+  });
+
+  it("keeps recreate of a hand inside a brain", async () => {
+    const r = fakeDocker({ hands: [ALPHA], live: true });
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).not.toContain(SOCKET);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("keeps destroy of a hand inside a brain", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("destroyed alpha\n");
+    expect(writes(r.calls)).toEqual([
+      ["rm", "-f", ID],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
+  });
+
+  it.each([[[CONTRACT]], [[SOCKET_FILE]], [["/etc/agro/sandbox", SOCKET_FILE]]])("treats %j as the host and keeps the brain create", async (markers) => {
+    const r = fakeDocker();
+    const h = harness(r.run, {}, markers);
+    expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", "brain"], h.io, h.deps)).toBe(0);
+    expect(startRun(r.calls)).toContain(SOCKET);
+  });
+
+  it("keeps the typed-name brain destroy on the host", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
+    const h = harness(r.run, { interactive: () => false });
+    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(0);
+    expect(writes(r.calls)).toEqual([
+      ["rm", "-f", ID],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
+  });
+
+  it("states the host-only brain rule in the guards paragraph of the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain("Only the host creates, recreates to, or destroys a docker brain");
+  });
+});
+
 describe("agro hands help for docker", () => {
   it("lists docker among the providers and documents the docker section", () => {
     const help = handsHelp("agro");
