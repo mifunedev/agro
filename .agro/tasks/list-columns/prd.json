@@ -23,8 +23,8 @@
         "Typecheck passes"
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at f3bb1462. executed: advisor reran pnpm typecheck exit 0 and the story vitest command exit 0 (1001/1001); the tests cover each size, profile, call-count, and partial-inspect criterion. reasoned: the other docker verbs do not set size, because only describeListed writes the field.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/provider.ts",
@@ -33,7 +33,8 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
-      ]
+      ],
+      "commit": "f3bb1462"
     },
     {
       "id": "US-002",
