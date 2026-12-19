@@ -99,7 +99,7 @@
       ],
       "priority": 4,
       "passes": false,
-      "notes": "",
+      "notes": "In progress. Review 1 of origin/development...HEAD is complete at 48685a14: finding 1 waits on the operator; finding 2 is the expected stale routing hash (US-005); finding 3 is a text fix in node.md step 1 (a base of the other mode refuses agro node exec). For Lessons: the advisor ran a bare cd into this worktree at the start of the run, and the session stayed there until the supervisor corrected it.",
       "dependsOn": [
         "US-003"
       ],
@@ -135,5 +135,6 @@
       ]
     }
   ],
-  "pr": 1817
+  "pr": 1817,
+  "blocked": "Review 1, finding 1: a hand that a container-mode brain created and the host graduated to a brain has only the network agro-hands. The provider refuses it. Accepting agro-hands relaxes the network guard beyond decision 1A. Operator decision: A accept agro-hands for an identified brain, or B keep the refusal and state the limit. The freeze and the replay wait."
 }
