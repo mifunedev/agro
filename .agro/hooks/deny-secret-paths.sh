@@ -4,7 +4,7 @@ set -euo pipefail
 input=$(cat)
 
 mapfile -t paths < <(jq -r '
-  [.tool_input.file_path, .tool_input.notebook_path, .tool_input.path, .tool_input.glob]
+  [.tool_input.file_path, .tool_input.notebook_path, .tool_input.path, (.tool_input.glob | if type == "array" then .[] else . end)]
   | map(select(type == "string" and . != ""))
   | .[]' <<<"$input")
 
