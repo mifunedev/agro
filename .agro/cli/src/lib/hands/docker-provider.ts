@@ -483,7 +483,7 @@ function containerChanges(diff: string, runWrites: string[]): HandOutcome<Contai
 }
 
 export function brainDestroyRefusal({ name, volume }: BrainNode): string {
-  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro destroy ${name} on the host to remove the brain and its volume`;
+  return `refusing to destroy ${name}: it mounts the Docker socket, so it is a brain, and its home volume ${volume} holds the operator history; run agro node destroy ${name} on the host to remove the brain and its volume`;
 }
 
 export function isDockerHandProvider(provider: HandProvider): provider is DockerHandProvider {

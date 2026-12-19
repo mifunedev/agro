@@ -730,45 +730,26 @@ describe("agro hands with hands.provider docker", () => {
     ]);
   });
 
-  it("refuses to destroy a node with the Docker socket mount, names its volume and agro destroy, and removes nothing", async () => {
-    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
-    const h = harness(r.run);
-    expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
-    expect(h.stdout()).toBe("");
-    expect(h.stderr()).toBe(
-      "agro node destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha on the host to remove the brain and its volume\n",
-    );
-    const writes = dockerCalls(r.calls).filter((args) => ["rm", "stop", "image"].includes(args[0]) || (args[0] === "volume" && args[1] !== "inspect"));
-    expect(writes).toEqual([]);
-  });
-
-  it("refuses a node with the Docker socket mount before it asks for confirmation", async () => {
-    const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
-    const asked: string[] = [];
-    const h = harness(r.run, {
-      confirm: async (question: string) => {
-        asked.push(question);
-        return true;
-      },
-    });
-    expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(1);
-    expect(asked).toEqual([]);
-    expect(h.stdout()).toBe("");
-    expect(h.stderr()).toContain("refusing to destroy alpha: it mounts the Docker socket");
-    expect(dockerCalls(r.calls).some((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toBe(false);
-  });
-
   it("still asks for confirmation before it destroys a hand without the socket", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const asked: string[] = [];
+    const typed: string[] = [];
     const h = harness(r.run, {
       confirm: async (question: string) => {
         asked.push(question);
         return false;
       },
+      interactive: () => true,
+      ask: async (question: string) => {
+        typed.push(question);
+        return "alpha";
+      },
     });
     expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(1);
-    expect(asked).toHaveLength(1);
+    expect(asked).toEqual(["Destroy hand alpha?"]);
+    expect(typed).toEqual([]);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toBe("agro node destroy: aborted — hand alpha unchanged\n");
     expect(dockerCalls(r.calls).some((args) => args[0] === "rm")).toBe(false);
   });
 
@@ -778,6 +759,122 @@ describe("agro hands with hands.provider docker", () => {
     expect(await runHands(["destroy", "alpha", "--yes"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe("agro node destroy: refusing to destroy agro-hand-alpha: it is not labeled agro.hand=1\n");
     expect(dockerCalls(r.calls).some((args) => args[0] === "rm")).toBe(false);
+  });
+});
+
+describe("agro node destroy <brain> asks for the typed name", () => {
+  const BRAIN: HandFixture = { ...ALPHA, socket: true };
+  const removals = (calls: RunCall[]) =>
+    dockerCalls(calls).filter((args) => ["rm", "stop", "image"].includes(args[0]) || (args[0] === "volume" && args[1] === "rm"));
+
+  function typing(answer: string, interactive = true) {
+    const asked: string[] = [];
+    const confirmed: string[] = [];
+    return {
+      asked,
+      confirmed,
+      overrides: {
+        interactive: () => interactive,
+        ask: async (question: string) => {
+          asked.push(question);
+          return answer;
+        },
+        confirm: async (question: string) => {
+          confirmed.push(question);
+          return true;
+        },
+      } satisfies Partial<HandsDeps>,
+    };
+  }
+
+  it("names the container and the volume, asks for the typed name, and removes both on the right answer", async () => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const t = typing("alpha");
+    const h = harness(r.run, t.overrides);
+    expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(0);
+    expect(t.asked).toEqual(["Type the brain name `alpha` to destroy it:"]);
+    expect(t.confirmed).toEqual([]);
+    expect(h.stdout()).toContain("removes the brain container agro-hand-alpha");
+    expect(h.stdout()).toContain("deletes its home volume with everything in it:\n\n  agro-hand-alpha\n");
+    expect(h.stdout()).toContain("destroyed the brain alpha: removed the container agro-hand-alpha and the volume agro-hand-alpha\n");
+    expect(h.stderr()).toBe("");
+    expect(removals(r.calls)).toEqual([
+      ["rm", "-f", ID],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
+  });
+
+  it.each(["", "ALPHA", "yes"])("aborts on the typed answer %j and removes nothing", async (answer) => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const t = typing(answer);
+    const h = harness(r.run, t.overrides);
+    expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node destroy: aborted — nothing was removed\n");
+    expect(removals(r.calls)).toEqual([]);
+  });
+
+  it("refuses without a terminal and without --yes and removes nothing", async () => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const t = typing("alpha", false);
+    const h = harness(r.run, t.overrides);
+    expect(await runHands(["destroy", "alpha"], h.io, h.deps)).toBe(1);
+    expect(t.asked).toEqual([]);
+    expect(h.stdout()).toBe("");
+    expect(h.stderr()).toBe(
+      "agro node destroy: refusing to destroy `alpha` without a terminal — re-run with --yes to confirm non-interactively\n",
+    );
+    expect(removals(r.calls)).toEqual([]);
+  });
+
+  it.each([["--yes"], ["-y"]])("skips the prompt under %s and removes the container and the volume", async (yes) => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const t = typing("", false);
+    const h = harness(r.run, t.overrides);
+    expect(await runHands(["destroy", "alpha", yes], h.io, h.deps)).toBe(0);
+    expect(t.asked).toEqual([]);
+    expect(t.confirmed).toEqual([]);
+    expect(h.stdout()).toBe("destroyed the brain alpha: removed the container agro-hand-alpha and the volume agro-hand-alpha\n");
+    expect(removals(r.calls)).toEqual([
+      ["rm", "-f", ID],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
+  });
+
+  it("removes the container and keeps the volume under --keep-volume --yes", async () => {
+    const r = fakeDocker({ hands: [BRAIN] });
+    const h = harness(r.run, typing("", false).overrides);
+    expect(await runHands(["destroy", "alpha", "--keep-volume", "--yes"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe("destroyed the brain alpha: removed the container agro-hand-alpha and kept the volume agro-hand-alpha\n");
+    expect(removals(r.calls)).toEqual([["rm", "-f", ID]]);
+  });
+
+  it("routes agro node destroy <brain> --keep-volume --yes through runDestroyCommand to the brain removal", async () => {
+    const { runDestroyCommand } = await vi.importActual<typeof import("../lifecycle.js")>("../lifecycle.js");
+    const r = fakeDocker({ hands: [BRAIN] });
+    const h = harness(r.run, typing("", false).overrides);
+    expect(await runDestroyCommand({ bin: "agro", args: ["alpha", "--keep-volume", "--yes"], handsDeps: h.deps }, h.io)).toBe(0);
+    expect(h.stderr()).toBe("");
+    expect(h.stdout()).toBe("destroyed the brain alpha: removed the container agro-hand-alpha and kept the volume agro-hand-alpha\n");
+    expect(removals(r.calls)).toEqual([["rm", "-f", ID]]);
+  });
+
+  it("refuses --keep-volume on a docker hand and removes nothing", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const t = typing("alpha");
+    const h = harness(r.run, t.overrides);
+    expect(await runHands(["destroy", "alpha", "--keep-volume"], h.io, h.deps)).toBe(1);
+    expect(t.asked).toEqual([]);
+    expect(t.confirmed).toEqual([]);
+    expect(h.stderr()).toBe("agro node destroy: --keep-volume applies only to a docker brain\n");
+    expect(removals(r.calls)).toEqual([]);
+  });
+
+  it.each(["console", "exedev"])("refuses --keep-volume with --provider %s before any call", async (provider) => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run, typing("alpha").overrides);
+    expect(await runHands(["--provider", provider, "destroy", "alpha", "--keep-volume", "--yes"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node destroy: --keep-volume applies only to a docker brain\n");
+    expect(r.calls).toEqual([]);
   });
 });
 
@@ -1506,7 +1603,15 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toMatch(/agro node create --provider docker \[--name <name>\].* \[--volume <volume>\]/);
     expect(help).toContain("agro node create --provider docker --name <old> --profile brain --volume <old>_workspace");
     expect(help).toContain("`create --volume <volume>` mounts an existing home volume");
-    expect(help).toContain("agro destroy <old> --keep-volume");
+    expect(help).toContain("agro node destroy <old> --keep-volume");
+    expect(help).not.toContain("agro destroy <old>");
+  });
+
+  it("documents the typed-name destroy of a brain and --keep-volume in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain("  agro node destroy <hand> [--yes] [--keep-volume]\n");
+    expect(help).toContain("For a brain, `destroy` asks for the typed brain name");
+    expect(help).toContain("--keep-volume keeps the home volume of a brain");
   });
 });
 
@@ -1544,20 +1649,20 @@ describe("agro hands destroy keeps the direct hand path", () => {
     return `agro hands destroy: alias of \`${target}\`; use \`${target}\` instead\n`;
   }
 
-  it.each([["--yes"], ["-y"]])("refuses agro hands destroy <brain> %s through runHands and removes nothing", async (yes) => {
+  it.each([["--yes"], ["-y"]])("destroys a brain with agro hands destroy <brain> %s through runHands", async (yes) => {
     const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }] });
     const streams = throughCli(r);
 
-    expect(await runCli(["hands", "destroy", "alpha", yes])).toBe(1);
+    expect(await runCli(["hands", "destroy", "alpha", yes])).toBe(0);
     expect(vi.mocked(runHands).mock.calls.map((c) => c[0])).toEqual([["destroy", "alpha", yes]]);
     expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
-    expect(streams.out()).toBe("");
-    expect(streams.err()).toBe(
-      alias("alpha") +
-        "agro node destroy: refusing to destroy alpha: it mounts the Docker socket, so it is a brain, and its home volume agro-hand-alpha holds the operator history; run agro destroy alpha on the host to remove the brain and its volume\n",
-    );
+    expect(streams.out()).toBe("destroyed the brain alpha: removed the container agro-hand-alpha and the volume agro-hand-alpha\n");
+    expect(streams.err()).toBe(alias("alpha"));
     const writes = dockerCalls(r.calls).filter((args) => ["rm", "stop"].includes(args[0]) || (args[0] === "volume" && args[1] === "rm"));
-    expect(writes).toEqual([]);
+    expect(writes).toEqual([
+      ["rm", "-f", ID],
+      ["volume", "rm", "agro-hand-alpha"],
+    ]);
   });
 
   it("exits 1 for agro hands destroy without a name and runs no docker call", async () => {
@@ -1580,14 +1685,14 @@ describe("agro hands destroy keeps the direct hand path", () => {
     expect(streams.err()).toBe(alias("alpha"));
   });
 
-  it("refuses --keep-volume on agro hands destroy and removes nothing", async () => {
+  it("refuses --keep-volume on agro hands destroy <hand> and removes nothing", async () => {
     const r = fakeDocker({ hands: [ALPHA] });
     const streams = throughCli(r);
 
     expect(await runCli(["hands", "destroy", "alpha", "--keep-volume"])).toBe(1);
     expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
     expect(streams.out()).toBe("");
-    expect(streams.err()).toBe(alias("alpha") + 'agro node destroy: unknown flag "--keep-volume"\n');
+    expect(streams.err()).toBe(alias("alpha") + "agro node destroy: --keep-volume applies only to a docker brain\n");
     expect(dockerCalls(r.calls).filter((args) => args[0] === "rm" || (args[0] === "volume" && args[1] === "rm"))).toEqual([]);
   });
 });
