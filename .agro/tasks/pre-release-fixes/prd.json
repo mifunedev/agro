@@ -131,8 +131,8 @@
         "Typecheck passes"
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: transcripts through the built CLI with a fake docker program, the hook tests, and the banner in temp roots; the freeze hashes three changed files. The secret-exposure guard denied one inline hook payload; the worker used the repository tests. Not executed: a successful brain destroy in the transcript, because this sandbox refuses it as host-only.",
       "dependsOn": [
         "US-004"
       ],
@@ -140,7 +140,8 @@
         ".agro/tasks/pre-release-fixes/evidence/manual-review.md",
         ".agro/tasks/pre-release-fixes/evidence/freeze.md",
         ".agro/tasks/pre-release-fixes/evidence/replay/replay.mts"
-      ]
+      ],
+      "commit": "6c555c94"
     },
     {
       "id": "US-006",
