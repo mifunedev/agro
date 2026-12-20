@@ -24,8 +24,8 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Executed by the advisor in the task worktree. Old guard: the new tool.test.ts in a throwaway worktree at origin/development, 2 failed with \"no AGRO workspace at\" and \"not an AGRO-equipped repo\". pnpm run typecheck: exit 0. pnpm exec vitest run .agro/cli: 2913 passed, 1 failed (baseline clipboard test, port 3500 in use); the run covers cwd, receipt keys, harnessRoot, the old receipt, the hints, --path, and the help. harness.test.ts: no diff against origin/development; the 2 refusal tests passed. CHANGELOG.md: 1 entry, inspected. Deviation: tool install and uninstall also fall back from resolveProjectRoot to the home directory on the host, because D1 needs no git checkout.",
+      "passes": true,
+      "notes": "Executed by the advisor in the task worktree after one review repair. Red: the new tool.test.ts against origin/development source, 2 failed with \"no AGRO workspace at\" and \"not an AGRO-equipped repo\". pnpm run typecheck: exit 0. typecheck:build: exit 0. Full pnpm exec vitest run: 5245 passed, 2 failed (baseline clipboard test with port 3500 in use, and the stale routing fixture that US-004 refreshes). The run covers cwd, receipt keys, harnessRoot, the old receipt, the hints, --path, the help, the unselected container, and the host probe. harness.test.ts: no diff against origin/development; the 2 refusal tests passed. CHANGELOG.md: 1 entry, inspected.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/tool.ts",
@@ -42,7 +42,7 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": "be7717d6",
+      "commit": "d132726e",
       "rounds": 1
     },
     {
@@ -57,8 +57,8 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Executed by the advisor. Both docs inspected against be7717d6. git grep -n -i workspace on both docs: no line claims that a tool needs a workspace. ste-check.sh on both docs: no findings. pnpm exec vitest run .agro/cli: 2913 passed, 1 failed (baseline clipboard test, port 3500 in use).",
+      "passes": true,
+      "notes": "Executed by the advisor after one review repair. Both docs inspected against the code. ste-check.sh on both docs: no findings. The CLI tests ran in the full suite, with only the baseline clipboard failure. Only the t3-mobile setup section names a workspace requirement, because ensureDaemon runs the tailscaled.sh of the workspace; no line says that a tool install needs a workspace.",
       "dependsOn": [
         "US-001"
       ],
@@ -67,7 +67,7 @@
         "docs/lifecycle-commands.md"
       ],
       "external": false,
-      "commit": "ede27007",
+      "commit": "d132726e",
       "rounds": 1
     },
     {
