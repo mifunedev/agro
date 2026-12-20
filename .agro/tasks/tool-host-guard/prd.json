@@ -82,8 +82,8 @@
         "The transcript shows the same tool install from the source at `origin/development` with exit status 1 and the old refusal."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Reviewed by the advisor. The worker executed each command against the CLI built from 70056f68 and from origin/development b4de696d; the advisor read the transcript against each criterion and the source. Observed: gws install exit 0 with the PATH hint and a receipt without workspaceRoot or harnessRoot; uninstall exit 0; uninstall with an old receipt exit 0; harness install exit 1 with the workspace refusal; the old CLI exit 1 with the old refusal. The evidence uses gws, because this sandbox always puts its own Herdr on the login PATH.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -91,7 +91,8 @@
       "files": [
         ".agro/tasks/tool-host-guard/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "17262343"
     },
     {
       "id": "US-004",
