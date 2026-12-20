@@ -1,0 +1,93 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1823-tool-host-guard",
+  "description": "Host tool installs need no AGRO workspace. Remove the workspace guard, the workspaceRoot receipt field, and the workspace hint from the host path of agro tool.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Remove the workspace guard from host tool installs",
+      "description": "As an operator, I want `agro tool install <id> --host` to run without an AGRO workspace so that I can equip a new host before I create a workspace.",
+      "acceptanceCriteria": [
+        "In `.agro/cli/src/__tests__/tool.test.ts`, a test installs `herdr` with `--host`, no workspace, and no git checkout, and the install exits 0. The test fails against the source at `origin/development`.",
+        "The tests assert that each host `exec` of `agro tool install` and `agro tool uninstall` has `cwd` equal to the home directory.",
+        "The tests assert that a new `hostTools` receipt has no `workspaceRoot` key, for a user-level tool and for a root-level tool.",
+        "The tests assert that a host tool install does not add or change `harnessRoot` in `~/.agro/config.json`.",
+        "The tests assert that `agro tool uninstall` removes a tool whose old receipt has a `workspaceRoot` that does not exist.",
+        "The tests assert that the output of `agro tool install` omits `from the AGRO workspace` and keeps `Add this line to your shell profile:`.",
+        "The tests assert that `agro tool install <id> --path <dir>` exits with `unknown flag \"--path\"`.",
+        "The tests in `.agro/cli/src/__tests__/harness.test.ts` assert the harness workspace refusal, and `git diff origin/development -- .agro/cli/src/__tests__/harness.test.ts` removes no line.",
+        "`agro tool --help` names no workspace requirement and no `--path` flag.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` that links the issue.",
+        "`pnpm run typecheck` exits 0.",
+        "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/commands/harness.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/lib/execution/local-target.ts",
+        ".agro/cli/src/lib/execution/status.ts",
+        ".agro/cli/src/lib/host-config.ts",
+        ".agro/cli/src/lib/host-workspace.ts",
+        ".agro/cli/src/__tests__/tool.test.ts",
+        ".agro/cli/src/__tests__/harness.test.ts",
+        ".agro/cli/src/__tests__/local-target.test.ts",
+        ".agro/cli/src/lib/__tests__/host-config.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Match the docs to the new behavior",
+      "description": "As an operator, I want accurate host install docs so that I do not create a workspace that tools do not need.",
+      "acceptanceCriteria": [
+        "`docs/installation.md` \u00a7 Host tools states that a host tool install needs no workspace and runs from the home directory.",
+        "`docs/lifecycle-commands.md` states that only `agro harness install` resolves a workspace and writes `harnessRoot`.",
+        "`git grep -n -i \"workspace\" -- docs/installation.md docs/lifecycle-commands.md` shows no line that claims that a tool needs a workspace.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on a changed line.",
+        "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "docs/installation.md",
+        "docs/lifecycle-commands.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review evidence",
+      "description": "As a reviewer, I want a transcript of the built CLI so that I can repeat the host install and uninstall.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tool-host-guard/evidence/manual-review.md` records the commands, outputs, and exit statuses from a new temp home with no workspace.",
+        "The transcript shows `agro tool install herdr --host` with exit status 0, the PATH hint, and a receipt without `workspaceRoot`.",
+        "The transcript shows `agro tool uninstall herdr` with exit status 0.",
+        "The transcript shows `agro harness install claude --host` with exit status 1 and the workspace refusal.",
+        "The transcript shows the same tool install from the source at `origin/development` with exit status 1 and the old refusal."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/tool-host-guard/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
