@@ -251,8 +251,10 @@ Removal preserves `~/.aws` and Google configuration and credentials.
 
 When no sandbox is reachable, `agro tool install` and `agro tool uninstall` act
 on the host. When a sandbox runs, `agro tool install gh --host` and
-`agro tool uninstall gh` also act on the host. A host install needs Linux, because every installer is
-Debian-specific. A host install needs no AGRO workspace and no git checkout. The
+`agro tool uninstall gh` also act on the host. When neither the current
+directory nor a parent directory contains `.agro/`, `agro tool install` and
+`agro tool uninstall` act only on the host. A host install needs Linux, because
+every installer is Debian-specific. A host install needs no AGRO workspace and no git checkout. The
 install runs from the home directory and puts user-level tools into `~/.local`.
 The install records the id under `hostTools` in `~/.agro/config.json`.
 `agro tool uninstall` removes only a recorded id. `--force` removes from

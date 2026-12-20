@@ -573,22 +573,67 @@ describe("agro tool install on the host", () => {
     expect(hostText(out)).toContain("Add this line to your shell profile:");
   });
 
-  it("installs and uninstalls herdr from a directory outside every AGRO-equipped repo", async () => {
+  it("outside every AGRO-equipped repo, installs and uninstalls on the host while the default container runs", async () => {
     const home = emptyStateHome();
     const user = fakeHome();
-    const outside = fakeHome().dir;
-    const opts = { bin: "agro", cwd: outside, env: home.env, homedir: user.homedir, interactive: false };
+    const opts = { bin: "agro", cwd: fakeHome().dir, env: home.env, homedir: user.homedir, interactive: false };
 
-    const installed = hostRunner(absentOnHost("herdr"));
+    const installed = hostRunner(absentOnHost("herdr"), running);
     expect(
       await runToolInstall("herdr", { ...opts, run: installed.run, host: true, platform: LINUX }, makeIo().io),
     ).toBe(0);
+    expect(installed.calls.filter((c) => c.cmd === "docker")).toEqual([]);
+    expect(installerCalls(installed.calls).map((c) => c.env?.NPM_USER_PREFIX)).toEqual([user.prefix]);
     expect(hostCwds(installed.calls)).toEqual([user.dir]);
+    expect(receiptsIn(home.dir).herdr).toMatchObject({ prefix: user.prefix, binary: "herdr" });
 
-    const removed = hostRunner();
+    const removed = hostRunner(() => undefined, running);
     expect(await runToolUninstall("herdr", { ...opts, run: removed.run }, makeIo().io)).toBe(0);
+    expect(removed.calls.filter((c) => c.cmd === "docker")).toEqual([]);
+    expect(removed.calls.find((c) => c.cmd === "rm")?.args).toEqual(["-rf", join(user.prefix, "bin", "herdr")]);
     expect(hostCwds(removed.calls)).toEqual([user.dir]);
     expect(receiptsIn(home.dir)).toEqual({});
+  });
+
+  it.each(["herdr", "gh"])(
+    "outside every AGRO-equipped repo, refuses a non-interactive %s install without --host",
+    async (id) => {
+      const home = emptyStateHome();
+      const { calls, run } = hostRunner(absentOnHost(id), running);
+      const { io, err } = makeIo();
+      const opts = { bin: "agro", cwd: fakeHome().dir, run, env: home.env, homedir: fakeHome().homedir, interactive: false, platform: LINUX };
+      expect(await runToolInstall(id, opts, io)).toBe(1);
+      expect(hostText(err)).toBe(
+        "agro tool: no AGRO project is in this directory or above it.\n" +
+          "To use a sandbox, re-run this command from its project directory.\n" +
+          `Or install on the host with \`agro tool install ${id} --host\`.\n`,
+      );
+      expect(calls).toEqual([]);
+      expect(existsSync(hostConfigFile(home.dir))).toBe(false);
+    },
+  );
+
+  it("outside every AGRO-equipped repo, states the reason in the consent question", async () => {
+    const { calls, run } = hostRunner(absentOnHost("herdr"), running);
+    const asked: string[] = [];
+    const { io } = makeIo();
+    io.ask = async (q) => {
+      asked.push(q);
+      return "n";
+    };
+    const opts = { bin: "agro", cwd: fakeHome().dir, run, env: emptyStateHome().env, homedir: fakeHome().homedir, interactive: true, platform: LINUX };
+    expect(await runToolInstall("herdr", opts, io)).toBe(1);
+    expect(asked).toHaveLength(1);
+    expect(asked[0]).toContain("No AGRO project is in this directory or above it. Install Herdr on the host?");
+    expect(calls).toEqual([]);
+  });
+
+  it("outside every AGRO-equipped repo, keeps the project requirement inside the sandbox", async () => {
+    const { calls, run } = makeRunner();
+    const opts = { bin: "agro", cwd: fakeHome().dir, run, env: { AGRO_EXECUTION_TARGET: "local" } };
+    await expect(runToolInstall("herdr", opts, makeIo().io)).rejects.toThrow("not an AGRO-equipped repo");
+    await expect(runToolUninstall("herdr", opts, makeIo().io)).rejects.toThrow("not an AGRO-equipped repo");
+    expect(calls).toEqual([]);
   });
 
   it("names the Chrome download before a non-interactive agent-browser host install", async () => {
@@ -1319,6 +1364,32 @@ describe("tool location reporting", () => {
       expect(row.location).toBe("unknown");
       expect(row.installed).toBeNull();
     }
+  });
+
+  it("probes a host that has only a root-level tool receipt", async () => {
+    const home = emptyStateHome();
+    const user = fakeHome();
+    const { run } = hostRunner(absentOnHost("herdr"));
+    const opts = { bin: "agro", cwd: makeRepo(), run, json: true, env: home.env, homedir: user.homedir };
+    const installedById = async () => {
+      const { io, out } = makeIo();
+      expect(await runToolList(opts, io)).toBe(0);
+      const rows = JSON.parse(hostText(out)) as Array<{ id: string; installed: boolean | null; location: string }>;
+      return new Map(rows.map((row) => [row.id, [row.location, row.installed]]));
+    };
+    const writeTools = (hostTools: Record<string, unknown>) =>
+      writeFileSync(hostConfigFile(home.dir), JSON.stringify({ version: 1, hostTools }));
+
+    writeTools({ "docker-engine": { scope: "root", binary: "docker", installedAt: "2026-09-26T00:00:00.000Z" } });
+    expect(existsSync(user.prefix)).toBe(false);
+    const rows = await installedById();
+    expect(rows.get("docker-engine")).toEqual(["host", true]);
+    expect(rows.get("herdr")).toEqual(["host", false]);
+
+    writeTools({});
+    expect((await installedById()).get("docker-engine")).toEqual(["unknown", null]);
+    writeTools({ "docker-engine": { scope: "bad" } });
+    expect((await installedById()).get("docker-engine")).toEqual(["unknown", null]);
   });
 
   it("probes the host prefix and names it in the footnote", async () => {

@@ -16,6 +16,8 @@ import type { ExecutionTarget } from "./target.js";
 
 export const RUNTIME_ABSENT_STATUS = "no container runtime";
 
+export const PROJECT_ABSENT_STATUS = "no AGRO project";
+
 export async function resolveTargetStatus(target: ExecutionTarget): Promise<string> {
   try {
     return await target.status();
@@ -101,13 +103,15 @@ export function probeableHost(
   home: string,
 ): { root: string; prefix: string } | undefined {
   let root: string;
+  let hasToolReceipt: boolean;
   try {
     root = resolveHarnessRoot(undefined, env, home);
+    hasToolReceipt = Object.keys(readHostConfig(env, home).hostTools ?? {}).length > 0;
   } catch {
     return undefined;
   }
   const prefix = hostPrefix(home);
-  if (!existsSync(join(root, ".git")) && !existsSync(prefix)) return undefined;
+  if (!existsSync(join(root, ".git")) && !existsSync(prefix) && !hasToolReceipt) return undefined;
   return { root, prefix };
 }
 
@@ -145,6 +149,7 @@ export async function collectProbes<Entry, Item>(
 }
 
 export function unreachableReason(status: string): string {
+  if (status === PROJECT_ABSENT_STATUS) return "No AGRO project is in this directory or above it.";
   return runtimeIsAbsent(status)
     ? "No container runtime is on PATH."
     : `The sandbox is not running (${status}).`;
@@ -153,6 +158,12 @@ export function unreachableReason(status: string): string {
 export function sandboxRefusal(bin: string, noun: string, status: string): string {
   if (runtimeIsAbsent(status)) {
     return `${bin} ${noun}: no container runtime is on PATH.\n`;
+  }
+  if (status === PROJECT_ABSENT_STATUS) {
+    return (
+      `${bin} ${noun}: no AGRO project is in this directory or above it.\n` +
+      "To use a sandbox, re-run this command from its project directory.\n"
+    );
   }
   return (
     `${bin} ${noun}: the sandbox is not running (${status}).\n` +

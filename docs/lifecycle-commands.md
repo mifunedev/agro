@@ -474,8 +474,8 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | `agro harness uninstall` | removes from the running container over Docker Compose; removes the recorded host install when the container is not reachable | removes live, in place |
 | `agro tool install` | installs into the running container over Docker Compose; offers a host install when the container is not reachable and the catalog entry allows one | installs live, in place |
 | `agro tool uninstall` | removes from the running container over Docker Compose; removes the recorded host install when the container is not reachable | removes live, in place |
-| `agro harness list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when neither a harness root nor that prefix exists | reports the real state of this environment |
-| `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when neither a harness root nor that prefix exists | reports the real state of this environment |
+| `agro harness list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when no harness root, `~/.local`, or recorded host tool exists | reports the real state of this environment |
+| `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when no harness root, `~/.local`, or recorded host tool exists | reports the real state of this environment |
 | `agro tool setup t3-mobile` | acts on the host | acts in the sandbox |
 | `agro clipboard start/stop` | refuses; enter the existing sandbox | manages the detached project upload service |
 | `agro node shell` | `docker exec` into the container or a base, or `ssh` to a hand | opens a local `zsh`, `docker exec` into a base, or `ssh` to a hand |
@@ -483,6 +483,10 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 `agro harness` and `agro tool` treat an unspawnable container runtime as an
 unreachable sandbox. On a host with no Docker, `install`, `uninstall`, `list` and
 `status` all use the host path instead of failing.
+
+On the host, when neither the current directory nor a parent directory contains
+`.agro/`, `agro tool install` and `agro tool uninstall` act only on the host.
+The two commands then change no container.
 
 `agro harness install <id>` and `agro tool install <id>` are the only way a harness
 or a tool enters the sandbox. Nothing installs at boot, so a fresh sandbox has
@@ -517,6 +521,10 @@ workspace. The host tools, their install levels, and the root-level tools are in
 `agro tool setup t3-mobile` connects T3 Code to a phone over Tailscale Serve. The
 verb acts on the machine that runs the verb. Each action passes the upstream
 output and exit status through.
+
+On a host, `enable` needs an AGRO workspace, because `enable` runs the
+`tailscaled.sh` script of that workspace. If the host has no workspace, run
+`agro workspace create` before `enable`.
 
 | Action | Effect |
 |---|---|

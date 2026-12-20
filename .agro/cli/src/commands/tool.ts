@@ -18,6 +18,7 @@ import {
   isReachable,
   markSandboxInstall,
   onPath,
+  PROJECT_ABSENT_STATUS,
   removeInstalled,
   sandboxRefusal,
   unreachableReason,
@@ -97,12 +98,12 @@ interface ToolRow {
 
 type ProbeUser = "root" | "sandbox" | undefined;
 
-function projectRootOrHome(opts: ToolOptions): string {
+function findProjectRoot(opts: ToolOptions): string | undefined {
   if (runningInsideSandbox(opts.env ?? process.env)) return resolveProjectRoot(opts.cwd);
   try {
     return resolveProjectRoot(opts.cwd);
   } catch {
-    return homeOf(opts);
+    return undefined;
   }
 }
 
@@ -480,7 +481,7 @@ export async function runToolInstall(
   io: ToolIO,
 ): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = projectRootOrHome(opts);
+  const root = findProjectRoot(opts);
 
   const entry = findTool(name);
   if (!entry) return unknownTool(name, io, opts.bin);
@@ -496,6 +497,8 @@ export async function runToolInstall(
   if (entry.installArgv === undefined && (!hostOnly || runningInsideSandbox(opts.env ?? process.env))) {
     return refuseContainer();
   }
+
+  if (root === undefined) return await installOnHost(entry, opts, io, run, PROJECT_ABSENT_STATUS);
 
   const target = targetFor(root, run, opts.env);
   const status = await resolveTargetStatus(target);
@@ -558,7 +561,7 @@ export async function runToolUninstall(
   io: ToolIO,
 ): Promise<number> {
   const run = opts.run ?? spawnRunner;
-  const root = projectRootOrHome(opts);
+  const root = findProjectRoot(opts);
 
   const entry = findTool(name);
   if (!entry) return unknownTool(name, io, opts.bin);
@@ -582,8 +585,8 @@ export async function runToolUninstall(
   if (hostOnly && runningInsideSandbox(opts.env ?? process.env)) return refuseRemoval();
   if (resolveToolUninstallArgv(entry, "", hostOnly) === null) return refuseRemoval();
 
-  const target = targetFor(root, run, opts.env);
-  if (hostOnly || !isReachable(await resolveTargetStatus(target))) {
+  const target = root === undefined ? undefined : targetFor(root, run, opts.env);
+  if (target === undefined || hostOnly || !isReachable(await resolveTargetStatus(target))) {
     return await uninstallFromHost("tool", entry, opts, io, run, (hostTarget, prefix) =>
       removeTool(entry, hostTarget, prefix, undefined, opts, io, true),
     );
