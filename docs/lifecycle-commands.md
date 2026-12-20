@@ -508,8 +508,8 @@ install again. The uninstall command removes the record. A host binary outside
 `~/.local` still counts as installed. A root-level host tool, such as
 `docker-engine` or `desktop`, also counts as installed when its check passes.
 
-`agro tool install <id>` uses the same host path. The host tools, their install
-levels, and the root-level tools are in
+`agro tool install <id>` also installs on the host. A host tool install needs no
+workspace. The host tools, their install levels, and the root-level tools are in
 [Installation → Host tools](installation.md#host-tools).
 
 ## Phone access to T3 Code: `agro tool setup t3-mobile`
@@ -561,17 +561,19 @@ agro workspace list --json                # the same rows as JSON
   that already holds a `.git` checkout and does not change its ref. `list`
   refuses `--ref`.
 - `create` records no default. The command leaves `harnessRoot` in
-  `~/.agro/config.json` unchanged. Only a host install writes that key.
+  `~/.agro/config.json` unchanged. Only `agro harness install` on the host writes
+  `harnessRoot`.
 - `agro workspace list` reports every child of `~/.agro/workspaces/` that obeys
   the name rule and holds a `.git` marker. The `DEFAULT` column marks the
   workspace that `harnessRoot` names. An empty registry prints one hint that
   names `agro workspace create`.
 - `create` refuses a target directory equal to the state home `~/.agro`.
 
-`agro harness install --host` and `agro tool install --host` create no workspace.
-Each verb resolves an existing workspace and exits 1 when none resolves. The
-refusal lists every workspace that exists and names `agro workspace create`. See
+`agro harness install --host` creates no workspace. The command resolves an
+existing workspace and exits 1 when none resolves. The refusal lists every
+workspace that exists and names `agro workspace create`. See
 [Harnesses Overview](harnesses/overview.md#installing-a-harness).
+`agro tool install --host` needs no workspace.
 
 ## Console sign-in: `agro auth`
 
