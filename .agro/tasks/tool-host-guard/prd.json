@@ -122,5 +122,6 @@
       "external": false
     }
   ],
-  "pr": 1824
+  "pr": 1824,
+  "blocked": "Needs supervisor direction: the approved replay is incomplete. R1 to R8 ran one time each and match 8 of 8, for 5.4841 USD. In the part R9 to R12 the driver exited 1: timeout reported \"failed to run command claude: No such file or directory\" for all four cases. No model call started, so the part cost 0 USD and left four empty result files. R13 to R17 did not start. claude resolves again at version 2.1.353; the cause of the gap is not known. The frozen text is unchanged. Question: may the advisor delete the four empty files R9.json to R12.json and finish R9 to R17 in the same run? Each case would still run one time. The projected total is 11.84 USD at the largest case cost, under the 12 USD cap. The advisor did not rerun."
 }
