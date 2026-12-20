@@ -24,7 +24,7 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Executed by the advisor in the task worktree. Old guard: the new tool.test.ts in a throwaway worktree at origin/development, 2 failed with \"no AGRO workspace at\" and \"not an AGRO-equipped repo\". pnpm run typecheck: exit 0. pnpm exec vitest run .agro/cli: 2913 passed, 1 failed (baseline clipboard test, port 3500 in use); the run covers cwd, receipt keys, harnessRoot, the old receipt, the hints, --path, and the help. harness.test.ts: no diff against origin/development; the 2 refusal tests passed. CHANGELOG.md: 1 entry, inspected. Deviation: tool install and uninstall also fall back from resolveProjectRoot to the home directory on the host, because D1 needs no git checkout.",
       "dependsOn": [],
       "files": [
@@ -42,7 +42,8 @@
         "CHANGELOG.md"
       ],
       "external": false,
-      "commit": "be7717d6"
+      "commit": "be7717d6",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -56,7 +57,7 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Executed by the advisor. Both docs inspected against be7717d6. git grep -n -i workspace on both docs: no line claims that a tool needs a workspace. ste-check.sh on both docs: no findings. pnpm exec vitest run .agro/cli: 2913 passed, 1 failed (baseline clipboard test, port 3500 in use).",
       "dependsOn": [
         "US-001"
@@ -66,7 +67,8 @@
         "docs/lifecycle-commands.md"
       ],
       "external": false,
-      "commit": "ede27007"
+      "commit": "ede27007",
+      "rounds": 1
     },
     {
       "id": "US-003",
