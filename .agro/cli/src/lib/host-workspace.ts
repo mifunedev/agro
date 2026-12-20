@@ -124,7 +124,6 @@ export type WorkspaceResolution =
 
 export function resolveExistingWorkspace(
   bin: string,
-  verb: string,
   path: string,
   env: NodeJS.ProcessEnv,
   home: string,
@@ -137,16 +136,12 @@ export function resolveExistingWorkspace(
     existing.length === 0
       ? "No host workspace exists yet.\n"
       : `Workspaces that exist: ${existing.join(", ")}\n`;
-  const chooser =
-    verb === "harness"
-      ? `Choose another root with \`--workspace <name>\` or \`--path <dir>\`.\n`
-      : `Choose another root with \`--path <dir>\`.\n`;
   return {
     ok: false,
     refusal:
-      `${bin} ${verb}: no AGRO workspace at ${root}.\n` +
+      `${bin} harness: no AGRO workspace at ${root}.\n` +
       inventory +
       `Create one with \`${bin} workspace create <name>\`, then re-run this command.\n` +
-      chooser,
+      `Choose another root with \`--workspace <name>\` or \`--path <dir>\`.\n`,
   };
 }

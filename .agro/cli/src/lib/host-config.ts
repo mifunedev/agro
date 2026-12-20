@@ -35,10 +35,9 @@ export interface HostRootToolReceipt {
   scope: "root";
   binary: string;
   installedAt: string;
-  workspaceRoot?: string;
 }
 
-export type HostToolReceipt = HostHarnessReceipt | HostRootToolReceipt;
+export type HostToolReceipt = Omit<HostHarnessReceipt, "workspaceRoot"> | HostRootToolReceipt;
 
 export function isRootToolReceipt(receipt: HostToolReceipt): receipt is HostRootToolReceipt {
   return (receipt as Partial<HostRootToolReceipt>).scope === "root";

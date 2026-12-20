@@ -29,6 +29,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
+- Install and uninstall host tools with `agro tool` from any directory without an AGRO workspace, and remove the `--path` flag of `agro tool` ([#1823](https://github.com/mifunedev/agro/issues/1823)).
 - Let a brain from `agro node create --profile brain` run the docker node verbs on the default bridge, and keep an existing base in the `/agro` base procedure ([#1816](https://github.com/mifunedev/agro/issues/1816)).
 - Keep the home volume when `agro node destroy` finds no container, and name `docker volume rm` as the delete command ([#1812](https://github.com/mifunedev/agro/issues/1812)).
 - Check the search filters of Antigravity CLI `grep_search` and `find_by_name` in the secret-path guard ([#1809](https://github.com/mifunedev/agro/issues/1809)).

@@ -512,7 +512,7 @@ async function installOnHost(
     return 1;
   }
 
-  const resolved = resolveExistingWorkspace(bin, "harness", root, env, home);
+  const resolved = resolveExistingWorkspace(bin, root, env, home);
   if (!resolved.ok) {
     io.stderr(resolved.refusal);
     return 1;
