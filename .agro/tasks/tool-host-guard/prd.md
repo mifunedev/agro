@@ -1,6 +1,6 @@
 # PRD: Host tool installs need no AGRO workspace
 
-Status: DRAFT
+Status: APPROVED
 
 ## User Stories
 
@@ -46,6 +46,20 @@ Status: DRAFT
 - [ ] The transcript shows `agro tool uninstall herdr` with exit status 0.
 - [ ] The transcript shows `agro harness install claude --host` with exit status 1 and the workspace refusal.
 - [ ] The transcript shows the same tool install from the source at `origin/development` with exit status 1 and the old refusal.
+
+### US-004: Record one capped routing replay
+
+**Description:** As an operator, I want one capped routing replay so that the routing evidence matches the changed lifecycle docs.
+
+**Acceptance Criteria:**
+
+- [ ] The replay starts only after the advisor accepts US-002 and US-003 and repairs each code review finding.
+- [ ] The run uses the frozen bytes, the model `claude-opus-5-5`, and the 17 cases R1 to R17, each one time.
+- [ ] The total cost is 12 USD or less. The advisor checks the cost before each part.
+- [ ] If a case does not match, the cost would exceed 12 USD, or a second run becomes necessary, the task sets `blocked` and no second run starts.
+- [ ] The driver step `build` writes `decisions.json`. No hand edit changes a hash or a decision.
+- [ ] `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
+- [ ] `.agro/tasks/tool-host-guard/evidence/replay.md` records the commit, the CLI version, the cost of each case, the total cost, and each result.
 
 ## Summary
 
@@ -95,7 +109,7 @@ Affected surfaces:
 - **Interactive and headless processes:** not applicable. No process persists.
 - **Local and remote operation:** applied. A new remote host can install tools first.
 - **Parallel operation:** applied. The task uses its own worktree.
-- **Public documentation:** applied in US-002.
+- **Public documentation:** applied in US-002. The routing fixture hashes `docs/lifecycle-commands.md`, so US-004 refreshes the fixture.
 - **Verification:** applied through the CLI tests, the typecheck, and CI.
 
 ## Test Plan (TDD)

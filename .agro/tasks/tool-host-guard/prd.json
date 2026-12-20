@@ -56,8 +56,8 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor. Both docs inspected against be7717d6. git grep -n -i workspace on both docs: no line claims that a tool needs a workspace. ste-check.sh on both docs: no findings. pnpm exec vitest run .agro/cli: 2913 passed, 1 failed (baseline clipboard test, port 3500 in use).",
       "dependsOn": [
         "US-001"
       ],
@@ -65,7 +65,8 @@
         "docs/installation.md",
         "docs/lifecycle-commands.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "ede27007"
     },
     {
       "id": "US-003",
@@ -89,8 +90,34 @@
         ".agro/tasks/tool-host-guard/evidence/manual-review.md"
       ],
       "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Record one capped routing replay",
+      "description": "As an operator, I want one capped routing replay so that the routing evidence matches the changed lifecycle docs.",
+      "acceptanceCriteria": [
+        "The replay starts only after the advisor accepts US-002 and US-003 and repairs each code review finding.",
+        "The run uses the frozen bytes, the model `claude-opus-5-5`, and the 17 cases R1 to R17, each one time.",
+        "The total cost is 12 USD or less. The advisor checks the cost before each part.",
+        "If a case does not match, the cost would exceed 12 USD, or a second run becomes necessary, the task sets `blocked` and no second run starts.",
+        "The driver step `build` writes `decisions.json`. No hand edit changes a hash or a decision.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`.agro/tasks/tool-host-guard/evidence/replay.md` records the commit, the CLI version, the cost of each case, the total cost, and each result."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/tool-host-guard/evidence/replay/",
+        ".agro/tasks/tool-host-guard/evidence/replay.md"
+      ],
+      "external": false
     }
   ],
-  "pr": 1824,
-  "blocked": "Needs supervisor direction on live spend. D5 edits docs/lifecycle-commands.md, one of the nine files that .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json hashes, so sandbox-routing.test.ts fails with stale source: instructionSha256 and CI cannot be green (D6). The documented refresh is one paid replay of the 17 routing cases; the last run cost 11.3610 USD under a 12 USD cap. Question: approve one replay with a 12 USD cap, run after the code review freezes the text? A hand edit of the hash would falsify the evidence. Reverting the docs/lifecycle-commands.md edit avoids the spend but leaves D5 unmet. US-001 is accepted. The US-002 docs edit is committed at ede27007 but not accepted."
+  "pr": 1824
 }
