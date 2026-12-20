@@ -90,5 +90,7 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1824,
+  "blocked": "Needs supervisor direction on live spend. D5 edits docs/lifecycle-commands.md, one of the nine files that .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json hashes, so sandbox-routing.test.ts fails with stale source: instructionSha256 and CI cannot be green (D6). The documented refresh is one paid replay of the 17 routing cases; the last run cost 11.3610 USD under a 12 USD cap. Question: approve one replay with a 12 USD cap, run after the code review freezes the text? A hand edit of the hash would falsify the evidence. Reverting the docs/lifecycle-commands.md edit avoids the spend but leaves D5 unmet. US-001 is accepted. The US-002 docs edit is committed at ede27007 but not accepted."
 }
