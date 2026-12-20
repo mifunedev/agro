@@ -33,6 +33,7 @@ export interface LocalTargetOptions {
   run?: LifecycleRunner;
   env?: NodeJS.ProcessEnv;
   identity?: () => LocalIdentity;
+  cwd?: string;
 }
 
 export class LocalExecutionTarget implements ExecutionTarget {
@@ -44,12 +45,14 @@ export class LocalExecutionTarget implements ExecutionTarget {
   private readonly run: LifecycleRunner;
   private readonly env?: NodeJS.ProcessEnv;
   private readonly identity: () => LocalIdentity;
+  private readonly cwd?: string;
 
   constructor(opts: LocalTargetOptions) {
     this.projectRoot = opts.projectRoot;
     this.run = opts.run ?? spawnRunner;
     this.env = opts.env;
     this.identity = opts.identity ?? defaultIdentity;
+    this.cwd = opts.cwd;
     this.workspace = { hostRoot: opts.projectRoot, targetRoot: opts.projectRoot };
   }
 
@@ -68,10 +71,11 @@ export class LocalExecutionTarget implements ExecutionTarget {
   async exec(request: ExecRequest): Promise<ExecResult> {
     const inherit = request.stdio === "inherit";
     const [cmd, ...args] = this.argvFor(request, inherit);
+    const cwd = request.cwd ?? this.cwd;
     const r = this.run(cmd, args, {
       stdio: inherit ? "inherit" : "capture",
       env: this.childEnv(request),
-      ...(request.cwd !== undefined ? { cwd: request.cwd } : {}),
+      ...(cwd !== undefined ? { cwd } : {}),
       ...(request.timeoutMs !== undefined ? { timeoutMs: request.timeoutMs } : {}),
     });
     if (r.error?.code === "ENOENT") {
@@ -87,10 +91,11 @@ export class LocalExecutionTarget implements ExecutionTarget {
 
   attach(request: ExecRequest): number {
     const [cmd, ...args] = this.argvFor(request, true);
+    const cwd = request.cwd ?? this.cwd;
     const r = this.run(cmd, args, {
       stdio: "inherit",
       env: this.childEnv(request),
-      ...(request.cwd !== undefined ? { cwd: request.cwd } : {}),
+      ...(cwd !== undefined ? { cwd } : {}),
     });
     assertSpawned(r, cmd);
     return r.status ?? 1;

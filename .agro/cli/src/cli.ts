@@ -457,10 +457,8 @@ These tools install only on the host, also while a sandbox runs: ${hostOnlyToolI
 For example, \`${bin} tool install gh --host\` installs \`gh\` on the host. From the host,
 \`${bin} tool uninstall gh\` removes gh.
 
-A host install needs an existing AGRO workspace — \`--path <dir>\`, then
-\`harnessRoot\` in \`~/.agro/config.json\`, then \`~/.agro/workspaces/harness\`. It creates
-no workspace: run \`${bin} workspace create\` first. It installs into
-\`~/.local\` and records the install as \`hostTools\` in that same file. On the host,
+A host install needs no workspace. It runs from the home directory, installs into
+\`~/.local\`, and records the install as \`hostTools\` in \`~/.agro/config.json\`. On the host,
 \`uninstall\` removes only what \`install\` recorded, from the prefix in that record.
 Without a record it refuses, and \`--force\` overrides.
 \`uninstall\` refuses each root-level tool, marked \`(root)\` in \`${bin} tool list\`,
@@ -470,7 +468,6 @@ Flags:
   --yes            Accept a large download without prompting
   --json           Machine-readable output (list/status)
   --host           Install on the host; host-only tools install there even while a sandbox runs (install)
-  --path <dir>     Harness root outside the registry; implies --host (install)
   --force          Remove without a recorded host install (uninstall)
 
 Tools:
@@ -1066,7 +1063,7 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
     return { ok: true, args: { ...args, help: true } };
   }
 
-  const valueKeys: ("path" | "workspace")[] = noun === "harness" ? ["path", "workspace"] : ["path"];
+  const valueKeys: ("path" | "workspace")[] = noun === "harness" ? ["path", "workspace"] : [];
   const positionals: string[] = [];
   let expectKey: "path" | "workspace" | undefined;
   for (const token of rest) {
@@ -1125,8 +1122,8 @@ function parseInstallerArgs(noun: "harness" | "tool", rest: string[], bin: strin
     return { ok: false, error: `${bin} ${noun} list: unexpected argument "${name}"` };
   }
   if (sub !== "install" && args.host) {
-    const hostFlags = noun === "harness" ? "--host, --workspace and --path" : "--host and --path";
-    return { ok: false, error: `${bin} ${noun} ${sub}: ${hostFlags} apply to install only` };
+    const hostFlags = noun === "harness" ? "--host, --workspace and --path apply" : "--host applies";
+    return { ok: false, error: `${bin} ${noun} ${sub}: ${hostFlags} to install only` };
   }
   if (sub !== "uninstall" && args.force) {
     return { ok: false, error: `${bin} ${noun} ${sub}: --force applies to uninstall only` };

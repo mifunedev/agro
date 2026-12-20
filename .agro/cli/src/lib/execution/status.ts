@@ -85,12 +85,14 @@ export function hostTargetFor(
   prefix: string,
   run: LifecycleRunner,
   env: NodeJS.ProcessEnv,
+  cwd?: string,
 ): ExecutionTarget {
   const path = [harnessBinPath(prefix), ...pathEntries(env)].join(delimiter);
   return new LocalExecutionTarget({
     projectRoot: root,
     run,
     env: { ...env, PATH: path },
+    ...(cwd !== undefined ? { cwd } : {}),
   });
 }
 
@@ -244,7 +246,7 @@ export async function uninstallFromHost(
   let workspace: string;
   try {
     config = readHostConfig(env, home);
-    workspace = resolveHarnessRoot(undefined, env, home);
+    workspace = noun === "harness" ? resolveHarnessRoot(undefined, env, home) : home;
   } catch (err) {
     io.stderr(`${bin} ${noun}: ${messageOf(err)}\n`);
     return 1;
@@ -267,7 +269,11 @@ export async function uninstallFromHost(
   }
 
   const prefix = receipt === undefined || isRootToolReceipt(receipt) ? computed : receipt.prefix;
-  const outcome = await remove(hostTargetFor(receipt?.workspaceRoot ?? workspace, prefix, run, env), prefix);
+  const hostTarget =
+    noun === "harness"
+      ? hostTargetFor(config.hostHarnesses?.[entry.id]?.workspaceRoot ?? workspace, prefix, run, env)
+      : hostTargetFor(home, prefix, run, env, home);
+  const outcome = await remove(hostTarget, prefix);
 
   if (outcome.dropReceipt && receipt !== undefined) {
     const remaining = { ...(config[key] ?? {}) };
