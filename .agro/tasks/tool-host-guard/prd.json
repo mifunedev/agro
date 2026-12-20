@@ -24,8 +24,8 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for failures in the recorded baseline."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor in the task worktree. Old guard: the new tool.test.ts in a throwaway worktree at origin/development, 2 failed with \"no AGRO workspace at\" and \"not an AGRO-equipped repo\". pnpm run typecheck: exit 0. pnpm exec vitest run .agro/cli: 2913 passed, 1 failed (baseline clipboard test, port 3500 in use); the run covers cwd, receipt keys, harnessRoot, the old receipt, the hints, --path, and the help. harness.test.ts: no diff against origin/development; the 2 refusal tests passed. CHANGELOG.md: 1 entry, inspected. Deviation: tool install and uninstall also fall back from resolveProjectRoot to the home directory on the host, because D1 needs no git checkout.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/tool.ts",
@@ -41,14 +41,15 @@
         ".agro/cli/src/lib/__tests__/host-config.test.ts",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "be7717d6"
     },
     {
       "id": "US-002",
       "title": "Match the docs to the new behavior",
       "description": "As an operator, I want accurate host install docs so that I do not create a workspace that tools do not need.",
       "acceptanceCriteria": [
-        "`docs/installation.md` \u00a7 Host tools states that a host tool install needs no workspace and runs from the home directory.",
+        "`docs/installation.md` § Host tools states that a host tool install needs no workspace and runs from the home directory.",
         "`docs/lifecycle-commands.md` states that only `agro harness install` resolves a workspace and writes `harnessRoot`.",
         "`git grep -n -i \"workspace\" -- docs/installation.md docs/lifecycle-commands.md` shows no line that claims that a tool needs a workspace.",
         "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on a changed line.",
