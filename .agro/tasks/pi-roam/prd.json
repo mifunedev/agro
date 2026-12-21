@@ -117,8 +117,9 @@
         "`.agro/tasks/pi-roam/evidence/manual-review.md` records each command, its stdout/stderr excerpt, and its exit status."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "fd5c781c57ca495afe74969e2b8e9f5a4ad2ce4b",
+      "notes": "Executed: built task-branch CLI (pnpm run build:harness, exit 0); fresh Debian Trixie sandbox container as sandbox with no credentials; pre-install command -v pi-roam (exit 1); agro harness install pi-roam (exit 0, /home/sandbox/.local/bin/pi-roam); agro harness status pi-roam --json (exit 0, installed: true, location: sandbox); port 8799 free pre-start (exit 1); pi-roam started listening on 127.0.0.1:8799 (exit 0, token redacted), pi-roam status (exit 0), pi-roam stop (exit 0); agro harness uninstall pi-roam (exit 0, command -v exit 1, pis/default and config/pi/server preserved, status installed: false); temp container and image removed (6.1G free); git status clean; recorded in .agro/tasks/pi-roam/evidence/manual-review.md.",
       "dependsOn": [
         "US-002",
         "US-003"
