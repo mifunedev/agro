@@ -22,8 +22,9 @@
         "`.agro/tasks/pi-roam/evidence/probe.md` records every command, output, and exit code from the probe."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "172f4c94967c991b3f3a993803d046fb494660ed",
+      "notes": "Executed: fresh Debian Trixie container as sandbox with no credentials (exit 0); curl install.sh --yes --no-enroll (exit 0); command -v pi-roam -> /home/sandbox/.local/bin/pi-roam (exit 0); pi-roam --version -> 1.10.0 matching sandbox-compatibility.yml regex (exit 0); pi-roam --help, default 127.0.0.1:8799, self-daemonizing (pi-roam / pi-roam start, pi-roam server foreground, status/list/paths/restart/stop) (exit 0); skills discovery reads both .pi/skills and .agents/skills (exit 0); Radius enrollment skipped with --no-enroll (exit 0); install dir size 520M (exit 0); --uninstall --yes removed binary and install dir while preserving pis and config/server (exit 0); recorded in .agro/tasks/pi-roam/evidence/probe.md.",
       "dependsOn": [],
       "files": [
         ".agro/tasks/pi-roam/evidence/probe.md"
@@ -125,5 +126,6 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1826
 }
