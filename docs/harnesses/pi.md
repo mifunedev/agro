@@ -5,6 +5,7 @@ title: "Pi"
 # Pi
 
 Pi is a customizable coding harness. Install Pi with `agro harness install pi`.
+For a browser UI and multiplayer server over Pi, see [Pi Roam](./pi-roam.md).
 
 This checkout sets no project `defaultProvider` or `defaultModel`, so Pi uses the operator's configuration or model selection with `medium` thinking.
 

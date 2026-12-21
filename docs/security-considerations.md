@@ -278,7 +278,9 @@ the `host` entries under `network_policies` in
 `access.egressAllow`. The built-in hosts are `github.com`, `api.github.com`,
 `release-assets.githubusercontent.com`, `registry.npmjs.org`,
 `api.anthropic.com`, and `platform.claude.com`. `access.egressAllow` is an
-array of extra hosts in `agro.json`. See [Configuration → Egress
+array of extra hosts in `agro.json`. For [Pi Roam](harnesses/pi-roam.md), add
+`pi.dev`, `dl.earendil.com`, and optional `radius.pi.dev` to
+`access.egressAllow`. See [Configuration → Egress
 allowlist](configuration.md#egress-allowlist).
 
 **Fix a blocked host.** Run `agro egress log [name]` and find the denied host

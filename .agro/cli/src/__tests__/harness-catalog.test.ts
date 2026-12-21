@@ -87,6 +87,7 @@ describe("harness catalog", () => {
         "openclaw",
         "opencode",
         "pi",
+        "pi-roam",
         "prime-agent",
         "roder",
       ]);
@@ -382,6 +383,30 @@ describe("harness catalog", () => {
     expect(museScript).toContain("MUSE_LOGIN=0");
     expect(museScript).toContain("set -o pipefail");
   });
+
+  it("registers Pi Roam with a non-interactive home-local installer and clean uninstall", () => {
+    const piRoam = findHarness("pi-roam")!;
+    expect(piRoam).toMatchObject({
+      title: "Pi Roam", binary: "pi-roam", kind: "installable",
+      installUser: "sandbox", verifyArgv: ["pi-roam", "--version"],
+      docsPath: "docs/harnesses/pi-roam.md",
+    });
+    const installScript = resolveInstallArgv(piRoam, SANDBOX_HARNESS_PREFIX)[2];
+    expect(installScript).toContain("set -o pipefail");
+    expect(installScript).toContain(`XDG_DATA_HOME="${SANDBOX_HARNESS_PREFIX}/share"`);
+    expect(installScript).toContain("--yes --no-enroll");
+    expect(installScript).toContain(`mkdir -p "${SANDBOX_HARNESS_PREFIX}/bin"`);
+    expect(installScript).toContain(
+      `ln -sfn "${SANDBOX_HARNESS_PREFIX}/share/pi/install/current/bin/pi-roam" "${SANDBOX_HARNESS_PREFIX}/bin/pi-roam"`,
+    );
+    const uninstallScript = resolveUninstallArgv(piRoam, SANDBOX_HARNESS_PREFIX)![2];
+    expect(uninstallScript).toContain(`"${SANDBOX_HARNESS_PREFIX}/bin/pi-roam" stop`);
+    expect(uninstallScript).toContain(
+      `rm -rf "${SANDBOX_HARNESS_PREFIX}/bin/pi-roam" "${SANDBOX_HARNESS_PREFIX}/share/pi/install"`,
+    );
+    expect(uninstallScript).not.toContain("/pis");
+    expect(uninstallScript).not.toContain("/config/");
+  });
 });
 
 // The npm prefix is a parameter, not a constant. The catalog carries a token;
@@ -403,6 +428,7 @@ describe("prefix token and resolvers", () => {
     ["antigravity", ["bash", "-lc", expandSandboxHome("set -o pipefail; curl -fsSL https://antigravity.google/cli/install.sh | gzip -cdf | bash -s -- --dir \"$HOME/.local/bin\"")]],
     ["fx", ["bash", "-lc", expandSandboxHome("set -o pipefail; curl -fsSL https://fx.sh/setup.sh | FX_INSTALL_DIR=\"$HOME/.local/bin\" bash -s v0.0.13")]],
     ["prime-agent", ["bash", "-lc", expandSandboxHome("set -o pipefail; curl -fsSL https://app.primeintellect.ai/prime-agent/install.sh | PRIME_AGENT_VERSION=0.10.0 PRIME_AGENT_RUST_PREFIX=\"$HOME/.local\" PRIME_AGENT_UV_BIN_DIR=\"$HOME/.local/bin\" sh")]],
+    ["pi-roam", ["bash", "-lc", expandSandboxHome("set -o pipefail; curl -fsSL https://pi.dev/roam/install.sh | XDG_DATA_HOME=\"$HOME/.local/share\" sh -s -- --yes --no-enroll && mkdir -p \"$HOME/.local/bin\" && ln -sfn \"$HOME/.local/share/pi/install/current/bin/pi-roam\" \"$HOME/.local/bin/pi-roam\"")]],
     ["t3code", ["npx", "--yes", "t3@latest", "--version"]],
   ];
 
@@ -431,7 +457,7 @@ describe("prefix token and resolvers", () => {
     }
   });
 
-  it.each(["grok", "hermes", "muse", "antigravity", "fx", "prime-agent", "roder"])(
+  it.each(["grok", "hermes", "muse", "antigravity", "fx", "prime-agent", "pi-roam", "roder"])(
     "%s: resolves to a host prefix with no sandbox path and no shell home left",
     (id) => {
       const argv = resolveInstallArgv(findHarness(id)!, "/home/me/.agro").join("\n");

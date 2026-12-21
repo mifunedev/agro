@@ -234,6 +234,25 @@ export const HARNESS_CATALOG: readonly HarnessEntry[] = [
     kind: "installable",
   },
   {
+    id: "pi-roam",
+    title: "Pi Roam",
+    binary: "pi-roam",
+    installArgv: [
+      "bash",
+      "-lc",
+      `set -o pipefail; curl -fsSL https://pi.dev/roam/install.sh | XDG_DATA_HOME="${HARNESS_PREFIX_TOKEN}/share" sh -s -- --yes --no-enroll && mkdir -p "${HARNESS_PREFIX_TOKEN}/bin" && ln -sfn "${HARNESS_PREFIX_TOKEN}/share/pi/install/current/bin/pi-roam" "${HARNESS_PREFIX_TOKEN}/bin/pi-roam"`,
+    ],
+    installUser: "sandbox",
+    verifyArgv: ["pi-roam", "--version"],
+    uninstallArgv: [
+      "bash",
+      "-lc",
+      `if [ -x "${HARNESS_PREFIX_TOKEN}/bin/pi-roam" ]; then "${HARNESS_PREFIX_TOKEN}/bin/pi-roam" stop >/dev/null 2>&1 || true; fi; rm -rf "${HARNESS_PREFIX_TOKEN}/bin/pi-roam" "${HARNESS_PREFIX_TOKEN}/share/pi/install"`,
+    ],
+    docsPath: "docs/harnesses/pi-roam.md",
+    kind: "installable",
+  },
+  {
     id: "t3code",
     title: "T3 Code",
     binary: "t3",

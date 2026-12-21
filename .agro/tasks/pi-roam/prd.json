@@ -1,0 +1,135 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1825-pi-roam",
+  "description": "Pi Roam harness support — add pi-roam to HARNESS_CATALOG (agro harness install pi-roam) with --yes --no-enroll, probe-first runtime validation, full docs coverage across docs/ and README.md, and manual review evidence. Replace issue number 0 in branchName after operator approval and issue creation per /prd section 7.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Probe Pi Roam in a fresh sandbox container",
+      "description": "As the advisor, I want a credential-free probe of the upstream Pi Roam installer in a fresh AGRO sandbox container. Later stories then use measured runtime facts instead of assumptions.",
+      "acceptanceCriteria": [
+        "A probe script runs inside a fresh AGRO Debian Trixie sandbox container as user `sandbox` with no API keys, tokens, or `.env` files.",
+        "The probe runs `curl -fsSL https://pi.dev/roam/install.sh | XDG_DATA_HOME=\"/home/sandbox/.local/share\" sh -s -- --yes --no-enroll` and exits 0.",
+        "The probe records the exact path from `command -v pi-roam`, confirming that the binary resolves under `/home/sandbox/.local/bin/pi-roam`.",
+        "The probe records stdout, stderr, and exit code from `pi-roam --version`. The probe notes whether stdout matches `v?[0-9]+([.][0-9]+)+` in `.github/workflows/sandbox-compatibility.yml`.",
+        "The probe records `pi-roam --help`, the default bind address, and the default port `<pi-roam-port>`. The probe also records whether `pi-roam` stays in the foreground or forks a background daemon.",
+        "The probe checks whether `pi-roam` reads skills from `.agents/skills/` or only from `.pi/skills/`.",
+        "The probe confirms `pi-env` skips Radius enrollment when `--no-enroll` runs.",
+        "The probe records total disk usage of `/home/sandbox/.local/share/pi/install`.",
+        "The probe runs `curl -fsSL https://pi.dev/roam/install.sh | XDG_DATA_HOME=\"/home/sandbox/.local/share\" sh -s -- --uninstall --yes` and confirms that `command -v pi-roam` exits 1 while `/home/sandbox/.local/share/pi/pis` and `/home/sandbox/.config/pi/server` stay on disk.",
+        "`.agro/tasks/pi-roam/evidence/probe.md` records every command, output, and exit code from the probe."
+      ],
+      "priority": 1,
+      "passes": true,
+      "commit": "172f4c94967c991b3f3a993803d046fb494660ed",
+      "notes": "Executed: fresh Debian Trixie container as sandbox with no credentials (exit 0); curl install.sh --yes --no-enroll (exit 0); command -v pi-roam -> /home/sandbox/.local/bin/pi-roam (exit 0); pi-roam --version -> 1.10.0 matching sandbox-compatibility.yml regex (exit 0); pi-roam --help, default 127.0.0.1:8799, self-daemonizing (pi-roam / pi-roam start, pi-roam server foreground, status/list/paths/restart/stop) (exit 0); skills discovery reads both .pi/skills and .agents/skills (exit 0); Radius enrollment skipped with --no-enroll (exit 0); install dir size 520M (exit 0); --uninstall --yes removed binary and install dir while preserving pis and config/server (exit 0); recorded in .agro/tasks/pi-roam/evidence/probe.md.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/pi-roam/evidence/probe.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Add Pi Roam to the harness catalog",
+      "description": "As an operator, I want `agro harness install pi-roam` to install and remove Pi Roam through the harness door. Pi Roam then lives in the sandbox home without Radius enrollment.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/harnesses/catalog.ts` adds one entry with `id: \"pi-roam\"`, `title: \"Pi Roam\"`, `binary: \"pi-roam\"`, `installUser: \"sandbox\"`, `kind: \"installable\"`, and `docsPath: \"docs/harnesses/pi-roam.md\"`.",
+        "The entry `installArgv` uses `[\"bash\", \"-lc\", ...]` with `HARNESS_PREFIX_TOKEN`, runs `https://pi.dev/roam/install.sh` with `--yes --no-enroll` and `XDG_DATA_HOME=\"{{prefix}}/share\"`, and links or confirms `{{prefix}}/bin/pi-roam`.",
+        "The entry `verifyArgv` runs the verified version check from US-001 (`[\"pi-roam\", \"--version\"]` or the measured equivalent).",
+        "The entry `uninstallArgv` stops running Pi Roam instances and removes `{{prefix}}/bin/pi-roam` and `{{prefix}}/share/pi/install` without deleting `~/.local/share/pi/pis` or `~/.config/pi/server`.",
+        "`.agro/cli/src/__tests__/harness-catalog.test.ts` adds `pi-roam` to the installable list, the shipped-argv table, the host-prefix test list, and one `toMatchObject` registration test.",
+        "If US-001 shows `pi-roam --version` fails `v?[0-9]+([.][0-9]+)+`, `.github/workflows/sandbox-compatibility.yml` handles `<version-format>` without weakening checks on other harnesses.",
+        "`pnpm test` exits 0.",
+        "`pnpm typecheck` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "commit": "5e802f64f5fdd80755234913c4cc19101c394550",
+      "notes": "Executed: added pi-roam entry in .agro/cli/src/lib/harnesses/catalog.ts with --yes --no-enroll, XDG_DATA_HOME, symlink to {{prefix}}/bin/pi-roam, verifyArgv [pi-roam, --version], and uninstallArgv stopping pi-roam and removing bin/pi-roam and share/pi/install; updated harness-catalog.test.ts; pnpm run typecheck (exit 0); vitest harness-catalog.test.ts + harness.test.ts (228/228 passed, exit 0); pnpm run build:harness (exit 0). Reasoned: sandbox-compatibility.yml unchanged because US-001 verified pi-roam --version outputs 1.10.0 matching the existing regex.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/harnesses/catalog.ts",
+        ".agro/cli/src/__tests__/harness-catalog.test.ts",
+        ".github/workflows/sandbox-compatibility.yml"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Document Pi Roam and update catalog indexes",
+      "description": "As an operator, I want complete Pi Roam documentation and catalog links. I can then install, run, reach remotely, and remove Pi Roam safely.",
+      "acceptanceCriteria": [
+        "`docs/harnesses/pi-roam.md` holds these sections in order: Install, Uninstall, Running Pi Roam, Remote access, Egress and security, Coexistence with Pi CLI, References.",
+        "The Install section names `agro harness install pi-roam`, notes the Alpha status, and names the glibc Linux requirement (`x64` and `arm64`). The section also states that `--no-enroll` skips Radius enrollment.",
+        "The Uninstall section names `agro harness uninstall pi-roam`, states that `~/.local/share/pi/pis` and `~/.config/pi/server` stay on disk, and gives the manual cleanup command for both directories.",
+        "The Running Pi Roam section gives the verified start, status, list, restart, and stop commands from US-001. If Pi Roam runs in the foreground, the section specifies the `agent-pi-roam` tmux session.",
+        "The Remote access section states that Pi Roam binds to container loopback (`127.0.0.1:<pi-roam-port>`) with no published host port. The section documents SSH/VS Code forwarding, Tailscale Serve, `/cloudflared <pi-roam-port>` with a public bearer-URL warning, and opt-in Radius enrollment (`curl -fsSL https://pi.dev/roam/install.sh | sh -s -- --machine`).",
+        "The Egress and security section lists `pi.dev`, `dl.earendil.com`, and optional `radius.pi.dev` for `access.egressAllow` in `agro.json`. The section warns that Pi Roam plugins and agents with \"Work on This device\" run shell commands inside the sandbox.",
+        "The Coexistence with Pi CLI section compares `pi` paths (`~/.pi/agent/`, `.pi/settings.json`) against `pi-roam` paths (`~/.local/share/pi/install/`, `~/.local/share/pi/pis/`, `~/.config/pi/server/`, `~/.config/pi/plugins/`). The section also records the US-001 skill-discovery result.",
+        "`docs/harnesses/overview.md` adds **Pi Roam** to the install sentence, the Supported agents table, the Verifying installation block, and the Authentication list.",
+        "`docs/harnesses/pi.md` adds a cross-link to `[Pi Roam](./pi-roam.md)` for browser and multiplayer server use.",
+        "`docs/README.md` adds `[Pi Roam](harnesses/pi-roam.md)` under `## Harnesses`.",
+        "`README.md` adds a `| [Pi Roam](docs/harnesses/pi-roam.md) | \\`pi-roam\\` | Install on demand |` row to the harness table.",
+        "`docs/connecting.md` adds `## Reach Pi Roam` covering loopback `127.0.0.1:<pi-roam-port>`, VS Code/SSH forwarding, Tailscale Serve, `/cloudflared <pi-roam-port>`, and opt-in Radius. If US-001 shows foreground tmux use, `docs/connecting.md` also adds `agent-pi-roam` to the `agent-` tmux row.",
+        "`docs/security-considerations.md` notes in the egress allowlist section that Pi Roam adds `pi.dev`, `dl.earendil.com`, and optional `radius.pi.dev` via `access.egressAllow` and links `docs/harnesses/pi-roam.md`.",
+        "`CHANGELOG.md` adds one `### Added` entry under `## [Unreleased]` for Pi Roam.",
+        "`git diff origin/development -- docs/lifecycle-commands.md` prints nothing, because `sandbox-routing.test.ts` hashes `docs/lifecycle-commands.md`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/harnesses/pi-roam.md` exits 0.",
+        "`pnpm test` exits 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "commit": "c6745e735ac9c2b52a18e8cb6fc128bab84f7993",
+      "notes": "Executed: wrote STE-clean docs/harnesses/pi-roam.md with all 7 required sections and US-001 measured values (127.0.0.1:8799, 1.10.0, ~520M, self-daemonizing + agent-pi-roam foreground option, both .pi/skills and .agents/skills discovery); updated docs/harnesses/overview.md, docs/harnesses/pi.md, docs/README.md, README.md, docs/connecting.md, docs/security-considerations.md, and CHANGELOG.md; git diff origin/development -- docs/lifecycle-commands.md empty (exit 0); ste-check.sh docs/harnesses/pi-roam.md no findings (exit 0); vitest docs-reference.test.ts + harness-catalog.test.ts + docs.test.ts (122/122 passed, exit 0).",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        "docs/harnesses/pi-roam.md",
+        "docs/harnesses/overview.md",
+        "docs/harnesses/pi.md",
+        "docs/README.md",
+        "README.md",
+        "docs/connecting.md",
+        "docs/security-considerations.md",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Record manual review evidence in a fresh sandbox",
+      "description": "As a reviewer, I want a command transcript of the task-branch `agro harness install pi-roam` lifecycle from fresh state so that merge review has observed evidence before approval.",
+      "acceptanceCriteria": [
+        "A fresh-state sandbox run builds the task-branch CLI and verifies `command -v pi-roam` exits 1 before installation.",
+        "Running `agro harness install pi-roam` as user `sandbox` exits 0 and places `pi-roam` at `/home/sandbox/.local/bin/pi-roam`.",
+        "Running `agro harness status pi-roam --json` exits 0 and reports `\"installed\": true` and `\"location\": \"sandbox\"`.",
+        "Before starting Pi Roam, the run checks port `<pi-roam-port>` is free.",
+        "Starting Pi Roam with the US-001 command listens on `127.0.0.1:<pi-roam-port>`, and stopping Pi Roam exits 0.",
+        "Running `agro harness uninstall pi-roam` exits 0, `command -v pi-roam` exits 1, and `~/.local/share/pi/pis` and `~/.config/pi/server` stay intact if created.",
+        "The run passes no API keys, tokens, or `.env` files into the sandbox, and leaves `git status --porcelain` unchanged in `/home/sandbox/harness`.",
+        "`.agro/tasks/pi-roam/evidence/manual-review.md` records each command, its stdout/stderr excerpt, and its exit status."
+      ],
+      "priority": 4,
+      "passes": true,
+      "commit": "fd5c781c57ca495afe74969e2b8e9f5a4ad2ce4b",
+      "notes": "Executed: built task-branch CLI (pnpm run build:harness, exit 0); fresh Debian Trixie sandbox container as sandbox with no credentials; pre-install command -v pi-roam (exit 1); agro harness install pi-roam (exit 0, /home/sandbox/.local/bin/pi-roam); agro harness status pi-roam --json (exit 0, installed: true, location: sandbox); port 8799 free pre-start (exit 1); pi-roam started listening on 127.0.0.1:8799 (exit 0, token redacted), pi-roam status (exit 0), pi-roam stop (exit 0); agro harness uninstall pi-roam (exit 0, command -v exit 1, pis/default and config/pi/server preserved, status installed: false); temp container and image removed (6.1G free); git status clean; recorded in .agro/tasks/pi-roam/evidence/manual-review.md.",
+      "dependsOn": [
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/pi-roam/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ],
+  "pr": 1826,
+  "reviewed": "aa6342649199644770ec84592e65f54cb3cdc9ab"
+}

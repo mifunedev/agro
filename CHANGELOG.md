@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Add the `pi-roam` harness to `agro harness install` with non-interactive `--yes --no-enroll` installation, clean uninstall, and documentation ([#1826](https://github.com/mifunedev/agro/pull/1826)).
 - Add Antigravity CLI `PreToolUse` security hooks (secret-exposure and `cc-safety-net`) via `.agro/hooks/agy-hooks.json`, linked at `.agents/hooks.json` and seeded to `~/.gemini/config/` ([#1787](https://github.com/mifunedev/agro/issues/1787)).
 - Add Microsoft Teams Incoming Webhook support (`AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) to `agro escalate`, taking priority over Slack when configured and posting an Adaptive Card ([#1785](https://github.com/mifunedev/agro/issues/1785)).
 - Add `--profile base|hand|brain` to docker nodes; `hand` is the default, a base has no sshd, and `--docker-socket` is a one-release alias of `--profile brain` ([#1794](https://github.com/mifunedev/agro/issues/1794)).
@@ -127,6 +128,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Make `agro hands list` hide hands with status `destroyed` in the table and in `--json`; add `--all` to show every hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Make `agro hands describe <hand> "<text>"` without `--provider` find the hand on any provider, like `agro shell <hand>`, instead of only on `hands.provider`; it refuses a name that exists on two or more providers ([#1747](https://github.com/mifunedev/agro/issues/1747)).
 - Make `agro shell <hand>` fall back to the login shell of the user (`$SHELL -l`) when the hand has no zsh, instead of failing with `zsh: command not found` ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+>>>>>>> origin/development
 
 ## [0.48.0] - 2026-12-13
 
