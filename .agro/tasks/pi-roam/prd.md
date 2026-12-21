@@ -173,3 +173,7 @@ See `.agro/tasks/pi-roam/architecture.md` for the full Architecture Brief.
 - [ ] No existing `pi` CLI test or `docs-reference.test.ts` check regresses.
 
 ## Lessons
+
+- **Base-branch changelog conflict caught during code review.** Claim: `origin/development` advanced 36 commits while the task was open, creating a merge conflict in `CHANGELOG.md` under `## [Unreleased]` → `### Added`. Evidence: `git merge origin/development` reported a content conflict in `CHANGELOG.md` and `gh pr view 1826 --json mergeable` reported `CONFLICTING`; resolved in merge commit `aa634264`, after which all 4 PR CI checks passed. Outcome: fixed in this PR.
+- **Unpinned upstream version string in `docs/harnesses/pi-roam.md`.** Claim: `docs/harnesses/pi-roam.md` records `pi-roam --version` printing `1.10.0`, which may drift on later upstream Alpha builds. Evidence: code-review optional finding on `docs/harnesses/pi-roam.md`. Outcome: dropped, because `1.10.0` is the verified US-001 probe output and no defect or broken check exists.
+- **Ephemeral filename in `manual-review.md` directory listing.** Claim: `ls -la` output in `.agro/tasks/pi-roam/evidence/manual-review.md` shows a `.default.secrets-key-<hex>` filename created inside the temporary test container. Evidence: code-review optional finding on `.agro/tasks/pi-roam/evidence/manual-review.md`. Outcome: dropped, because the container was credential-free and destroyed immediately after US-004, so the filename holds no secret material.
