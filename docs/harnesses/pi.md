@@ -5,6 +5,7 @@ title: "Pi"
 # Pi
 
 Pi is a customizable coding harness. Install Pi with `agro harness install pi`.
+For a browser UI and multiplayer server over Pi, see [Pi Roam](./pi-roam.md).
 
 In this checkout, the Pi startup default is `openai-codex/gpt-6.3-astra` with `medium` thinking.
 

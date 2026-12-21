@@ -314,3 +314,22 @@ T3 Code listens on container port 3773. With VS Code attached, open
 `http://localhost:3773`. Over Tailscale Serve, open
 `https://<machine>.<tailnet>.ts.net/`. Start T3 Code with `/t3 start`. Next,
 open the pairing URL from `/t3 url`. More: [T3 Code](harnesses/t3code.md).
+
+## Reach Pi Roam
+
+Pi Roam binds to container loopback `127.0.0.1:8799` for the default Pi and
+publishes no host port. Start Pi Roam with `pi-roam` (self-daemonizes by
+default) or run foreground `pi-roam server` inside the named tmux session
+`agent-pi-roam`.
+
+- **VS Code or SSH forwarding**: VS Code Attach-to-Container forwards container
+  port `8799` to `localhost:8799` while attached, or forward loopback over SSH
+  with `ssh -N -L 127.0.0.1:8799:127.0.0.1:8799`.
+- **Tailscale Serve**: Run `tailscale serve --bg --https=443 http://127.0.0.1:8799`
+  inside the sandbox for private HTTPS access on your tailnet.
+- **Cloudflared tunnel**: Run `/cloudflared 8799` for a temporary public link.
+  Anyone who holds the URL reaches port `8799`.
+- **Opt-in Radius**: Enroll the sandbox as a Radius machine with
+  `curl -fsSL https://pi.dev/roam/install.sh | sh -s -- --machine`.
+
+More: [Pi Roam](harnesses/pi-roam.md).

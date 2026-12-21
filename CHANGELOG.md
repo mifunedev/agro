@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Add the `pi-roam` harness to `agro harness install` with non-interactive `--yes --no-enroll` installation, clean uninstall, and documentation ([#1826](https://github.com/mifunedev/agro/pull/1826)).
+
 ## [0.48.0] - 2026-12-13
 
 ### Added
