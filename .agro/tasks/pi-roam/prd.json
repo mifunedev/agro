@@ -46,8 +46,9 @@
         "`pnpm typecheck` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "5e802f64f5fdd80755234913c4cc19101c394550",
+      "notes": "Executed: added pi-roam entry in .agro/cli/src/lib/harnesses/catalog.ts with --yes --no-enroll, XDG_DATA_HOME, symlink to {{prefix}}/bin/pi-roam, verifyArgv [pi-roam, --version], and uninstallArgv stopping pi-roam and removing bin/pi-roam and share/pi/install; updated harness-catalog.test.ts; pnpm run typecheck (exit 0); vitest harness-catalog.test.ts + harness.test.ts (228/228 passed, exit 0); pnpm run build:harness (exit 0). Reasoned: sandbox-compatibility.yml unchanged because US-001 verified pi-roam --version outputs 1.10.0 matching the existing regex.",
       "dependsOn": [
         "US-001"
       ],
