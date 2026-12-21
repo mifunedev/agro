@@ -12,24 +12,31 @@ description: |
   "escalate this", "tell the operator", "notify me", or "ping me in Slack".
   Do NOT trigger for routine progress, completion notices, or anything the
   session can resolve itself. No-ops when every destination is unavailable.
-argument-hint: "--summary <what happened> --needs <the human decision> [--tried <what you already did>] [--supervisor <herdr-target>] [--key <dedupe-key>] [--link <url>]"
+argument-hint: "--summary <what happened> --needs <the human decision> [--severity warn|critical|info] [--tried <what you already did>] [--response <excerpt>] [--host <host>] [--harness <name>] [--session <id-or-path>] [--resume <cmd>] [--supervisor <herdr-target>] [--key <dedupe-key>] [--clear-key <dedupe-key>] [--link <url>]"
 allowed-tools: Bash
 ---
 
 # Escalate
 
 Send one escalation to the supervisor session and to the operator's Slack
-channel. Use the bundled script. The script is the only supported path. The
-script works with no live agent and no attached terminal.
+channel. Run `agro escalate` (or the bundled script `.agro/skills/escalate/scripts/escalate.sh`).
+The script works with no live agent and no attached terminal.
 
 ```bash
-bash .agro/skills/escalate/scripts/escalate.sh \
+agro escalate \
   --summary    "<what happened, in one or two sentences>" \
   --needs      "<the decision only the operator can make>" \
+  --severity   "warn" \
   --tried      "<what you already attempted and why it was not enough>" \
   --supervisor "<herdr pane id or agent name>" \
   --key        "<stable-slug>" \
   --link       "<issue, PR, or log URL>"
+```
+
+Clear a quiet-window marker for a resolved key:
+
+```bash
+agro escalate --clear-key "<stable-slug>"
 ```
 
 ## When to escalate
@@ -43,9 +50,8 @@ status.
 | An action needs consent the session cannot give — restart infrastructure, spend budget, publish externally, change identity | A problem the session can fix, retry, or route around itself |
 | A finding will rot unseen before the next run | A finding already sits where the operator will see it |
 
-An escalation that names no decision is a log line. The script requires
-`--needs` for exactly that reason. A caller who cannot state the human decision
-is reporting, not escalating.
+The script requires `--needs` because an escalation must name a human decision.
+Without a human decision, log the status instead of escalating.
 
 ## Destinations
 
@@ -54,43 +60,38 @@ The script attempts two destinations in this order.
 | Order | Destination | Transport | Resolution |
 |---|---|---|---|
 | 1 | Supervisor session | `herdr agent send <target>` then `herdr pane send-keys <target> Enter` | `--supervisor`, else `AGRO_SUPERVISOR_PANE` |
-| 2 | Operator Slack channel | `chat.postMessage` | `--channel`, else the first enabled bridge channel |
+| 2 | Operator chat channel (Teams or Slack) | Teams Adaptive Card (`POST` via `curl --config`) when the operator configures Teams; else Slack Incoming Webhook (`POST` via `curl --config`) | `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` takes priority and replaces Slack when present; else `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` from `agro secret set`) |
 
-The supervisor runs an advisor in a Herdr pane and reads that pane. The
-supervisor acts on a live escalation before the Slack channel reaches a person.
+The supervisor monitors advisor panes and acts on a live escalation before Slack
+reaches a person. Because `herdr agent send` writes text without submitting, the
+script follows with `herdr pane send-keys <target> Enter`.
 
-`herdr agent send` writes the text into the pane and submits nothing. The
-following `herdr pane send-keys <target> Enter` submits the text. The script
-makes both calls.
-
-The supervisor session starts an advisor with an environment variable, so the
-advisor resolves the supervisor without a flag:
-
-```bash
-herdr agent start <name> --cwd <harness root> --env AGRO_SUPERVISOR_PANE=<pane>
-```
+When starting an advisor tab, `/supervisor` clears `AGRO_SUPERVISOR_PANE` so
+advisors never message back to the supervisor. Standalone scripts or hooks
+targeting a Herdr pane pass `--supervisor <target>` or set
+`AGRO_SUPERVISOR_PANE`.
 
 ## Rules
 
 1. **Say what you already tried.** An operator who cannot tell what the session
    attempted must redo the diagnosis before acting. Use `--tried`.
-2. **Pass a `--key` for every recurring finding.** The script suppresses the same key
-   for 12 hours (`ESCALATE_QUIET_HOURS`). A repeating session that escalates one
-   finding every run trains the operator to ignore the channel. The
-   `prompt-miner` loop sent one escalation nine times before anyone acted. Use
-   `--force` only when the situation changed.
+2. **Pass `--key` for every recurring finding.** The script suppresses the same
+   key for 12 hours (`ESCALATE_QUIET_HOURS`). Repeated escalations for one
+   finding train the operator to ignore the channel. When the situation changes,
+   pass `--force`.
 3. **Never assume delivery. Exit 0 is not proof.** An unavailable destination is
-   a **no-op**, not an error. The script exits `0` so a dead channel does not
-   break the blocked session. Read `.ok` on stdout. `.ok` is true when at least
-   one destination delivered. `.ok` is false when no destination delivered, and
-   the operator was **not** reached. Read `.destinations` to learn which
-   destination delivered and which one failed. After a false `.ok`, surface the
-   escalation where a human will look — a PR comment, the PR body. The script
-   already wrote the record (see below). The script made nobody read the record.
+   a **no-op**, not an error, so a dead channel does not break the blocked
+   session. Check `.ok` on stdout: `true` means at least one destination
+   delivered; `false` means the operator was **not** reached. Inspect
+   `.destinations` to see which destination delivered or failed. When `.ok` is
+   `false`, surface the escalation where a human will look, such as a PR comment
+   or PR body.
 4. **One escalation per blocker.** Do not narrate a session in Slack.
 5. **Read the reply channel honestly.** Sending does not wait for an answer.
-   A session without an answer must stop and leave durable state. A caller can
-   check one message later with `escalate-decision.sh`; the caller must not poll.
+   A session without an answer must stop and leave durable state. A caller
+   with a pre-existing Slack Web API `channel` and `ts` can check one message
+   later with `escalate-decision.sh`
+   ([`references/legacy-web-api.md`](references/legacy-web-api.md)). Never poll.
 
 ## Exit codes
 
@@ -100,7 +101,7 @@ Branch on `.ok` in the JSON on stdout, not on the exit code alone.
 |---|---|---|---|
 | `0` | `{"ok":true,...,"destinations":{...}}` | At least one destination delivered | Continue |
 | `0` | `{"ok":false,"skipped":true,"reason":...,"destinations":{...}}` | **No-op** — every attempted destination failed | **Record the escalation elsewhere; the operator did not see it** |
-| `64` | — | Bad usage: missing `--summary` or `--needs` | Fix the call |
+| `64` | — | Bad usage: missing `--summary` or `--needs`, invalid `--severity`, empty `--clear-key`, or unknown flag | Fix the call |
 | `75` | — | The quiet window for this `--key` suppressed every destination | Continue; the operator already heard this |
 
 ## The destinations object
@@ -111,191 +112,69 @@ destination. Each entry carries `ok` and `reason`.
 ```json
 {
   "ok": true,
-  "channel": "C0123456789",
-  "ts": "1757630000.000100",
   "destinations": {
     "supervisor": { "ok": true, "reason": "delivered to w6:p3", "target": "w6:p3" },
-    "slack": { "ok": false, "reason": "channel C0123456789 is archived", "channel": "C0123456789" }
+    "slack": { "ok": true, "reason": "delivered" }
   }
 }
 ```
 
-Stdout omits the `supervisor` entry when no supervisor target resolves. The
-script attempts the Slack destination on every run, so the object always carries
-the `slack` entry.
+When no supervisor target resolves, stdout omits the `supervisor` entry. The
+script attempts one chat webhook destination on every run, so the object always
+carries either `teams` (when `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` has a value,
+replacing `slack`) or `slack`.
 
 ## Destination health
 
-The script checks the resolved Slack channel with `conversations.info` before
-every send. A destination **no-ops** — never raises — under any of these
-conditions:
+A destination **no-ops** — never raises — when:
 
-- `herdr` is absent from `PATH`;
-- the Herdr server is down, or the supervisor target does not resolve;
-- no `PI_SLACK_BOT_TOKEN` resolves (the script checks before any network call);
-- the caller passed no `--channel` and the bridge config enables no channel;
-- Slack is unreachable, or answers `not_in_channel`, `channel_not_found`,
-  `invalid_auth`, or another error;
-- the Slack channel is archived;
-- Slack rejects `chat.postMessage`.
+- `herdr` is absent from `PATH`, the Herdr server is down, or the supervisor target does not resolve;
+- neither `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` nor `AGRO_ESCALATE_SLACK_WEBHOOK_URL` appears in `env` or `agro_env_file` (checked before any network call);
+- the selected webhook endpoint (Teams or Slack) is unreachable, the transport fails, or the webhook `POST` returns a non-2xx HTTP status.
 
-A no-op is still a **non-delivery**. Rule 3 governs what the session owes the
-operator after a no-op. The script always prints the reason to stderr and
-returns the reason in the JSON.
+A no-op is a **non-delivery** (see Rule 3). The script prints the reason to stderr and returns the reason in JSON.
 
 ## Resolution
 
-- **Supervisor target**: `--supervisor`, else `AGRO_SUPERVISOR_PANE`. A target
-  is a Herdr pane id, a terminal id, or a unique agent name.
-- **Token**: `PI_SLACK_BOT_TOKEN` from the environment, else from
-  the `.env` file that `agro secret set` writes, else `.slack.botToken` from the bridge config. The
-  scripts pass the token to `curl` through a header file, never on the command
-  line where `/proc` would expose it.
-- **Channel**: `--channel`, else the first `enabled` entry in
-  `~/.pi/msg-bridge.json` under `auth.channels`.
+- **Supervisor target**: `--supervisor`, then `AGRO_SUPERVISOR_PANE` (Herdr pane id, terminal id, or unique agent name).
+- **Webhook (Teams or Slack)**: `AGRO_ESCALATE_TEAMS_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) takes priority and replaces Slack when set, posting a Teams Adaptive Card. When Teams is unset, the script falls back to `AGRO_ESCALATE_SLACK_WEBHOOK_URL` (`env`, then `agro_env_file` written by `agro secret set AGRO_ESCALATE_SLACK_WEBHOOK_URL`). In both cases, the script passes the URL to `curl` through `--config` process substitution, never on the command line.
+- **Host**: `--host`, then `AGRO_HOST`, then `SANDBOX_NAME`, then `hostname`. The header prints `<user>@<host>`.
+- **Response excerpt**: `--response` adds a single-line excerpt truncated to `ESCALATE_RESPONSE_MAX_CHARS` characters (default `280`).
+- **Herdr location**: Inside Herdr, `herdr pane current` detects the workspace, tab, and pane automatically and resolves labels alongside IDs when available. Outside Herdr, the script omits the location line.
+- **Resume command**: `--resume` sets a copy-pasteable resume command verbatim. Without `--resume`, the script resolves the harness from `--harness`, `AGRO_HARNESS`, or `.result.pane.agent` in `herdr pane current` (lowercased). The script resolves the session from `--session`, `AGRO_SESSION_ID`, `CLAUDE_SESSION_ID`, or `.result.pane.agent_session_id` / `.result.pane.agent_session_path` in `herdr pane current`. Known harnesses emit `agy --resume [<session>]`, `claude --resume [<session>]`, `codex resume <session>` (or `codex resume --last`), and `pi --session <session>` (or `pi --resume`). When the harness is unknown or empty, the script omits the `*Resume:*` line.
+- **Severity**: `--severity warn|critical|info` sets the message severity (default `warn`). Any other value exits `64`.
+- **Quiet-window reset**: `--clear-key <slug>` removes the marker file for `<slug>` in `ESCALATE_STATE_DIR` and prints JSON with `cleared` (`true` or `false`).
 - **State**: quiet-window markers in `~/.agro/escalate` (`ESCALATE_STATE_DIR`).
-- **Harness root**: `AGRO_PROJECT_ROOT`, else the path four levels above the
-  script.
-- **Log**: every attempt appends one JSON line to
-  `$AGRO_PROJECT_ROOT/.agro/logs/escalations.jsonl` (`ESCALATE_LOG`). The line
-  carries the per-destination result. The path resolves to the **harness root**,
-  so sessions in worktrees and other checkouts write one canonical trail. Logging
-  never fails the send.
+- **Harness root**: `AGRO_PROJECT_ROOT`, then four levels above the script.
+- **Log**: appends one JSON line per attempt to `$AGRO_PROJECT_ROOT/.agro/logs/escalations.jsonl` (`ESCALATE_LOG`) at the harness root. Logging never fails the send. See [`.agro/logs/AGENTS.md`](../../logs/AGENTS.md).
 
   ```bash
-  jq -c 'select(.ok == false)' .agro/logs/escalations.jsonl   # what never reached a human
+  jq -c 'select(.ok == false)' .agro/logs/escalations.jsonl
   ```
 
-  The log makes a no-op recoverable. The next session, or the operator after the
-  fact, sees that the script attempted an escalation and that every destination
-  failed. See [`.agro/logs/AGENTS.md`](../../logs/AGENTS.md).
-- **Timeout**: `ESCALATE_TIMEOUT` seconds per Slack call and per Herdr call,
-  default 10. An unreachable destination must not hang an unattended session.
+- **Timeout**: `ESCALATE_TIMEOUT` seconds per Slack or Herdr call (default `10`).
 
-Verify the wiring without a send by adding `--dry-run`. The dry run prints the
-resolved supervisor target, the resolved channel, and the exact rendered
-message.
+**Verify without sending:** pass `--dry-run`. The dry run redacts the webhook URL and prints the supervisor target, `webhookConfigured` (`true` or `false`), `webhookProvider` (`"teams"` or `"slack"`), and the rendered message.
 
-## Check unanswered timeouts
+## Legacy Slack Web API helpers
 
-Use `escalate-timeouts.sh` when a caller already has pending Slack escalations.
-The caller owns the pending queue and the close action. The script does not add
-scheduler, polling, or queue storage.
+Webhook-only `escalate.sh` returns no Slack `channel` or `ts`. The separate
+`escalate-timeouts.sh` and `escalate-decision.sh` helpers apply only to callers
+that already hold pre-existing Slack Web API `channel` and `ts` records.
 
-The caller starts the deadline clock only after `escalate.sh` reports a
-successful Slack send. Save the returned Slack `channel`, Slack `ts`, and
-escalation `link`. Expiry is not approval. Expiry never authorizes the blocked
-action.
-
-Pass a JSON array on stdin. Each item must hold string fields named `channel`,
-`ts`, and `link`.
-
-```bash
-printf '%s\n' '[{"channel":"C0123456789","ts":"1757630000.000100","link":"https://github.com/mifunedev/agro/issues/1192"}]' \
-  | bash .agro/skills/escalate/scripts/escalate-timeouts.sh
-```
-
-`ESCALATE_REMIND_AFTER` sets the reminder threshold in seconds. The default is
-`86400`. `ESCALATE_EXPIRE_AFTER` sets the expiry threshold in seconds. The
-default is `259200`. `ESCALATE_NOW` sets the Unix timestamp for tests. Each
-threshold must be a positive integer. `ESCALATE_EXPIRE_AFTER` must exceed
-`ESCALATE_REMIND_AFTER`.
-
-The script emits one JSON object. A false top-level `.ok` reports at least one
-failed decision read or failed Slack notice. The command can still exit 0 when
-`.ok` is false.
-
-```json
-{
-  "ok": true,
-  "results": [
-    {
-      "channel": "C0123456789",
-      "ts": "1757630000.000100",
-      "link": "https://github.com/mifunedev/agro/issues/1192",
-      "state": "reminder_sent",
-      "action": "remind",
-      "decision": "none",
-      "reason": "reminder Slack notice delivered",
-      "ageSeconds": 86400,
-      "remindAfter": 86400,
-      "expireAfter": 259200,
-      "blockedActionExecuted": false,
-      "notice": {
-        "attempted": true,
-        "ok": true,
-        "dryRun": false,
-        "exitCode": 0,
-        "reason": "delivered",
-        "marker": "/home/operator/.agro/escalate/timeout_reminder_<hash>"
-      }
-    }
-  ]
-}
-```
-
-`state` has these values.
-
-| State | Meaning | Caller action |
-|---|---|---|
-| `pending` | The record has not reached the reminder threshold. | Keep the record queued. |
-| `reminder_requested` | `--dry-run` reached the reminder threshold. | Inspect the planned notice. |
-| `reminder_sent` | Slack accepted the reminder, or a reminder marker already exists. | Keep the record queued. |
-| `reminder_failed` | Slack did not accept the reminder. | Keep the record queued and retry later. |
-| `expired` | The record reached the expiry threshold. | Close or keep the queue item by caller policy. |
-| `decided` | `escalate-decision.sh` returned `approve` or `reject`. | Apply the caller's decision handling. |
-| `decision_error` | `escalate-decision.sh` exited non-zero. | Retry after the Slack or identity error clears. |
-
-`action` is `none`, `remind`, or `expire`. `decision` is `unchecked`, `none`,
-`approve`, `reject`, or the last reader output line on an error. The field
-`blockedActionExecuted` stays `false`. A caller must never treat `expired` as
-`approve`.
-
-`notice.ok` means Slack accepted the reminder or expiry notice. The script sets
-`notice.ok` to `true` for an existing marker because Slack already accepted that
-notice in an earlier run. For an expired record, `.notice.ok:false` means the
-expiry notice failed. The caller still receives `state:"expired"` and must not
-execute the blocked action.
-
-The script reads decisions before each real reminder or expiry transition. The
-script does not read decisions during `--dry-run`. `--dry-run` writes no marker,
-writes no log, and sends no Slack message.
-
-The script stores markers in `ESCALATE_STATE_DIR`, else `~/.agro/escalate`. The
-script writes `timeout_reminder_<hash>` and `timeout_expiry_<hash>` marker files.
-The hash covers notice kind, channel, and `ts`. The script holds
-`escalate-timeouts.lock` in the same directory with `flock`. Concurrent real
-runs cannot post duplicate notices. A failed Slack notice writes no marker, so a
-later run can retry.
+See [`references/legacy-web-api.md`](references/legacy-web-api.md) for input
+schemas, thresholds, state values, locking, marker files, and decision-reading
+rules.
 
 The canonical `.agro/skills/escalate/SKILL.md` is the source for provider-linked
 skills. Do not edit a generated mirror.
-
-## Read one decision
-
-Save `.channel` and `.ts` from a successful Slack send. The dry run sets `ts`
-to an empty string because it sends no message. When the caller is ready to
-check the message, run:
-
-```bash
-bash .agro/skills/escalate/scripts/escalate-decision.sh \
-  --channel C0123456789 --ts 1757630000.000100
-```
-
-The reader prints `approve`, `reject`, or `none` and exits 0. Only the operator's
-`white_check_mark` or `x` reaction, or a thread reply beginning with `approve`
-or `reject`, counts. A reject wins over an approve. The reader uses
-`ESCALATE_OPERATOR_SLACK_ID`, else the first `slack:` member ID in the bridge
-config's `auth.trustedUsers`. It compares exact Slack IDs. On a missing
-identity, transport failure, or Slack API error, it exits 2 and reports the
-error and any `needed` scope. Never treat exit 2 as `none` or as consent.
 
 ## Not this skill
 
 - **Sending a routine message to Slack.** This skill carries escalations. The
   format and the dedupe assume a human must act.
-- **Talking to the gateway agent.** The `client-slack-pi` tmux session runs an
-  interactive agent. Do not type into that session to send a message. Typing
-  needs a human at a keyboard, and this skill removes that failure.
+- **Talking to the gateway agent.** Do not type into the foreground
+  `agro gateway pi` Herdr session or the opt-in `--headless` `client-slack-pi`
+  tmux session to send an escalation. Typing requires a human at a keyboard.
 - **Watching replies continuously.** Neither script watches Slack. The caller
   owns decision timing and durable state.

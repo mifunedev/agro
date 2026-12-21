@@ -7,7 +7,7 @@ title: "Pi"
 Pi is a customizable coding harness. Install Pi with `agro harness install pi`.
 For a browser UI and multiplayer server over Pi, see [Pi Roam](./pi-roam.md).
 
-In this checkout, the Pi startup default is `openai-codex/gpt-6.3-astra` with `medium` thinking.
+This checkout sets no project `defaultProvider` or `defaultModel`, so Pi uses the operator's configuration or model selection with `medium` thinking.
 
 ## Install
 
@@ -180,8 +180,9 @@ The default task runtime state lives under the gitignored `.pi/tasks/` directory
 
 ## Slack integration
 
-The harness loads the **pi-messenger-bridge** npm package only in the dedicated `client-slack-pi` tmux session.
-See [Slack integration](../integrations/slack.md) for setup and the `agro gateway pi` session commands.
+`agro gateway pi` loads the **pi-messenger-bridge** npm package in your current Herdr terminal (foreground), or in the opt-in `client-slack-pi` tmux session when `--headless` is passed.
+Pass `--session <id|path>`, `--resume [id|path]` (`-r`), or `--continue` (`-c`) to reattach to an existing Pi session.
+See [Slack integration](../integrations/slack.md) for setup, pre-launch checks, and `agro gateway pi` commands.
 
 ## Optional Langfuse observability
 

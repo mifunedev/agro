@@ -1,10 +1,10 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { readConsoleCredentials, type ConsoleCredentials } from "../../lib/console-auth.js";
 import { CONSOLE_CONFIG_MISSING, resolveConsoleConfig } from "../../lib/console-api.js";
-import { HANDS_VERBS } from "../../command-table.js";
+import { HANDS_VERBS, NODE_VERBS } from "../../command-table.js";
 import {
   CONSOLE_TOKEN_MISSING,
   HAND_MISSING,
@@ -12,10 +12,16 @@ import {
   normalizeHandRef,
   resolveHandsConsoleConfig,
   createMany,
+  LIST_TIMEOUT_MS,
+  listAllHands,
+  PREFLIGHT_TIMEOUT_MS,
   runHands,
+  type HandSource,
   type HandsDeps,
 } from "../hands.js";
 import type { Hand, HandOutcome, HandProvider, HandStatusReport } from "../../lib/hands/provider.js";
+import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
+import { descriptionsPath, readDescriptions } from "../../lib/hands/descriptions.js";
 
 const TOKEN = "brn_known_secret_token_4f2a";
 const TOKEN_PATH = "/home/sandbox/.agro/brain-token";
@@ -81,6 +87,7 @@ function harness(replies: Reply[], overrides: Partial<HandsDeps> = {}) {
       questions.push(question);
       return false;
     },
+    run: (command) => ({ status: null, error: { code: "ENOENT", message: `spawn ${command} ENOENT` } }),
     ...overrides,
   };
   const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
@@ -194,14 +201,14 @@ describe("hands console config source order", () => {
 describe("agro hands config errors", () => {
   it("exits 2 and sends no request without any token", async () => {
     const h = harness([{ status: 200, body: [] }], { readFile: brainFiles({ [URL_PATH]: "https://c" }).readFile });
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(`${CONSOLE_TOKEN_MISSING}\n`);
     expect(h.calls).toEqual([]);
   });
 
   it("exits 2 and sends no request when the URL file is missing", async () => {
     const h = harness([{ status: 200, body: [] }], { readFile: brainFiles({ [TOKEN_PATH]: TOKEN }).readFile });
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toContain(URL_PATH);
     expect(h.calls).toEqual([]);
     expect(h.all()).not.toContain(TOKEN);
@@ -279,7 +286,7 @@ describe("agro hands authority", () => {
 
   it("--operator exits 2 without credentials and sends no request", async () => {
     const h = harness([{ status: 200, body: [] }]);
-    expect(await runHands(["--operator", "list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["--operator", "--provider", "console", "list"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(`${CONSOLE_CONFIG_MISSING}\n`);
     expect(h.calls).toEqual([]);
   });
@@ -295,7 +302,7 @@ describe("agro hands authority", () => {
         },
       });
       expect(await runHands(args, h.io, h.deps)).toBe(1);
-      expect(h.stderr()).toBe("agro hands list: --operator applies only to console hands\n");
+      expect(h.stderr()).toBe("agro node list: --operator applies only to console hands\n");
       expect(runs).toEqual([]);
       expect(h.calls).toEqual([]);
     },
@@ -310,6 +317,33 @@ describe("agro hands authority", () => {
     expect(await runHands(args, h.io, h.deps)).toBe(0);
     expect(h.calls[0].url).toBe("https://brain-console.example/api/nodes");
     expect(Object.values(h.calls[0].body as Record<string, unknown>)).toContain(value);
+  });
+});
+
+describe("agro hands docker size flags", () => {
+  it.each([
+    ["console", "create", "--cpus", "2"],
+    ["console", "create", "--memory", "4g"],
+    ["console", "fork", "--cpus", "2"],
+    ["console", "fork", "--memory=4g"],
+    ["exedev", "create", "--cpus", "2"],
+    ["exedev", "create", "--memory", "4g"],
+    ["exedev", "fork", "--cpus=2"],
+    ["exedev", "fork", "--memory", "4g"],
+  ])("refuses --provider %s %s %s and calls nothing", async (provider, verb, ...flag) => {
+    const runs: string[] = [];
+    const h = harness([], {
+      run: (command) => {
+        runs.push(command);
+        return { status: 0 };
+      },
+    });
+    const args = [verb, ...(verb === "fork" ? ["alpha"] : []), ...flag, "--provider", provider];
+    expect(await runHands(args, h.io, h.deps)).toBe(1);
+    const name = flag[0].split("=")[0];
+    expect(h.stderr()).toBe(`agro node ${verb}: ${name} applies only to docker hands; use --provider docker\n`);
+    expect(runs).toEqual([]);
+    expect(h.calls).toEqual([]);
   });
 });
 
@@ -375,7 +409,7 @@ describe("agro hands --provider", () => {
   it("exits 1 when --provider has no value", async () => {
     const h = harness([{ status: 200, body: HANDS }]);
     expect(await runHands(["list", "--provider"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands: --provider requires a value\n");
+    expect(h.stderr()).toBe("agro node: --provider requires a value\n");
     expect(h.calls).toEqual([]);
   });
 
@@ -398,7 +432,7 @@ describe("agro hands --provider", () => {
 describe("agro hands help", () => {
   it("lists every verb", async () => {
     const help = handsHelp("agro");
-    for (const verb of HANDS_VERBS) expect(help).toContain(`agro hands ${verb}`);
+    for (const verb of HANDS_VERBS) expect(help).toContain(`agro node ${verb}`);
     const h = harness([{ status: 200 }]);
     expect(await runHands(["--help"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe(help);
@@ -414,48 +448,649 @@ describe("agro hands help", () => {
   });
 });
 
+describe("agro node noun", () => {
+  it("prints the node usage block with the noun node on each usage line", async () => {
+    const help = handsHelp("agro");
+    const start = help.indexOf("Usage:\n") + "Usage:\n".length;
+    const usage = help.slice(start, help.indexOf("\n\n", start)).split("\n");
+    for (const verb of NODE_VERBS) expect(help).toContain(`agro node ${verb}`);
+    for (const line of usage) expect(line).toMatch(/^ {2}agro node /);
+    expect(help).not.toContain("agro hands ");
+    const h = harness([{ status: 200 }]);
+    expect(await runHands(["--help"], h.io, h.deps, "agro")).toBe(0);
+    expect(h.stdout()).toBe(help);
+  });
+
+  it("prints the usage block and exits 1 without a verb", async () => {
+    const h = harness([{ status: 200 }]);
+    expect(await runHands([], h.io, h.deps, "agro")).toBe(1);
+    expect(h.stdout()).toBe(handsHelp("agro"));
+    expect(h.calls).toEqual([]);
+  });
+
+  it("rejects an unknown verb and names the expected verbs", async () => {
+    const h = harness([{ status: 200 }]);
+    expect(await runHands(["bogus"], h.io, h.deps, "agro")).toBe(1);
+    expect(h.stderr()).toBe(`agro node: unknown subcommand "bogus" — expected ${NODE_VERBS.join(", ")}\n`);
+    expect(h.calls).toEqual([]);
+  });
+
+  it("prefixes exec errors with agro node exec", async () => {
+    const missing = harness([{ status: 202 }]);
+    expect(await runHands(["exec"], missing.io, missing.deps, "agro")).toBe(1);
+    expect(missing.stderr()).toBe(`agro node exec: ${HAND_MISSING}\n`);
+    const usage = harness([{ status: 202 }]);
+    expect(await runHands(["exec", "4"], usage.io, usage.deps, "agro")).toBe(1);
+    expect(usage.stderr().startsWith("agro node exec: usage:")).toBe(true);
+    expect(usage.calls).toEqual([]);
+  });
+
+  it("runs node list --provider docker --json through the hands list path", async () => {
+    const hands = fleet([{ status: 200 }]);
+    const node = fleet([{ status: 200 }]);
+    const handsStatus = await runHands(["list", "--provider", "docker", "--json"], hands.io, hands.deps);
+    const nodeStatus = await runHands(["list", "--provider", "docker", "--json"], node.io, node.deps, "agro");
+    expect(nodeStatus).toBe(0);
+    expect(nodeStatus).toBe(handsStatus);
+    expect(node.stdout()).toContain('"provider":"docker"');
+    expect(node.stdout()).toBe(hands.stdout());
+    expect(node.runner.order()).toEqual(hands.runner.order());
+  });
+
+  it("names node in a docker preflight failure", async () => {
+    const f = fleet([{ status: 200 }], { docker: true });
+    expect(await runHands(["list", "--provider", "docker"], f.io, f.deps, "agro")).toBe(2);
+    expect(f.stderr()).toContain("agro node: docker is not reachable");
+    expect(f.stderr()).not.toContain("agro hands");
+  });
+});
+
 const HANDS = [
   { id: "u1", orgIndex: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "hand-4.example" },
   { id: "u2", orgIndex: 12, alias: "bold-heron", status: "paused", spec: "n8", sshHost: null },
 ];
 
-describe("agro hands list", () => {
-  it("prints index, alias, status, spec, and SSH host with the bearer token", async () => {
-    const h = harness([{ status: 200, body: HANDS }]);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+describe("agro hands list --provider console", () => {
+  it("prints one table with the console profile and spec with the bearer token", async () => {
+    const h = harness([{ status: 200, body: HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
     expect(h.calls).toHaveLength(1);
     expect(h.calls[0]).toMatchObject({ method: "GET", url: "https://brain-console.example/api/nodes" });
     expect(h.calls[0].headers.Authorization).toBe(`Bearer ${TOKEN}`);
     expect(h.stdout()).toBe(
       [
-        "INDEX  ALIAS        STATUS   SPEC  SSH HOST",
-        "#4     quiet-otter  running  n4    quiet-otter",
-        "#12    bold-heron   paused   n8    -",
+        "NAME         PROVIDER  PROFILE  SIZE  STATUS",
+        "quiet-otter  console   sandbox  n4    running",
+        "bold-heron   console   -        n8    paused",
         "",
       ].join("\n"),
     );
     expect(h.all()).not.toContain(TOKEN);
   });
 
-  it("prints JSON with --json", async () => {
-    const h = harness([{ status: 200, body: { nodes: HANDS } }]);
-    expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
+  it("prints JSON with --json and adds provider, profile, size, and desc", async () => {
+    const h = harness([{ status: 200, body: { nodes: HANDS } }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual([
-      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter" },
-      { id: "u2", index: 12, alias: "bold-heron", name: null, profile: null, status: "paused", spec: "n8", sshHost: null },
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", size: "n4", desc: null },
+      { id: "u2", index: 12, alias: "bold-heron", name: null, profile: null, status: "paused", spec: "n8", sshHost: null, provider: "console", size: "n8", desc: null },
     ]);
   });
 
   it("prints no hands for an empty list", async () => {
-    const h = harness([{ status: 200, body: [] }]);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    const h = harness([{ status: 200, body: [] }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("no hands\n");
+  });
+
+  it("runs no exedev or docker command", async () => {
+    const runs: string[] = [];
+    const h = harness([{ status: 200, body: HANDS }], {
+      userHome: () => freshHome(),
+      run: (command) => {
+        runs.push(command);
+        return { status: 0 };
+      },
+    });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(runs).toEqual([]);
   });
 
   it("rejects an unknown flag", async () => {
     const h = harness([{ status: 200, body: [] }]);
-    expect(await runHands(["list", "--all"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["list", "--everything"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain('unknown flag "--everything"');
     expect(h.calls).toEqual([]);
+  });
+
+  it("hides destroyed hands by default and shows them with --all", async () => {
+    const h = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      [
+        "NAME   PROVIDER  PROFILE  SIZE  STATUS",
+        "run    console   -        n2    running",
+        "pause  console   -        n2    paused",
+        "exit   console   -        n2    exited",
+        "queue  console   -        n2    queued",
+        "",
+      ].join("\n"),
+    );
+    const all = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--all"], all.io, all.deps)).toBe(0);
+    expect(all.stdout()).toContain("gone   console   -        n2    destroyed");
+  });
+
+  it("hides destroyed hands from --json by default and shows them with --all", async () => {
+    const h = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout()).map((row: { status: string }) => row.status)).toEqual(["running", "paused", "exited", "queued"]);
+    const all = harness([{ status: 200, body: MIXED_HANDS }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--all", "--json"], all.io, all.deps)).toBe(0);
+    expect(JSON.parse(all.stdout()).map((row: { status: string }) => row.status)).toEqual(["running", "paused", "exited", "queued", "destroyed"]);
+  });
+});
+
+const MIXED_HANDS = [
+  { id: "m1", orgIndex: 1, alias: "run", status: "running", spec: "n2", sshHost: null },
+  { id: "m2", orgIndex: 2, alias: "pause", status: "paused", spec: "n2", sshHost: null },
+  { id: "m3", orgIndex: 3, alias: "exit", status: "exited", spec: "n2", sshHost: null },
+  { id: "m4", orgIndex: 4, alias: "queue", status: "queued", spec: "n2", sshHost: null },
+  { id: "m5", orgIndex: 5, alias: "gone", status: "destroyed", spec: "n2", sshHost: null },
+];
+
+const DOCKER_ID = "a1".repeat(32);
+const EXEDEV_LS = JSON.stringify({
+  vms: [{ vm_name: "vm-a", ssh_dest: "vm-a.exe.xyz", status: "running", tags: ["agro-hand"] }],
+});
+
+interface FleetCall {
+  cmd: string;
+  args: string[];
+  timeoutMs?: number;
+}
+
+function fleetRunner(down: { exedev?: boolean; docker?: boolean } = {}) {
+  const calls: FleetCall[] = [];
+  const ok = (stdout: string): RunResult => ({ status: 0, stdout, stderr: "" });
+  const run: LifecycleRunner = (cmd, args, opts) => {
+    calls.push({ cmd, args, timeoutMs: opts.timeoutMs });
+    if (cmd === "ssh" && args.includes("exe.dev")) {
+      if (down.exedev) return { status: 255, stderr: "exe.dev unreachable\n" };
+      if (args.includes("whoami")) return ok("{}");
+      if (args.includes("ls")) return ok(EXEDEV_LS);
+    }
+    if (cmd === "docker") {
+      if (down.docker) return { status: 1, stderr: "Cannot connect to the Docker daemon\n" };
+      if (args[0] === "version") return ok("27.3.1\n");
+      if (args[0] === "context") return ok("unix:///var/run/docker.sock\n");
+      if (args[0] === "ps") return ok(`${DOCKER_ID}\tagro-hand-alpha\trunning\talpha\tn2\thost\n`);
+      if (args[0] === "port") return ok("127.0.0.1:49153\n");
+      return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
+    }
+    return { status: 1 };
+  };
+  const order = () => calls.map((call) => (call.cmd === "docker" ? `docker ${call.args[0]}` : `exedev ${call.args.at(-2) === "ls" ? "ls" : call.args.at(-2)}`));
+  return { calls, run, order };
+}
+
+function freshHome(): string {
+  const dir = mkdtempSync(join(tmpdir(), "agro-hands-fleet-"));
+  cleanupHomes.push(dir);
+  return dir;
+}
+
+const cleanupHomes: string[] = [];
+afterAll(() => {
+  for (const dir of cleanupHomes) rmSync(dir, { recursive: true, force: true });
+});
+
+function writeDescriptions(home: string, descriptions: Record<string, string>): void {
+  const path = descriptionsPath({}, home);
+  mkdirSync(join(home, ".agro"), { recursive: true });
+  writeFileSync(path, JSON.stringify(descriptions), "utf8");
+}
+
+function fleet(replies: Reply[], down: { exedev?: boolean; docker?: boolean } = {}, overrides: Partial<HandsDeps> = {}) {
+  const home = freshHome();
+  const runner = fleetRunner(down);
+  const h = harness(replies, { userHome: () => home, run: runner.run, hostname: () => "brain-host", exists: () => false, ...overrides });
+  return { ...h, home, runner };
+}
+
+describe("agro hands list across providers", () => {
+  it("lists console, exedev, and docker in one table with - for an absent profile or size and no description", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    writeDescriptions(f.home, { "console:quiet-otter": "api work", "docker:alpha": "local tests" });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toBe("");
+    expect(f.stdout()).toBe(
+      [
+        "NAME         PROVIDER  PROFILE  SIZE  STATUS",
+        "quiet-otter  console   sandbox  n4    running",
+        "bold-heron   console   -        n8    paused",
+        "vm-a         exedev    -        -     running",
+        "alpha        docker    -        -     running",
+        "",
+      ].join("\n"),
+    );
+    expect(f.calls).toHaveLength(1);
+  });
+
+  it("runs the preflight and list of console, exedev, and docker in that order", async () => {
+    const order: string[] = [];
+    const f = fleet([{ status: 200, body: [] }]);
+    const fetch = f.deps.fetch!;
+    const run = f.runner.run;
+    f.deps.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      order.push("console list");
+      return fetch(input, init);
+    }) as typeof globalThis.fetch;
+    f.deps.run = (cmd, args, opts) => {
+      order.push(cmd === "docker" ? `docker ${args[0]}` : `exedev ${args.includes("whoami") ? "whoami" : "ls"}`);
+      return run(cmd, args, opts);
+    };
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(order.filter((step) => step !== "docker context" && step !== "docker port")).toEqual([
+      "console list",
+      "exedev whoami",
+      "exedev ls",
+      "docker version",
+      "docker ps",
+      "docker container",
+    ]);
+  });
+
+  it("ignores hands.provider in the host config", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(join(f.home, ".agro", "config.json"), JSON.stringify({ version: 1, hands: { provider: "docker" } }), "utf8");
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toContain("quiet-otter  console");
+    expect(f.stdout()).toContain("vm-a         exedev");
+  });
+
+  it("skips console without a sign-in and still lists the other providers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], {}, { readFile: brainFiles({}).readFile });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toBe(`skipped console: ${CONSOLE_TOKEN_MISSING}\n`);
+    expect(f.calls).toEqual([]);
+    expect(f.stdout()).toBe(
+      [
+        "NAME   PROVIDER  PROFILE  SIZE  STATUS",
+        "vm-a   exedev    -        -     running",
+        "alpha  docker    -        -     running",
+        "",
+      ].join("\n"),
+    );
+  });
+
+  it("prints one skipped line for each failed provider and exits 0 when one provider answers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { exedev: true, docker: true });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toBe(
+      "skipped exedev: ssh exe.dev whoami failed with status 255: exe.dev unreachable\n" +
+        "skipped docker: docker is not reachable: Cannot connect to the Docker daemon; start Docker or mount the Docker socket into this brain\n",
+    );
+    expect(f.stdout()).toContain("quiet-otter  console");
+  });
+
+  it("skips a provider whose list fails after its preflight", async () => {
+    const f = fleet([{ status: 500, body: { error: "boom" } }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toMatch(/^skipped console: .+\n$/);
+    expect(f.stdout()).toContain("vm-a");
+  });
+
+  it("exits 1 when no provider answers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { exedev: true, docker: true }, { readFile: brainFiles({}).readFile });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(1);
+    expect(f.stderr().split("\n").filter(Boolean).map((line) => line.split(":")[0])).toEqual([
+      "skipped console",
+      "skipped exedev",
+      "skipped docker",
+    ]);
+    expect(f.stdout()).toBe("");
+  });
+
+  it("bounds each preflight command to 5 seconds and each list command to 15 seconds", async () => {
+    const f = fleet([{ status: 200, body: [] }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    const bound = (name: string) => f.runner.calls.find((call) => (call.cmd === "docker" ? call.args[0] : call.args.at(-2)) === name)!.timeoutMs!;
+    expect(bound("whoami")).toBeGreaterThan(0);
+    expect(bound("whoami")).toBeLessThanOrEqual(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("version")).toBeLessThanOrEqual(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("ls")).toBeGreaterThan(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("ls")).toBeLessThanOrEqual(LIST_TIMEOUT_MS);
+    expect(bound("ps")).toBeGreaterThan(PREFLIGHT_TIMEOUT_MS);
+    expect(bound("ps")).toBeLessThanOrEqual(LIST_TIMEOUT_MS);
+    expect(PREFLIGHT_TIMEOUT_MS).toBe(5_000);
+    expect(LIST_TIMEOUT_MS).toBe(15_000);
+  });
+
+  it("gives the console list request an abort signal", async () => {
+    const signals: (AbortSignal | null | undefined)[] = [];
+    const f = fleet([{ status: 200, body: [] }]);
+    const fetch = f.deps.fetch!;
+    f.deps.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+      signals.push(init?.signal);
+      return fetch(input, init);
+    }) as typeof globalThis.fetch;
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(signals).toHaveLength(1);
+    expect(signals[0]).toBeInstanceOf(AbortSignal);
+  });
+
+  it("prints JSON rows with the keys of each provider plus provider, profile, size, and desc", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    writeDescriptions(f.home, { "exedev:vm-a": "remote build" });
+    expect(await runHands(["list", "--json"], f.io, f.deps)).toBe(0);
+    expect(JSON.parse(f.stdout())).toEqual([
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", size: "n4", desc: null },
+      { name: "vm-a", status: "running", sshHost: "vm-a.exe.xyz", provider: "exedev", profile: null, size: null, desc: "remote build" },
+      { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, installSet: null, provider: "docker", profile: null, size: null, desc: null },
+    ]);
+  });
+
+  it("prunes descriptions of providers that answered and keeps those of a failed provider", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }], { docker: true });
+    writeDescriptions(f.home, {
+      "console:quiet-otter": "keep",
+      "exedev:vm-gone": "drop",
+      "exedev:vm-a": "keep",
+      "docker:old": "keep while docker is down",
+    });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({
+      "console:quiet-otter": "keep",
+      "exedev:vm-a": "keep",
+      "docker:old": "keep while docker is down",
+    });
+  });
+
+  it("keeps the description of an operator console hand that the brain-token listing does not return", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    writeDescriptions(f.home, { "console:operator-hand": "created with --operator", "docker:gone": "drop" });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:operator-hand": "created with --operator" });
+  });
+
+  it("removes a console description only when every console row of the name is destroyed", async () => {
+    const f = fleet([
+      {
+        status: 200,
+        body: [
+          HANDS[0],
+          { id: "u3", orgIndex: 5, alias: "dead-crow", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u4", orgIndex: 6, alias: "twice", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u5", orgIndex: 7, alias: "twice", status: "running", spec: "n2", sshHost: null },
+        ],
+      },
+    ]);
+    writeDescriptions(f.home, {
+      "console:quiet-otter": "keep",
+      "console:dead-crow": "drop",
+      "console:twice": "keep",
+      "console:unlisted": "keep",
+    });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({
+      "console:quiet-otter": "keep",
+      "console:twice": "keep",
+      "console:unlisted": "keep",
+    });
+  });
+
+  it("hides destroyed rows by default in the table and --json", async () => {
+    const f = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe(
+      [
+        "NAME   PROVIDER  PROFILE  SIZE  STATUS",
+        "run    console   -        n2    running",
+        "pause  console   -        n2    paused",
+        "exit   console   -        n2    exited",
+        "queue  console   -        n2    queued",
+        "vm-a   exedev    -        -     running",
+        "alpha  docker    -        -     running",
+        "",
+      ].join("\n"),
+    );
+    const json = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--json"], json.io, json.deps)).toBe(0);
+    expect(JSON.parse(json.stdout()).map((row: { status: string }) => row.status)).toEqual([
+      "running",
+      "paused",
+      "exited",
+      "queued",
+      "running",
+      "running",
+    ]);
+  });
+
+  it("shows destroyed rows with --all in the table and --json", async () => {
+    const f = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--all"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toContain("gone   console   -        n2    destroyed");
+    const json = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--all", "--json"], json.io, json.deps)).toBe(0);
+    const rows = JSON.parse(json.stdout()) as { status: string }[];
+    expect(rows).toHaveLength(7);
+    expect(rows.map((row) => row.status)).toContain("destroyed");
+  });
+
+  it("prunes from every console row while the default listing hides destroyed rows", async () => {
+    const f = fleet([
+      {
+        status: 200,
+        body: [
+          { id: "u3", orgIndex: 5, alias: "dead-crow", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u4", orgIndex: 6, alias: "twice", status: "destroyed", spec: "n2", sshHost: null },
+          { id: "u5", orgIndex: 7, alias: "twice", status: "running", spec: "n2", sshHost: null },
+        ],
+      },
+    ]);
+    writeDescriptions(f.home, { "console:dead-crow": "drop", "console:twice": "keep" });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).not.toContain("dead-crow");
+    expect(f.stdout()).not.toContain("destroyed");
+    expect(f.stdout()).toContain("twice  console   -        n2    running");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:twice": "keep" });
+  });
+
+  it("creates no description file when none exists", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("leaves the description file unchanged when no key is stale", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    writeDescriptions(f.home, { "console:quiet-otter": "keep" });
+    const before = readFileSync(descriptionsPath({}, f.home), "utf8");
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(readFileSync(descriptionsPath({}, f.home), "utf8")).toBe(before);
+  });
+
+  it("reports a malformed description file on stderr and still lists", async () => {
+    const f = fleet([{ status: 200, body: [HANDS[0]] }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(descriptionsPath({}, f.home), "{", "utf8");
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toContain(`agro node list: ${descriptionsPath({}, f.home)}: malformed JSON`);
+    expect(f.stdout()).toContain("quiet-otter  console   sandbox  n4    running");
+  });
+
+  it("applies --operator to the console provider", async () => {
+    const f = fleet([{ status: 200, body: [] }], {}, { env: ENV_TOKEN, readCredentials: credentials("cred") });
+    expect(await runHands(["list", "--operator"], f.io, f.deps)).toBe(0);
+    expect(f.calls.map((c) => c.url)).toEqual(["https://console.mifune.dev/api/nodes"]);
+  });
+
+  it("never prints the console token in a skipped line", async () => {
+    const failing = (async () => {
+      throw new Error(`connect refused for ${TOKEN}`);
+    }) as typeof fetch;
+    const f = fleet([{ status: 200 }], {}, { fetch: failing });
+    expect(await runHands(["list"], f.io, f.deps)).toBe(0);
+    expect(f.stderr()).toContain("skipped console: request failed");
+    expect(f.all()).not.toContain(TOKEN);
+  });
+});
+
+describe("agro hands list with --provider", () => {
+  it("lists only the named provider", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    expect(await runHands(["list", "--provider", "exedev"], f.io, f.deps)).toBe(0);
+    expect(f.calls).toEqual([]);
+    expect(f.runner.calls.every((call) => call.cmd === "ssh")).toBe(true);
+    expect(f.stdout()).toBe(["NAME  PROVIDER  PROFILE  SIZE  STATUS", "vm-a  exedev    -        -     running", ""].join("\n"));
+  });
+
+  it("exits 2 when the preflight of the named provider fails", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { docker: true });
+    expect(await runHands(["list", "--provider", "docker"], f.io, f.deps)).toBe(2);
+    expect(f.stderr()).toContain("agro node: docker is not reachable");
+    expect(f.stdout()).toBe("");
+  });
+
+  it("hides destroyed rows of the named provider by default and shows them with --all", async () => {
+    const f = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--provider", "console"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).not.toContain("destroyed");
+    expect(f.stdout()).toContain("queue  console   -        n2    queued");
+    const all = fleet([{ status: 200, body: MIXED_HANDS }]);
+    expect(await runHands(["list", "--provider", "console", "--all"], all.io, all.deps)).toBe(0);
+    expect(all.stdout()).toContain("gone   console   -        n2    destroyed");
+    expect(all.stdout()).not.toContain("exedev");
+  });
+
+  it("lists --all in the help", () => {
+    expect(handsHelp("agro")).toContain("agro node list [--provider console|exedev|docker] [--all] [--json]");
+  });
+
+  it("names the five columns, the - rule, the limit form, and the JSON keys in the help and no DESC column", () => {
+    const help = handsHelp("agro").replace(/\s+/g, " ");
+    expect(help).toContain("one table with NAME, PROVIDER, PROFILE, SIZE, and STATUS.");
+    expect(help).toContain("A - marks a value that the provider does not supply or that agro cannot read.");
+    expect(help).toContain("SIZE is the limits, for example 2c/4g for 2 CPUs and 4 GiB.");
+    expect(help).toContain("plus provider, profile, size, and desc.");
+    expect(help).not.toMatch(/\bDESC\b/);
+  });
+
+  it("prunes only the named provider", async () => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    writeDescriptions(f.home, { "exedev:vm-gone": "drop", "console:gone": "keep" });
+    expect(await runHands(["list", "--provider", "exedev"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:gone": "keep" });
+  });
+});
+
+function source(
+  provider: HandSource["provider"],
+  events: string[],
+  behavior: { preflight?: () => Promise<HandOutcome<void>>; list?: () => Promise<HandOutcome<Hand[]>> } = {},
+): HandSource {
+  return {
+    provider,
+    preflight: (timeoutMs) => {
+      events.push(`${provider} preflight ${timeoutMs}`);
+      return behavior.preflight?.() ?? Promise.resolve({ ok: true, value: undefined });
+    },
+    list: (timeoutMs) => {
+      events.push(`${provider} list ${timeoutMs}`);
+      return behavior.list?.() ?? Promise.resolve({ ok: true, value: [listedHand(`${provider}-1`)] });
+    },
+  };
+}
+
+const never = <T,>(): Promise<T> => new Promise<T>(() => {});
+
+function listedHand(id: string): Hand {
+  return {
+    id,
+    label: id,
+    index: null,
+    alias: null,
+    name: id,
+    profile: null,
+    status: "running",
+    spec: null,
+    sshHost: null,
+    sshDest: null,
+    hostKeyAlias: id,
+    remoteName: null,
+  };
+}
+
+describe("listAllHands", () => {
+  it("runs each preflight and list in source order with the default limits", async () => {
+    const events: string[] = [];
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [source("console", events), source("exedev", events), source("docker", events)],
+      stderr: (line) => lines.push(line),
+    });
+    expect(events).toEqual([
+      "console preflight 5000",
+      "console list 15000",
+      "exedev preflight 5000",
+      "exedev list 15000",
+      "docker preflight 5000",
+      "docker list 15000",
+    ]);
+    expect(result.rows.map((row) => [row.provider, row.hand.id])).toEqual([
+      ["console", "console-1"],
+      ["exedev", "exedev-1"],
+      ["docker", "docker-1"],
+    ]);
+    expect(result.failures).toEqual([]);
+    expect(result.answered).toEqual(["console", "exedev", "docker"]);
+    expect(lines).toEqual([]);
+  });
+
+  it("counts a hung preflight as a failure and skips its list", async () => {
+    const events: string[] = [];
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [source("console", events, { preflight: never }), source("docker", events)],
+      stderr: (line) => lines.push(line),
+      preflightMs: 10,
+      listMs: 10,
+    });
+    expect(events).toEqual(["console preflight 10", "docker preflight 10", "docker list 10"]);
+    expect(result.failures).toEqual([{ provider: "console", reason: "preflight timed out after 10 ms" }]);
+    expect(result.answered).toEqual(["docker"]);
+    expect(lines).toEqual(["skipped console: preflight timed out after 10 ms\n"]);
+  });
+
+  it("counts a hung list as a failure", async () => {
+    const events: string[] = [];
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [source("exedev", events, { list: never }), source("docker", events)],
+      stderr: (line) => lines.push(line),
+      preflightMs: 10,
+      listMs: 10,
+    });
+    expect(result.rows.map((row) => row.provider)).toEqual(["docker"]);
+    expect(result.failures).toEqual([{ provider: "exedev", reason: "list timed out after 10 ms" }]);
+    expect(lines).toEqual(["skipped exedev: list timed out after 10 ms\n"]);
+  });
+
+  it("counts a thrown preflight or list as a failure", async () => {
+    const lines: string[] = [];
+    const result = await listAllHands({
+      sources: [
+        source("console", [], { preflight: () => Promise.reject(new Error("no sign-in")) }),
+        source("exedev", [], { list: () => Promise.reject(new Error("bad json")) }),
+        source("docker", [], { list: async () => ({ ok: false, error: "docker ps failed" }) }),
+      ],
+      stderr: (line) => lines.push(line),
+    });
+    expect(result.rows).toEqual([]);
+    expect(result.answered).toEqual([]);
+    expect(lines).toEqual(["skipped console: no sign-in\n", "skipped exedev: bad json\n", "skipped docker: docker ps failed\n"]);
   });
 });
 
@@ -497,7 +1132,7 @@ describe("agro hands create", () => {
       "GET https://brain-console.example/api/nodes/u9",
     ]);
     expect(h.calls[2].body).toEqual({ profile: "sandbox", name: "worker", spec: "n4", freeTier: true });
-    expect(h.stderr()).toContain("agro hands create: spec n8 is not in the free tier; creating n4\n");
+    expect(h.stderr()).toContain("agro node create: spec n8 is not in the free tier; creating n4\n");
     expect(h.stderr()).not.toContain("top up credit");
     expect(h.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: calm-lynx\n");
   });
@@ -510,7 +1145,7 @@ describe("agro hands create", () => {
     ]);
     expect(await runHands(["create", "--spec=n8"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(3);
-    expect(h.stderr()).toContain("agro hands create: top up credit at https://brain-console.example/billing\n");
+    expect(h.stderr()).toContain("agro node create: top up credit at https://brain-console.example/billing\n");
     expect(h.stderr()).toContain("HTTP 403 FREE_TIER_INELIGIBLE: a free node is live");
     expect(h.stdout()).toBe("");
   });
@@ -646,7 +1281,7 @@ describe("agro hands fork, pause, resume, and destroy", () => {
     );
     expect(await runHands(["fork", "4"], h.io, h.deps)).toBe(1);
     expect(h.sleeps.reduce((sum, ms) => sum + ms, 0)).toBe(5000);
-    expect(h.stderr()).toContain("agro hands fork: fork u9 never appeared after 15 minutes (job job-1)\n");
+    expect(h.stderr()).toContain("agro node fork: fork u9 never appeared after 15 minutes (job job-1)\n");
     expect(h.stdout()).toBe("");
   });
 
@@ -676,7 +1311,7 @@ describe("agro hands fork, pause, resume, and destroy", () => {
       { status: 202, body: { id: "u4", status: "running", jobId: "job-1" } },
     ]);
     expect(await runHands(["fork", "#4"], h.io, h.deps)).toBe(0);
-    expect(h.stdout()).toBe("fork of #4 requested (job job-1); run agro hands list to find the fork\n");
+    expect(h.stdout()).toBe("fork of #4 requested (job job-1); run agro node list to find the fork\n");
     expect(h.all()).not.toContain("u4");
     expect(h.calls).toHaveLength(2);
   });
@@ -720,7 +1355,7 @@ describe("agro hands fork, pause, resume, and destroy", () => {
     for (const args of cases) {
       const h = harness([{ status: 202 }]);
       expect(await runHands(args, h.io, h.deps)).toBe(1);
-      expect(h.stderr()).toBe(`agro hands ${args[0]}: ${HAND_MISSING}\n`);
+      expect(h.stderr()).toBe(`agro node ${args[0]}: ${HAND_MISSING}\n`);
       expect(h.calls).toEqual([]);
     }
     expect(HAND_MISSING).toBe(
@@ -821,7 +1456,7 @@ describe("agro hands disposable hands", () => {
         },
       });
       expect(await runHands(["create", "--disposable"], h.io, h.deps)).toBe(1);
-      expect(h.stderr()).toBe("agro hands create: --disposable applies only to console hands\n");
+      expect(h.stderr()).toBe("agro node create: --disposable applies only to console hands\n");
       expect(runs).toEqual([]);
       expect(h.calls).toEqual([]);
     } finally {
@@ -840,7 +1475,7 @@ describe("agro hands disposable hands", () => {
     expect(await runHands(args, h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
     expect(h.stderr()).toBe(
-      `agro hands ${verb}: hand ${ref} is disposable and cannot ${verb}: delete it with agro hands destroy ${ref}\n`,
+      `agro node ${verb}: hand ${ref} is disposable and cannot ${verb}: delete it with agro node destroy ${ref}\n`,
     );
     expect(h.stdout()).toBe("");
   });
@@ -848,13 +1483,13 @@ describe("agro hands disposable hands", () => {
   it.each([["pause"], ["resume"]])("%s keeps the console message on another HTTP 409 code", async (verb) => {
     const h = harness([{ status: 409, body: { error: "Node is busy", code: "NODE_BUSY" } }]);
     expect(await runHands([verb, "4"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands ${verb}: HTTP 409 NODE_BUSY: Node is busy\n`);
+    expect(h.stderr()).toBe(`agro node ${verb}: HTTP 409 NODE_BUSY: Node is busy\n`);
   });
 
   it("fork keeps the console message on another HTTP 409 code", async () => {
     const h = harness([{ status: 409, body: { error: "Node is busy", code: "NODE_BUSY" } }]);
     expect(await runHands(["fork", "4", "--spec", "n8"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands fork: HTTP 409 NODE_BUSY: Node is busy\n");
+    expect(h.stderr()).toBe("agro node fork: HTTP 409 NODE_BUSY: Node is busy\n");
   });
 
   it("states the disposable rules in the create help", () => {
@@ -864,7 +1499,7 @@ describe("agro hands disposable hands", () => {
     expect(help).toContain("--disposable applies only to console hands");
     expect(help).toContain("HTTP 409 NODE_DISPOSABLE");
     for (const verb of ["`pause`", "`resume`", "`fork`"]) expect(help).toContain(verb);
-    expect(help).toContain("agro hands destroy <hand>");
+    expect(help).toContain("agro node destroy <hand>");
     expect(help).toContain("credit grace window");
     expect(help).toContain("low-balance email");
     expect(help).toContain("free-tier allowance");
@@ -959,21 +1594,42 @@ describe("agro hands create profile and app flags", () => {
   it("rejects a profile other than agro or sandbox before any request", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, "--profile", "desktop"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --profile must be agro or sandbox\n");
+    expect(h.stderr()).toBe("agro node create: --profile must be agro or sandbox\n");
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each(["base", "hand", "brain"])("rejects the docker profile %s on a console create before any request", async (profile) => {
+    const h = harness([QUEUED, RUNNING]);
+    expect(await runHands([...BASE_CREATE, "--provider", "console", "--profile", profile], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --profile must be agro or sandbox\n");
+    expect(h.calls).toEqual([]);
+  });
+
+  it.each(["agro", "base", "hand", "brain"])("refuses --profile %s on an exedev create before any ssh call", async (profile) => {
+    const runs: string[] = [];
+    const h = harness([QUEUED, RUNNING], {
+      run: (command) => {
+        runs.push(command);
+        return { status: 0 };
+      },
+    });
+    expect(await runHands(["create", "--provider", "exedev", "--profile", profile], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node create: --profile applies only to console hands\n");
+    expect(runs).toEqual([]);
     expect(h.calls).toEqual([]);
   });
 
   it("rejects --profile without a value before any request", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, "--profile"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --profile requires a value\n");
+    expect(h.stderr()).toBe("agro node create: --profile requires a value\n");
     expect(h.calls).toEqual([]);
   });
 
   it.each(APP_FLAG_NAMES)("rejects %s with the default profile before key resolution", async (flag) => {
     const h = operator([QUEUED, RUNNING]);
     expect(await runHands(["create", flag], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands create: ${flag} requires --profile agro\n`);
+    expect(h.stderr()).toBe(`agro node create: ${flag} requires --profile agro\n`);
     expect(h.reads).not.toContain(LOCAL_KEY_PATH);
     expect(h.calls).toEqual([]);
   });
@@ -981,7 +1637,7 @@ describe("agro hands create profile and app flags", () => {
   it.each(APP_FLAG_NAMES)("rejects %s with --profile sandbox before any request", async (flag) => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands([...BASE_CREATE, "--profile", "sandbox", flag], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands create: ${flag} requires --profile agro\n`);
+    expect(h.stderr()).toBe(`agro node create: ${flag} requires --profile agro\n`);
     expect(h.calls).toEqual([]);
   });
 
@@ -998,7 +1654,7 @@ describe("agro hands create profile and app flags", () => {
     expect(h.calls).toHaveLength(1);
     expect(h.calls[0].body).toEqual({ profile: "agro", sshKeyIds: ["key-1"], disposable: true });
     expect(h.stderr()).toBe(
-      "agro hands create: only a sandbox node can be disposable: drop --disposable, or use --profile sandbox\n",
+      "agro node create: only a sandbox node can be disposable: drop --disposable, or use --profile sandbox\n",
     );
     expect(h.stdout()).toBe("");
   });
@@ -1006,7 +1662,7 @@ describe("agro hands create profile and app flags", () => {
   it("shows the new flags in the help", () => {
     const help = handsHelp("agro");
     expect(help).toContain(
-      "agro hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]",
+      "agro node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]",
     );
     for (const flag of ["--profile", "--json", "--ssh-key", "--count", ...APP_FLAG_NAMES]) expect(help).toContain(`\`${flag}`);
     expect(help).toContain("--count must be an integer from 1 to 10");
@@ -1071,7 +1727,7 @@ describe("agro hands create ssh key resolution", () => {
     const h = operator([QUEUED, RUNNING], {});
     expect(await runHands(["create"], h.io, h.deps)).toBe(1);
     expect(h.reads).toContain(LOCAL_KEY_PATH);
-    expect(h.stderr()).toBe("agro hands create: no --ssh-key given and ~/.ssh/id_ed25519.pub not found\n");
+    expect(h.stderr()).toBe("agro node create: no --ssh-key given and ~/.ssh/id_ed25519.pub not found\n");
     expect(h.calls).toEqual([]);
     expect(h.stdout()).toBe("");
   });
@@ -1123,7 +1779,7 @@ describe("agro hands create ssh key resolution", () => {
   it("rejects --ssh-key without a value before any request", async () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(["create", "--ssh-key"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --ssh-key requires a value\n");
+    expect(h.stderr()).toBe("agro node create: --ssh-key requires a value\n");
     expect(h.calls).toEqual([]);
   });
 });
@@ -1144,7 +1800,7 @@ describe("agro hands create --json", () => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(["create", "--json"], h.io, h.deps)).toBe(0);
     expect(h.stdout().split("\n")).toEqual([JSON.stringify(CREATED_JSON), ""]);
-    expect(h.stderr()).toContain("agro hands create: hand u9 running\n");
+    expect(h.stderr()).toContain("agro node create: hand u9 running\n");
   });
 
   it("prints ssh null without an SSH host", async () => {
@@ -1222,7 +1878,7 @@ describe("agro hands create --json", () => {
   it.each([[["--project", "acme/widget"]], [["--clone", "acme/widget"]]])("refuses --json with %j", async (flag) => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(["create", "--json", ...flag], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --json excludes --project and --clone\n");
+    expect(h.stderr()).toBe("agro node create: --json excludes --project and --clone\n");
     expect(h.calls).toEqual([]);
   });
 });
@@ -1231,13 +1887,13 @@ describe("agro hands destroy admin role", () => {
   it("prints the admin role line on HTTP 403 with no error code", async () => {
     const h = operator([{ status: 403, body: { error: "forbidden" } }]);
     expect(await runHands(["destroy", "4", "--yes"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands destroy: destroy needs the admin role in agro-console\n");
+    expect(h.stderr()).toBe("agro node destroy: destroy needs the admin role in agro-console\n");
   });
 
   it.each(["ONBOARDING_REQUIRED", "PAYMENTS_DISABLED", "FORBIDDEN"])("prints the console message on HTTP 403 %s", async (code) => {
     const h = operator([{ status: 403, body: { error: "not allowed", code } }]);
     expect(await runHands(["destroy", "4", "--yes"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands destroy: HTTP 403 ${code}: not allowed\n`);
+    expect(h.stderr()).toBe(`agro node destroy: HTTP 403 ${code}: not allowed\n`);
   });
 });
 
@@ -1382,20 +2038,20 @@ describe("agro hands check", () => {
   it("rejects an unknown flag before any request", async () => {
     const h = checkHarness([KEYS]);
     expect(await runHands(["check", "--spec", "n4"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe('agro hands check: unknown flag "--spec"\n');
+    expect(h.stderr()).toBe('agro node check: unknown flag "--spec"\n');
     expect(h.calls).toEqual([]);
   });
 
   it("rejects the retired free tier flag before any request", async () => {
     const h = checkHarness([KEYS]);
     expect(await runHands(["check", RETIRED_FLAG], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands check: unknown flag "${RETIRED_FLAG}"\n`);
+    expect(h.stderr()).toBe(`agro node check: unknown flag "${RETIRED_FLAG}"\n`);
     expect(h.calls).toEqual([]);
   });
 
   it("lists check in the verbs and the help", () => {
     expect(HANDS_VERBS).toContain("check");
-    expect(handsHelp("agro")).toContain("agro hands check [--ssh-key <uuid>]...");
+    expect(handsHelp("agro")).toContain("agro node check [--ssh-key <uuid>]...");
   });
 
   it("reads the nodes and each --ssh-key id with brain authority and skips the operator reads", async () => {
@@ -1493,7 +2149,7 @@ describe("agro hands create --desktop", () => {
     "next: open the Connect card of the hand in the console and download the .rdp file\n";
   const RUNNING_LINES = "index: 7\nalias: calm-lynx\nssh host: calm-lynx\n";
   const TIMEOUT_WARNING =
-    "warning: hand u9 is running but xrdp is not listening after 120 s; check with agro hands exec u9 -- systemctl status xrdp";
+    "warning: hand u9 is running but xrdp is not listening after 120 s; check with agro node exec u9 -- systemctl status xrdp";
 
   const OPERATOR = { readCredentials: credentials("cred") };
   const SANDBOX_TOOLS = ["agro", "docker", "desktop"];
@@ -1572,7 +2228,7 @@ describe("agro hands create --desktop", () => {
         },
       });
       expect(await runHands(["--provider", "exedev", "create", "--desktop"], h.io, h.deps)).toBe(1);
-      expect(h.stderr()).toBe("agro hands create: --desktop applies only to console hands\n");
+      expect(h.stderr()).toBe("agro node create: --desktop applies only to console hands\n");
       expect(runs).toEqual([]);
       expect(h.calls).toEqual([]);
     } finally {
@@ -1587,7 +2243,7 @@ describe("agro hands create --desktop", () => {
       expect(await runHands([...args, "--spec", "n2", "--desktop"], h.io, h.deps)).toBe(1);
       expect(h.calls).toEqual([]);
       expect(h.stderr()).toBe(
-        "agro hands create: the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)\n",
+        "agro node create: the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)\n",
       );
       expect(h.stdout()).toBe("");
     },
@@ -1598,7 +2254,7 @@ describe("agro hands create --desktop", () => {
     expect(await runHands([...BASE_CREATE, "--spec", "n4", "--desktop"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
     expect(h.stderr()).toBe(
-      "agro hands create: the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)\n",
+      "agro node create: the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)\n",
     );
     expect(h.stdout()).toBe("");
   });
@@ -1607,7 +2263,7 @@ describe("agro hands create --desktop", () => {
     const h = harness([IMAGE_UNAVAILABLE]);
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
-    expect(h.stderr()).toBe("agro hands create: desktop hands are unavailable right now: the desktop image is missing\n");
+    expect(h.stderr()).toBe("agro node create: desktop hands are unavailable right now: the desktop image is missing\n");
     expect(h.stdout()).toBe("");
   });
 
@@ -1628,7 +2284,7 @@ describe("agro hands create --desktop", () => {
   it("warns on stderr and exits 0 when xrdp does not listen after 120 s", async () => {
     const h = harness([QUEUED, DESKTOP_RUNNING, RDP_DOWN]);
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
-    expect(h.stderr()).toContain(`agro hands create: ${TIMEOUT_WARNING}\n`);
+    expect(h.stderr()).toContain(`agro node create: ${TIMEOUT_WARNING}\n`);
     expect(h.stdout()).toBe(`${RUNNING_LINES}desktop: xrdp not listening\n${NEXT_LINES}`);
     expect(h.sleeps.slice(1).reduce((sum, ms) => sum + ms, 0)).toBe(120_000);
   });
@@ -1653,7 +2309,7 @@ describe("agro hands create --desktop", () => {
     });
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
     expect(h.stderr()).toContain(
-      "warning: hand u9 is running but xrdp is not listening after 34 s; check with agro hands exec u9 -- systemctl status xrdp\n",
+      "warning: hand u9 is running but xrdp is not listening after 34 s; check with agro node exec u9 -- systemctl status xrdp\n",
     );
   });
 
@@ -1663,7 +2319,7 @@ describe("agro hands create --desktop", () => {
     expect(h.calls.slice(2)).toHaveLength(1);
     expect(h.sleeps).toEqual([1000]);
     expect(h.stderr()).toContain(
-      "agro hands create: warning: hand u9 desktop state unknown: HTTP 401 UNAUTHORIZED: token revoked\n",
+      "agro node create: warning: hand u9 desktop state unknown: HTTP 401 UNAUTHORIZED: token revoked\n",
     );
     expect(h.stderr()).not.toContain("xrdp is not listening");
   });
@@ -1672,7 +2328,7 @@ describe("agro hands create --desktop", () => {
     const h = harness([QUEUED, DESKTOP_RUNNING, { status: 500, body: { error: "boom" } }]);
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
     expect(h.sleeps.slice(1).reduce((sum, ms) => sum + ms, 0)).toBe(120_000);
-    expect(h.stderr()).toContain("agro hands create: warning: hand u9 desktop state unknown: HTTP 500 no code: boom\n");
+    expect(h.stderr()).toContain("agro node create: warning: hand u9 desktop state unknown: HTTP 500 no code: boom\n");
     expect(h.stderr()).not.toContain("xrdp is not listening");
   });
 
@@ -1765,7 +2421,7 @@ describe("agro hands create --desktop", () => {
     const h = harness([QUEUED, DESKTOP_RUNNING, RDP_DOWN, { status: 200, body: { ...DESKTOP_HAND, status: "stopped" } }]);
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
     expect(h.calls.slice(2)).toHaveLength(2);
-    expect(h.stderr()).toContain("agro hands create: warning: hand u9 is stopped; the desktop is not reachable\n");
+    expect(h.stderr()).toContain("agro node create: warning: hand u9 is stopped; the desktop is not reachable\n");
     expect(h.stderr()).not.toContain("xrdp is not listening");
     expect(h.stdout()).toBe(`${RUNNING_LINES}desktop: xrdp not listening\n${NEXT_LINES}`);
   });
@@ -1774,7 +2430,7 @@ describe("agro hands create --desktop", () => {
     const h = harness([QUEUED, DESKTOP_RUNNING, { status: 400, body: { error: "bad id", code: "BAD_REQUEST" } }]);
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
     expect(h.calls.slice(2)).toHaveLength(1);
-    expect(h.stderr()).toContain("agro hands create: warning: hand u9 desktop state unknown: HTTP 400 BAD_REQUEST: bad id\n");
+    expect(h.stderr()).toContain("agro node create: warning: hand u9 desktop state unknown: HTTP 400 BAD_REQUEST: bad id\n");
   });
 
   it.each([408, 429])("keeps polling after HTTP %i", async (status) => {
@@ -1948,7 +2604,7 @@ describe("agro hands create --count", () => {
     for (const args of [["--count", value], [`--count=${value}`]]) {
       const h = counted(THREE_RUNNING());
       expect(await runHands([...BASE_CREATE, ...args], h.io, h.deps)).toBe(1);
-      expect(h.stderr()).toBe("agro hands create: --count must be an integer from 1 to 10\n");
+      expect(h.stderr()).toBe("agro node create: --count must be an integer from 1 to 10\n");
       expect(h.posts).toEqual([]);
     }
   });
@@ -1956,7 +2612,7 @@ describe("agro hands create --count", () => {
   it("refuses --count without a value", async () => {
     const h = counted(THREE_RUNNING());
     expect(await runHands([...BASE_CREATE, "--count"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --count must be an integer from 1 to 10\n");
+    expect(h.stderr()).toBe("agro node create: --count must be an integer from 1 to 10\n");
     expect(h.posts).toEqual([]);
   });
 
@@ -1980,7 +2636,7 @@ describe("agro hands create --count", () => {
         },
       });
       expect(await runHands(["--provider", "exedev", "create", ...args], h.io, h.deps)).toBe(1);
-      expect(h.stderr()).toBe("agro hands create: --count applies only to console hands\n");
+      expect(h.stderr()).toBe("agro node create: --count applies only to console hands\n");
       expect(runs).toEqual([]);
       expect(h.posts).toEqual([]);
     } finally {
@@ -1991,7 +2647,7 @@ describe("agro hands create --count", () => {
   it.each([[["--project", "acme/widget"]], [["--clone", "acme/widget"]]])("refuses --count 2 with %j", async (flag) => {
     const h = counted(THREE_RUNNING());
     expect(await runHands([...BASE_CREATE, "--count", "2", ...flag], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --count excludes --project and --clone\n");
+    expect(h.stderr()).toBe("agro node create: --count excludes --project and --clone\n");
     expect(h.posts).toEqual([]);
   });
 
@@ -2045,7 +2701,7 @@ describe("agro hands create --count", () => {
     const h = counted(THREE_RUNNING());
     expect(await runHands([...BASE_CREATE, "--count", "3"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe(HAND_LINES);
-    expect(h.stderr()).toContain("agro hands create: hand u2 running\n");
+    expect(h.stderr()).toContain("agro node create: hand u2 running\n");
   });
 
   it("prints a dash for a hand without an index or an SSH host", async () => {
@@ -2072,9 +2728,9 @@ describe("agro hands create --count", () => {
     expect(await runHands([...BASE_CREATE, "--count", "3"], h.io, h.deps)).toBe(1);
     expect(h.posts).toHaveLength(2);
     expect(h.stdout()).toBe("hand 41 alias alias-1 status running ssh sandbox@alias-1\n");
-    expect(h.stderr()).toMatch(/^agro hands create: hand 2 of 3: HTTP 500 INTERNAL: boom$/m);
+    expect(h.stderr()).toMatch(/^agro node create: hand 2 of 3: HTTP 500 INTERNAL: boom$/m);
     expect(h.stderr()).not.toContain("hand 3 of 3");
-    expect(h.stderr().endsWith("agro hands create: hand 2 of 3: HTTP 500 INTERNAL: boom\nagro hands create: hand 3 not requested\n")).toBe(true);
+    expect(h.stderr().endsWith("agro node create: hand 2 of 3: HTTP 500 INTERNAL: boom\nagro node create: hand 3 not requested\n")).toBe(true);
   });
 
   it("names the skipped range after a refusal at request 2 of 4", async () => {
@@ -2084,7 +2740,7 @@ describe("agro hands create --count", () => {
     );
     expect(await runHands([...BASE_CREATE, "--count", "4"], h.io, h.deps)).toBe(1);
     expect(h.posts).toHaveLength(2);
-    expect(h.stderr().endsWith("agro hands create: hand 2 of 4: HTTP 500 INTERNAL: boom\nagro hands create: hands 3 to 4 not requested\n")).toBe(true);
+    expect(h.stderr().endsWith("agro node create: hand 2 of 4: HTTP 500 INTERNAL: boom\nagro node create: hands 3 to 4 not requested\n")).toBe(true);
   });
 
   it("prints the JSON line of hand 1 only after a refusal at request 2 of 3", async () => {
@@ -2093,7 +2749,7 @@ describe("agro hands create --count", () => {
     );
     expect(await runHands([...BASE_CREATE, "--count", "3", "--json"], h.io, h.deps)).toBe(1);
     expect(h.stdout()).toBe(`${JSON.stringify(jsonOf(1))}\n`);
-    expect(h.stderr()).toContain("agro hands create: hand 3 not requested\n");
+    expect(h.stderr()).toContain("agro node create: hand 3 not requested\n");
   });
 
   it("prints desktop - for a hand whose wait failed with --desktop", async () => {
@@ -2113,7 +2769,7 @@ describe("agro hands create --count", () => {
         "hand 42 alias alias-2 status failed ssh -\n" +
         "hand 43 alias alias-3 status running ssh sandbox@alias-3\n",
     );
-    expect(h.stderr()).toContain("agro hands create: hand 2 of 3: hand u2 failed — last status failed\n");
+    expect(h.stderr()).toContain("agro node create: hand 2 of 3: hand u2 failed — last status failed\n");
   });
 
   it("prints ssh - for a hand whose wait failed although its last node has an SSH host", async () => {
@@ -2149,7 +2805,7 @@ describe("agro hands create --count", () => {
         "hand 43 alias alias-3 status running ssh sandbox@alias-3 desktop alias-3.ts.net:3389\n" +
         COUNT_NEXT_LINES,
     );
-    expect(h.stderr()).toContain("agro hands create: warning: hand u2 is running but xrdp is not listening");
+    expect(h.stderr()).toContain("agro node create: warning: hand u2 is running but xrdp is not listening");
   });
 
   it("adds the desktop object to each JSON line with --desktop", async () => {
@@ -2215,14 +2871,14 @@ describe("agro hands create --count", () => {
       if (k === 3) finishFirst();
       return { ok: true, value: fakeHand(k) };
     });
-    const status = await createMany(h.io, fakeDeps(h), provider, "agro hands create", { sshKeyIds: [] }, 3, undefined, false);
+    const status = await createMany(h.io, fakeDeps(h), provider, "agro node create", { sshKeyIds: [] }, 3, undefined, false);
     expect(status).toBe(1);
     expect(h.stdout()).toBe(
       "hand 41 alias alias-1 status running ssh sandbox@hand-1.example\n" +
         "hand 42 alias alias-2 status queued ssh -\n" +
         "hand 43 alias alias-3 status running ssh sandbox@hand-3.example\n",
     );
-    expect(h.stderr()).toContain("agro hands create: hand 2 of 3: socket closed\n");
+    expect(h.stderr()).toContain("agro node create: hand 2 of 3: socket closed\n");
   });
 
   it("keeps a running hand and warns when the desktop wait rejects for hand 2 of 3", async () => {
@@ -2240,7 +2896,7 @@ describe("agro hands create --count", () => {
       h.io,
       fakeDeps(h),
       provider,
-      "agro hands create",
+      "agro node create",
       { sshKeyIds: [], desktop: true },
       3,
       awaitDesktop,
@@ -2252,7 +2908,7 @@ describe("agro hands create --count", () => {
       "hand 42 alias alias-2 status running ssh sandbox@hand-2.example desktop not listening",
       "hand 43 alias alias-3 status running ssh sandbox@hand-3.example desktop u3.ts.net:3389",
     ]);
-    expect(h.stderr()).toContain("agro hands create: warning: hand u2 desktop state unknown: desktop read broke\n");
+    expect(h.stderr()).toContain("agro node create: warning: hand u2 desktop state unknown: desktop read broke\n");
     expect(h.stderr()).not.toContain("of 3:");
   });
 
@@ -2262,7 +2918,7 @@ describe("agro hands create --count", () => {
       onStatus(fakeHand(k, "queued"));
       return Promise.resolve({ ok: true, value: fakeHand(k) });
     });
-    const status = await createMany(h.io, fakeDeps(h), provider, "agro hands create", { sshKeyIds: [] }, 3, undefined, true);
+    const status = await createMany(h.io, fakeDeps(h), provider, "agro node create", { sshKeyIds: [] }, 3, undefined, true);
     expect(status).toBe(0);
     expect(h.stdout().split("\n").map((line) => (line === "" ? "" : JSON.parse(line).id))).toEqual(["u1", "u2", "u3", ""]);
   });
@@ -2275,7 +2931,7 @@ describe("agro hands lifecycle", () => {
     status: 200,
     body: { node: { id: UUID, orgIndex: 96, alias: "tranquil-grove-j2r76c", status: "running", spec: "n4" } },
   };
-  const IDLE_ERROR = "agro hands lifecycle: --idle-timeout must be a whole number of minutes, off, or default\n";
+  const IDLE_ERROR = "agro node lifecycle: --idle-timeout must be a whole number of minutes, off, or default\n";
   const route = (calls: Recorded[]) => calls.map((c) => `${c.method} ${c.url}`);
 
   function view(overrides: Record<string, unknown> = {}): Reply {
@@ -2299,8 +2955,8 @@ describe("agro hands lifecycle", () => {
   it("lists lifecycle in HANDS_VERBS and states the verb and the create flag in the help", () => {
     expect(HANDS_VERBS).toContain("lifecycle");
     const help = handsHelp("agro");
-    expect(help).toContain("agro hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]");
-    expect(help).toMatch(/agro hands create \[.*\[--idle-timeout <minutes\|off\|default>\] \[--json\]/);
+    expect(help).toContain("agro node lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]");
+    expect(help).toMatch(/agro node create \[.*\[--idle-timeout <minutes\|off\|default>\] \[--json\]/);
     expect(help).toContain(
       [
         "`lifecycle` prints the auto-pause setting of a console hand: the effective",
@@ -2413,7 +3069,7 @@ describe("agro hands lifecycle", () => {
       "the 422 range refusal",
       [NODE, { status: 422, body: { code: "LIFECYCLE_SETTING_OUT_OF_RANGE", error: "out of range" } }],
       ["--idle-timeout", "3"],
-      "--idle-timeout 3 is outside the allowed range for hand 96; run agro hands lifecycle 96 --operator to see the range",
+      "--idle-timeout 3 is outside the allowed range for hand 96; run agro node lifecycle 96 --operator to see the range",
     ],
     ["an unknown hand", [{ status: 404, body: { code: "NOT_FOUND", error: "Not found" } }], [], "HTTP 404 NOT_FOUND: Not found"],
   ] as [string, Reply[], string[], string][])("prints %s as one stderr line with --json and an empty stdout", async (_, replies, flags, line) => {
@@ -2421,7 +3077,7 @@ describe("agro hands lifecycle", () => {
       const h = harness([...replies]);
       expect(await runHands(["lifecycle", "96", ...flags, ...json], h.io, h.deps)).toBe(1);
       expect(h.stdout()).toBe("");
-      expect(h.stderr()).toBe(`agro hands lifecycle: ${line}\n`);
+      expect(h.stderr()).toBe(`agro node lifecycle: ${line}\n`);
     }
   });
 
@@ -2446,9 +3102,9 @@ describe("agro hands lifecycle", () => {
   });
 
   it.each([
-    [["lifecycle"], `agro hands lifecycle: ${HAND_MISSING}\n`, ["pause"]],
-    [["lifecycle", "4", "5"], "agro hands lifecycle: takes exactly one hand\n", ["pause", "4", "5"]],
-    [["lifecycle", "4", "--all"], 'agro hands lifecycle: unknown flag "--all"\n', ["pause", "4", "--all"]],
+    [["lifecycle"], `agro node lifecycle: ${HAND_MISSING}\n`, ["pause"]],
+    [["lifecycle", "4", "5"], "agro node lifecycle: takes exactly one hand\n", ["pause", "4", "5"]],
+    [["lifecycle", "4", "--all"], 'agro node lifecycle: unknown flag "--all"\n', ["pause", "4", "--all"]],
   ])("refuses %j with the same message as pause", async (args, message, pauseArgs) => {
     const h = harness([NODE, view()]);
     expect(await runHands(args, h.io, h.deps)).toBe(1);
@@ -2460,10 +3116,10 @@ describe("agro hands lifecycle", () => {
   });
 
   it.each([
-    [["--provider", "exedev", "lifecycle", "box"], "agro hands lifecycle: lifecycle applies only to console hands\n"],
-    [["--provider", "docker", "lifecycle", "box", "--idle-timeout", "30"], "agro hands lifecycle: lifecycle applies only to console hands\n"],
-    [["--provider", "exedev", "create", "--idle-timeout", "30"], "agro hands create: --idle-timeout applies only to console hands\n"],
-    [["create", "--provider", "docker", "--idle-timeout=30"], "agro hands create: --idle-timeout applies only to console hands\n"],
+    [["--provider", "exedev", "lifecycle", "box"], "agro node lifecycle: lifecycle applies only to console hands\n"],
+    [["--provider", "docker", "lifecycle", "box", "--idle-timeout", "30"], "agro node lifecycle: lifecycle applies only to console hands\n"],
+    [["--provider", "exedev", "create", "--idle-timeout", "30"], "agro node create: --idle-timeout applies only to console hands\n"],
+    [["create", "--provider", "docker", "--idle-timeout=30"], "agro node create: --idle-timeout applies only to console hands\n"],
   ])("refuses %j before any provider command or request", async (args, message) => {
     const runs: string[][] = [];
     const h = harness([NODE], {
@@ -2484,11 +3140,11 @@ describe("agro hands argument validation without credentials", () => {
   const loggedOut = () => harness([{ status: 200, body: {} }], { readFile: brainFiles({}).readFile, readCredentials: noCredentials });
 
   it.each([
-    [["lifecycle", "96", "--idle-timeout", "1.5"], `agro hands lifecycle: ${IDLE_ERROR}\n`],
-    [["lifecycle"], `agro hands lifecycle: ${HAND_MISSING}\n`],
-    [["lifecycle", "4", "5"], "agro hands lifecycle: takes exactly one hand\n"],
-    [["lifecycle", "4", "--all"], 'agro hands lifecycle: unknown flag "--all"\n'],
-    [["create", "--idle-timeout", "1.5"], `agro hands create: ${IDLE_ERROR}\n`],
+    [["lifecycle", "96", "--idle-timeout", "1.5"], `agro node lifecycle: ${IDLE_ERROR}\n`],
+    [["lifecycle"], `agro node lifecycle: ${HAND_MISSING}\n`],
+    [["lifecycle", "4", "5"], "agro node lifecycle: takes exactly one hand\n"],
+    [["lifecycle", "4", "--all"], 'agro node lifecycle: unknown flag "--all"\n'],
+    [["create", "--idle-timeout", "1.5"], `agro node create: ${IDLE_ERROR}\n`],
   ])("refuses %j with exit 1 before the credential lookup", async (args, message) => {
     const h = loggedOut();
     expect(await runHands(["--operator", ...args], h.io, h.deps)).toBe(1);
@@ -2538,7 +3194,7 @@ describe("agro hands create --idle-timeout", () => {
   it.each([["1.5"], ["0"], ["soon"]])("refuses --idle-timeout %j and sends no request", async (value) => {
     const h = harness([QUEUED, RUNNING]);
     expect(await runHands(["create", "--idle-timeout", value], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: --idle-timeout must be a whole number of minutes, off, or default\n");
+    expect(h.stderr()).toBe("agro node create: --idle-timeout must be a whole number of minutes, off, or default\n");
     expect(h.calls).toEqual([]);
   });
 
@@ -2547,8 +3203,377 @@ describe("agro hands create --idle-timeout", () => {
     expect(await runHands(["create", "--idle-timeout", "off"], h.io, h.deps)).toBe(1);
     expect(h.calls).toHaveLength(1);
     expect(h.stderr()).toBe(
-      "agro hands create: --idle-timeout off is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range\n",
+      "agro node create: --idle-timeout off is outside the allowed range for this account; run agro node lifecycle <hand> --operator to see the range\n",
     );
     expect(h.stdout()).toBe("");
+  });
+});
+
+describe("agro hands create --desc", () => {
+  const CREATED = { status: 202, body: { id: "u9", status: "queued" } };
+  const RUNNING_LYNX = { status: 200, body: { id: "u9", status: "running", orgIndex: 7, alias: "calm-lynx", sshHost: "hand-7.example" } };
+
+  it("stores the description under the console hand that list shows", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create", "--desc", "api work"], f.io, f.deps)).toBe(0);
+    expect(f.calls[0].body).toEqual({ profile: "sandbox" });
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:calm-lynx": "api work" });
+    const listed = fleet([{ status: 200, body: [RUNNING_LYNX.body] }], {}, { userHome: () => f.home });
+    expect(await runHands(["list", "--provider", "console", "--json"], listed.io, listed.deps)).toBe(0);
+    expect(JSON.parse(listed.stdout())).toMatchObject([{ alias: "calm-lynx", provider: "console", desc: "api work" }]);
+  });
+
+  it("accepts --desc=<text>", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create", "--desc=api work"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:calm-lynx": "api work" });
+  });
+
+  it("gives each hand of --count the same description", async () => {
+    let posted = 0;
+    const fetchStub = (async (input: string | URL | Request, init?: RequestInit) => {
+      if ((init?.method ?? "GET") === "POST") {
+        posted += 1;
+        return new Response(JSON.stringify({ id: `u${posted}`, status: "queued" }), { status: 202 });
+      }
+      const id = String(input).slice(String(input).lastIndexOf("/") + 1);
+      const k = Number(id.slice(1));
+      return new Response(JSON.stringify({ id, status: "running", orgIndex: 40 + k, alias: `alias-${k}`, sshHost: "h" }), { status: 200 });
+    }) as typeof fetch;
+    const f = fleet([], {}, { fetch: fetchStub });
+    expect(await runHands(["create", "--ssh-key", "key-1", "--count", "2", "--desc", "batch"], f.io, f.deps)).toBe(0);
+    expect(posted).toBe(2);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:alias-1": "batch", "console:alias-2": "batch" });
+  });
+
+  it("stores the description of an exedev hand", async () => {
+    const calls: string[][] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      calls.push([cmd, ...args]);
+      if (args.includes("whoami")) return { status: 0, stdout: "{}" };
+      if (args.includes("ls")) {
+        return { status: 0, stdout: JSON.stringify({ vms: [{ vm_name: "fresh", ssh_dest: "fresh.exe.xyz", status: "running", tags: ["agro-hand"] }] }) };
+      }
+      return { status: 0, stdout: JSON.stringify({ vm_name: "fresh", ssh_dest: "fresh.exe.xyz" }) };
+    };
+    const f = fleet([], {}, { run });
+    expect(await runHands(["create", "--provider", "exedev", "--name", "fresh", "--desc", "remote build"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("name: fresh\nssh host: fresh.exe.xyz\n");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:fresh": "remote build" });
+  });
+
+  it("stores the description of a docker hand", async () => {
+    const version = "0.41.1";
+    const ok = (stdout = ""): RunResult => ({ status: 0, stdout, stderr: "" });
+    const run: LifecycleRunner = (cmd, args) => {
+      if (cmd !== "docker") return { status: 0 };
+      const [first, second] = args;
+      if (first === "version") return ok("27.3.1\n");
+      if (first === "info") return ok(`${25 * 1024 ** 3} 32\n`);
+      if (first === "context") return ok("unix:///var/run/docker.sock\n");
+      if (first === "ps") return ok("");
+      if (first === "container" && second === "inspect") return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
+      if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
+        return { status: 1, stdout: "", stderr: "Error response from daemon: get x: no such volume\n" };
+      }
+      if (first === "volume" && second === "inspect") return ok("c0ffee\n");
+      if (first === "run") return ok(`${DOCKER_ID}\n`);
+      if (first === "exec") return ok(`added 1 package\n${version}\n`);
+      if (first === "port") return ok("127.0.0.1:49153\n");
+      return ok("");
+    };
+    const home = freshHome();
+    const keyPath = join(home, ".ssh", "id_ed25519.pub");
+    const f = fleet([], {}, {
+      userHome: () => home,
+      run,
+      version,
+      randomHex: () => "c0ffee",
+      exists: (path) => path === keyPath,
+      readFile: (path) => (path === keyPath ? "ssh-ed25519 AAAA brain@agro\n" : undefined),
+    });
+    expect(await runHands(["create", "--provider", "docker", "--name", "dev", "--desc", "local tests"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toContain("name: dev\n");
+    expect(readDescriptions({ env: {}, home })).toEqual({ "docker:dev": "local tests" });
+  });
+
+  it("reports the created hand and exits 1 when the description write fails", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(descriptionsPath({}, f.home), "{", "utf8");
+    expect(await runHands(["create", "--desc", "api work"], f.io, f.deps)).toBe(1);
+    expect(f.stdout()).toBe("index: 7\nalias: calm-lynx\nssh host: calm-lynx\n");
+    expect(f.stderr()).toContain(`agro node create: ${descriptionsPath({}, f.home)}: malformed JSON`);
+  });
+
+  it("refuses --desc without a value before any request", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create", "--desc"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("agro node create: --desc requires a value\n");
+    expect(f.calls).toEqual([]);
+  });
+
+  it("writes no description without --desc", async () => {
+    const f = fleet([CREATED, RUNNING_LYNX]);
+    expect(await runHands(["create"], f.io, f.deps)).toBe(0);
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+});
+
+describe("agro hands describe", () => {
+  const OTTER = { id: "u1", orgIndex: 4, alias: "quiet-otter", status: "running", sshHost: "hand-4.example" };
+
+  it("is a hands verb", () => {
+    expect(HANDS_VERBS).toContain("describe");
+  });
+
+  it("resolves the hand through the console and stores the description under its list name", async () => {
+    const f = fleet([{ status: 200, body: OTTER }]);
+    expect(await runHands(["describe", "--provider", "console", "4", "api work"], f.io, f.deps)).toBe(0);
+    expect(f.calls.map((c) => `${c.method} ${c.url}`)).toEqual(["GET https://brain-console.example/api/nodes/4"]);
+    expect(f.stdout()).toBe("described quiet-otter\n");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "console:quiet-otter": "api work" });
+  });
+
+  it("uses --provider to select the provider", async () => {
+    const f = fleet([{ status: 200 }]);
+    expect(await runHands(["describe", "--provider", "exedev", "vm-a", "remote build"], f.io, f.deps)).toBe(0);
+    expect(f.calls).toEqual([]);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:vm-a": "remote build" });
+  });
+
+  it("ignores hands.provider from the host config and finds the hand on its provider", async () => {
+    const f = fleet([{ status: 200 }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(join(f.home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider: "exedev" } })}\n`, "utf8");
+    expect(await runHands(["describe", "vm-a", "remote build"], f.io, f.deps)).toBe(0);
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ "exedev:vm-a": "remote build" });
+  });
+
+  it("exits 1 and writes nothing when the provider does not resolve the hand", async () => {
+    const f = fleet([{ status: 404, body: { error: "not found" } }]);
+    expect(await runHands(["describe", "--provider", "console", "99", "nothing"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("agro node describe: ");
+    expect(f.stdout()).toBe("");
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("exits 1 and writes nothing for an unknown exedev hand", async () => {
+    const f = fleet([{ status: 200 }]);
+    expect(await runHands(["describe", "--provider", "exedev", "vm-gone", "x"], f.io, f.deps)).toBe(1);
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it.each([
+    [[], HAND_MISSING],
+    [["4"], "describe takes <hand> and <text>"],
+    [["4", "a", "b"], "describe takes <hand> and <text>"],
+    [["4", ""], "describe takes <hand> and <text>"],
+    [["4", "--bogus", "a"], 'unknown flag "--bogus"'],
+  ])("refuses %j before any request", async (tokens, error) => {
+    const f = fleet([{ status: 200, body: OTTER }]);
+    expect(await runHands(["describe", ...tokens], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(`agro node describe: ${error}\n`);
+    expect(f.calls).toEqual([]);
+  });
+
+  it("exits 1 with the store error on stderr", async () => {
+    const f = fleet([{ status: 200, body: OTTER }]);
+    mkdirSync(join(f.home, ".agro"), { recursive: true });
+    writeFileSync(descriptionsPath({}, f.home), "[]", "utf8");
+    expect(await runHands(["describe", "--provider", "console", "4", "api work"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(`agro node describe: ${descriptionsPath({}, f.home)}: expected a JSON object of descriptions\n`);
+    expect(f.stdout()).toBe("");
+  });
+
+  it("is listed with --desc in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain('agro node describe <hand> "<text>"');
+    expect(help).toContain('[--desc "<text>"]');
+  });
+});
+
+describe("agro hands describe without --provider", () => {
+  function configured(home: string, provider: string | undefined): void {
+    if (provider === undefined) return;
+    mkdirSync(join(home, ".agro"), { recursive: true });
+    writeFileSync(join(home, ".agro", "config.json"), `${JSON.stringify({ version: 1, hands: { provider } })}\n`, "utf8");
+  }
+
+  it.each([
+    ["alpha", "docker", undefined],
+    ["alpha", "docker", "console"],
+    ["vm-a", "exedev", undefined],
+    ["vm-a", "exedev", "console"],
+  ])("finds %s on %s while hands.provider is %s", async (hand, provider, setting) => {
+    const f = fleet([{ status: 200, body: HANDS }]);
+    configured(f.home, setting);
+    expect(await runHands(["describe", hand, "local tests"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe(`described ${hand}\n`);
+    expect(f.stderr()).toBe("");
+    expect(readDescriptions({ env: {}, home: f.home })).toEqual({ [`${provider}:${hand}`]: "local tests" });
+  });
+
+  it("exits 1, names each provider, and writes nothing when the name is on two providers", async () => {
+    const f = fleet([{ status: 200, body: [...HANDS, { id: "u3", orgIndex: 7, alias: "alpha", status: "running", spec: "n2", sshHost: null }] }]);
+    expect(await runHands(["describe", "alpha", "x"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("`alpha` is ambiguous: hands with this name exist on console, docker");
+    expect(f.stdout()).toBe("");
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("exits 1 with a not-found message, the seen hands, and the failed providers", async () => {
+    const f = fleet([{ status: 200, body: HANDS }], { docker: true });
+    expect(await runHands(["describe", "ghost", "x"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("agro node describe: no hand named `ghost`\n");
+    expect(f.stderr()).toContain("  hands: quiet-otter, bold-heron, vm-a\n");
+    expect(f.stderr()).toContain("  not checked: docker failed");
+    expect(f.all()).not.toMatch(/HTTP|404/);
+    expect(f.stdout()).toBe("");
+    expect(existsSync(descriptionsPath({}, f.home))).toBe(false);
+  });
+
+  it("says in the help that describe without --provider finds the hand on any provider", () => {
+    expect(handsHelp("agro")).toMatch(/`describe` without\s+`--provider` finds <hand> on any provider/);
+  });
+});
+
+describe("agro hands update", () => {
+  const BRAIN_VERSION = "0.50.0";
+  const NEEDS_IMAGE =
+    "agro update: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; this node runs 1; nothing changed\n" +
+    "next (on the host): agro node recreate alpha\n";
+
+  function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}) {
+    const updates: string[][] = [];
+    const runner = fleetRunner(down);
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "ssh" && !args.includes("exe.dev")) {
+        updates.push(args);
+        expect(opts.stdio).toBe("capture");
+        return reply;
+      }
+      return runner.run(cmd, args, opts);
+    };
+    return { ...fleet([{ status: 200, body: HANDS }], down, { run, version: BRAIN_VERSION }), runner, updates };
+  }
+
+  it("is a hands verb listed in the help", () => {
+    expect(HANDS_VERBS).toContain("update");
+    expect(handsHelp("agro")).toContain("agro node update <hand> [--json]");
+  });
+
+  it("runs agro update --version <brain version> on the hand over SSH and prints the old and the new version", async () => {
+    const f = updating({ status: 0, stdout: "agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("alpha: 0.49.0 -> 0.50.0\n");
+    expect(f.stderr()).toBe("");
+    expect(f.updates).toHaveLength(1);
+    const args = f.updates[0];
+    expect(args.slice(args.indexOf("--") + 1)).toEqual(["sandbox@127.0.0.1", "bash -lc 'agro update --version 0.50.0'"]);
+    expect(args).toContain("Port=49153");
+  });
+
+  it("prints already at <version> when the hand runs the brain version", async () => {
+    const f = updating({ status: 0, stdout: "agro update: already at 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("alpha: already at 0.50.0\n");
+  });
+
+  it("prints updated to <version> when the hand names no old version", async () => {
+    const f = updating({ status: 0, stdout: "agro update: upgraded to 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("alpha: updated to 0.50.0\n");
+  });
+
+  it("prints the NEEDS-IMAGE line for the hand and agro hands recreate as the next step, and exits 1", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stdout()).toBe("");
+    expect(f.stderr()).toBe(
+      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
+        "next: agro node recreate alpha\n",
+    );
+  });
+
+  it("exits 1 and prints the hand error when the update on the hand fails", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: "agro update: npm view @mifune/agro@0.50.0 failed (exit 1)\n" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stdout()).toBe("");
+    expect(f.stderr()).toBe("alpha: npm view @mifune/agro@0.50.0 failed (exit 1)\n");
+    expect(f.updates).toHaveLength(1);
+  });
+
+  it("names the exit status when the hand prints no error", async () => {
+    const f = updating({ status: 255, stdout: "", stderr: "" });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("alpha: agro update --version 0.50.0 exited 255\n");
+  });
+
+  it.each([
+    [{ status: 0, stdout: "agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n", stderr: "" }, 0, { hand: "alpha", from: "0.49.0", to: "0.50.0", status: "updated" }],
+    [{ status: 0, stdout: "agro update: already at 0.50.0\n", stderr: "" }, 0, { hand: "alpha", from: "0.50.0", to: "0.50.0", status: "current" }],
+    [
+      { status: 1, stdout: "", stderr: NEEDS_IMAGE },
+      1,
+      {
+        hand: "alpha",
+        to: "0.50.0",
+        status: "needs-image",
+        error: "NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed",
+        next: "agro node recreate alpha",
+      },
+    ],
+    [{ status: 1, stdout: "", stderr: "agro update: no release\n" }, 1, { hand: "alpha", to: "0.50.0", status: "failed", error: "no release" }],
+  ])("prints one JSON line with --json for %j", async (reply, code, line) => {
+    const f = updating(reply);
+    expect(await runHands(["update", "alpha", "--json"], f.io, f.deps)).toBe(code);
+    expect(f.stderr()).toBe("");
+    expect(f.stdout().endsWith("\n")).toBe(true);
+    expect(f.stdout().trim().split("\n")).toHaveLength(1);
+    expect(JSON.parse(f.stdout())).toEqual(line);
+  });
+
+  it("finds the hand on any provider like agro shell and refuses an ambiguous name", async () => {
+    const f = fleet([{ status: 200, body: [...HANDS, { id: "u3", orgIndex: 7, alias: "alpha", status: "running", spec: "n2", sshHost: "h" }] }]);
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("`alpha` is ambiguous: hands with this name exist on console, docker");
+    expect(f.runner.calls.filter((call) => call.cmd === "ssh" && !call.args.includes("exe.dev"))).toEqual([]);
+  });
+
+  it("exits 1 with the seen hands for an unknown hand and runs nothing", async () => {
+    const f = updating({ status: 0, stdout: "", stderr: "" });
+    expect(await runHands(["update", "ghost"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("agro node update: no hand named `ghost`\n");
+    expect(f.stderr()).toContain("  hands: quiet-otter, bold-heron, vm-a, alpha\n");
+    expect(f.updates).toEqual([]);
+  });
+
+  it("exits 1 for a hand without an SSH host and runs nothing", async () => {
+    const f = updating({ status: 0, stdout: "", stderr: "" });
+    expect(await runHands(["update", "bold-heron"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toContain("hand bold-heron has no SSH host (status paused)");
+    expect(f.updates).toEqual([]);
+  });
+
+  it("resolves the hand with --provider", async () => {
+    const f = updating({ status: 0, stdout: "agro update: staged 0.50.0; verified; upgraded from 0.49.0 to 0.50.0\n", stderr: "" });
+    expect(await runHands(["update", "vm-a", "--provider", "exedev"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("vm-a: 0.49.0 -> 0.50.0\n");
+    expect(f.updates).toHaveLength(1);
+    expect(f.updates[0].slice(-2)).toEqual(["vm-a.exe.xyz", "bash -lc 'agro update --version 0.50.0'"]);
+  });
+
+  it.each([
+    [[], HAND_MISSING],
+    [["alpha", "beta"], "takes exactly one hand"],
+    [["alpha", "--bogus"], 'unknown flag "--bogus"'],
+    [["alpha", "--version", "0.50.0"], 'unknown flag "--version"'],
+  ])("refuses %j before any lookup", async (tokens, error) => {
+    const f = updating({ status: 0, stdout: "", stderr: "" });
+    expect(await runHands(["update", ...tokens], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(`agro node update: ${error}\n`);
+    expect(f.calls).toEqual([]);
+    expect(f.runner.calls).toEqual([]);
   });
 });

@@ -62,10 +62,13 @@ Usage:
   bash install.sh
 
 Installs the prebuilt single-file 'agro' artifact to ~/.local/bin/agro. Nothing
-is cloned or built on this host. Then: agro sandbox install docker
+is cloned or built on this host. The artifact must match the SHA-256 checksum
+published next to it at <artifact URL>.sha256; on a mismatch nothing is installed.
+Then: agro node create --provider docker --profile brain (on the host)
 
 Prerequisites:
   curl
+  sha256sum or shasum (to verify each download before it runs)
   Node.js >= 22   (to RUN 'agro'; if missing, this script offers to install fnm + Node 24)
   unzip           (to install fnm; added with apt-get as root or with passwordless sudo)
 
@@ -76,11 +79,14 @@ Flags:
 
 Env vars:
   AGRO_BIN_DIR         Where to install 'agro' (default: ~/.local/bin)
-  AGRO_JS_URL          Prebuilt artifact URL
+  AGRO_JS_URL          Prebuilt artifact URL; its checksum is read from <URL>.sha256
                        (default: $RELEASE_BASE/agro.js)
   AGRO_GITHUB_REPO     <owner>/<repo> whose latest GitHub release hosts the artifacts
                        (default: mifunedev/agro)
   AGRO_FNM_VERSION     fnm release tag for the Node install (default: v1.39.0)
+  AGRO_FNM_INSTALL_SHA256
+                       SHA-256 of the fnm installer script; required when
+                       AGRO_FNM_VERSION is not the default
   FNM_DIR              Where fnm and its Node versions live (default: ~/.local/share/fnm)
   AGRO_ASSUME_YES      Non-empty accepts prompts (same as --yes)
 
@@ -111,11 +117,38 @@ done
 
 AGRO_BIN_DIR="$(agro_env BIN_DIR "$HOME/.local/bin" | cut -f2-)"
 AGRO_JS_URL="$(agro_env JS_URL "$RELEASE_BASE/agro.js" | cut -f2-)"
-AGRO_FNM_VERSION="$(agro_env FNM_VERSION "v1.39.0" | cut -f2-)"
+DEFAULT_FNM_VERSION="v1.39.0"
+DEFAULT_FNM_INSTALL_SHA256="a732195fcf0e69199a21043b9e987a0240d4b12488850c6b13abf2b3b517b522"
+AGRO_FNM_VERSION="$(agro_env FNM_VERSION "$DEFAULT_FNM_VERSION" | cut -f2-)"
+AGRO_FNM_INSTALL_SHA256="$(agro_env FNM_INSTALL_SHA256 "" | cut -f2-)"
+if [ -z "$AGRO_FNM_INSTALL_SHA256" ] && [ "$AGRO_FNM_VERSION" = "$DEFAULT_FNM_VERSION" ]; then
+  AGRO_FNM_INSTALL_SHA256="$DEFAULT_FNM_INSTALL_SHA256"
+fi
 FNM_DIR="${FNM_DIR:-$HOME/.local/share/fnm}"
 export FNM_DIR="${FNM_DIR%/}"
 
 node_major() { node -p 'process.versions.node.split(".")[0]' 2>/dev/null || echo 0; }
+
+has_sha256_tool() { command -v sha256sum >/dev/null 2>&1 || command -v shasum >/dev/null 2>&1; }
+
+sha256_of() {
+  local sum
+  if command -v sha256sum >/dev/null 2>&1; then
+    sum="$(sha256sum "$1")"
+  elif command -v shasum >/dev/null 2>&1; then
+    sum="$(shasum -a 256 "$1")"
+  else
+    return 1
+  fi
+  printf '%s\n' "${sum%% *}"
+}
+
+verify_sha256() {
+  local file="$1" expected="$2" what="$3" actual
+  [[ "$expected" =~ ^[0-9a-f]{64}$ ]] || die "No valid SHA-256 checksum for $what. Nothing was installed."
+  actual="$(sha256_of "$file")" || die "sha256sum or shasum is required to verify $what. Nothing was installed."
+  [ "$actual" = "$expected" ] || die "SHA-256 mismatch for $what: expected $expected, got $actual. Nothing was installed."
+}
 
 ensure_unzip() {
   command -v unzip >/dev/null 2>&1 && return 0
@@ -151,8 +184,13 @@ install_node_via_fnm() {
   banner "Installing fnm + Node 24"
   if [ ! -x "$FNM_DIR/fnm" ]; then
     ensure_unzip
-    curl -fsSL "https://raw.githubusercontent.com/Schniz/fnm/${AGRO_FNM_VERSION}/.ci/install.sh" \
-      | bash -s -- --install-dir "$FNM_DIR" --skip-shell --force-no-brew --release "$AGRO_FNM_VERSION" \
+    local installer="$TMP/fnm-install.sh"
+    [ -n "$AGRO_FNM_INSTALL_SHA256" ] \
+      || die "No SHA-256 checksum for the fnm $AGRO_FNM_VERSION installer. Set AGRO_FNM_INSTALL_SHA256 and re-run. Nothing was installed."
+    curl -fsSL "https://raw.githubusercontent.com/Schniz/fnm/${AGRO_FNM_VERSION}/.ci/install.sh" -o "$installer" \
+      || die "Could not download the fnm $AGRO_FNM_VERSION installer."
+    verify_sha256 "$installer" "$AGRO_FNM_INSTALL_SHA256" "the fnm $AGRO_FNM_VERSION installer"
+    bash "$installer" --install-dir "$FNM_DIR" --skip-shell --force-no-brew --release "$AGRO_FNM_VERSION" \
       || die "Could not install fnm $AGRO_FNM_VERSION into $FNM_DIR."
   fi
   export PATH="$FNM_DIR:$PATH"
@@ -218,17 +256,23 @@ printf "${CYAN}║       AGRO — install 'agro' CLI      ║${NC}\n"
 printf "${CYAN}╚══════════════════════════════════════╝${NC}\n\n"
 
 command -v curl >/dev/null 2>&1 || die "curl is required to download the 'agro' artifact. Install curl and re-run, or use: npm install -g @mifune/agro"
-
-ensure_node
+has_sha256_tool || die "sha256sum or shasum is required to verify the 'agro' artifact. Install one and re-run, or use: npm install -g @mifune/agro"
 
 TMP="$(mktemp -d)"
 trap 'cleanup' EXIT
 
+ensure_node
+
 banner "Fetching the 'agro' CLI"
 fetch_failed="Could not download a valid 'agro' artifact from $AGRO_JS_URL. Retry later, set AGRO_JS_URL to a reachable release asset, or install with: npm install -g @mifune/agro"
 curl -fsSL "$AGRO_JS_URL" -o "$TMP/agro.js" 2>/dev/null || die "$fetch_failed"
+curl -fsSL "$AGRO_JS_URL.sha256" -o "$TMP/agro.js.sha256" 2>/dev/null \
+  || die "Could not download the SHA-256 checksum $AGRO_JS_URL.sha256. Refusing to install an unverified 'agro'. Nothing was installed."
+expected_sha256=""
+read -r expected_sha256 _ < "$TMP/agro.js.sha256" || true
+verify_sha256 "$TMP/agro.js" "$expected_sha256" "$AGRO_JS_URL"
 head -n1 "$TMP/agro.js" | grep -q '^#!' || die "$fetch_failed"
-ok "Downloaded prebuilt 'agro' from $AGRO_JS_URL"
+ok "Downloaded prebuilt 'agro' from $AGRO_JS_URL (SHA-256 verified)"
 
 banner "Installing 'agro' to $AGRO_BIN_DIR/agro"
 mkdir -p "$AGRO_BIN_DIR"
@@ -256,10 +300,10 @@ ok "agro $("$AGRO_BIN_DIR/agro" --version 2>/dev/null || echo '(run: agro --vers
 cat <<DONEEOF
 
 Next steps:
-  agro sandbox install docker   # create and start a sandbox (needs Docker + Compose)
-  agro shell <name>             # open a shell in it
-  agro tool install herdr       # then run: herdr
-  agro update                   # upgrade this installed CLI later
+  agro node create --provider docker --profile brain     # create and start a brain on the host (needs Docker)
+  agro node shell <name>                                # open a shell in it
+  agro tool install herdr                               # then run: herdr
+  agro update                                           # upgrade this installed CLI later
 
 'agro' is a single file at $AGRO_BIN_DIR/agro — nothing was cloned or built.
 DONEEOF

@@ -99,11 +99,15 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **host** means the laptop or VM that runs Docker and the root lifecycle commands.
 - **sandbox** means the project container defined by `.devcontainer/` and the
   persistent agent environment inside it.
-- **brain** means the AGRO node that holds the operator's projects and history
-  and creates hands.
-- **hand** means a node that a brain creates and manages through `agro hands`.
+- **profile** means the role of a node: `base`, `hand`, or `brain`.
+- **base** means a node with no `agro` and no Docker socket.
+- **brain** means the node with the `brain` profile. A brain has `agro`, the
+  Docker socket, a workspace, and a harness. A brain holds the operator's
+  projects and history and creates hands through `agro node`.
+- **hand** means a node with the `hand` profile. A hand has `agro` and no Docker
+  socket. A brain creates and manages each hand through `agro node`.
 - **console node** means an agro-console node created with operator authority
-  through `agro hands --provider console --operator` or the credentials fallback.
+  through `agro node --provider console --operator` or the credentials fallback.
 - **harness folder** means `~/.agro/workspaces/harness` on the host. A sandbox
   started from the harness folder shows the folder at `/home/sandbox/harness`.
   The supervisor and the advisors it spawns start from the harness folder. See
@@ -178,11 +182,11 @@ explanations in `docs/` and reusable procedures in canonical skills.
 
 Use the lifecycle in this order:
 
-1. Run `agro sandbox install docker` on the host.
-2. Run `agro shell <name>`.
+1. Run `agro node create --provider docker --docker-socket` on the host.
+2. Run `agro node shell <name>`.
 3. Run `agro tool install herdr`, then `herdr`.
 4. Run `gh auth login && gh auth setup-git` once from the first Herdr pane.
-5. Run `agro ps <name>` on the host to verify the container.
+5. Run `agro node list` on the host to verify the container.
 
 Run `agro destroy <name>` only for operator-authorized teardown.
 

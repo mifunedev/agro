@@ -2,7 +2,7 @@ import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
-import { HANDS_VERBS, isOneOf } from "../command-table.js";
+import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
 import {
   brainConsoleUrlPath,
   brainTokenPath,
@@ -29,11 +29,36 @@ import {
   type IdleTimeoutSetting,
   type LocalSshKey,
 } from "../lib/hands/console-provider.js";
-import { createDockerProvider, dockerPreflight, HAND_LABEL, HAND_PREFIX, type DockerDeps } from "../lib/hands/docker-provider.js";
+import {
+  createDockerProvider,
+  DOCKER_SOCKET,
+  dockerPreflight,
+  isDockerHandProvider,
+  HAND_LABEL,
+  HAND_PREFIX,
+  handInstallSet,
+  specMeaningNotice,
+  type ContainerChange,
+  type DockerDeps,
+  type DockerHandProvider,
+} from "../lib/hands/docker-provider.js";
 import { createExedevProvider, exedevPreflight, HAND_TAG } from "../lib/hands/exedev-provider.js";
 import {
+  descriptionKey,
+  prune,
+  readDescriptions,
+  setDescription,
+  staleKey,
+  type DescriptionStoreOptions,
+  type Descriptions,
+  type StaleName,
+} from "../lib/hands/descriptions.js";
+import {
   brainHarnessRoot,
+  DOCKER_PROFILES,
   HAND_PROFILES,
+  handName,
+  type DockerProfile,
   type HandProfile,
   resolveHandProviderId,
   retiredHandsNotice,
@@ -42,7 +67,8 @@ import {
   type HandOutcome,
   type HandProvider,
 } from "../lib/hands/provider.js";
-import { DOCKERENV_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
+import { harnessIds } from "../lib/harnesses/catalog.js";
+import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../lib/execution/detect.js";
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
@@ -69,6 +95,7 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--idle-timeout",
 ] as const;
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const DOCKER_ONLY_SIZE_FLAGS = ["--cpus", "--memory"] as const;
 
 export const HAND_MISSING =
   "no <hand> given — an unquoted #<index> starts a shell comment; write the bare index (4) or quote '#4'";
@@ -78,6 +105,8 @@ export type HandsIO = ConsoleIO;
 const RDP_PORT = 3389;
 const DESKTOP_READY_TIMEOUT_MS = 120 * 1000;
 const DESKTOP_POLL_INTERVAL_MS = 5000;
+export const PREFLIGHT_TIMEOUT_MS = 5_000;
+export const LIST_TIMEOUT_MS = 15_000;
 const MAX_COUNT = 10;
 const POSITIVE_INTEGER = /^[1-9]\d*$/;
 const COUNT_RANGE_ERROR = `--count must be an integer from 1 to ${MAX_COUNT}`;
@@ -92,6 +121,8 @@ export interface HandsDeps extends ConsolePollDeps {
   readFile: (path: string) => string | undefined;
   readCredentials: () => ConsoleCredentials | undefined;
   confirm: (question: string) => Promise<boolean>;
+  ask: (question: string) => Promise<string>;
+  interactive: () => boolean;
   run: LifecycleRunner;
   exists: (path: string) => boolean;
   hostname: () => string;
@@ -138,7 +169,7 @@ function sameHost(host: string, sshHost: string): boolean {
   return found === expected || found.startsWith(`${expected}.`);
 }
 
-function sshOptions(hand: Hand): string[] {
+export function sshOptions(hand: Hand): string[] {
   const port = hand.sshPort === undefined ? [] : ["-o", `Port=${hand.sshPort}`];
   return ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${hand.hostKeyAlias}`, ...port];
 }
@@ -172,6 +203,8 @@ function defaultDeps(): HandsDeps {
     pollDelayMs: nodePollDelayMs,
     timeoutMs: NODE_READY_TIMEOUT_MS,
     confirm: (question) => prompt.confirm(question, false),
+    ask: prompt.ask,
+    interactive: () => process.stdin.isTTY === true,
     run: spawnRunner,
     exists: (path) => existsSync(path),
     hostname: () => hostname(),
@@ -186,19 +219,25 @@ function defaultDeps(): HandsDeps {
 }
 
 export function handsHelp(bin: string): string {
-  return `${bin} hands — Create and manage hands and console VMs from a brain or an operator host
+  return `${bin} node — Create and manage hands and console VMs from a brain or an operator host
 
 Usage:
-  ${bin} hands list [--json]
-  ${bin} hands create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>]
-  ${bin} hands fork <hand> [--spec <spec>] [--name <name>]
-  ${bin} hands pause <hand>
-  ${bin} hands resume <hand>
-  ${bin} hands destroy <hand> [--yes]
-  ${bin} hands exec <hand> [--project <owner>/<repo>] -- <command...>
-  ${bin} hands fetch <hand> --project <owner>/<repo>
-  ${bin} hands check [--ssh-key <uuid>]...
-  ${bin} hands lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
+  ${bin} node list [--provider console|exedev|docker] [--all] [--json]
+  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
+  ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]
+  ${bin} node fork <hand> [--spec <spec>] [--name <name>]
+  ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
+  ${bin} node recreate <hand> [--discard-container-changes] [--docker-socket]
+  ${bin} node update <hand> [--json]
+  ${bin} node pause <hand>
+  ${bin} node resume <hand>
+  ${bin} node destroy <name> [--yes] [--keep-volume]
+  ${bin} node describe <hand> "<text>"
+  ${bin} node exec <hand> [--project <owner>/<repo>] -- <command...>
+  ${bin} node fetch <hand> --project <owner>/<repo>
+  ${bin} node check [--ssh-key <uuid>]...
+  ${bin} node lifecycle <hand> [--idle-timeout <minutes|off|default>] [--json]
+  ${bin} node shell [name]
 
 Providers:
   \`hands.provider\` in the host config \${AGRO_HOME:-~/.agro}/config.json
@@ -206,6 +245,45 @@ Providers:
   Run \`${bin} config set hands.provider exedev\` to select exe.dev hands.
   \`--provider console|exedev|docker\` selects the provider for one call and
   overrides \`hands.provider\`. Put it before or after the verb.
+
+Listing:
+  \`list\` without \`--provider\` ignores \`hands.provider\`. It runs the
+  preflight and the list of console, exedev, and docker, in that order.
+  Each preflight stops after ${PREFLIGHT_TIMEOUT_MS / 1000} seconds and each list after
+  ${LIST_TIMEOUT_MS / 1000} seconds. Console fails without a sign-in. A failed provider
+  prints \`skipped <provider>: <reason>\` on stderr. \`list\` exits 0 when at
+  least one provider answers, else 1. With \`--provider <p>\`, \`list\` shows
+  only provider <p> and exits 2 when its preflight fails.
+  \`list\` prints one table with NAME, PROVIDER, PROFILE, SIZE, and STATUS.
+  A - marks a value that the provider does not supply or that agro cannot
+  read. An exe.dev row has no PROFILE and no SIZE. SIZE is the spec name. For
+  a docker hand whose container limits differ from the \`--spec\` table, SIZE
+  is the limits, for example 2c/4g for 2 CPUs and 4 GiB.
+  \`list --json\` prints the keys of each provider plus provider, profile,
+  size, and desc. An absent value is null. desc is the description of the
+  hand in \${AGRO_HOME:-~/.agro}/hands.json.
+  \`list\` removes the descriptions of the hands that an answering provider
+  no longer lists.
+
+Descriptions:
+  \`create --desc "<text>"\` stores <text> as the description of each created
+  hand. \`describe <hand> "<text>"\` finds <hand> and stores <text> as its
+  description. \`describe\` without \`--provider\` finds <hand> on any provider,
+  like \`list\`. With \`--provider <p>\`, it finds <hand> with provider <p>
+  only. Both verbs write \${AGRO_HOME:-~/.agro}/hands.json. \`describe\` exits
+  1 and writes nothing when it does not find <hand> or when hands with the
+  name exist on two or more providers. When the write fails, \`create\`
+  still prints the created hands, and both verbs exit 1.
+
+Updates:
+  \`update <hand>\` finds <hand> like \`describe\` and runs
+  \`agro update --version <brain version>\` on it over SSH. It prints
+  \`<hand>: <old> -> <new>\`, or \`<hand>: already at <version>\`, and exits 0.
+  When the hand needs a new image, it prints the NEEDS-IMAGE line and
+  \`next: ${bin} node recreate <hand>\`, and exits 1. When the update on the
+  hand fails, it prints the hand error and exits 1; the hand keeps its old
+  version. \`--json\` prints one JSON line with hand, from, to, status
+  (updated, current, needs-image, or failed), error, and next.
 
 Authority:
   Console hands run with brain authority or operator authority.
@@ -236,7 +314,8 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-\`--profile\` sets the hand profile. The profile defaults to sandbox.
+For a console hand, \`--profile agro|sandbox\` sets the hand profile. The
+profile defaults to sandbox.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
@@ -292,14 +371,14 @@ hands reach \`running\`, else 1. With N equal to 1, the output does not change.
 be disposable: the console refuses \`--profile agro --disposable\` with
 HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED. On a disposable hand, \`pause\`,
 \`resume\`, and \`fork\` exit 1 when the console returns
-HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} hands destroy <hand>\`.
+HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} node destroy <hand>\`.
 The platform deletes a running disposable hand at the end of the
 credit grace window after the low-balance email, or at the end of the
 free-tier allowance.
 
 \`fork\` copies a hand with its credentials. The fork takes the spec of the
 source unless --spec is given. When the console names the fork, \`fork\`
-waits for it like \`create\`. Otherwise, run \`${bin} hands list\` to find it.
+waits for it like \`create\`. Otherwise, run \`${bin} node list\` to find it.
 
 \`lifecycle\` prints the auto-pause setting of a console hand: the effective
 idle timeout, the stored value, the range of the tier, and the last
@@ -361,32 +440,115 @@ containers. The verbs need no console token. They exit 2 when
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
-goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec nN\` gives
-the hand N CPUs and 2N GiB memory. The default is n2. Swap is off. \`create\`
-and \`fork\` exit 1 when the memory caps of all hands would pass 75% of the
-host memory. \`fork\` needs a stopped source; run \`${bin} hands pause\`
-first. It runs \`docker commit\` and copies the hand volume. The fork takes
-the spec of the source unless --spec is given. \`pause\` runs \`docker stop\`.
+goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec\` takes
+n2 (1 CPU, 2 GiB), n4 (2 CPUs, 4 GiB), n8 (4 CPUs, 8 GiB), n16 (4 CPUs,
+16 GiB), n32 (8 CPUs, 32 GiB), or n64 (8 CPUs, 64 GiB). The default is n4.
+\`--cpus <n>\` sets the CPUs: a positive number up to the host CPU count,
+with at most two decimals. \`--memory <size>\` sets the memory: <N>g or <N>m,
+at least 512m. Each flag replaces the value of the spec. The label keeps the
+spec name. Swap is off. \`create\` and \`fork\` exit 1 when the memory
+caps of all hands would pass 75% of the host memory.
+\`fork\` needs a stopped source; run \`${bin} node pause\`
+first. It runs \`docker commit\` and copies the hand volume. The fork keeps
+the CPU and memory limits of the source unless --spec, --cpus, or --memory
+is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given. --disposable, --profile, --docker,
+confirmation unless --yes is given. Without a container, \`destroy\` keeps the
+hand volume and exits 1.
+For a brain, \`destroy\` asks for the typed brain name instead, and
+\`docker volume rm\` removes its home volume. Without a terminal, it exits 1
+unless --yes is given. --keep-volume keeps the home volume of a brain and
+applies to no other node. --disposable, --profile, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
-to \`create\` for console hands. \`list --json\` prints name, status, spec,
-sshHost, and sshPort.
+to \`create\` for console hands. \`list --json\` prints name, provider,
+profile, size, status, spec, sshHost, sshPort, desc, and installSet. spec is
+the spec label. installSet is the parsed
+/home/sandbox/.agro/install-set.json of a running hand, else null.
+
+\`recreate\` replaces the container of a docker hand with a container from
+the current \`docker run\` spec. The hand keeps its name, image, volume,
+spec, CPU and memory limits, network mode, and run state. First it runs \`docker diff\` on the old
+container and lists each changed path outside /home/sandbox, except the paths
+that the start script, the --init mount point, and SSH login records write.
+With such paths, \`recreate\` exits 1 and changes nothing.
+\`--discard-container-changes\` lists the paths and then recreates the hand.
+\`recreate\` renames the old container to ${HAND_PREFIX}<name>-recreate-old,
+starts the new container, and waits for sshd. On success it removes the old
+container. On failure it removes the new container and restores the old one.
+After an interrupted recreate, \`recreate <name>\` renames that backup back.
+It never removes the hand volume. It refuses a paused hand. \`recreate\` and
+\`--discard-container-changes\` apply only to docker hands.
+The host recreates a hand of either mode, and the new container keeps the
+mode of the old one. A brain in a container recreates only a hand of its
+own mode.
+
+\`recreate --docker-socket\` graduates a hand to a brain: the new container
+mounts the host Docker socket and keeps the name and the volume. The
+recreate runs first; when it refuses, nothing changes and no socket mounts.
+At each start, the container installs cc-safety-net in /usr/local and the
+Claude Code managed settings in /etc/claude-code as root, then gives the
+docker group the socket, then starts sshd. A later \`recreate\` of a brain
+keeps the socket. The socket is host root: the guards reduce accidents only.
+\`${bin} workspace create\` and \`${bin} harness install\` add their versions
+to the install set.
+
+For a docker node, \`--profile\` sets the role. The profile defaults to hand.
+A hand serves the dev environment: sshd and the pinned agro install. A base
+runs build and test: it has no sshd and no agro, and \`${bin} node shell\` and
+\`${bin} node exec\` reach it through docker exec from the host or a brain.
+\`fetch\`, \`update\`, \`--project\`, and \`--clone\` refuse a base. A brain holds
+the host Docker socket.
+
+\`create --profile brain\` creates a brain: on the host,
+\`${bin} node create --provider docker --name <brain> --profile brain\` starts
+mifunetu with the host Docker socket, the same start script as a graduated
+brain, and the pinned agro install. Then create runs \`${bin} workspace create\`
+and \`${bin} harness install <id>\` in the brain. \`--harness <id>\` selects the
+harness; the default is \`claude\`. --harness applies only to docker brains.
+After a graduation with \`recreate --docker-socket\`, run \`${bin} shell <brain>\`,
+\`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
+\`--docker-socket\` is an alias of \`--profile brain\` for one release.
+--docker-socket applies only to docker hands.
+
+\`create --volume <volume>\` mounts an existing home volume at /home/sandbox
+instead of a new hand volume. It refuses a volume that does not exist and a
+volume that any container uses, running or stopped. When the home has no
+~/.local/bin/agro, create runs the pinned agro install into it. Other home
+files stay. To move an agro-sbx brain to mifunetu, run on the host:
+\`${bin} node destroy <old> --keep-volume\`, then
+\`${bin} node create --provider docker --name <old> --profile brain --volume <old>_workspace\`,
+then \`${bin} shell <old>\`. The container is ${HAND_PREFIX}<old>.
+\`${bin} node destroy\` of a hand on such a
+volume removes the container and keeps the volume. \`${bin} node destroy\` of a
+brain removes its mounted home volume, <old>_workspace included, unless
+--keep-volume is given. --volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand by its container
 name on the agro-hands network. The provider connects the brain container
 to that network. Another brain reaches the hand on a port of 127.0.0.1 and
 needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
-the other mode created. A brain container needs a user-defined network that is
-not internal.
-\`create\` refuses the default bridge and internal networks. The verbs
-refuse a brain container with a custom host name.
+the other mode created.
+A brain container needs one of two host names: the first 12 characters of the
+container id, or ${HAND_PREFIX}<name>, which \`create --profile brain\` and
+\`recreate --docker-socket\` set. For ${HAND_PREFIX}<name>, the provider checks
+the container name, the configured host name, the label ${HAND_LABEL}, and the
+Docker socket mount. The verbs refuse each other host name.
+Only a brain container with the host name ${HAND_PREFIX}<name> can use the
+default bridge network, or agro-hands as its only network, for example after
+\`recreate --docker-socket\` of a hand. Each other brain container needs a
+user-defined network other than agro-hands that is not internal. The provider
+refuses host, none, and a brain with only internal networks (egress mode) for
+each host name.
+Only the host creates, recreates to, or destroys a docker brain. Inside a
+brain, where /etc/mifunetu-contract and the Docker socket exist,
+\`create --profile brain\`, \`recreate --docker-socket\`, \`recreate\` of a brain,
+and \`destroy\` of a brain exit 1 before any change.
 
 For a brain on the host, the remote hand-<name> has no port, and the port
-changes after \`pause\` and \`resume\`. Use \`${bin} hands fetch\` or
-\`${bin} hands exec\` for the remote. A plain \`git fetch hand-<name>\` does
+changes after \`pause\` and \`resume\`. Use \`${bin} node fetch\` or
+\`${bin} node exec\` for the remote. A plain \`git fetch hand-<name>\` does
 not know the published port.
 
 Projects:
@@ -415,8 +577,12 @@ prints the \`git remote set-url\` command that fixes it.
 `;
 }
 
+function redactor(token: string): (s: string) => string {
+  return (s) => s.split(token).join("[redacted]");
+}
+
 function hiding(io: HandsIO, token: string): HandsIO {
-  const hide = (s: string): string => s.split(token).join("[redacted]");
+  const hide = redactor(token);
   return { stdout: (s) => io.stdout(hide(s)), stderr: (s) => io.stderr(hide(s)) };
 }
 
@@ -453,118 +619,279 @@ function oneHand(tokens: string[], allowed: string[]): { ok: true; ref: string }
   return { ok: true, ref: refs[0] };
 }
 
+export interface HandSource {
+  provider: HandProviderId;
+  preflight(timeoutMs: number): Promise<HandOutcome<void>>;
+  list(timeoutMs: number): Promise<HandOutcome<Hand[]>>;
+}
+
+export interface ListedHand {
+  provider: HandProviderId;
+  hand: Hand;
+}
+
+export interface ProviderFailure {
+  provider: HandProviderId;
+  reason: string;
+}
+
+export interface HandFanOut {
+  rows: ListedHand[];
+  failures: ProviderFailure[];
+  answered: HandProviderId[];
+}
+
+export interface FanOutRequest {
+  sources: HandSource[];
+  stderr: (line: string) => void;
+  preflightMs?: number;
+  listMs?: number;
+}
+
+function withinLimit<T>(step: string, ms: number, work: () => Promise<HandOutcome<T>>): Promise<HandOutcome<T>> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<HandOutcome<T>>((resolve) => {
+    timer = setTimeout(() => resolve({ ok: false, error: `${step} timed out after ${ms} ms` }), ms);
+  });
+  const settled = Promise.resolve()
+    .then(work)
+    .catch((error: unknown): HandOutcome<T> => ({ ok: false, error: messageOf(error) }));
+  return Promise.race([settled, expired]).finally(() => clearTimeout(timer));
+}
+
+export function handsNamed(fanOut: HandFanOut, name: string): ListedHand[] {
+  return fanOut.rows.filter((row) => handName(row.hand) === name);
+}
+
+export function providersOf(rows: ListedHand[]): string {
+  return [...new Set(rows.map((row) => row.provider))].join(", ");
+}
+
+export async function listAllHands(request: FanOutRequest): Promise<HandFanOut> {
+  const preflightMs = request.preflightMs ?? PREFLIGHT_TIMEOUT_MS;
+  const listMs = request.listMs ?? LIST_TIMEOUT_MS;
+  const fanOut: HandFanOut = { rows: [], failures: [], answered: [] };
+  for (const source of request.sources) {
+    const ready = await withinLimit("preflight", preflightMs, () => source.preflight(preflightMs));
+    const listed = ready.ok ? await withinLimit("list", listMs, () => source.list(listMs)) : ready;
+    if (!listed.ok) {
+      fanOut.failures.push({ provider: source.provider, reason: listed.error });
+      request.stderr(`skipped ${source.provider}: ${listed.error}\n`);
+      continue;
+    }
+    fanOut.answered.push(source.provider);
+    fanOut.rows.push(...listed.value.map((hand) => ({ provider: source.provider, hand })));
+  }
+  return fanOut;
+}
+
+function boundedRun(run: LifecycleRunner, ms: number): LifecycleRunner {
+  const deadline = Date.now() + ms;
+  return (cmd, args, opts) => {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) return { status: null, error: { code: "ETIMEDOUT", message: `${cmd} not started: ${ms} ms limit passed` } };
+    return run(cmd, args, { ...opts, timeoutMs: Math.min(opts.timeoutMs ?? remaining, remaining) });
+  };
+}
+
+type CommandProviderId = Exclude<HandProviderId, "console">;
+
+function commandPreflight(provider: CommandProviderId, run: LifecycleRunner): HandOutcome<void> {
+  return provider === "docker" ? dockerPreflight(run) : exedevPreflight(run);
+}
+
+function commandProvider(provider: CommandProviderId, deps: HandsDeps): HandProvider {
+  return provider === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps);
+}
+
+function commandSource(deps: HandsDeps, provider: CommandProviderId): HandSource {
+  return {
+    provider,
+    preflight: async (ms) => commandPreflight(provider, boundedRun(deps.run, ms)),
+    list: (ms) => commandProvider(provider, { ...deps, run: boundedRun(deps.run, ms) }).list(),
+  };
+}
+
+function consoleSource(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): HandSource {
+  let listMs = LIST_TIMEOUT_MS;
+  let session: ConsoleSession | undefined;
+  const timed: HandsDeps = {
+    ...deps,
+    fetch: (input, init) => deps.fetch(input, { ...init, signal: AbortSignal.timeout(listMs) }),
+  };
+  return {
+    provider: "console",
+    preflight: async () => {
+      session = openConsole(io, timed, operator, prefix);
+      return session.ok ? { ok: true, value: undefined } : { ok: false, error: session.error };
+    },
+    list: async (ms) => {
+      if (session?.ok !== true) return { ok: false, error: "console is not open" };
+      listMs = ms;
+      const listed = await session.provider.list();
+      return listed.ok ? listed : { ok: false, error: session.redact(listed.error) };
+    },
+  };
+}
+
+function handSources(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): HandSource[] {
+  return [consoleSource(io, deps, operator, prefix), commandSource(deps, "exedev"), commandSource(deps, "docker")];
+}
+
+export function allHandSources(io: HandsIO, overrides: Partial<HandsDeps> = {}, prefix = "agro", operator = false): HandSource[] {
+  return handSources(io, { ...defaultDeps(), ...overrides }, operator, prefix);
+}
+
+interface ListFlags {
+  json: boolean;
+  all: boolean;
+}
+
+function listFlags(tokens: string[], io: HandsIO, prefix: string): ListFlags | undefined {
+  const extra = tokens.find((token) => token !== "--json" && token !== "--all");
+  if (extra === undefined) return { json: tokens.includes("--json"), all: tokens.includes("--all") };
+  io.stderr(`${prefix}: ${extra.startsWith("-") ? "unknown flag" : "unexpected argument"} "${extra}"\n`);
+  return undefined;
+}
+
+function providerRow(provider: HandProviderId, hand: Hand, run: LifecycleRunner): Record<string, unknown> {
+  if (provider === "exedev") return { name: hand.id, status: hand.status, sshHost: hand.sshHost };
+  if (provider === "docker") {
+    const { status, spec, sshHost } = hand;
+    return { name: handName(hand), status, spec, sshHost, sshPort: hand.sshPort ?? null, installSet: handInstallSet(run, hand) };
+  }
+  const { id, index, alias, name, profile, status, spec, sshHost } = hand;
+  return { id, index: index === null ? null : Number(index), alias, name, profile, status, spec, sshHost };
+}
+
+function rowSize({ provider, hand }: ListedHand): string | null {
+  return (provider === "console" ? hand.spec : hand.size) ?? null;
+}
+
+function descriptionStore(deps: HandsDeps): DescriptionStoreOptions {
+  return { env: deps.env, home: deps.userHome() };
+}
+
+function staleName(provider: HandProviderId, rows: ListedHand[]): StaleName {
+  const hands = rows.filter((row) => row.provider === provider).map((row) => row.hand);
+  if (provider !== "console") {
+    const live = new Set(hands.map(handName));
+    return (name) => !live.has(name);
+  }
+  const kept = new Set(hands.filter((hand) => hand.status !== "destroyed").map(handName));
+  const destroyed = new Set(hands.filter((hand) => hand.status === "destroyed").map(handName));
+  return (name) => destroyed.has(name) && !kept.has(name);
+}
+
+async function storedDescriptions(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut): Promise<Descriptions> {
+  const store = descriptionStore(deps);
+  let descriptions: Descriptions;
+  try {
+    descriptions = readDescriptions(store);
+  } catch (error) {
+    io.stderr(`${prefix}: ${messageOf(error)}\n`);
+    return {};
+  }
+  for (const provider of fanOut.answered) {
+    const stale = staleName(provider, fanOut.rows);
+    if (!Object.keys(descriptions).some(staleKey(provider, stale))) continue;
+    try {
+      await prune(provider, stale, store);
+    } catch (error) {
+      io.stderr(`${prefix}: ${messageOf(error)}\n`);
+    }
+  }
+  return descriptions;
+}
+
+async function printHands(io: HandsIO, deps: HandsDeps, prefix: string, fanOut: HandFanOut, flags: ListFlags): Promise<void> {
+  const descriptions = await storedDescriptions(io, deps, prefix, fanOut);
+  const shown = flags.all ? fanOut.rows : fanOut.rows.filter((row) => row.hand.status !== "destroyed");
+  if (flags.json) {
+    const rows = shown.map((row) => ({
+      ...providerRow(row.provider, row.hand, deps.run),
+      provider: row.provider,
+      profile: row.hand.profile,
+      size: rowSize(row),
+      desc: descriptions[descriptionKey(row.provider, handName(row.hand))] ?? null,
+    }));
+    io.stdout(`${JSON.stringify(rows)}\n`);
+    return;
+  }
+  io.stdout(
+    shown.length === 0
+      ? "no hands\n"
+      : formatTable(
+          ["NAME", "PROVIDER", "PROFILE", "SIZE", "STATUS"],
+          shown.map((row) => [handName(row.hand), row.provider, row.hand.profile ?? "-", rowSize(row) ?? "-", row.hand.status]),
+        ),
+  );
+}
+
 async function runList(
   tokens: string[],
   io: HandsIO,
+  deps: HandsDeps,
   providerId: HandProviderId,
   provider: HandProvider,
   prefix: string,
 ) {
-  const extra = tokens.find((token) => token !== "--json");
-  if (extra !== undefined) {
-    io.stderr(`${prefix}: ${extra.startsWith("-") ? "unknown flag" : "unexpected argument"} "${extra}"\n`);
-    return 1;
-  }
+  const flags = listFlags(tokens, io, prefix);
+  if (flags === undefined) return 1;
   const listed = await provider.list();
   if (!listed.ok) return failed(io, prefix, listed.error);
-  const hands = listed.value;
-  if (providerId === "exedev") return printExedevList(io, hands, tokens.includes("--json"));
-  if (providerId === "docker") return printDockerList(io, hands, tokens.includes("--json"));
-  if (tokens.includes("--json")) {
-    const rows = hands.map(({ id, index, alias, name, profile, status, spec, sshHost }) => ({
-      id,
-      index: index === null ? null : Number(index),
-      alias,
-      name,
-      profile,
-      status,
-      spec,
-      sshHost,
-    }));
-    io.stdout(`${JSON.stringify(rows)}\n`);
-    return 0;
-  }
-  if (hands.length === 0) {
-    io.stdout("no hands\n");
-    return 0;
-  }
-  io.stdout(
-    formatTable(
-      ["INDEX", "ALIAS", "STATUS", "SPEC", "SSH HOST"],
-      hands.map((hand) => [
-        hand.index === null ? "-" : `#${hand.index}`,
-        hand.alias ?? "-",
-        hand.status,
-        hand.spec ?? "-",
-        hand.sshHost ?? "-",
-      ]),
-    ),
-  );
+  const rows = listed.value.map((hand) => ({ provider: providerId, hand }));
+  await printHands(io, deps, prefix, { rows, failures: [], answered: [providerId] }, flags);
   return 0;
 }
 
-function printExedevList(io: HandsIO, hands: Hand[], json: boolean): number {
-  if (json) {
-    io.stdout(`${JSON.stringify(hands.map(({ id, status, sshHost }) => ({ name: id, status, sshHost })))}\n`);
-    return 0;
-  }
-  io.stdout(
-    hands.length === 0
-      ? "no hands\n"
-      : formatTable(["NAME", "STATUS", "SSH HOST"], hands.map((hand) => [hand.id, hand.status, hand.sshHost ?? "-"])),
-  );
-  return 0;
-}
-
-function printDockerList(io: HandsIO, hands: Hand[], json: boolean): number {
-  if (json) {
-    const rows = hands.map((hand) => ({
-      name: hand.name ?? hand.label,
-      status: hand.status,
-      spec: hand.spec,
-      sshHost: hand.sshHost,
-      sshPort: hand.sshPort ?? null,
-    }));
-    io.stdout(`${JSON.stringify(rows)}\n`);
-    return 0;
-  }
-  const address = (hand: Hand): string =>
-    hand.sshHost === null ? "-" : hand.sshPort === undefined ? hand.sshHost : `${hand.sshHost}:${hand.sshPort}`;
-  io.stdout(
-    hands.length === 0
-      ? "no hands\n"
-      : formatTable(
-          ["NAME", "STATUS", "SPEC", "SSH HOST"],
-          hands.map((hand) => [hand.name ?? hand.label, hand.status, hand.spec ?? "-", address(hand)]),
-        ),
-  );
+async function runListAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
+  const flags = listFlags(tokens, io, prefix);
+  if (flags === undefined) return 1;
+  const fanOut = await listAllHands({ sources: handSources(io, deps, operator, prefix), stderr: io.stderr });
+  if (fanOut.answered.length === 0) return 1;
+  await printHands(io, deps, prefix, fanOut, flags);
   return 0;
 }
 
 interface CreateArgs {
   name?: string;
   spec?: string;
+  cpus?: string;
+  memory?: string;
   project?: ProjectSlug;
   clone?: ProjectSlug;
   disposable?: boolean;
   desktop: boolean;
   profile?: HandProfile;
+  dockerProfile?: DockerProfile;
   apps: Set<(typeof APP_FLAGS)[number]>;
   sshKeyIds: string[];
   json: boolean;
   count: number;
   idleTimeoutMinutes?: number;
+  desc?: string;
+  dockerSocket: boolean;
+  volume?: string;
+  harness?: string;
 }
 
+const DEFAULT_BRAIN_HARNESS = "claude";
+
 const VALUE_FLAGS = [
+  "--volume",
+  "--harness",
   "--name",
   "--spec",
+  "--cpus",
+  "--memory",
   "--project",
   "--clone",
   "--profile",
   "--ssh-key",
   "--count",
   "--idle-timeout",
+  "--desc",
 ] as const;
 
 function parseIdleTimeout(value: string | undefined): IdleTimeoutSetting | undefined {
@@ -579,10 +906,17 @@ function parseCount(value: string | undefined): number | undefined {
   return count <= MAX_COUNT ? count : undefined;
 }
 
-function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: false; error: string } {
-  const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1 };
+function parseCreate(
+  tokens: string[],
+  providerId: HandProviderId,
+): { ok: true; args: CreateArgs; notice?: string } | { ok: false; error: string } {
+  const args: CreateArgs = { apps: new Set(), sshKeyIds: [], json: false, desktop: false, count: 1, dockerSocket: false };
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
+    if (token === DOCKER_SOCKET_FLAG) {
+      args.dockerSocket = true;
+      continue;
+    }
     if (token === "--disposable") {
       args.disposable = true;
       continue;
@@ -620,9 +954,17 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
     }
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
     if (flag === "--name") args.name = value;
+    else if (flag === "--volume") args.volume = value;
+    else if (flag === "--harness") args.harness = value;
+    else if (flag === "--desc") args.desc = value;
     else if (flag === "--spec") args.spec = value;
+    else if (flag === "--cpus") args.cpus = value;
+    else if (flag === "--memory") args.memory = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
-    else if (flag === "--profile") {
+    else if (flag === "--profile" && providerId === "docker") {
+      if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
+      args.dockerProfile = value;
+    } else if (flag === "--profile") {
       if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be agro or sandbox" };
       args.profile = value;
     } else {
@@ -642,7 +984,25 @@ function parseCreate(tokens: string[]): { ok: true; args: CreateArgs } | { ok: f
   }
   const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
   if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
-  return { ok: true, args };
+  if (providerId !== "docker") return { ok: true, args };
+  if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
+    const flag = args.project !== undefined ? "--project" : "--clone";
+    return { ok: false, error: `${flag} needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand` };
+  }
+  if (args.dockerSocket && args.dockerProfile !== undefined && args.dockerProfile !== "brain") {
+    return { ok: false, error: `${DOCKER_SOCKET_FLAG} excludes --profile ${args.dockerProfile}; use --profile brain` };
+  }
+  const notice = args.dockerSocket ? `${DOCKER_SOCKET_FLAG} is an alias of --profile brain for one release` : undefined;
+  args.dockerProfile ??= args.dockerSocket ? "brain" : "hand";
+  args.dockerSocket = args.dockerProfile === "brain";
+  if (args.harness !== undefined && args.dockerProfile !== "brain") {
+    return { ok: false, error: "--harness applies only to --profile brain" };
+  }
+  if (args.harness !== undefined && !harnessIds().includes(args.harness)) {
+    return { ok: false, error: `unknown harness "${args.harness}"; valid ids: ${harnessIds().join(", ")}` };
+  }
+  if (args.dockerProfile === "brain") args.harness ??= DEFAULT_BRAIN_HARNESS;
+  return { ok: true, args, notice };
 }
 
 function rdpAddress(state: DesktopState): string | null {
@@ -783,7 +1143,7 @@ async function runCreate(
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
 ) {
-  const { name, spec, project, clone, disposable, desktop, profile, apps, sshKeyIds, json, count, idleTimeoutMinutes } = args;
+  const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume, harness } = args;
   let local: { path: string; branch: string } | undefined;
   if (project !== undefined) {
     const found = brainProject(deps, project);
@@ -811,10 +1171,18 @@ async function runCreate(
     desktop,
     sshKeyIds,
     ...(idleTimeoutMinutes === undefined ? {} : { idleTimeoutMinutes }),
+    ...(dockerProfile === undefined ? {} : { dockerProfile }),
+    ...(dockerSocket ? { dockerSocket } : {}),
+    ...(volume === undefined ? {} : { volume }),
+    ...(harness === undefined ? {} : { harness }),
+    ...(cpus === undefined ? {} : { cpus }),
+    ...(memory === undefined ? {} : { memory }),
   };
+  const describeCreated = (hands: Hand[]) =>
+    desc === undefined ? Promise.resolve(0) : storeDescriptions(io, deps, prefix, providerId, hands, desc);
   if (count > 1) {
     const desktopWait = desktop ? awaitDesktop : undefined;
-    return createMany(io, deps, provider, prefix, request, count, desktopWait, json);
+    return createMany(io, deps, provider, prefix, request, count, desktopWait, json, describeCreated);
   }
   const created = await provider.create(request, (hand) => {
     last = hand;
@@ -829,13 +1197,33 @@ async function runCreate(
     desktop && awaitDesktop !== undefined ? waitDesktop(io, deps, prefix, running, awaitDesktop) : Promise.resolve(undefined);
   if (json) {
     io.stdout(createdLine(running, await waitForDesktop()));
-    return 0;
+    return describeCreated([running]);
   }
   printRunning(io, running, providerId);
+  if (dockerSocket) io.stdout("docker socket: mounted\n");
+  if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
+  if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
+  const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
   const desktopState = await waitForDesktop();
   if (desktopState !== undefined) printDesktop(io, running, desktopState);
-  return placed;
+  return placed !== 0 ? placed : described;
+}
+
+async function storeDescriptions(
+  io: HandsIO,
+  deps: HandsDeps,
+  prefix: string,
+  providerId: HandProviderId,
+  hands: Hand[],
+  text: string,
+): Promise<number> {
+  try {
+    for (const hand of hands) await setDescription(providerId, handName(hand), text, descriptionStore(deps));
+    return 0;
+  } catch (error) {
+    return failed(io, prefix, messageOf(error));
+  }
 }
 
 interface CreatedHand {
@@ -906,6 +1294,7 @@ export async function createMany(
   count: number,
   awaitDesktop: AwaitDesktop | undefined,
   json: boolean,
+  describeCreated: (hands: Hand[]) => Promise<number> = async () => 0,
 ): Promise<number> {
   const launched = launchInSequence(io, deps, provider, prefix, request, count, awaitDesktop);
   const settled: CreatedHand[] = [];
@@ -922,7 +1311,8 @@ export async function createMany(
   const firstSkipped = settled.length + 1;
   if (firstSkipped === count) io.stderr(`${prefix}: hand ${count} not requested\n`);
   else if (firstSkipped < count) io.stderr(`${prefix}: hands ${firstSkipped} to ${count} not requested\n`);
-  return settled.length === count && settled.every((created) => created.outcome.ok) ? 0 : 1;
+  const described = await describeCreated(settled.flatMap((created) => (created.outcome.ok ? [created.outcome.value] : [])));
+  return settled.length === count && settled.every((created) => created.outcome.ok) && described === 0 ? 0 : 1;
 }
 
 async function waitDesktop(
@@ -941,7 +1331,7 @@ async function waitDesktop(
       ? `${prefix}: warning: hand ${hand.id} desktop state unknown: ${state.apiError}\n`
       : state.status !== null && state.status !== "running"
         ? `${prefix}: warning: hand ${hand.id} is ${state.status}; the desktop is not reachable\n`
-        : `${prefix}: warning: hand ${hand.id} is running but xrdp is not listening after ${waitedSeconds} s; check with agro hands exec ${hand.id} -- systemctl status xrdp\n`,
+        : `${prefix}: warning: hand ${hand.id} is running but xrdp is not listening after ${waitedSeconds} s; check with agro node exec ${hand.id} -- systemctl status xrdp\n`,
   );
   return state;
 }
@@ -981,9 +1371,43 @@ async function resolveHand(
 ): Promise<{ ok: true; hand: Hand; sshDest: string } | { ok: false; error: string }> {
   const resolved = await provider.resolve(ref);
   if (!resolved.ok) return resolved;
-  const hand = resolved.value;
+  const target = handSsh(resolved.value, ref);
+  return target.ok ? { ok: true, hand: resolved.value, sshDest: target.sshDest } : target;
+}
+
+export function isBase(hand: Hand): boolean {
+  return hand.profile === "base";
+}
+
+export function stoppedBase(hand: Hand, bin: string): string | undefined {
+  if (hand.status === "running") return undefined;
+  const name = handName(hand);
+  return `base \`${name}\` on docker is ${hand.status}; start it with \`${bin} node resume ${name} --provider docker\``;
+}
+
+export function execOnBase(
+  run: LifecycleRunner,
+  hand: Hand,
+  argv: string[],
+  tty: boolean,
+): { ok: true; status: number } | { ok: false; error: string } {
+  const reachable = dockerPreflight(run);
+  if (!reachable.ok) {
+    return {
+      ok: false,
+      error: `hand ${handName(hand)} is a base; run shell and exec on a base from the host or a brain, where Docker is reachable: ${reachable.error}`,
+    };
+  }
+  const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", "sandbox", "-w", BRAIN_HOME, hand.id, ...argv], {
+    stdio: "inherit",
+  });
+  return { ok: true, status: result.status ?? 255 };
+}
+
+function handSsh(hand: Hand, ref = handName(hand)): { ok: true; sshDest: string } | { ok: false; error: string } {
+  if (isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
-  return { ok: true, hand, sshDest: hand.sshDest };
+  return { ok: true, sshDest: hand.sshDest };
 }
 
 function parseHandProject(
@@ -1005,7 +1429,7 @@ function parseHandProject(
   return { ok: true, ref, project };
 }
 
-async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
+async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string, bin: string) {
   const split = tokens.indexOf("--");
   const command = split === -1 ? [] : tokens.slice(split + 1);
   const parsed = parseHandProject(split === -1 ? tokens : tokens.slice(0, split));
@@ -1021,14 +1445,20 @@ async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider:
     io.stderr(`${prefix}: usage: exec <hand> [--project <owner>/<repo>] -- <command...>\n`);
     return 1;
   }
-  const resolved = await resolveHand(provider, parsed.ref);
-  if (!resolved.ok) {
-    io.stderr(`${prefix}: ${resolved.error}\n`);
-    return 1;
-  }
+  const found = await provider.resolve(parsed.ref);
+  if (!found.ok) return failed(io, prefix, found.error);
   const quoted = shellQuote(command);
+  if (isDockerHandProvider(provider) && isBase(found.value)) {
+    const stopped = stoppedBase(found.value, bin);
+    if (stopped !== undefined) return failed(io, prefix, stopped);
+    const local = parsed.project === undefined ? quoted : `cd ~/${handProjectPath(parsed.project)} && ${quoted}`;
+    const ran = execOnBase(deps.run, found.value, ["sh", "-lc", local], false);
+    return ran.ok ? ran.status : failed(io, prefix, ran.error);
+  }
+  const target = handSsh(found.value, parsed.ref);
+  if (!target.ok) return failed(io, prefix, target.error);
   const remote = parsed.project === undefined ? quoted : `cd ${handProjectPath(parsed.project)} && ${quoted}`;
-  return runSsh(deps, provider, resolved.hand, resolved.sshDest, remote);
+  return runSsh(deps, provider, found.value, target.sshDest, remote);
 }
 
 async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -1084,15 +1514,17 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
   return 0;
 }
 
-interface ForkArgs {
+const FORK_VALUE_FLAGS = { "--spec": "spec", "--name": "name", "--cpus": "cpus", "--memory": "memory" } as const;
+
+type ForkValues = Partial<Record<(typeof FORK_VALUE_FLAGS)[keyof typeof FORK_VALUE_FLAGS], string>>;
+
+interface ForkArgs extends ForkValues {
   ref: string;
-  spec?: string;
-  name?: string;
 }
 
 function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false; error: string } {
   const refs: string[] = [];
-  const values: { spec?: string; name?: string } = {};
+  const values: ForkValues = {};
   for (let i = 0; i < tokens.length; i += 1) {
     const token = tokens[i];
     if (!token.startsWith("-")) {
@@ -1102,14 +1534,19 @@ function parseFork(tokens: string[]): { ok: true; args: ForkArgs } | { ok: false
     const [flag, inline] = token.startsWith("--") && token.includes("=")
       ? [token.slice(0, token.indexOf("=")), token.slice(token.indexOf("=") + 1)]
       : [token, undefined];
-    if (flag !== "--spec" && flag !== "--name") return { ok: false, error: `unknown flag "${token}"` };
+    if (!Object.hasOwn(FORK_VALUE_FLAGS, flag)) return { ok: false, error: `unknown flag "${token}"` };
     const value = inline ?? tokens[++i];
     if (value === undefined || value === "") return { ok: false, error: `${flag} requires a value` };
-    values[flag === "--spec" ? "spec" : "name"] = value;
+    values[FORK_VALUE_FLAGS[flag as keyof typeof FORK_VALUE_FLAGS]] = value;
   }
   if (refs.length === 0) return { ok: false, error: HAND_MISSING };
   if (refs.length !== 1) return { ok: false, error: "takes exactly one hand" };
   return { ok: true, args: { ref: refs[0], ...values } };
+}
+
+function printSpecMeaning(io: HandsIO, prefix: string, providerId: HandProviderId, spec: string | undefined): void {
+  const notice = providerId === "docker" ? specMeaningNotice(spec) : undefined;
+  if (notice !== undefined) io.stderr(`${prefix}: ${notice}\n`);
 }
 
 async function runFork(
@@ -1124,15 +1561,101 @@ async function runFork(
     io.stderr(`${prefix}: ${parsed.error}\n`);
     return 1;
   }
-  const { ref, name, spec } = parsed.args;
-  const forked = await provider.fork(ref, { name, spec }, statusReporter(io, prefix));
+  const { ref, ...request } = parsed.args;
+  printSpecMeaning(io, prefix, providerId, request.spec);
+  const forked = await provider.fork(ref, request, statusReporter(io, prefix));
   if (!forked.ok) return failed(io, prefix, forked.error);
   const { hand, job } = forked.value;
   if (hand === undefined) {
-    io.stdout(`fork of ${ref} requested${job === null ? "" : ` (job ${job})`}; run agro hands list to find the fork\n`);
+    io.stdout(`fork of ${ref} requested${job === null ? "" : ` (job ${job})`}; run agro node list to find the fork\n`);
     return 0;
   }
   printRunning(io, hand, providerId);
+  return 0;
+}
+
+const DISCARD_FLAG = "--discard-container-changes";
+const DOCKER_SOCKET_FLAG = "--docker-socket";
+const KEEP_VOLUME_FLAG = "--keep-volume";
+const KEEP_VOLUME_REFUSAL = `${KEEP_VOLUME_FLAG} applies only to a docker brain`;
+
+function insideBrain(deps: Pick<HandsDeps, "exists">): boolean {
+  return deps.exists(MIFUNETU_CONTRACT_FILE) && deps.exists(DOCKER_SOCKET);
+}
+
+function hostOnlyBrainRefusal(action: string, command: string): string {
+  return `refusing to ${action} inside a brain: only the host creates, recreates, or destroys a brain; run ${command} on the host`;
+}
+
+function brainOperationRefusal(
+  verb: string,
+  tokens: string[],
+  create: ReturnType<typeof parseCreate> | undefined,
+  prefix: string,
+): string | undefined {
+  if (verb === "create" && create?.ok === true && create.args.dockerProfile === "brain") {
+    const { name } = create.args;
+    return hostOnlyBrainRefusal(
+      name === undefined ? "create a brain" : `create brain ${name}`,
+      `${prefix} --provider docker --name ${name ?? "<name>"} --profile brain`,
+    );
+  }
+  if (verb === "recreate" && tokens.includes(DOCKER_SOCKET_FLAG)) {
+    const ref = tokens.find((token) => !token.startsWith("-")) ?? "<hand>";
+    return hostOnlyBrainRefusal(`recreate hand ${ref} to a brain`, `${prefix} ${ref} --provider docker ${DOCKER_SOCKET_FLAG}`);
+  }
+  return undefined;
+}
+const CHANGE_LIST_SUMMARY_MIN = 20;
+
+function changeReport(prefix: string, ref: string, changes: ContainerChange[]): string {
+  const lines = [`${prefix}: hand ${ref} has ${changes.length} container changes outside /home/sandbox`];
+  if (changes.length > CHANGE_LIST_SUMMARY_MIN) {
+    const groups = new Map<string, number>();
+    for (const { path } of changes) {
+      const group = path.split("/").slice(0, 3).join("/");
+      groups.set(group, (groups.get(group) ?? 0) + 1);
+    }
+    lines.push("counts by path prefix:");
+    for (const group of [...groups.keys()].sort()) lines.push(`  ${groups.get(group)} ${group}`);
+    lines.push("paths:");
+  }
+  lines.push(...changes.map(({ kind, path }) => `  ${kind} ${path}`));
+  return `${lines.join("\n")}\n`;
+}
+
+async function runRecreate(
+  tokens: string[],
+  io: HandsIO,
+  provider: DockerHandProvider,
+  prefix: string,
+  inBrain: boolean,
+): Promise<number> {
+  const parsed = oneHand(tokens, [DISCARD_FLAG, DOCKER_SOCKET_FLAG]);
+  if (!parsed.ok) return failed(io, prefix, parsed.error);
+  const { ref } = parsed;
+  if (inBrain) {
+    const brain = await provider.brain(ref, "recreate");
+    if (!brain.ok) return failed(io, prefix, brain.error);
+    if (brain.value !== undefined) return failed(io, prefix, hostOnlyBrainRefusal(`recreate brain ${ref}`, `${prefix} ${ref} --provider docker`));
+  }
+  const result = await provider.recreate(ref, tokens.includes(DISCARD_FLAG), tokens.includes(DOCKER_SOCKET_FLAG));
+  if (!result.ok) return failed(io, prefix, result.error);
+  const outcome = result.value;
+  if (outcome.kind === "refused") {
+    io.stderr(changeReport(prefix, ref, outcome.changes));
+    return failed(io, prefix, `refusing to recreate ${ref}: the new container would lose these changes; rerun with ${DISCARD_FLAG} to discard them`);
+  }
+  if (outcome.kind === "restored") {
+    io.stdout(`restored hand ${ref} from an interrupted recreate\n`);
+    return 0;
+  }
+  if (outcome.discarded.length > 0) {
+    io.stderr(changeReport(prefix, ref, outcome.discarded));
+    io.stderr(`${prefix}: discarded ${outcome.discarded.length} container changes of hand ${ref}\n`);
+  }
+  printRunning(io, outcome.hand, "docker");
+  if (outcome.dockerSocket) io.stdout("docker socket: mounted\n");
   return 0;
 }
 
@@ -1156,14 +1679,198 @@ async function runAction(
   return 0;
 }
 
+const DESCRIBE_USAGE = "describe takes <hand> and <text>";
+
+function describeArgs(tokens: string[]): HandOutcome<{ ref: string; text: string }> {
+  const flag = tokens.find((token) => token.startsWith("-"));
+  if (flag !== undefined) return { ok: false, error: `unknown flag "${flag}"` };
+  if (tokens.length === 0) return { ok: false, error: HAND_MISSING };
+  const [ref, text] = tokens;
+  if (tokens.length !== 2 || text === "") return { ok: false, error: DESCRIBE_USAGE };
+  return { ok: true, value: { ref, text } };
+}
+
+async function describeHand(io: HandsIO, deps: HandsDeps, prefix: string, providerId: HandProviderId, hand: Hand, text: string) {
+  const stored = await storeDescriptions(io, deps, prefix, providerId, [hand], text);
+  if (stored === 0) io.stdout(`described ${handName(hand)}\n`);
+  return stored;
+}
+
+async function runDescribe(
+  tokens: string[],
+  io: HandsIO,
+  deps: HandsDeps,
+  providerId: HandProviderId,
+  provider: HandProvider,
+  prefix: string,
+) {
+  const args = describeArgs(tokens);
+  if (!args.ok) return failed(io, prefix, args.error);
+  const resolved = await provider.resolve(args.value.ref);
+  if (!resolved.ok) return failed(io, prefix, resolved.error);
+  return describeHand(io, deps, prefix, providerId, resolved.value, args.value.text);
+}
+
+async function findOnAnyProvider(
+  ref: string,
+  io: HandsIO,
+  deps: HandsDeps,
+  operator: boolean,
+  prefix: string,
+): Promise<ListedHand | undefined> {
+  const fanOut = await listAllHands({ sources: handSources(io, deps, operator, prefix), stderr: io.stderr });
+  const matches = handsNamed(fanOut, ref);
+  const providers = new Set(matches.map((row) => row.provider));
+  if (providers.size > 1) {
+    failed(io, prefix, `\`${ref}\` is ambiguous: hands with this name exist on ${providersOf(matches)}; use --provider <p>`);
+    return undefined;
+  }
+  if (matches.length > 0) return matches[0];
+  const hands = fanOut.rows.map((row) => handName(row.hand));
+  const failures = fanOut.failures.map((failure) => failure.provider);
+  io.stderr(
+    `${prefix}: no hand named \`${ref}\`\n` +
+      `  hands: ${hands.length > 0 ? hands.join(", ") : "(none)"}\n` +
+      (failures.length > 0 ? `  not checked: ${failures.join(", ")} failed, so the hand list can be incomplete\n` : ""),
+  );
+  return undefined;
+}
+
+async function runDescribeAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string) {
+  const args = describeArgs(tokens);
+  if (!args.ok) return failed(io, prefix, args.error);
+  const { ref, text } = args.value;
+  const found = await findOnAnyProvider(ref, io, deps, operator, prefix);
+  return found === undefined ? 1 : describeHand(io, deps, prefix, found.provider, found.hand, text);
+}
+
+const REMOTE_BIN = "agro";
+const REMOTE_PREFIX = `${REMOTE_BIN} update: `;
+const UPGRADED_FROM = /upgraded from (\S+) to (\S+)$/m;
+const UPGRADED_TO = /upgraded to (\S+)$/m;
+const ALREADY_AT = /already at (\S+)$/m;
+const NEEDS_IMAGE = /NEEDS-IMAGE: (.*); this node runs (\S+); nothing changed$/m;
+
+type UpdateStatus = "updated" | "current" | "needs-image" | "failed";
+
+interface UpdateReport {
+  hand: string;
+  from?: string;
+  to: string;
+  status: UpdateStatus;
+  error?: string;
+  next?: string;
+}
+
+function remoteError(text: string): string {
+  return text
+    .split(/\r?\n/)
+    .map((line) => (line.startsWith(REMOTE_PREFIX) ? line.slice(REMOTE_PREFIX.length) : line).trimEnd())
+    .filter((line) => line !== "")
+    .join("\n");
+}
+
+function updateReport(name: string, target: string, command: string, result: RunResult, bin: string): UpdateReport {
+  const stdout = result.stdout ?? "";
+  const stderr = result.stderr ?? "";
+  if (result.status === 0) {
+    const upgraded = UPGRADED_FROM.exec(stdout);
+    if (upgraded !== null) return { hand: name, from: upgraded[1], to: upgraded[2], status: "updated" };
+    const current = ALREADY_AT.exec(stdout);
+    if (current !== null) return { hand: name, from: current[1], to: current[1], status: "current" };
+    return { hand: name, to: UPGRADED_TO.exec(stdout)?.[1] ?? target, status: "updated" };
+  }
+  const refused = NEEDS_IMAGE.exec(stderr);
+  if (refused !== null) {
+    return {
+      hand: name,
+      to: target,
+      status: "needs-image",
+      error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
+      next: `${bin} node recreate ${name}`,
+    };
+  }
+  const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
+  return { hand: name, to: target, status: "failed", error };
+}
+
+function updateLines(report: UpdateReport): { stdout: string } | { stderr: string } {
+  const { hand, from, to, status, error, next } = report;
+  if (status === "current") return { stdout: `${hand}: already at ${to}\n` };
+  if (status === "updated") return { stdout: from === undefined ? `${hand}: updated to ${to}\n` : `${hand}: ${from} -> ${to}\n` };
+  const lines = (error ?? "").split("\n").map((line) => `${hand}: ${line}\n`);
+  if (next !== undefined) lines.push(`next: ${next}\n`);
+  return { stderr: lines.join("") };
+}
+
+function updateHand(
+  io: HandsIO,
+  deps: HandsDeps,
+  provider: HandProvider,
+  hand: Hand,
+  json: boolean,
+  prefix: string,
+  bin: string,
+): number {
+  const target = handSsh(hand);
+  if (!target.ok) return failed(io, prefix, target.error);
+  const command = `${REMOTE_BIN} update --version ${deps.version}`;
+  const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));
+  const result = deps.run("ssh", [...sshOptions(hand), "--", target.sshDest, remote], { stdio: "capture" });
+  const report = updateReport(handName(hand), deps.version, command, result, bin);
+  if (json) io.stdout(`${JSON.stringify(report)}\n`);
+  else {
+    const lines = updateLines(report);
+    if ("stdout" in lines) io.stdout(lines.stdout);
+    else io.stderr(lines.stderr);
+  }
+  return report.status === "updated" || report.status === "current" ? 0 : 1;
+}
+
+async function runUpdate(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string, bin: string) {
+  const parsed = oneHand(tokens, ["--json"]);
+  if (!parsed.ok) return failed(io, prefix, parsed.error);
+  const resolved = await provider.resolve(parsed.ref);
+  if (!resolved.ok) return failed(io, prefix, resolved.error);
+  return updateHand(io, deps, provider, resolved.value, tokens.includes("--json"), prefix, bin);
+}
+
+async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string, bin: string) {
+  const parsed = oneHand(tokens, ["--json"]);
+  if (!parsed.ok) return failed(io, prefix, parsed.error);
+  const found = await findOnAnyProvider(parsed.ref, io, deps, operator, prefix);
+  if (found === undefined) return 1;
+  if (found.provider !== "console") {
+    return updateHand(io, deps, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
+  }
+  const session = openConsoleOrReport(io, deps, operator, prefix);
+  if (!session.ok) return 2;
+  return updateHand(session.io, deps, session.provider, found.hand, tokens.includes("--json"), prefix, bin);
+}
+
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
-  const parsed = oneHand(tokens, ["--yes", "-y"]);
+  const parsed = oneHand(tokens, ["--yes", "-y", KEEP_VOLUME_FLAG]);
   if (!parsed.ok) {
     io.stderr(`${prefix}: ${parsed.error}\n`);
     return 1;
   }
   const { ref } = parsed;
   const yes = tokens.includes("--yes") || tokens.includes("-y");
+  const keepVolume = tokens.includes(KEEP_VOLUME_FLAG);
+  if (isDockerHandProvider(provider)) {
+    const brain = await provider.brain(ref);
+    if (!brain.ok) return failed(io, prefix, brain.error);
+    if (brain.value !== undefined) {
+      if (deps.inContainer() || insideBrain(deps)) {
+        const command = `${prefix} ${ref} --provider docker${keepVolume ? ` ${KEEP_VOLUME_FLAG}` : ""}`;
+        return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, command));
+      }
+      const { destroyBrain } = await import("./lifecycle.js");
+      const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
+      return destroyBrain(confirmation, io, provider, brain.value);
+    }
+  }
+  if (keepVolume) return failed(io, prefix, KEEP_VOLUME_REFUSAL);
   if (!(await confirmDestroy(io, deps.confirm, { prefix, yes, question: `Destroy hand ${ref}?`, subject: `hand ${ref}` }))) {
     return 1;
   }
@@ -1247,13 +1954,20 @@ function consoleOnlyFlag(
 ): string | undefined {
   const refused: readonly string[] =
     verb === "create"
-      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || flag !== "--spec")
+      ? CONSOLE_ONLY_CREATE_FLAGS.filter((flag) => providerId === "exedev" || (flag !== "--spec" && flag !== "--profile"))
       : verb === "fork" && providerId === "exedev"
         ? ["--spec"]
         : [];
   return options
     .map((token) => (token.includes("=") ? token.slice(0, token.indexOf("=")) : token))
     .find((token) => refused.includes(token));
+}
+
+function dockerOnlyFlag(verb: string, options: string[]): string | undefined {
+  if (verb !== "create" && verb !== "fork") return undefined;
+  return options
+    .map((token) => (token.includes("=") ? token.slice(0, token.indexOf("=")) : token))
+    .find((token) => isOneOf(DOCKER_ONLY_SIZE_FLAGS, token));
 }
 
 const CONTAINERENV_FILE = "/run/.containerenv";
@@ -1274,11 +1988,15 @@ function dockerDeps(deps: HandsDeps): DockerDeps {
   };
 }
 
+export function dockerHandProvider(overrides: Partial<HandsDeps> = {}): DockerHandProvider {
+  return createDockerProvider(dockerDeps({ ...defaultDeps(), ...overrides }));
+}
+
 type GlobalFlags =
   | { ok: true; provider: string | undefined; operator: boolean; args: string[] }
   | { ok: false; error: string };
 
-function takeGlobalFlags(args: string[]): GlobalFlags {
+export function takeGlobalFlags(args: string[]): GlobalFlags {
   const end = args.includes("--") ? args.indexOf("--") : args.length;
   const kept: string[] = [];
   let provider: string | undefined;
@@ -1303,15 +2021,20 @@ function takeGlobalFlags(args: string[]): GlobalFlags {
 }
 
 type ConsoleSession =
-  | { ok: false }
-  | { ok: true; io: HandsIO; config: ConsoleConfig; authority: ConsoleAuthority; keyPath: string; provider: ConsoleHandProvider };
+  | { ok: false; error: string }
+  | {
+      ok: true;
+      io: HandsIO;
+      redact: (s: string) => string;
+      config: ConsoleConfig;
+      authority: ConsoleAuthority;
+      keyPath: string;
+      provider: ConsoleHandProvider;
+    };
 
 function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
   const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, operator);
-  if (!resolved.ok) {
-    io.stderr(`${resolved.error}\n`);
-    return { ok: false };
-  }
+  if (!resolved.ok) return { ok: false, error: resolved.error };
   const { config, authority } = resolved;
   const hidden = hiding(io, config.token);
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
@@ -1320,7 +2043,33 @@ function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: st
       ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
       : undefined;
   const provider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
-  return { ok: true, io: hidden, config, authority, keyPath, provider };
+  return { ok: true, io: hidden, redact: redactor(config.token), config, authority, keyPath, provider };
+}
+
+function openConsoleOrReport(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
+  const session = openConsole(io, deps, operator, prefix);
+  if (!session.ok) io.stderr(`${session.error}\n`);
+  return session;
+}
+
+function handsDestroyProvider(flag: string | undefined): string {
+  try {
+    return resolveHandProviderId(process.env, homedir(), flag);
+  } catch {
+    return "<provider>";
+  }
+}
+
+export function handsAliasNotice(bin: string, args: string[]): string {
+  const verb = args[0];
+  if (verb === "destroy") {
+    const flag = takeGlobalFlags(args.slice(1));
+    const name = (flag.ok ? flag.args : args.slice(1)).find((token) => !token.startsWith("-")) ?? "<name>";
+    const target = `${bin} node destroy ${name} --provider ${handsDestroyProvider(flag.ok ? flag.provider : undefined)}`;
+    return `${bin} hands destroy: alias of \`${target}\`; use \`${target}\` instead\n`;
+  }
+  const tail = isOneOf(NODE_VERBS, verb) ? ` ${verb}` : "";
+  return `${bin} hands${tail}: alias of \`${bin} node${tail}\`; use \`${bin} node${tail}\` instead\n`;
 }
 
 export async function runHands(
@@ -1331,7 +2080,7 @@ export async function runHands(
 ): Promise<number> {
   const flag = takeGlobalFlags(args);
   if (!flag.ok) {
-    io.stderr(`${bin} hands: ${flag.error}\n`);
+    io.stderr(`${bin} node: ${flag.error}\n`);
     return 1;
   }
   const [verb, ...rest] = flag.args;
@@ -1340,7 +2089,7 @@ export async function runHands(
     return verb === undefined ? 1 : 0;
   }
   if (!isOneOf(HANDS_VERBS, verb)) {
-    io.stderr(`${bin} hands: unknown subcommand "${verb}" — expected ${HANDS_VERBS.join(", ")}\n`);
+    io.stderr(`${bin} node: unknown subcommand "${verb}" — expected ${NODE_VERBS.join(", ")}\n`);
     return 1;
   }
   const options = rest.includes("--") ? rest.slice(0, rest.indexOf("--")) : rest;
@@ -1350,15 +2099,39 @@ export async function runHands(
   }
   const deps = { ...defaultDeps(), ...overrides };
   const notice = retiredHandsNotice(brainHarnessRoot(deps.env, deps.userHome()), deps.env, deps.userHome(), bin);
-  if (notice !== undefined) io.stderr(`${bin} hands: ${notice}\n`);
+  if (notice !== undefined) io.stderr(`${bin} node: ${notice}\n`);
+  if (verb === "list" && flag.provider === undefined) return runListAll(rest, io, deps, flag.operator, `${bin} node list`);
+  if (verb === "describe" && flag.provider === undefined) return runDescribeAll(rest, io, deps, flag.operator, `${bin} node describe`);
+  if (verb === "update" && flag.provider === undefined) return runUpdateAll(rest, io, deps, flag.operator, `${bin} node update`, bin);
   let providerId: HandProviderId;
   try {
     providerId = resolveHandProviderId(deps.env, deps.userHome(), flag.provider);
   } catch (error) {
-    io.stderr(`${bin} hands: ${messageOf(error)}\n`);
+    io.stderr(`${bin} node: ${messageOf(error)}\n`);
     return 1;
   }
-  const prefix = `${bin} hands ${verb}`;
+  const prefix = `${bin} node ${verb}`;
+  if (providerId !== "docker" && options.includes(DISCARD_FLAG)) {
+    return failed(io, prefix, `${DISCARD_FLAG} applies only to docker hands`);
+  }
+  if (providerId !== "docker" && verb === "destroy" && options.includes(KEEP_VOLUME_FLAG)) {
+    return failed(io, prefix, KEEP_VOLUME_REFUSAL);
+  }
+  if (providerId !== "docker" && verb === "create" && options.includes(DOCKER_SOCKET_FLAG)) {
+    return failed(io, prefix, `${DOCKER_SOCKET_FLAG} applies only to docker hands`);
+  }
+  if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--volume" || token.startsWith("--volume="))) {
+    return failed(io, prefix, "--volume applies only to docker hands");
+  }
+  if (providerId !== "docker" && verb === "create" && options.some((token) => token === "--harness" || token.startsWith("--harness="))) {
+    return failed(io, prefix, "--harness applies only to docker brains");
+  }
+  const dockerOnly = providerId === "docker" ? undefined : dockerOnlyFlag(verb, options);
+  if (dockerOnly !== undefined) return failed(io, prefix, `${dockerOnly} applies only to docker hands; use --provider docker`);
+  if (providerId !== "docker" && verb === "recreate") {
+    return failed(io, prefix, "recreate applies only to docker hands; use --provider docker");
+  }
+  const create = verb === "create" ? parseCreate(rest, providerId) : undefined;
   if (providerId !== "console") {
     if (flag.operator) {
       io.stderr(`${prefix}: --operator applies only to console hands\n`);
@@ -1373,40 +2146,48 @@ export async function runHands(
       io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
       return 1;
     }
-    const preflight = providerId === "docker" ? dockerPreflight(deps.run) : exedevPreflight(deps.run);
+    if (create?.ok === false) return failed(io, prefix, create.error);
+    const refusal = providerId === "docker" && insideBrain(deps) ? brainOperationRefusal(verb, rest, create, prefix) : undefined;
+    if (refusal !== undefined) return failed(io, prefix, refusal);
+    const preflight = commandPreflight(providerId, deps.run);
     if (!preflight.ok) {
-      io.stderr(`${bin} hands: ${preflight.error}\n`);
+      io.stderr(`${bin} node: ${preflight.error}\n`);
       return 2;
     }
   } else if (verb === "lifecycle") {
     const parsed = parseLifecycle(rest);
     if (!parsed.ok) return failed(io, prefix, parsed.error);
-    const session = openConsole(io, deps, flag.operator, prefix);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runLifecycle(parsed.args, session.io, session.provider, prefix) : 2;
   } else if (verb === "check") {
-    const session = openConsole(io, deps, flag.operator, prefix);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? runCheck(rest, session.io, deps, session.config, session.authority, session.keyPath, prefix) : 2;
   }
+  if (verb === "recreate") return runRecreate(rest, io, createDockerProvider(dockerDeps(deps)), prefix, insideBrain(deps));
   const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
     if (providerId !== "console") {
-      return { io, provider: providerId === "docker" ? createDockerProvider(dockerDeps(deps)) : createExedevProvider(deps) };
+      return { io, provider: commandProvider(providerId, deps) };
     }
-    const session = openConsole(io, deps, flag.operator, prefix);
+    const session = openConsoleOrReport(io, deps, flag.operator, prefix);
     return session.ok ? { io: session.io, provider: session.provider, awaitDesktop: session.provider.awaitDesktop } : undefined;
   };
   if (verb === "create") {
-    const create = parseCreate(rest);
-    if (!create.ok) return failed(io, prefix, create.error);
+    const parsed = create!;
+    if (!parsed.ok) return failed(io, prefix, parsed.error);
+    if (parsed.notice !== undefined) io.stderr(`${prefix}: ${parsed.notice}\n`);
+    printSpecMeaning(io, prefix, providerId, parsed.args.spec);
     const opened = open();
-    return opened === undefined ? 2 : runCreate(create.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
+    return opened === undefined ? 2 : runCreate(parsed.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
   }
   const opened = open();
   if (opened === undefined) return 2;
   const { io: safe, provider } = opened;
-  if (verb === "list") return runList(rest, safe, providerId, provider, prefix);
+  if (verb === "list") return runList(rest, safe, deps, providerId, provider, prefix);
   if (verb === "destroy") return runDestroy(rest, safe, deps, provider, prefix);
+  if (verb === "describe") return runDescribe(rest, safe, deps, providerId, provider, prefix);
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
-  if (verb === "exec") return runExec(rest, safe, deps, provider, prefix);
+  if (verb === "exec") return runExec(rest, safe, deps, provider, prefix, bin);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);
+  if (verb === "update") return runUpdate(rest, safe, deps, provider, prefix, bin);
   return runAction(verb, rest, safe, provider, prefix);
 }

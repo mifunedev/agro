@@ -6,7 +6,6 @@ import { fileURLToPath } from "node:url";
 import {
   COMPOSE_SECRET_KEYS,
   SECRET_KEYS,
-  ensureSandboxPassword,
   isSecretKey,
   listSecretKeys,
   readSecret,
@@ -39,6 +38,8 @@ describe("allow-list", () => {
       "SANDBOX_PASSWORD",
       "PI_SLACK_APP_TOKEN",
       "PI_SLACK_BOT_TOKEN",
+      "AGRO_ESCALATE_SLACK_WEBHOOK_URL",
+      "AGRO_ESCALATE_TEAMS_WEBHOOK_URL",
       "LANGFUSE_PUBLIC_KEY",
       "LANGFUSE_SECRET_KEY",
       "TYPESAFE_API_KEY",
@@ -110,6 +111,13 @@ describe("readSecret", () => {
     expect(readSecret(root, "LANGFUSE_SECRET_KEY")).toBe("pk-123");
   });
 
+  it("round-trips AGRO_ESCALATE_TEAMS_WEBHOOK_URL", () => {
+    const root = makeRoot();
+    const webhookUrl = "https://example.webhook.office.com/webhookb2/test";
+    setSecret(root, "AGRO_ESCALATE_TEAMS_WEBHOOK_URL", webhookUrl);
+    expect(readSecret(root, "AGRO_ESCALATE_TEAMS_WEBHOOK_URL")).toBe(webhookUrl);
+  });
+
   it("returns undefined when the file or the key is absent", () => {
     const root = makeRoot();
     expect(readSecret(root, "GH_TOKEN")).toBeUndefined();
@@ -144,31 +152,5 @@ describe("listSecretKeys", () => {
 
   it("is empty when no dotenv exists", () => {
     expect(listSecretKeys(makeRoot())).toEqual([]);
-  });
-});
-
-describe("ensureSandboxPassword", () => {
-  it("writes a 32-character URL-safe base64 value when SANDBOX_PASSWORD is missing", () => {
-    const root = makeRoot();
-    ensureSandboxPassword(root);
-    const value = readSecret(root, "SANDBOX_PASSWORD");
-    expect(value).toHaveLength(32);
-    expect(value).toMatch(/^[A-Za-z0-9_-]{32}$/);
-  });
-
-  it("leaves the dotenv byte-identical when SANDBOX_PASSWORD already has a value", () => {
-    const root = makeRoot();
-    setSecret(root, "SANDBOX_PASSWORD", "already-set");
-    const before = read(root);
-    ensureSandboxPassword(root);
-    expect(read(root)).toBe(before);
-  });
-
-  it("writes two different values for two new entries", () => {
-    const a = makeRoot();
-    const b = makeRoot();
-    ensureSandboxPassword(a);
-    ensureSandboxPassword(b);
-    expect(readSecret(a, "SANDBOX_PASSWORD")).not.toBe(readSecret(b, "SANDBOX_PASSWORD"));
   });
 });

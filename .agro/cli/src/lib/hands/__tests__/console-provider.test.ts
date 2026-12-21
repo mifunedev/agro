@@ -192,7 +192,7 @@ describe("console provider setIdleTimeout", () => {
     const { provider } = fakeConsole([NODE_REPLY, OUT_OF_RANGE]);
     expect(await provider.setIdleTimeout("#7", minutes)).toEqual({
       ok: false,
-      error: `--idle-timeout ${shown} is outside the allowed range for hand #7; run agro hands lifecycle 7 --operator to see the range`,
+      error: `--idle-timeout ${shown} is outside the allowed range for hand #7; run agro node lifecycle 7 --operator to see the range`,
     });
   });
 
@@ -200,7 +200,7 @@ describe("console provider setIdleTimeout", () => {
     const { provider } = fakeConsole([NODE_REPLY, OUT_OF_RANGE]);
     expect(await provider.setIdleTimeout("#3", 2000)).toEqual({
       ok: false,
-      error: "--idle-timeout 2000 is outside the allowed range for hand #3; run agro hands lifecycle 3 --operator to see the range",
+      error: "--idle-timeout 2000 is outside the allowed range for hand #3; run agro node lifecycle 3 --operator to see the range",
     });
   });
 
@@ -267,7 +267,7 @@ describe("console provider create with an idle timeout", () => {
     const { provider } = fakeConsole([OUT_OF_RANGE]);
     expect(await provider.create({ sshKeyIds: ["k1"], idleTimeoutMinutes: minutes }, () => {})).toEqual({
       ok: false,
-      error: `--idle-timeout ${shown} is outside the allowed range for this account; run agro hands lifecycle <hand> --operator to see the range`,
+      error: `--idle-timeout ${shown} is outside the allowed range for this account; run agro node lifecycle <hand> --operator to see the range`,
     });
   });
 });

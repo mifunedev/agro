@@ -23,7 +23,7 @@ agro --help
 Or run it once without installing:
 
 ```bash
-npx @mifune/agro sandbox install docker
+npx @mifune/agro node create --provider docker --docker-socket
 ```
 
 Prefer a `curl | bash` bootstrap (also installs Node when missing)? `install.sh`
@@ -38,27 +38,17 @@ curl -fsSL https://github.com/mifunedev/agro/releases/latest/download/install.sh
 
 - **Node.js ≥ 22** (24 recommended) on your `PATH`. Unlike the `install.sh` bootstrap,
   npm will not install Node for you.
-- **Docker** and **git** for the sandbox lifecycle commands (`agro sandbox install`, `agro shell`).
+- **Docker** and **git** for the sandbox lifecycle commands (`agro node create`, `agro node shell`).
 
 ## Quick start
 
-Create a sandbox from any directory — no project checkout needed:
+Create a brain on the host — no project checkout needed:
 
 ```bash
-agro sandbox install docker   # wizard, then boot; writes ~/.agro/sandboxes/<name>/
-agro sandbox list             # name, status, checkout
-agro shell <name>             # open a zsh shell in the running container
+agro node create --provider docker --name <name> --docker-socket
+agro node list           # every node
+agro node shell <name>   # open a zsh shell in the running container
 ```
-
-To bind one of your own checkouts into the sandbox, equip it and pass `--checkout`:
-
-```bash
-cd your-project
-agro vendor                                       # vendor .agro/ — and nothing else (compatibility window)
-agro sandbox install docker --checkout "$PWD" --name your-project
-```
-
-`--repo` remains a supported alias for `--checkout`.
 
 Add an agent harness or a tool at any point — this needs no rebuild. The verb is
 the only door; nothing installs at boot:
@@ -80,20 +70,13 @@ agro tool install agent-browser   # asks before the ~1 GB Chromium download
 into the current environment instead of driving the container over Docker
 Compose. Detection is automatic (`/.dockerenv` plus `SANDBOX_NAME`); override it
 with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
-`agro sandbox install` and `agro sandbox upgrade` remain host-only and say so.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `agro sandbox install docker` | Create a sandbox: run the wizard, write the registry entry under `${AGRO_HOME:-~/.agro}/sandboxes/<name>/`, materialise the compose files and wrapper into it, and boot the container. Flags: `--name`, `--checkout <dir>` (alias `--repo <dir>`), `--home-mount <dir>`, `--yes`, `--image[=<ref>]`, `--no-build`, `--print-argv`. Any runtime other than `docker` exits 1 as an unknown runtime. |
-| `agro sandbox list [--json]` | List the registry entries with name, container status, and bound checkout. |
-| `agro sandbox upgrade <name> --version <X.Y.Z>` | Recreate one image-mode sandbox immediately with the specified official release image. Keep the home mount, named volumes, checkout, `.env`, and unrelated settings. |
-| `agro shell [name]` | Open a `zsh` shell in the running sandbox container. |
-| `agro stop [name]` | Stop the sandbox, preserving volumes. |
+| `agro node shell [name]` | Open a `zsh` shell in the running sandbox container. When `name` is not a registered sandbox, open an SSH login shell on the hand with that name from `agro node list`. |
 | `agro restart [name]` | Restart the sandbox service. |
-| `agro logs [name]` | Tail the sandbox compose logs. |
-| `agro ps [name]` | Show sandbox service status. |
 | `agro destroy [name] [--yes]` | Remove the sandbox, wipe its named volumes (`docker compose down -v`), then delete the registry entry. Names the volumes, then requires you to type the sandbox name; refuses without a TTY unless `--yes` is passed. |
 | `agro update [--dry-run]` | Upgrade the installed `agro` executable and nothing else, through the mechanism that installed it. npm-managed: when the owning prefix is the global npm prefix (`npm prefix -g`), run `npm i -g @mifune/agro@latest`; refuse any other prefix. Standalone (a regular `agro` file from `install.sh`): download `AGRO_JS_URL` (default: the latest `agro.js` release asset), verify its shebang and SemVer `--version`, and rename it over the file. Refuses image-shipped, source-checkout, symbolic-link, unresolvable, unwritable-directory, and downgrade cases; never uses `sudo`; a no-op when current. Project payload vendoring is `agro vendor` — see the compatibility note below. |
 | `agro config show [--sandbox <name>]` | Print the resolved `agro.json` — every non-secret setting. |
@@ -106,7 +89,7 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 | `agro harness <list\|install\|status>` | Install and inspect agent CLI harnesses. `install` is the only door: it probes the running sandbox, installs into the persistent home volume, and reports. It reads and writes no `agro.json` field, and needs no rebuild. |
 | `agro tool <list\|install\|status>` | Install and inspect non-agent sandbox tools. Optional tools include `herdr`, `cloudflared`, `agent-browser`, `tailscale`, `code-server`, `ffmpeg`, `aws`, and `gws`. The image includes `gh` and the Docker CLI; `agro tool install` refuses both tools. Nothing installs at boot. The installer asks before a large download; `--yes` accepts the prompt. |
 | `agro clipboard start [--port <port>]` · `agro clipboard stop` | Manage the detached file upload service inside the sandbox; default port 3500. |
-| `agro gateway <args…>` | Manage a messaging client session (Slack bridge for `pi`/`hermes`, or the `openclaw` gateway). |
+| `agro gateway <args…>` | Launch Pi Slack in foreground (`slack`) or opt-in tmux (`slack --headless`), print native setup guidance for bare `hermes`/`openclaw`, or inspect `status` (`pi`/`msg-bridge` deprecated aliases). |
 | `agro --version` | Print the CLI version. |
 | `agro --help` | Show help; every subcommand also accepts `--help`. |
 
@@ -122,15 +105,9 @@ runs `.agro/scripts/docker-compose.sh` — see
 [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md), which also
 states the confirmation policy `agro destroy` carries.
 
-`agro sandbox upgrade <name> --version X.Y.Z` runs only on the host. The command
-requires an explicit release version and accepts a leading `v` or prerelease
-suffix. The command refuses `latest`, absent entries, and build-mode entries.
-The immediate container recreation interrupts active sessions, servers, and jobs.
-The command keeps the home mount and named volumes; it never uses `down -v`.
-A successful start records `image.ref`. On failure, the command keeps the prior
-`image.ref` and attempts to restore the prior image. The command reports a failed
-restoration. The command locks the entry during an upgrade. The command refuses
-conflicting `AGRO_SANDBOX_IMAGE` values in the host shell or entry `.env` before recreation. See [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#upgrading-a-sandbox-image-agro-sandbox-upgrade).
+The removed verbs `sandbox`, `stop`, `logs`, and `ps` each exit 1 and print
+their door; see
+[lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#removed-verbs).
 
 `agro update` upgrades only the installed CLI. It does not recreate the sandbox
 or change its image. During the compatibility window `agro vendor` vendors

@@ -90,7 +90,7 @@ openclaw onboard --no-install-daemon
 
 To change the configuration later, run `openclaw configure` with the same state directory selected.
 The `--no-install-daemon` option skips the gateway service install.
-`agro gateway openclaw` runs the gateway.
+Bare `agro gateway openclaw` prints the native `openclaw configure` setup command with the resolved `OPENCLAW_STATE_DIR` value and exits `0` with zero side effects.
 The operator keeps provider keys in `<target-root>/.openclaw/.env`.
 Never commit the `.env` file.
 
@@ -99,23 +99,16 @@ AGRO does not manage OpenClaw channels.
 
 ## Gateway session
 
-AGRO runs the OpenClaw gateway in the named tmux session `client-openclaw`.
-Run these commands inside the sandbox:
+Bare `agro gateway openclaw` prints native `openclaw configure` setup guidance and exits `0` without creating a tmux session or writing files:
 
 ```bash
 agro gateway openclaw
 agro gateway status
 ```
 
-The session runs `openclaw gateway run --bind loopback` with `OPENCLAW_STATE_DIR=<target-root>/.openclaw` exported.
-The gateway listens on `127.0.0.1:18789`.
-The session writes its log to `/tmp/client-openclaw.log`.
-`agro gateway status` lists `client-openclaw` with its state.
+Explicit `--attach`, `--restart`, and `--stop` retain tmux lifecycle handling for existing `client-openclaw` sessions (running `openclaw gateway run --bind loopback` on `127.0.0.1:18789` with `OPENCLAW_STATE_DIR=<target-root>/.openclaw` exported and logs at `/tmp/client-openclaw.log`), and `agro gateway status` continues reporting live `client-openclaw` sessions.
 
-If the `openclaw` executable is absent, `agro gateway openclaw` exits nonzero before tmux starts a session.
-If the inherited `OPENCLAW_STATE_DIR` selects another directory, the command exits nonzero before tmux starts a session.
-
-Use these options to manage the session:
+Use these options to manage an existing session:
 
 ```bash
 agro gateway openclaw --attach

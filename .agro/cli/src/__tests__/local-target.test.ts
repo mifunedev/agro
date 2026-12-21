@@ -18,6 +18,7 @@ interface RecordedCall {
   cmd: string;
   args: string[];
   stdio: string;
+  cwd?: string;
 }
 
 function makeRunner(
@@ -25,7 +26,7 @@ function makeRunner(
 ): { calls: RecordedCall[]; run: LifecycleRunner } {
   const calls: RecordedCall[] = [];
   const run: LifecycleRunner = (cmd, args, opts) => {
-    calls.push({ cmd, args: [...args], stdio: opts.stdio });
+    calls.push({ cmd, args: [...args], stdio: opts.stdio, ...(opts.cwd !== undefined ? { cwd: opts.cwd } : {}) });
     return reply(cmd, args) ?? { status: 0, stdout: "", stderr: "" };
   };
   return { calls, run };
@@ -219,11 +220,6 @@ describe("LocalExecutionTarget", () => {
     expect(r.exitCode).toBe(127);
   });
 
-  it("refuses to provision the sandbox from inside it", async () => {
-    const { run } = makeRunner();
-    await expect(target(1001, run).provision()).rejects.toBeInstanceOf(HostOnlyError);
-  });
-
   it("refuses to destroy the sandbox from inside it", async () => {
     const { run } = makeRunner();
     await expect(target(1001, run).destroy()).rejects.toBeInstanceOf(HostOnlyError);
@@ -233,5 +229,23 @@ describe("LocalExecutionTarget", () => {
     const { calls, run } = makeRunner();
     expect(target(1001, run).attach({ argv: ["zsh"], user: "sandbox" })).toBe(0);
     expect(calls[0]).toEqual({ cmd: "zsh", args: [], stdio: "inherit" });
+  });
+
+  it("runs exec and attach from the default cwd, which a request cwd overrides", async () => {
+    const { calls, run } = makeRunner();
+    const t = new LocalExecutionTarget({ projectRoot: "/workspace", run, env: {}, cwd: "/home/dev" });
+    await t.exec({ argv: ["id"], stdio: "capture" });
+    await t.exec({ argv: ["id"], stdio: "capture", cwd: "/srv" });
+    t.attach({ argv: ["zsh"] });
+    t.attach({ argv: ["zsh"], cwd: "/srv" });
+    expect(calls.map((c) => c.cwd)).toEqual(["/home/dev", "/srv", "/home/dev", "/srv"]);
+  });
+
+  it("passes no cwd when neither the target nor the request has one", async () => {
+    const { calls, run } = makeRunner();
+    const t = target(1001, run);
+    await t.exec({ argv: ["id"], stdio: "capture" });
+    t.attach({ argv: ["zsh"] });
+    expect(calls.some((c) => "cwd" in c)).toBe(false);
   });
 });

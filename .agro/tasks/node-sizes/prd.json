@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1796-node-sizes",
+  "description": "Docker node sizes from the console table (E5): docker --spec maps to the console CPUs and memory, the default becomes n4, and --cpus and --memory override it.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Map docker `--spec` to the console table",
+      "description": "As an operator, I want docker `--spec nN` to use the console table so that one size name means the same on each provider.",
+      "acceptanceCriteria": [
+        "`docker-provider.ts` holds one size table: `n2` 1 CPU and 2 GiB, `n4` 2 and 4, `n8` 4 and 8, `n16` 4 and 16, `n32` 8 and 32, `n64` 8 and 64.",
+        "`agro node create --provider docker --spec n8` runs `docker run` with `--cpus 4`, `--memory 8g`, and `--memory-swap 8g`, and the label `agro.hand.spec=n8`. A unit test asserts the argv.",
+        "A spec name that is not in the table, for example `n1`, `n3`, or `n128`, exits 1 with `--spec must be one of n2, n4, n8, n16, n32, n64 (got \"<spec>\")`. A unit test asserts each case.",
+        "A spec whose table CPUs are more than the host CPU count exits 1 and names the host CPU count. A unit test asserts the refusal.",
+        "The 75% memory admission counts the table memory of the new node. A unit test asserts a refusal at the limit.",
+        "Without `--spec`, `create` uses `n4`: `--cpus 2`, `--memory 4g`, and the label `agro.hand.spec=n4`. A unit test asserts the default argv.",
+        "`pnpm typecheck` exits 0, and the tests of `.agro/cli/src/lib/hands` and `.agro/cli/src/commands` fail only on the failures of `evidence/baseline.md`.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted 884809ca. Executed: SIZES table test of six specs; create --spec n8 argv (--cpus 4, --memory 8g, --memory-swap 8g, label n8) in provider and CLI tests; invalid names n1, n3, n128 and others exit 1 with the rule text; n8 on a 2-CPU host refused with the host count; admission at the 75% limit for n8; default n4 argv. Tests written first (125 red before fix). typecheck 0, build 0, scoped vitest 1040/1040, full vitest baseline only (clipboard). Reasoned: hands.test.ts unchanged, its n2 values are list labels only. Interim recreate uses the table for table names and the old formula for other labels until US-003.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts"
+      ],
+      "commit": "884809ca"
+    },
+    {
+      "id": "US-002",
+      "title": "Add the docker `--cpus` and `--memory` overrides",
+      "description": "As an operator, I want `--cpus` and `--memory` on docker `create` and `fork` so that I can set a size that the table does not hold.",
+      "acceptanceCriteria": [
+        "`agro node create --provider docker --spec n4 --cpus 3` runs `docker run` with `--cpus 3` and `--memory 4g`. A unit test asserts the argv.",
+        "`agro node create --provider docker --memory 6g` runs `docker run` with `--memory 6g` and `--memory-swap 6g`, and the CPUs of the default spec. A unit test asserts the argv.",
+        "`--cpus` accepts a positive number up to the host CPU count, with at most two decimals. Any other value exits 1 and names the rule. A unit test asserts `0`, `-1`, `abc`, and a value above the host count.",
+        "`--memory` accepts `<N>g` or `<N>m`, with a positive integer `N`, of at least `512m`. Any other value exits 1 and names the rule. A unit test asserts `0g`, `1.5g`, `4G`, `256m`, and `abc`.",
+        "The 75% memory admission counts the `--memory` value when the flag is given. A unit test asserts the refusal.",
+        "`agro node fork <hand> --cpus 2 --memory 4g` gives the fork those limits. A unit test asserts the argv.",
+        "`--cpus` and `--memory` on the console or exedev provider exit 1 and name the docker provider. A unit test asserts each provider.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted c283e5c8. Executed: --spec n4 --cpus 3 argv; --memory 6g argv with default CPUs; --cpus rule refuses 0, -1, abc, above host; --memory rule refuses 0g, 1.5g, 4G, 256m, abc; admission counts --memory (refusal test); fork --cpus 2 --memory 4g argv with label kept; console and exedev refuse both flags on create and fork (8 cases). Tests first (50 red). typecheck 0, build 0, scoped vitest 1090/1090, full vitest baseline only. Reasoned: --cpus replaces the table CPU check, so --spec n8 --cpus 2 runs on a 2-CPU host.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts"
+      ],
+      "commit": "c283e5c8"
+    },
+    {
+      "id": "US-003",
+      "title": "Keep the limits of a node across fork and recreate",
+      "description": "As an operator, I want `fork` and `recreate` to keep the limits of the source container so that no node changes size without my flag.",
+      "acceptanceCriteria": [
+        "`recreate` reads the CPU and memory limits of the old container and passes the same values to `docker run`. A unit test asserts that a hand with the old `n2` limits (2 CPUs, 4 GiB) keeps 2 CPUs and 4 GiB.",
+        "`fork` without `--spec`, `--cpus`, or `--memory` gives the fork the CPU and memory limits of the source container. A unit test asserts the argv.",
+        "`fork --spec n8` gives the fork the table values of `n8`. A unit test asserts the argv.",
+        "When the limits of the source container cannot be read, `fork` and `recreate` exit 1 and name the container. No `docker run` starts. A unit test asserts the refusal.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Files extended before acceptance with hands-docker.test.ts: its fake docker must answer the HostConfig limits template that fork and recreate now read. Accepted b0f374b3. Executed: recreate keeps measured old n2 limits (2 CPUs, 4 GiB) plus a fractional case; fork without flags uses measured limits; fork --spec n8 uses the table and reads no limits; unreadable limits (failed read, 0, garbage) refuse, name the container, and start no docker run; flag plus measured case; fork admission with measured memory. typecheck 0, build 0, scoped vitest 1101/1101, full vitest baseline only. Reasoned: the red-before-fix run of the final tests was not done, because the worker wrote the code before the tests during the BLOCKED stop; the changed code against the old fixtures failed 47 tests, which shows the tests depend on the limits read.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "commit": "b0f374b3"
+    },
+    {
+      "id": "US-004",
+      "title": "Tell docker users about the new size meaning",
+      "description": "As an operator, I want the CLI, help, and changelog to state the new `--spec` meaning so that a docker user sees the change.",
+      "acceptanceCriteria": [
+        "For one release, docker `create` and `fork` with `--spec nN` print one stderr line with the old and the new meaning, for example `--spec n8 on docker now means 4 CPUs and 8 GiB; it meant 8 CPUs and 16 GiB before this release`. A unit test asserts the line for `create` and `fork`.",
+        "The docker paragraph of `agro node --help` states the table, the default, `--cpus`, and `--memory`. The docker usage lines of `create` and `fork` name `--cpus <n>` and `--memory <size>`. A unit test asserts the text.",
+        "The text `--spec nN gives the hand N CPUs and 2N GiB memory` no longer occurs in `.agro/cli/src`.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that names the new docker `--spec` meaning, the default, and the two overrides, in at most 250 characters, with a link to the issue.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Accepted 400b2a08. Executed: stderr notice for create --spec n8 and fork --spec=n8, none without --spec (CLI and provider tests); help test for the table, default n4, --cpus, --memory and both docker usage lines, shared fork line unchanged; git grep for 2N GiB in .agro/cli/src exits 1. Reasoned: CHANGELOG ### Changed entry is one imperative sentence of 183 characters linked to #1796. Tests first (14 red). typecheck 0, build 0, scoped vitest 1118/1118, full vitest baseline only.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "400b2a08"
+    },
+    {
+      "id": "US-005",
+      "title": "Capture the manual review evidence",
+      "description": "As a reviewer, I want a transcript of the new sizes on local Docker so that I can check real container limits.",
+      "acceptanceCriteria": [
+        "Before any create, the story runs `node .agro/cli/dist/agro.js node list --provider docker` and confirms that no container and no volume uses the names `agro-size-e5a` and `agro-size-e5b`. If a name is in use, the story sets `blocked` and creates nothing.",
+        "The transcript creates one hand with the default spec and one hand with `--spec n4 --cpus 1 --memory 1g`, and records the CPU and memory limits of each container from `docker container inspect --format '{{.HostConfig.NanoCpus}} {{.HostConfig.Memory}}'`.",
+        "The transcript records one refusal: `--spec n3` exits 1 with the rule text.",
+        "The transcript destroys each node that it creates with `agro node destroy <name> --provider docker --yes`, and shows that no container and no volume of the run remains.",
+        "The transcript is in `.agro/tasks/node-sizes/evidence/manual-review.md`.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Accepted 9bdc6006. Executed on local Docker 29.9.3 with build 1f81b93c: read-only docker version and node list before create, names free; agro-size-e5a default gives 2000000000 NanoCpus and 4294967296 bytes (n4) with no notice; agro-size-e5b --spec n4 --cpus 1 --memory 1g gives 1 CPU and 1 GiB, label n4, with the stderr notice; --spec n3 exits 1 with the rule text; both nodes destroyed, advisor confirmed no agro-size-e5 container or volume remains. Disclosure: the refusal used the unapproved name agro-size-e5c; the spec check refused before any resource existed and grep showed nothing was created.",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/node-sizes/evidence/manual-review.md"
+      ],
+      "commit": "9bdc6006"
+    }
+  ],
+  "pr": 1797,
+  "reviewed": "85f68a226656932d71c01b839e0c3611e36c5314"
+}

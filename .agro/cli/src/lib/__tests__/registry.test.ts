@@ -8,11 +8,9 @@ import {
   entryRoot,
   listEntries,
   materialize,
-  nextDefaultName,
   registryRoot,
   resolveSandboxRoot,
 } from "../registry.js";
-import type { LifecycleRunner, RunResult } from "../execution/runner.js";
 import { withInvokedBin } from "../../__tests__/invoked-bin.js";
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..", "..");
@@ -36,14 +34,6 @@ function addEntry(name: string, config: Record<string, unknown> = {}): string {
   mkdirSync(root, { recursive: true });
   writeFileSync(join(root, "agro.json"), `${JSON.stringify({ version: 1, name, ...config })}\n`);
   return root;
-}
-
-function noDocker(): LifecycleRunner {
-  return () => ({ status: 1, error: { code: "ENOENT" } }) as RunResult;
-}
-
-function dockerNames(names: string[]): LifecycleRunner {
-  return () => ({ status: 0, stdout: `${names.join("\n")}\n` });
 }
 
 function walk(base: string, dir: string = base): string[] {
@@ -74,29 +64,6 @@ describe("sandbox names", () => {
     for (const name of ["Box", "-box", "a b", "box/../etc", ""]) {
       expect(() => assertSandboxName(name), name).toThrow(/invalid sandbox name/);
     }
-  });
-});
-
-describe("nextDefaultName", () => {
-  it("hands out agro-sbx-1 then agro-sbx-2 as entries appear", () => {
-    registry();
-    expect(nextDefaultName(noDocker())).toBe("agro-sbx-1");
-    addEntry("agro-sbx-1");
-    expect(nextDefaultName(noDocker())).toBe("agro-sbx-2");
-  });
-
-  it("skips a name a running container already owns", () => {
-    registry();
-    expect(nextDefaultName(dockerNames(["agro-sbx-1", "unrelated"]))).toBe("agro-sbx-2");
-  });
-
-  it("tolerates docker being absent", () => {
-    registry();
-    expect(
-      nextDefaultName(() => {
-        throw new Error("spawn docker ENOENT");
-      }),
-    ).toBe("agro-sbx-1");
   });
 });
 
@@ -290,8 +257,8 @@ describe("resolveSandboxRoot", () => {
     const nested = join(parent, "nested");
     addEntry("aa-parent", { repo: parent });
     const invalid = addEntry("zz-invalid", { runtime: "podman", checkout: nested });
-    expect(() => resolveSandboxRoot({ cwd: join(nested, "app"), command: "agro ps" })).toThrow(
-      `agro ps: agro.json: runtime must be one of docker\nagro ps: fix ${join(invalid, "agro.json")}, or remove the entry ${invalid}`,
+    expect(() => resolveSandboxRoot({ cwd: join(nested, "app"), command: "agro restart" })).toThrow(
+      `agro restart: agro.json: runtime must be one of docker\nagro restart: fix ${join(invalid, "agro.json")}, or remove the entry ${invalid}`,
     );
     expect(resolveSandboxRoot({ cwd: join(parent, "other") })).toBe(join(registryRoot(), "aa-parent"));
   });
@@ -303,15 +270,25 @@ describe("resolveSandboxRoot", () => {
     expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(/alpha, beta/);
   });
 
-  it("errors pointing at the install verb when the registry is empty", () => {
+  it("errors pointing at the brain create door when the registry is empty", () => {
     registry();
-    for (const bin of ["agro", "agro"]) {
-      withInvokedBin(bin, () => {
-        expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(
-          new RegExp(`no sandbox is registered .* \`${bin} sandbox install docker\``),
-        );
-      });
-    }
+    withInvokedBin("agro", () => {
+      expect(() => resolveSandboxRoot({ cwd: tmpdir() })).toThrow(
+        `no sandbox is registered in ${registryRoot()} — create a brain on the host with ` +
+          "`agro node create --provider docker --profile brain`",
+      );
+    });
+  });
+
+  it("errors pointing at the brain create door for an unknown name", () => {
+    registry();
+    addEntry("alpha");
+    withInvokedBin("agro", () => {
+      expect(() => resolveSandboxRoot({ name: "absent" })).toThrow(
+        `no sandbox named \`absent\` in ${registryRoot()} — create a brain on the host with ` +
+          "`agro node create --provider docker --name absent --profile brain`",
+      );
+    });
   });
 });
 

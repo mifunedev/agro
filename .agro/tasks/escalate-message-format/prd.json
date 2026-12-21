@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1772-escalate-message-format",
+  "description": "Upgrade escalate.sh message format with <user>@<host>, Herdr workspace/tab/pane location, truncated --response excerpt, and copy-pasteable --resume command.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Upgrade escalation message format in escalate.sh",
+      "description": "As an operator, I want Slack escalations to show host, Herdr location, response excerpt, and resume command so that I can act fast.",
+      "acceptanceCriteria": [
+        ".agro/skills/escalate/scripts/escalate.sh renders <user>@<host> using --host, else AGRO_HOST, else SANDBOX_NAME, else hostname, paired with USER or whoami.",
+        ".agro/skills/escalate/scripts/escalate.sh auto-detects Herdr workspace, tab label/id, and pane id from herdr pane current when available, and omits the location line outside Herdr.",
+        ".agro/skills/escalate/scripts/escalate.sh supports --response <text> truncated to ESCALATE_RESPONSE_MAX_CHARS (default 280) with ... when truncated.",
+        ".agro/skills/escalate/scripts/escalate.sh includes a copy-pasteable resume command from --resume <cmd>, else herdr pane focus <pane_id> when a Herdr pane resolves.",
+        "./node_modules/.bin/vitest run --pool=forks .agro/scripts/__tests__/escalate-env.test.ts, bash .agro/skills/escalate/scripts/test-escalate-decision.sh, and shellcheck -S warning .agro/skills/escalate/scripts/*.sh exit 0.",
+        "CHANGELOG.md includes one entry under ## [Unreleased] describing the upgraded message format."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed: vitest --pool=forks escalate-env.test.ts (exit 0, 10/10 passed); test-escalate-decision.sh (exit 0); shellcheck -S warning (exit 0); CHANGELOG.md updated.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/escalate/scripts/escalate.sh",
+        ".agro/scripts/__tests__/escalate-env.test.ts",
+        ".agro/skills/escalate/scripts/test-escalate-decision.sh",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "3980ceae"
+    },
+    {
+      "id": "US-002",
+      "title": "Update escalate skill and Slack docs",
+      "description": "As an operator, I want SKILL.md and docs/integrations/slack.md to document --host, --response, --resume, and Herdr auto-detection so that callers use the new flags accurately.",
+      "acceptanceCriteria": [
+        ".agro/skills/escalate/SKILL.md documents --host, --response, --resume, AGRO_HOST, ESCALATE_RESPONSE_MAX_CHARS, and Herdr location auto-detection.",
+        "docs/integrations/slack.md (§ 11) stays concise and notes the actionable message fields.",
+        "bash .agro/skills/ste/scripts/ste-check.sh .agro/skills/escalate/SKILL.md exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed: ste-check.sh .agro/skills/escalate/SKILL.md (exit 0). Updated SKILL.md and docs/integrations/slack.md.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/escalate/SKILL.md",
+        "docs/integrations/slack.md"
+      ],
+      "external": false,
+      "commit": "882f55e1"
+    },
+    {
+      "id": "US-003",
+      "title": "Capture manual review evidence",
+      "description": "As a reviewer, I want a --dry-run transcript with and without Herdr so that I can verify formatting and truncation.",
+      "acceptanceCriteria": [
+        ".agro/tasks/escalate-message-format/evidence/manual-review.md records --dry-run runs from fresh temporary state with stubbed herdr, long --response truncation, --host, and --resume.",
+        "The transcript uses no real webhook URL and cleans up its temporary directory."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed: manual review transcript captured at .agro/tasks/escalate-message-format/evidence/manual-review.md proving <user>@<host>, Herdr location, --response truncation, and --resume (inside and outside Herdr).",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/escalate-message-format/evidence/manual-review.md"
+      ],
+      "external": false,
+      "commit": "29f55d2a"
+    }
+  ],
+  "pr": 1773,
+  "reviewed": "50f44efdbcbf8539c10c24625fe8ebb1cc6bf69b"
+}

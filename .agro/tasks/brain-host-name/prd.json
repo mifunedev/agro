@@ -1,0 +1,146 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1816-brain-host-name",
+  "description": "A docker brain manages its own nodes (6b): the provider accepts the host name and the bridge network of an agro brain, the base procedure keeps an existing base, and one capped replay records the routing decisions.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The provider accepts the host name of an agro brain",
+      "description": "As an operator, I want a brain from `agro node create --profile brain` to pass the brain identity check so that the docker node verbs run inside the brain.",
+      "acceptanceCriteria": [
+        "When the host name is `agro-hand-<name>`, the provider inspects that container. The provider accepts the container only when its name and its configured host name equal the host name, its label `agro.hand` is `1`, and it mounts the Docker socket.",
+        "When one of these checks fails, the verb exits 1 with the current \"does not know by its host name\" error and changes nothing.",
+        "A 12-character hex host name keeps its current check. Each other host name, such as `web`, is still refused.",
+        "`pause`, `resume`, `destroy`, `recreate`, and `fork` refuse the brain itself by name and by full id with `it is this brain`.",
+        "Each new test fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Advisor, 2026-12-18. Executed: vitest on lib/hands and commands 1225 passed (exit 0); pnpm typecheck 0; git diff --check 0; diff inspected. The tests cover the accepted identity, six failed checks with one inspect and no mutation, web and five malformed names without an inspect, and the self refusal of pause, resume, destroy, recreate, and fork by short name, container name, and full id. Red run by the worker: 27 failed before the change. Deviation: the three fork rows passed before the change, because fork already refused by name or id; they are regression guards. Commits ed825734 and 455ff265 (one restored space).",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
+      ],
+      "commit": "455ff265"
+    },
+    {
+      "id": "US-002",
+      "title": "An agro brain joins the hands network from the default bridge",
+      "description": "As an operator, I want a brain on the default `bridge` network to reach its nodes so that `create`, `exec`, and `fetch` work inside the brain.",
+      "acceptanceCriteria": [
+        "For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `bridge` as a usable network. The provider then connects the brain to `agro-hands`.",
+        "For a brain that US-001 accepts by its `agro-hand-<name>` host name, the provider accepts `agro-hands` as the only network when `agro-hands` has the label `agro.hand.network=1` and is not internal. The provider then makes no network connect.",
+        "The provider still refuses `host`, `none`, and a brain with only internal networks, for each host name form.",
+        "A brain container with a hex host name and only `bridge` is still refused.",
+        "The only change to the brain container is `docker network connect agro-hands <brain>`.",
+        "A test runs `create`, `resolve`, `list`, and `destroy` of a hand from a brain with the host name `agro-hand-b1` and the network `bridge`. Each verb passes.",
+        "Each new test fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Advisor, 2026-12-18. Executed: the same vitest run; bridge is accepted only for the agro-hand-<name> form after the identity check; host, none, and internal-only stay refused for both forms; hex with only bridge stays refused; the end-to-end test changes the brain only with network connect agro-hands agro-hand-b1. Red run by the worker: 4 failed. Deviation: the host, none, and internal-only tests are in the US-001 commit. Reasoned: no live brain run; the runner is a fake. Repair round 1 after review 1, operator decision A: an identified brain with only agro-hands passes when the network is labeled and not internal. Executed at 366ca30b: full vitest 5184 passed, 3 failed (two baseline, one stale routing hash); typecheck 0; build 0. Deviation: three refusal rows passed before the change and are regression guards.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts"
+      ],
+      "commit": "74824d4c",
+      "rounds": 1
+    },
+    {
+      "id": "US-003",
+      "title": "The base procedure keeps an existing base",
+      "description": "As an operator, I want an agent to leave my existing base in place so that I keep the base and its volume.",
+      "acceptanceCriteria": [
+        "The procedure `Run a build on a base` in `references/node.md` starts with `agro node list`. If the named base exists and is `running`, the agent uses the base and skips the create step.",
+        "If the name belongs to a node of another profile, or the base is not `running`, the agent stops and asks the operator.",
+        "Step 1 of the procedure states that `agro node exec` refuses a base that a brain in the other mode created. The agent then stops and asks the operator.",
+        "If the project folder exists on the base, the agent does not clone, reset, or delete the folder. The agent compares the commits and stops when the values differ.",
+        "The procedure and the cleanup section permit a destroy only for a base that this task created. `SKILL.md` states the same rule.",
+        "`references/node.md`, `docs/lifecycle-commands.md`, and the node help in `hands.ts` state the accepted host names and the accepted networks of US-001 and US-002.",
+        "`agro-skill.test.ts` pins the existing-base branch and the destroy rule. Each new assertion fails on the old text.",
+        "The frontmatter of `SKILL.md` is byte-identical to `origin/development`. `SKILL.md` has 120 lines or less.",
+        "`CHANGELOG.md` has one entry under `### Fixed` of 250 characters or less, with the issue link.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on the two skill files and the docs page.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Advisor, 2026-12-18. Executed: full vitest 3 failed (two baseline, one expected stale routing hash), 5176 passed; typecheck 0; build 0; ste-check 0 on three files; frontmatter identical; SKILL.md 120 lines; changelog entry under 250 characters. Red run by the worker: 7 tests failed on the old text. The folder check uses exit 44, because agro node exec returns 1 for its own refusals. Reasoned: the docs page text, by reading the diff. Added: the uncommitted-change step and the missing SSH key sentence. Repair round 1: commits e3c47765 and 366ca30b state the agro-hands rule, the base-mode refusal, exit 44 as an answer, the early stop that keeps a created base, and recreate as a source of the host name. Executed at 366ca30b: the same gates; worker red runs 3 and 4 tests failed. Reasoned: the docs page has no pinned test for this text.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "366ca30b",
+      "rounds": 1
+    },
+    {
+      "id": "US-004",
+      "title": "The final text is reviewed and frozen",
+      "description": "As an operator, I want the full review before the paid run so that one replay is enough.",
+      "acceptanceCriteria": [
+        "`evidence/manual-review.md` holds a transcript of the built CLI: the changed help paragraph, `node list --provider docker`, and one refusal. The story creates no node.",
+        "Two code reviews of `origin/development...HEAD` finish before the freeze. The second review returns no finding that needs an edit.",
+        "`evidence/freeze.md` holds the SHA-256 of the nine `instructionFiles` and of both `cases.json` files. Both `cases.json` files equal `origin/development`.",
+        "`evidence/replay/replay.mts` differs from the 6a driver only in the evidence path and the handle prefix.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "In progress. Review 1 of origin/development...HEAD is complete at 48685a14: finding 1 waits on the operator; finding 2 is the expected stale routing hash (US-005); finding 3 is a text fix in node.md step 1 (a base of the other mode refuses agro node exec). For Lessons: the advisor ran a bare cd into this worktree at the start of the run, and the session stayed there until the supervisor corrected it. Review 2 of origin/development...task/1816-brain-host-name at 366ca30b returned only the expected stale routing hash and no finding that needs an edit. Executed: the advisor compared the four hashes of the changed files and the sandbox-routing cases with freeze.md, and the driver diff shows two changed lines; manual-review.md read. No node was created. Reasoned: no live agro brain ran.",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/brain-host-name/evidence/manual-review.md",
+        ".agro/tasks/brain-host-name/evidence/freeze.md",
+        ".agro/tasks/brain-host-name/evidence/replay/replay.mts"
+      ],
+      "commit": "a006b52b"
+    },
+    {
+      "id": "US-005",
+      "title": "One routing replay records the new decisions",
+      "description": "As an operator, I want one capped replay against the frozen text so that the routing evidence matches the shipped skill.",
+      "acceptanceCriteria": [
+        "The run uses the frozen bytes, the model `claude-opus-5-5`, and the 17 cases R1 to R17, each one time.",
+        "The total cost is 12 USD or less. Before each part, the advisor stops when the sum plus the case count of the part times the largest case cost is 12 USD or more.",
+        "At the first mismatch, the run stops, the task sets `blocked`, and no second paid run starts.",
+        "The driver step `build` writes `decisions.json`. No hand edit changes a hash or a decision.",
+        "`npx vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`evidence/replay.md` records the commit, the CLI version, the cost of each case, the total cost, and each result.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "One paid run on 2026-12-18 at commit 3ec57be4 (frozen text of a006b52b, measured at 99094db7), model claude-opus-5-5, Claude Code 2.1.353. 17 of 17 cases match, no mismatch, no rerun. Cost 11.0270 USD of the 12 USD cap, largest case R9 0.6649 USD. Executed: freeze, run 1-4, 13-16, 17-17, and build each exit 0; sandbox-routing vitest 33 of 33. The console output of run 5-8 and 9-12 was lost, because the advisor cap check wrote to /dev/stderr through tee and truncated the output file. The exit status of these two parts is not recorded. The advisor compared R1 to R12 with the oracles from the result files, and the 12 decision files exist, which the driver writes only after its validation. Accepted: the advisor recomputed the sum and the largest case from R1 to R17, and ran typecheck, build, and the full vitest after the replay.",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/brain-host-name/evidence/replay/",
+        ".agro/tasks/brain-host-name/evidence/replay.md"
+      ],
+      "commit": "040a3641"
+    }
+  ],
+  "pr": 1817,
+  "reviewed": "7e3d53ee01daa2be55d9e0ecba7ad95700b46f04"
+}

@@ -11,6 +11,124 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Added
 
 - Add the `pi-roam` harness to `agro harness install` with non-interactive `--yes --no-enroll` installation, clean uninstall, and documentation ([#1826](https://github.com/mifunedev/agro/pull/1826)).
+- Add Antigravity CLI `PreToolUse` security hooks (secret-exposure and `cc-safety-net`) via `.agro/hooks/agy-hooks.json`, linked at `.agents/hooks.json` and seeded to `~/.gemini/config/` ([#1787](https://github.com/mifunedev/agro/issues/1787)).
+- Add Microsoft Teams Incoming Webhook support (`AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) to `agro escalate`, taking priority over Slack when configured and posting an Adaptive Card ([#1785](https://github.com/mifunedev/agro/issues/1785)).
+- Add `--profile base|hand|brain` to docker nodes; `hand` is the default, a base has no sshd, and `--docker-socket` is a one-release alias of `--profile brain` ([#1794](https://github.com/mifunedev/agro/issues/1794)).
+- Add `--harness <id>` to docker brain create, which now runs `agro workspace create` and `agro harness install` (default `claude`) in the brain ([#1800](https://github.com/mifunedev/agro/issues/1800)).
+
+### Changed
+
+- Align `docs/integrations/slack.md` and `/escalate` documentation with foreground `agro gateway pi`, webhook-only `agro escalate`, and legacy Web API helper boundaries ([#1783](https://github.com/mifunedev/agro/issues/1783)).
+- Rename the node verbs to `agro node`, keep `agro hands`, `agro shell`, and `agro destroy` as one-release aliases, and deny `agro node exec` in the secret-exposure hook ([#1789](https://github.com/mifunedev/agro/issues/1789)).
+- Print the profile names `base`, `hand`, and `brain` and the `agro node` next steps in the docker node banner ([#1798](https://github.com/mifunedev/agro/issues/1798)).
+- Replace the `/hands` skill with `/agro`, which owns the `agro node` guidance and the base, hand, and brain profiles ([#1792](https://github.com/mifunedev/agro/issues/1792)).
+- Map docker `--spec` to the console size table, default docker nodes to `n4`, and add the `--cpus` and `--memory` overrides ([#1796](https://github.com/mifunedev/agro/issues/1796)).
+- Ask for a brain's typed name in `agro node destroy` and add `--keep-volume`, refuse each brain create, recreate, and destroy inside a brain, and let the host recreate a hand of either mode ([#1802](https://github.com/mifunedev/agro/issues/1802)).
+- Replace the `DESC` column of `agro node list` with `PROFILE` and `SIZE`, and add `profile` and `size` to `--json`, which keeps `desc` ([#1804](https://github.com/mifunedev/agro/issues/1804)).
+- Match the lifecycle docs and the `/agro` skill to the node profiles, sizes, columns, and brain destroy rules ([#1806](https://github.com/mifunedev/agro/issues/1806)).
+- Let an agent with the `/agro` skill destroy a base that the operator names in the current request ([#1818](https://github.com/mifunedev/agro/issues/1818)).
+
+### Fixed
+
+- Install and uninstall host tools with `agro tool` from any directory without an AGRO workspace, and remove the `--path` flag of `agro tool` ([#1823](https://github.com/mifunedev/agro/issues/1823)).
+- Let a brain from `agro node create --profile brain` run the docker node verbs on the default bridge, and keep an existing base in the `/agro` base procedure ([#1816](https://github.com/mifunedev/agro/issues/1816)).
+- Keep the home volume when `agro node destroy` finds no container, and name `docker volume rm` as the delete command ([#1812](https://github.com/mifunedev/agro/issues/1812)).
+- Check the search filters of Antigravity CLI `grep_search` and `find_by_name` in the secret-path guard ([#1809](https://github.com/mifunedev/agro/issues/1809)).
+- Show `profile: hand` in the login banner of each hand, including a hand that the host created ([#1815](https://github.com/mifunedev/agro/issues/1815)).
+- Name `--profile brain`, its alias `--docker-socket`, and the graduation command as the Docker socket flags in the security and runtime docs ([#1811](https://github.com/mifunedev/agro/issues/1811)).
+
+## [0.52.0] - 2026-12-17
+
+### Added
+
+- Add `agro escalate` CLI verb forwarding directly to `.agro/skills/escalate/scripts/escalate.sh`, plus `--clear-key <slug>` and `--severity warn|critical|info` (default `warn`) ([#1780](https://github.com/mifunedev/agro/issues/1780)).
+- Add `--session <id|path>`, `--resume [id|path]` (`-r`), and `--continue` (`-c`) to `agro gateway pi` so foreground and `--headless` gateway sessions reattach to existing Pi conversations ([#1778](https://github.com/mifunedev/agro/issues/1778)).
+
+### Changed
+
+- Format `escalate.sh` Slack messages with `<user>@<host>`, auto-detected Herdr pane location, truncated `--response`, and copy-pasteable `--resume` command ([#1772](https://github.com/mifunedev/agro/issues/1772)).
+- Pin `pi-messenger-bridge` for Slack `mrkdwn` formatting, scope `.pi/slack-prompt.md` to `agro gateway pi`, and drop stale Slack guidance from `.pi/APPEND_SYSTEM.md` ([#1776](https://github.com/mifunedev/agro/issues/1776)).
+- Switch `escalate.sh` Slack delivery from bot token and bridge config to incoming webhook `AGRO_ESCALATE_SLACK_WEBHOOK_URL` passed via `curl --config` ([#1769](https://github.com/mifunedev/agro/issues/1769)).
+- Run `agro gateway pi` in foreground Herdr with probes, a TTY wizard, and ownership locking; keep `client-slack-pi` tmux for `--headless` and disable boot autostart ([#1768](https://github.com/mifunedev/agro/pull/1768)).
+- Print native setup guidance with zero side effects for bare `agro gateway hermes` and `agro gateway openclaw`, while keeping explicit `--attach`, `--restart`, and `--stop` tmux handling ([#1768](https://github.com/mifunedev/agro/pull/1768)).
+
+### Deprecated
+
+- Deprecate `agro gateway slack` and `agro gateway msg-bridge` in favor of `agro gateway pi`; both aliases remain available until the next major release ([#1778](https://github.com/mifunedev/agro/issues/1778)).
+
+### Removed
+
+- Remove project-pinned `defaultProvider` and `defaultModel` from `.pi/settings.json` so Pi defers to the operator's model selection while keeping `medium` thinking ([#1774](https://github.com/mifunedev/agro/issues/1774)).
+
+### Fixed
+
+- Return delayed Pi results to the original Slack thread or direct message after an acknowledgment ([#1771](https://github.com/mifunedev/agro/pull/1771)).
+
+## [0.51.2] - 2026-12-14
+
+### Fixed
+
+- In the `mifunetu` image, set `SHELL=/bin/zsh`, so a `docker exec` session has a `SHELL` value and a Herdr server started from that session runs zsh in each pane ([#1763](https://github.com/mifunedev/agro/issues/1763)).
+
+## [0.51.1] - 2026-12-14
+
+### Fixed
+
+- In `mifunetu` zsh, set an empty or unsupported `LANG` and an unsupported `LC_ALL` to `C.UTF-8`, unset an unsupported `LC_*` value, and set an empty or `xterm` `TERM` to `xterm-256color` ([#1760](https://github.com/mifunedev/agro/issues/1760)).
+
+## [0.51.0] - 2026-12-14
+
+### Added
+
+- Add the tier model: each docker node runs `ghcr.io/mifunedev/mifunetu` and gets its tier (baselayer, sandbox, hand, or brain) from installs. Each login shell on a `mifunetu` node prints a banner with the node name, the tier, the home volume, and the next step ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add `agro hands create --provider docker --name <brain> --docker-socket` to create a `mifunetu` brain from the host with the host Docker socket, the pinned `agro` install, and `docker-init` as PID 1 ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add `agro hands recreate <hand> --docker-socket` to graduate a hand to a brain; the brain keeps the name and the home volume, and a refused recreate mounts no socket ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add `agro destroy <name> --keep-volume` and `agro hands create --volume <volume>` to move an `agro-sbx-*` brain to `mifunetu` with its home volume: `agro destroy <old> --keep-volume`, then `agro hands create --provider docker --name <old> --docker-socket --volume <volume>`, then `agro shell <old>` ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- At each start, a brain installs `cc-safety-net` and the Claude Code managed settings as root before the socket is usable, then restores each gateway that has a state file in `~/.pi/gateway/`, so the gateways come back after `docker restart` ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Add a system `zsh` default to `mifunetu`: a colored prompt with the user, the node name, the path, and the git branch, and colored `ls` and `grep` output. A user `~/.zshrc` overrides it ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+
+### Changed
+
+- Make `agro update --version <X.Y.Z>` refuse a target below the rollback floor `0.50.0`, exit 1, and change nothing ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Make `agro hands destroy` refuse a node with the Docker socket mount: the refusal names the home volume and `agro destroy <name>`, and removes nothing. On the host, `agro destroy <brain>` removes the brain container and its home volume after its confirmation ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+- Install the pinned `cc-safety-net` in user space together with the `agro` CLI on each agro-managed install: `agro hands create` for a hand and a brain, and the staged `agro update`. `~/.local/bin/cc-safety-net` points through `~/.agro/cli/current`, so the guard moves with the CLI ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+
+### Removed
+
+- Remove `agro sandbox` (`install`, `list`, and `upgrade`), `agro stop`, `agro logs`, and `agro ps`. Each removed verb exits 1 and prints its door: `agro hands create --provider docker --docker-socket` on the host, `agro hands list`, `agro hands pause` and `agro hands resume`, `agro hands recreate <name>`, and Herdr panes or named tmux sessions for the process output ([#1757](https://github.com/mifunedev/agro/issues/1757)).
+
+## [0.50.0] - 2026-12-13
+
+### Added
+
+- Add `agro update --version <X.Y.Z>` and `agro update --rollback`. On a user-space install, `agro update` stages the target in `~/.agro/cli/<version>/`, verifies it with `npm audit signatures` and its `--version`, and makes it live with one rename of `~/.agro/cli/current`; a failed stage or verification keeps the old version live ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Add the NEEDS-IMAGE refusal: `agro update` refuses a target whose `agro.baselayerContract` is above the contract in `/etc/mifunetu-contract` and changes nothing ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Add `agro hands update <hand> [--json]` to run `agro update --version <brain version>` on a hand ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+
+### Changed
+
+- Make `agro update` of the sandbox image executable (`/opt/agro`) use the staged user-space update instead of a refusal, so a CLI-only release recreates no container ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Make `agro hands create` install a pinned, verified `@mifune/agro@<brain version>` on a docker hand and record it in `~/.agro/install-set.json` ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Make `install.sh` check the SHA-256 checksum of the `agro` download against the published `.sha256` file and install nothing on a mismatch ([#1752](https://github.com/mifunedev/agro/issues/1752)).
+- Make `/grade` default to 3 graders in 1 batch, set by `--workers` and `--batches`, make `--rounds` an optional cap, and add an opt-in `--persona` flag ([#1750](https://github.com/mifunedev/agro/issues/1750)).
+
+## [0.49.0] - 2026-12-13
+
+### Added
+
+- Add `agro shell <hand>` to open an SSH login shell on a hand of any provider when the name is not a registered sandbox, and refuse a name that matches a sandbox and a hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Add hand descriptions with `agro hands create --desc` and `agro hands describe <hand> "<text>"`, stored on the brain in `${AGRO_HOME:-~/.agro}/hands.json` ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Give new docker hands the agro `zsh` prompt with the hand name ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Add `agro hands recreate <hand>` to replace the container of a docker hand with the current spec while it keeps its name and volume; it refuses container changes outside `/home/sandbox` unless `--discard-container-changes` is given ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+
+### Changed
+
+- Make `agro hands list` without `--provider` list every provider in one `NAME PROVIDER STATUS DESC` table and skip a failed provider; scripts that parse the text output must change ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Set the internal hostname of a docker hand to its container name `agro-hand-<name>` in create, fork, and recreate ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Make `agro hands list` hide hands with status `destroyed` in the table and in `--json`; add `--all` to show every hand ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Make `agro hands describe <hand> "<text>"` without `--provider` find the hand on any provider, like `agro shell <hand>`, instead of only on `hands.provider`; it refuses a name that exists on two or more providers ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+- Make `agro shell <hand>` fall back to the login shell of the user (`$SHELL -l`) when the hand has no zsh, instead of failing with `zsh: command not found` ([#1747](https://github.com/mifunedev/agro/issues/1747)).
+>>>>>>> origin/development
 
 ## [0.48.0] - 2026-12-13
 

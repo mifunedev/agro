@@ -209,7 +209,7 @@ _agro_pid1_comm=""
 if [ "$_agro_pid1_comm" = "systemd" ]; then
   bootstrap_recovery="systemctl status agro-bootstrap.service"
 else
-  bootstrap_recovery="agro logs (on the host)"
+  bootstrap_recovery="docker logs <name> (on the host)"
 fi
 if [ -n "$shortcuts" ]; then
   printf '  Recovery commands: %s · %s\n' "$shortcuts" "$bootstrap_recovery"

@@ -269,6 +269,19 @@ describe("validateHostConfig", () => {
     expect(config.hostHarnesses?.["claude-code"].workspaceRoot).toBe("/srv/agro");
   });
 
+  it("accepts old tool receipts that name a workspace root", () => {
+    const hostTools = {
+      herdr: { ...receipt, binary: "herdr", workspaceRoot: "/srv/gone" },
+      "docker-engine": {
+        scope: "root",
+        binary: "docker",
+        installedAt: receipt.installedAt,
+        workspaceRoot: "/srv/gone",
+      },
+    };
+    expect(validateHostConfig({ hostTools }).hostTools).toEqual(hostTools);
+  });
+
   it("rejects a hostHarnesses map that is not an object", () => {
     expect(() => validateHostConfig({ hostHarnesses: [] })).toThrow(
       /hostHarnesses must be a JSON object keyed by harness id/,

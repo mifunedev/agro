@@ -8,7 +8,7 @@ A fresh sandbox has no `herdr`. After you enter the sandbox, install Herdr. Next
 
 ```bash
 # host
-agro shell
+agro node shell
 
 # first commands inside the sandbox
 agro tool install herdr
@@ -53,7 +53,7 @@ herdr integration status
 
 Both persist in the single `/home/sandbox` mount.
 
-`agro stop` and normal rebuilds preserve metadata and layout in these volumes, but stopped containers do not preserve running agent, test, or server processes. `agro destroy` runs Compose with `-v` and removes the volumes too.
+`agro node pause <name>` and normal rebuilds preserve metadata and layout in these volumes, but stopped containers do not preserve running agent, test, or server processes. `agro destroy` runs Compose with `-v` and removes the volumes too.
 
 ## Troubleshooting
 

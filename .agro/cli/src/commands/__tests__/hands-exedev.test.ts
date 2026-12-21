@@ -117,7 +117,7 @@ describe("agro hands with hands.provider exedev", () => {
   it("selects exedev from the default harness root and needs no brain token", async () => {
     const r = fakeRunner();
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
     expect(h.stderr()).toBe("");
     expect(r.calls.map((c) => c.args)).toEqual([WHOAMI, LS]);
   });
@@ -125,28 +125,30 @@ describe("agro hands with hands.provider exedev", () => {
   it("lists only VMs tagged agro-hand", async () => {
     const r = fakeRunner();
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
-    expect(h.stdout()).toBe(`NAME              STATUS   SSH HOST\n${HAND}  running  ${DEST}\n`);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(`NAME              PROVIDER  PROFILE  SIZE  STATUS\n${HAND}  exedev    -        -     running\n`);
     expect(r.calls.every((c) => c.stdio === "capture")).toBe(true);
   });
 
   it("lists rows as JSON", async () => {
     const h = harness(fakeRunner().run);
-    expect(await runHands(["list", "--json"], h.io, h.deps)).toBe(0);
-    expect(JSON.parse(h.stdout())).toEqual([{ name: HAND, status: "running", sshHost: DEST }]);
+    expect(await runHands(["list", "--provider", "exedev", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout())).toEqual([
+      { name: HAND, status: "running", sshHost: DEST, provider: "exedev", profile: null, size: null, desc: null },
+    ]);
   });
 
   it("prints no hands when no VM carries the tag", async () => {
     const r = fakeRunner({ ls: { status: 0, stdout: JSON.stringify({ vms: [{ vm_name: "x", ssh_dest: "x.exe.xyz", status: "running" }] }) } });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toBe("no hands\n");
   });
 
   it("fails when ssh exe.dev ls fails", async () => {
     const h = harness(fakeRunner({ ls: { status: 255, stderr: "connection refused\n" } }).run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands list: ssh exe.dev ls failed with status 255: connection refused\n");
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node list: ssh exe.dev ls failed with status 255: connection refused\n");
   });
 
   it("exits 2 with the key registration remedy when exe.dev denies the brain key", async () => {
@@ -157,9 +159,9 @@ describe("agro hands with hands.provider exedev", () => {
       },
     });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(2);
     expect(h.stderr()).toBe(
-      'agro hands: ssh exe.dev whoami failed with status 255: Load key "/dev/null": error in libcrypto; register this brain\'s SSH public key with your exe.dev account: ssh exe.dev ssh-key add "<public key>"\n',
+      'agro node: ssh exe.dev whoami failed with status 255: Load key "/dev/null": error in libcrypto; register this brain\'s SSH public key with your exe.dev account: ssh exe.dev ssh-key add "<public key>"\n',
     );
     expect(h.stdout()).toBe("");
     expect(r.calls.map((c) => c.args)).toEqual([WHOAMI]);
@@ -170,15 +172,15 @@ describe("agro hands with hands.provider exedev", () => {
       whoami: { status: 255, stderr: "Host key verification failed.\r\nmore detail\n" },
     });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
-    expect(h.stderr()).toBe("agro hands: ssh exe.dev whoami failed with status 255: Host key verification failed.\n");
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(2);
+    expect(h.stderr()).toBe("agro node: ssh exe.dev whoami failed with status 255: Host key verification failed.\n");
   });
 
   it("reports a spawn failure when ssh cannot start", async () => {
     const r = fakeRunner({ whoami: { status: null, error: new Error("spawn ssh ENOENT") } });
     const h = harness(r.run);
-    expect(await runHands(["list"], h.io, h.deps)).toBe(2);
-    expect(h.stderr()).toBe("agro hands: ssh exe.dev whoami failed with status none: spawn ssh ENOENT\n");
+    expect(await runHands(["list", "--provider", "exedev"], h.io, h.deps)).toBe(2);
+    expect(h.stderr()).toBe("agro node: ssh exe.dev whoami failed with status none: spawn ssh ENOENT\n");
   });
 
   it("execs in a login shell on the hand with its host key alias and exit status", async () => {
@@ -229,7 +231,7 @@ describe("agro hands with hands.provider exedev", () => {
     const h = harness(r.run);
     expect(await runHands(["exec", name, "--", "ls"], h.io, h.deps)).toBe(1);
     expect(await runHands(["fetch", name, "--project", "acme/widget"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands exec: ${error}\nagro hands fetch: ${error}\n`);
+    expect(h.stderr()).toBe(`agro node exec: ${error}\nagro node fetch: ${error}\n`);
     expect(r.calls.filter((c) => c.cmd === "git" || c.args.includes("--"))).toEqual([]);
   });
 
@@ -251,7 +253,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     expect(await runHands(["create", "--name", "fresh"], h.io, h.deps)).toBe(0);
     expect(exedevWrites(r.calls)).toEqual([["new", "--json", "--name", "fresh", "--tag", "agro-hand"]]);
     expect(r.calls.find((c) => c.args[5] === "new")?.args.slice(0, 5)).toEqual(EXEDEV);
-    expect(h.stderr()).toBe("agro hands create: hand fresh starting\n");
+    expect(h.stderr()).toBe("agro node create: hand fresh starting\n");
     expect(h.stdout()).toBe("name: fresh\nssh host: fresh.exe.xyz\n");
   });
 
@@ -271,7 +273,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const h = harness(r.run);
     expect(await runHands(["create"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      "agro hands create: ssh exe.dev new named no vm_name; run agro hands list to find the hand\n",
+      "agro node create: ssh exe.dev new named no vm_name; run agro node list to find the hand\n",
     );
   });
 
@@ -280,7 +282,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner({ ls: lsOf(vm("other")) });
     const h = harness(r.run, t);
     expect(await runHands(["create", "--name", "fresh"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: hand fresh never appeared in ssh exe.dev ls after 15 minutes\n");
+    expect(h.stderr()).toBe("agro node create: hand fresh never appeared in ssh exe.dev ls after 15 minutes\n");
   });
 
   it("fails closed when the new VM never runs", async () => {
@@ -289,7 +291,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const h = harness(r.run, t);
     expect(await runHands(["create", "--name", "fresh"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      "agro hands create: hand fresh starting\nagro hands create: hand fresh is not running after 15 minutes — last status starting\n",
+      "agro node create: hand fresh starting\nagro node create: hand fresh is not running after 15 minutes — last status starting\n",
     );
   });
 
@@ -297,7 +299,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner({ write: { status: 1, stderr: "name taken\n" } });
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "fresh"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: ssh exe.dev new failed with status 1: name taken\n");
+    expect(h.stderr()).toBe("agro node create: ssh exe.dev new failed with status 1: name taken\n");
   });
 
   it("creates with --project, prepares the hand in a login shell, and adds hand-<name>", async () => {
@@ -345,7 +347,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "x", ...tokens], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands create: ${flag} applies only to console hands\n`);
+    expect(h.stderr()).toBe(`agro node create: ${flag} applies only to console hands\n`);
     expect(r.calls).toEqual([]);
   });
 
@@ -357,7 +359,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(args, h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands ${args[0]}: --spec applies only to console hands\n`);
+    expect(h.stderr()).toBe(`agro node ${args[0]}: --spec applies only to console hands\n`);
     expect(r.calls).toEqual([]);
   });
 
@@ -365,7 +367,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(args, h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands check: check applies only to console hands\n");
+    expect(h.stderr()).toBe("agro node check: check applies only to console hands\n");
     expect(r.calls).toEqual([]);
   });
 
@@ -382,7 +384,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const h = harness(r.run);
     expect(await runHands(["fork", HAND], h.io, h.deps)).toBe(0);
     expect(exedevWrites(r.calls)).toEqual([["cp", HAND, "--copy-tags"]]);
-    expect(h.stdout()).toBe(`fork of ${HAND} requested; run agro hands list to find the fork\n`);
+    expect(h.stdout()).toBe(`fork of ${HAND} requested; run agro node list to find the fork\n`);
   });
 
   it.each([
@@ -420,7 +422,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run, { confirm: async () => false });
     expect(await runHands(["destroy", HAND], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands destroy: aborted — hand ${HAND} unchanged\n`);
+    expect(h.stderr()).toBe(`agro node destroy: aborted — hand ${HAND} unchanged\n`);
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 
@@ -428,14 +430,14 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner({ write: { status: 1, stderr: "busy\n" } });
     const h = harness(r.run);
     expect(await runHands(["pause", HAND], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands pause: ssh exe.dev pause failed with status 1: busy\n");
+    expect(h.stderr()).toBe("agro node pause: ssh exe.dev pause failed with status 1: busy\n");
   });
 
   it.each(["fork", "pause", "resume", "destroy"])("%s refuses an unknown VM with no write call", async (verb) => {
     const r = fakeRunner({ ls: lsOf(vm(HAND)) });
     const h = harness(r.run);
     expect(await runHands([verb, "no-such-vm", ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands ${verb}: no exe.dev VM named no-such-vm\n`);
+    expect(h.stderr()).toBe(`agro node ${verb}: no exe.dev VM named no-such-vm\n`);
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 
@@ -446,7 +448,7 @@ describe("agro hands lifecycle on exedev hands", () => {
       const h = harness(r.run, { hostname: () => "3f2a9c1b7d4e", inContainer: () => true });
       expect(await runHands([verb, HAND, ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
       expect(h.stderr()).toBe(
-        `agro hands ${verb}: cannot identify this brain inside a container; run agro hands from the brain host\n`,
+        `agro node ${verb}: cannot identify this brain inside a container; run agro node from the brain host\n`,
       );
       expect(exedevWrites(r.calls)).toEqual([]);
     },
@@ -493,7 +495,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const h = harness(r.run, t);
     expect(await runHands(["create", "--name", "fresh"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(
-      "agro hands create: hand fresh never appeared in ssh exe.dev ls after 15 minutes; last error: ssh exe.dev ls failed with status 255: connection reset\n",
+      "agro node create: hand fresh never appeared in ssh exe.dev ls after 15 minutes; last error: ssh exe.dev ls failed with status 255: connection reset\n",
     );
   });
 
@@ -506,7 +508,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner({ ls: lsOf(vm(HAND), vm("untagged", "running", [])) });
     const h = harness(r.run);
     expect(await runHands([verb, name, ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands ${verb}: hand ${name} is not tagged agro-hand\n`);
+    expect(h.stderr()).toBe(`agro node ${verb}: hand ${name} is not tagged agro-hand\n`);
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 
@@ -514,7 +516,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner({ ls: lsOf(vm("agro-supervisor")) });
     const h = harness(r.run);
     expect(await runHands([verb, "agro-supervisor", ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands ${verb}: refusing to ${verb} agro-supervisor: it is this brain\n`);
+    expect(h.stderr()).toBe(`agro node ${verb}: refusing to ${verb} agro-supervisor: it is this brain\n`);
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 
@@ -522,7 +524,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner({ ls: lsOf({ ...vm("brain"), ssh_dest: "agro-supervisor.exe.xyz" }) });
     const h = harness(r.run);
     expect(await runHands([verb, "brain", ...(verb === "destroy" ? ["--yes"] : [])], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro hands ${verb}: refusing to ${verb} brain: it is this brain\n`);
+    expect(h.stderr()).toBe(`agro node ${verb}: refusing to ${verb} brain: it is this brain\n`);
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 
@@ -530,7 +532,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(["fork", HAND, "--name", "agro-supervisor"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands fork: refusing to fork agro-supervisor: it is this brain\n");
+    expect(h.stderr()).toBe("agro node fork: refusing to fork agro-supervisor: it is this brain\n");
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 
@@ -538,7 +540,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run, { hostname: () => "agro-supervisor.exe.xyz" });
     expect(await runHands(["create", "--name", "agro-supervisor"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro hands create: refusing to create agro-supervisor: it is this brain\n");
+    expect(h.stderr()).toBe("agro node create: refusing to create agro-supervisor: it is this brain\n");
     expect(exedevWrites(r.calls)).toEqual([]);
   });
 });
@@ -560,13 +562,13 @@ describe("hands provider selection", () => {
     return dir;
   }
 
-  function runList(dir: string, env: NodeJS.ProcessEnv = {}) {
+  function runProbe(dir: string, env: NodeJS.ProcessEnv = {}) {
     const out: string[] = [];
     const err: string[] = [];
     const io = { stdout: (s: string) => out.push(s), stderr: (s: string) => err.push(s) };
     const r = fakeRunner();
     const deps = { env, userHome: () => dir, readFile: () => undefined, readCredentials: () => undefined, run: r.run };
-    return { result: runHands(["list"], io, deps), stderr: () => err.join(""), calls: r.calls };
+    return { result: runHands(["pause", "x"], io, deps), stderr: () => err.join(""), calls: r.calls };
   }
 
   it.each([
@@ -597,7 +599,7 @@ describe("hands provider selection", () => {
   });
 
   it("exits 1 and names the field when hands.provider is invalid", async () => {
-    const run = runList(home({ hands: { provider: "aws" } }));
+    const run = runProbe(home({ hands: { provider: "aws" } }));
     expect(await run.result).toBe(1);
     expect(run.stderr()).toContain("hands.provider must be one of console, exedev, docker");
     expect(run.calls).toEqual([]);
@@ -605,7 +607,7 @@ describe("hands provider selection", () => {
 
   it("names the new location when the harness agro.json keeps a hands section", async () => {
     const dir = home(undefined, { version: 1, hands: { provider: "exedev" } });
-    const run = runList(dir);
+    const run = runProbe(dir);
     expect(await run.result).toBe(2);
     const notice = run.stderr().split("\n")[0];
     expect(notice).toContain(join(dir, ".agro", "workspaces", "harness", "agro.json"));
@@ -614,7 +616,7 @@ describe("hands provider selection", () => {
   });
 
   it("prints no notice when the harness agro.json has no hands section", async () => {
-    const run = runList(home(undefined, { version: 1 }));
+    const run = runProbe(home(undefined, { version: 1 }));
     expect(await run.result).toBe(2);
     expect(run.stderr()).not.toContain("hands section");
   });
@@ -625,7 +627,7 @@ describe("hands provider selection", () => {
   });
 
   it("keeps console verbs working when agro.json has an unrelated invalid field", async () => {
-    const run = runList(home(undefined, { version: 99 }));
+    const run = runProbe(home(undefined, { version: 99 }));
     expect(await run.result).toBe(2);
     expect(run.stderr()).toContain("no console token");
     expect(run.calls).toEqual([]);

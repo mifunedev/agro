@@ -1,0 +1,91 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1798-banner-wording",
+  "description": "Docker node banner wording (E8): the login banner names the profiles base, hand, and brain and the agro node steps, and the AGENTS.md glossary defines profile and base.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Print the profile names and the `agro node` steps in the banner",
+      "description": "As an operator, I want the docker login banner to name the profile and the `agro node` verbs so that the banner matches the CLI.",
+      "acceptanceCriteria": [
+        "The banner prints the line `profile: base` where it printed `tier: sandbox`. A unit test asserts each of the four node cases of `.agro/scripts/__tests__/tier-banner.test.ts`.",
+        "The banner prints `profile: hand` and `profile: brain` for a hand and a brain. No banner line starts with `tier:`. A unit test asserts both.",
+        "No next-step line of `.devcontainer/mifunetu/tier-banner.sh` contains `agro hands`. `git grep -n \"agro hands\" -- .devcontainer/mifunetu/tier-banner.sh` exits 1.",
+        "A brain prints `next: agro node create --provider docker --name <hand>`. A unit test asserts the line.",
+        "A base with `agro` prints `next: agro node create --provider docker --name <name> (on the brain)`. A unit test asserts the line.",
+        "A hand with a workspace and a harness prints `next: agro node recreate <name> --docker-socket (on the brain)`. A unit test asserts the line for the hand `alpha`. (Amended on 2026-12-18 after the review: the operator chose option A.)",
+        "A base without `agro` prints the current install step: `npm i -g @mifune/agro`, or `curl -fsSL https://mifune.dev/install.sh | sh` without `node`. A unit test asserts both lines.",
+        "A node with `/etc/agro/sandbox` still prints nothing, and a non-interactive shell still prints nothing. The existing tests pass.",
+        "`shellcheck .devcontainer/mifunetu/tier-banner.sh` exits 0.",
+        "The tests of `.agro/scripts/__tests__/tier-banner.test.ts` and `.agro/scripts/__tests__/mifunetu-image.test.ts` pass.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted 1cfc8c2e. Executed: tier-banner tests red first (15 failures), then 120/120 with mifunetu-image tests; profile: base|hand|brain lines and no tier: line; brain, base-with-agro, hand graduation (on the host), and both install steps asserted; marker and non-interactive cases still silent; git grep agro hands in tier-banner.sh exits 1; shellcheck exit 0; typecheck 0; full vitest baseline only. Reasoned: mifunetu-image.test.ts needed no change. Disclosure: the worker changed the test file first with sed -i, not the Edit tool, against the dispatch rule; no guard was involved and the result is in the owned path. | Reopened round 1 (review finding 2, operator option A 2026-12-18): the hand graduation step returns to (on the brain), because recreate from the host refuses a hand made by a brain in container mode. | Round 1 accepted 482b9921: hand step reads (on the brain). Executed: tier-banner test red (1 failed) then 120/120 with mifunetu-image tests; shellcheck 0; typecheck 0; full vitest baseline only (clipboard, slack-lock SIGHUP and SIGINT).",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/mifunetu/tier-banner.sh",
+        ".agro/scripts/__tests__/tier-banner.test.ts",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts"
+      ],
+      "commit": "482b9921",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Apply decision 5 to the glossary and the changelog",
+      "description": "As an operator, I want the `AGENTS.md` glossary to name the profiles so that each agent uses one vocabulary.",
+      "acceptanceCriteria": [
+        "The `AGENTS.md` glossary defines **profile** as `base`, `hand`, or `brain`, and defines **base** as a node with no `agro` and no Docker socket. The **sandbox** entry keeps its meaning: the project container of `.devcontainer/`.",
+        "The **hand** and **brain** entries name the profile, and use the verb noun `agro node`.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh AGENTS.md` reports no finding in the changed lines.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that names the banner profile names and the `agro node` steps, in at most 250 characters, with a link to the issue.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted c116f3ba. Reasoned from the diff: glossary adds profile and base, brain and hand name their profile and agro node, sandbox unchanged; CHANGELOG ### Changed entry is one imperative sentence of about 168 characters linked to #1798. Executed: ste-check AGENTS.md exit 0 before and after (advisor reran: no findings); typecheck 0; full vitest baseline only. Guard event: CC Safety Net blocked a ste-check call through a path variable (dynamic shell source); the worker reran with a literal path, the named remedy.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "AGENTS.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "c116f3ba"
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review evidence",
+      "description": "As a reviewer, I want a banner transcript for each node case so that I can check the wording without a new image.",
+      "acceptanceCriteria": [
+        "The transcript runs the banner with `sh -ic` against a new temp root (`MIFUNETU_ROOT`) and a new temp `HOME` for a base without `agro`, a base with `agro`, a hand, and a brain. The run sets each environment value inline on the command.",
+        "The transcript records the four banners and one node with `/etc/agro/sandbox` that prints nothing.",
+        "The transcript deletes each temp path that it creates, and touches no node and no container.",
+        "The transcript is in `.agro/tasks/banner-wording/evidence/manual-review.md`.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Accepted 86e50f66. Executed at run commit 9c5a58b4: four banners via /bin/sh -ic with a temp MIFUNETU_ROOT, HOME, and PATH set inline (base without agro: npm step; base with agro: create (on the brain); hand alpha: recreate --docker-socket (on the host); brain: create --name <hand>), each exit 0; the /etc/agro/sandbox case printed 0 bytes; temp dir removed and ls exits 2. A plain file stood in for the socket; no node or container touched. Each run printed the sh no-tty notice on stderr.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/banner-wording/evidence/manual-review.md"
+      ],
+      "commit": "86e50f66"
+    }
+  ],
+  "pr": 1799,
+  "blocked": "",
+  "blockedHistory": [
+    "Review of PR 1799 on 8bdae713: finding 2 is confirmed and conflicts with operator decision Q3. The banner prints the hand graduation step only for a hand on the network agro-hands, which a brain in container mode creates. On the host, recreate of that hand exits 1 with: hand <name> was created by a brain in container mode; run this verb from a brain in container mode (docker-provider.ts:665-671, mismatched and modeRefusal). docs/lifecycle-commands.md:50 and :1070 also say to graduate on the brain that created the hand. So (on the host) names a command that fails today. Operator: choose (A) revert the step to (on the brain) and let E7 reconcile decision 7 with the mode rule, or (B) keep (on the host). Advisor proposes to drop finding 1 (decision 7 covers only brain creation; create of a hand or base on a brain stays valid) and finding 3 (the glossary follows the spec profiles; the banner fallback that labels an agro node off agro-hands as base is unchanged detection, and E6 owns profile derivation)."
+  ],
+  "reviewed": "482b9921658e6f58b4047553fef895f7e22439a9",
+  "reviewNote": "The review ran once on 8bdae713. The operator ordered no second review (2026-12-18). reviewed names the repair commit 482b9921 under that order; its diff changes one banner line and one test line."
+}

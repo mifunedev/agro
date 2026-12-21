@@ -1,0 +1,43 @@
+autoload -Uz compinit && compinit -i
+
+autoload -Uz vcs_info
+zstyle ':vcs_info:*' enable git
+zstyle ':vcs_info:git:*' get-revision true
+zstyle ':vcs_info:git:*' formats       '(%F{yellow}%b%f %F{244}@%i%f)'
+zstyle ':vcs_info:git:*' actionformats '(%F{yellow}%b%f|%F{red}%a%f %F{244}@%i%f)'
+
++vi-shorten-rev() { hook_com[revision]=${hook_com[revision][1,7]} }
+zstyle ':vcs_info:git+set-message:*' hooks shorten-rev
+
+precmd() { vcs_info }
+
+setopt PROMPT_SUBST
+PROMPT='%B%F{green}%n@%m%f%b:%B%F{blue}%~%f%b$ '
+if [[ -n "$SANDBOX_NAME" ]]; then
+  _sandbox_prompt="%F{cyan}[$SANDBOX_NAME]%f "
+else
+  _sandbox_prompt=""
+fi
+RPROMPT='${_sandbox_prompt}${vcs_info_msg_0_}'
+
+HISTFILE=~/.zsh_history
+HISTSIZE=10000
+SAVEHIST=10000
+setopt HIST_IGNORE_DUPS SHARE_HISTORY
+
+bindkey -e
+
+_locale_ok() { [[ -z $(LC_ALL=$1 locale 2>&1 >/dev/null) ]] }
+[[ -n $LANG ]] && _locale_ok $LANG || export LANG=C.UTF-8
+[[ -z $LC_ALL ]] || _locale_ok $LC_ALL || export LC_ALL=C.UTF-8
+for _lc in LC_CTYPE LC_NUMERIC LC_TIME LC_COLLATE LC_MONETARY LC_MESSAGES LC_PAPER LC_NAME LC_ADDRESS LC_TELEPHONE LC_MEASUREMENT LC_IDENTIFICATION; do
+  [[ -z ${(P)_lc} ]] || _locale_ok ${(P)_lc} || unset $_lc
+done
+unset _lc
+unfunction _locale_ok
+[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color
+[[ -n $COLORTERM ]] || export COLORTERM=truecolor
+
+eval "$(dircolors -b)"
+alias ls='ls --color=auto'
+alias grep='grep --color=auto'

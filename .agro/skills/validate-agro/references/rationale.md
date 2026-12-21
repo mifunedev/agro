@@ -38,19 +38,19 @@ The fresh install is the first thing that a new operator does. Each row runs `ag
 | `R02b-noninteractive-cli` | `agro --version` succeeds in a non-interactive shell after the install. | Cron, systemd units, cloud-init, and `ssh host cmd` cannot run `agro`. mifunedev/agro#1262 fixed this case, which covers a version-manager install. |
 | `R03-docker-engine-host` | `agro tool install docker-engine --host` installs Docker. | The documented Docker path is broken on that base image. |
 | `R01-docker` | `dockerd` runs and `docker compose` is present. | The VM cannot run the sandbox container. |
-| `R05-sandbox-boot` | `agro sandbox install docker --yes` reaches `healthy`. In image mode, `agro-bootstrap` is active and the healthcheck passes. | The AGRO sandbox does not start. |
-| `R06-systemd` | Host mode: PID 1 in the sandbox container is `docker-init`, and the healthcheck passes. Image mode: PID 1 is `systemd`, and the `agro-bootstrap` unit is active and reports `success`. | Host mode: the sandbox does not boot under Compose init, or the bootstrap did not write the readiness file. Image mode: the VM does not boot under systemd supervision. |
+| `R05-sandbox-boot` | Host mode: `agro node create --provider docker --docker-socket` exits 0, the container `agro-hand-oh-hermes-mx` runs, and `agro workspace create` succeeds in it. In image mode, `agro-bootstrap` is active and the healthcheck passes. | The AGRO brain does not start. |
+| `R06-systemd` | Host mode: PID 1 in the brain container is `docker-init`, and the healthcheck passes. Image mode: PID 1 is `systemd`, and the `agro-bootstrap` unit is active and reports `success`. | Host mode: the sandbox does not boot under Compose init, or the bootstrap did not write the readiness file. Image mode: the VM does not boot under systemd supervision. |
 | `R07-container-restart` | Host mode: the healthcheck passes again after `docker restart`. Image mode: the row is `SKIPPED`, because no container exists. | A container restart does not boot the sandbox again. |
 | `R08-vm-restart` | The sandbox is healthy again after a VM restart, and files keep their content. | A VM restart loses work or corrupts state. |
 | `R09-disconnect` | A tmux session survives the client exit. | Work stops with the terminal. This breaks the AGRO rule that remote and unattended operation is normal. |
-| `R10-ssh-inbound` | A standard SSH client outside the provider reaches the VM. | `agro shell`, editors, and remote operators cannot attach. |
+| `R10-ssh-inbound` | A standard SSH client outside the provider reaches the VM. | `agro node shell`, editors, and remote operators cannot attach. |
 | `R11-https-port` | An HTTPS client outside the provider reaches a port on the VM. | Previews and code-server need a tunnel. |
 | `R12-egress-tls` | `git ls-remote https://github.com/mifunedev/agro.git HEAD` succeeds inside the sandbox. | An egress proxy breaks TLS for containers. Vercel documents that containers do not inherit the proxy CA. |
-| `R14-hermes-install` | `agro harness install hermes` and `hermes-install-smoke.sh` succeed. | A harness install path fails on that VM. The smoke needs a sandbox name that starts with `oh-hermes-` and no Docker socket in the sandbox. |
+| `R14-hermes-install` | `agro harness install hermes` and `hermes-install-smoke.sh` succeed. | A harness install path fails on that VM. The smoke needs a sandbox name that starts with `oh-hermes-` and no Docker socket in the sandbox. Host mode: the row is `SKIPPED`, because the brain mounts the Docker socket. |
 
 `checks/agro-rows.sh` detects one of two modes:
 
-- **host mode:** the VM is a plain host. The check installs AGRO and runs the sandbox container.
+- **host mode:** the VM is a plain host. The check installs AGRO and creates a brain container with `agro node create --provider docker --docker-socket`.
 - **image mode:** the VM booted the AGRO image. `/opt/agro-seed` exists, PID 1 is systemd, and the `agro-bootstrap` unit exists. The check skips the host rows and checks the VM itself.
 
 ## Why each Hermes generated-home row
@@ -77,7 +77,6 @@ Git tracks no file under `.hermes/`. `agro harness install hermes` writes the AG
 | `checks/cg-probe.sh` | The cheapest test that decides whether a provider can host the AGRO sandbox. The probe installs Docker, tries to enable each controller, and starts a plain `jrei/systemd-ubuntu:24.04` container. A failure with a plain image proves that the cause is the provider, not AGRO. Run the probe first on a new provider. |
 | `checks/agro-rows.sh` | The full set of in-VM rows, one `RESULT` line each. Each row runs when an earlier row fails, so one run gives the whole column. |
 | `checks/hermes-home.sh` | The Hermes generated home on one branch. The check builds the CLI from the clone, because the released `agro.js` does not hold the change under test. |
-| `checks/docker-egress.sh` | The boundary of `access.egress` `allowlist` on the Docker runtime, from a branch build to `agro destroy`. The sandbox has no default route, and the proxy allows, denies, logs, and reloads. Root in the sandbox tries three bypasses: a request without the proxy, a request to a direct IP, and a request after `ip route add default`. Each bypass must fail. |
 | `scripts/restart-test.sh <p> sync` | Restarts the VM after `sync`. This run separates a hard reset by the provider from a defect in AGRO. |
 | `scripts/restart-test.sh <p> settled` | Restarts the VM 300 seconds after the sandbox is healthy. This run shows the expected case. |
 | `driver_rows` in `scripts/lib.sh` | `R09`, `R10`, and `R11` need a second client connection from outside the VM, so the driver runs these rows, not the check. |

@@ -47,12 +47,12 @@ function stubConsole(list = "[]", lists: string[] = []) {
     agro: [
       `printf '%s\\n' "$*" >> "${bin}/agro.calls"`,
       'case "$1 $2" in',
-      `  "hands list") [ "\${AGRO_DOWN:-0}" = 1 ] && { echo "agro hands list: HTTP 503 no code" >&2; exit 1; }; l=$(( $(cat "${bin}/lists" 2>/dev/null || echo 0) + 1 )); echo "$l" > "${bin}/lists"; if [ -e "${bin}/list-$l.json" ]; then cat "${bin}/list-$l.json"; else cat "${bin}/list.json"; fi ;;`,
-      `  "hands check") [ "\${AGRO_DOWN:-0}" = 1 ] && { echo "fail ssh-key: HTTP 503 no code"; exit 1; }; [ "\${CHECK_FAILS:-0}" = 1 ] && { echo "fail ssh-key key-uuid: not found in agro-console"; exit 1; }; echo "ok ssh-key key-uuid" ;;`,
-      `  "hands create") [ "\${CREATE_FAILS:-0}" = 1 ] && { printf '{"id":"node-1","index":1,"alias":"h1","name":"agro-mx","status":"failed","spec":"n4","sshHost":null,"ssh":null}\\n'; exit 1; }; printf '{"id":"node-1","index":1,"alias":"h1","name":"agro-mx","status":"running","spec":"n4","sshHost":"203.0.113.7","ssh":"ssh sandbox@203.0.113.7"}\\n' ;;`,
-      '  "hands destroy")',
+      `  "node list") [ "\${AGRO_DOWN:-0}" = 1 ] && { echo "agro node list: HTTP 503 no code" >&2; exit 1; }; l=$(( $(cat "${bin}/lists" 2>/dev/null || echo 0) + 1 )); echo "$l" > "${bin}/lists"; if [ -e "${bin}/list-$l.json" ]; then cat "${bin}/list-$l.json"; else cat "${bin}/list.json"; fi ;;`,
+      `  "node check") [ "\${AGRO_DOWN:-0}" = 1 ] && { echo "fail ssh-key: HTTP 503 no code"; exit 1; }; [ "\${CHECK_FAILS:-0}" = 1 ] && { echo "fail ssh-key key-uuid: not found in agro-console"; exit 1; }; echo "ok ssh-key key-uuid" ;;`,
+      `  "node create") [ "\${CREATE_FAILS:-0}" = 1 ] && { printf '{"id":"node-1","index":1,"alias":"h1","name":"agro-mx","status":"failed","spec":"n4","sshHost":null,"ssh":null}\\n'; exit 1; }; printf '{"id":"node-1","index":1,"alias":"h1","name":"agro-mx","status":"running","spec":"n4","sshHost":"203.0.113.7","ssh":"ssh sandbox@203.0.113.7"}\\n' ;;`,
+      '  "node destroy")',
       `    n=$(( $(cat "${bin}/deletes" 2>/dev/null || echo 0) + 1 )); echo "$n" > "${bin}/deletes"`,
-      '    [ "$n" -le "${CONFLICTS:-0}" ] && { echo "agro hands destroy: HTTP 409 conflict: hand is busy" >&2; exit 1; }',
+      '    [ "$n" -le "${CONFLICTS:-0}" ] && { echo "agro node destroy: HTTP 409 conflict: hand is busy" >&2; exit 1; }',
       '    echo "destroyed $6" ;;',
       "esac",
     ].join("\n"),
@@ -130,27 +130,27 @@ describe("remote-sandbox adapters", () => {
     expect(defined("console_restart")).toBe(false);
   });
 
-  it("console_preflight runs agro hands check with the key", () => {
+  it("console_preflight runs agro node check with the key", () => {
     const bin = stubConsole();
     const result = withConsole("console_preflight", bin);
     expect(result.code).toBe(0);
     expect(result.stdout).toBe("ok ssh-key key-uuid\n");
-    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("hands check --provider console --operator --ssh-key key-uuid\n");
+    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("node check --provider console --operator --ssh-key key-uuid\n");
   });
 
   it("console_preflight omits the key without CONSOLE_SSH_KEY_ID", () => {
     const bin = stubConsole();
     expect(withConsole("unset CONSOLE_SSH_KEY_ID; console_preflight", bin).code).toBe(0);
-    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("hands check --provider console --operator\n");
+    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("node check --provider console --operator\n");
   });
 
-  it("console_create stops before agro hands create when agro hands check fails", () => {
+  it("console_create stops before agro node create when agro node check fails", () => {
     const bin = stubConsole();
     const result = withConsole('CHECK_FAILS=1 console_create agro-mx-0; echo "rc=$?"', bin);
     expect(result.stdout).toContain("fail ssh-key key-uuid: not found in agro-console");
     expect(result.stdout).toContain("rc=1");
     expect(result.stderr).toContain("no hand created");
-    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("hands check --provider console --operator --ssh-key key-uuid\n");
+    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("node check --provider console --operator --ssh-key key-uuid\n");
     expect(withLib(`test -e "$STATE_DIR/console-agro-mx-0"`).code).not.toBe(0);
   });
 
@@ -170,7 +170,7 @@ describe("remote-sandbox adapters", () => {
     const bin = stubConsole();
     expect(withConsole("unset CONSOLE_SSH_KEY_ID; console_create agro-mx-nokey", bin).code).toBe(0);
     expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe(
-      "hands check --provider console --operator\nhands create --provider console --operator --spec n4 --name agro-mx-nokey --json\n",
+      "node check --provider console --operator\nnode create --provider console --operator --spec n4 --name agro-mx-nokey --json\n",
     );
   });
 
@@ -179,7 +179,7 @@ describe("remote-sandbox adapters", () => {
     const result = withConsole('console_create agro-mx-1 && cat "$STATE_DIR/console-agro-mx-1"', bin);
     expect(result.code).toBe(0);
     expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe(
-      "hands check --provider console --operator --ssh-key key-uuid\nhands create --provider console --operator --spec n4 --ssh-key key-uuid --name agro-mx-1 --json\n",
+      "node check --provider console --operator --ssh-key key-uuid\nnode create --provider console --operator --spec n4 --ssh-key key-uuid --name agro-mx-1 --json\n",
     );
     expect(result.stdout.trim().split("\n").at(-1)).toBe("node-1 sandbox@203.0.113.7");
   });
@@ -188,7 +188,7 @@ describe("remote-sandbox adapters", () => {
     const bin = stubConsole();
     expect(withConsole("CONSOLE_SPEC=n8 console_create agro-mx-2", bin).code).toBe(0);
     expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe(
-      "hands check --provider console --operator --ssh-key key-uuid\nhands create --provider console --operator --spec n8 --ssh-key key-uuid --name agro-mx-2 --json\n",
+      "node check --provider console --operator --ssh-key key-uuid\nnode create --provider console --operator --spec n8 --ssh-key key-uuid --name agro-mx-2 --json\n",
     );
   });
 
@@ -220,7 +220,7 @@ describe("remote-sandbox adapters", () => {
     const result = withConsole("console_create agro-mx-5 >/dev/null && console_destroy agro-mx-5", bin);
     expect(result.code).toBe(0);
     expect(result.stdout).toBe("destroyed node-1\n");
-    expect(withLib(`grep -c "^hands destroy --provider console --operator node-1 --yes$" "${bin}/agro.calls"`).stdout).toBe("1\n");
+    expect(withLib(`grep -c "^node destroy --provider console --operator node-1 --yes$" "${bin}/agro.calls"`).stdout).toBe("1\n");
   });
 
   it("console_destroy retries a 409", () => {
@@ -250,7 +250,7 @@ describe("remote-sandbox adapters", () => {
     );
     expect(result.stdout).toContain("rc=0\nstate=1\n");
     expect(withLib(`cat "${bin}/lists"`).stdout).toBe("3\n");
-    expect(withLib(`grep -c "^hands list --provider console --operator --json$" "${bin}/agro.calls"`).stdout).toBe("3\n");
+    expect(withLib(`grep -c "^node list --provider console --operator --json$" "${bin}/agro.calls"`).stdout).toBe("3\n");
     expect(withLib(`cat "${bin}/sleep.calls"`).stdout).toBe("5\n5\n");
   });
 
@@ -274,7 +274,7 @@ describe("remote-sandbox adapters", () => {
     );
     expect(result.stdout).toContain("rc=1\nnode-1 \nexec=1\ndestroyed node-1\n");
     expect(withLib(`test -e "${bin}/ssh.calls"`).code).not.toBe(0);
-    expect(withLib(`grep -c "^hands destroy --provider console --operator node-1 --yes$" "${bin}/agro.calls"`).stdout).toBe("1\n");
+    expect(withLib(`grep -c "^node destroy --provider console --operator node-1 --yes$" "${bin}/agro.calls"`).stdout).toBe("1\n");
   });
 
   it("console_list counts only live agro-mx- hands", () => {
@@ -288,7 +288,7 @@ describe("remote-sandbox adapters", () => {
     ]);
     const bin = stubConsole(list);
     expect(withConsole("console_list", bin).stdout).toBe("2\n");
-    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("hands list --provider console --operator --json\n");
+    expect(withLib(`cat "${bin}/agro.calls"`).stdout).toBe("node list --provider console --operator --json\n");
   });
 
   it("console_row_ssh prints the R10 line with the stored target", () => {

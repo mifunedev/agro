@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1791-cli-test-provider-guard",
+  "description": "Refuse remote fetch and ssh in the vitest process and its child processes, so that a CLI test never reaches a live provider.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Refuse provider traffic in the vitest process and its child processes",
+      "description": "As an operator, I want the test suite to refuse each remote request so that no test can act on a real node.",
+      "acceptanceCriteria": [
+        "A new test file, `.agro/scripts/__tests__/vitest-provider-guard.test.ts`, fails on `36e1abff` and passes after the change. Each request in the file names a host under `.invalid`.",
+        "In a test process, `fetch` to a host that is not loopback rejects with the text `agro vitest guard: unstubbed request to <host>`. The test covers a string, a `URL`, and a `Request`.",
+        "In a test process, `fetch` to a server on `127.0.0.1` still succeeds.",
+        "A test calls `runHands([\"list\", ...])` with the console provider and no injected `fetch`. The command exits with a nonzero status, and stderr contains the guard text.",
+        "A child `node` process that inherits the test environment rejects the same `fetch` with the guard text.",
+        "`ssh` on the test `PATH` exits 97 with the text `agro vitest guard: unstubbed ssh call` on stderr.",
+        "The guard keeps a value of `NODE_OPTIONS` that the caller set.",
+        "`npx vitest run` gives no failure that the baseline does not have.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor on 1b3b017c: the new test file exits 0 with 9 cases for the three fetch forms, loopback, runHands, the child process, ssh, and NODE_OPTIONS. The Docker guard tests pass. pnpm typecheck and pnpm build:harness exit 0. npx vitest run: 5232 passed, 3 failed, 3 skipped; the failures are the 3 baseline failures. The worker executed the red run on the plan commit: 8 of 9 cases failed, exit 1.",
+      "dependsOn": [],
+      "files": [
+        "vitest.config.ts",
+        ".agro/scripts/__tests__/vitest-provider-guard.test.ts",
+        ".agro/scripts/__tests__/helpers/provider-guard/fetch.mjs",
+        ".agro/scripts/__tests__/helpers/provider-guard/ssh"
+      ],
+      "commit": "1b3b017c"
+    }
+  ],
+  "pr": 1821,
+  "reviewed": "e0b4c5e226c144ca73daa7cb2909d8755070d5e2"
+}

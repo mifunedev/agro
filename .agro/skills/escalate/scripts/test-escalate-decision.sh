@@ -12,16 +12,25 @@ cat >"$tmp/bin/curl" <<'STUB'
 #!/usr/bin/env bash
 set -euo pipefail
 for arg in "$@"; do
-  case "$arg" in *-token*) echo 'token in curl arguments' >&2; exit 9 ;; esac
+  case "$arg" in *-token*|*hooks.slack.com*) echo 'secret in curl arguments' >&2; exit 9 ;; esac
 done
 url=''
 previous=''
 header=''
+config_file=''
 for arg in "$@"; do
   case "$arg" in https://slack.com/api/*) url=${arg##*/} ;; esac
   if [[ $previous == -H && $arg == @/dev/fd/* ]]; then header=$(<"${arg#@}"); fi
+  if [[ $previous == --config && $arg == /dev/fd/* ]]; then config_file=$arg; fi
   previous=$arg
 done
+if [[ -n "$config_file" ]]; then
+  config_body=$(<"$config_file")
+  [[ $config_body == "url = \"$EXPECTED_WEBHOOK\"" ]] || { echo 'wrong webhook config' >&2; exit 9; }
+  cat >/dev/null
+  printf 'ok\n200'
+  exit 0
+fi
 [[ $header == "Authorization: Bearer $EXPECTED_TOKEN" ]] || { echo 'wrong token header' >&2; exit 9; }
 printf '%s\n' "$url $*" >>"$CALLS"
 case "$url" in
@@ -98,14 +107,43 @@ EXPECTED_TOKEN=bridge-token
 printf 'OTHER=ignored\n' >"$tmp/root/.devcontainer/.env"
 check none
 PI_SLACK_BOT_TOKEN=env-token EXPECTED_TOKEN=env-token check none
-EXPECTED_TOKEN=bridge-token
+webhook_env='https://hooks.slack.com/services/T000/B000/env-webhook'
+webhook_file='https://hooks.slack.com/services/T000/B000/file-webhook'
+unset AGRO_ESCALATE_SLACK_WEBHOOK_URL
+printf 'AGRO_ESCALATE_SLACK_WEBHOOK_URL=%s\n' "$webhook_file" >"$tmp/root/.devcontainer/.env"
 sender=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --channel C123 --summary s --needs n)
-[[ $(jq -r '.ts' <<<"$sender") == '' ]] || fail 'dry-run timestamp missing'
-sender=$(bash "$SCRIPT_DIR/escalate.sh" --channel C123 --summary s --needs n)
-[[ $(jq -r '.ts' <<<"$sender") == '1757630000.000200' ]] || fail 'sender timestamp missing'
-PI_SLACK_BOT_TOKEN=env-token EXPECTED_TOKEN=env-token bash "$SCRIPT_DIR/escalate.sh" --channel C123 --summary s --needs n >/dev/null || fail 'sender ignored environment token'
-printf 'PI_SLACK_BOT_TOKEN=env-file-token\n' >"$tmp/root/.devcontainer/.env"
-EXPECTED_TOKEN=env-file-token bash "$SCRIPT_DIR/escalate.sh" --channel C123 --summary s --needs n >/dev/null || fail 'sender ignored env-file token'
+[[ $(jq -r '.webhookConfigured' <<<"$sender") == 'true' && $sender != *hooks.slack.com* ]] || fail 'dry-run webhook check failed'
+sender=$(EXPECTED_WEBHOOK=$webhook_file bash "$SCRIPT_DIR/escalate.sh" --channel C123 --summary s --needs n)
+[[ $(jq -r '.ok' <<<"$sender") == 'true' && $(jq -r '.destinations.slack.ok' <<<"$sender") == 'true' ]] || fail 'sender env-file webhook failed'
+AGRO_ESCALATE_SLACK_WEBHOOK_URL=$webhook_env EXPECTED_WEBHOOK=$webhook_env bash "$SCRIPT_DIR/escalate.sh" --summary s --needs n >/dev/null || fail 'sender ignored environment webhook'
+AGRO_ESCALATE_SLACK_WEBHOOK_URL=$webhook_env EXPECTED_WEBHOOK=$webhook_env bash "$SCRIPT_DIR/escalate.sh" --summary s --needs n --key clear-me >/dev/null || fail 'sender key setup failed'
+cleared=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key clear-me)
+[[ $(jq -r '.ok' <<<"$cleared") == 'true' && $(jq -r '.cleared' <<<"$cleared") == 'true' && $(jq -r '.key' <<<"$cleared") == 'clear-me' ]] || fail "clear-key present failed: $cleared"
+cleared_again=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key clear-me)
+[[ $(jq -r '.ok' <<<"$cleared_again") == 'true' && $(jq -r '.cleared' <<<"$cleared_again") == 'false' && $(jq -r '.key' <<<"$cleared_again") == 'clear-me' ]] || fail "clear-key absent failed: $cleared_again"
+set +e
+error=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key "" 2>&1)
+code=$?
+set -e
+[[ $code == 64 && -n "$error" ]] || fail "clear-key empty failed: $code $error"
+set +e
+error=$(bash "$SCRIPT_DIR/escalate.sh" --clear-key 2>&1)
+code=$?
+set -e
+[[ $code == 64 && -n "$error" ]] || fail "clear-key missing value failed: $code $error"
+sev_default=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_default") == 'warn' && $(jq -r '.text' <<<"$sev_default") == ':warning: *Escalation*'* ]] || fail "default severity failed: $sev_default"
+sev_warn=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity warn --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_warn") == 'warn' && $(jq -r '.text' <<<"$sev_warn") == ':warning: *Escalation*'* ]] || fail "warn severity failed: $sev_warn"
+sev_crit=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity critical --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_crit") == 'critical' && $(jq -r '.text' <<<"$sev_crit") == ':rotating_light: *Escalation*'* ]] || fail "critical severity failed: $sev_crit"
+sev_info=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity info --summary s --needs n)
+[[ $(jq -r '.severity' <<<"$sev_info") == 'info' && $(jq -r '.text' <<<"$sev_info") == ':information_source: *Escalation*'* ]] || fail "info severity failed: $sev_info"
+set +e
+error=$(bash "$SCRIPT_DIR/escalate.sh" --dry-run --severity urgent --summary s --needs n 2>&1)
+code=$?
+set -e
+[[ $code == 64 && -n "$error" ]] || fail "invalid severity failed: $code $error"
 manifest="$SCRIPT_DIR/../../../../.pi/install/slack-manifest.yaml"
 [[ $(grep -c '^    - command: /' "$manifest") == 7 ]] || fail 'manifest must declare seven slash commands'
 for command in help trusted revoke channels enable disable toggletools; do

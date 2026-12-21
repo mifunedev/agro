@@ -1,141 +1,141 @@
 [
   {
-    "id": "hands-01",
+    "id": "agro-01",
     "query": "Run the full test suite on a hand so it does not slow down this machine.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "train"
   },
   {
-    "id": "hands-02",
-    "query": "Where should I run this long Docker build: here on the host or on a hand?",
-    "skill": "hands",
+    "id": "agro-02",
+    "query": "Where should I run this long Docker build: here on the host, on a hand, or on a disposable base?",
+    "skill": "agro",
     "should_trigger": true,
     "split": "train"
   },
   {
-    "id": "hands-03",
-    "query": "List my hands and show which ones are running.",
-    "skill": "hands",
+    "id": "agro-03",
+    "query": "List my nodes and show which ones are running.",
+    "skill": "agro",
     "should_trigger": true,
     "split": "train"
   },
   {
-    "id": "hands-04",
+    "id": "agro-04",
     "query": "Create a new hand for the payments-api project.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "train"
   },
   {
-    "id": "hands-05",
+    "id": "agro-05",
     "query": "Pause hand sbx-dev-001 until tomorrow.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "train"
   },
   {
-    "id": "hands-06",
+    "id": "agro-06",
     "query": "Fork hand sbx-dev-001 so I can try a risky migration in isolation.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "train"
   },
   {
-    "id": "hands-07",
+    "id": "agro-07",
     "query": "restart my sandbox",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "train"
   },
   {
-    "id": "hands-08",
+    "id": "agro-08",
     "query": "install herdr",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "train"
   },
   {
-    "id": "hands-09",
+    "id": "agro-09",
     "query": "set a secret",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "train"
   },
   {
-    "id": "hands-10",
+    "id": "agro-10",
     "query": "Split this Herdr pane and start the dev server in the new pane.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "train"
   },
   {
-    "id": "hands-11",
-    "query": "Share port 3000 publicly so my client can see the preview.",
-    "skill": "hands",
+    "id": "agro-11",
+    "query": "Audit the AGRO harness for stale skills.",
+    "skill": "agro",
     "should_trigger": false,
     "split": "train"
   },
   {
-    "id": "hands-12",
+    "id": "agro-12",
     "query": "Validate a fresh AGRO install on a new exe.dev VM.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "train"
   },
   {
-    "id": "hands-13",
+    "id": "agro-13",
     "query": "Destroy the hand I created yesterday for the benchmark experiment.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "validation"
   },
   {
-    "id": "hands-14",
+    "id": "agro-14",
     "query": "Exec pnpm build on hand sbx-dev-002 and fetch the dist folder back.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "validation"
   },
   {
-    "id": "hands-15",
+    "id": "agro-15",
     "query": "Resume my paused hand and check its status.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "validation"
   },
   {
-    "id": "hands-16",
+    "id": "agro-16",
     "query": "Offload the nightly data import to an isolated machine instead of running it here.",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": true,
     "split": "validation"
   },
   {
-    "id": "hands-17",
+    "id": "agro-17",
     "query": "create a worktree",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "validation"
   },
   {
-    "id": "hands-18",
+    "id": "agro-18",
     "query": "release v0.47.0",
-    "skill": "hands",
+    "skill": "agro",
     "should_trigger": false,
     "split": "validation"
   },
   {
-    "id": "hands-19",
-    "query": "How much disk space is left on this machine?",
-    "skill": "hands",
+    "id": "agro-19",
+    "query": "Edit AGENTS.md in AGRO to tighten the glossary.",
+    "skill": "agro",
     "should_trigger": false,
     "split": "validation"
   },
   {
-    "id": "hands-20",
-    "query": "Check whether CI passed on my branch.",
-    "skill": "hands",
+    "id": "agro-20",
+    "query": "Write the AGRO changelog entry for the next release.",
+    "skill": "agro",
     "should_trigger": false,
     "split": "validation"
   },
@@ -169,7 +169,7 @@
   },
   {
     "id": "validate-agro-05",
-    "query": "Check that the Docker egress allowlist blocks hosts that are not on the list.",
+    "query": "Summarize the hosting matrix logs from the last validation run into one table.",
     "skill": "validate-agro",
     "should_trigger": true,
     "split": "train"

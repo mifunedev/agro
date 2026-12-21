@@ -59,6 +59,12 @@ describe("provision-python.sh", () => {
     expect(text).toContain("chown -R $SANDBOX_USER:$SANDBOX_USER");
   });
 
+  it("names the baselayer door when uv is missing", () => {
+    const text = script();
+    expect(text).toContain('"  agro node recreate <name>"');
+    expect(text).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
+  });
+
   it("verifies ipykernel before reporting success", () => {
     const text = script();
     expect(text).toContain('"$KERNEL_PYTHON" -c "import ipykernel"');

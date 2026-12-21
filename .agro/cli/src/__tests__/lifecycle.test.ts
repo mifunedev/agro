@@ -1,9 +1,7 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
-  readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
@@ -19,6 +17,17 @@ vi.mock("node:os", async (importOriginal) => {
   return { ...actual, userInfo: () => ({ ...actual.userInfo(), username: "sandbox", uid: 1000 }) };
 });
 import { dirname, join } from "node:path";
+import * as lifecycle from "../commands/lifecycle.js";
+
+vi.mock("../commands/lifecycle.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../commands/lifecycle.js")>();
+  return {
+    ...actual,
+    runShellCommand: vi.fn(actual.runShellCommand),
+    runDestroy: vi.fn(actual.runDestroy),
+    runDestroyCommand: vi.fn(actual.runDestroyCommand),
+  };
+});
 import {
   composeVerbs,
   destroyConfirmationPhrase,
@@ -26,8 +35,8 @@ import {
   runComposeConfig,
   runComposeVerb,
   runDestroy,
+  runEscalate,
   runGateway,
-  runSandbox,
   runShell,
   configuredContainerName,
   DEFAULT_CONTAINER_NAME,
@@ -35,14 +44,14 @@ import {
   type LifecycleRunner,
   type RunResult,
 } from "../commands/lifecycle.js";
-import { runSandboxCommand } from "../controllers/sandbox.js";
 import { agroConfigPath } from "../lib/agro-config.js";
-import { readSecret, secretsFilePath, setSecret } from "../lib/secrets.js";
-import { AGRO_VERSION, officialImageRef } from "../lib/version.js";
-import { withInvokedBinAsync } from "./invoked-bin.js";
+import * as hands from "../commands/hands.js";
+import { NODE_VERBS } from "../command-table.js";
 
-const readOhJson = (root: string): Record<string, never> =>
-  JSON.parse(readFileSync(agroConfigPath(root), "utf8"));
+vi.mock("../commands/hands.js", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../commands/hands.js")>();
+  return { ...actual, runHands: vi.fn(actual.runHands), dockerHandProvider: vi.fn(actual.dockerHandProvider) };
+});
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -55,9 +64,7 @@ vi.mock("../cli.js", async (importOriginal) => {
 
 const {
   parseGatewayArgs,
-  parseSandboxArgs,
   parseShellArgs,
-  printSandboxHelp,
   runCli,
 } = await import("../cli.js");
 
@@ -118,417 +125,6 @@ function makeIo(): { out: string[]; err: string[]; io: LifecycleIO } {
   const err: string[] = [];
   return { out, err, io: { stdout: (s) => out.push(s), stderr: (s) => err.push(s) } };
 }
-
-function captureStdout(fn: () => void): string {
-  const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-  fn();
-  const text = spy.mock.calls.map((c) => String(c[0])).join("");
-  spy.mockRestore();
-  return text;
-}
-
-describe("runSandbox", () => {
-  it("delegates the EXACT vendored argv with inherited stdio and returns the child's exit code", async () => {
-    const root = makeRepo();
-    const script = addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-    const { out, io } = makeIo();
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(calls).toEqual([
-      {
-        cmd: "bash",
-        args: [script, "--repo-dir", root, "up", "-d", "--build"],
-        opts: { stdio: "inherit" },
-      },
-    ]);
-    expect(out).toEqual([]);
-  });
-
-  it("propagates a non-zero exit code from docker-compose.sh", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    const { run } = makeRunner([{ status: 17 }]);
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, makeIo().io)).toBe(17);
-  });
-
-  it("errors naming the missing docker-compose.sh path (no bin: prefix) without spawning", async () => {
-    const root = makeRepo();
-    const { calls, run } = makeRunner();
-    const expected = join(root, ".agro", "scripts", "docker-compose.sh");
-
-    await expect(runSandbox({ bin: "agro", cwd: root, run }, makeIo().io)).rejects.toThrow(expected);
-    await expect(runSandbox({ bin: "agro", cwd: root, run }, makeIo().io)).rejects.not.toThrow(/oh:/);
-    expect(calls).toEqual([]);
-  });
-
-  it("resolves the project root from a nested cwd", async () => {
-    const root = makeRepo();
-    const script = addScript(root, "docker-compose.sh");
-    const nested = join(root, "src", "app", "deep");
-    mkdirSync(nested, { recursive: true });
-    const { calls, run } = makeRunner();
-
-    expect(await runSandbox({ bin: "agro", cwd: nested, run }, makeIo().io)).toBe(0);
-    expect(calls[0].args).toEqual([script, "--repo-dir", root, "up", "-d", "--build"]);
-  });
-
-  it.each(["agro"])("errors under %s when not inside an equipped repo", async (bin) => {
-    const bare = mkdtempSync(join(tmpdir(), "oh-lifecycle-bare-"));
-    cleanups.push(bare);
-    const ancestorMarkers = new Set<string>();
-    for (let dir = dirname(bare); ; dir = dirname(dir)) {
-      ancestorMarkers.add(join(dir, ".agro"));
-      if (dirname(dir) === dir) break;
-    }
-    const realStatSync = fs.statSync;
-    const stat = vi.spyOn(fs, "statSync").mockImplementation(((path, options) =>
-      ancestorMarkers.has(String(path)) ? undefined : realStatSync(path, options)
-    ) as typeof fs.statSync);
-    const { calls, run } = makeRunner();
-    await withInvokedBinAsync(bin, async () => {
-      await expect(
-        runSandbox({ bin, cwd: bare, run }, makeIo().io),
-      ).rejects.toThrow(`not an AGRO-equipped repo — run \`${bin} vendor\` first`);
-    });
-    expect(stat).toHaveBeenCalledWith(join(bare, ".agro"), { throwIfNoEntry: false });
-    expect(stat).toHaveBeenCalledWith(join(dirname(bare), ".agro"), { throwIfNoEntry: false });
-    expect(stat).toHaveBeenCalledWith("/.agro", { throwIfNoEntry: false });
-    expect(calls).toEqual([]);
-  });
-
-  it("prompts and records access.dockerSocket=true in agro.json on yes", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { run } = makeRunner();
-    const asked: string[] = [];
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async (q) => {
-        asked.push(q);
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toHaveLength(1);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: true } });
-    expect(existsSync(join(root, ".devcontainer", ".env"))).toBe(false);
-  });
-
-  it("records access.dockerSocket=false in agro.json on no", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { run } = makeRunner();
-    const io: LifecycleIO = { stdout: () => {}, stderr: () => {}, ask: async () => "n" };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-    expect(existsSync(join(root, ".devcontainer", ".env"))).toBe(false);
-  });
-
-  it("does NOT re-prompt once access.dockerSocket is answered TRUE in agro.json", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: true } });
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(0);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: true } });
-  });
-
-  it("does NOT re-prompt once access.dockerSocket is answered FALSE in agro.json", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false } });
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(0);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-  });
-
-  it("asks exactly once across two runs — the answer latches in agro.json (issue #880)", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "n";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run: makeRunner().run }, io)).toBe(0);
-    expect(asked).toBe(1);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run: makeRunner().run }, io)).toBe(0);
-    expect(asked).toBe(1);
-  });
-
-  it("treats an agro.json WITHOUT access.dockerSocket as unanswered and prompts", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { name: "no-answer-yet", access: { ssh: false } });
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "y";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(1);
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: true } });
-  });
-
-  it("does not read the docker-socket answer out of the secrets dotenv", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeFileSync(join(root, ".devcontainer", ".env"), "DOCKER_SOCKET=false\n");
-    const { run } = makeRunner();
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "n";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(1);
-    expect(readFileSync(join(root, ".devcontainer", ".env"), "utf8")).toBe("DOCKER_SOCKET=false\n");
-    expect(readOhJson(root)).toMatchObject({ access: { dockerSocket: false } });
-  });
-
-  it("reads config with ZERO subprocesses — only compose is spawned", async () => {
-    const root = makeRepo();
-    const composeScript = addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, {
-      name: "configured",
-      access: { dockerSocket: true },
-      image: { ref: "ghcr.io/x/y:cfg" },
-    });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-    let asked = 0;
-    const io: LifecycleIO = {
-      stdout: () => {},
-      stderr: () => {},
-      ask: async () => {
-        asked++;
-        return "n";
-      },
-    };
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(0);
-    expect(asked).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].args.slice(0, 4)).toEqual([composeScript, "--repo-dir", root, "--extra-env-file"]);
-    expect(calls[0].args.slice(5)).toEqual(["up", "-d", "--build"]);
-  });
-
-  it("--image (bare, no AGRO_SANDBOX_IMAGE) → up -d --no-build + AGRO_SANDBOX_IMAGE=<CLI version ref>", async () => {
-    const root = makeRepo();
-    const script = addScript(root, "docker-compose.sh");
-    const { calls, run } = makeRunner([{ status: 0 }]);
-    const { out, io } = makeIo();
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true }, io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("bash");
-    expect(calls[0].args).toEqual([script, "--repo-dir", root, "up", "-d", "--no-build"]);
-    expect(calls[0].args).not.toContain("--build");
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe(officialImageRef(AGRO_VERSION));
-    expect(out.join("")).toContain(`image mode: ${officialImageRef(AGRO_VERSION)}`);
-  });
-
-  it("--image=<ref> wins over agro.json image.ref (explicit ref short-circuits the read)", async () => {
-    const root = makeRepo();
-    const composeScript = addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false }, image: { ref: "ghcr.io/x/y:pinned" } });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-    const ref = "ghcr.io/mifunedev/agro:2026.7.5";
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true, imageRef: ref }, makeIo().io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].args.slice(0, 4)).toEqual([composeScript, "--repo-dir", root, "--extra-env-file"]);
-    expect(calls[0].args.slice(5)).toEqual(["up", "-d", "--no-build"]);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe(ref);
-  });
-
-  it("--image (bare) reads image.ref from agro.json", async () => {
-    const root = makeRepo();
-    const composeScript = addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, {
-      access: { dockerSocket: false },
-      image: { ref: "ghcr.io/x/y:configured" },
-    });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true }, makeIo().io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].args.slice(0, 4)).toEqual([composeScript, "--repo-dir", root, "--extra-env-file"]);
-    expect(calls[0].args.slice(5)).toEqual(["up", "-d", "--no-build"]);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe("ghcr.io/x/y:configured");
-  });
-
-  it("an ambient AGRO_SANDBOX_IMAGE beats agro.json, matching compose interpolation", async () => {
-    vi.stubEnv("AGRO_SANDBOX_IMAGE", "ghcr.io/x/y:ambient");
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false }, image: { ref: "ghcr.io/x/y:from-json" } });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true }, makeIo().io)).toBe(0);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe("ghcr.io/x/y:ambient");
-  });
-
-  it("--image (bare) with a clean agro.json runs the official image tagged with the CLI version", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false } });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true }, makeIo().io)).toBe(0);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe(officialImageRef(AGRO_VERSION));
-  });
-
-  it("AGRO_SANDBOX_IMAGE takes precedence over AGRO_SANDBOX_IMAGE", async () => {
-    vi.stubEnv("AGRO_SANDBOX_IMAGE", "ghcr.io/mifunedev/agro:canonical");
-    vi.stubEnv("AGRO_SANDBOX_IMAGE", "ghcr.io/mifunedev/agro:canonical");
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false }, image: { ref: "ghcr.io/x/y:from-json" } });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true }, makeIo().io)).toBe(0);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe("ghcr.io/mifunedev/agro:canonical");
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe("ghcr.io/mifunedev/agro:canonical");
-  });
-
-  it.each([
-    ["canonical", "ghcr.io/mifunedev/agro:latest"],
-    ["ambient", "ghcr.io/mifunedev/agro:latest"],
-    ["custom", "ghcr.io/example/custom:tag"],
-    [
-      "digest",
-      "ghcr.io/mifunedev/agro@sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef",
-    ],
-  ])("preserves an explicit %s image.ref without rewriting it", async (_label, ref) => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    writeOhJson(root, { access: { dockerSocket: false }, image: { ref } });
-    const { calls, run } = makeRunner([{ status: 0 }]);
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, image: true }, makeIo().io)).toBe(0);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe(ref);
-    expect(calls[0].opts.env?.AGRO_SANDBOX_IMAGE).toBe(ref);
-    expect(JSON.parse(readFileSync(agroConfigPath(root), "utf8"))).toMatchObject({ image: { ref } });
-  });
-
-  it("--no-build alone → up -d --no-build with NO AGRO_SANDBOX_IMAGE pinned", async () => {
-    const root = makeRepo();
-    const script = addScript(root, "docker-compose.sh");
-    const { calls, run } = makeRunner([{ status: 0 }]);
-    const { out, io } = makeIo();
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, noBuild: true }, io)).toBe(0);
-    expect(calls[0].args).toEqual([script, "--repo-dir", root, "up", "-d", "--no-build"]);
-    expect(calls[0].opts.env).toBeUndefined();
-    expect(out.join("")).toContain("no-build mode");
-  });
-
-  it("writes a random 32-character SANDBOX_PASSWORD before provisioning the docker entry", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { run } = makeRunner();
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, makeIo().io)).toBe(0);
-    expect(readSecret(root, "SANDBOX_PASSWORD")).toMatch(/^[A-Za-z0-9_-]{32}$/);
-  });
-
-  it("leaves an existing SANDBOX_PASSWORD byte-identical across a re-provision", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    setSecret(root, "SANDBOX_PASSWORD", "already-set");
-    const before = readFileSync(secretsFilePath(root), "utf8");
-    const { run } = makeRunner();
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, makeIo().io)).toBe(0);
-    expect(readFileSync(secretsFilePath(root), "utf8")).toBe(before);
-  });
-
-  it("--print-argv writes no SANDBOX_PASSWORD value", async () => {
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    mkdirSync(join(root, ".devcontainer"), { recursive: true });
-    const { run } = makeRunner();
-
-    expect(await runSandbox({ bin: "agro", cwd: root, run, printArgv: true }, makeIo().io)).toBe(0);
-    expect(existsSync(secretsFilePath(root))).toBe(false);
-  });
-
-  it("gives two new entries two different SANDBOX_PASSWORD values", async () => {
-    const rootA = makeRepo();
-    addScript(rootA, "docker-compose.sh");
-    mkdirSync(join(rootA, ".devcontainer"), { recursive: true });
-    const rootB = makeRepo();
-    addScript(rootB, "docker-compose.sh");
-    mkdirSync(join(rootB, ".devcontainer"), { recursive: true });
-
-    expect(await runSandbox({ bin: "agro", cwd: rootA, run: makeRunner().run }, makeIo().io)).toBe(0);
-    expect(await runSandbox({ bin: "agro", cwd: rootB, run: makeRunner().run }, makeIo().io)).toBe(0);
-
-    expect(readSecret(rootA, "SANDBOX_PASSWORD")).not.toBe(readSecret(rootB, "SANDBOX_PASSWORD"));
-  });
-});
-
 
 describe("configuredContainerName", () => {
   it("returns the agro.json name when SANDBOX_NAME is unset", () => {
@@ -707,10 +303,53 @@ describe("runGateway", () => {
     expect(calls[0].args).toEqual([script, "pi", "--help"]);
   });
 
+  it("passes slack and --headless through verbatim to gateway.sh", () => {
+    const root = makeRepo();
+    const script = addScript(root, "gateway.sh");
+    const { calls, run } = makeRunner([{ status: 0 }]);
+
+    const parsed = parseGatewayArgs(["slack", "--headless"]);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.args.help).toBe(false);
+      expect(runGateway(parsed.args.passthrough, { bin: "agro", cwd: root, run })).toBe(0);
+    }
+    expect(calls[0].args).toEqual([script, "slack", "--headless"]);
+  });
+
+  it.each([
+    ["pi"],
+    ["pi", "--session", "abc"],
+    ["pi", "--session=abc"],
+    ["pi", "--resume", "abc"],
+    ["pi", "--resume=abc"],
+    ["pi", "-r"],
+    ["pi", "--continue"],
+    ["pi", "-c"],
+    ["pi", "--headless", "--restart", "--session", "abc"],
+    ["msg-bridge"],
+    ["msg-bridge", "--headless"],
+    ["slack", "--headless", "--stop"],
+    ["status"],
+  ])("passes gateway args %j through verbatim to gateway.sh", (...args) => {
+    const root = makeRepo();
+    const script = addScript(root, "gateway.sh");
+    const { calls, run } = makeRunner([{ status: 0 }]);
+
+    const parsed = parseGatewayArgs(args);
+    expect(parsed.ok).toBe(true);
+    if (parsed.ok) {
+      expect(parsed.args.help).toBe(false);
+      expect(runGateway(parsed.args.passthrough, { bin: "agro", cwd: root, run })).toBe(0);
+    }
+    expect(calls[0].args).toEqual([script, ...args]);
+  });
+
   it("propagates the script's exit code", () => {
     const root = makeRepo();
     addScript(root, "gateway.sh");
     expect(runGateway(["status"], { bin: "agro", cwd: root, run: makeRunner([{ status: 3 }]).run })).toBe(3);
+    expect(runGateway(["foo"], { bin: "agro", cwd: root, run: makeRunner([{ status: 2 }]).run })).toBe(2);
   });
 
   it("errors naming the missing gateway.sh path without spawning", () => {
@@ -745,255 +384,67 @@ describe("runGateway", () => {
   });
 });
 
+describe("runEscalate", () => {
+  function addEscalateScript(root: string): string {
+    const dir = join(root, ".agro", "skills", "escalate", "scripts");
+    mkdirSync(dir, { recursive: true });
+    const p = join(dir, "escalate.sh");
+    writeFileSync(p, "#!/usr/bin/env bash\n");
+    return p;
+  }
 
-describe("parseSandboxArgs", () => {
-  const base = {
-    help: false,
-    yes: false,
-    image: false,
-    noBuild: false,
-    printArgv: false,
-    json: false,
-  };
+  it("passes args through verbatim with AGRO_PROJECT_ROOT set and inherited stdio", () => {
+    const root = makeRepo();
+    const script = addEscalateScript(root);
+    const { calls, run } = makeRunner([{ status: 0 }]);
 
-  it("shows help for a bare `agro sandbox` and for the help flags", () => {
-    expect(parseSandboxArgs([])).toEqual({ ok: true, args: { ...base, help: true } });
-    for (const h of ["--help", "-h", "help"]) {
-      expect(parseSandboxArgs([h])).toEqual({ ok: true, args: { ...base, help: true } });
-    }
-  });
-
-  it("parses `install <runtime>` with every flag", () => {
     expect(
-      parseSandboxArgs([
-        "install",
-        "docker",
-        "--name",
-        "box",
-        "--repo",
-        "/src/app",
-        "--yes",
-        "--image=ghcr.io/x/y:1",
-        "--no-build",
-        "--print-argv",
-      ]),
-    ).toEqual({
-      ok: true,
-      args: {
-        ...base,
-        subcommand: "install",
-        runtime: "docker",
-        name: "box",
-        checkout: "/src/app",
-        yes: true,
-        image: true,
-        imageRef: "ghcr.io/x/y:1",
-        noBuild: true,
-        printArgv: true,
-      },
-    });
-  });
-
-  it("accepts --checkout and reads --repo as its deprecated alias", () => {
-    const withCheckout = parseSandboxArgs(["install", "docker", "--checkout", "/src/app"]);
-    const withRepo = parseSandboxArgs(["install", "docker", "--repo", "/src/app"]);
-    expect(withCheckout).toEqual(withRepo);
-    expect(withCheckout).toEqual({
-      ok: true,
-      args: { ...base, subcommand: "install", runtime: "docker", checkout: "/src/app" },
-    });
-  });
-
-  it("rejects --checkout and --repo together, naming both spellings", () => {
-    const both = parseSandboxArgs([
-      "install",
-      "docker",
-      "--checkout",
-      "/src/app",
-      "--repo",
-      "/src/app",
+      runEscalate(
+        ["--summary", "Disk full", "--needs", "Expand volume", "--severity", "critical", "--dry-run"],
+        { bin: "agro", cwd: root, run },
+      ),
+    ).toBe(0);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].cmd).toBe("bash");
+    expect(calls[0].args).toEqual([
+      script,
+      "--summary",
+      "Disk full",
+      "--needs",
+      "Expand volume",
+      "--severity",
+      "critical",
+      "--dry-run",
     ]);
-    expect(both.ok).toBe(false);
-    if (!both.ok) {
-      expect(both.error).toContain("--checkout");
-      expect(both.error).toContain("--repo");
-    }
+    expect(calls[0].opts.stdio).toBe("inherit");
+    expect(calls[0].opts.env?.AGRO_PROJECT_ROOT).toBe(root);
   });
 
-  it("parses `list --json`", () => {
-    expect(parseSandboxArgs(["list", "--json"])).toEqual({
-      ok: true,
-      args: { ...base, subcommand: "list", json: true },
-    });
+  it("forwards --help, --clear-key, and exit codes verbatim", () => {
+    const root = makeRepo();
+    const script = addEscalateScript(root);
+    const { calls, run } = makeRunner([{ status: 0 }, { status: 64 }, { status: 75 }]);
+
+    expect(runEscalate(["--help"], { bin: "agro", cwd: root, run })).toBe(0);
+    expect(runEscalate(["--clear-key", "disk-full"], { bin: "agro", cwd: root, run })).toBe(64);
+    expect(runEscalate(["--key", "disk-full"], { bin: "agro", cwd: root, run })).toBe(75);
+    expect(calls.map((c) => c.args)).toEqual([
+      [script, "--help"],
+      [script, "--clear-key", "disk-full"],
+      [script, "--key", "disk-full"],
+    ]);
   });
 
-  it("requires a runtime for install and rejects a second positional", () => {
-    const missing = parseSandboxArgs(["install"]);
-    expect(missing.ok).toBe(false);
-    if (!missing.ok) expect(missing.error).toContain("a runtime is required");
-
-    const extra = parseSandboxArgs(["install", "docker", "extra"]);
-    expect(extra.ok).toBe(false);
-    if (!extra.ok) expect(extra.error).toContain('unexpected argument "extra"');
-  });
-
-  it("rejects an unknown subcommand, an empty --image= ref and a valueless --name", () => {
-    const sub = parseSandboxArgs(["up"]);
-    expect(sub.ok).toBe(false);
-    if (!sub.ok) expect(sub.error).toContain('unknown subcommand "up"');
-
-    const ref = parseSandboxArgs(["install", "docker", "--image="]);
-    expect(ref.ok).toBe(false);
-    if (!ref.ok) expect(ref.error).toContain("--image=<ref> requires a non-empty image ref");
-
-    const name = parseSandboxArgs(["install", "docker", "--name"]);
-    expect(name.ok).toBe(false);
-    if (!name.ok) expect(name.error).toContain("--name requires a value");
+  it("throws a clear error when escalate.sh is missing without spawning", () => {
+    const root = makeRepo();
+    const { calls, run } = makeRunner();
+    expect(() => runEscalate(["--help"], { bin: "agro", cwd: root, run })).toThrow(
+      join(root, ".agro", "skills", "escalate", "scripts", "escalate.sh"),
+    );
+    expect(calls).toEqual([]);
   });
 });
 
-describe("parseSandboxArgs — --version", () => {
-  const pinned = {
-    help: false,
-    yes: false,
-    image: true,
-    imageRef: "ghcr.io/mifunedev/agro:0.13.0",
-    noBuild: false,
-    printArgv: false,
-    json: false,
-    subcommand: "install",
-    runtime: "docker",
-  };
-
-  it.each([
-    [["--version=0.13.0"]],
-    [["--version", "0.13.0"]],
-    [["--version=v0.13.0"]],
-    [["--version", "v0.13.0"]],
-    [["--image", "--version=0.13.0"]],
-    [["--version", "0.13.0", "--image"]],
-  ])("selects the official image for %j", (flags) => {
-    expect(parseSandboxArgs(["install", "docker", ...flags])).toEqual({ ok: true, args: pinned });
-  });
-
-  it.each(["0.13", "latest", "0.14.0-rc", "vv0.13.0", "--yes"])(
-    "rejects %j, naming the value and the form X.Y.Z",
-    (value) => {
-      const parsed = parseSandboxArgs(["install", "docker", "--version", value]);
-      expect(parsed.ok).toBe(false);
-      if (!parsed.ok) {
-        expect(parsed.error).toContain(`"${value}"`);
-        expect(parsed.error).toContain("X.Y.Z");
-      }
-    },
-  );
-
-  it.each([[["--version"]], [["--version="]]])("requires a value for %j", (flags) => {
-    expect(parseSandboxArgs(["install", "docker", ...flags])).toEqual({
-      ok: false,
-      error: "agro sandbox install: --version requires a value",
-    });
-  });
-
-  it.each([
-    [["--version=0.13.0", "--image=my/img:1"]],
-    [["--image=my/img:1", "--version", "0.13.0"]],
-  ])("rejects %j, naming both flags", (flags) => {
-    const parsed = parseSandboxArgs(["install", "docker", ...flags]);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) {
-      expect(parsed.error).toContain("--version");
-      expect(parsed.error).toContain("--image=<ref>");
-    }
-  });
-
-  it("sandbox help lists --version and keeps --image=<ref> for a custom image", () => {
-    const text = captureStdout(printSandboxHelp);
-    expect(text).toContain("--version <X.Y.Z>");
-    expect(text).toMatch(/--image=<ref>[^\n]*custom image/);
-  });
-});
-
-describe("parseSandboxArgs — upgrade", () => {
-  const base = {
-    help: false,
-    yes: false,
-    image: false,
-    noBuild: false,
-    printArgv: false,
-    json: false,
-  };
-
-  it.each([
-    ["0.13.0", "0.13.0"],
-    ["v0.13.0", "0.13.0"],
-    ["0.13.0-rc.1", "0.13.0-rc.1"],
-    ["v0.13.0-beta.12", "0.13.0-beta.12"],
-  ])("selects sandbox box at release %s", (input, version) => {
-    expect(parseSandboxArgs(["upgrade", "box", "--version", input])).toEqual({
-      ok: true,
-      args: { ...base, subcommand: "upgrade", name: "box", version },
-    });
-  });
-
-  it.each([
-    { tokens: ["upgrade"], diagnostic: "a name is required" },
-    { tokens: ["upgrade", "", "--version", "1.2.3"], diagnostic: "a name is required" },
-    { tokens: ["upgrade", "--version", "1.2.3"], diagnostic: "a name is required" },
-    { tokens: ["upgrade", "box"], diagnostic: "--version is required" },
-    { tokens: ["upgrade", "box", "--version"], diagnostic: "--version requires a value" },
-    { tokens: ["upgrade", "box", "--version", ""], diagnostic: "--version requires a value" },
-    { tokens: ["upgrade", "box", "--version", "--latest"], diagnostic: "--latest" },
-    { tokens: ["upgrade", "box", "--latest"], diagnostic: "--latest" },
-    { tokens: ["upgrade", "box", "--version", "latest"], diagnostic: "X.Y.Z" },
-    { tokens: ["upgrade", "box", "--version", "1.2"], diagnostic: "X.Y.Z" },
-    { tokens: ["upgrade", "box", "--version", "1.2.3-rc"], diagnostic: "X.Y.Z" },
-    { tokens: ["upgrade", "box", "--version", "vv1.2.3"], diagnostic: "X.Y.Z" },
-    { tokens: ["upgrade", "box", "--version", "1.2.3", "extra"], diagnostic: "unexpected argument" },
-    { tokens: ["upgrade", "--help", "extra"], diagnostic: "a name is required" },
-    { tokens: ["upgrade", "box", "--version", "1.2.3", "--yes"], diagnostic: "unknown flag" },
-    { tokens: ["upgrade", "box", "--version", "1.2.3", "--version", "2.0.0"], diagnostic: "unexpected argument" },
-    { tokens: ["upgrade", "box", "--version=1.2.3"], diagnostic: "--version=1.2.3" },
-    { tokens: ["upgrade", "box", "1.2.3", "--version", "2.0.0"], diagnostic: "unexpected argument" },
-  ])("rejects $tokens with a diagnostic", ({ tokens, diagnostic }) => {
-    const parsed = parseSandboxArgs(tokens);
-    expect(parsed.ok).toBe(false);
-    if (!parsed.ok) expect(parsed.error).toContain(diagnostic);
-  });
-
-  it.each([
-    ["upgrade"],
-    ["upgrade", "box"],
-    ["upgrade", "box", "--latest"],
-    ["upgrade", "box", "--version", "latest"],
-    ["upgrade", "box", "--version", "1.2.3", "extra"],
-  ])("returns non-zero and a diagnostic for %j", async (...tokens) => {
-    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    expect(await runSandboxCommand(tokens, "agro")).toBe(1);
-    expect(stderr.mock.calls.map((call) => String(call[0])).join("")).toContain("agro sandbox upgrade:");
-  });
-
-  it("shows sandbox help for upgrade --help", () => {
-    expect(parseSandboxArgs(["upgrade", "--help"])).toEqual({
-      ok: true,
-      args: { ...base, subcommand: "upgrade", help: true },
-    });
-  });
-
-  it("does not dispatch a parsed upgrade to sandbox install", async () => {
-    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    expect(await runSandboxCommand(["upgrade", "box", "--version", "1.2.3"], "agro")).toBe(1);
-    expect(stderr.mock.calls.map((call) => String(call[0])).join("")).toContain("sandbox upgrade");
-  });
-
-  it("documents the upgrade syntax without changing the CLI update command", () => {
-    const text = captureStdout(printSandboxHelp);
-    expect(text).toContain("agro sandbox upgrade <name> --version <X.Y.Z>");
-    expect(text).toContain("agro sandbox install docker [--name <name>]");
-    expect(text).toContain("agro sandbox list [--json]");
-    expect(text).not.toContain("Runtimes:");
-  });
-});
 
 describe("parseShellArgs", () => {
   it("takes one optional positional sandbox name", () => {
@@ -1019,17 +470,6 @@ describe("parseShellArgs", () => {
 });
 
 describe("lifecycle inside the sandbox", () => {
-  it("refuses to provision the sandbox from inside it", async () => {
-    vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    const { calls, run } = makeRunner();
-    const { io, err } = makeIo();
-    expect(await runSandbox({ bin: "agro", cwd: root, run }, io)).toBe(1);
-    expect(err.join("")).toContain("already inside the sandbox");
-    expect(calls.length).toBe(0);
-  });
-
   it("opens a shell locally instead of exec-ing into a container", () => {
     vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
     const root = makeRepo();
@@ -1063,7 +503,7 @@ describe("lifecycle inside the sandbox", () => {
     expect(calls.length).toBe(0);
   });
 
-  it.each(["stop", "restart", "destroy"] as const)("refuses `%s` from inside a sandbox", (verb) => {
+  it.each(["restart", "destroy"] as const)("refuses `%s` from inside a sandbox", (verb) => {
     vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
     const root = makeRepo();
     addScript(root, "docker-compose.sh");
@@ -1074,26 +514,12 @@ describe("lifecycle inside the sandbox", () => {
     expect(stderr.text()).toBe(hostOnlyRefusal(verb));
     expect(calls.length).toBe(0);
   });
-
-  it.each(["ps", "logs"] as const)("still runs `%s` from inside a sandbox", (verb) => {
-    vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
-    const root = makeRepo();
-    addScript(root, "docker-compose.sh");
-    const { calls, run } = makeRunner();
-
-    expect(runComposeVerb(verb, { bin: "agro", ...entry, run })).toBe(0);
-    expect(calls.length).toBe(1);
-    expect(calls[0].cmd).toBe("bash");
-  });
 });
 
 
 describe("docker verb routing", () => {
   const COMPOSE_ARGS = {
-    stop: ["stop"],
     restart: ["restart"],
-    logs: ["logs", "-f"],
-    ps: ["ps"],
     destroy: ["down", "-v"],
   } as const;
 
@@ -1146,12 +572,480 @@ describe("docker verb routing", () => {
   });
 });
 
-describe("retired node command", () => {
-  it("routes the retired node command through the unknown-command path with exit 1", async () => {
-    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
-    vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+describe("node command", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
 
-    expect(await runCli(["node", "list"])).toBe(1);
-    expect(stderr.mock.calls.map((c) => String(c[0])).join("")).toContain('agro: unknown command "node"');
+  it("routes agro node list to the node verbs instead of the unknown-command path", async () => {
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+
+    expect(await runCli(["node", "list", "--help"])).toBe(0);
+    expect(stderr.mock.calls.map((c) => String(c[0])).join("")).not.toContain('unknown command "node"');
+    expect(stdout.mock.calls.map((c) => String(c[0])).join("")).toContain("agro node list");
+  });
+
+  it("routes agro node shell through the shell parser", async () => {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+
+    expect(await runCli(["node", "shell", "--help"])).toBe(0);
+    expect(stdout.mock.calls.map((c) => String(c[0])).join("")).toContain("agro node shell [name]");
+  });
+
+  function capturedStreams() {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return {
+      out: () => stdout.mock.calls.map((c) => String(c[0])).join(""),
+      err: () => stderr.mock.calls.map((c) => String(c[0])).join(""),
+    };
+  }
+
+  it("runs agro node shell <name> through runShellCommand without an alias line", async () => {
+    const shell = vi.mocked(lifecycle.runShellCommand).mockResolvedValueOnce(7);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "shell", "box"])).toBe(7);
+    expect(shell).toHaveBeenCalledTimes(1);
+    expect(shell.mock.calls[0][0]).toEqual({ bin: "agro", name: "box" });
+    expect(streams.err()).toBe("");
+    expect(streams.out()).toBe("");
+  });
+
+  it("keeps agro shell <name> as an alias with one stderr line that names agro node shell <name>", async () => {
+    const shell = vi.mocked(lifecycle.runShellCommand).mockResolvedValueOnce(7);
+    const streams = capturedStreams();
+
+    expect(await runCli(["shell", "box"])).toBe(7);
+    expect(shell.mock.calls[0][0]).toEqual({ bin: "agro", name: "box" });
+    expect(streams.err().split("\n").filter(Boolean)).toHaveLength(1);
+    expect(streams.err()).toContain("agro node shell box");
+    expect(streams.out()).toBe("");
+  });
+
+  it.each([
+    [["node", "--operator", "shell", "box"], { bin: "agro", name: "box", operator: true }],
+    [["node", "--provider", "docker", "shell", "box"], { bin: "agro", name: "box", provider: "docker" }],
+    [["node", "--provider=docker", "shell", "box"], { bin: "agro", name: "box", provider: "docker" }],
+    [["node", "--provider", "console", "--operator", "shell", "box"], { bin: "agro", name: "box", provider: "console", operator: true }],
+    [["hands", "--operator", "shell", "box"], { bin: "agro", name: "box", operator: true }],
+  ])("routes %j to the shell path with the global flags", async (argv, expected) => {
+    const shell = vi.mocked(lifecycle.runShellCommand).mockResolvedValueOnce(0);
+    const runHands = vi.mocked(hands.runHands);
+    runHands.mockClear();
+    const streams = capturedStreams();
+
+    expect(await runCli(argv)).toBe(0);
+    expect(shell).toHaveBeenCalledTimes(1);
+    expect(shell.mock.calls[0][0]).toEqual(expected);
+    expect(runHands).not.toHaveBeenCalled();
+    expect(streams.err()).not.toContain("unknown subcommand");
+  });
+
+  it("names agro node shell in a shell parser error reached through agro node shell", async () => {
+    const shell = vi.mocked(lifecycle.runShellCommand);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "shell", "--bogus"])).toBe(1);
+    expect(streams.err()).toContain('agro node shell: unknown flag "--bogus"');
+    expect(shell).not.toHaveBeenCalled();
+  });
+
+  it("runs agro node destroy <name> --keep-volume --yes through runDestroyCommand without an alias line", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "box", "--keep-volume", "--yes"])).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", args: ["box", "--keep-volume", "--yes"] });
+    expect(streams.err()).toBe("");
+  });
+
+  function registryHome(...names: string[]): void {
+    const home = mkdtempSync(join(tmpdir(), "agro-destroy-alias-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    for (const name of names) mkdirSync(join(home, "sandboxes", name), { recursive: true });
+  }
+
+  it.each([
+    [["--keep-volume"], "agro node destroy box --keep-volume"],
+    [["--yes"], "agro node destroy box --yes"],
+    [["--yes", "--keep-volume"], "agro node destroy box --keep-volume --yes"],
+  ])("keeps the flags %j in the agro destroy alias line for a registered name", async (flags, target) => {
+    registryHome("box");
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(0);
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "box", ...flags])).toBe(0);
+    expect(destroy).toHaveBeenCalledTimes(1);
+    expect(streams.err()).toBe(`agro destroy: alias of \`${target}\`; use \`${target}\` instead\n`);
+  });
+
+  it.each([
+    [["destroy", "brainy"]],
+    [["destroy", "brainy", "--keep-volume", "--yes"]],
+    [["destroy"]],
+    [["destroy", "--yes"]],
+  ])("names no replacement command in the alias line of agro %j without a registry entry", async (argv) => {
+    registryHome("box");
+    vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(0);
+    const streams = capturedStreams();
+
+    expect(await runCli(argv)).toBe(0);
+    expect(streams.err()).toBe("agro destroy: this alias remains for one release only\n");
+    expect(streams.err()).not.toContain("agro node destroy");
+  });
+
+  it("lists -y only in the agro node destroy --help flags", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "--help"])).toBe(0);
+    const destroyHelp = streams.out();
+    expect(destroyHelp).not.toMatch(/(^|[\s|,])-y\b/m);
+    expect(destroyHelp).toMatch(/^ {2}--yes {10}Skip the prompt\./m);
+
+    expect(await runCli(["node", "destroy", "--help"])).toBe(0);
+    expect(streams.out().slice(destroyHelp.length)).toContain("--yes, -y      Skip the prompt.");
+  });
+
+  it("keeps agro destroy <name> as an alias that prints one line and calls runDestroy directly", async () => {
+    registryHome("box");
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(3);
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "box"])).toBe(3);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "box", yes: false, keepVolume: false });
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(streams.err()).toBe("agro destroy: alias of `agro node destroy box`; use `agro node destroy box` instead\n");
+    expect(streams.out()).toBe("");
+  });
+
+  it("never reaches the hand path for agro destroy <unregistered>", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(1);
+    capturedStreams();
+
+    expect(await runCli(["destroy", "nowhere", "--yes"])).toBe(1);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", name: "nowhere", yes: true, keepVolume: false });
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+    expect(hands.runHands).not.toHaveBeenCalled();
+  });
+
+  it.each([["-y"], ["--provider"], ["--operator"]])("keeps the old flag set of agro destroy and rejects %s", async (flag) => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["destroy", "box", flag, "console"])).toBe(1);
+    expect(streams.err()).toContain(`agro destroy: unknown flag "${flag}"`);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+  });
+
+  it("sends agro node destroy without a name to the hand destroy, which reports the missing name", async () => {
+    const runHands = vi.mocked(hands.runHands);
+    runHands.mockReset().mockResolvedValueOnce(1);
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "--yes"])).toBe(1);
+    expect(runHands.mock.calls.map((c) => c[0])).toEqual([["destroy", "--yes"]]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("keeps the no-name default sandbox on agro destroy through runDestroy", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroy).mockResolvedValueOnce(0);
+    capturedStreams();
+
+    expect(await runCli(["destroy", "--yes"])).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", yes: true, keepVolume: false });
+    expect(lifecycle.runDestroyCommand).not.toHaveBeenCalled();
+  });
+
+  it("accepts -y as --yes on agro node destroy", async () => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "box", "-y"])).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", args: ["box", "-y"] });
+  });
+
+  it("shows agro node destroy usage in the node help", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "--help"])).toBe(0);
+    expect(streams.out()).toContain("agro node destroy <name> [--yes] [--keep-volume]");
+    expect(await runCli(["node", "destroy", "--help"])).toBe(0);
+    expect(streams.out()).toContain("agro node destroy <name> [--keep-volume] [--yes|-y] [--provider <provider>] [--operator]");
+    expect(streams.out()).toContain(
+      "hands destroy asks for the typed name of a docker brain and takes\n--keep-volume for a docker brain only.",
+    );
+    expect(streams.out()).not.toContain("refuses a brain and refuses --keep-volume");
+  });
+
+  it.each([
+    [["node", "destroy", "4", "--provider", "console", "--operator"]],
+    [["node", "destroy", "4", "--provider=console", "--operator"]],
+    [["node", "--provider", "console", "--operator", "destroy", "4"]],
+  ])("passes --provider and --operator of %j to runDestroyCommand", async (argv) => {
+    const destroy = vi.mocked(lifecycle.runDestroyCommand).mockResolvedValueOnce(0);
+    capturedStreams();
+
+    expect(await runCli(argv)).toBe(0);
+    expect(destroy.mock.calls[0][0]).toEqual({ bin: "agro", args: ["4"], provider: "console", operator: true });
+  });
+});
+
+describe("agro node destroy as a plain alias of agro hands destroy", () => {
+  beforeEach(() => {
+    vi.mocked(hands.runHands).mockReset().mockResolvedValue(0);
+    vi.mocked(hands.dockerHandProvider).mockReset();
+    vi.mocked(lifecycle.runDestroy).mockClear();
+  });
+
+  afterEach(() => {
+    vi.mocked(hands.runHands).mockReset();
+    vi.mocked(hands.dockerHandProvider).mockReset();
+  });
+
+  function capturedStreams() {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return { out: () => stdout.mock.calls.map((c) => String(c[0])).join("") };
+  }
+
+  function hostProvider(provider: string): void {
+    const home = mkdtempSync(join(tmpdir(), "agro-node-destroy-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    vi.stubEnv("SANDBOX_NAME", "");
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "docker-compose");
+    writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider } })}\n`);
+  }
+
+  it("never looks up a docker brain without a registry entry and gives runHands the agro hands destroy arguments", async () => {
+    hostProvider("console");
+    const brain = vi.fn(async (ref: string) => ({
+      ok: true as const,
+      value: { name: ref, id: "b1", container: `agro-hand-${ref}`, volume: `agro-hand-${ref}` },
+    }));
+    vi.mocked(hands.dockerHandProvider).mockImplementation(() => ({ brain }) as never);
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "acme", "--yes"])).toBe(0);
+    expect(await runCli(["hands", "destroy", "acme", "--yes"])).toBe(0);
+
+    const calls = vi.mocked(hands.runHands).mock.calls.map((c) => [c[0], c[3]]);
+    expect(calls).toEqual([
+      [["destroy", "acme", "--yes"], "agro"],
+      [["destroy", "acme", "--yes"], "agro"],
+    ]);
+    expect(hands.dockerHandProvider).not.toHaveBeenCalled();
+    expect(brain).not.toHaveBeenCalled();
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("describes the plain alias in the node destroy help and the typed-name destroy of a docker brain", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "destroy", "--help"])).toBe(0);
+    const help = streams.out();
+    const nodeSection = help.slice(help.indexOf("`agro node destroy <name>` is an alias"));
+    expect(nodeSection).toContain("Every other name runs `agro hands destroy` with the same");
+    expect(nodeSection.slice(0, nodeSection.indexOf("Runs "))).toContain("typed name of a docker brain");
+  });
+
+  it.each([
+    ["node", ["node", "--provider", "docker", "destroy", "box", "-y"], ["node", "destroy", "box", "--provider", "docker", "-y"]],
+    ["hands", ["hands", "--provider", "docker", "destroy", "box", "-y"], ["hands", "destroy", "box", "--provider", "docker", "-y"]],
+  ])("gives runHands the same arguments for both %s spellings and never calls runDestroy", async (_noun, before, after) => {
+    hostProvider("exedev");
+    mkdirSync(join(process.env.AGRO_HOME!, "sandboxes", "box"), { recursive: true });
+    capturedStreams();
+
+    expect(await runCli(before)).toBe(0);
+    expect(await runCli(after)).toBe(0);
+
+    const calls = vi.mocked(hands.runHands).mock.calls.map((c) => [c[0], c[3]]);
+    expect(calls).toEqual([
+      [["--provider", "docker", "destroy", "box", "-y"], "agro"],
+      [["--provider", "docker", "destroy", "box", "-y"], "agro"],
+    ]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("sends a registered name with --provider to runHands", async () => {
+    hostProvider("exedev");
+    const root = join(process.env.AGRO_HOME!, "sandboxes", "box");
+    mkdirSync(root, { recursive: true });
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "box", "--provider", "docker", "-y"])).toBe(0);
+    expect(vi.mocked(hands.runHands).mock.calls[0][0]).toEqual(["--provider", "docker", "destroy", "box", "-y"]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+
+  it("sends a registered name to the sandbox destroy, which reaches the compose script of the entry", async () => {
+    hostProvider("exedev");
+    mkdirSync(join(process.env.AGRO_HOME!, "sandboxes", "box"), { recursive: true });
+    capturedStreams();
+
+    await expect(runCli(["node", "destroy", "box", "--keep-volume", "-y"])).rejects.toThrow(
+      /sandboxes\/box\/\.agro\/scripts\/docker-compose\.sh/,
+    );
+    expect(hands.runHands).not.toHaveBeenCalled();
+  });
+
+  it("sends an unregistered name to runHands with the flags unchanged", async () => {
+    hostProvider("exedev");
+    capturedStreams();
+
+    expect(await runCli(["node", "destroy", "h1", "--keep-volume", "-y"])).toBe(0);
+    expect(vi.mocked(hands.runHands).mock.calls[0][0]).toEqual(["destroy", "h1", "--keep-volume", "-y"]);
+    expect(lifecycle.runDestroy).not.toHaveBeenCalled();
+  });
+});
+
+describe("agro hands alias", () => {
+  beforeEach(() => {
+    vi.mocked(hands.runHands).mockReset();
+    vi.mocked(lifecycle.runDestroyCommand).mockReset();
+  });
+
+  function capturedStreams() {
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
+    const stderr = vi.spyOn(process.stderr, "write").mockImplementation(() => true);
+    return {
+      out: () => stdout.mock.calls.map((c) => String(c[0])).join(""),
+      err: () => stderr.mock.calls.map((c) => String(c[0])).join(""),
+      reset: () => {
+        stdout.mockClear();
+        stderr.mockClear();
+      },
+    };
+  }
+
+  function stubHands() {
+    return vi.mocked(hands.runHands).mockImplementation(async (args, io) => {
+      io.stdout(`ran ${args.join(" ")}\n`);
+      return args[0] === "exec" ? 5 : 0;
+    });
+  }
+
+  it.each([
+    [["list", "--provider", "docker", "--json"]],
+    [["exec", "box", "--", "echo", "hi"]],
+  ])("runs agro hands %j as agro node with the same stdout and exit code", async (args) => {
+    const run = stubHands();
+    const streams = capturedStreams();
+
+    const nodeStatus = await runCli(["node", ...args]);
+    const nodeOut = streams.out();
+    const nodeErr = streams.err();
+    streams.reset();
+    const handsStatus = await runCli(["hands", ...args]);
+
+    expect(handsStatus).toBe(nodeStatus);
+    expect(streams.out()).toBe(nodeOut);
+    expect(nodeOut).toBe(`ran ${args.join(" ")}\n`);
+    expect(nodeErr).toBe("");
+    expect(streams.err()).toBe(`agro hands ${args[0]}: alias of \`agro node ${args[0]}\`; use \`agro node ${args[0]}\` instead\n`);
+    expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([
+      [args, "agro"],
+      [args, "agro"],
+    ]);
+  });
+
+  function hostProvider(provider: string): void {
+    const home = mkdtempSync(join(tmpdir(), "agro-hands-alias-"));
+    cleanups.push(home);
+    vi.stubEnv("AGRO_HOME", home);
+    writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider } })}\n`);
+  }
+
+  it.each([
+    [["box"], ["destroy", "box"], "agro node destroy box --provider exedev"],
+    [["box", "--yes"], ["destroy", "box", "--yes"], "agro node destroy box --provider exedev"],
+    [["box", "-y"], ["destroy", "box", "-y"], "agro node destroy box --provider exedev"],
+    [["box", "--provider", "docker", "--yes"], ["--provider", "docker", "destroy", "box", "--yes"], "agro node destroy box --provider docker"],
+    [[], ["destroy"], "agro node destroy <name> --provider exedev"],
+  ])(
+    "runs agro hands destroy %j through the hand path of runHands as %j and names %s in the alias line",
+    async (rest, expected, target) => {
+      hostProvider("exedev");
+      const run = stubHands();
+      const destroy = vi.mocked(lifecycle.runDestroyCommand);
+      const streams = capturedStreams();
+
+      expect(await runCli(["hands", "destroy", ...rest])).toBe(0);
+
+      expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([[expected, "agro"]]);
+      expect(destroy).not.toHaveBeenCalled();
+      expect(streams.out()).toBe(`ran ${expected.join(" ")}\n`);
+      expect(streams.err()).toBe(`agro hands destroy: alias of \`${target}\`; use \`${target}\` instead\n`);
+    },
+  );
+
+  it("writes the literal --provider <provider> when the default provider does not resolve", async () => {
+    hostProvider("bogus");
+    stubHands();
+    const streams = capturedStreams();
+
+    await runCli(["hands", "destroy", "box"]);
+    expect(streams.err()).toBe(
+      "agro hands destroy: alias of `agro node destroy box --provider <provider>`; use `agro node destroy box --provider <provider>` instead\n",
+    );
+  });
+
+  it("maps agro hands create and recreate --docker-socket to the agro node arguments", async () => {
+    const run = stubHands();
+    capturedStreams();
+
+    expect(await runCli(["hands", "create", "--docker-socket"])).toBe(0);
+    expect(await runCli(["hands", "recreate", "box", "--docker-socket"])).toBe(0);
+    expect(await runCli(["node", "create", "--docker-socket"])).toBe(0);
+    expect(await runCli(["node", "recreate", "box", "--docker-socket"])).toBe(0);
+
+    const calls = run.mock.calls.map((c) => [c[0], c[3]]);
+    expect(calls.slice(0, 2)).toEqual([
+      [["create", "--docker-socket"], "agro"],
+      [["recreate", "box", "--docker-socket"], "agro"],
+    ]);
+    expect(calls.slice(0, 2)).toEqual(calls.slice(2));
+  });
+
+  it("prints the agro node help and the alias line for agro hands --help and agro hands", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["node", "--help"])).toBe(0);
+    const nodeHelp = streams.out();
+    streams.reset();
+    expect(await runCli(["hands", "--help"])).toBe(0);
+    expect(streams.out()).toBe(nodeHelp);
+    expect(streams.err()).toBe("agro hands: alias of `agro node`; use `agro node` instead\n");
+    streams.reset();
+    expect(await runCli(["hands"])).toBe(1);
+    expect(streams.out()).toBe(nodeHelp);
+    expect(nodeHelp).not.toContain("agro hands");
+  });
+
+  it("names agro node <verb> in usage and error lines reached through agro hands", async () => {
+    const streams = capturedStreams();
+
+    expect(await runCli(["hands", "exec", "box", "--provider", "exedev", "--discard-container-changes"])).toBe(1);
+    const lines = streams.err().split("\n").filter(Boolean);
+    expect(lines[0]).toBe("agro hands exec: alias of `agro node exec`; use `agro node exec` instead");
+    expect(lines.at(-1)).toBe("agro node exec: --discard-container-changes applies only to docker hands");
+    for (const line of lines.slice(1)) expect(line).not.toContain("agro hands");
+    streams.reset();
+    expect(await runCli(["hands", "list", "--provider"])).toBe(1);
+    expect(streams.err()).toBe(
+      "agro hands list: alias of `agro node list`; use `agro node list` instead\n" +
+        "agro node: --provider requires a value\n",
+    );
+    streams.reset();
+    expect(await runCli(["hands", "bogus"])).toBe(1);
+    expect(streams.err()).toBe(
+      "agro hands: alias of `agro node`; use `agro node` instead\n" +
+        `agro node: unknown subcommand "bogus" — expected ${NODE_VERBS.join(", ")}\n`,
+    );
   });
 });

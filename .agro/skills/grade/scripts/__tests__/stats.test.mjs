@@ -167,6 +167,21 @@ describe("decision", () => {
     ]);
   });
 
+  test("stops on the 3-grader example", () => {
+    expectLines(runStats(["--prev-scores", "0.880,0.905,0.871", "0.901", "0.915", "0.894"]), [
+      "n: 3",
+      "mean: 0.903",
+      "min: 0.894",
+      "max: 0.915",
+      "sd: 0.011",
+      "mean_prev: 0.885",
+      "sd_prev: 0.018",
+      "spread: 0.018",
+      "delta: 0.018",
+      "decision: stop",
+    ]);
+  });
+
   test("prints a zero delta without a sign", () => {
     expectLines(runStats(["--prev-scores", "0.6,0.6", "0.6", "0.6"]), [
       "n: 2",

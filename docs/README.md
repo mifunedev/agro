@@ -8,13 +8,13 @@ Start with the guides below.
 - [Introduction](intro.md)
 - [Quickstart](quickstart.md)
 - [Installation](installation.md)
-- [Creating a sandbox: `agro sandbox install docker`](deployment-prebuilt-image.md)
+- [The sandbox images](deployment-prebuilt-image.md)
 - [Connecting to the sandbox](connecting.md)
 
 ## Configure and operate
 
 - [Lifecycle commands — the `agro` command reference](lifecycle-commands.md)
-- [Hands auto-pause — `agro hands lifecycle` and `--idle-timeout`](hands-auto-pause.md)
+- [Hands auto-pause — `agro node lifecycle` and `--idle-timeout`](hands-auto-pause.md)
 - [Configuration — `agro.json` fields and the secrets split](configuration.md)
 - [Security considerations](security-considerations.md)
 - [`.agro/` directory layout](agro-directory-layout.md)

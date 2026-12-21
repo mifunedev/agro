@@ -1,10 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
 
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../..");
 const dockerfile = readFileSync(path.join(repoRoot, ".devcontainer/Dockerfile"), "utf8");
+const tierBanner = readFileSync(path.join(repoRoot, ".devcontainer/mifunetu/tier-banner.sh"), "utf8");
+const systemZshrcPath = path.join(repoRoot, ".devcontainer/mifunetu/zshrc");
+const systemZshrc = existsSync(systemZshrcPath) ? readFileSync(systemZshrcPath, "utf8") : "";
+const agroZshrc = readFileSync(path.join(repoRoot, ".agro/install/.zshrc"), "utf8");
 
 function stage(name: string): string[] {
   const lines = dockerfile.split("\n");
@@ -47,6 +51,8 @@ describe("mifunetu image stage", () => {
     ["sandbox ownership of its corepack cache", "chown -R sandbox:sandbox /home/sandbox/.cache/node"],
     ["the license label", 'LABEL org.opencontainers.image.licenses="Apache-2.0"'],
     ["NPM_CONFIG_PREFIX", 'ENV NPM_CONFIG_PREFIX="$NPM_USER_PREFIX"'],
+    ["NPM_CONFIG_CACHE inside the npm prefix", 'ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"'],
+    ["NPM_CONFIG_UPDATE_NOTIFIER", "ENV NPM_CONFIG_UPDATE_NOTIFIER=false"],
     ["UV_TOOL_DIR", "ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools"],
     ["UV_TOOL_BIN_DIR", "ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin"],
     ["UV_PYTHON_INSTALL_DIR", "ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python"],
@@ -59,10 +65,19 @@ describe("mifunetu image stage", () => {
     ["docker group membership", "usermod -aG docker sandbox"],
     ["an empty sandbox-owned .zshrc", "install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc"],
     ["the zsh login PATH fragment", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`],
+    ["the tier banner", "COPY .devcontainer/mifunetu/tier-banner.sh /etc/profile.d/mifunetu-tier.sh"],
+    ["the tier banner mode", "chmod 0644 /etc/profile.d/mifunetu-tier.sh"],
+    ["the zsh login tier banner", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`],
     ["the source label", 'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"'],
     ["the title label", 'LABEL org.opencontainers.image.title="mifunetu"'],
   ])("holds %s", (_, text) => {
     expect(mifunetuText).toContain(text);
+  });
+
+  it("writes the integer baselayer contract to /etc/mifunetu-contract", () => {
+    const writes = mifunetu.filter((line) => line.includes("/etc/mifunetu-contract"));
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatch(/^RUN printf '%s\\n' [1-9][0-9]* > \/etc\/mifunetu-contract$/);
   });
 
   it("sets the container marker before the first apt-get install", () => {
@@ -77,8 +92,30 @@ describe("mifunetu image stage", () => {
     "contains no agro string %s",
     (text) => {
       expect(mifunetuText).not.toContain(text);
+      expect(tierBanner).not.toContain(text);
+      expect(systemZshrc).not.toContain(text);
     },
   );
+
+  it("sets SHELL to the sandbox login shell after it creates user sandbox", () => {
+    const useradd = mifunetu.findIndex((line) => line.includes("useradd -m -u 1000 -s /bin/zsh sandbox"));
+    expect(useradd).toBeGreaterThan(0);
+    expect(mifunetu.indexOf("ENV SHELL=/bin/zsh")).toBeGreaterThan(useradd);
+    expect(dockerfile.match(/^ENV SHELL=/gm)).toHaveLength(1);
+  });
+
+  it("names agro in any letter case only in the source label", () => {
+    expect(mifunetu.filter((line) => /agro/i.test(line))).toEqual([
+      'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"',
+    ]);
+  });
+
+  it("sources the tier banner after the PATH fragment in zsh login shells", () => {
+    const pathLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`);
+    const tierLine = mifunetuText.indexOf(`/etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile`);
+    expect(pathLine).toBeGreaterThan(0);
+    expect(tierLine).toBeGreaterThan(pathLine);
+  });
 
   it("removes the build-time SSH host keys in the layer that installs openssh-server", () => {
     const starts = mifunetu.flatMap((line, index) => (line.trim() !== "" && !/^\s/.test(line) ? [index] : []));
@@ -150,6 +187,170 @@ describe("mifunetu image stage", () => {
   it("keeps the literal corepack pnpm pin as the only pin in the Dockerfile", () => {
     expect(dockerfile.match(/corepack prepare pnpm@/g)).toEqual(["corepack prepare pnpm@"]);
     expect(dockerfile.match(/pnpm@\d+\.\d+\.\d+/g)).toEqual(["pnpm@10.33.0"]);
+  });
+});
+
+describe("mifunetu system zsh default", () => {
+  it("ships the default as a file in the mifunetu directory", () => {
+    expect(existsSync(systemZshrcPath)).toBe(true);
+    expect(systemZshrc.trim()).not.toBe("");
+  });
+
+  it("contains no agro string in any letter case", () => {
+    expect(systemZshrc).not.toMatch(/agro/i);
+  });
+
+  it("is copied into /etc/zsh and sourced from the end of the Debian /etc/zsh/zshrc", () => {
+    expect(mifunetuText).toContain("COPY .devcontainer/mifunetu/zshrc /etc/zsh/mifunetu.zshrc");
+    expect(mifunetuText).toContain("chmod 0644 /etc/zsh/mifunetu.zshrc");
+    expect(mifunetuText).toContain(`printf '%s\\n' 'source /etc/zsh/mifunetu.zshrc' >> /etc/zsh/zshrc`);
+    expect(mifunetuText).not.toMatch(/[^>]>\s*\/etc\/zsh\/zshrc\b/);
+    expect(mifunetuText).not.toMatch(/^COPY \S+ \/etc\/zsh\/zshrc$/m);
+  });
+
+  it("is not sourced from a startup file that zsh reads after the user ~/.zshrc or in non-interactive shells", () => {
+    expect(mifunetuText).not.toMatch(/mifunetu\.zshrc[^\n]*>>\s*\/etc\/zsh\/(zlogin|zshenv|zprofile)/);
+  });
+
+  it("reuses the vcs_info setup, PROMPT, RPROMPT, history, and key map of the agro .zshrc verbatim", () => {
+    const agroLines = agroZshrc.split("\n");
+    const reused = agroLines.slice(agroLines.indexOf("autoload -Uz vcs_info"), agroLines.indexOf("bindkey -e") + 1).join("\n");
+    expect(reused).toContain("PROMPT='%B%F{green}%n@%m%f%b:%B%F{blue}%~%f%b$ '");
+    expect(reused).toContain("RPROMPT='${_sandbox_prompt}${vcs_info_msg_0_}'");
+    expect(systemZshrc).toContain(reused);
+  });
+
+  it("puts the user, the node name, the path, and the git branch in a colored prompt", () => {
+    expect(systemZshrc).toContain("setopt PROMPT_SUBST");
+    expect(systemZshrc).toMatch(/^PROMPT='[^'\n]*%F\{[a-z]+\}%n@%m%f[^'\n]*%F\{[a-z]+\}%~%f[^'\n]*'$/m);
+    expect(systemZshrc).toContain("zstyle ':vcs_info:git:*' formats       '(%F{yellow}%b%f %F{244}@%i%f)'");
+    expect(systemZshrc).toContain("precmd() { vcs_info }");
+  });
+
+  it("runs compinit without an interactive prompt", () => {
+    expect(systemZshrc.split("\n")[0]).toBe("autoload -Uz compinit && compinit -i");
+    expect(systemZshrc.match(/\bcompinit\b(?!\s+-i)/g)).toEqual(["compinit"]);
+  });
+
+  it("colors ls and grep through dircolors", () => {
+    expect(systemZshrc).toContain('eval "$(dircolors -b)"');
+    expect(systemZshrc).toContain("alias ls='ls --color=auto'");
+    expect(systemZshrc).toContain("alias grep='grep --color=auto'");
+  });
+
+  const localeOkLine = "_locale_ok() { [[ -z $(LC_ALL=$1 locale 2>&1 >/dev/null) ]] }";
+  const langLine = "[[ -n $LANG ]] && _locale_ok $LANG || export LANG=C.UTF-8";
+  const lcAllLine = "[[ -z $LC_ALL ]] || _locale_ok $LC_ALL || export LC_ALL=C.UTF-8";
+  const zshrcLines = () => systemZshrc.split("\n");
+
+  it("defines _locale_ok as a locale check that prints no error for a supported name", () => {
+    expect(zshrcLines()).toContain(localeOkLine);
+  });
+
+  it("replaces an empty or unsupported LANG with C.UTF-8", () => {
+    expect(zshrcLines()).toContain(langLine);
+  });
+
+  it("replaces an unsupported LC_ALL with C.UTF-8 and keeps an empty LC_ALL empty", () => {
+    expect(zshrcLines()).toContain(lcAllLine);
+  });
+
+  it("removes _locale_ok after the LC_ALL line", () => {
+    const lines = zshrcLines();
+    expect(lines.indexOf("unfunction _locale_ok")).toBeGreaterThan(lines.indexOf(lcAllLine));
+    expect(lines.indexOf(lcAllLine)).toBeGreaterThan(-1);
+  });
+
+  const lcCategories = [
+    "LC_CTYPE",
+    "LC_NUMERIC",
+    "LC_TIME",
+    "LC_COLLATE",
+    "LC_MONETARY",
+    "LC_MESSAGES",
+    "LC_PAPER",
+    "LC_NAME",
+    "LC_ADDRESS",
+    "LC_TELEPHONE",
+    "LC_MEASUREMENT",
+    "LC_IDENTIFICATION",
+  ];
+  const lcLoopLine = `for _lc in ${lcCategories.join(" ")}; do`;
+  const lcBodyLine = "  [[ -z ${(P)_lc} ]] || _locale_ok ${(P)_lc} || unset $_lc";
+
+  it("loops over exactly the twelve LC_* categories and not LC_ALL", () => {
+    const loopLine = zshrcLines().find((line) => line.startsWith("for _lc in "));
+    expect(loopLine).toBe(lcLoopLine);
+    const names = loopLine!.replace(/^for _lc in /, "").replace(/; do$/, "").split(" ");
+    expect(names).toEqual(lcCategories);
+    expect(names).not.toContain("LC_ALL");
+  });
+
+  it("unsets an unsupported LC_* value, keeps an empty one, and then unsets _lc", () => {
+    const lines = zshrcLines();
+    const loopIndex = lines.indexOf(lcLoopLine);
+    expect(loopIndex).toBeGreaterThan(-1);
+    expect(lines[loopIndex + 1]).toBe(lcBodyLine);
+    expect(lines[loopIndex + 2]).toBe("done");
+    expect(lines[loopIndex + 3]).toBe("unset _lc");
+  });
+
+  it("checks the LC_* categories after the LC_ALL line and before _locale_ok is removed", () => {
+    const lines = zshrcLines();
+    const loopIndex = lines.indexOf(lcLoopLine);
+    expect(lines.indexOf(lcAllLine)).toBeGreaterThan(-1);
+    expect(loopIndex).toBeGreaterThan(lines.indexOf(lcAllLine));
+    expect(lines.indexOf("unfunction _locale_ok")).toBeGreaterThan(lines.indexOf("unset _lc"));
+    expect(lines.indexOf("unset _lc")).toBeGreaterThan(loopIndex);
+  });
+
+  it("sets the locale before TERM", () => {
+    const lines = zshrcLines();
+    const termIndex = lines.indexOf("[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color");
+    expect(termIndex).toBeGreaterThan(-1);
+    for (const line of [localeOkLine, langLine, lcAllLine, lcLoopLine, lcBodyLine, "unset _lc", "unfunction _locale_ok"]) {
+      expect(lines.indexOf(line)).toBeGreaterThan(-1);
+      expect(lines.indexOf(line)).toBeLessThan(termIndex);
+    }
+  });
+
+  it("checks the locale only at shell start and not from precmd or the prompt", () => {
+    const lines = zshrcLines();
+    const precmdLines = lines.filter((line) => line.includes("precmd"));
+    expect(precmdLines).toEqual(["precmd() { vcs_info }"]);
+    for (const line of precmdLines) expect(line).not.toContain("locale");
+    const promptLines = lines.filter((line) => /^R?PROMPT=/.test(line));
+    expect(promptLines.length).toBeGreaterThan(0);
+    for (const line of promptLines) expect(line).not.toContain("locale");
+  });
+
+  it("sets TERM to xterm-256color when TERM is empty or xterm", () => {
+    expect(systemZshrc).toContain("[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color");
+    expect(systemZshrc).not.toContain("[[ -n $TERM ]] || export TERM=xterm-256color");
+  });
+
+  it("sets COLORTERM only when it is unset", () => {
+    expect(systemZshrc).toContain("[[ -n $COLORTERM ]] || export COLORTERM=truecolor");
+  });
+
+  it("exports no unconditional locale or terminal value and sets LC_ALL only in the guarded LC_ALL line", () => {
+    expect(systemZshrc).not.toMatch(/^export (LANG|LC_ALL|TERM|COLORTERM)=/m);
+    expect(systemZshrc.match(/export LC_ALL=\S*/g)).toEqual(["export LC_ALL=C.UTF-8"]);
+    expect(zshrcLines().filter((line) => line.includes("export LC_ALL="))).toEqual([lcAllLine]);
+  });
+
+  it.each([
+    ["the coding-harness aliases", /^alias (claude|codex|agy)=/m],
+    ["the harness directory change", /^cd /m],
+    ["a banner source", /banner/],
+    ["the Herdr clipboard switch", /PI_CLIPBOARD_OSC52/],
+  ])("does not copy %s from the agro .zshrc", (_, pattern) => {
+    expect(systemZshrc).not.toMatch(pattern);
+  });
+
+  it("leaves the agro .zshrc banner in place, and the home stage still installs that .zshrc as the user ~/.zshrc", () => {
+    expect(agroZshrc).toContain('source "${AGRO_PROJECT_ROOT:-$HOME/harness}/.agro/install/banner.sh" 2>/dev/null');
+    expect(stage("home").join("\n")).toContain("COPY --chown=sandbox:sandbox .agro/install/.zshrc /home/sandbox/.zshrc");
   });
 });
 

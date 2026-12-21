@@ -4,7 +4,7 @@ set -euo pipefail
 input=$(cat)
 
 mapfile -t paths < <(jq -r '
-  [.tool_input.file_path, .tool_input.notebook_path, .tool_input.path, .tool_input.glob]
+  [.tool_input.file_path, .tool_input.notebook_path, .tool_input.path, (.tool_input.glob | if type == "array" then .[] else . end)]
   | map(select(type == "string" and . != ""))
   | .[]' <<<"$input")
 
@@ -63,7 +63,7 @@ done
 
 for path in "${paths[@]}"; do
   if grep -qEi -- "$DENY_PATH" <<<"$path"; then
-    base=$(basename "$path")
+    base=$(basename -- "$path")
     if grep -qiE '\.env' <<<"$base" && grep -qiE '(example|sample|template)' <<<"$base"; then
       continue
     fi

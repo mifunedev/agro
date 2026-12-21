@@ -131,7 +131,7 @@ CONDITION → ACTOR → ACTION → OBJECT → EXPECTED RESULT
 ```
 
 ```text after
-If `config.yaml` sets `DOCKER_SOCKET=true`, the operator runs `agro sandbox` to
+If `config.yaml` sets `DOCKER_SOCKET=true`, the operator runs `agro restart` to
 start the `agro` container. The container reports `healthy` within 60
 seconds.
 ```

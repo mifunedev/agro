@@ -70,11 +70,16 @@ export interface Hand {
   profile: string | null;
   status: string;
   spec: string | null;
+  size?: string | null;
   sshHost: string | null;
   sshDest: string | null;
   sshPort?: number;
   hostKeyAlias: string;
   remoteName: string | null;
+}
+
+export function handName(hand: Hand): string {
+  return hand.alias ?? hand.index ?? hand.name ?? hand.id;
 }
 
 export type HandOutcome<T> = { ok: true; value: T } | { ok: false; error: string };
@@ -83,15 +88,25 @@ export const HAND_PROFILES = ["agro", "sandbox"] as const;
 
 export type HandProfile = (typeof HAND_PROFILES)[number];
 
+export const DOCKER_PROFILES = ["base", "hand", "brain"] as const;
+
+export type DockerProfile = (typeof DOCKER_PROFILES)[number];
+
 export interface HandRequest {
   name?: string;
   spec?: string;
+  cpus?: string;
+  memory?: string;
   disposable?: boolean;
   profile?: HandProfile;
+  dockerProfile?: DockerProfile;
   docker?: boolean;
   t3?: boolean;
   codeServer?: boolean;
   sshKeyIds?: string[];
+  dockerSocket?: boolean;
+  volume?: string;
+  harness?: string;
 }
 
 export interface ForkOutcome {

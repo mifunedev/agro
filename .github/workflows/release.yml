@@ -244,6 +244,13 @@ jobs:
             .agro/cli/dist/agro.js \
             .agro/scripts/install.sh \
             "$RUNNER_TEMP/get-agro.sh"
+          checksums=()
+          for asset in .agro/cli/dist/agro.js .agro/scripts/install.sh "$RUNNER_TEMP/get-agro.sh"; do
+            name="$(basename "$asset")"
+            (cd "$(dirname "$asset")" && sha256sum "$name") > "$RUNNER_TEMP/$name.sha256"
+            checksums+=("$RUNNER_TEMP/$name.sha256")
+          done
+          gh release upload "v${RELEASE_VERSION}" --clobber "${checksums[@]}"
 
       - name: Extract release notes from CHANGELOG
         env:

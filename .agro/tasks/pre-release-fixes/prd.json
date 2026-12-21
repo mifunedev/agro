@@ -1,0 +1,173 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1818-pre-release-fixes",
+  "description": "Fixes before release 0.53.0 (6c): a destroy without a container keeps the volume, the agy wrapper gives search filters to the guard, the banner shows the hand profile, the docs name each socket flag, and an agent can destroy a base that the operator names.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "A destroy without a container never deletes a volume",
+      "description": "As an operator, I want a second destroy to keep a home volume so that I do not lose its logins and projects.",
+      "acceptanceCriteria": [
+        "`destroy <name>` with no container and with the labeled volume `agro-hand-<name>` exits 1, changes nothing, and runs no `volume rm` and no `image rm`. The age and the users of the volume do not change this result.",
+        "The error names the volume, says that the volume can hold kept data, names `--volume agro-hand-<name>` for a new node, and names `docker volume rm agro-hand-<name>` for a delete.",
+        "`destroyBrain` with `keepVolume`, then `destroy` of the same name, runs no `volume rm`. One test runs the two calls in sequence.",
+        "No message of `create`, `fork`, or a failed cleanup tells the operator to run `agro node destroy` to remove a volume. Each of these messages names `docker volume rm agro-hand-<name>`. When the container of the failed call stays, the message still names `agro node destroy <name>`.",
+        "When a fork image and the volume stay after a failed cleanup, the message names `docker volume rm agro-hand-<name>` first and `agro node destroy <name>` second.",
+        "A destroy of a hand or a base with a container still removes the container, the fork image, and its labeled volume. A destroy with only a leftover fork image still removes the image.",
+        "The help of `agro node` states that a destroy without a container keeps the volume.",
+        "Each new test fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor: typecheck 0, build 0, full vitest fails only baseline tests and the stale routing hash. Repairs after review 1 (56116686, 922231b6): each remedy names --provider docker, so it cannot reach a registered sandbox of the same name, and the in-brain refusal keeps --keep-volume. Repair after review 2 (fb1ba50e): when only the fork image stays, the remedy is docker image rm, because a destroy can reach the hand of another call. Reasoned: a base uses the same destroy path as a hand.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+      ],
+      "commit": "fb1ba50e",
+      "rounds": 2
+    },
+    {
+      "id": "US-002",
+      "title": "The agy wrapper gives search filters to the secret-path guard",
+      "description": "As an operator, I want the secret-path guard to see each search filter of `agy` so that a search for secret files gets a denial.",
+      "acceptanceCriteria": [
+        "`grep_search` with `SearchPath` `src` and `Includes` `[\".env\"]` gets `deny`. The same call with `Includes` as the string `*.pem` gets `deny`.",
+        "`find_by_name` with `SearchDirectory` `.` and `Pattern` `*.pem` gets `deny`. The same call with `Extensions` `[\"pem\"]` gets `deny`.",
+        "Each filter of a list is checked. `Includes` `[\"*.ts\", \".env\"]` gets `deny`.",
+        "A filter that excludes files does not cause a denial: `Includes` `[\"!**/.env\"]` and `Excludes` `[\".env\"]` get `allow`.",
+        "`Includes` `[\"*.ts\"]`, `Includes` `[\".example.env\"]`, `Pattern` `*.md`, and `Extensions` `[\"go\"]` get `allow`.",
+        "The `Query` text of `grep_search` is not a filter: `Query` `.env` with `SearchPath` `src` gets `allow`.",
+        "`deny-secret-paths.sh` accepts `tool_input.glob` as a string or as a list of strings. A string gives the same decision as before.",
+        "Each new `deny` test for a filter fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed: agy-hooks tests pass; each new deny case failed on the old source. The argument names come from the struct tags of the installed agy 1.6.0 binary, a free check. Review 1 repair: a glob that starts with a dash gets a decision. Reasoned: a live agy session did not run.",
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/agro-agy-hook.sh",
+        ".agro/hooks/deny-secret-paths.sh",
+        ".agro/scripts/__tests__/agy-hooks.test.ts"
+      ],
+      "commit": "56116686",
+      "rounds": 1
+    },
+    {
+      "id": "US-003",
+      "title": "The login banner shows the hand profile for each hand",
+      "description": "As an operator, I want `profile: hand` in the login banner of each hand so that I get the correct role and next step.",
+      "acceptanceCriteria": [
+        "A node with `agro` and `/etc/ssh/sshd_config.d/agro.conf`, without the Docker socket and without `SANDBOX_NETWORK`, shows `profile: hand` and the next step of a hand.",
+        "A node with `agro` and without that sshd file shows `profile: base`, also when `SANDBOX_NETWORK` is `agro-hands`.",
+        "A node with the Docker socket still shows `profile: brain`, and a node without `agro` still shows `profile: base`.",
+        "The new test fails before the change and passes after it.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed: tier-banner tests pass. Review 1 repair: a fork of a brain holds a regular file at the socket path and shows hand. Review 2 repair: the graduation step names --provider docker.",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/mifunetu/tier-banner.sh",
+        ".agro/scripts/__tests__/tier-banner.test.ts"
+      ],
+      "commit": "fb1ba50e",
+      "rounds": 2
+    },
+    {
+      "id": "US-004",
+      "title": "The docs and the skill match the fixes",
+      "description": "As an operator, I want the docs and the `/agro` skill to state the new rules so that agents and people get the correct procedure.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` states that a destroy without a container keeps the volume and names the delete command. It has no text that says that a second destroy deletes a volume, and the danger block is gone.",
+        "`docs/security-considerations.md` and `docs/runtimes/overview.md` name `--profile brain` and its alias `--docker-socket` as the flags that mount the Docker socket, and `agro node recreate <hand> --docker-socket` as the graduation.",
+        "`docs/harnesses/antigravity-cli.md` states that the secret-path guard also checks the search filters.",
+        "`SKILL.md` and `node.md` of `/agro` let an agent destroy a base that the task did not create only when the operator names that base and asks for its destroy in the current request. Each of these places states the rule: the profile rules, step 9 of the base procedure, and the cleanup.",
+        "The skill states that the exception never applies to a brain. Every other base stays.",
+        "The frontmatter of `SKILL.md` is byte-identical to `origin/development`. `SKILL.md` has 120 lines or less.",
+        "`agro-skill.test.ts` pins the exception, the brain limit, and the keep rule.",
+        "`CHANGELOG.md` has one entry under `### Fixed` for each of #1812, #1809, and #1815, one entry for the docs fix #1811, and one entry under `### Changed` for the base exception.",
+        "`ste-check.sh` exits 0 on each changed prose file, or reports only findings that `origin/development` also has.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Executed: agro-skill tests pass, ste-check exits 0 on each changed prose file, SKILL.md has 120 lines and an unchanged frontmatter. Reasoned: two reviews checked each changed statement against the code. Added by the advisor: an agent does not run docker volume rm that an error names.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "docs/security-considerations.md",
+        "docs/runtimes/overview.md",
+        "docs/harnesses/antigravity-cli.md",
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "fb1ba50e",
+      "rounds": 2
+    },
+    {
+      "id": "US-005",
+      "title": "Freeze and manual review evidence",
+      "description": "As an operator, I want a command transcript and a frozen text so that the paid replay runs one time.",
+      "acceptanceCriteria": [
+        "`evidence/manual-review.md` holds a transcript of the hook wrapper, the banner, and the help through their real entry points. It also holds the second destroy against a fake `docker` program on `PATH`. The transcript uses new temp paths and no live Docker resource.",
+        "`evidence/freeze.md` records the SHA-256 of each file that the routing replay hashes, and names each changed file.",
+        "The story starts after two reviews of the text and code, and no hashed file changes after the freeze.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Executed: transcripts through the built CLI with a fake docker program, the hook tests, and the banner in temp roots; the freeze hashes three changed files. The secret-exposure guard denied one inline hook payload; the worker used the repository tests. Not executed: a successful brain destroy in the transcript, because this sandbox refuses it as host-only.",
+      "dependsOn": [
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/pre-release-fixes/evidence/manual-review.md",
+        ".agro/tasks/pre-release-fixes/evidence/freeze.md",
+        ".agro/tasks/pre-release-fixes/evidence/replay/replay.mts"
+      ],
+      "commit": "6c555c94"
+    },
+    {
+      "id": "US-006",
+      "title": "One routing replay at the frozen text",
+      "description": "As an operator, I want one paid replay so that `decisions.json` matches the new text.",
+      "acceptanceCriteria": [
+        "The replay runs the 17 cases one time, and the total cost is 12 USD or less. The advisor checks the cost after each part.",
+        "Each case matches its expected route and owners. The run stops at the first mismatch.",
+        "`decisions.json` holds the recorded results, and `sandbox-routing.test.ts` passes.",
+        "`evidence/replay.md` records the cost of each case and the total.",
+        "Typecheck passes"
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Executed by the advisor at commit a39c7dda with Claude Code 2.1.353 and REPLAY_SCRATCH in the session scratchpad. The freeze step ran with npx tsx, which fetched tsx from npm; each later step ran with node. Exit statuses: freeze 0, run 1 4 0, run 5 8 0, run 9 12 0, run 13 16 0, run 17 17 0, build 0. The cost check ran after each part. Total 11.3610 USD. No rerun and no mismatch. The guard blocked the first run 17 17 command before it started (analysis.dynamic-shell-source); the literal path is the named remedy.",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/pre-release-fixes/evidence/replay/",
+        ".agro/tasks/pre-release-fixes/evidence/replay.md"
+      ],
+      "commit": "58072aef"
+    }
+  ],
+  "pr": 1819,
+  "reviewed": "92b35c47643284fa1760e41c3ffafeaed57a96ec"
+}

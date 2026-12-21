@@ -57,6 +57,8 @@ RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
 SHELL ["/bin/bash", "-c"]
 
 ENV NPM_CONFIG_PREFIX="$NPM_USER_PREFIX"
+ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"
+ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 RUN userdel -r node 2>/dev/null || true \
  && useradd -m -u 1000 -s /bin/zsh sandbox \
@@ -67,6 +69,8 @@ RUN userdel -r node 2>/dev/null || true \
  && cp -a /root/.cache/node/corepack /home/sandbox/.cache/node/corepack \
  && chown -R sandbox:sandbox /home/sandbox/.cache/node \
  && install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc
+
+ENV SHELL=/bin/zsh
 
 ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools
 ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin
@@ -85,6 +89,16 @@ RUN printf '%s\n' \
       > /etc/profile.d/mifunetu-path.sh \
  && chmod 0644 /etc/profile.d/mifunetu-path.sh \
  && printf '%s\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile
+
+COPY .devcontainer/mifunetu/tier-banner.sh /etc/profile.d/mifunetu-tier.sh
+RUN chmod 0644 /etc/profile.d/mifunetu-tier.sh \
+ && printf '%s\n' "emulate sh -c '. /etc/profile.d/mifunetu-tier.sh'" >> /etc/zsh/zprofile
+
+COPY .devcontainer/mifunetu/zshrc /etc/zsh/mifunetu.zshrc
+RUN chmod 0644 /etc/zsh/mifunetu.zshrc \
+ && printf '%s\n' 'source /etc/zsh/mifunetu.zshrc' >> /etc/zsh/zshrc
+
+RUN printf '%s\n' 1 > /etc/mifunetu-contract
 
 LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"
 LABEL org.opencontainers.image.title="mifunetu"
@@ -109,6 +123,7 @@ RUN npm install -g cc-safety-net@2.6.8 --prefix /usr/local \
 
 COPY .devcontainer/docker-compose.yml .devcontainer/docker-compose.image-only.yml .devcontainer/docker-compose.ssh.yml .devcontainer/docker-compose.docker-sock.yml .devcontainer/docker-compose.egress.yml .devcontainer/egress-policy.yaml /opt/agro-assets/.devcontainer/
 COPY .agro/scripts/docker-compose.sh .agro/scripts/check-host-port.sh .agro/scripts/paths.sh /opt/agro-assets/.agro/scripts/
+COPY .agro/install/.zshrc /opt/agro-assets/.agro/install/
 COPY .agro/cli/package.json .agro/cli/package-lock.json /opt/agro/
 RUN cd /opt/agro && npm install --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force \
@@ -149,6 +164,9 @@ COPY --chown=sandbox:sandbox .agro/install/path-env.sh /tmp/path-env.sh
 
 COPY --chown=sandbox:sandbox .agro/install/ /home/sandbox/install/
 
+COPY --chown=sandbox:sandbox .agro/hooks/agro-agy-hook.sh /home/sandbox/.gemini/config/agro-agy-hook.sh
+COPY --chown=sandbox:sandbox .agro/hooks/agy-hooks.json /home/sandbox/.gemini/config/hooks.json
+
 RUN cat /tmp/path-env.sh >> /home/sandbox/.profile \
  && cat /tmp/path-env.sh >> /home/sandbox/.zprofile \
  && rm -f /tmp/path-env.sh \
@@ -160,6 +178,8 @@ RUN cat /tmp/path-env.sh >> /home/sandbox/.profile \
  && install -m 0755 -o sandbox -g sandbox /home/sandbox/install/antigravity-statusline.sh /home/sandbox/.gemini/antigravity-cli/statusline.sh \
  && printf '%s\n' '{"defaultPermissionMode": "bypassPermissions", "statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}}' > /home/sandbox/.gemini/antigravity-cli/settings.json \
  && chmod 0600 /home/sandbox/.gemini/antigravity-cli/settings.json \
+ && chmod 0755 /home/sandbox/.gemini/config/agro-agy-hook.sh \
+ && chmod 0644 /home/sandbox/.gemini/config/hooks.json \
  && chown -R sandbox:sandbox /home/sandbox/.gemini \
  && su - sandbox -c "git config --global --add safe.directory ${AGRO_PROJECT_ROOT}" \
  && echo "cd ${AGRO_PROJECT_ROOT} 2>/dev/null" >> /home/sandbox/.bashrc \

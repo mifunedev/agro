@@ -22,27 +22,7 @@ export function stripQuotes(s: string): string {
   return s;
 }
 
-export const CONFIG_FIELD_BY_ENV_KEY: Record<string, string> = {
-  DOCKER_SOCKET: "access.dockerSocket",
-};
-
 export type ConfigFieldOutcome = "already-set" | "updated" | "added";
-
-export function setEnvValue(
-  root: string,
-  key: string,
-  value: string,
-  bin: string,
-): ConfigFieldOutcome {
-  const path = CONFIG_FIELD_BY_ENV_KEY[key];
-  if (path === undefined) {
-    throw new Error(
-      `${key} is not a settable agro.json field — run \`${bin} config set\` for a non-secret, ` +
-        `\`${bin} secret set\` for a credential`,
-    );
-  }
-  return setConfigField(root, path, value);
-}
 
 export function setConfigField(root: string, path: string, value: string): ConfigFieldOutcome {
   const file = agroConfigPath(root);

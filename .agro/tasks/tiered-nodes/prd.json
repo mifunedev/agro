@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1752-tiered-nodes",
+  "description": "Tiered nodes, Phase 1: verified user-space CLI and staged update. Each agro install pins its version and verifies the package. agro update stages, verifies, and swaps the CLI with rollback, so a CLI-only release recreates no container. Issue #1752.",
+  "review": true,
+  "issue": 1752,
+  "pr": 1753,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Probe the user-space install",
+      "description": "As the advisor, I want measurements of a user-space `agro` install on each image so that each design story starts from facts.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/probe.md` records the image digests of `ghcr.io/mifunedev/agro:0.49.0` and `ghcr.io/mifunedev/mifunetu:0.49.0` that the probe ran.",
+        "`probe.md` records the exit code and the duration of `npm i --prefix <probe dir> @mifune/agro@0.49.0` as user `sandbox`, with no `sudo`, on each image.",
+        "`probe.md` records the output of `npm prefix -g`, `df` for that prefix, `echo $PATH`, and `command -v agro` in a new login shell on each image.",
+        "`probe.md` records the exit code and the output of `npm audit signatures` for the probe install.",
+        "`probe.md` records the output of `npm view @mifune/agro@0.49.0 dist.integrity`.",
+        "`probe.md` records the exit code of `agro --version` from the user-space install after a container recreate.",
+        "`probe.md` records the exit code and the duration of the fallback `curl -fsSL https://mifune.dev/install.sh | sh` on a node without `node`.",
+        "`probe.md` records each command, each exit code, and the removal of each container and volume that the probe created."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "APPROVED by the operator (relayed by the supervisor): local Docker on this machine only; pull ghcr.io/mifunedev/agro:0.49.0 and ghcr.io/mifunedev/mifunetu:0.49.0; create containers agro-probe-agro, agro-probe-mifunetu, agro-probe-nodeless (debian:bookworm-slim) and probe-only volumes agro-probe-agro-home and agro-probe-mifunetu-home; remove the 3 containers and the 2 probe volumes after the checks; pulled images stay; touch no other volume. Read-only check 2026-12-13, all zero-cost: docker version -> server 29.9.3 (exit 0); docker image inspect agro:0.49.0 and mifunetu:0.49.0 -> No such image (not pulled locally; local has 0.48.0); docker manifest inspect -v ghcr.io/mifunedev/agro:0.49.0 -> resolves, first digest sha256:cc7181ce63bd5751739c4b1b0a35da9d21504d09c6dab772bd8fb2462334c1b2; docker manifest inspect -v ghcr.io/mifunedev/mifunetu:0.49.0 -> resolves, first digest sha256:4e803388ce5081c01cf53bc08fd140443753be735bfc315dad2ac42232729b30; npm view @mifune/agro@0.49.0 dist.integrity -> sha512-y69yeCKIqSd5gEYGvQO5ADPgQBin+anZEkwMI3AxjYNWu5aWH12wUtAC8PInb+HJyMDffUSsJRIuymM6MUIc4A== (exit 0); curl -fsSI https://mifune.dev/install.sh -> HTTP/2 200. No container, volume, or image was created. WORKER RESULT (commit a6fb118e, evidence/probe.md only; advisor inspected the file and re-ran docker ps -a / docker volume ls --filter name=agro-probe: both empty, exit 0): c1 executed: digests agro@sha256:cc7181ce...c1b2 and mifunetu@sha256:4e803388...2b30 match the advisor's read-only manifest check. c2 executed: npm i --prefix exit 0, 1.10 s (agro), 0.61 s (mifunetu), user sandbox, no sudo. c3 executed: npm prefix -g /home/sandbox/.local on both; df on the prefix fails (dir absent), df /home/sandbox shows the home volume; PATH starts with /home/sandbox/.local/bin; command -v agro -> /usr/local/bin/agro (-> /opt/agro) on agro, exit 1 on mifunetu. c4 executed: npm audit signatures exit 0 on both, verified signature and attestation. c5 executed: dist.integrity sha512-y69y...c4A== matches the lockfile. c6 executed: probe agro --version exit 0, prints 0.49.0 after recreate on both. c7 BLOCKED: guard analysis.dynamic-shell-source refused the fallback; not measured (top-level blocked). c8 executed: Cleanup section lists all 5 removals exit 0. Disclosed by worker: anonymous pull with DOCKER_CONFIG set to an empty dir after the credential helper failed (not a guard); a blocked read of ~/.docker/config.json was not retried; a blocked awk timing form was replaced by raw date stamps; an inspect template was narrowed after an env-exposure guard. ACCEPTED (advisor): operator decision via supervisor, option B: criterion 7 accepted as NOT MEASURED because the Safety Net guard (analysis.dynamic-shell-source) refused the fallback; probe.md records the decision (commit efbe9c73, verified by grep, lines 146 and 179). US-001 passes on criteria 1-6 and 8.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/tiered-nodes/evidence/probe.md"
+      ],
+      "external": false,
+      "commit": "efbe9c73"
+    },
+    {
+      "id": "US-002",
+      "title": "Install a pinned and verified CLI",
+      "description": "As a brain agent, I want each `agro` install to pin and verify its package so that no node runs an unverified CLI.",
+      "acceptanceCriteria": [
+        "After `agro hands create <name> --provider docker`, `agro shell <name> -- agro --version` exits 0 and prints the version that `agro --version` prints on the brain.",
+        "The hand install runs as user `sandbox`, with no `sudo`, and pins `@mifune/agro@<version>` to the brain version.",
+        "The install keeps the npm integrity check on, and `npm audit signatures` exits 0 for the installed package.",
+        "The install writes `/home/sandbox/.agro/install-set.json` on the hand with the fields `version`, `integrity`, `provenance`, `previous`, and `baselayerContract`.",
+        "The hand install sets no credential file on the hand: `/home/sandbox/.agro/brain-token` and `/home/sandbox/.agro/brain-console-url` do not exist on the hand (OQ-1 A).",
+        "The hand container has no Docker socket mount, and `docker ps` as user `sandbox` on the hand exits non-zero.",
+        "On install failure, `agro hands create` exits 1, names the failed step, writes no `install-set.json`, and leaves the hand container for `agro hands destroy`.",
+        "On a node without `node`, the fallback `.agro/scripts/install.sh` checks the SHA-256 checksum of the download before it runs the download.",
+        "If the fallback checksum does not match, `install.sh` exits 1 and installs nothing.",
+        "`.github/workflows/release.yml` publishes the SHA-256 checksum of each fallback install asset.",
+        "Tests cover a fresh `known_hosts`, the container hostname `agro-hand-<name>`, a malformed install response, and a `--json` caller.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at 744fbc77 (commits 7161d1c0 + repair 744fbc77, round 1: cli-first-install-smoke.sh needed a .sha256 beside its file:// bundle; file added to owned paths). Advisor gates on the integrated branch: pnpm run typecheck exit 0; pnpm test exit 0 (138 files, 4392 passed, 2 skipped); pnpm run build exit 0; bash -n install.sh exit 0; fnm v1.39.0 installer sha256 independently recomputed = a732195f...b522 (matches the pin). c1 reasoned: link step points ~/.local/bin/agro through current at the staged version; unit test runs the link script in a temp home; live check deferred to US-006. c2 executed (unit): docker exec --user sandbox, npm i --prefix ~/.agro/cli/<v> --save-exact @mifune/agro@<deps.version>, no sudo/@latest/^/~. c3 executed (unit+local fake npm): no integrity-disabling flag; verify requires npm audit signatures exit 0 and a verified attestation. c4 executed (local): record step writes all five fields; parseInstallSet accepts; baselayerContract defaults to 1. c5 executed (unit): no brain-token/brain-console-url or credential values reach the hand. c6 partly executed: only mount is agro-hand-<name>:/home/sandbox, no docker.sock/DOCKER_HOST/--privileged/--group-add; docker ps half reasoned, live in US-006. c7 executed (unit): each step failure names the step, says run agro hands destroy, writes no install-set.json, issues no rm; exit 1 via the existing hands.ts failed(). c8 executed: install.sh checks agro.js against <url>.sha256 and the fnm installer against a pinned sha256 before it runs either. c9 executed: wrong/missing/empty/malformed checksum, tampered artifact, fnm mismatch, no sha tool -> exit 1, nothing installed. c10 executed (stub gh): release.yml uploads agro.js.sha256, install.sh.sha256, get-agro.sh.sha256 in sha256sum format. c11 executed: fresh known_hosts and agro-hand-<name> tests pass; 6 malformed-response cases; --json: docker hands create --json is refused before any docker call (existing hands-docker.test.ts). c12 executed: typecheck exit 0. Provenance field = npm view dist.attestations.provenance.predicateType (https://slsa.dev/provenance/v1). Known limit: the fnm zip and the Node download that fnm fetches are not checksummed; install.sh fails closed against a release with no agro.js.sha256. REOPENED at review (round 2): R2 provenance/integrity/contract checks run after the link step; move them before link. RE-ACCEPTED (advisor) at fec947f1 after review round 2: verify now checks lock/manifest version, sha512 integrity, the slsa provenance predicate, and the contract, and stages .install-set.pending before link; record only moves the pending file. Advisor gates: typecheck exit 0; pnpm test exit 0 (138 files, 4450 passed, 2 skipped); build exit 0; test docker-provider.test.ts:712 asserts that verify runs before link and that nothing unverified is linked. docs/lifecycle-commands.md:993-994 now understate verify (incomplete, not wrong); held with the R1 docs decision.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/lib/install-set.ts",
+        ".agro/cli/src/lib/__tests__/install-set.test.ts",
+        ".agro/scripts/install.sh",
+        ".agro/scripts/__tests__/install.test.ts",
+        ".github/workflows/release.yml",
+        ".agro/scripts/cli-first-install-smoke.sh"
+      ],
+      "rounds": 2,
+      "external": false,
+      "commit": "fec947f1"
+    },
+    {
+      "id": "US-003",
+      "title": "Stage, verify, swap, and roll back `agro update`",
+      "description": "As an agent on a hand or a brain, I want a staged `agro update` with rollback so that a CLI-only release recreates no container.",
+      "acceptanceCriteria": [
+        "Before it installs, `agro update` reads `agro.baselayerContract` from the `package.json` of the target version with `npm view`.",
+        "The node reads its own contract from `/etc/mifunetu-contract`. A node without the file runs contract 1.",
+        "When `agro.baselayerContract` is above the node contract, `agro update` changes nothing, exits 1, and prints the NEEDS-IMAGE refusal in the mock below.",
+        "`agro update` installs the target version into `/home/sandbox/.agro/cli/<version>/` and changes no file of the live CLI during that step.",
+        "`agro update` verifies the staged CLI: `npm audit signatures` exits 0, and the staged `agro --version` prints the target version.",
+        "After a passed verification, one atomic rename of the symlink `/home/sandbox/.agro/cli/current` makes the staged version live.",
+        "After the swap, `install-set.json` names the new version in `version` and the old version in `previous`, and `/home/sandbox/.agro/cli/` keeps the old version directory.",
+        "If the stage or the verification fails, `agro update` exits 1, deletes the staged directory, and `agro --version` prints the old version.",
+        "`agro update --rollback` makes `previous` live with one symlink rename, exits 0, and swaps `version` and `previous` in `install-set.json`.",
+        "If `install-set.json` names no `previous`, `agro update --rollback` exits 1 and changes nothing.",
+        "`agro update --version <X.Y.Z>` pins the target version. Without the flag, the target is `latest`.",
+        "On a brain that runs the image install `/opt/agro`, `agro update` installs the user-space CLI, and a new login shell resolves `command -v agro` to `/home/sandbox/.local/bin/agro` (F2).",
+        "`agro update` never writes a path that the image owns, for example `/opt/agro` or the `cc-safety-net` install.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` passes with `/etc/mifunetu-contract` in the `mifunetu` stage.",
+        "`.agro/cli/src/__tests__/self-upgrade.test.ts` covers each case above.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at bf504e2e, round 0. Advisor gates on the integrated branch: pnpm run typecheck exit 0; pnpm test exit 0 (138 files, 4428 passed, 2 skipped); pnpm run build exit 0; node .agro/cli/dist/agro.js update --help exit 0 and lists --version and --rollback; advisor read self-upgrade.ts: mock strings at lines 293-294, 318, 347 match prd.md; relink() = symlink to .new + one renameSync; Dockerfile:89 writes /etc/mifunetu-contract = 1; .agro/cli/package.json agro.baselayerContract = 1. c1 executed (test: reads the contract of the target before it installs). c2 executed (test: reads the node contract from the contract file; missing file = 1). c3 executed (NEEDS-IMAGE test, exact stderr, SANDBOX_NAME set and unset, no npm install, tree unchanged). c4 executed (mock test: prefix ~/.agro/cli/0.50.0, current still 0.49.0 during install). c5 executed (audit signatures + verified attestation + staged --version; 3 failure cases). c6 executed (current -> 0.50.0, no current.new left); single rename reasoned from relink(). c7 executed (install-set previous 0.49.0, 0.49.0 dir kept). c8 executed (4 failure cases: exit 1, staged dir deleted, bin agro --version prints 0.49.0). c9 executed (rollback mock test). c10 executed (no previous, no file, previous dir gone -> exit 1, no change). c11 executed (pins --version, reads no latest; default reads @latest). c12 executed first half (image-install test: layout, bin link, previous null); login-shell half reasoned from F2 and probe.md (PATH starts with ~/.local/bin). c13 executed (test: writes no path outside the user-space layout during update and rollback, temp root with opt/agro and cc-safety-net). c14 executed (mifunetu-image.test.ts passes, new contract-file test). c15 executed (each case above). c16 executed (typecheck exit 0). Worker decisions: staged path also on --rollback; --version on the standalone path is refused; rollback keeps provenance, reads integrity/contract from the rolled-back version; dry-run checks contracts. Worker disclosed no red-run record for TDD. REOPENED at review (round 1): R4 first staged update records previous null (no rollback); R5 re-stage writes into an existing version dir; R6 links switch before install-set.json is written; F2 top-level help omits hands update. R1 (contract-file trigger converts npm-global/checkout CLIs) waits on a supervisor decision: its fix changes the hashed docs/lifecycle-commands.md and needs a second replay over the 15 USD cap. RE-ACCEPTED (advisor) at 37a03e20 after review round 1: R4 the first install stages the running release as previous (else prints rollback is not available: <reason>); R5 stages in ~/.agro/cli/.<v>.staging-<pid> and renames after verify; R6 writes install-set.json.tmp before the swap and renames it after; F2 top-level help lists update. Worker: 9 new tests failed before the fix. Advisor gates: typecheck exit 0; pnpm test exit 0 (138 files, 4456 passed, 2 skipped); build exit 0; node dist/agro.js --help shows ...|update|destroy. docs/lifecycle-commands.md lines 240, 244-253, 262 now describe the old order; held with the R1 docs decision. RE-ACCEPTED (advisor) at bf5c11bc after review round 2 (R1, operator option A): usesStagedInstall no longer triggers on /etc/mifunetu-contract; triggers are install-set.json exists, realpath under /opt/agro/, or --rollback. New tests (contract file present): checkout dist/agro.js linked from ~/.local/bin/agro -> refusal, no npm call, link unchanged, no ~/.agro/cli, no install-set.json; npm-global -> npm prefix -g + npm i -g, link unchanged, no ~/.agro/cli. Existing contract-file test now uses the /opt/agro trigger. Advisor gates: self-upgrade.test.ts exit 0 (68 passed); typecheck exit 0; pnpm test exit 1 with exactly 1 failure, sandbox-routing stale instructionSha256 from the US-005 round 1 doc edit (6d570ce9), which the US-005 replay owns (4457 passed, 2 skipped). Follow-up 2311280c: agro update --help named the contract file as a trigger (cli.ts:246); the help now names install-set.json, realpath under /opt/agro/, or --rollback. Advisor: git show 2311280c changes only cli.ts (2 lines); node dist/agro.js update --help shows the new text; worker gates typecheck 0, test 0 (4458 passed, 2 skipped), build 0.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/__tests__/self-upgrade.test.ts",
+        ".agro/cli/src/lib/install-kind.ts",
+        ".agro/cli/src/lib/install-set.ts",
+        ".agro/cli/src/lib/__tests__/install-set.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/package.json",
+        ".devcontainer/Dockerfile",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts"
+      ],
+      "external": false,
+      "commit": "2311280c",
+      "rounds": 2
+    },
+    {
+      "id": "US-004",
+      "title": "Update a hand from the brain",
+      "description": "As a brain agent, I want `agro hands update <hand>` to run `agro update` on the hand so that I keep every hand current without a recreate.",
+      "acceptanceCriteria": [
+        "`agro hands update <hand>` runs `agro update --version <brain version>` on the hand over SSH and prints the old and the new version, as in the mock below.",
+        "A hand that answers NEEDS-IMAGE makes the verb print `agro hands recreate <hand>` as the next step and exit 1.",
+        "If the update on the hand fails, the verb exits 1, prints the hand error, and the hand keeps its old version.",
+        "The verb follows the provider lookup rules of `agro shell <hand>`.",
+        "`HANDS_VERBS` in `.agro/cli/src/command-table.ts` and `.agro/skills/hands/SKILL.md` name `update`.",
+        "`.agro/cli/src/commands/__tests__/hands.test.ts` covers success, NEEDS-IMAGE, failure, and a `--json` caller.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at c781cb82, round 0. Advisor gates: pnpm run typecheck exit 0; pnpm run build exit 0; node .agro/cli/dist/agro.js hands --help lists 'agro hands update <hand> [--json]'; pnpm test exit 1 with exactly 1 failure: sandbox-routing.test.ts 'stale source: instructionSha256', caused by the planned edit of the hashed file .agro/skills/hands/SKILL.md; US-005 owns the single replay (prd.md X7), so this does not fail a US-004 criterion (4445 passed, 2 skipped otherwise). c1 executed (test: runs agro update --version <brain version> over SSH, prints 'alpha: 0.49.0 -> 0.50.0'). c2 executed (NEEDS-IMAGE mock form on stderr + 'next: agro hands recreate alpha', exit 1). c3 executed (failure tests: exit 1, hand error printed); 'keeps its old version' reasoned from US-003 (no change on failure) and the verb running one remote command. c4 executed (shared findOnAnyProvider with describe/shell: ambiguous, unknown, no SSH host, --provider). c5 executed (HANDS_VERBS has update; SKILL.md description names update). c6 executed (19 new tests incl. 4 --json; hands.test.ts 370/370). c7 executed (typecheck exit 0). Worker decisions: already current prints '<hand>: already at <v>'; an old-CLI hand prints '<hand>: updated to <v>'; JSON {hand, from?, to, status, error?, next?}. Worker disclosed one guard block (python heredoc for a test edit; nothing ran; switched to Edit).",
+      "dependsOn": [
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/skills/hands/SKILL.md"
+      ],
+      "external": false,
+      "commit": "c781cb82"
+    },
+    {
+      "id": "US-005",
+      "title": "Record the docs and the changelog",
+      "description": "As a maintainer, I want the docs and the changelog to describe the staged update so that agents and operators use one update path.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` describes the pinned install, `agro update` with `--version` and `--rollback`, the NEEDS-IMAGE refusal, and `agro hands update`.",
+        "`docs/lifecycle-commands.md` no longer tells the operator to refresh the image for a CLI-only release (`docs/lifecycle-commands.md:200-205`).",
+        "`CHANGELOG.md` names the change under `## [Unreleased]`.",
+        "If a sandbox-routing hashed file changed, `.agro/tasks/tiered-nodes/evidence/replay.md` records one replay with its cost at or below 15 USD. Otherwise, `replay.md` holds the line `no hashed file changed`.",
+        "If the replay cost goes above 15 USD, the replay stops, and the story fails."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "ACCEPTED (advisor) at d3a72a41 (commits 88e55712 docs + d3a72a41 replay), round 0. Advisor gates: pnpm exec vitest run sandbox-routing.test.ts exit 0 (33 passed); pnpm test exit 0 (138 files, 4446 passed, 2 skipped); typecheck exit 0; build exit 0; git diff --exit-code e70f527e -- cases.json helpers/sandbox-routing.ts exit 0; decisions.json provenance.kind observed, 17 decisions all freshContext/decisionOnly/not executed, observedModel claude-opus-5-5; jq sum of total_cost_usd over evidence/replay/R*.json = 9.2444 USD (cap 15); no mismatch file. c1 executed (worker; advisor spot-read: new sections The staged update, NEEDS-IMAGE, Hand updates; pinned install and install-set fields). c2 executed: grep for the image-refresh instruction and 'sandbox install docker --name' in docs/lifecycle-commands.md -> no match (exit 1). c3 executed: CHANGELOG.md [Unreleased] has Added and Changed entries linking #1752. c4 executed: replay.md records one replay at 88e55712, 9.24 USD. c5 executed: the cap never triggered (running sums 2.38, 4.54, 6.68, 8.73, 9.24). Worker findings for review: (F1) the NEEDS-IMAGE next step 'agro hands recreate <name>' keeps the old image, so a recreate does not raise the node contract; the text is the approved prd.md mock (decision for the supervisor); (F2) top-level agro --help does not list hands update. Worker fixed a stale doc bullet about install-failure cleanup. RE-ACCEPTED (advisor) at 0487b673 after review round 1 (operator option A; docs 6d570ce9 + replay 0487b673). Docs: triggers at lines 186 and 219-229 (contract file no longer a trigger; npm-global and checkout installs keep their own path and ~/.local/bin/agro); steps 3-9 now match code (staging folder .<v>.staging-<pid>, verify checks, first-install previous or \"rollback is not available: <reason>\", install-set.json.tmp, rename, swap, record); previous row; hand create verify/record (~1010-1021, checked against docker-provider.ts). CHANGELOG unchanged (never named the contract trigger). Replay 2: evidence/replay-2.md + replay-2/, cap 12 USD, cost 9.2968 USD (advisor jq sum over replay-2/R*.json = 9.2967574), 17/17 matched, no mismatch, no rerun; task replay total 9.2444 + 9.2968 = 18.5412 USD against the 21.24 USD task cap (operator decision). Advisor gates: sandbox-routing.test.ts exit 0 (33 passed); git diff --exit-code on cases.json and helpers/sandbox-routing.ts exit 0; pnpm install --frozen-lockfile exit 0; pnpm test exit 0 (138 files, 4458 passed, 2 skipped); build exit 0. ste-check on docs/lifecycle-commands.md exits 1 before and after with the same 5 pre-existing findings outside the edited text.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/tasks/tiered-nodes/evidence/replay.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/cases.json",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/tiered-nodes/evidence/replay/"
+      ],
+      "external": false,
+      "commit": "0487b673",
+      "rounds": 1
+    },
+    {
+      "id": "US-006",
+      "title": "Capture the manual review",
+      "description": "As the operator, I want a command transcript of the install and the update so that I can verify the slice end to end.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/tiered-nodes/evidence/manual-review.md` holds a transcript from a fresh hand name: `agro hands create`, `agro hands update`, `agro update --rollback` on the hand, and a failed `agro update --version <missing version>` that keeps the old version.",
+        "The transcript shows `cat /home/sandbox/.agro/install-set.json` on the hand after each step.",
+        "The story runs one read-only Docker check before it creates a container, and it removes each container and volume it creates."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "PRE-APPROVED by the operator (relayed by the supervisor): one docker hand tiered-nodes-review via agro hands create --provider docker (local, 0 USD). Run the zero-cost read-only check first; if it fails, set blocked and create nothing. Destroy the hand after the transcript and keep its volume. No other hand, no cloud provider, no tunnel. Operator pre-approval recorded above. ACCEPTED (advisor) at d1e5a46c, round 0. Advisor checks: read evidence/manual-review.md (259 lines); docker ps -a --filter name=agro-hand-tiered-nodes-review -> 0 rows; docker volume ls -> agro-hand-tiered-nodes-review kept (operator decision); hand mifune still Up. c1 executed: transcript from fresh name tiered-nodes-review: BR hands create --name tiered-nodes-review --provider docker exit 0 (the positional form exits 1: the verb takes --name); BR hands update exit 1 with the hand error 'agro self-upgrade: unexpected argument --version' (published 0.49.0 updater on the hand: pre-release bootstrap case), hand stays 0.49.0; branch updater (node /tmp/agro-branch.js) update --version 0.48.0 exit 0 'staged 0.48.0; verified; upgraded from 0.49.0 to 0.48.0'; --rollback exit 0 'rolled back from 0.48.0 to 0.49.0'; --version 9.9.9 exit 1 (E404 at the contract read), agro --version still 0.49.0, no 9.9.9 dir. NEEDS-IMAGE (fake-npm run) exit 1 with the exact refusal and 'next (on the host): agro hands recreate tiered-nodes-review', nothing changed. c2 executed: cat install-set.json after each step. c3 executed: read-only check (network, name, volume, image, BR --version) before create; container removed with docker rm -f; the volume kept by operator decision (agro hands destroy deletes the volume on docker hands, so it was not used). Live evidence for US-002: agro --version on the hand = 0.49.0 = brain (via docker exec; agro shell <hand> -- <cmd> does not exist on this branch), no brain-token / brain-console-url, docker ps exit 1, only the home-volume mount. Worker guard blocks: an eval loop and a variable path (analysis.dynamic-shell-source) -> rewritten as literal commands (the named remedy); a read of ~/.ssh/known_hosts (secret.home.ssh) -> not retried.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005"
+      ],
+      "files": [
+        ".agro/tasks/tiered-nodes/evidence/manual-review.md"
+      ],
+      "external": false,
+      "commit": "d1e5a46c"
+    }
+  ],
+  "reviewNotes": "Review of PR #1753 returned R1-R8. R2 fixed (US-002 round 2); R4, R5, R6, F2 fixed (US-003 round 1); R3 dropped (US-002 criterion 7 requires the kept container); R7 dropped (assets upload to the draft before publication, release.yml:294); R8 dropped (hands created before this change keep the old updater; agro hands recreate does not reinstall agro, so destroy and create is the path). R1 (important: the /etc/mifunetu-contract trigger converts an npm-global or checkout CLI and replaces ~/.local/bin/agro) was BLOCKED on a replay over the 15 USD cap. OPERATOR DECISION (relayed by the supervisor): option A approved. A worker fixes R1 (staged path only when ~/.agro/install-set.json exists, the CLI realpath is under /opt/agro/, or --rollback; red-first tests for the checkout-symlink and npm-global cases), corrects docs/lifecycle-commands.md lines 186, 220, 240, 244-253, 262, 993-994 and any doc text that the fix changes, then runs one routing replay capped at 12 USD. New total replay cap for the task: 21.24 USD (9.24 spent + 12). At most one single-case rerun inside that cap. Over the cap: stop, set blocked, report. US-003 reopened (round 2) and US-005 reopened (round 1) for this work. Repairs accepted: US-003 at bf5c11bc and 2311280c; US-005 at 0487b673 (replay 2 cost 9.2968 USD; task total 18.5412 of 21.24 USD). reviewed = 2311280cca2a0c603576a28ba203b70cb2376e6a.",
+  "reviewed": "2311280cca2a0c603576a28ba203b70cb2376e6a"
+}

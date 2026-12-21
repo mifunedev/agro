@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import {
   existsSync,
   lstatSync,
@@ -67,8 +68,17 @@ function makeHome(artifact: string | null = FAKE_ARTIFACT): Home {
   writeFileSync(profile, "# existing profile\n");
   const artifactPath = join(home, "artifact", "agro.js");
   mkdirSync(join(home, "artifact"));
-  if (artifact !== null) writeFileSync(artifactPath, artifact);
+  if (artifact !== null) writeArtifact(artifactPath, artifact);
   return { home, profile, artifact: artifactPath };
+}
+
+function sha256(content: string | Buffer): string {
+  return createHash("sha256").update(content).digest("hex");
+}
+
+function writeArtifact(path: string, content: string | Buffer): void {
+  writeFileSync(path, content);
+  writeFileSync(`${path}.sha256`, `${sha256(content)}  agro.js\n`);
 }
 
 function install(h: Home, env: Record<string, string>): ShellResult {
@@ -116,7 +126,8 @@ describe("install.sh end to end", () => {
     expect(profile).toContain(`export PATH="${binDir}:$PATH"`);
 
     expect(result.stdout).toContain("agro 9.9.9");
-    expect(result.stdout).toContain("agro sandbox install docker");
+    expect(result.stdout).toContain("agro node create --provider docker --profile brain");
+    expect(result.stdout).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
     expect(result.stdout).toContain("agro update");
     expect(result.stderr).toBe("");
   });
@@ -176,7 +187,7 @@ describe("install.sh end to end", () => {
     expect(real.toString("utf8").startsWith("#!/usr/bin/env node\n")).toBe(true);
     expect(real.equals(Buffer.from(FAKE_ARTIFACT))).toBe(false);
     const h = makeHome(null);
-    writeFileSync(h.artifact, real);
+    writeArtifact(h.artifact, real);
     const binDir = join(h.home, "real-bin");
     const result = install(h, { AGRO_BIN_DIR: binDir, AGRO_JS_URL: `file://${h.artifact}` });
     expect(result.status, result.stderr).toBe(0);
@@ -235,6 +246,7 @@ const INSTALLER_TOOLS = [
   "cat",
   "chmod",
   "id",
+  "sha256sum",
 ];
 
 function nodelessPath(h: Home): string {
@@ -295,6 +307,7 @@ function fakeFnm(h: Home, fnmDir?: string): FakeFnm {
 interface FakeRelease {
   curlLog: string;
   installerLog: string;
+  sha: string;
 }
 
 function fakeFnmRelease(h: Home, tools: string, fixture: FakeFnm): FakeRelease {
@@ -304,17 +317,15 @@ function fakeFnmRelease(h: Home, tools: string, fixture: FakeFnm): FakeRelease {
   const release = join(h.home, "fnm-release");
   const installer = join(h.home, "fnm-installer.sh");
   writeFileSync(release, fixture.script);
-  writeFileSync(
-    installer,
-    [
-      `printf '%s\\n' "$*" >> "${installerLog}"`,
-      "command -v unzip >/dev/null 2>&1 || exit 1",
-      'mkdir -p "$2"',
-      `cat "${release}" > "$2/fnm"`,
-      'chmod +x "$2/fnm"',
-      "",
-    ].join("\n"),
-  );
+  const installerScript = [
+    `printf '%s\\n' "$*" >> "${installerLog}"`,
+    "command -v unzip >/dev/null 2>&1 || exit 1",
+    'mkdir -p "$2"',
+    `cat "${release}" > "$2/fnm"`,
+    'chmod +x "$2/fnm"',
+    "",
+  ].join("\n");
+  writeFileSync(installer, installerScript);
   replaceTool(
     tools,
     "curl",
@@ -322,13 +333,18 @@ function fakeFnmRelease(h: Home, tools: string, fixture: FakeFnm): FakeRelease {
       "#!/bin/sh",
       `printf '%s\\n' "$*" >> "${curlLog}"`,
       'case "$*" in',
-      `  *raw.githubusercontent.com/Schniz/fnm/*) cat "${installer}" ;;`,
+      `  *raw.githubusercontent.com/Schniz/fnm/*) cat "${installer}" > "$4" ;;`,
       `  *) exec "${realCurl}" "$@" ;;`,
       "esac",
       "",
     ].join("\n"),
   );
-  return { curlLog, installerLog };
+  return { curlLog, installerLog, sha: sha256(installerScript) };
+}
+
+function fnmFetch(curlLog: string, version: string): string | undefined {
+  const url = `https://raw.githubusercontent.com/Schniz/fnm/${version}/.ci/install.sh`;
+  return logLines(curlLog).find((line) => line.startsWith(`-fsSL ${url} -o `));
 }
 
 function fakeUnzip(tools: string): void {
@@ -522,11 +538,16 @@ describe("install.sh fnm install", () => {
     const h = makeHome();
     const tools = nodelessPath(h);
     const fnm = fnmFixture(h);
-    const { curlLog, installerLog } = fakeFnmRelease(h, tools, fnm);
+    const { curlLog, installerLog, sha } = fakeFnmRelease(h, tools, fnm);
     fakeUnzip(tools);
-    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, ASSUME_YES: "true" });
+    const result = install(h, {
+      PATH: tools,
+      AGRO_JS_URL: `file://${h.artifact}`,
+      AGRO_FNM_INSTALL_SHA256: sha,
+      ASSUME_YES: "true",
+    });
     expect(result.status, result.stderr).toBe(0);
-    expect(logLines(curlLog)).toContain("-fsSL https://raw.githubusercontent.com/Schniz/fnm/v1.39.0/.ci/install.sh");
+    expect(fnmFetch(curlLog, "v1.39.0")).toBeDefined();
     expect(logLines(installerLog)).toEqual([
       `--install-dir ${fnm.fnmDir} --skip-shell --force-no-brew --release v1.39.0`,
     ]);
@@ -537,7 +558,38 @@ describe("install.sh fnm install", () => {
     const h = makeHome();
     const tools = nodelessPath(h);
     const fnm = fnmFixture(h);
-    const { curlLog, installerLog } = fakeFnmRelease(h, tools, fnm);
+    const { curlLog, installerLog, sha } = fakeFnmRelease(h, tools, fnm);
+    fakeUnzip(tools);
+    const result = install(h, {
+      PATH: tools,
+      AGRO_FNM_VERSION: "v9.8.7",
+      AGRO_FNM_INSTALL_SHA256: sha,
+      AGRO_JS_URL: `file://${h.artifact}`,
+      ASSUME_YES: "true",
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(fnmFetch(curlLog, "v9.8.7")).toBeDefined();
+    expect(logLines(installerLog)[0]).toContain("--release v9.8.7");
+  });
+
+  it("refuses an fnm installer whose SHA-256 does not match and runs nothing", () => {
+    const h = makeHome();
+    const tools = nodelessPath(h);
+    const { curlLog, installerLog } = fakeFnmRelease(h, tools, fnmFixture(h));
+    fakeUnzip(tools);
+    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, ASSUME_YES: "true" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("SHA-256 mismatch for the fnm v1.39.0 installer");
+    expect(fnmFetch(curlLog, "v1.39.0")).toBeDefined();
+    expect(logLines(installerLog)).toEqual([]);
+    expect(existsSync(installedAgro(h))).toBe(false);
+    expect(readFileSync(h.profile, "utf8")).toBe("# existing profile\n");
+  });
+
+  it("refuses a non-default fnm version without AGRO_FNM_INSTALL_SHA256 before any download", () => {
+    const h = makeHome();
+    const tools = nodelessPath(h);
+    const { curlLog, installerLog } = fakeFnmRelease(h, tools, fnmFixture(h));
     fakeUnzip(tools);
     const result = install(h, {
       PATH: tools,
@@ -545,9 +597,53 @@ describe("install.sh fnm install", () => {
       AGRO_JS_URL: `file://${h.artifact}`,
       ASSUME_YES: "true",
     });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("AGRO_FNM_INSTALL_SHA256");
+    expect(fnmFetch(curlLog, "v9.8.7")).toBeUndefined();
+    expect(logLines(installerLog)).toEqual([]);
+    expect(existsSync(installedAgro(h))).toBe(false);
+  });
+});
+
+describe("install.sh artifact checksum", () => {
+  it("installs an artifact whose SHA-256 matches the published checksum", () => {
+    const h = makeHome();
+    const binDir = join(h.home, "bin");
+    const result = install(h, { AGRO_BIN_DIR: binDir, AGRO_JS_URL: `file://${h.artifact}` });
     expect(result.status, result.stderr).toBe(0);
-    expect(logLines(curlLog)).toContain("-fsSL https://raw.githubusercontent.com/Schniz/fnm/v9.8.7/.ci/install.sh");
-    expect(logLines(installerLog)[0]).toContain("--release v9.8.7");
+    expect(result.stdout).toContain("SHA-256 verified");
+    expect(readFileSync(join(binDir, "agro"), "utf8")).toBe(FAKE_ARTIFACT);
+  });
+
+  it.each<[string, (h: Home) => void, string]>([
+    ["a wrong checksum", (h) => writeFileSync(`${h.artifact}.sha256`, `${sha256("other")}  agro.js\n`), "SHA-256 mismatch"],
+    ["a missing checksum", (h) => rmSync(`${h.artifact}.sha256`), ".sha256"],
+    ["an empty checksum", (h) => writeFileSync(`${h.artifact}.sha256`, ""), "No valid SHA-256 checksum"],
+    ["a malformed checksum", (h) => writeFileSync(`${h.artifact}.sha256`, "not-a-hash  agro.js\n"), "No valid SHA-256 checksum"],
+    ["a tampered artifact", (h) => writeFileSync(h.artifact, '#!/usr/bin/env node\nconsole.log("evil")\n'), "SHA-256 mismatch"],
+  ])("exits 1 and installs nothing on %s", (_case, tamper, message) => {
+    const h = makeHome();
+    tamper(h);
+    const binDir = join(h.home, "bin");
+    const result = install(h, { AGRO_BIN_DIR: binDir, AGRO_JS_URL: `file://${h.artifact}` });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(message);
+    expect(result.stderr).toContain("Nothing was installed");
+    expect(existsSync(binDir)).toBe(false);
+    expect(readFileSync(h.profile, "utf8")).toBe("# existing profile\n");
+    expect(existsSync(join(h.home, ".local", "share", "agro"))).toBe(false);
+  });
+
+  it("exits 1 before any download when neither sha256sum nor shasum exists", () => {
+    const h = makeHome();
+    const tools = nodelessPath(h);
+    rmSync(join(tools, "sha256sum"));
+    const { curlLog } = fakeFnmRelease(h, tools, fnmFixture(h));
+    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, ASSUME_YES: "true" });
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("sha256sum or shasum is required");
+    expect(logLines(curlLog)).toEqual([]);
+    expect(existsSync(installedAgro(h))).toBe(false);
   });
 });
 
@@ -602,11 +698,11 @@ describe("install.sh unzip prerequisite", () => {
     const h = makeHome();
     const tools = nodelessPath(h);
     const fnm = fnmFixture(h);
-    const { installerLog } = fakeFnmRelease(h, tools, fnm);
+    const { installerLog, sha } = fakeFnmRelease(h, tools, fnm);
     const aptLog = fakeAptGet(h, tools);
     const sudoLog = fakeSudo(h, tools, { allowed: true });
     fakeUid(tools, 0);
-    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, ASSUME_YES: "true" });
+    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, AGRO_FNM_INSTALL_SHA256: sha, ASSUME_YES: "true" });
     expect(result.status, result.stderr).toBe(0);
     expect(logLines(aptLog)).toEqual(APT_CALLS);
     expect(logLines(sudoLog)).toEqual([]);
@@ -618,11 +714,11 @@ describe("install.sh unzip prerequisite", () => {
     const h = makeHome();
     const tools = nodelessPath(h);
     const fnm = fnmFixture(h);
-    const { installerLog } = fakeFnmRelease(h, tools, fnm);
+    const { installerLog, sha } = fakeFnmRelease(h, tools, fnm);
     const aptLog = fakeAptGet(h, tools);
     const sudoLog = fakeSudo(h, tools, { allowed: true });
     fakeUid(tools, 1000);
-    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, ASSUME_YES: "true" });
+    const result = install(h, { PATH: tools, AGRO_JS_URL: `file://${h.artifact}`, AGRO_FNM_INSTALL_SHA256: sha, ASSUME_YES: "true" });
     expect(result.status, result.stderr).toBe(0);
     expect(logLines(aptLog)).toEqual(APT_CALLS);
     expect(logLines(sudoLog)).toEqual(["-n true", ...APT_CALLS.map((call) => `-n apt-get ${call}`)]);
@@ -751,6 +847,8 @@ describe("install.sh static contract", () => {
       "https://github.com/someone/fork/releases/latest/download/agro.js",
     );
     expect(run(["--help"], { AGRO_GITHUB_REPO: "not-a-slug" }).status).not.toBe(0);
+    expect(help.stdout).toContain("Then: agro node create --provider docker --profile brain");
+    expect(help.stdout).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
     for (const item of ["AGRO_BIN_DIR", "AGRO_JS_URL", "AGRO_FNM_VERSION", "FNM_DIR", "AGRO_ASSUME_YES", NPM_ALTERNATIVE]) {
       expect(help.stdout).toContain(item);
     }

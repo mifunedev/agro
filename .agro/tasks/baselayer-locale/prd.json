@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1760-baselayer-locale",
+  "description": "UTF-8 locale and 256-color TERM in every mifunetu shell: two conditional defaults in .devcontainer/mifunetu/zshrc, so Herdr renders correctly no matter which client starts the Herdr server.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Default LANG and TERM in the mifunetu system zshrc",
+      "description": "As the operator, I want each interactive zsh on a `mifunetu` node to start with a UTF-8 `LANG` and a 256-color `TERM` so that Herdr renders correctly. The first Herdr client must not decide the result.",
+      "acceptanceCriteria": [
+        "`.devcontainer/mifunetu/zshrc` sets `LANG=C.UTF-8` when `LANG` is empty or names a locale that the node does not support.",
+        "`.devcontainer/mifunetu/zshrc` sets `LC_ALL=C.UTF-8` when `LC_ALL` names a locale that the node does not support, and keeps an empty `LC_ALL` empty.",
+        "The locale support check runs one time at shell start, never from `precmd` or `PROMPT`, and needs no new package.",
+        "`.devcontainer/mifunetu/zshrc` contains the line `[[ -n $TERM && $TERM != xterm ]] || export TERM=xterm-256color`, and no longer contains `[[ -n $TERM ]] || export TERM=xterm-256color`.",
+        "`.devcontainer/mifunetu/zshrc` keeps `[[ -n $COLORTERM ]] || export COLORTERM=truecolor` and contains no unconditional `export LANG=`, `export LC_ALL=`, or `export TERM=` line.",
+        "The `mifunetu` stage of `.devcontainer/Dockerfile` does not change, and `.devcontainer/mifunetu/zshrc` contains no `agro` string in any letter case.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` asserts the `LANG`, `LC_ALL`, and `TERM` rules and replaces the old TERM assertion. The test makes no docker, compose, agro, npm, or process call.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/mifunetu-image.test.ts` exits 0.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that states the user-visible effect and links the issue.",
+        "`.devcontainer/mifunetu/zshrc` unsets each `LC_*` category variable other than `LC_ALL` (for example `LC_CTYPE=UTF-8` from a macOS ssh client) when it names a locale that the node does not support, and keeps each supported value unchanged."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Round 2 (review finding, macOS LC_CTYPE=UTF-8) accepted at 89e879c8: LC_* criterion executed live (LC_CTYPE=UTF-8 unset, effective C.UTF-8; LC_CTYPE=C.UTF-8 and LC_TIME=POSIX kept); vitest mifunetu-image.test.ts exit 0, 100 passed; advisor read the test diff, static only. Round 1 (supervisor direction) accepted at 591ef334; round 0 at c905669f. LANG/LC_ALL rules: executed, advisor read diff (_locale_ok, LANG line, LC_ALL line, unfunction before TERM); live behavior proven in US-002. Shell-start only: executed, test asserts precmd and PROMPT lines contain no locale; no package change (Dockerfile unchanged, git diff ae7dd138 HEAD --quiet -- .devcontainer/Dockerfile exit 0). TERM line: executed. COLORTERM kept and no unconditional export: executed (tests). agro-free: executed, grep -ci agro zshrc = 0. Tests static: reasoned, advisor read diff, readFileSync only. vitest mifunetu-image.test.ts: executed exit 0, 97 passed. zsh -n: exit 0. CHANGELOG: executed, one Fixed entry, 241 chars, links #1760.",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/mifunetu/zshrc",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "89e879c8",
+      "rounds": 2
+    },
+    {
+      "id": "US-002",
+      "title": "Live manual review in a local mifunetu image",
+      "description": "As the operator, I want a live command transcript so that each required behavior has proof. The transcript comes from throwaway containers of a locally built `mifunetu` image.",
+      "acceptanceCriteria": [
+        "Before any create, `docker ps -a --filter name=ltm` and `docker volume ls --filter name=ltm` print no resource.",
+        "`docker build --target mifunetu -t ltm-mifunetu:local -f .devcontainer/Dockerfile .` exits 0.",
+        "`docker exec -it -u sandbox <ltm container> zsh -l` with `TERM=xterm` and no `LANG` prints `LANG=C.UTF-8`, `locale` reports `LC_CTYPE=\"C.UTF-8\"`, and `TERM=xterm-256color`.",
+        "(external) An `ssh -t` login to user `sandbox`, with `TERM=xterm` and no `LANG`, prints the same three values. The advisor records reasoned evidence: `agro shell` runs `exec zsh -l` over `ssh -t`, and that shell reads `/etc/zsh/mifunetu.zshrc`. The operator confirms the check live in the post-release walkthrough.",
+        "A Herdr pane, started from a session with no `LANG` and `TERM=xterm`, prints `LANG=C.UTF-8` and `TERM=xterm-256color`.",
+        "A shell started with the supported user value `LANG=C.UTF-8`, `LANG=POSIX`, `LC_ALL=POSIX`, or `TERM=screen-256color` keeps that value unchanged.",
+        "A shell started through `docker exec` with `LANG=en_US.UTF-8` prints `LANG=C.UTF-8`, and a shell started with `LC_ALL=en_US.UTF-8` prints `LC_ALL=C.UTF-8`. In both shells `locale` reports `LC_CTYPE=\"C.UTF-8\"` and prints no `Cannot set` warning.",
+        "Each `ltm` container, volume, and image that the story creates is removed, and `docker ps -a --filter name=ltm`, `docker volume ls --filter name=ltm`, and `docker images --filter reference='ltm*'` print no resource at the end.",
+        "The transcript is in `.agro/tasks/baselayer-locale/evidence/manual-review.md`."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "All executed against ltm-mifunetu:local built at 591ef334 (transcript evidence/manual-review.md): zero-cost ltm checks empty; docker build exit 0; docker exec zsh -l TERM=xterm-256color LANG=C.UTF-8 LC_CTYPE=C.UTF-8 (0.51.0: xterm, empty, POSIX); ssh path external, reasoned (HAND_LOGIN_SHELL execs zsh -l, reads /etc/zsh/mifunetu.zshrc), operator confirms post-release; Herdr pane LANG=C.UTF-8 TERM=xterm-256color (0.51.0: LANG empty); supported LANG=C.UTF-8, LANG=POSIX, LC_ALL=POSIX, TERM=screen-256color unchanged; LANG=en_US.UTF-8 -> C.UTF-8, LC_ALL=en_US.UTF-8 -> C.UTF-8, no Cannot set warning; ltm containers and image removed, filters empty.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/baselayer-locale/evidence/manual-review.md"
+      ],
+      "commit": "591ef334"
+    }
+  ],
+  "pr": 1761,
+  "reviewed": "dc45a19983c64ab7b906c930c593a9381ea92122"
+}

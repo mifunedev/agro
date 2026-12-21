@@ -1,0 +1,88 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1800-brain-setup",
+  "description": "Brain setup in one command (E3): agro node create --profile brain runs agro workspace create and agro harness install <id> in the brain, with --harness defaulting to claude.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Parse and validate `--harness` on a docker brain create",
+      "description": "As an operator, I want `agro node create <name> --provider docker --profile brain --harness <id>` to pick the harness of the brain so that one command meets the intent \"I want a brain\".",
+      "acceptanceCriteria": [
+        "`agro node create hb --provider docker --profile brain` passes the harness `claude` to the docker provider request (decision 8). A test in `hands-docker.test.ts` asserts the request value.",
+        "`--harness codex` with `--profile brain` passes `codex` to the request. `--docker-socket` without `--profile` also accepts `--harness`, because `--docker-socket` maps to `--profile brain`.",
+        "`--harness` with an id that `harnessIds()` in `.agro/cli/src/lib/harnesses/catalog.ts` does not list exits 1, lists the valid ids on stderr, and runs no docker command.",
+        "`--harness` with `--profile hand`, with `--profile base`, or with no profile and no `--docker-socket` exits 1 with `--harness applies only to --profile brain` and runs no docker command.",
+        "`--harness` with `--provider console` or `--provider exedev` exits 1 with `--harness applies only to docker brains` and runs no command.",
+        "The docker usage line in `hands.ts` shows `[--harness <id>]`. The help text states that `--profile brain` runs `agro workspace create` and `agro harness install <id>` in the brain, with the default `claude`.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0, and `pnpm typecheck` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted at 2c9f31a9. C1-C5 executed: hands-docker.test.ts new --harness block asserts the provider request (brain and --docker-socket default claude; codex; unknown id, hand, base, no profile, console, exedev exit 1 with no docker call). C6 executed: help test checks [--harness <id>] on the docker usage line and the brain paragraph; manual steps kept for recreate --docker-socket (decision 3A). C7 executed: advisor rerun npx vitest run hands-docker.test.ts 144 passed; pnpm typecheck 0; npx vitest run .agro/cli 2801 passed, 1 failed (baseline clipboard). Accepted deviation: create flags parse before the docker version preflight, so every create parse error runs no docker command.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "commit": "2c9f31a96c02026cb0c66c24b0b431f485a100bd"
+    },
+    {
+      "id": "US-002",
+      "title": "Run the workspace create and the harness install in a new brain",
+      "description": "As an operator, I want the provider to set up the brain workspace and harness so that the brain needs no manual step.",
+      "acceptanceCriteria": [
+        "After the agro install of a brain, `create` runs `docker exec --user sandbox <container> bash -lc` with `/home/sandbox/.local/bin/agro workspace create`, then runs `/home/sandbox/.local/bin/agro harness install <id>` with the working directory `/home/sandbox/.agro/workspaces/harness`. A test asserts both exec calls and their order after the install-set exec.",
+        "A hand create and a base create run neither command. A test asserts that no exec call contains `workspace create` or `harness install`.",
+        "When the workspace step exits nonzero, `create` exits 1. The error names the step `workspace`, says that the brain container stays, and names the manual retry: `agro node shell <name>`, then `agro workspace create` and `agro harness install <id>`. The harness step does not run.",
+        "When the harness step exits nonzero, `create` exits 1 with the same error shape for the step `harness`.",
+        "`create --profile brain --volume <volume>` runs both steps. A test asserts both exec calls for the volume path.",
+        "The text output of a brain create adds the line `harness: <id>` after `docker socket: mounted`. The `--json` output of a brain create has the field `harness` with the id.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Added` that links issue `#<N>` and is 250 characters or less.",
+        "`npx vitest run .agro/cli/src/commands/__tests__/hands-docker.test.ts` exits 0, and `pnpm typecheck` exits 0.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted at 3e89da41. C1 executed: hands-docker.test.ts asserts exec --user sandbox bash -lc with /home/sandbox/.local/bin/agro workspace create, then cd /home/sandbox/.agro/workspaces/harness && agro harness install <id>, after the install-set exec (claude and codex). C2 executed: hand and base run neither step. C3, C4 executed: a failed workspace or harness step exits 1, names the step, keeps the brain, names the manual retry; nothing removed (decision 4A). C5 executed: --volume path runs both steps. C6 text half executed: brain output prints harness: <id> after docker socket: mounted. C6 JSON half not applicable, plan defect: docker create refuses --json (CONSOLE_ONLY_CREATE_FLAGS, hands.ts:84-93, pinned by an existing test), so no JSON output exists; adding --json to docker create is out of scope. Recorded for Lessons. C7 executed: one #1800 entry under Unreleased Added, 202 characters. C8 executed: advisor rerun hands-docker.test.ts 151 passed; pnpm typecheck 0; npx vitest run .agro/cli 2808 passed, 1 failed (baseline clipboard). Round 1 (review finding F4): 6b2861b3. The setup retry text names cd ~/.agro/workspaces/harness before agro harness install, matching the provider. Executed: worker saw both failure-message cases fail on the old text; advisor rerun hands-docker.test.ts 151 passed; pnpm typecheck 0; npx vitest run .agro/cli 2808 passed, 1 failed (baseline clipboard).",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "6b2861b30b84e6b19e916444d6e47881f81b52bf",
+      "rounds": 1
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the new flag and its refusals so that the PR shows the user-facing behavior.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/brain-setup/evidence/manual-review.md` holds the commands and output of `node .agro/cli/dist/agro.js node create --help`, of `--harness` with `--profile hand`, of an unknown harness id, and of `--harness` with `--provider console`. Each refusal shows exit 1.",
+        "The transcript creates no container, no volume, and no network. `docker ps -a --filter name=agro-hand-` before and after the run gives the same output.",
+        "external: a live brain create with the default harness runs on the host in the E7 live-brain capture (decision 2B).",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Accepted at a1284d03. C1 executed: transcript at 7494c30a records pnpm build:harness exit 0, node create --help exit 0 with the --harness usage line and brain paragraph, and three refusals exit 1 (--profile hand, unknown id nope, --provider console). C2 executed: docker ps -a agro-hand- before and after identical (agro-hand-mifune only), diff exit 0; no brain create ran. C3 external: live brain create in the E7 host capture (decision 2B).",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/brain-setup/evidence/manual-review.md"
+      ],
+      "commit": "a1284d038858c757f8900087f1f8a87bebc6d1a7"
+    }
+  ],
+  "pr": 1801,
+  "reviewed": "6b2861b30b84e6b19e916444d6e47881f81b52bf"
+}

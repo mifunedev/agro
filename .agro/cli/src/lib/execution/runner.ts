@@ -54,16 +54,6 @@ export class ExecutionSpawnError extends Error {
   }
 }
 
-export class ExecutionExitError extends Error {
-  readonly exitCode: number;
-
-  constructor(what: string, exitCode: number) {
-    super(`${what} exited ${exitCode}`);
-    this.name = "ExecutionExitError";
-    this.exitCode = exitCode;
-  }
-}
-
 export function assertSpawned(r: RunResult, what: string): void {
   if (r.error) {
     throw new ExecutionSpawnError(what, r.error);
@@ -73,7 +63,11 @@ export function assertSpawned(r: RunResult, what: string): void {
 function recoveryRoute(): string {
   const bin = activeBin();
   if (invokedFromImage()) {
-    return `the sandbox image ships this CLI; pull a newer image on the host (${bin} stop, then ${bin} sandbox install docker --name <name>)`;
+    return (
+      `the sandbox image ships this CLI; move the brain on the host (\`${bin} destroy <name> --keep-volume\`, then ` +
+      `\`${bin} node create --provider docker --name <name> --profile brain --volume <volume>\`), ` +
+      `then \`${bin} node recreate <name>\``
+    );
   }
   return `run \`${AGRO_PRODUCT.bin} vendor\` to re-vendor the control-plane payload`;
 }

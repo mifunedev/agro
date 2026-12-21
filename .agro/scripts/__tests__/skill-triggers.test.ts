@@ -6,9 +6,19 @@ type TriggerCase = { id: string; query: string; skill: string; should_trigger: b
 
 const casesPath = resolve(import.meta.dirname, "fixtures/skill-triggers/cases.json");
 const cases: TriggerCase[] = JSON.parse(readFileSync(casesPath, "utf8"));
-const skills = ["hands", "validate-agro"];
+const skills = ["agro", "validate-agro"];
 const nearMisses: Record<string, string[]> = {
-  hands: ["restart my sandbox", "install herdr", "set a secret", "create a worktree", "release v0.47.0"],
+  agro: [
+    "restart my sandbox",
+    "install herdr",
+    "set a secret",
+    "create a worktree",
+    "release v0.47.0",
+    "Validate a fresh AGRO install on a new exe.dev VM.",
+    "Audit the AGRO harness for stale skills.",
+    "Edit AGENTS.md in AGRO to tighten the glossary.",
+    "Write the AGRO changelog entry for the next release.",
+  ],
   "validate-agro": ["run pnpm test on hand sbx-dev-001", "validate my app on a remote VM"],
 };
 const count = (skill: string, filter: (row: TriggerCase) => boolean) => cases.filter((row) => row.skill === skill && filter(row)).length;

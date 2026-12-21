@@ -28,32 +28,23 @@ Review-first install, PATH rules, and upgrades are in
 
 ## 2. Create the sandbox
 
-Run `agro sandbox install docker` on the host, from any directory:
+Run `agro node create --provider docker --docker-socket` on the host:
 
 ```bash
-agro sandbox install docker
+agro node create --provider docker --name <name> --docker-socket
 ```
 
-![The editor terminal runs agro sandbox install docker, accepts each default, and starts the sandbox.](img/quickstart-sandbox-install.png)
-Callouts: 1 is the command. 2 is the started container. 3 is the next command.
-
-The wizard asks for the sandbox name, the timezone, your git identity, SSH, the
-host Docker socket, and the host path for `/home/sandbox`. `--yes` keeps every
-default. The default name is `agro-sbx-<n>`. The entry lands in
-`~/.agro/sandboxes/<name>/`.
-
-Without `--checkout`, the sandbox runs the published image and needs no project
-checkout. To bind your own checkout at `/home/sandbox/harness`, see
+The brain runs the published image and needs no project checkout. See
 [Installation → Create the sandbox](./installation.md#create-the-sandbox).
 
 ## 3. Enter the sandbox
 
 ```bash
-agro sandbox list   # name, status, checkout
-agro shell <name>   # zsh in the container, as the sandbox user
+agro node list           # every node
+agro node shell <name>   # zsh in the container, as the sandbox user
 ```
 
-![The editor terminal shows the agro shell banner and the zsh prompt in the sandbox.](img/quickstart-shell.png)
+![The editor terminal shows the agro node shell banner and the zsh prompt in the sandbox.](img/quickstart-shell.png)
 Callouts: 1 is the sandbox name. 2 is the next step. 3 is the shell in the sandbox.
 
 Omit `<name>` when the registry holds one sandbox. The working directory is
@@ -153,8 +144,11 @@ them on the host:
 ```bash
 agro config set --sandbox <name> <field> <value>
 agro secret set --sandbox <name> <KEY>
-agro stop <name> && agro sandbox install docker --name <name>
+agro node recreate <name>
 ```
+
+A registry sandbox moves to a node before `agro node recreate`; see
+[Removed verbs](./lifecycle-commands.md#removed-verbs).
 
 The field reference and the secret allow-list are in
 [Configuration](./configuration.md). Slack setup is in
@@ -167,8 +161,8 @@ Run these commands on the host.
 Stop the sandbox and keep its home volume, logins included:
 
 ```bash
-agro stop <name>
-agro restart <name>   # start it again
+agro node pause <name>
+agro node resume <name>   # start it again
 ```
 
 Warning: `agro destroy` deletes the home volume, with every agent login and

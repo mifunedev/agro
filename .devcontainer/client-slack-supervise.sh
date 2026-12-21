@@ -6,6 +6,7 @@ SUPERVISE_CMD="${SUPERVISE_CMD:-}"
 HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
 BRIDGE_ENTRY="${BRIDGE_ENTRY:-$HARNESS/.pi/bridge/node_modules/pi-messenger-bridge/dist/index.js}"
 RECOVERY_ENTRY="${RECOVERY_ENTRY:-$HARNESS/.pi/bridge-recovery/index.ts}"
+SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"
 LOG="${LOG:-/tmp/client-slack-$BACKEND.log}"
 LOCK="$HOME/.pi/msg-bridge.lock"
 
@@ -17,6 +18,36 @@ HEARTBEAT_INTERVAL="${GATEWAY_HEARTBEAT_INTERVAL:-20}"
 LOG_MAX_BYTES="${GATEWAY_LOG_MAX_BYTES:-5242880}"
 mkdir -p "$STATE_DIR" 2>/dev/null || true
 rm -f "$STALE_FILE" 2>/dev/null || true
+
+PI_PID=""
+HB=""
+WD=""
+
+if [ "$BACKEND" = pi ]; then
+  SLACK_LOCK_SCRIPT="$HARNESS/.agro/scripts/slack-lock.sh"
+  if [ ! -f "$SLACK_LOCK_SCRIPT" ]; then
+    SLACK_LOCK_SCRIPT="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/../.agro/scripts/slack-lock.sh"
+  fi
+  # shellcheck source-path=SCRIPTDIR
+  # shellcheck source=../.agro/scripts/slack-lock.sh
+  . "$SLACK_LOCK_SCRIPT"
+
+  cleanup_supervisor() {
+    if [ -n "${PI_PID:-}" ]; then kill "$PI_PID" 2>/dev/null || true; fi
+    if [ -n "${HB:-}" ]; then kill "$HB" 2>/dev/null || true; pkill -P "$HB" 2>/dev/null || true; fi
+    if [ -n "${WD:-}" ]; then kill "$WD" 2>/dev/null || true; pkill -P "$WD" 2>/dev/null || true; fi
+    slack_lock_release "$$"
+  }
+
+  if ! slack_lock_acquire headless "$$" "${SLACK_OWNER_ID:-client-slack-pi}"; then
+    exit 1
+  fi
+  trap 'cleanup_supervisor' EXIT
+  trap 'cleanup_supervisor; exit 130' INT
+  trap 'cleanup_supervisor; exit 143' TERM
+  trap 'cleanup_supervisor; exit 129' HUP
+  rm -f "$LOCK" 2>/dev/null || true
+fi
 
 if [ "$BACKEND" = pi ] && [ -n "${PI_SLACK_BOT_TOKEN:-}" ]; then TOKEN_STATE=present
 elif [ "$BACKEND" = pi ]; then TOKEN_STATE=absent
@@ -74,8 +105,18 @@ while true; do
              pkill -f 'pi-messenger-bridge/dist/index.js'; } ) </dev/null >/dev/null 2>&1 &
     WD=$!
 
-    pi --extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --approve 2>>"$LOG"
+    pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)
+    if [ -n "${PI_SESSION:-}" ]; then
+      pi_args+=(--session "$PI_SESSION")
+    elif [ "${PI_CONTINUE:-0}" = "1" ]; then
+      pi_args+=(--continue)
+    fi
+
+    pi "${pi_args[@]}" 2>>"$LOG" <&0 &
+    PI_PID=$!
+    wait "$PI_PID"
     rc=$?
+    PI_PID=""
   else
     if [ -z "$SUPERVISE_CMD" ]; then
       echo "[bridge-supervisor] no SUPERVISE_CMD for backend '$BACKEND' — exiting" >>"$LOG"

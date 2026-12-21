@@ -16,6 +16,8 @@ import type { ExecutionTarget } from "./target.js";
 
 export const RUNTIME_ABSENT_STATUS = "no container runtime";
 
+export const PROJECT_ABSENT_STATUS = "no AGRO project";
+
 export async function resolveTargetStatus(target: ExecutionTarget): Promise<string> {
   try {
     return await target.status();
@@ -40,6 +42,13 @@ export function installedCell(value: boolean | null): string {
   return value === null ? "?" : value ? "yes" : "no";
 }
 
+function startNode(bin: string): string {
+  return (
+    `Start it on the host with \`${bin} restart <name>\` (or \`docker start <name>\`), ` +
+    `or with \`${bin} node resume <name>\` for a hand`
+  );
+}
+
 export function writeInstalledNote(
   write: (s: string) => void,
   items: readonly { location: string; installed: boolean | null }[],
@@ -49,7 +58,7 @@ export function writeInstalledNote(
   if (items.some((r) => r.location === "host")) {
     write(`\nINSTALLED reports the host prefix ${hostPrefix} — the sandbox is not running.\n`);
   } else if (items.some((r) => r.installed === null)) {
-    write(`\nINSTALLED is \`?\` — the sandbox is not running. Start it with \`${bin} sandbox\`.\n`);
+    write(`\nINSTALLED is \`?\` — the sandbox is not running. ${startNode(bin)}.\n`);
   }
 }
 
@@ -78,12 +87,14 @@ export function hostTargetFor(
   prefix: string,
   run: LifecycleRunner,
   env: NodeJS.ProcessEnv,
+  cwd?: string,
 ): ExecutionTarget {
   const path = [harnessBinPath(prefix), ...pathEntries(env)].join(delimiter);
   return new LocalExecutionTarget({
     projectRoot: root,
     run,
     env: { ...env, PATH: path },
+    ...(cwd !== undefined ? { cwd } : {}),
   });
 }
 
@@ -92,13 +103,15 @@ export function probeableHost(
   home: string,
 ): { root: string; prefix: string } | undefined {
   let root: string;
+  let hasToolReceipt: boolean;
   try {
     root = resolveHarnessRoot(undefined, env, home);
+    hasToolReceipt = Object.keys(readHostConfig(env, home).hostTools ?? {}).length > 0;
   } catch {
     return undefined;
   }
   const prefix = hostPrefix(home);
-  if (!existsSync(join(root, ".git")) && !existsSync(prefix)) return undefined;
+  if (!existsSync(join(root, ".git")) && !existsSync(prefix) && !hasToolReceipt) return undefined;
   return { root, prefix };
 }
 
@@ -136,6 +149,7 @@ export async function collectProbes<Entry, Item>(
 }
 
 export function unreachableReason(status: string): string {
+  if (status === PROJECT_ABSENT_STATUS) return "No AGRO project is in this directory or above it.";
   return runtimeIsAbsent(status)
     ? "No container runtime is on PATH."
     : `The sandbox is not running (${status}).`;
@@ -145,9 +159,15 @@ export function sandboxRefusal(bin: string, noun: string, status: string): strin
   if (runtimeIsAbsent(status)) {
     return `${bin} ${noun}: no container runtime is on PATH.\n`;
   }
+  if (status === PROJECT_ABSENT_STATUS) {
+    return (
+      `${bin} ${noun}: no AGRO project is in this directory or above it.\n` +
+      "To use a sandbox, re-run this command from its project directory.\n"
+    );
+  }
   return (
     `${bin} ${noun}: the sandbox is not running (${status}).\n` +
-    `Start it with \`${bin} sandbox\`, then re-run this command.\n`
+    `${startNode(bin)}, then re-run this command.\n`
   );
 }
 
@@ -237,7 +257,7 @@ export async function uninstallFromHost(
   let workspace: string;
   try {
     config = readHostConfig(env, home);
-    workspace = resolveHarnessRoot(undefined, env, home);
+    workspace = noun === "harness" ? resolveHarnessRoot(undefined, env, home) : home;
   } catch (err) {
     io.stderr(`${bin} ${noun}: ${messageOf(err)}\n`);
     return 1;
@@ -260,7 +280,11 @@ export async function uninstallFromHost(
   }
 
   const prefix = receipt === undefined || isRootToolReceipt(receipt) ? computed : receipt.prefix;
-  const outcome = await remove(hostTargetFor(receipt?.workspaceRoot ?? workspace, prefix, run, env), prefix);
+  const hostTarget =
+    noun === "harness"
+      ? hostTargetFor(config.hostHarnesses?.[entry.id]?.workspaceRoot ?? workspace, prefix, run, env)
+      : hostTargetFor(home, prefix, run, env, home);
+  const outcome = await remove(hostTarget, prefix);
 
   if (outcome.dropReceipt && receipt !== undefined) {
     const remaining = { ...(config[key] ?? {}) };

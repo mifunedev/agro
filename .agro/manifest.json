@@ -18,6 +18,7 @@
   ],
   "retire": [
     "skills/sandbox/**",
-    "skills/remote-sandbox/**"
+    "skills/remote-sandbox/**",
+    "skills/hands/**"
   ]
 }

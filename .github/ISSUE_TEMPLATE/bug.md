@@ -49,7 +49,7 @@ branch: "bug/[issue#]-[shortdesc]"
 ### Environment
 
 - **Checkout / branch**: <!-- git branch --show-current; git rev-parse --short HEAD -->
-- **Sandbox / container**: <!-- agro ps / container name -->
+- **Sandbox / container**: <!-- agro node list / container name -->
 - **Agent runtime**: <!-- claude, pi, codex, or other relevant harness runtime -->
 - **Command or workflow**: <!-- agro verb, script, skill, or GitHub workflow that failed -->
 - **Host context**: <!-- OS, Docker version; browser only if UI behavior is involved -->

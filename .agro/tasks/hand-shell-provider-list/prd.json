@@ -1,0 +1,503 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1747-hand-shell-provider-list",
+  "description": "Hand shell and cross-provider hands list: one command attaches to a sandbox or a hand, and one list shows every hand of the brain with a description.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Brain-local hand description store",
+      "description": "As an agent on a brain, I want one file with a short description per hand so that I can pick a hand.",
+      "acceptanceCriteria": [
+        "[B4] A new module `.agro/cli/src/lib/hands/descriptions.ts` reads and writes `hands.json` in the directory that `hostStateHome(env, home)` returns.",
+        "Each key has the form `<provider>:<name>`, and each value is a string.",
+        "A write goes to a temp file in the same directory, then `renameSync` replaces `hands.json`.",
+        "[B4] Two writes that start at the same time both keep their keys. A unit test proves this with a lock file that the module creates with flag `wx`.",
+        "When the lock file exists, the writer retries for up to 5 seconds. Then the writer exits 1 with an error that names the lock path.",
+        "A lock file older than 30 seconds counts as stale. The writer deletes a stale lock one time and retries. A unit test proves this.",
+        "A missing `hands.json` reads as an empty map. A malformed `hands.json` returns an error that names the path.",
+        "[B5] `prune(provider, liveNames)` removes each key of `provider` whose name is not in `liveNames`, and keeps the keys of other providers.",
+        "Typecheck passes"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted in main checkout at 667e405d (commits 4fe5c167, 667e405d). 1 [B4] executed: descriptions.test.ts \"puts hands.json in the host state home\" via `pnpm vitest run .agro/cli/src/lib/hands/__tests__/descriptions.test.ts` exit 0 (16 tests). 2 executed: same file, \"stores the description under <provider>:<name>\" and \"rejects a non-string value\", exit 0. 3 executed: `renameSync(temp, path)` at descriptions.ts:141; test \"replaces hands.json through a temp file\", exit 0 (first worker round used async rename; repaired). 4 [B4] executed: \"keeps the keys of two writes that start at the same time\" with `openSync(lock, \"wx\")` at descriptions.ts:84, exit 0. 5 executed: \"fails with the lock path when the lock stays held past the timeout\", exit 0; reasoned: the module throws DescriptionStoreError, and the command layer (US-002/US-003) maps it to exit 1. 6 executed: \"deletes a stale lock once and retries\" and \"keeps a lock younger than the stale age\", exit 0. 7 executed: \"reads a missing file as an empty map\", \"rejects malformed JSON with the path\", exit 0. 8 [B5] executed: two prune tests, exit 0. 9 executed: `npm --prefix .agro/cli run typecheck` exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/descriptions.ts",
+        ".agro/cli/src/lib/hands/__tests__/descriptions.test.ts"
+      ],
+      "external": false,
+      "commit": "667e405d"
+    },
+    {
+      "id": "US-002",
+      "title": "List hands across all providers",
+      "description": "As an agent on a brain, I want `agro hands list` to show every provider so that I see each hand of this brain.",
+      "acceptanceCriteria": [
+        "[B1] Without `--provider`, `agro hands list` runs the preflight and `list()` of `console`, `exedev`, and `docker`, in that order.",
+        "[B2] Each preflight stops after 5 seconds and counts as a failure.",
+        "[B2] The `list()` of each provider stops after 15 seconds and counts as a failure.",
+        "[B2] The console provider has no preflight function. When `openConsole` fails, for example with no sign-in, console counts as failed. The 5-second limit applies to console too.",
+        "[B2] When a provider fails, stderr gets one line `skipped <provider>: <reason>`, and the other providers still print rows.",
+        "[B2] [B3] When at least one provider answers, the command exits 0. When no provider answers, the command exits 1.",
+        "[B1] The text output is one table with the columns `NAME`, `PROVIDER`, `STATUS`, and `DESC`. `DESC` shows `-` when no description exists.",
+        "[B6] Each `--json` row keeps every key that the provider printed before this change, and adds the keys `provider` and `desc`.",
+        "[B7] With `--provider <p>`, the command lists only provider `<p>`. A preflight failure of `<p>` exits 2, as before.",
+        "[B5] After `docker` or `exedev` answers, the command calls `prune` for that provider. A provider that fails gets no prune.",
+        "[B5] After `console` answers, the command removes only the `console:<name>` keys whose console rows all have status `destroyed`. The command keeps the keys of console hands that the listing does not return. A unit test proves that the description of an operator-created console hand that the brain-token listing does not return stays in `hands.json`.",
+        "Typecheck passes"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted in main checkout at 15682e37 (0e359cdf, merge 8a7be5f9, 15682e37). `pnpm test` exit 0 (4247 passed, 2 skipped); hands.test.ts tests named below pass. 1 [B1] executed: \"runs the preflight and list of console, exedev, and docker in that order\". 2 [B2] executed: \"counts a hung preflight as a failure and skips its list\"; preflight commands bounded to 5 s. 3 [B2] executed: \"counts a hung list as a failure\"; list commands bounded to 15 s. 4 [B2] executed: \"skips console without a sign-in and still lists the other providers\"; console goes through the same 5 s wrapper. 5 [B2] executed: \"prints one skipped line for each failed provider\", \"never prints the console token in a skipped line\". 6 [B2][B3] executed: \"exits 0 when one provider answers\", \"exits 1 when no provider answers\". 7 [B1] executed: \"lists console, exedev, and docker in one table with descriptions\". 8 [B6] executed: \"prints JSON rows with the keys of each provider plus provider and desc\". 9 [B7] executed: \"lists only the named provider\", \"exits 2 when the preflight of the named provider fails\". 10 [B5] executed: \"prunes descriptions of providers that answered and keeps those of a failed provider\"; prune runs only when a stale key exists, so list creates no hands.json. 11 executed: `npm --prefix .agro/cli run typecheck` exit 0. Scope widened: hands-docker.test.ts and hands-exedev.test.ts asserted the old bare-list behavior that the PRD changes; they now pass --provider, and the hands.provider validation probe uses `pause x`. | Reopened for review finding 3, option A (operator decision 2026-12-13): console prune keeps keys of hands the listing does not return. Round 2 accepted at 72b3a2c9: [B5] docker/exedev prune unchanged (hands.test.ts prune cases); [B5] console prunes only names whose rows are all destroyed, operator-created hand not listed keeps its key (new hands.test.ts cases); advisor ran `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/cli/src/lib/hands .agro/cli/src/commands/__tests__/shell-hand.test.ts` exit 0 (732 passed) and `npm --prefix .agro/cli run typecheck` exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/__tests__/descriptions.test.ts",
+        ".agro/cli/src/lib/hands/descriptions.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        "docs/lifecycle-commands.md"
+      ],
+      "external": false,
+      "commit": "72b3a2c9",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Set hand descriptions",
+      "description": "As an agent on a brain, I want to set and change a hand description so that the list stays useful.",
+      "acceptanceCriteria": [
+        "[B4] `agro hands create --desc \"<text>\"` stores `<text>` under the key of the created hand for each provider.",
+        "With `--count <N>`, each created hand gets the same description.",
+        "[B4] A new verb `agro hands describe <hand> \"<text>\"` resolves `<hand>` through the selected provider and stores `<text>`. `HANDS_VERBS` in `.agro/cli/src/command-table.ts` includes `describe`.",
+        "`agro hands describe` for a hand that the provider does not resolve exits 1 and writes nothing.",
+        "`agro hands --help` lists `--desc` and `describe`.",
+        "Typecheck passes"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Accepted in main checkout at 78e7d2f9. `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/scripts/__tests__/hands-skill.test.ts` exit 0. 1 [B4] executed: \"stores the description under the console hand that list shows\", \"stores the description of an exedev hand\", \"stores the description of a docker hand\", \"accepts --desc=<text>\"; key is handName(hand), the same as the list DESC lookup. 2 executed: \"gives each hand of --count the same description\". 3 [B4] executed: \"resolves the hand through the console and stores the description under its list name\", \"uses --provider to select the provider\", \"uses hands.provider from the host config\", \"is a hands verb\"; HANDS_VERBS diff adds describe. 4 executed: \"exits 1 and writes nothing when the provider does not resolve the hand\", \"exits 1 and writes nothing for an unknown exedev hand\". 5 executed: \"is listed with --desc in the help\", \"agro hands help > lists every verb\". 6 executed: `npm --prefix .agro/cli run typecheck` exit 0. Also exports sshOptions for US-005. Scope widened: SKILL.md description gained the word describe (hands-skill.test.ts requires each verb). Known: `pnpm test` 1 failed (sandbox-routing stale instructionSha256, replay pending operator decision), 4267 passed.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/skills/hands/SKILL.md"
+      ],
+      "external": false,
+      "commit": "78e7d2f9"
+    },
+    {
+      "id": "US-004",
+      "title": "Docker hand shell theme and name",
+      "description": "As the operator, I want a docker hand to show the agro zsh prompt so that I know the node.",
+      "acceptanceCriteria": [
+        "[A2] `create` and `fork` of the docker provider write the content of `.agro/install/.zshrc`, imported as `agro-asset:.agro/install/.zshrc`, to `/home/sandbox/.zshrc` as user `sandbox`.",
+        "[A3] The write runs only when `/home/sandbox/.zshrc` is empty or missing. A unit test proves that a non-empty file stays unchanged.",
+        "[A2] `docker run` of a hand passes `-e SANDBOX_NAME=<hand>`.",
+        "[A2] `START_SCRIPT` writes `SetEnv SANDBOX_NAME=<hand>` to `/etc/ssh/sshd_config.d/agro.conf`.",
+        "[A2] `START_SCRIPT` reads the hand name from the `SANDBOX_NAME` environment variable that `docker run -e` sets. `START_SCRIPT` reads `AGRO_HAND_PUBKEY` in the same way (`lib/hands/docker-provider.ts:32`).",
+        "[A5] `.agro/scripts/__tests__/mifunetu-image.test.ts` passes without a change to the `mifunetu` stage of `.devcontainer/Dockerfile`.",
+        "Typecheck passes"
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Accepted in main checkout at 2b2fe3ff (commits eda42965, 2b2fe3ff). Checks: `pnpm vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0. 1 [A2] executed: docker-provider.ts imports `agro-asset:.agro/install/.zshrc`; create and fork run `docker exec --user sandbox -e AGRO_ZSHRC=<content> <container> sh -c ZSHRC_SEED_SCRIPT`; tests assert the argv for both, exit 0. 2 [A3] executed: tests run ZSHRC_SEED_SCRIPT (`test -s ... ||`) under sh; a non-empty file stays unchanged, exit 0. 3 [A2] executed: runArgv and hands-docker tests assert `-e SANDBOX_NAME=<hand>`, exit 0. 4 [A2] executed: START_SCRIPT test asserts `SetEnv SANDBOX_NAME=%s` into agro.conf, exit 0. 5 [A2] executed: START_SCRIPT reads \"$SANDBOX_NAME\" like \"$AGRO_HAND_PUBKEY\"; test exit 0. 6 [A5] executed: mifunetu-image.test.ts exit 0; the Dockerfile diff is one base-stage line (`COPY .agro/install/.zshrc /opt/agro-assets/.agro/install/`), mifunetu stage unchanged. The worker found that the base-stage build with AGRO_ASSET_ROOT=/opt/agro-assets needs this copy; restricted-root `npm run build` exit 0 after the fix (worker-executed). 7 executed: `npm --prefix .agro/cli run typecheck` exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".devcontainer/Dockerfile"
+      ],
+      "external": false,
+      "commit": "2b2fe3ff"
+    },
+    {
+      "id": "US-005",
+      "title": "Attach to a hand with agro shell",
+      "description": "As the operator, I want `agro shell <hand>` to open a shell on a hand so that one command attaches to a sandbox or a hand.",
+      "acceptanceCriteria": [
+        "When `<name>` matches a registered sandbox and no hand, the runner receives `docker exec -it -u sandbox <container> zsh`, the same argv as at `e049fc78`.",
+        "When `<name>` matches no registered sandbox and exactly one hand across all providers, `agro shell <name>` runs `ssh -t` with the options of `sshOptions`, the `sshDest` of the resolved hand, and the remote command `zsh -l`.",
+        "[A1] On the hand, the shell runs as user `sandbox` with `HOME=/home/sandbox`. A unit test asserts the `sandbox@<host>` destination in the ssh argv. The US-007 transcript shows `sandbox` and `/home/sandbox`.",
+        "[A4] When `<name>` matches a registered sandbox and a hand, the command exits 1 with a message that contains `ambiguous`.",
+        "[A4] When `<name>` matches hands of two providers, the command exits 1 and names each provider.",
+        "[A4] When `<name>` matches nothing, the command exits 1. The error lists the registered sandboxes and the hand names.",
+        "During hand lookup, `agro shell` uses the same fan-out as `agro hands list`. When a provider fails, stderr gets `skipped <provider>: <reason>`, and the lookup continues.",
+        "When no hand matches and a provider failed, the no-match error names the failed provider.",
+        "When the matched hand has a null `sshDest` (`lib/hands/provider.ts:74`), the command exits 1. The message names `agro hands resume <name>`.",
+        "Typecheck passes"
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Accepted in main checkout at 923f7f8b. `pnpm vitest run .agro/cli/src/commands/__tests__/shell-hand.test.ts .agro/cli/src/commands/__tests__/lifecycle.test.ts` exit 0. 1 executed: \"execs into a sandbox that matches no hand with the unchanged docker argv\"; runShell body identical to e049fc78:lifecycle.ts:255-262. 2 executed: \"runs ssh -t to the sshDest of the one matching hand as sandbox with a login zsh\" (argv -t, sshOptions, --, sshDest, zsh -l). 3 [A1] executed (unit): same test asserts sandbox@127.0.0.1; runtime sandbox and /home/sandbox proven by US-007. 4 [A4] executed: \"refuses a name that matches a sandbox and a hand as ambiguous\". 5 [A4] executed: \"refuses a name that matches hands of two providers and names each provider\". 6 [A4] executed: \"lists the registered sandboxes and the hand names when nothing matches\". 7 executed: \"skips a failed provider, keeps looking up, and still finds the hand\" through the real listAllHands. 8 executed: \"names the failed provider in the no-match error\". 9 executed: \"refuses a hand without an ssh destination and names agro hands resume\". 10 executed: `npm --prefix .agro/cli run typecheck` exit 0. Known: `pnpm test` 1 failed (sandbox-routing stale, US-008), 4276 passed. lifecycle.ts imports hands.js dynamically to avoid a hands -> command-table -> lifecycle import cycle.",
+      "dependsOn": [
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+      ],
+      "external": false,
+      "commit": "923f7f8b"
+    },
+    {
+      "id": "US-006",
+      "title": "Documentation, skill, and changelog",
+      "description": "As an agent, I want the docs and the hands skill to describe the change so that I need not read code.",
+      "acceptanceCriteria": [
+        "[D1] `docs/lifecycle-commands.md` documents `agro shell <sandbox|hand>`, the resolution order, `agro hands list` without `--provider`, `--desc`, and `agro hands describe`.",
+        "[D1] `git grep -n` finds `agro shell <sandbox|hand>`, `hands describe`, and `--desc` in `docs/lifecycle-commands.md`.",
+        "[D1] `.agro/skills/hands/SKILL.md` tells the agent to run `agro hands list`, to choose a hand by `DESC`, and to pass `--provider` from the `PROVIDER` column.",
+        "[D1] A `hands-skill.test.ts` case asserts that `SKILL.md` contains `agro hands list` and `PROVIDER`.",
+        "`## [Unreleased]` in `CHANGELOG.md` has entries that name `agro shell`, `agro hands list`, and `agro hands describe`."
+      ],
+      "priority": 6,
+      "passes": true,
+      "notes": "Accepted in main checkout at 7f958e46. 1 [D1] executed: docs/lifecycle-commands.md has section \"Attaching to a sandbox or a hand: `agro shell <sandbox|hand>`\" (line 107) with the resolution order and outcome table, \"List hands across providers\", and \"Hand descriptions\" (--desc, describe); reviewed diff. 2 [D1] executed: `git grep -n -e \"agro shell <sandbox|hand>\" -e \"hands describe\" -e \"--desc\" -- docs/lifecycle-commands.md` exit 0 (lines 60, 107, 109, 537). 3 [D1] executed: SKILL.md diff says to run agro hands list, choose the hand whose DESC matches, and pass --provider from the PROVIDER column. 4 [D1] executed: hands-skill.test.ts \"selects a hand from the cross-provider list by DESC and passes its PROVIDER\"; `pnpm vitest run .agro/scripts/__tests__/hands-skill.test.ts` exit 0. 5 executed: CHANGELOG.md lines 9-19 under ## [Unreleased] name agro shell, agro hands describe, agro hands list. Also the .agro/cli/README.md shell line. ste-check: no findings on new lines (worker-executed). Known: `pnpm test` 1 failed (sandbox-routing stale, US-008), 4277 passed.",
+      "dependsOn": [
+        "US-002",
+        "US-003",
+        "US-005"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/hands/SKILL.md",
+        ".agro/scripts/__tests__/hands-skill.test.ts",
+        "CHANGELOG.md",
+        ".agro/cli/README.md"
+      ],
+      "external": false,
+      "commit": "7f958e46"
+    },
+    {
+      "id": "US-007",
+      "title": "Manual review evidence",
+      "description": "As the operator, I want a command transcript so that I can verify the change before I merge.",
+      "acceptanceCriteria": [
+        "The story writes `.agro/tasks/hand-shell-provider-list/evidence/manual-review.md` from a brain with a Docker socket.",
+        "Before the story creates a hand, the story runs `agro hands list --provider docker`. If that command exits non-zero, the story sets `blocked` and creates nothing.",
+        "The transcript runs `agro hands create --provider docker --name vfy --desc \"verification hand\"`, `agro hands list`, `agro hands list --json`, `agro shell vfy` with `id -un` and `pwd`, `agro hands destroy --provider docker vfy --yes`, and `agro hands list`.",
+        "[A1] [A2] [B1] [B4] The transcript shows `sandbox`, `/home/sandbox`, the `[vfy]` prompt, the `vfy` row with `docker` and `verification hand`, and no `vfy` row after destroy.",
+        "The story deletes hand `vfy` and its `hands.json` key."
+      ],
+      "priority": 7,
+      "passes": true,
+      "notes": "Accepted at 8f388e3c (no tracked change; evidence/manual-review.md is local by .gitignore policy, transcript goes to the PR Manual review). Branch build via PATH shim to .agro/cli/dist/agro.js after `pnpm run build` exit 0, on brain agro-sbx-local with /var/run/docker.sock. 1 executed: evidence file written (224 lines). 2 executed: `agro hands list --provider docker` exit 0 before create. 3 executed: create --desc, list, list --json, `agro shell vfy` under script(1) with id -un and pwd, destroy --yes, list; each exit 0. 4 [A1][A2][B1][B4] executed: advisor checked 03-shell.clean: prompt shows [vfy], id -un prints sandbox, pwd prints /home/sandbox; list row `vfy docker running verification hand`; 05-list-after.log has no vfy. 5 executed: `docker ps -a --filter name=agro-hand-vfy -q` empty and ~/.agro/hands.json is {} (advisor re-ran). Not exercised live: the skipped-provider path, because console and exedev both answered.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004",
+        "US-005",
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/hand-shell-provider-list/evidence/manual-review.md"
+      ],
+      "external": false,
+      "commit": "8f388e3c"
+    },
+    {
+      "id": "US-009",
+      "title": "Probe the VS Code attach inputs",
+      "description": "As the advisor, I want primary-source evidence of what a container must carry so that a VS Code attach lands as `sandbox` in `/home/sandbox`.",
+      "acceptanceCriteria": [
+        "The story writes `.agro/tasks/hand-shell-provider-list/evidence/vscode-attach-probe.md`.",
+        "The evidence names the container-side input that sets the user for \"Dev Containers: Attach to Running Container\", for example a `devcontainer.metadata` label with `remoteUser`. Each claim cites a primary source: VS Code documentation, the Dev Containers specification, or the source of the Dev Containers extension or CLI.",
+        "The evidence states, with a primary source, whether the container can set the attach `workspaceFolder`, and what VS Code opens when the container does not set it.",
+        "The evidence records the exact label key and JSON value that US-010 sets.",
+        "The evidence records `docker inspect` of `agro-hand-mifune` (`Config.User`, `Config.WorkingDir`, `Config.Labels`, `Config.Hostname`, mounts) and the output of `docker diff agro-hand-mifune`.",
+        "The story changes no tracked file and no container."
+      ],
+      "priority": 8,
+      "passes": true,
+      "notes": "Accepted (no tracked change; evidence/vscode-attach-probe.md is local by .gitignore policy). 1 executed: the file exists (559 KB, includes the full docker diff). 2 executed (sources): attach runs the Dev Containers CLI set-up, which reads Config.Labels[\"devcontainer.metadata\"] of the container (devcontainers/cli imageMetadata.ts getImageMetadataFromContainer), so a docker run --label is honored; remoteUser sets the exec user (cli utils.ts: containerUser = remoteUser || Config.User || root); VS Code docs attach-container: remoteUser \"Overrides the user that VS Code runs as\". 3 executed (sources): workspaceFolder is not a label property (containers.dev json_reference marks it without the label tag); attach takes the folder only from the local attached config file (nameConfigs/<container>.json, then imageConfigs/<image>.json), and with none it opens an empty window; the attached config file merges last and wins for remoteUser (containers.dev spec merge logic). 4 executed: label devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]. 5 executed: mifune Config.User root, WorkingDir /home/sandbox, Hostname 60146a6c2528, volume agro-hand-mifune at /home/sandbox, network agro-hands, no devcontainer.metadata label; docker diff 4505 lines (the advisor re-ran and summarized it). The Config.Env read was BLOCKED by the container-inspect guard; the criterion does not require it. 6 executed: git status clean; only inspect and diff ran.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/hand-shell-provider-list/evidence/vscode-attach-probe.md"
+      ],
+      "external": false,
+      "commit": "1a46e857"
+    },
+    {
+      "id": "US-010",
+      "title": "Docker hands carry the VS Code attach input",
+      "description": "As the operator, I want each new docker hand to carry the attach input so that a VS Code attach lands as `sandbox` in `/home/sandbox`.",
+      "acceptanceCriteria": [
+        "`docker run` of `create` and `fork` of the docker provider passes the attach input that US-009 records.",
+        "A unit test asserts the attach input in the `docker run` argv of `create` and of `fork`.",
+        "`.agro/scripts/__tests__/mifunetu-image.test.ts` passes without a change to the `mifunetu` stage of `.devcontainer/Dockerfile`.",
+        "Typecheck passes."
+      ],
+      "priority": 9,
+      "passes": true,
+      "notes": "Accepted in main checkout at a69499da. `pnpm vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts .agro/cli/src/commands/__tests__/hands-docker.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0 (270 tests). 1 executed: start() passes \"--label\", VSCODE_ATTACH_LABEL (devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]); create and fork both run docker run -d through start(); diff reviewed. 2 executed: \"runs the exact capped container for n2 with a published loopback port\", \"fork commits, copies the volume, and runs the copy with the source caps\", \"creates a capped hand and prints its name, status, spec, and SSH port\", \"forks with --name and --spec and prints the fork\". 3 executed: mifunetu-image.test.ts passes; Dockerfile unchanged by this commit. 4 executed: `npm --prefix .agro/cli run typecheck` exit 0. Known: pnpm test 1 failed (sandbox-routing stale, US-008).",
+      "dependsOn": [
+        "US-009",
+        "US-004"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "external": false,
+      "commit": "a69499da"
+    },
+    {
+      "id": "US-011",
+      "title": "Recreate an existing docker hand at the current spec",
+      "description": "As the operator, I want one agro command to bring an existing docker hand to the current spec so that the hand keeps its name and its data.",
+      "acceptanceCriteria": [
+        "A new verb `agro hands recreate <hand>` replaces the container of an existing docker hand with a container from the current `docker run` spec of the provider. The spec includes the attach input, `SANDBOX_NAME`, and the theme seed.",
+        "The new container keeps the hand name, the hand volume mounted at `/home/sandbox`, the hand labels, the spec caps, and the network mode of the old container.",
+        "Before it removes the old container, the verb runs `docker diff` on it. When the diff shows a change outside `/home/sandbox` that the image does not hold, the verb exits 1, lists each path, and changes nothing.",
+        "With the docker-only flag `--discard-container-changes`, the verb lists the same paths, then recreates the container. A unit test proves the refusal without the flag and the recreate with the flag. `--discard-container-changes` on a provider other than `docker` exits 1.",
+        "The verb never deletes the hand volume. A unit test asserts that no `docker volume rm` runs.",
+        "When the provider is not `docker`, the verb exits 1 and names the docker provider.",
+        "`HANDS_VERBS` includes `recreate`. `agro hands --help` and `docs/lifecycle-commands.md` document the verb.",
+        "After a recreate, `agro shell <hand>` connects. A unit test or the US-012 transcript proves this.",
+        "Typecheck passes."
+      ],
+      "priority": 10,
+      "passes": true,
+      "notes": "Accepted in main checkout at 98772e63 (12884ece, repair round 1 98772e63: ignore the provider --init mount point /usr/sbin/docker-init and its parents, so a clean hand recreates without the flag). `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/cli/src/lib/hands .agro/scripts/__tests__/hands-skill.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0. 1 executed: \"discards the listed changes with the flag and swaps the container at the current spec\" asserts run -d argv = runArgv (attach label, SANDBOX_NAME) plus probe and seed; recreate reuses start() and launch(). 2 executed: hands-docker recreate test asserts labels, -v agro-hand-alpha:/home/sandbox, --cpus, --memory, network or port, --user root. 3 executed: \"refuses changes outside /home/sandbox without the discard flag, lists each path sorted, and changes nothing\"; the clean-hand test recreates with nothing listed. 4 executed: refusal and flag tests; it.each \"refuses ... outside the docker provider\". 5 executed: no volume rm asserted in success and failure tests; advisor read the swap and rollback code (docker-provider.ts:828-860): rollback has no volume step, created.volume stays false. 6 executed: it.each console and exedev cases, exit 1 with --provider docker remedy. 7 executed: HANDS_VERBS has recreate; help test \"documents recreate in the help\"; docs/lifecycle-commands.md verb table and Docker hands bullets. 8 executed (unit): hands-docker test runs runShellCommand after recreate and asserts ssh -t ... HostKeyAlias=<new id> ... sandbox@127.0.0.1 zsh -l; live proof in US-012. 9 executed: `npm --prefix .agro/cli run typecheck` exit 0. pnpm test: 1 known failure (sandbox-routing), 4302 passed. | Round 2 (code-review findings 1, 4, 5): fba73e17. Executed by advisor: `pnpm vitest run .agro/cli/src/commands/__tests__/hands .agro/cli/src/lib/hands .agro/scripts/__tests__/hands-skill.test.ts .agro/scripts/__tests__/mifunetu-image.test.ts` exit 0; typecheck exit 0; pnpm test 1 known failure (sandbox-routing), 4309 passed. Tests: \"recreates without the flag when the diff adds only login records and their parents\", \"still lists a real change under /var next to the login records\", \"stops the new container of a stopped hand before it removes the old one\", \"rolls back a stopped hand when the new container does not stop\", \"restores the backup of an interrupted recreate when no container holds the hand name\", \"refuses when the hand name and the backup of an interrupted recreate both hold a container\"; no volume rm asserted. | Reopened round 3: US-012 live run showed that a freshly recreated hand refuses recreate after one ssh login because /run/motd.dynamic and /var/log/wtmp.db are not ignored. Round 3 accepted at cb48c6ba: RUN_WRITES adds /run/motd.dynamic and /var/log/wtmp.db; new docker-provider.test.ts case; advisor ran `pnpm vitest run .agro/cli/src/lib/hands .agro/cli/src/commands/__tests__/hands .agro/cli/src/commands/__tests__/shell-hand.test.ts` exit 0 (733) and typecheck exit 0; live: second `agro hands recreate mifune --provider docker` without the flag exit 0, then `agro shell mifune` connected.",
+      "dependsOn": [
+        "US-010",
+        "US-003",
+        "US-006"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/command-table.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/skills/hands/SKILL.md"
+      ],
+      "external": false,
+      "rounds": 3,
+      "commit": "cb48c6ba"
+    },
+    {
+      "id": "US-012",
+      "title": "Recreate the hand mifune",
+      "description": "As the operator, I want the existing hand `mifune` at the current spec so that VS Code and `agro shell` land as `sandbox` in `/home/sandbox` with the agro prompt.",
+      "acceptanceCriteria": [
+        "The story runs after US-007 and before US-008.",
+        "Before any change, the story runs `docker diff agro-hand-mifune` and records the paths outside `/home/sandbox`. When a path is not in the list that the operator approved on 2026-12-13 (Architectural Decisions), the story sets `blocked`, lists each new path, and stops.",
+        "The story runs `agro hands recreate mifune --provider docker` from the branch build and records the refusal and its path list. Then it runs `agro hands recreate mifune --provider docker --discard-container-changes`. The hand name and the volume of `mifune` are the same before and after.",
+        "`docker inspect agro-hand-mifune` shows the attach input that US-009 records and `SANDBOX_NAME=mifune`.",
+        "`agro shell mifune` with `id -un` and `pwd` shows `sandbox`, `/home/sandbox`, and the `[mifune]` prompt. The transcript goes in `evidence/manual-review.md`."
+      ],
+      "priority": 11,
+      "passes": true,
+      "notes": "Accepted (no tracked change; transcript in evidence/manual-review.md section US-012, gitignored, copied to the PR Manual review). Runs after US-007 and before US-008: reasoned from order. Diff check: `docker diff agro-hand-mifune` exit 0, 4505 lines identical to the US-009 probe; paths outside the approved list set blocked, the operator approved /tmp and /run/motd.dynamic and classified /etc/ssh and /run/sshd.pid as provider state (prd.md Architectural Decisions), blocked cleared. `agro hands recreate mifune --provider docker` (branch build) exit 1, refusal listing 4490 paths. With `--discard-container-changes` exit 0: container id 60146a6c -> 30109550, name agro-hand-mifune, volume agro-hand-mifune at /home/sandbox, volume CreatedAt 2026-12-13T18:36:13Z unchanged, no -recreate-old container left. `docker inspect` shows label devcontainer.metadata=[{\"remoteUser\":\"sandbox\"}]; SANDBOX_NAME not read by inspect because the container-inspect guard forbids Config.Env, reasoned from the [mifune] prompt (sshd SetEnv) and the unit test of -e SANDBOX_NAME. `agro shell mifune` via script -qec exit 0: id -un = sandbox, pwd = /home/sandbox, prompt [mifune]. The live run exposed a login-record refusal on the fresh hand, fixed in US-011 round 3; a second recreate without the flag exit 0 (container 3b165924, same volume) and agro shell reconnected.",
+      "dependsOn": [
+        "US-007",
+        "US-011"
+      ],
+      "files": [
+        ".agro/tasks/hand-shell-provider-list/evidence/manual-review.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-013",
+      "title": "Operator reattaches VS Code to mifune",
+      "description": "As the operator, I want to reattach VS Code to `mifune` so that I confirm the attach user, folder, and prompt.",
+      "acceptanceCriteria": [
+        "The operator closes VS Code and runs \"Dev Containers: Attach to Running Container\" on `agro-hand-mifune`.",
+        "In the VS Code terminal, `id -un` prints `sandbox`, `pwd` prints `/home/sandbox`, and the prompt shows the agro theme with `[mifune]`."
+      ],
+      "priority": 12,
+      "passes": true,
+      "notes": "Operator report, 2026-12-13, through the supervisor: the operator closed VS Code and ran \"Dev Containers: Attach to Running Container\" on agro-hand-mifune. In the VS Code terminal, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, and the prompt showed `[mifune]`. Evidence is the operator report, recorded in evidence/manual-review.md and the PR Manual review. The attach happened before the US-015 recreate of mifune (container 3b165924dc12); the `/tmp/sandbox-code-zsh` files in the US-015 refusal are from that attach. Second operator report, 2026-12-13, through the supervisor: the VS Code attach to the recreated container (d31e2354, after US-015) worked too, so the evidence covers the new container.",
+      "dependsOn": [
+        "US-012"
+      ],
+      "files": [],
+      "external": true
+    },
+    {
+      "id": "US-008",
+      "title": "Re-record the sandbox routing decisions",
+      "description": "As a maintainer, I want the routing replay fixture recorded against the final instruction files so that `sandbox-routing.test.ts` stays green.",
+      "acceptanceCriteria": [
+        "US-008 starts after US-006, after US-012, after each story that edits a file in `instructionFiles`, and after the review step. No later commit changes a file in `instructionFiles`.",
+        "Just before US-008, the task branch merges the current `origin/main`. If `origin/main` changes a file in `instructionFiles` later, the branch merges it again, and US-008 runs again one time within the cap.",
+        "The run follows the replay pattern of `split-sandbox-skill` in an isolated worktree at the final head: frozen provenance, 17 fresh decision-only `claude -p` cases, a `--json-schema` driver, and a no-rerun guard.",
+        "`git diff --exit-code` against the start of the task shows no change to `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` or `.agro/scripts/__tests__/helpers/sandbox-routing.ts`. The run adds no case.",
+        "No hand edit sets `instructionSha256`. The provenance in `decisions.json` equals `sourceProvenance()` at the final head, and `kind` is `observed`.",
+        "`decisions.json` holds 17 records. Each record has `freshContext: true`, `decisionOnly: true`, `executed: false`, and a real `observedModel`. All 17 match the oracle in `cases.json`.",
+        "One rerun of a single flaky case is allowed, and the PR body discloses it. A second mismatch on the same case sets `blocked`.",
+        "The live spend is about 9 USD per round, with a hard cap of 2 rounds. Past the cap, the story sets `blocked`.",
+        "The raw JSON outputs of each round are committed as evidence.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 13,
+      "passes": true,
+      "notes": "Accepted at f0dca5c9 (merged in 4a8ae1b1). Order: ran after US-006, US-011 round 3, US-012, and the review; no later commit changes a file in instructionFiles (reasoned: later commits touch only .agro/tasks). Merge of origin/main just before: `git fetch origin main development` then origin/main = origin/development = e049fc78 = merge base, 0 incoming commits, so no merge commit was needed. Method: `.agro/tasks/hand-shell-provider-list/evidence/replay/replay.mts` copies the split-sandbox-skill driver (only the evidence path and the replay1747- handle prefix differ) in isolated worktree .worktrees/feat/1747-us-008 at 30f42918: `node replay.mts freeze`, `run 1 17`, `build`, all with the wx no-rerun guard and --json-schema. Round 1: R4 returned route hands instead of clarify (same refusal reasoning; label differs); the one allowed single-case rerun was used: R4.json renamed R4.mismatch-1.json (committed, disclosed), `run 4 4` exit 0 matched clarify/agro-hands, `run 8 17` exit 0. One round, total_cost_usd sum 9.9374 over 18 outputs (cap 2 rounds ~20 USD). Advisor checks: `git diff --exit-code e049fc78 -- cases.json helpers/sandbox-routing.ts` exit 0; jq: provenance.kind observed, 17 decisions, each freshContext true, decisionOnly true, executed false, observedModel claude-opus-5-5; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (33 passed; gradeDecisions compares provenance with sourceProvenance() at head); `pnpm test` exit 0 (137 files, 4314 passed, 2 skipped); typecheck exit 0. Raw outputs R1..R17.json, R4.mismatch-1.json, frozen.json committed (force-added, as the precedent).",
+      "dependsOn": [
+        "US-003",
+        "US-006",
+        "US-011",
+        "US-012"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/hand-shell-provider-list/evidence/replay"
+      ],
+      "external": false,
+      "commit": "f0dca5c9",
+      "rounds": 1
+    },
+    {
+      "id": "US-014",
+      "title": "Hide inactive hands in agro hands list",
+      "description": "As the operator, I want `agro hands list` to show only running and paused hands by default so that destroyed hands do not fill the list.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-014, each new test case fails.",
+        "Without `--all`, the `agro hands list` table and `--json` omit each row whose status is `destroyed`, and show each row of any other status. A unit test proves that rows with status `running`, `paused`, `exited`, and `queued` stay visible.",
+        "With `--all`, the table and `--json` show every row, `destroyed` rows included.",
+        "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "The [B5] prune decides from the unfiltered provider rows. A unit test proves that the default listing hides the `destroyed` rows and that console still removes only the names whose rows all have status `destroyed`.",
+        "`--provider <p>` applies the same default filter, and `--provider <p> --all` shows every row of `<p>`.",
+        "`agro hands --help` lists `--all`.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the default filter and `--all`.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0."
+      ],
+      "priority": 14,
+      "passes": true,
+      "notes": "Accepted at fa884bfc (option A). Tests first: advisor ran the 7 new hands.test.ts cases against hands.ts at 05f62399 in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/commands/__tests__/hands.test.ts` exit 1: 7 failed, 338 passed; all 7 failures are the new cases); worktree removed with git-maintenance.sh worktree-remove. Default filter: printHands filters `status !== \"destroyed\"` unless `--all`; tests \"hides destroyed rows by default in the table and --json\" (fan-out) and the two `--provider console` tests prove running, paused, exited, queued stay visible and destroyed is hidden (executed, hands.test.ts exit 0, 345 passed). `--all`: \"shows destroyed rows with --all in the table and --json\" and the `--provider console --all` tests (executed). Hashed files: `git diff --exit-code --stat 05f62399 HEAD -- .agro/skills/hands .agro/skills/validate-agro .agro/skills/worktrees/SKILL.md docs/lifecycle-commands.md .agro/scripts/__tests__/fixtures/sandbox-routing .agro/scripts/__tests__/helpers/sandbox-routing.ts` exit 0; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (33 passed), no fixture change, no second US-008 round. Prune from unfiltered rows: storedDescriptions runs on fanOut.rows before the filter; \"prunes from every console row while the default listing hides destroyed rows\" passes (dead-crow pruned though hidden; twice with one destroyed and one running row keeps its description) (executed). `--provider <p>` default and `--all`: \"hides destroyed rows of the named provider by default and shows them with --all\" (executed). Help: \"lists --all in the help\" asserts `agro hands list [--provider console|exedev|docker] [--all] [--json]` (executed); the old unknown-flag test now uses `--everything`. CHANGELOG: `## [Unreleased]` > Changed names the destroyed default filter and `--all` (reasoned, read in diff). `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4321 passed, 2 skipped).",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "fa884bfc",
+      "rounds": 1
+    },
+    {
+      "id": "US-015",
+      "title": "Docker hand hostname equals its container name",
+      "description": "As the operator, I want the internal hostname of a docker hand to equal its container name so that I can identify the hand from inside it.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-015, each new test case fails.",
+        "The `docker run` argv of `create`, `fork`, and `recreate` of the docker provider passes `--hostname agro-hand-<name>`. A unit test asserts this for each of the three verbs.",
+        "The container name, the volume name, `SANDBOX_NAME`, and the `[<name>]` prompt do not change. The existing tests of these values pass unchanged.",
+        "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the docker hand hostname `agro-hand-<name>`.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.",
+        "Live, the story runs `agro hands recreate mifune --provider docker` from the branch build without the flag. When the refusal lists only paths that the operator approved for discard (the US-012 list, `/run/motd.dynamic`, `/var/log/wtmp.db`, and `/tmp/sandbox-code-zsh` with its `.zlogin`, `.zprofile`, `.zshenv`, and `.zshrc`), the story runs it again with `--discard-container-changes`. When it lists another path outside `/home/sandbox`, the story sets `blocked`, lists each path, and stops. The volume of `mifune` stays the same.",
+        "`docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` prints `agro-hand-mifune`. `hostname` inside `agro shell mifune` prints `agro-hand-mifune`, and the prompt still shows `[mifune]`. The transcript goes in `evidence/manual-review.md`."
+      ],
+      "priority": 15,
+      "passes": true,
+      "notes": "Accepted at 03887027. Tests first: advisor ran the 3 new docker-provider.test.ts cases and the updated shared `runArgv` against docker-provider.ts at a720b9de in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` exit 1: 48 failed, 145 passed; the failures are the 3 new cases and the 45 cases that use `runArgv`); worktree removed with git-maintenance.sh worktree-remove. Argv: `start()` passes `--name agro-hand-<name> --hostname agro-hand-<name>`; tests \"create starts the container with hostname agro-hand-<name>\", \"fork starts the target with hostname agro-hand-<name> and the copy container without it\", \"recreate starts the new container with hostname agro-hand-<name>\" (executed, docker-provider.test.ts exit 0). Names unchanged: container, volume, SANDBOX_NAME and prompt tests pass unchanged. Hashed files: `git diff --exit-code a720b9de -- <instructionFiles> .agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` exit 0; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (33 passed). CHANGELOG `## [Unreleased]` › `### Changed` names the hostname `agro-hand-<name>`. `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4324 passed, 2 skipped). Live (branch build, `npm --prefix .agro/cli run build` exit 0): `agro hands recreate mifune --provider docker` without the flag exit 1, 33 paths, no change; 5 paths (`/tmp/sandbox-code-zsh` and its zsh files) were outside the approved list, so the story set blocked. After operator approval a rerun without the flag printed the same 33 paths (exit 1), and `agro hands recreate mifune --provider docker --discard-container-changes` exit 0. Volume agro-hand-mifune CreatedAt 2026-12-13T18:36:13Z before and after. `docker inspect --format '{{.Config.Hostname}}' agro-hand-mifune` printed `agro-hand-mifune` (was 3b165924dc12); inside `agro shell mifune`, `hostname` printed `agro-hand-mifune`, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`, prompt `sandbox@agro-hand-mifune:~$ [mifune]`. Transcript in evidence/manual-review.md and the PR Manual review.",
+      "dependsOn": [
+        "US-011",
+        "US-012"
+      ],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "03887027",
+      "rounds": 1
+    },
+    {
+      "id": "US-016",
+      "title": "Describe a hand without naming its provider",
+      "description": "As the operator, I want `agro hands describe <hand> \"<text>\"` without `--provider` to find the hand on any provider so that I do not get a raw HTTP 404 from console for a docker or exe.dev hand.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-016, each new test case fails.",
+        "Without `--provider`, `describe` ignores `hands.provider` and runs the same fan-out as `agro shell <name>` (`listAllHands` over the console, exedev, and docker sources; `--operator` passes through to console). It matches rows by `handName`. When the matching rows are on exactly one provider, it stores `<text>` under that provider, prints `described <hand>`, and exits 0. A unit test proves this for a docker hand and an exedev hand while `hands.provider` is unset or `console`.",
+        "When the matching rows are on two or more providers, `describe` exits 1, names each provider in stderr, and writes nothing. A unit test proves this.",
+        "When no row matches, `describe` exits 1 with a message that names the hand as not found, lists the hand names it saw, and names each provider that failed (as `agro shell` does). The output contains no `HTTP` and no `404`, and nothing is written. A unit test proves this.",
+        "With `--provider <p>`, `describe` behaves as before: it resolves the hand with `<p>` only. The existing `--provider` describe tests pass unchanged.",
+        "`agro hands --help` says that `describe` without `--provider` finds the hand on any provider.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the cross-provider lookup of `agro hands describe`.",
+        "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.",
+        "Live, after the branch build: `agro hands describe mifune \"<text>\"` without `--provider` exits 0, where `<text>` is the current description of `mifune` from `agro hands list --json`, so the operator's text stays the same. `agro hands list` then shows that description on the `mifune` row. The transcript goes in `evidence/manual-review.md` and the PR Manual review."
+      ],
+      "priority": 16,
+      "passes": true,
+      "notes": "Accepted at ceced098 (8bb25334 plus a test-intent fixup). Tests first: advisor ran the new hands.test.ts against the code at d6353e67 in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/commands/__tests__/hands.test.ts` exit 1: 7 failed, 345 passed; all 7 failures are the new \"agro hands describe without --provider\" cases); worktree removed with git-maintenance.sh worktree-remove. Lookup: `runHands` routes `describe` without `--provider` to `runDescribeAll`, which runs `listAllHands` over `handSources` (with `--operator`) and matches with the shared `handsNamed`, also used by `agro shell`; tests \"finds alpha on docker while hands.provider is undefined|console\" and \"finds vm-a on exedev while hands.provider is undefined|console\" (executed, exit 0). Two providers: \"exits 1, names each provider, and writes nothing when the name is on two providers\". Not found: \"exits 1 with a not-found message, the seen hands, and the failed providers\" asserts no `HTTP` and no `404`. `--provider`: unchanged path; two existing tests that relied on the default console provider now pass `--provider console` (their assertions unchanged), and \"uses hands.provider from the host config\" was renamed to \"ignores hands.provider from the host config and finds the hand on its provider\". Help: the Descriptions paragraph names the lookup (help test). CHANGELOG `### Changed` names it. Hashed files: `git diff --exit-code d6353e67 -- <instructionFiles> sandbox-routing fixtures and helper` exit 0; `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exit 0 (with hands and shell-hand tests: 394 passed). `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4331 passed, 2 skipped). Live (build exit 0): `agro hands describe mifune \"<current text>\"` without `--provider` printed `described mifune`, exit 0; `agro hands list` showed the text on the mifune row. Transcript in evidence/manual-review.md and the PR Manual review.",
+      "dependsOn": [
+        "US-003",
+        "US-014"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        "CHANGELOG.md"
+      ],
+      "external": false,
+      "commit": "ceced098",
+      "rounds": 1
+    },
+    {
+      "id": "US-017",
+      "title": "Attach to a hand that has no zsh",
+      "description": "As the operator, I want `agro shell <hand>` to start a login shell on a hand without zsh so that the attach to an exe.dev VM does not end in `zsh: command not found`.",
+      "acceptanceCriteria": [
+        "The worker writes the tests first. At the head before US-017, each new test case fails.",
+        "`agro shell <hand>` still runs `ssh -t <ssh options> -- <ssh destination> <remote command>`. A unit test asserts `-t` and the remote command in the argv.",
+        "The remote command is one POSIX `sh` command line. It runs `exec zsh -l` when `command -v zsh` finds zsh. Otherwise it runs the login shell of the user (`\"${SHELL:-/bin/sh}\" -l`).",
+        "A unit test runs the remote command with `/bin/sh -c` and a `PATH` that has a stub `zsh`, and proves that the stub `zsh` runs with `-l`. A docker hand has zsh, so the attach keeps zsh and the agro theme.",
+        "A unit test runs the remote command with `/bin/sh -c`, a `PATH` without `zsh`, and `SHELL` set to a stub shell. It proves that the stub shell runs with `-l`, that the exit status is the status of the stub shell, and that stderr does not contain `command not found`.",
+        "`agro hands --help` or `agro --help` (where `agro shell <hand>` is described) names the fallback to the login shell, if it names `zsh -l` today.",
+        "`## [Unreleased]` in `CHANGELOG.md` names the fallback.",
+        "No file in `instructionFiles` changes, and `.agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json` does not change. `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.",
+        "`npm --prefix .agro/cli run typecheck` and `pnpm test` exit 0.",
+        "Live, after the branch build: `agro shell mifune` still shows the `[mifune]` prompt, and `echo $0` prints a zsh login shell. The exe.dev attach needs a real terminal, so the operator runs it (the command is in the PR Manual review)."
+      ],
+      "priority": 17,
+      "passes": true,
+      "notes": "Accepted at 84be0e05. Tests first: advisor ran the new shell-hand.test.ts against the code at d198c952 in a temporary detached worktree (`pnpm exec vitest run .agro/cli/src/commands/__tests__/shell-hand.test.ts` exit 1: 3 failed, 8 passed; the failures are the argv case and the two new cases that run the remote command); worktree removed with git-maintenance.sh worktree-remove. Argv: `sshToHand` runs `ssh -t <sshOptions> -- <dest> HAND_LOGIN_SHELL`; test \"runs ssh -t to the sshDest of the one matching hand as sandbox with a login zsh\" (executed, exit 0). Remote command: `command -v zsh >/dev/null 2>&1 && exec zsh -l; exec \"${SHELL:-/bin/sh}\" -l`. Test \"runs the stub zsh with -l when zsh is on PATH\" runs it with `/bin/sh -c` and a stub zsh (stdout `stub-zsh -l`, exit 0). Test \"falls back to SHELL with -l and its exit status when zsh is not on PATH\" (stub shell prints `stub-login-shell -l`, exit 7, stderr has no `command not found`). Existing tests: the shell-hand argv and one hands-docker.test.ts argv (advisor approved the edit of that file outside the first file list) now expect `HAND_LOGIN_SHELL`. Help: `agro shell` help in cli.ts names the fallback. CHANGELOG `### Changed` names it. Hashed files: `git diff --exit-code d198c952 -- <instructionFiles> sandbox-routing fixtures and helper` exit 0; sandbox-routing, shell-hand, hands-docker and hands tests exit 0 (442 passed). `npm --prefix .agro/cli run typecheck` exit 0; `pnpm test` exit 0 (137 files, 4333 passed, 2 skipped). Live (build exit 0): `agro shell mifune` showed the prompt `sandbox@agro-hand-mifune:~$ [mifune]`; `echo $0` printed `zsh`, `[[ -o login ]]` was true, `hostname` printed `agro-hand-mifune`, `id -un` printed `sandbox`, `pwd` printed `/home/sandbox`. Live exe.dev (supervisor direction; the operator saved the host key, so BatchMode ssh works): `printf 'echo $0; id -un; pwd; exit\\n' | script -qec 'agro shell agro-sbx-dev-001' /dev/null` exit 0; `echo $0` printed `/bin/bash`, `id -un` printed `exedev`, `pwd` printed `/home/exedev`, `exit` printed `logout` (login shell), no `command not found`. Read-only on the VM. So `/bin/sh` (unit tests), zsh (live mifune) and bash (live exe.dev) all ran the command.",
+      "dependsOn": [
+        "US-005"
+      ],
+      "files": [
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        "CHANGELOG.md",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
+      ],
+      "external": false,
+      "commit": "84be0e05",
+      "rounds": 1
+    }
+  ],
+  "pr": 1748,
+  "blocked": null,
+  "reviewed": "84be0e05"
+}
