@@ -83,8 +83,9 @@
         "`pnpm test` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "c6745e735ac9c2b52a18e8cb6fc128bab84f7993",
+      "notes": "Executed: wrote STE-clean docs/harnesses/pi-roam.md with all 7 required sections and US-001 measured values (127.0.0.1:8799, 1.10.0, ~520M, self-daemonizing + agent-pi-roam foreground option, both .pi/skills and .agents/skills discovery); updated docs/harnesses/overview.md, docs/harnesses/pi.md, docs/README.md, README.md, docs/connecting.md, docs/security-considerations.md, and CHANGELOG.md; git diff origin/development -- docs/lifecycle-commands.md empty (exit 0); ste-check.sh docs/harnesses/pi-roam.md no findings (exit 0); vitest docs-reference.test.ts + harness-catalog.test.ts + docs.test.ts (122/122 passed, exit 0).",
       "dependsOn": [
         "US-001",
         "US-002"
