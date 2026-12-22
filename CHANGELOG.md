@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.53.0] - 2026-12-22
+
 ### Added
 
 - Add private-network `sshProxy` support to the console provider so `agro node` list, create, exec, shell, and fetch connect via the proxy host, user, and port when `sshHost` is null ([#1827](https://github.com/mifunedev/agro/pull/1827)).
