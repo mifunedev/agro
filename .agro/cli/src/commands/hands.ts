@@ -607,7 +607,10 @@ function printRunning(io: HandsIO, hand: Hand, providerId: HandProviderId): void
     io.stdout(`name: ${hand.id}\nssh host: ${hand.sshHost ?? "-"}\n`);
     return;
   }
-  io.stdout(`index: ${hand.index ?? "-"}\nalias: ${hand.alias ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n`);
+  io.stdout(
+    `index: ${hand.index ?? "-"}\nalias: ${hand.alias ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n` +
+      (hand.sshPort === undefined ? "" : `ssh port: ${hand.sshPort}\n`),
+  );
 }
 
 function oneHand(tokens: string[], allowed: string[]): { ok: true; ref: string } | { ok: false; error: string } {
@@ -761,7 +764,17 @@ function providerRow(provider: HandProviderId, hand: Hand, run: LifecycleRunner)
     return { name: handName(hand), status, spec, sshHost, sshPort: hand.sshPort ?? null, installSet: handInstallSet(run, hand) };
   }
   const { id, index, alias, name, profile, status, spec, sshHost } = hand;
-  return { id, index: index === null ? null : Number(index), alias, name, profile, status, spec, sshHost };
+  return {
+    id,
+    index: index === null ? null : Number(index),
+    alias,
+    name,
+    profile,
+    status,
+    spec,
+    sshHost,
+    ...(hand.sshPort === undefined ? {} : { sshPort: hand.sshPort }),
+  };
 }
 
 function rowSize({ provider, hand }: ListedHand): string | null {
@@ -1015,11 +1028,17 @@ const DESKTOP_NEXT_STEPS =
   "next: sudo passwd sandbox\n" +
   "next: open the Connect card of the hand in the console and download the .rdp file\n";
 
+function sshCommand(hand: Hand): string | null {
+  if (hand.sshDest === null) return null;
+  return hand.sshPort === undefined ? `ssh ${hand.sshDest}` : `ssh -p ${hand.sshPort} ${hand.sshDest}`;
+}
+
 function printDesktop(io: HandsIO, hand: Hand, state: DesktopState): void {
   const address = rdpAddress(state);
+  const ssh = sshCommand(hand);
   io.stdout(
     `desktop: ${state.rdpListening ? `xrdp listening${address === null ? "" : ` on ${address}`}` : "xrdp not listening"}\n` +
-      (hand.sshDest === null ? "" : `next: ssh ${hand.sshDest}\n`) +
+      (ssh === null ? "" : `next: ${ssh}\n`) +
       DESKTOP_NEXT_STEPS,
   );
 }
@@ -1033,7 +1052,7 @@ function createdLine(hand: Hand, desktop?: DesktopState): string {
     status: hand.status,
     spec: hand.spec,
     sshHost: hand.sshHost,
-    ssh: hand.status === "running" && hand.sshDest !== null ? `ssh ${hand.sshDest}` : null,
+    ssh: hand.status === "running" ? sshCommand(hand) : null,
     ...(desktop === undefined
       ? {}
       : { desktop: { rdpListening: desktop.rdpListening, tailnetName: desktop.tailnetName, rdpAddress: rdpAddress(desktop) } }),

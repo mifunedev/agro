@@ -271,3 +271,124 @@ describe("console provider create with an idle timeout", () => {
     });
   });
 });
+
+describe("console provider sshProxy resolution", () => {
+  it("keeps sandbox@<sshHost> for a public node without alias", async () => {
+    const { provider } = fakeConsole([
+      { status: 200, body: { node: { id: UUID, orgIndex: 7, alias: null, status: "running", sshHost: "203.0.113.10" } } },
+    ]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value).toMatchObject({
+      sshHost: "203.0.113.10",
+      sshDest: "sandbox@203.0.113.10",
+      hostKeyAlias: UUID,
+    });
+    expect(resolved.value.sshPort).toBeUndefined();
+  });
+
+  it("keeps sandbox@<alias> for a public node with alias even if sshProxy is present", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: {
+          node: {
+            id: UUID,
+            orgIndex: 7,
+            alias: "otter",
+            status: "running",
+            sshHost: "203.0.113.10",
+            sshProxy: { host: "ssh.mifune.dev", port: 2222, user: "otter" },
+          },
+        },
+      },
+    ]);
+    const resolved = await provider.resolve("otter");
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value).toMatchObject({
+      sshHost: "otter",
+      sshDest: "sandbox@otter",
+      hostKeyAlias: `${UUID}.tailscale`,
+    });
+    expect(resolved.value.sshPort).toBeUndefined();
+  });
+
+  it("resolves private-network node with standard port 22 to user@host and omits sshPort", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: {
+          node: {
+            id: UUID,
+            orgIndex: 7,
+            alias: "otter",
+            status: "running",
+            sshHost: null,
+            sshProxy: { host: "ssh.mifune.dev", port: 22, user: "otter" },
+          },
+        },
+      },
+    ]);
+    const resolved = await provider.resolve("otter");
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value).toMatchObject({
+      sshHost: "ssh.mifune.dev",
+      sshDest: "otter@ssh.mifune.dev",
+      hostKeyAlias: UUID,
+    });
+    expect(resolved.value.sshPort).toBeUndefined();
+  });
+
+  it("resolves private-network node with custom port and sets sshPort", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: {
+          node: {
+            id: UUID,
+            orgIndex: 7,
+            alias: "otter",
+            status: "running",
+            sshHost: null,
+            sshProxy: { host: "ssh.mifune.dev", port: 2222, user: "otter" },
+          },
+        },
+      },
+    ]);
+    const resolved = await provider.resolve("otter");
+    expect(resolved.ok).toBe(true);
+    if (!resolved.ok) return;
+    expect(resolved.value).toMatchObject({
+      sshHost: "ssh.mifune.dev",
+      sshDest: "otter@ssh.mifune.dev",
+      sshPort: 2222,
+      hostKeyAlias: UUID,
+    });
+  });
+
+  it("returns null sshHost and sshDest when both sshHost and sshProxy are absent or null", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: {
+          nodes: [
+            { id: UUID, orgIndex: 7, alias: "otter", status: "paused", sshHost: null, sshProxy: null },
+            { id: "n2", orgIndex: 8, alias: "heron", status: "provisioning", sshHost: null },
+            { id: "n3", orgIndex: 9, alias: "bad", status: "running", sshHost: null, sshProxy: { host: "ssh.mifune.dev", port: 0, user: "bad" } },
+          ],
+        },
+      },
+    ]);
+    const listed = await provider.list();
+    expect(listed.ok).toBe(true);
+    if (!listed.ok) return;
+    for (const hand of listed.value) {
+      expect(hand.sshHost).toBeNull();
+      expect(hand.sshDest).toBeNull();
+      expect(hand.sshPort).toBeUndefined();
+    }
+  });
+});

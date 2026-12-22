@@ -42,6 +42,12 @@ export interface ConsolePollDeps extends ConsoleFetchDeps {
   timeoutMs: number;
 }
 
+export interface ConsoleSshProxy {
+  host: string;
+  port: number;
+  user: string;
+}
+
 export interface ConsoleNode {
   id: string;
   name: string | null;
@@ -53,6 +59,7 @@ export interface ConsoleNode {
   alias: string | null;
   spec: string | null;
   sshHost: string | null;
+  sshProxy?: ConsoleSshProxy | null;
 }
 
 export type ApiResult =
@@ -154,6 +161,17 @@ export function asText(value: unknown): string | null {
   return null;
 }
 
+function asSshProxy(value: unknown): ConsoleSshProxy | null {
+  const record = asRecord(value);
+  const host = asText(record?.host);
+  const user = asText(record?.user);
+  const port = record?.port;
+  if (host === null || user === null || typeof port !== "number" || !Number.isInteger(port) || port < 1 || port > 65535) {
+    return null;
+  }
+  return { host, port, user };
+}
+
 export function toNode(value: unknown): ConsoleNode | undefined {
   const outer = asRecord(value);
   const record = asRecord(outer?.node) ?? outer;
@@ -170,6 +188,7 @@ export function toNode(value: unknown): ConsoleNode | undefined {
     alias: asText(record.alias) ?? asText(record.slug),
     spec: asText(record.spec),
     sshHost: asText(record.sshHost),
+    sshProxy: asSshProxy(record.sshProxy),
   };
 }
 
