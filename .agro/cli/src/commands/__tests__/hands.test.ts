@@ -3577,3 +3577,92 @@ describe("agro hands update", () => {
     expect(f.runner.calls).toEqual([]);
   });
 });
+
+describe("console private-network sshProxy commands", () => {
+  const PRIVATE_PORT_22 = {
+    id: "priv-1",
+    orgIndex: 4,
+    alias: "quiet-otter",
+    name: "worker-a",
+    profile: "sandbox",
+    status: "running",
+    spec: "n4",
+    sshHost: null,
+    sshProxy: { host: "ssh.mifune.dev", port: 22, user: "quiet-otter" },
+  };
+  const PRIVATE_CUSTOM_PORT = {
+    ...PRIVATE_PORT_22,
+    id: "priv-2",
+    orgIndex: 5,
+    alias: "swift-fox",
+    sshProxy: { host: "ssh.mifune.dev", port: 2222, user: "swift-fox" },
+  };
+
+  it("exec connects to user@host without Port= on port 22 and passes -o Port=2222 on custom port", async () => {
+    const ran: { cmd: string; args: string[] }[] = [];
+    const run: LifecycleRunner = (cmd, args) => {
+      ran.push({ cmd, args });
+      return { status: 0 };
+    };
+    const f22 = harness([{ status: 200, body: { node: PRIVATE_PORT_22 } }], { run });
+    expect(await runHands(["exec", "quiet-otter", "--provider", "console", "--", "whoami"], f22.io, f22.deps)).toBe(0);
+    expect(ran[0]).toEqual({
+      cmd: "ssh",
+      args: ["-o", "StrictHostKeyChecking=accept-new", "-o", "HostKeyAlias=priv-1", "--", "quiet-otter@ssh.mifune.dev", "whoami"],
+    });
+
+    const f2222 = harness([{ status: 200, body: { node: PRIVATE_CUSTOM_PORT } }], { run });
+    expect(await runHands(["exec", "swift-fox", "--provider", "console", "--", "whoami"], f2222.io, f2222.deps)).toBe(0);
+    expect(ran[1]).toEqual({
+      cmd: "ssh",
+      args: [
+        "-o",
+        "StrictHostKeyChecking=accept-new",
+        "-o",
+        "HostKeyAlias=priv-2",
+        "-o",
+        "Port=2222",
+        "--",
+        "swift-fox@ssh.mifune.dev",
+        "whoami",
+      ],
+    });
+  });
+
+  it("fetch propagates custom sshProxy port through GIT_SSH_COMMAND and accepts matching proxy host", async () => {
+    const gitCalls: { args: string[]; gitSsh?: string }[] = [];
+    const run: LifecycleRunner = (_cmd, args, opts) => {
+      gitCalls.push({ args, gitSsh: opts?.env?.GIT_SSH_COMMAND });
+      if (args.includes("get-url")) return { status: 0, stdout: "swift-fox@ssh.mifune.dev:projects/acme/widget\n" };
+      return { status: 0 };
+    };
+    const f = harness([{ status: 200, body: { node: PRIVATE_CUSTOM_PORT } }], {
+      run,
+      exists: () => true,
+    });
+    expect(await runHands(["fetch", "swift-fox", "--provider", "console", "--project", "acme/widget"], f.io, f.deps)).toBe(0);
+    const fetchCall = gitCalls.find((call) => call.args.includes("fetch"));
+    expect(fetchCall?.gitSsh).toBe("ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=priv-2 -o Port=2222");
+  });
+
+  it("list --json and create --json surface sshHost, sshPort, and ssh command for private nodes", async () => {
+    const fl = harness([{ status: 200, body: { nodes: [PRIVATE_PORT_22, PRIVATE_CUSTOM_PORT] } }]);
+    expect(await runHands(["list", "--provider", "console", "--json"], fl.io, fl.deps)).toBe(0);
+    const rows = JSON.parse(fl.stdout());
+    expect(rows[0]).toMatchObject({ id: "priv-1", sshHost: "ssh.mifune.dev" });
+    expect(rows[0]).not.toHaveProperty("sshPort");
+    expect(rows[1]).toMatchObject({ id: "priv-2", sshHost: "ssh.mifune.dev", sshPort: 2222 });
+
+    const fc = harness([{ status: 201, body: { node: PRIVATE_CUSTOM_PORT } }]);
+    expect(await runHands(["create", "--provider", "console", "--json"], fc.io, fc.deps)).toBe(0);
+    expect(JSON.parse(fc.stdout())).toMatchObject({
+      id: "priv-2",
+      sshHost: "ssh.mifune.dev",
+      ssh: "ssh -p 2222 swift-fox@ssh.mifune.dev",
+    });
+
+    const fcText = harness([{ status: 201, body: { node: PRIVATE_CUSTOM_PORT } }]);
+    expect(await runHands(["create", "--provider", "console"], fcText.io, fcText.deps)).toBe(0);
+    expect(fcText.stdout()).toContain("ssh host: ssh.mifune.dev\nssh port: 2222\n");
+  });
+});

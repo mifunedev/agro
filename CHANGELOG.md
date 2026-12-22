@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Add private-network `sshProxy` support to the console provider so `agro node` list, create, exec, shell, and fetch connect via the proxy host, user, and port when `sshHost` is null ([#1827](https://github.com/mifunedev/agro/pull/1827)).
 - Add the `pi-roam` harness to `agro harness install` with non-interactive `--yes --no-enroll` installation, clean uninstall, and documentation ([#1826](https://github.com/mifunedev/agro/pull/1826)).
 - Add Antigravity CLI `PreToolUse` security hooks (secret-exposure and `cc-safety-net`) via `.agro/hooks/agy-hooks.json`, linked at `.agents/hooks.json` and seeded to `~/.gemini/config/` ([#1787](https://github.com/mifunedev/agro/issues/1787)).
 - Add Microsoft Teams Incoming Webhook support (`AGRO_ESCALATE_TEAMS_WEBHOOK_URL`) to `agro escalate`, taking priority over Slack when configured and posting an Adaptive Card ([#1785](https://github.com/mifunedev/agro/issues/1785)).
