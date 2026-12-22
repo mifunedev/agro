@@ -34,6 +34,7 @@
     "overrides": {
       "esbuild": "^0.28.1",
       "nanoid": "^3.3.17",
+      "parse5": ">=8.1.1",
       "postcss": "^8.5.18",
       "semver": ">=7.8.6",
       "terser": "^5.51.3",
