@@ -10,7 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Changed
 
-- Default Claude Code to `claude-opus-5-6[1m]`, Codex to `gpt-6.3-astra` (Codex 0.178.0 or later), and Pi to `google-ai-ultra/gemini-4-neon`; sign in with `/login google-ai-ultra` in Pi ([#1829](https://github.com/mifunedev/agro/issues/1829)).
+- Default Claude Code to `claude-opus-5-6[1m]` and Codex to `gpt-6.3-astra`, which needs Codex 0.178.0 or later ([#1829](https://github.com/mifunedev/agro/issues/1829)).
 
 ## [0.53.0] - 2026-12-22
 

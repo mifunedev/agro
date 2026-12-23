@@ -1,6 +1,4 @@
 {
-  "defaultProvider": "google-ai-ultra",
-  "defaultModel": "gemini-4-neon",
   "defaultThinkingLevel": "medium",
   "theme": "dark",
   "retry": {
