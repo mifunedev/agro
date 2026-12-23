@@ -67,7 +67,7 @@ Run interactive sessions in Herdr so the session survives a disconnect: `agro to
 
 ## Auto-compaction window
 
-The top-level [`autoCompactWindow`](https://code.claude.com/docs/en/settings-reference#autocompactwindow) key in the harness `.claude/settings.json` has the value `400000`. Sessions that start in the harness checkout with the 1M model `claude-opus-5-5[1m]` compact at 400k tokens. A project clone under `projects/` with its own `.claude/settings.json` keeps its own window. A model with a smaller context window compacts at its own limit.
+The top-level [`autoCompactWindow`](https://code.claude.com/docs/en/settings-reference#autocompactwindow) key in the harness `.claude/settings.json` has the value `400000`. Sessions that start in the harness checkout with the 1M model `claude-opus-5-6[1m]` compact at 400k tokens. A project clone under `projects/` with its own `.claude/settings.json` keeps its own window. A model with a smaller context window compacts at its own limit.
 
 Claude Code can show the startup offer "Autocompact now defaults to 400k tokens". The offer shows only when no environment override and no settings file other than user settings sets a window. The project key sets the window, so sessions skip the offer and unattended launches do not stop.
 

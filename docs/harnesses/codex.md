@@ -33,6 +33,26 @@ agro harness install codex     # or re-run the door
 
 Both write to `/home/sandbox/.local`, because the sandbox exports `NPM_CONFIG_PREFIX` as that prefix. Do not use `sudo`: `codex` is not on sudo's `secure_path`, and a root-owned install would leave the home volume.
 
+## Default model
+
+The project `.codex/config.toml` sets `model = "gpt-6.3-astra"` with `model_reasoning_effort = "medium"`.
+`gpt-6.3-astra` requires Codex `0.178.0` or later. Check the version with `codex --version`.
+To upgrade, run `agro harness install codex` or `codex update` in the sandbox.
+
+An older Codex does not know the model. Codex `0.164.0` printed this message and continued with fallback metadata:
+
+```text
+Model metadata for `gpt-6.3-astra` not found. Defaulting to fallback metadata; this can degrade performance and cause issues.
+```
+
+To check the default, sign in to Codex, then run the command below at the checkout root. Omit the `-m` flag so that Codex uses the project config:
+
+```bash
+codex exec --json 'Reply with the single word: ok'
+```
+
+The `turn.completed` event follows the answer, and no `Model metadata … not found` error appears.
+
 ## Uninstall
 
 ```bash
