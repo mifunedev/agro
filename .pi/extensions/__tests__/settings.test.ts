@@ -24,11 +24,11 @@ function packageIdentity(spec: string): string {
 }
 
 describe("project Pi settings", () => {
-  it("sets medium thinking without pinning a default provider or model", () => {
+  it("defaults to Gemini 4 Neon on the Google AI Ultra plan with medium thinking", () => {
     const settings = readPiSettings();
 
-    expect(settings.defaultProvider).toBeUndefined();
-    expect(settings.defaultModel).toBeUndefined();
+    expect(settings.defaultProvider).toBe("google-ai-ultra");
+    expect(settings.defaultModel).toBe("gemini-4-neon");
     expect(settings.defaultThinkingLevel).toBe("medium");
   });
 

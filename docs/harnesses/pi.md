@@ -7,7 +7,7 @@ title: "Pi"
 Pi is a customizable coding harness. Install Pi with `agro harness install pi`.
 For a browser UI and multiplayer server over Pi, see [Pi Roam](./pi-roam.md).
 
-This checkout sets no project `defaultProvider` or `defaultModel`, so Pi uses the operator's configuration or model selection with `medium` thinking.
+This checkout sets the project default model to `google-ai-ultra/gemini-4-neon` (Gemini 4 Neon on the Google AI Ultra plan) with `medium` thinking. The `google-ai-ultra` provider requires Pi `1.9.0` or later.
 
 ## Install
 
@@ -43,6 +43,19 @@ ssh -L 1455:localhost:1455 user@your-host
 ```
 
 This login flow is Pi-specific. Codex has its own headless path (`codex login --device-auth`) and needs no port 1455. See [Codex § Authentication](./codex.md#authentication).
+
+### Google AI Ultra
+
+To use the default model, sign in to the Google AI Ultra plan once inside the sandbox:
+
+1. Run `/login google-ai-ultra` in Pi.
+2. Continue in the browser with the Google account for the plan.
+3. Wait for "Google AI Ultra plan connected".
+
+Google ends the sign-in after 7 days. When the sign-in ends, run `/login google-ai-ultra` again.
+If Pi has no Google AI Ultra sign-in, or the Pi version has no `google-ai-ultra` provider, Pi uses the first available signed-in model without a message.
+In a test with Pi `1.10.0` and only `openai-codex` signed in, `pi -p` used `openai-codex/gpt-6.2-sol` and exited 0.
+To choose another model for one run, use `pi --model <provider/id>`.
 
 ## Clipboard in Herdr
 

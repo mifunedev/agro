@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Changed
+
+- Default Claude Code to `claude-opus-5-6[1m]` and Pi to `google-ai-ultra/gemini-4-neon`; sign in with `/login google-ai-ultra` in Pi to use the new Pi default ([#1829](https://github.com/mifunedev/agro/issues/1829)).
+
 ## [0.53.0] - 2026-12-22
 
 ### Added
