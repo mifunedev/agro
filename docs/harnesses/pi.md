@@ -53,7 +53,7 @@ To use the default model, sign in to the Google AI Ultra plan once inside the sa
 3. Wait for "Google AI Ultra plan connected".
 
 Google ends the sign-in after 7 days. When the sign-in ends, run `/login google-ai-ultra` again.
-Pi needs a Google AI Ultra sign-in and a version with the `google-ai-ultra` provider. If either is missing, Pi starts without a message on the default model of another signed-in provider.
+The default model needs a Google AI Ultra sign-in and a Pi version with the `google-ai-ultra` provider. If either is missing, Pi starts without a message on the default model of another signed-in provider.
 The project default also replaces your own `defaultModel`: Pi does not fall back to it.
 In a test with Pi `1.10.0` and only `openai-codex` signed in, `pi -p` used `openai-codex/gpt-6.2-sol` and exited 0. Without the project default, the same run used `openai-codex/gpt-6.1-sol`.
 To choose another model for one run, use `pi --model <provider/id>`.
