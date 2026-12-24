@@ -311,7 +311,9 @@ export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
 Usage:
   ${bin} node shell [name]
 
-Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a registry entry
+Runs \`docker exec -it -u <user> <container> zsh\`. <user> is the node user from
+the container label \`agro.node.user\`. A node without the label is reached as
+\`sandbox\`. [name] is a registry entry
 under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox, or from inside a checkout a sandbox was created for, it can be
 omitted. The container is the
