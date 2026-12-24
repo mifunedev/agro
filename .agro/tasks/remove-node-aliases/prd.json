@@ -5,6 +5,7 @@
   "description": "Remove the agro hands, agro shell, and agro destroy aliases for v0.55.0; each becomes a retired verb that names its agro node replacement.",
   "issue": 1840,
   "pr": 1841,
+  "blocked": "Operator decision needed: retiring --docker-socket also removes the hand-to-brain graduation `agro node recreate <hand> --docker-socket` (keeps name and volume; docs/lifecycle-commands.md lines 50 and 1163, banner next step in tier-banner.sh:37). recreate has no --profile brain today. A (recommended): add `agro node recreate <hand> --profile brain` as the replacement, so the refusal names it and graduation stays. B: drop graduation; the refusal names `agro node create --provider docker --name <name> --profile brain`, and a hand cannot become a brain in place.",
   "review": true,
   "userStories": [
     {
@@ -18,7 +19,8 @@
         "`aliasNotice`, `destroyAliasNotice`, and `handsAliasNotice` no longer exist in `.agro/cli/src`.",
         "For a name with a registry entry, `agro node destroy <name>` still runs the registry teardown: `docker-compose.sh down -v`, the typed-name confirmation, and the removal of the entry. The existing destroy tests pass with the `agro node destroy` form.",
         "Each host-only refusal and each hint that named `agro destroy` or `agro shell` names `agro node destroy` or `agro node shell`.",
-        "A test in `.agro/cli/src/__tests__/retired-verbs.test.ts` fails on the base commit `8727c05a` and passes on the branch.",
+        "With `--docker-socket`, each verb that took the flag exits 1, runs nothing, and prints a refusal that names `--profile brain`. The help has no `--docker-socket` alias line.",
+        "A test in `.agro/cli/src/__tests__/retired-verbs.test.ts` fails on the base commit `8727c05a` and passes on the branch. A test of the `--docker-socket` refusal fails on `8727c05a` and passes on the branch.",
         "`pnpm run typecheck`, `pnpm run build:harness`, and `pnpm exec vitest run .agro/cli` exit 0, except for the baseline failures."
       ],
       "priority": 1,
@@ -32,6 +34,7 @@
         ".agro/cli/src/commands/lifecycle.ts",
         ".agro/cli/src/commands/clipboard.ts",
         ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/lib/",
         ".agro/cli/src/__tests__/",
         ".agro/cli/src/commands/__tests__/"
       ]
@@ -44,8 +47,8 @@
         "`git grep -n -E 'agro (hands|shell|destroy)\\b' -- docs AGENTS.md .agro/cli/README.md .agro/skills` prints only lines that state the removal.",
         "`docs/lifecycle-commands.md` has no alias table rows for the three verbs. Its section \"`agro destroy` and its confirmation policy\" describes the same policy under `agro node destroy`.",
         "The `AGENTS.md` line \"Run `agro destroy <name>` only for operator-authorized teardown.\" names `agro node destroy <name>`.",
-        "Each `--docker-socket` line stays unchanged.",
-        "`CHANGELOG.md` has one `### Removed` entry under `## [Unreleased]` that names the three aliases and links the issue.",
+        "`git grep -n -e '--docker-socket' -- docs AGENTS.md .agro/cli/README.md .agro/skills .devcontainer` prints only lines that state the removal. Each command example uses `--profile brain`.",
+        "`CHANGELOG.md` has one `### Removed` entry under `## [Unreleased]` that names the three aliases and `--docker-socket`, and links the issue.",
         "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed Markdown file under `docs/`."
       ],
       "priority": 2,
@@ -59,6 +62,12 @@
         ".agro/skills/delegate/SKILL.md",
         ".agro/skills/ste/references/examples.md",
         ".agro/skills/ste/references/rules.md",
+        ".agro/skills/agro/",
+        ".agro/skills/validate-agro/",
+        ".devcontainer/mifunetu/tier-banner.sh",
+        ".agro/scripts/__tests__/tier-banner.test.ts",
+        ".agro/scripts/__tests__/validate-agro-skill.test.ts",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/",
         "CHANGELOG.md"
       ]
     },
@@ -69,6 +78,7 @@
       "acceptanceCriteria": [
         "`.agro/tasks/remove-node-aliases/evidence/manual-review.md` holds the output and exit status of `node .agro/cli/dist/agro.js hands list`, `node .agro/cli/dist/agro.js shell`, `node .agro/cli/dist/agro.js destroy`, `node .agro/cli/dist/agro.js --help`, and `node .agro/cli/dist/agro.js node destroy --help`, run after `pnpm run build:harness`.",
         "The transcript runs `node .agro/cli/dist/agro.js node destroy agro-missing-<random> --provider docker` with a new random name and no matching node. The transcript shows the \"no docker hand named\" message.",
+        "The transcript runs `node .agro/cli/dist/agro.js node create agro-missing-<random> --provider docker --docker-socket` and shows exit 1 and the refusal that names `--profile brain`.",
         "The story creates no live resource, and it touches no existing node."
       ],
       "priority": 3,
@@ -77,6 +87,24 @@
       "dependsOn": ["US-001", "US-002"],
       "files": [
         ".agro/tasks/remove-node-aliases/evidence/manual-review.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Routing replay",
+      "description": "As the operator, I want one routing replay of the changed hashed files so that the agent routing stays correct after the removal.",
+      "acceptanceCriteria": [
+        "After US-002, the advisor freezes the hashed routing files. The advisor runs one replay of the 17 cases in `.agro/scripts/__tests__/fixtures/sandbox-routing/cases.json` on `claude-opus-5-5`, with a 13 USD cap.",
+        "`.agro/tasks/remove-node-aliases/evidence/replay.md` records the frozen hashes, the result of each case, and the total cost.",
+        "All 17 cases match, and the total cost is 13 USD or less. On a mismatch or a cost above the cap, the advisor sets `blocked` and stops."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002"],
+      "files": [
+        ".agro/tasks/remove-node-aliases/evidence/replay.md",
+        ".agro/tasks/remove-node-aliases/evidence/replay/"
       ]
     }
   ]
