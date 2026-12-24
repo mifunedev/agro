@@ -235,11 +235,20 @@ With a name, `agro node shell` resolves the name in this order:
   release. A path that names `/home/sandbox` resolves through the symlink. The
   next release removes the symlink.
 - Compose mounts the home at `${AGRO_NODE_HOME}` and the harness at
-  `${AGRO_NODE_HOME}/harness`. `docker-compose.sh` sets `AGRO_NODE_HOME` from
-  the label of the sandbox image: `/home/<label>` for an image with the label,
-  `/home/sandbox` for an image without the label, and `/home/mifune` for an
-  absent image. For `up`, `pull`, `create`, and `run`, `docker-compose.sh`
-  pulls an absent registry image first.
+  `${AGRO_NODE_HOME}/harness`. `agro` and `.agro/scripts/docker-compose.sh`
+  set `AGRO_NODE_HOME` from the label of the sandbox image: `/home/<label>` for
+  an image with the label, `/home/sandbox` for an image without the label, and
+  `/home/mifune` for an absent image.
+- For `up`, `pull`, `create`, and `run`, `docker-compose.sh` follows
+  `AGRO_PULL_POLICY` for a registry image before it reads the label. Without
+  `AGRO_PULL_POLICY`, the script uses the `pull_policy` default of
+  `.devcontainer/docker-compose.yml`. `always`
+  pulls first. `missing` pulls only an absent image. `never` does not pull.
+  An image that stays absent gives `/home/mifune`. With `build` or `--build`,
+  the local build tag gives `/home/mifune`.
+- A direct `docker compose` run skips the wrapper and uses the compose default
+  `/home/mifune`. For an image without the label, pass
+  `AGRO_NODE_HOME=/home/sandbox` on the same command line.
 - After a recreate, each stored git remote
   `sandbox@<host>:projects/<owner>/<repo>` needs the new URL
   `mifune@<host>:projects/<owner>/<repo>`. `agro node create --project`
