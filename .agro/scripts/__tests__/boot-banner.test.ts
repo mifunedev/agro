@@ -15,7 +15,7 @@ function readRepoFile(...parts: string[]): string {
 
 function firstBootBlock(entrypoint: string): string {
   const match = entrypoint.match(
-    /if \[ ! -f "\/home\/sandbox\/\.claude\/\.onboarded" \]; then[\s\S]*?\nfi\n/,
+    /if \[ ! -f "\$NODE_HOME\/\.claude\/\.onboarded" \]; then[\s\S]*?\nfi\n/,
   );
   expect(match, "first-boot banner block should be present").not.toBeNull();
   return match?.[0] ?? "";

@@ -121,7 +121,12 @@ function fakeCompose(): { bin: string; log: string } {
 }
 
 function cleanEnv(fake: { bin: string; log: string }): NodeJS.ProcessEnv {
-  const env = { ...process.env, PATH: `${fake.bin}:${process.env.PATH ?? ""}`, FAKE_COMPOSE_LOG: fake.log };
+  const env = {
+    ...process.env,
+    PATH: `${fake.bin}:${process.env.PATH ?? ""}`,
+    FAKE_COMPOSE_LOG: fake.log,
+    AGRO_NODE_HOME: "/home/parityprobe",
+  };
   for (const key of ["SANDBOX_NAME", "TZ", "SANDBOX_PASSWORD", "GIT_USER_NAME"]) delete env[key];
   return env;
 }

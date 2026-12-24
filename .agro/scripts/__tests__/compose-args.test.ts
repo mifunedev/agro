@@ -18,8 +18,15 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const SCRIPT = path.join(REPO_ROOT, ".agro", "scripts", "docker-compose.sh");
 
 let tmp: string;
+const PINNED_NODE_HOME = "/home/compose-args-node";
+const savedNodeHome = process.env.AGRO_NODE_HOME;
+
+function withoutNodeHome(stderr: string): string {
+  return stderr.replace(`AGRO_NODE_HOME=${PINNED_NODE_HOME}\n`, "");
+}
 
 beforeEach(() => {
+  process.env.AGRO_NODE_HOME = PINNED_NODE_HOME;
   tmp = mkdtempSync(path.join(tmpdir(), "compose-args-"));
   mkdirSync(path.join(tmp, ".devcontainer"), { recursive: true });
   writeFileSync(path.join(tmp, ".devcontainer", "docker-compose.yml"), "services: {}\n");
@@ -27,6 +34,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (savedNodeHome === undefined) delete process.env.AGRO_NODE_HOME;
+  else process.env.AGRO_NODE_HOME = savedNodeHome;
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -35,7 +44,7 @@ function printArgv(args: string[] = ["config"]): string[] {
     encoding: "utf8",
   });
 
-  expect(result.stderr).toBe("");
+  expect(withoutNodeHome(result.stderr)).toBe("");
   expect(result.status).toBe(0);
   return result.stdout.trimEnd().split("\n");
 }
@@ -239,7 +248,7 @@ describe("scripts/docker-compose.sh egress overlay (issue #1397)", () => {
       encoding: "utf8",
       env: { ...process.env, ...env },
     });
-    expect(result.stderr).toBe("");
+    expect(withoutNodeHome(result.stderr)).toBe("");
     expect(result.status).toBe(0);
     return result.stdout.trimEnd().split("\n");
   }
@@ -337,7 +346,7 @@ describe("scripts/docker-compose.sh --extra-env-file (issue #880)", () => {
       [SCRIPT, "--repo-dir", tmp, "--extra-env-file", file, "--print-argv", "config"],
       { encoding: "utf8" },
     );
-    expect(result.stderr).toBe("");
+    expect(withoutNodeHome(result.stderr)).toBe("");
     expect(result.status).toBe(0);
     expect(result.stdout.trimEnd().split("\n")).toEqual([
       "docker",
@@ -402,7 +411,7 @@ describe("scripts/docker-compose.sh --extra-env-file (issue #880)", () => {
     });
     expect(result.status).toBe(0);
     expect(result.stderr).toContain("agro.json");
-    expect(result.stderr.trimEnd().split("\n")).toHaveLength(1);
+    expect(withoutNodeHome(result.stderr).trimEnd().split("\n")).toHaveLength(1);
     expect(result.stdout).not.toContain("--env-file");
   });
 
@@ -416,7 +425,7 @@ describe("scripts/docker-compose.sh --extra-env-file (issue #880)", () => {
       { encoding: "utf8" },
     );
     expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(withoutNodeHome(result.stderr)).toBe("");
   });
 });
 
@@ -512,5 +521,132 @@ describe("scripts/docker-compose.sh — config discovery", () => {
     );
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("paths.sh is missing");
+  });
+});
+
+describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => {
+  type ImageState = "labeled" | "unlabeled" | "absent";
+  const LABEL_FORMAT = '{{ index .Config.Labels "agro.node.user" }}';
+
+  beforeEach(() => {
+    delete process.env.AGRO_NODE_HOME;
+  });
+
+  function fakeDocker(state: ImageState): { bin: string; log: string } {
+    const bin = path.join(tmp, `docker-${state}`);
+    const log = path.join(tmp, `docker-${state}.log`);
+    mkdirSync(bin, { recursive: true });
+    const docker = path.join(bin, "docker");
+    writeFileSync(
+      docker,
+      [
+        "#!/usr/bin/env bash",
+        `printf '%s|' "$@" >> ${JSON.stringify(log)}`,
+        `printf 'AGRO_NODE_HOME=%s\\n' "\${AGRO_NODE_HOME:-}" >> ${JSON.stringify(log)}`,
+        'if [ "$1 $2" = "image inspect" ]; then',
+        `  case ${JSON.stringify(state)} in`,
+        "    labeled) printf 'mifune\\n' ;;",
+        "    unlabeled) printf '\\n' ;;",
+        '    absent) printf \'Error response from daemon: No such image: %s\\n\' "${@: -1}" >&2; exit 1 ;;',
+        "  esac",
+        "fi",
+        "exit 0",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(docker, 0o755);
+    return { bin, log };
+  }
+
+  function resolve(
+    state: ImageState,
+    env: NodeJS.ProcessEnv = {},
+    args: string[] = ["--print-argv", "config"],
+  ): { status: number | null; stdout: string; stderr: string; calls: string[] } {
+    const fake = fakeDocker(state);
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, PATH: `${fake.bin}:${process.env.PATH}`, ...env };
+    for (const key of ["AGRO_SANDBOX_IMAGE", "SANDBOX_NAME"]) if (!(key in env)) delete childEnv[key];
+    const result = spawnSync("bash", [SCRIPT, "--repo-dir", tmp, ...args], { encoding: "utf8", env: childEnv });
+    const calls = existsSync(fake.log) ? readFileSync(fake.log, "utf8").trimEnd().split("\n") : [];
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls };
+  }
+
+  it.each<[ImageState, string]>([
+    ["labeled", "/home/mifune"],
+    ["unlabeled", "/home/sandbox"],
+    ["absent", "/home/mifune"],
+  ])("resolves an %s image to %s with --print-argv", (state, home) => {
+    const result = resolve(state, { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:pinned" });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe(`AGRO_NODE_HOME=${home}\n`);
+    expect(result.calls).toEqual([`image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:pinned|AGRO_NODE_HOME=`]);
+    expect(result.stdout.trimEnd().split("\n")).toEqual([
+      "docker",
+      "compose",
+      "-f",
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "config",
+    ]);
+  });
+
+  it("inspects the compose default image sandbox-<SANDBOX_NAME> from the env file", () => {
+    writeFileSync(path.join(tmp, ".env"), "SANDBOX_NAME=box\n");
+
+    const result = resolve("unlabeled");
+
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/sandbox\n");
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-box|AGRO_NODE_HOME=`);
+  });
+
+  it("inspects sandbox-agro when no sandbox name is set", () => {
+    const result = resolve("labeled");
+
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-agro|AGRO_NODE_HOME=`);
+  });
+
+  it("reads AGRO_SANDBOX_IMAGE from the rendered env file", () => {
+    const file = path.join(tmp, "rendered.list");
+    writeFileSync(file, "AGRO_SANDBOX_IMAGE=ghcr.io/example/agro:rendered\n");
+
+    const result = resolve("unlabeled", {}, ["--extra-env-file", file, "--print-argv", "config"]);
+
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/sandbox\n");
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:rendered|AGRO_NODE_HOME=`);
+  });
+
+  it("keeps an AGRO_NODE_HOME from the environment or the env file and asks docker nothing", () => {
+    expect(resolve("unlabeled", { AGRO_NODE_HOME: "/home/custom" }).stderr).toBe("AGRO_NODE_HOME=/home/custom\n");
+    writeFileSync(path.join(tmp, ".env"), "AGRO_NODE_HOME=/home/from-file\n");
+    const fromFile = resolve("unlabeled");
+
+    expect(fromFile.stderr).toBe("AGRO_NODE_HOME=/home/from-file\n");
+    expect(fromFile.calls).toEqual([]);
+  });
+
+  it("exports the resolved value to docker compose", () => {
+    const result = resolve("unlabeled", { AGRO_SANDBOX_IMAGE: "old:image" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.calls.at(-1)).toBe(`compose|-f|${path.join(tmp, ".devcontainer", "docker-compose.yml")}|up|-d|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it("gives /home/mifune when docker is not installed", () => {
+    const binDir = path.join(tmp, "nodocker");
+    mkdirSync(binDir, { recursive: true });
+    for (const tool of ["awk", "tr", "cat", "grep", "sed", "dirname"]) {
+      const found = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" });
+      if (found.status === 0) symlinkSync(found.stdout.trim(), path.join(binDir, tool));
+    }
+    const bash = spawnSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
+
+    const result = spawnSync(bash, [SCRIPT, "--repo-dir", tmp, "--print-argv", "config"], {
+      encoding: "utf8",
+      env: { PATH: binDir },
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/mifune\n");
   });
 });

@@ -18,7 +18,11 @@ provided args.
 --extra-env-file adds a lower-precedence --env-file ahead of the dotenv; `agro`
 renders the non-secret settings of agro.json into that file.
 --print-argv prints one argv entry per line instead of executing; useful for
-safe diagnostics and tests.
+safe diagnostics and tests. It also prints AGRO_NODE_HOME=<path> on stderr.
+When AGRO_NODE_HOME is unset in the environment and the env files, the script
+exports it as /home/<user> from the label agro.node.user of the sandbox image
+(AGRO_SANDBOX_IMAGE, else sandbox-<SANDBOX_NAME>). An image without the label
+gives /home/sandbox. An image that is not present locally gives /home/mifune.
 EOF
 }
 
@@ -185,7 +189,31 @@ if command -v jq >/dev/null 2>&1 && [ -f "$CONFIG_JSON" ]; then
   done < <(jq -r '.composeOverrides[]?' "$CONFIG_JSON")
 fi
 
+image_node_home() {
+  local user
+  command -v docker >/dev/null 2>&1 || { printf '/home/mifune\n'; return 0; }
+  if user=$(docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1" 2>/dev/null); then
+    case "$user" in
+      ""|"<no value>") user=sandbox ;;
+    esac
+  else
+    user=mifune
+  fi
+  printf '/home/%s\n' "$user"
+}
+
+node_home=${AGRO_NODE_HOME:-$(read_env_value AGRO_NODE_HOME)}
+if [ -z "$node_home" ]; then
+  sandbox_image=${AGRO_SANDBOX_IMAGE:-$(read_env_value AGRO_SANDBOX_IMAGE)}
+  if [ -z "$sandbox_image" ]; then
+    sandbox_image="sandbox-$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
+  fi
+  node_home=$(image_node_home "$sandbox_image")
+  export AGRO_NODE_HOME="$node_home"
+fi
+
 if [ "$PRINT_ARGV" -eq 1 ]; then
+  printf 'AGRO_NODE_HOME=%s\n' "$node_home" >&2
   printf '%s\n' docker compose "${args[@]}" "$@"
   exit 0
 fi

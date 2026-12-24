@@ -4,7 +4,8 @@
 #   openclaw  client-openclaw      `openclaw gateway run --bind loopback` — OpenClaw's gateway
 set -u
 
-HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
+NODE_HOME="$( { getent passwd 1000 || getent passwd | awk -F: '$6 == "/home/" $1 { print; exit }'; } | cut -d: -f6)"
+HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-$NODE_HOME/harness}}"
 SCRIPT_DIR="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
 # shellcheck source=paths.sh
 . "$SCRIPT_DIR/paths.sh"

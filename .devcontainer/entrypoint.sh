@@ -4,6 +4,18 @@ set -e
 # shellcheck source=../.agro/scripts/paths.sh
 . "${AGRO_PATHS_SH:-/opt/agro-assets/.agro/scripts/paths.sh}"
 
+node_account() {
+  getent passwd 1000 || getent passwd | awk -F: '$6 == "/home/" $1 { print; exit }'
+}
+
+NODE_ACCOUNT="$(node_account)"
+NODE_USER="${NODE_ACCOUNT%%:*}"
+NODE_HOME="$(printf '%s\n' "$NODE_ACCOUNT" | cut -d: -f6)"
+if [ -z "$NODE_USER" ] || [ -z "$NODE_HOME" ]; then
+  echo "[entrypoint] ERROR: no login user with uid 1000 in /etc/passwd" >&2
+  exit 1
+fi
+
 uid_reconcile_step() {
   local description="$1"
   shift
@@ -17,17 +29,17 @@ uid_reconcile_step() {
 }
 
 sandbox_ownership() {
-  printf '%s:%s' "$(id -u sandbox)" "$(id -g sandbox)"
+  printf '%s:%s' "$(id -u "$NODE_USER")" "$(id -g "$NODE_USER")"
 }
 
 reconcile_shell_env_exports() {
   local f repaired=0 added=0
-  for f in /home/sandbox/.profile /home/sandbox/.zprofile; do
+  for f in "$NODE_HOME/.profile" "$NODE_HOME/.zprofile"; do
     [ -f "$f" ] || continue
     if grep -qE '^export (NPM_USER_PREFIX|PNPM_HOME)="/' "$f" 2>/dev/null; then
       if sed -i \
-        -e 's|^export NPM_USER_PREFIX=.*|export NPM_USER_PREFIX="${NPM_USER_PREFIX:-/home/sandbox/.local}"|' \
-        -e 's|^export PNPM_HOME=.*|export PNPM_HOME="${PNPM_HOME:-/home/sandbox/.local/share/pnpm}"|' \
+        -e "s|^export NPM_USER_PREFIX=.*|export NPM_USER_PREFIX=\"\${NPM_USER_PREFIX:-$NODE_HOME/.local}\"|" \
+        -e "s|^export PNPM_HOME=.*|export PNPM_HOME=\"\${PNPM_HOME:-$NODE_HOME/.local/share/pnpm}\"|" \
         "$f" 2>/dev/null; then
         chown "$(sandbox_ownership)" "$f" 2>/dev/null || true
         repaired=1
@@ -55,29 +67,29 @@ repair_home_mount_ownership() {
   owner="$(sandbox_ownership)"
   echo "[entrypoint] repairing sandbox home mount ownership as $owner"
 
-  install -d -o sandbox -g sandbox \
-    /home/sandbox/.local \
-    /home/sandbox/.local/bin \
-    /home/sandbox/.local/share \
-    /home/sandbox/.local/share/uv \
-    /home/sandbox/.local/share/uv/tools \
-    /home/sandbox/.local/share/uv/python \
-    /home/sandbox/.cache \
-    /home/sandbox/.cache/uv 2>/dev/null || true
+  install -d -o "$NODE_USER" -g "$NODE_USER" \
+    "$NODE_HOME/.local" \
+    "$NODE_HOME/.local/bin" \
+    "$NODE_HOME/.local/share" \
+    "$NODE_HOME/.local/share/uv" \
+    "$NODE_HOME/.local/share/uv/tools" \
+    "$NODE_HOME/.local/share/uv/python" \
+    "$NODE_HOME/.cache" \
+    "$NODE_HOME/.cache/uv" 2>/dev/null || true
 
-  find /home/sandbox -path "$AGRO_PROJECT_ROOT" -prune -o \
+  find "$NODE_HOME" -path "$AGRO_PROJECT_ROOT" -prune -o \
     -exec chown -h "$owner" {} + 2>/dev/null || true
 
-  if [ -d /home/sandbox/.ssh ]; then
-    chmod 700 /home/sandbox/.ssh 2>/dev/null || true
+  if [ -d "$NODE_HOME/.ssh" ]; then
+    chmod 700 "$NODE_HOME/.ssh" 2>/dev/null || true
   fi
 
-  seed_antigravity_config /home/sandbox "$owner"
+  seed_antigravity_config "$NODE_HOME" "$owner"
 }
 
 # >>> seed_home >>>
 seed_home() {
-  local dest="${1:-/home/sandbox}"
+  local dest="${1:-$NODE_HOME}"
   local src="${AGRO_HOME_SEED_SRC:-/opt/home-seed}"
   [ -d "$src" ] || return 0
   mkdir -p "$dest" || return 1
@@ -93,7 +105,7 @@ seed_home() {
 
 # >>> seed_antigravity_config >>>
 seed_antigravity_config() {
-  local dest="${1:-/home/sandbox}"
+  local dest="${1:-$NODE_HOME}"
   local owner="${2:-}"
   local home_seed_root="${AGRO_HOME_SEED_SRC:-/opt/home-seed}"
   local image_seed_root="${AGRO_IMAGE_SEED_SRC:-/opt/agro-seed}"
@@ -195,7 +207,7 @@ oh_config() {
   local filter="$1" fallback="${2-}" out
   command -v jq >/dev/null 2>&1 || { printf '%s' "$fallback"; return 0; }
   if [ -z "$AGRO_CONFIG_JSON" ]; then
-    AGRO_CONFIG_JSON="$(cd "$HARNESS" 2>/dev/null && gosu sandbox "$CLI_BIN" config show 2>/dev/null)" || AGRO_CONFIG_JSON=""
+    AGRO_CONFIG_JSON="$(cd "$HARNESS" 2>/dev/null && gosu "$NODE_USER" "$CLI_BIN" config show 2>/dev/null)" || AGRO_CONFIG_JSON=""
     [ -n "$AGRO_CONFIG_JSON" ] || AGRO_CONFIG_JSON="{}"
   fi
   out="$(printf '%s' "$AGRO_CONFIG_JSON" | jq -r "$filter" 2>/dev/null)" || out=""
@@ -213,15 +225,15 @@ oh_config_truthy() {
 # >>> langfuse_apply >>>
 langfuse_apply() {
   local out
-  if ! gosu sandbox env HOME=/home/sandbox bash -lc 'command -v "$1" >/dev/null 2>&1' _ "$CLI_BIN"; then
-    echo "[entrypoint] $CLI_BIN not on the sandbox PATH — skipping langfuse apply"
+  if ! gosu "$NODE_USER" env HOME="$NODE_HOME" bash -lc 'command -v "$1" >/dev/null 2>&1' _ "$CLI_BIN"; then
+    echo "[entrypoint] $CLI_BIN not on the $NODE_USER PATH — skipping langfuse apply"
     return 0
   fi
-  if ! gosu sandbox env HOME=/home/sandbox bash -lc 'exec "$1" langfuse --help' _ "$CLI_BIN" >/dev/null 2>&1; then
+  if ! gosu "$NODE_USER" env HOME="$NODE_HOME" bash -lc 'exec "$1" langfuse --help' _ "$CLI_BIN" >/dev/null 2>&1; then
     echo "[entrypoint] $CLI_BIN has no langfuse command — skipping langfuse apply"
     return 0
   fi
-  if out="$(gosu sandbox env HOME=/home/sandbox bash -lc 'cd "$1" || exit 1; exec "$2" langfuse apply' _ "$HARNESS" "$CLI_BIN" 2>&1)"; then
+  if out="$(gosu "$NODE_USER" env HOME="$NODE_HOME" bash -lc 'cd "$1" || exit 1; exec "$2" langfuse apply' _ "$HARNESS" "$CLI_BIN" 2>&1)"; then
     if [ -n "$out" ]; then
       printf '%s\n' "$out" | sed 's/^/[entrypoint] /'
     fi
@@ -236,7 +248,7 @@ langfuse_apply() {
 # <<< langfuse_apply <<<
 
 seed_sandbox_home() {
-  seed_home /home/sandbox || echo "[entrypoint] WARNING: home seed incomplete; some baked dotfiles may be missing" >&2
+  seed_home "$NODE_HOME" || echo "[entrypoint] WARNING: home seed incomplete; some baked dotfiles may be missing" >&2
 }
 
 set_git_identity_value() {
@@ -290,7 +302,7 @@ run_user_bootstrap() {
   configure_git_identity
 }
 
-AGRO_PROJECT_ROOT="${AGRO_PROJECT_ROOT:-/home/sandbox/harness}"
+AGRO_PROJECT_ROOT="${AGRO_PROJECT_ROOT:-$NODE_HOME/harness}"
 export AGRO_PROJECT_ROOT
 HARNESS="${HARNESS:-$AGRO_PROJECT_ROOT}"
 
@@ -307,8 +319,8 @@ if [ -S "$SOCK" ]; then
   if [ "$SOCK_GID" != "$DOCKER_GID" ]; then
     if getent group "$SOCK_GID" >/dev/null 2>&1; then
       SOCK_GROUP=$(getent group "$SOCK_GID" | cut -d: -f1)
-      if uid_reconcile_step "add sandbox to group $SOCK_GROUP that already owns GID $SOCK_GID" usermod -aG "$SOCK_GROUP" sandbox; then
-        echo "[entrypoint] sandbox joined $SOCK_GROUP (GID $SOCK_GID) for $SOCK"
+      if uid_reconcile_step "add $NODE_USER to group $SOCK_GROUP that already owns GID $SOCK_GID" usermod -aG "$SOCK_GROUP" "$NODE_USER"; then
+        echo "[entrypoint] $NODE_USER joined $SOCK_GROUP (GID $SOCK_GID) for $SOCK"
       fi
     else
       if uid_reconcile_step "set docker group GID to socket GID $SOCK_GID" groupmod -g "$SOCK_GID" docker; then
@@ -329,25 +341,25 @@ if [ -d "$CHECKOUT_CONTROL_DIR" ]; then
   echo "[entrypoint] checkout bind detected at $HARNESS_DIR ($CHECKOUT_CONTROL_DIR) — syncing host UID/GID"
   HOST_UID=$(stat -c '%u' "$HARNESS_DIR")
   HOST_GID=$(stat -c '%g' "$HARNESS_DIR")
-  SANDBOX_UID=$(id -u sandbox)
-  SANDBOX_GID=$(id -g sandbox)
+  SANDBOX_UID=$(id -u "$NODE_USER")
+  SANDBOX_GID=$(id -g "$NODE_USER")
   UID_GID_SYNC_OK=true
   if [ "$HOST_GID" != "$SANDBOX_GID" ]; then
     if getent group "$HOST_GID" >/dev/null 2>&1; then
       EXISTING_GROUP=$(getent group "$HOST_GID" | cut -d: -f1)
-      if [ "$EXISTING_GROUP" != "sandbox" ]; then
-        uid_reconcile_step "set sandbox primary group to existing host GID $HOST_GID" usermod -g "$HOST_GID" sandbox || UID_GID_SYNC_OK=false
+      if [ "$EXISTING_GROUP" != "$NODE_USER" ]; then
+        uid_reconcile_step "set $NODE_USER primary group to existing host GID $HOST_GID" usermod -g "$HOST_GID" "$NODE_USER" || UID_GID_SYNC_OK=false
       fi
     else
-      uid_reconcile_step "set sandbox group GID to host GID $HOST_GID" groupmod -g "$HOST_GID" sandbox || UID_GID_SYNC_OK=false
+      uid_reconcile_step "set $NODE_USER group GID to host GID $HOST_GID" groupmod -g "$HOST_GID" "$NODE_USER" || UID_GID_SYNC_OK=false
     fi
   fi
   if [ "$HOST_UID" != "$SANDBOX_UID" ]; then
-    uid_reconcile_step "set sandbox UID to host UID $HOST_UID" usermod -u "$HOST_UID" sandbox || UID_GID_SYNC_OK=false
+    uid_reconcile_step "set $NODE_USER UID to host UID $HOST_UID" usermod -u "$HOST_UID" "$NODE_USER" || UID_GID_SYNC_OK=false
     if [ "$UID_GID_SYNC_OK" = "true" ]; then
-      echo "[entrypoint] sandbox UID synced to host ($SANDBOX_UID → $HOST_UID, $SANDBOX_GID → $HOST_GID)"
+      echo "[entrypoint] $NODE_USER UID synced to host ($SANDBOX_UID → $HOST_UID, $SANDBOX_GID → $HOST_GID)"
     else
-      echo "[entrypoint] WARNING: sandbox UID/GID reconciliation incomplete; continuing with current ownership" >&2
+      echo "[entrypoint] WARNING: $NODE_USER UID/GID reconciliation incomplete; continuing with current ownership" >&2
     fi
   fi
 else
@@ -355,16 +367,16 @@ else
   seed_workspace_volume "$AGRO_PROJECT_ROOT"
   if [ "${AGRO_IMAGE_SEEDED_THIS_BOOT:-0}" = "1" ]; then
     echo "[entrypoint] seeded control plane into $AGRO_PROJECT_ROOT from $(agro_seed_src)"
-    chown -R "$(id -u sandbox):$(id -g sandbox)" "$AGRO_PROJECT_ROOT" 2>/dev/null || true
+    chown -R "$(sandbox_ownership)" "$AGRO_PROJECT_ROOT" 2>/dev/null || true
   else
-    chown "$(id -u sandbox):$(id -g sandbox)" "$AGRO_PROJECT_ROOT" 2>/dev/null || true
+    chown "$(sandbox_ownership)" "$AGRO_PROJECT_ROOT" 2>/dev/null || true
   fi
 fi
 
 if [ -n "${SANDBOX_PASSWORD:-}" ]; then
-  echo "sandbox:${SANDBOX_PASSWORD}" | chpasswd || echo "[entrypoint] WARNING: failed to set sandbox password" >&2
+  echo "$NODE_USER:${SANDBOX_PASSWORD}" | chpasswd || echo "[entrypoint] WARNING: failed to set sandbox password" >&2
 else
-  passwd -l sandbox || echo "[entrypoint] WARNING: failed to lock sandbox password" >&2
+  passwd -l "$NODE_USER" || echo "[entrypoint] WARNING: failed to lock sandbox password" >&2
   echo "[entrypoint] WARNING: SANDBOX_PASSWORD is not set; the sandbox password is locked. Run: agro secret set SANDBOX_PASSWORD" >&2
 fi
 
@@ -375,7 +387,7 @@ HARNESS="${HARNESS:-$AGRO_PROJECT_ROOT}"
 CONTROL_DIR="$(agro_control_dir "$HARNESS")"
 
 if [ -x "$CONTROL_DIR/scripts/link-providers.sh" ]; then
-  if ! gosu sandbox env AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/link-providers.sh" --init; then
+  if ! gosu "$NODE_USER" env AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/link-providers.sh" --init; then
     echo "[entrypoint] WARNING: could not link provider skills from $CONTROL_DIR" >&2
     echo "[entrypoint] WARNING: a control plane vendored before the AGRO cutover cannot link here" >&2
     echo "[entrypoint] WARNING: re-vendor it with 'agro vendor', then run: bash $CONTROL_DIR/scripts/link-providers.sh --init" >&2
@@ -384,7 +396,7 @@ fi
 
 if [ "${AGRO_PROVISION_PYTHON:-true}" = "true" ] \
    && [ -x "$CONTROL_DIR/scripts/provision-python.sh" ]; then
-  if ! gosu sandbox env HOME=/home/sandbox AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/provision-python.sh"; then
+  if ! gosu "$NODE_USER" env HOME="$NODE_HOME" AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/provision-python.sh"; then
     echo "[entrypoint] WARNING: Python provisioning did not complete; run: bash $CONTROL_DIR/scripts/provision-python.sh" >&2
   fi
 fi
@@ -393,7 +405,7 @@ langfuse_apply
 
 if command -v hermes >/dev/null 2>&1; then
   HERMES_RUNTIME="$HARNESS/.hermes"
-  HERMES_LEGACY_AUTH="/home/sandbox/.hermes/auth.json"
+  HERMES_LEGACY_AUTH="$NODE_HOME/.hermes/auth.json"
 
   mkdir -p "$HERMES_RUNTIME"
 
@@ -417,8 +429,8 @@ if command -v hermes >/dev/null 2>&1; then
         echo "[entrypoint] hermesDashboard.port='${_dash_port}' is not numeric — skipping dashboard launch"
         ;;
       *)
-        if ! gosu sandbox tmux has-session -t app-hermes-dashboard 2>/dev/null; then
-          gosu sandbox tmux new-session -d -s app-hermes-dashboard \
+        if ! gosu "$NODE_USER" tmux has-session -t app-hermes-dashboard 2>/dev/null; then
+          gosu "$NODE_USER" tmux new-session -d -s app-hermes-dashboard \
             "hermes dashboard --no-open --host 127.0.0.1 --port \"${_dash_port}\" 2>&1 | tee /tmp/app-hermes-dashboard.log"
           echo "[entrypoint] starting Hermes dashboard on 127.0.0.1:${_dash_port}"
         else
@@ -436,7 +448,7 @@ if oh_config_truthy '.access.ssh' && [ -x /usr/sbin/sshd ]; then
     mkdir -p /run/sshd
     ssh-keygen -A >/dev/null 2>&1 || true
 
-    _ssh_dir=/home/sandbox/.ssh
+    _ssh_dir="$NODE_HOME/.ssh"
     _have_keys=0
     _ssh_authorized_keys="$(oh_config '.access.sshAuthorizedKeys' '')"
     if [ -n "$_ssh_authorized_keys" ]; then
@@ -479,16 +491,16 @@ EOF
   fi
 fi
 
-BASHRC="/home/sandbox/.bashrc"
+BASHRC="$NODE_HOME/.bashrc"
 BANNER_SOURCE_LINE="source ${CONTROL_DIR}/install/banner.sh 2>/dev/null"
 if [ -f "$BASHRC" ] && ! grep -qF "$BANNER_SOURCE_LINE" "$BASHRC"; then
-  gosu sandbox bash -c 'printf "%s\n" "$1" >> ~/.bashrc' _ "$BANNER_SOURCE_LINE"
+  gosu "$NODE_USER" bash -c 'printf "%s\n" "$1" >> ~/.bashrc' _ "$BANNER_SOURCE_LINE"
   echo "[entrypoint] attach banner wired into .bashrc"
 fi
 
 if [ -n "${GH_TOKEN:-}" ]; then
-  if ! gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh auth status &>/dev/null; then
-    if echo "$GH_TOKEN" | gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh auth login --with-token 2>/dev/null; then
+  if ! gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN gh auth status &>/dev/null; then
+    if echo "$GH_TOKEN" | gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN gh auth login --with-token 2>/dev/null; then
       echo "[entrypoint] GitHub CLI authenticated via GH_TOKEN (persisted to ~/.config/gh)"
     else
       echo "[entrypoint] GH_TOKEN provided but gh auth login failed"
@@ -498,21 +510,21 @@ if [ -n "${GH_TOKEN:-}" ]; then
   fi
 fi
 
-configure_git_identity gosu sandbox
-if gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh auth status &>/dev/null; then
-  if gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh auth setup-git 2>/dev/null; then
+configure_git_identity gosu "$NODE_USER"
+if gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN gh auth status &>/dev/null; then
+  if gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN gh auth setup-git 2>/dev/null; then
     echo "[entrypoint] git credential helper configured via gh auth setup-git"
   fi
 fi
 
-if [ -n "${GH_TOKEN:-}" ] && gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh auth status &>/dev/null; then
-  SSH_DIR="/home/sandbox/.ssh"
+if [ -n "${GH_TOKEN:-}" ] && gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN gh auth status &>/dev/null; then
+  SSH_DIR="$NODE_HOME/.ssh"
   SSH_KEY="$SSH_DIR/id_ed25519"
   if [ ! -f "$SSH_KEY" ]; then
     mkdir -p "$SSH_DIR"
     chown -h "$(sandbox_ownership)" "$SSH_DIR"
     chmod 700 "$SSH_DIR"
-    if gosu sandbox ssh-keygen -t ed25519 -f "$SSH_KEY" -N "" \
+    if gosu "$NODE_USER" ssh-keygen -t ed25519 -f "$SSH_KEY" -N "" \
          -C "agro-${SANDBOX_NAME:-$(hostname)}" &>/dev/null; then
       echo "[entrypoint] Generated SSH key at $SSH_KEY"
     fi
@@ -520,11 +532,11 @@ if [ -n "${GH_TOKEN:-}" ] && gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh aut
   if [ -f "$SSH_KEY.pub" ]; then
     KEY_TITLE="agro-${SANDBOX_NAME:-$(hostname)}"
     PUB_MATERIAL=$(awk '{print $2}' "$SSH_KEY.pub")
-    if gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN gh ssh-key list 2>/dev/null \
+    if gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN gh ssh-key list 2>/dev/null \
          | grep -Fq "$PUB_MATERIAL"; then
       echo "[entrypoint] SSH public key already registered on GitHub"
     else
-      if gosu sandbox env -u GH_TOKEN -u GITHUB_TOKEN \
+      if gosu "$NODE_USER" env -u GH_TOKEN -u GITHUB_TOKEN \
            gh ssh-key add "$SSH_KEY.pub" --title "$KEY_TITLE" 2>/dev/null; then
         echo "[entrypoint] SSH public key uploaded to GitHub as '$KEY_TITLE'"
       else
@@ -538,9 +550,9 @@ WORKTREES_PATH="$HARNESS/.worktrees"
 PROJECTS_PATH="$HARNESS/projects"
 mkdir -p "$WORKTREES_PATH" "$PROJECTS_PATH"
 
-install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true
+install -d -o "$NODE_USER" -g "$NODE_USER" -m 0755 /var/run/tailscale 2>/dev/null || true
 start_tailscaled() {
-  if ! gosu sandbox bash -lc "exec bash \"$CONTROL_DIR\"/scripts/tailscaled.sh"; then
+  if ! gosu "$NODE_USER" bash -lc "exec bash \"$CONTROL_DIR\"/scripts/tailscaled.sh"; then
     echo "[entrypoint] tailscaled failed to start"
   fi
 }
@@ -553,14 +565,14 @@ for hook in /usr/local/bin/*-entrypoint-hook.sh; do
   [ -x "$hook" ] && "$hook"
 done
 
-if [ ! -f "/home/sandbox/.claude/.onboarded" ]; then
+if [ ! -f "$NODE_HOME/.claude/.onboarded" ]; then
   echo ""
   echo "  ┌─────────────────────────────────────────────────┐"
   echo "  │  First boot detected.                           │"
   echo "  │  Optional Slack bridge setup:                   │"
   echo "  │    see docs/integrations/slack.md           │"
   echo "  │  First command after attaching:                 │"
-  if gosu sandbox bash -lc 'command -v herdr' >/dev/null 2>&1; then
+  if gosu "$NODE_USER" bash -lc 'command -v herdr' >/dev/null 2>&1; then
     echo "  │    herdr   # then complete setup in its panes   │"
   else
     echo "  │    agro tool install herdr   # then run herdr     │"

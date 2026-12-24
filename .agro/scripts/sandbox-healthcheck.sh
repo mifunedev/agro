@@ -2,7 +2,10 @@
 
 set -u
 
-HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
+NODE_ACCOUNT="$(getent passwd 1000 || getent passwd | awk -F: '$6 == "/home/" $1 { print; exit }')"
+NODE_USER="${NODE_ACCOUNT%%:*}"
+NODE_HOME="$(printf '%s\n' "$NODE_ACCOUNT" | cut -d: -f6)"
+HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-$NODE_HOME/harness}}"
 # shellcheck source=paths.sh
 . "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")/paths.sh"
 TMUX_BIN="${TMUX_BIN:-tmux}"
@@ -21,8 +24,8 @@ command_exists() {
 }
 
 run_tmux() {
-  if [ "$(id -u)" = "0" ] && command_exists gosu && id sandbox >/dev/null 2>&1; then
-    gosu sandbox "$TMUX_BIN" "$@"
+  if [ "$(id -u)" = "0" ] && command_exists gosu && [ -n "$NODE_USER" ] && id "$NODE_USER" >/dev/null 2>&1; then
+    gosu "$NODE_USER" "$TMUX_BIN" "$@"
   else
     "$TMUX_BIN" "$@"
   fi
