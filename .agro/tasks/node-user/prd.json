@@ -165,8 +165,8 @@
         "`ste-check.sh` has no findings on the changed lines."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "Accepted by the advisor at cd37799d (worker commits 426cd599, cd37799d). Reasoned (advisor read of the diffs): AGENTS.md glossary names /home/mifune/harness on the new image, /home/sandbox/harness until a recreate, and the one-release symlink; the supervisor rule defines <sandbox harness> as $HOME/harness of the login user, so this sandbox keeps /home/sandbox/harness; docs/lifecycle-commands.md has the section the-node-user-mifune-and-sandbox with the stored-remote rewrite and console nodes keeping sandbox. Executed: CHANGELOG.md has one ### Changed entry under Unreleased (220 characters, links #1843). Executed: ste-check on the changed lines (worker matched findings to diff lines; one fixed). Executed: herdr-default.test.ts 14 of 14 pass. Expected: sandbox-routing.test.ts fails until US-006 rebuilds the fixture.",
+      "passes": true,
+      "notes": "Accepted by the advisor at cd37799d (worker commits 426cd599, cd37799d). Reasoned (advisor read of the diffs): AGENTS.md glossary names /home/mifune/harness on the new image, /home/sandbox/harness until a recreate, and the one-release symlink; the supervisor rule defines <sandbox harness> as $HOME/harness of the login user, so this sandbox keeps /home/sandbox/harness; docs/lifecycle-commands.md has the section the-node-user-mifune-and-sandbox with the stored-remote rewrite and console nodes keeping sandbox. Executed: CHANGELOG.md has one ### Changed entry under Unreleased (220 characters, links #1843). Executed: ste-check on the changed lines (worker matched findings to diff lines; one fixed). Executed: herdr-default.test.ts 14 of 14 pass. Expected: sandbox-routing.test.ts fails until US-006 rebuilds the fixture. Review repair round 1 at 424ec540: lifecycle-commands.md states who sets AGRO_NODE_HOME, the wrapper pull rule, the --build rule, and the inline AGRO_NODE_HOME=/home/sandbox for a direct docker compose run on an unlabeled image; executed: ste-check exit 0 on the file.",
       "dependsOn": [
         "US-002",
         "US-004"
@@ -186,7 +186,7 @@
         ".agro/scripts/__tests__/herdr-default.test.ts",
         ".agro/skills/t3/references/tailscale-mobile.md"
       ],
-      "commit": "cd37799d",
+      "commit": "424ec540",
       "rounds": 1
     },
     {
