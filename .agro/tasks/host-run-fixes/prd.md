@@ -104,3 +104,9 @@ None. The advisor chose `size:` as the create line, to match the SIZE column of 
 - [ ] No hashed routing file changes, so no paid replay runs.
 
 ## Lessons
+
+- **Review.** Claim: `/code-review low 1837` read the PR diff and reported no finding. Evidence: the review result is empty at the reviewed commit. Outcome: dropped, because no finding needs a fix.
+- **Known hosts under the hand name (finding 4 of section 26).** Claim: the fix is not small. Evidence: the Dockerfile deletes `/etc/ssh/ssh_host_*`, and `entrypoint.sh` runs `ssh-keygen -A` in each new container, so a recreate gives the hand a new host key. With a name alias, `StrictHostKeyChecking=accept-new` refuses the changed key, and SSH fails after each recreate. A correct fix must keep the host key in the home volume. Outcome: dropped, because the change is not small, as section 26 item 4 allows.
+- **Missing node with `--keep-volume`.** Claim: `agro node destroy <missing> --keep-volume` now reports the missing node in place of the keep-volume refusal. Evidence: `runDestroy` calls `destroyTarget` before the keep-volume check, and the US-001 test of a kept volume pins the message. Outcome: fixed in this PR.
+- **Base red run.** Claim: each new and changed test of US-001 fails on `origin/development`. Evidence: the advisor copied the two test files onto `2696dc21` in a scratch worktree; 19 tests failed there, and the same files passed on the branch with 630 tests. Outcome: fixed in this PR.
+- **The size note of `n4` (finding 5 of the host run).** Claim: the note is outside the scope of section 26. Evidence: section 26 names four findings. Outcome: dropped, because the operator did not select it.
