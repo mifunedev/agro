@@ -181,7 +181,9 @@
         ".agro/skills/agro/references/node.md",
         ".agro/skills/agent-browser/references/dashboard.md",
         ".agro/skills/t3/references/sandbox-processes.md",
-        ".agro/skills/validate-agro/references/providers.md"
+        ".agro/skills/validate-agro/references/providers.md",
+        ".agro/scripts/__tests__/herdr-default.test.ts",
+        ".agro/skills/t3/references/tailscale-mobile.md"
       ]
     },
     {
