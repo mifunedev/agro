@@ -86,3 +86,9 @@ None.
 - [ ] `pnpm typecheck`, `pnpm build:harness`, and the full `npx vitest run` show no failure that the baseline does not have.
 
 ## Lessons
+
+- **The code review found no defect.** Evidence: `/code-review low 1835` on `18699f7c` returned no finding. Outcome: dropped, because there is nothing to fix.
+- **Two replay cases named one owner that the oracle does not name.** Evidence: R4 adds `lifecycle`, and R15 adds `worktrees`. The grader requires each oracle owner and accepts extra owners. Outcome: dropped, because the grader accepts the cases and `replay.md` records them.
+- **The advisor brief named a docs grep that does not match the wrapped sentence.** Evidence: the docs break the line after "A brain", so `grep 'A brain token cannot'` exits 1. The worker recorded `grep 'token cannot'`. Outcome: dropped, because the transcript shows the exact line.
+- **The guard blocked one worker command.** Evidence: `analysis.dynamic-shell-source` for a `node` path in a variable. The worker ran the command again with a literal path. Outcome: dropped, because this is tooling friction.
+- **The first `gh pr create` failed.** Evidence: the advisor ran it from the main checkout without `--head`, and `gh` refused. The advisor ran it again with `--head task/1834-brain-token-line`. Outcome: dropped, because the second run opened #1835.
