@@ -1691,6 +1691,7 @@ describe("agro hands create profile and app flags", () => {
     expect(prose).toContain("--spec and --profile apply only to console and docker hands.");
     expect(prose).not.toContain("--spec, --disposable, --profile,");
     expect(prose).toContain("Each app flag requires `--profile brain`.");
+    expect(prose).toContain("A brain token cannot create `--profile brain`; use `--operator`.");
     expect(prose).toContain("On both providers, `--profile agro` and `--profile sandbox` exit 1 and name the new profile.");
     expect(prose).not.toContain("agro|sandbox");
   });

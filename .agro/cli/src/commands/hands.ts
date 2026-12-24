@@ -326,7 +326,8 @@ a console base over SSH. \`update\` refuses a console base.
 On both providers, \`--profile agro\` and \`--profile sandbox\` exit 1 and
 name the new profile.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
-code-server. Each app flag requires \`--profile brain\`. \`--ssh-key <uuid>\`
+code-server. Each app flag requires \`--profile brain\`. A brain token cannot
+create \`--profile brain\`; use \`--operator\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
 \`--ssh-key\` and with operator authority, \`create\` finds
 ~/.ssh/id_ed25519.pub in the console SSH keys, or registers it as
