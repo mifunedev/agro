@@ -131,8 +131,8 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for the baseline failures. Typecheck passes."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Accepted by the advisor at 594e6c79 (worker commits a3947fa5, 594e6c79; rounds 1). Executed: pnpm run typecheck exit 0; vitest .agro/cli 3014 passed, 1 failed (bundle-identity baseline). Executed (worker tests rerun by the advisor): each execution target has nodeUser(); a registry sandbox reads the agro.node.user container label once, unlabeled gives sandbox; node shell (lifecycle.test.ts, shell-hand.test.ts), harness install/list/uninstall, and tool install/list/uninstall observe -u sandbox unlabeled and -u mifune labeled. Executed: sandboxHarnessPrefix(user), sandboxInstallSet(target), and marker paths derive from /home/<user>. Repair round 1: shell-hand tests expect the label read; BRAIN_HOME removed, homeDir defaults to os.homedir(), tested with /home/sandbox and /home/mifune. Reasoned (advisor grep): no /home/sandbox or sandbox user literal left in CLI source except LEGACY_NODE_USER and console-provider.ts; remaining sandbox words are location and role names. Review repair round 2 at e803ca9a and 06c00504: node-user.ts nodeAccount() reads the uid 1000 account from /etc/passwd; LocalExecutionTarget.nodeUser() under root uses it (gosu mifune), else sandbox; brainHome() uses the uid 1000 home only under root, else os.homedir(). Executed: typecheck exit 0; vitest .agro/cli only the bundle-identity baseline fails.",
+      "passes": true,
+      "notes": "Accepted by the advisor at 594e6c79 (worker commits a3947fa5, 594e6c79; rounds 1). Executed: pnpm run typecheck exit 0; vitest .agro/cli 3014 passed, 1 failed (bundle-identity baseline). Executed (worker tests rerun by the advisor): each execution target has nodeUser(); a registry sandbox reads the agro.node.user container label once, unlabeled gives sandbox; node shell (lifecycle.test.ts, shell-hand.test.ts), harness install/list/uninstall, and tool install/list/uninstall observe -u sandbox unlabeled and -u mifune labeled. Executed: sandboxHarnessPrefix(user), sandboxInstallSet(target), and marker paths derive from /home/<user>. Repair round 1: shell-hand tests expect the label read; BRAIN_HOME removed, homeDir defaults to os.homedir(), tested with /home/sandbox and /home/mifune. Reasoned (advisor grep): no /home/sandbox or sandbox user literal left in CLI source except LEGACY_NODE_USER and console-provider.ts; remaining sandbox words are location and role names. Review repair round 2 at e803ca9a and 06c00504: node-user.ts nodeAccount() reads the uid 1000 account from /etc/passwd; LocalExecutionTarget.nodeUser() under root uses it (gosu mifune), else sandbox; brainHome() uses the uid 1000 home only under root, else os.homedir(). Executed: typecheck exit 0; vitest .agro/cli only the bundle-identity baseline fails. Round 3 (operator-approved, brief 33c) at bd5b7271: under root, nodeAccount() matches the passwd account whose home is the parent of AGRO_PROJECT_ROOT, then uid 1000, then sandbox; used by LocalExecutionTarget.nodeUser() and brainHome(). Executed: red test first (2 failed: sandbox vs mifune, /root vs /home/mifune), then green; typecheck exit 0; vitest .agro/cli only the bundle-identity baseline fails.",
       "dependsOn": [
         "US-003"
       ],
@@ -151,7 +151,7 @@
         ".agro/cli/src/commands/hands.ts"
       ],
       "rounds": 3,
-      "commit": "06c00504"
+      "commit": "bd5b7271"
     },
     {
       "id": "US-005",
