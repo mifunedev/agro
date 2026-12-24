@@ -80,8 +80,9 @@ export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
 export { shellQuote } from "../lib/hands/provider.js";
 
-export const BRAIN_HOME = "/home/sandbox";
-export const CONSOLE_TOKEN_MISSING = `no console token: ${brainTokenPath(BRAIN_HOME)} not found and no agro auth login credentials; run agro auth login`;
+export function consoleTokenMissing(home: string): string {
+  return `no console token: ${brainTokenPath(home)} not found and no agro auth login credentials; run agro auth login`;
+}
 
 const CONSOLE_ONLY_CREATE_FLAGS = [
   "--spec",
@@ -202,7 +203,7 @@ function defaultDeps(): HandsDeps {
   return {
     fetch: (input, init) => globalThis.fetch(input, init),
     env: process.env,
-    homeDir: () => BRAIN_HOME,
+    homeDir: homedir,
     userHome: homedir,
     readFile: (path) => {
       try {
@@ -311,9 +312,9 @@ Authority:
   ignore the brain token. Without a token, the verbs exit 2.
 
   Without \`--operator\`, AGRO_CONSOLE_TOKEN gives brain authority. Else the
-  brain token ${brainTokenPath(BRAIN_HOME)} gives brain authority. With brain
+  brain token ${brainTokenPath("~")} gives brain authority. With brain
   authority, the URL is AGRO_CONSOLE_URL, else
-  ${brainConsoleUrlPath(BRAIN_HOME)}. Else the credentials that
+  ${brainConsoleUrlPath("~")}. Else the credentials that
   \`${bin} auth login\` writes give operator authority. The URL is the
   credentials URL, else ${DEFAULT_CONSOLE_URL}. Without a token, the verbs
   exit 2.

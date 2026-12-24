@@ -6,7 +6,7 @@ import { readConsoleCredentials, type ConsoleCredentials } from "../../lib/conso
 import { CONSOLE_CONFIG_MISSING, resolveConsoleConfig } from "../../lib/console-api.js";
 import { HANDS_VERBS, NODE_VERBS } from "../../command-table.js";
 import {
-  CONSOLE_TOKEN_MISSING,
+  consoleTokenMissing,
   HAND_MISSING,
   handsHelp,
   normalizeHandRef,
@@ -105,6 +105,7 @@ function harness(replies: Reply[], overrides: Partial<HandsDeps> = {}) {
 }
 
 const HOME = () => "/home/sandbox";
+const CONSOLE_TOKEN_MISSING = consoleTokenMissing(HOME());
 const BRAIN = { [TOKEN_PATH]: `${TOKEN}\n`, [URL_PATH]: "https://brain.example/\n" };
 const ENV_TOKEN = { AGRO_CONSOLE_TOKEN: "env_token" };
 const ENV_BOTH = { AGRO_CONSOLE_TOKEN: "env_token", AGRO_CONSOLE_URL: "https://env.example/" };
@@ -147,6 +148,27 @@ describe("hands console config source order", () => {
     expect(result).toEqual({ ok: false, error: CONSOLE_TOKEN_MISSING });
     expect(CONSOLE_TOKEN_MISSING).toContain(TOKEN_PATH);
     expect(CONSOLE_TOKEN_MISSING).toContain("agro auth login");
+  });
+
+  it.each(["/home/sandbox", "/home/mifune"])("reads the brain token and URL under the brain home %s", (home) => {
+    const files = { [`${home}/.agro/brain-token`]: `${TOKEN}\n`, [`${home}/.agro/brain-console-url`]: "https://brain.example/\n" };
+    expect(resolveHandsConsoleConfig({}, () => home, brainFiles(files).readFile, noCredentials, false)).toEqual({
+      ok: true,
+      config: { url: "https://brain.example", token: TOKEN, source: "file" },
+      authority: "brain",
+    });
+    expect(resolveHandsConsoleConfig({}, () => home, brainFiles({}).readFile, noCredentials, false)).toEqual({
+      ok: false,
+      error: consoleTokenMissing(home),
+    });
+    expect(consoleTokenMissing(home)).toContain(`${home}/.agro/brain-token`);
+  });
+
+  it("names the brain files under ~ in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain("~/.agro/brain-token");
+    expect(help).toContain("~/.agro/brain-console-url");
+    expect(help).not.toContain("/home/sandbox");
   });
 
   it("fails without the URL file and AGRO_CONSOLE_URL instead of using the public console", () => {
