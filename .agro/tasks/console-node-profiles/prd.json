@@ -1,0 +1,112 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1832-console-node-profiles",
+  "description": "C2: the console create request uses the profiles base, hand, and brain; agro and sandbox are refused; #1813 help through a pipe.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Send the profiles `base`, `hand`, and `brain` to the console",
+      "description": "As an operator, I want `agro node create --provider console` to take the same profile names as a docker node so that one profile model covers each provider.",
+      "acceptanceCriteria": [
+        "`agro node create` for the console accepts `--profile base|hand|brain`. The default is `hand`. The create request sends the profile name without a change.",
+        "`--profile agro` exits 1 with `--profile agro is now --profile brain`. `--profile sandbox` exits 1 with `--profile sandbox is now --profile hand`. Neither command sends a request.",
+        "`--docker`, `--t3`, and `--code-server` require `--profile brain`. Each refusal names `--profile brain`.",
+        "`--profile base` with `--desktop` or `--disposable` exits 1 before a request, and the error names `--profile hand`.",
+        "`--desktop` sends `tools: [\"agro\", \"docker\", \"desktop\"]` for `hand` and `tools: [\"docker\", \"desktop\"]` for `brain`. With brain authority, the request sends the `hand` tools.",
+        "The refusal for HTTP 422 `DISPOSABLE_PROFILE_UNSUPPORTED` says `only a hand can be disposable: drop --disposable, or use --profile hand`.",
+        "The help of `agro node` names `--profile base|hand|brain` for the console and states that the console decides what a `base` holds.",
+        "Each changed test in `hands.test.ts` and `console-provider.test.ts` fails before the change and passes after it.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-project.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Print the full help through a pipe, and correct two help statements (#1813)",
+      "description": "As an agent, I want the full and correct help in a pipe so that I see each section and each flag rule.",
+      "acceptanceCriteria": [
+        "A test spawns the built bundle with `node --help` and a pipe for stdout. The byte count equals the byte count of the same help written to a file. The test fails before the fix.",
+        "`cli.ts` exits only after stdout and stderr drain. The PR states the cause.",
+        "The help states that `--profile` applies to `create` for the console and docker providers.",
+        "The help states that `create --project` and `create --clone` refuse a base, and that `exec --project` accepts a base.",
+        "Typecheck passes."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/__tests__/cli-pipe.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Update the docs, the `/agro` skill, and the changelog",
+      "description": "As a reader, I want the docs and the `/agro` skill to name the console profiles `base`, `hand`, and `brain` to match the CLI.",
+      "acceptanceCriteria": [
+        "The console section of `docs/lifecycle-commands.md` names `--profile base|hand|brain`, the default `hand`, the `brain` rule of the three app flags, the `hand` tools and `brain` tools of `--desktop`, and the refusal of `agro` and `sandbox`.",
+        "The text states that `agro node list` shows the stored console profile, which can still be `agro` or `sandbox`.",
+        "`.agro/skills/agro/SKILL.md` § Profiles and roles names the same three profiles for the console.",
+        "`CHANGELOG.md` has one `### Changed` entry for C2 and one `### Fixed` entry for #1813 under `## [Unreleased]`.",
+        "`git grep -n \"profile agro\\|profile sandbox\\|agro|sandbox\" -- docs .agro/skills .agro/cli/src ':!*__tests__*'` prints no line about the console request profile."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Record the routing replay and the manual review",
+      "description": "As the advisor, I want one paid routing replay and a CLI transcript so that the hashed text and the new refusals have evidence.",
+      "acceptanceCriteria": [
+        "The advisor freezes the hashed files after a second review, then runs one replay with a 13 USD cap. The replay stops at the first mismatch.",
+        "`.agro/tasks/console-node-profiles/evidence/replay.md` records the cost, the commits, and one result for each case. Each case matches its oracle.",
+        "`decisions.json` holds the new provenance, and `sandbox-routing.test.ts` passes.",
+        "`.agro/tasks/console-node-profiles/evidence/manual-review.md` holds a transcript of the built CLI. The transcript shows the `--profile agro` refusal, the `--profile base --docker` refusal, and the piped help byte count. The commands send no request to a provider."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/console-node-profiles/evidence/replay.md",
+        ".agro/tasks/console-node-profiles/evidence/replay/",
+        ".agro/tasks/console-node-profiles/evidence/manual-review.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ]
+    }
+  ]
+}
