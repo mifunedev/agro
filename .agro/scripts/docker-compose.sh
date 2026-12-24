@@ -223,10 +223,18 @@ image_label_user() {
 compose_pull_policy() {
   local policy=${AGRO_PULL_POLICY:-$(read_env_value AGRO_PULL_POLICY)}
   if [ -z "$policy" ]; then
-    policy=$(sed -n 's/^[[:space:]]*pull_policy:[[:space:]]*\${AGRO_PULL_POLICY:-\([A-Za-z_]*\)}.*/\1/p' \
-      "$(compose_path ".devcontainer/docker-compose.yml")" 2>/dev/null | head -n 1)
+    policy=$(sed -n '/^[[:space:]]*pull_policy:[[:space:]]*\${AGRO_PULL_POLICY:-\([A-Za-z_]*\)}.*/{s//\1/p;q;}' \
+      "$(compose_path ".devcontainer/docker-compose.yml")" 2>/dev/null)
   fi
   printf '%s\n' "${policy:-missing}"
+}
+
+compose_image_default() {
+  local name="$1" image
+  image=$(sed -n '/^[[:space:]]*image:[[:space:]]*\${AGRO_SANDBOX_IMAGE:-\(.*\)}[[:space:]]*$/{s//\1/p;q;}' \
+    "$(compose_path ".devcontainer/docker-compose.yml")" 2>/dev/null)
+  image=${image//'${SANDBOX_NAME:-agro}'/$name}
+  printf '%s\n' "${image:-sandbox-$name}"
 }
 
 label_home() {
@@ -267,7 +275,7 @@ starts_container() {
 builds_image() {
   local arg
   [ "$SUBCOMMAND" = build ] && return 0
-  for arg in "${SUBCOMMAND_ARGS[@]}"; do
+  for arg in ${SUBCOMMAND_ARGS[@]+"${SUBCOMMAND_ARGS[@]}"}; do
     [ "$arg" = --build ] && return 0
   done
   return 1
@@ -275,9 +283,10 @@ builds_image() {
 
 node_home=${AGRO_NODE_HOME:-$(read_env_value AGRO_NODE_HOME)}
 if [ -z "$node_home" ]; then
-  build_tag="sandbox-$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
+  resolved_name="$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
+  build_tag="sandbox-$resolved_name"
   sandbox_image=${AGRO_SANDBOX_IMAGE:-$(read_env_value AGRO_SANDBOX_IMAGE)}
-  sandbox_image=${sandbox_image:-$build_tag}
+  sandbox_image=${sandbox_image:-$(compose_image_default "$resolved_name")}
   pull=none
   if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ] && starts_container; then
     case "$(compose_pull_policy)" in
@@ -296,8 +305,8 @@ fi
 
 if [ "$PRINT_ARGV" -eq 1 ]; then
   printf 'AGRO_NODE_HOME=%s\n' "$node_home" >&2
-  printf '%s\n' docker compose "${args[@]}" "$@"
+  printf '%s\n' docker compose ${args[@]+"${args[@]}"} "$@"
   exit 0
 fi
 
-exec docker compose "${args[@]}" "$@"
+exec docker compose ${args[@]+"${args[@]}"} "$@"

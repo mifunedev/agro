@@ -790,6 +790,57 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
     expect(result.calls.at(-1)).toContain("|-p|up|ps|AGRO_NODE_HOME=/home/mifune");
   });
 
+  it("expands every array with the empty-safe idiom that bash 3.2 needs under set -u", () => {
+    const script = readFileSync(SCRIPT, "utf8");
+    const expansions = [...script.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}/g)];
+    expect(expansions.length).toBeGreaterThan(0);
+    for (const match of expansions) {
+      const name = match[1];
+      const at = match.index ?? 0;
+      const idiom = `\${${name}[@]+"\${${name}[@]}"}`;
+      const start = script.lastIndexOf(`\${${name}[@]+`, at);
+      expect(start >= 0 && script.slice(start, start + idiom.length) === idiom && at < start + idiom.length, `${name} at ${at}`).toBe(true);
+    }
+  });
+
+  it.each(["ps", "down", "stop", "logs"])("runs %s with no further arguments", (verb) => {
+    const result = resolve("unlabeled", { AGRO_SANDBOX_IMAGE: REF }, [verb]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.at(-1)).toContain(`|${verb}|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it("reads the image default from an image-only compose body when AGRO_SANDBOX_IMAGE is unset", () => {
+    writeFileSync(
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "services:\n  sandbox:\n    image: ${AGRO_SANDBOX_IMAGE:-ghcr.io/mifunedev/agro:latest}\n    pull_policy: ${AGRO_PULL_POLICY:-always}\n",
+    );
+
+    const result = resolve("unlabeled", { AGRO_PULL_POLICY: "missing" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|ghcr.io/mifunedev/agro:latest|AGRO_NODE_HOME=`);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("expands ${SANDBOX_NAME:-agro} in the build body default and keeps the build-tag rules", () => {
+    writeFileSync(
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "services:\n  sandbox:\n    image: ${AGRO_SANDBOX_IMAGE:-sandbox-${SANDBOX_NAME:-agro}}\n    pull_policy: ${AGRO_PULL_POLICY:-missing}\n",
+    );
+    writeFileSync(path.join(tmp, ".env"), "SANDBOX_NAME=box\n");
+
+    const plain = resolve("absent", {}, ["up", "-d"]);
+    expect(pulls(plain.calls)).toEqual([]);
+    expect(plain.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-box|AGRO_NODE_HOME=`);
+    expect(plain.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+
+    const built = resolve("stale", {}, ["up", "--build"]);
+    expect(built.calls.filter((call) => call.startsWith("image|") || call.startsWith("pull|"))).toEqual([]);
+    expect(built.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
   it("does not pull for -p name ps", () => {
     const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, ["-p", "name", "ps"]);
 
