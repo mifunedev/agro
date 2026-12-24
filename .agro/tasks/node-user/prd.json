@@ -20,8 +20,8 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor at c3373fd7. Executed: the 5 named vitest files exit 0 (278 tests); pnpm run typecheck exit 0. Executed (diff read): ARG AGRO_NODE_USER=mifune before the first FROM and redeclared per stage; useradd -u 1000 -s /bin/zsh \"${AGRO_NODE_USER}\"; ln -s /home/${AGRO_NODE_USER} /home/sandbox; LABEL agro.node.user in the mifunetu stage; devcontainer remoteUser mifune and workspaceFolder /home/mifune/harness. Reasoned: install, hook, and tier-banner scripts resolve $HOME at run time (worker tests with both homes). Known effect: 3 tests in provision-python.test.ts (US-002) and 3 in harness-catalog.test.ts (US-004) expect the old Dockerfile text; their owners update them. No image, container, or volume created.",
       "dependsOn": [],
       "files": [
         ".devcontainer/Dockerfile",
@@ -38,7 +38,8 @@
         ".agro/scripts/__tests__/mifunetu-smoke.test.ts",
         ".agro/scripts/__tests__/agy-hooks.test.ts",
         ".agro/scripts/__tests__/tier-banner.test.ts"
-      ]
+      ],
+      "commit": "c3373fd7"
     },
     {
       "id": "US-002",
