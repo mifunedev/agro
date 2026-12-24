@@ -202,8 +202,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed: a hashed routing file changed (instructionSha256 b85e8c93…, frozen at 317793cb), so the replay ran. executed: one replay on claude-opus-5-5, two batches with a cap check before each; 17 of 17 match; 11.5790592 USD of the 13 USD cap; driver build exit 0 rebuilt decisions.json. executed: pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0, 33 of 33. The advisor ran the paid driver itself (live spend stays with the advisor); evidence/replay.md records the run.",
       "dependsOn": [
         "US-005"
       ],
@@ -211,7 +211,8 @@
         ".agro/tasks/node-user/evidence/replay.md",
         ".agro/tasks/node-user/evidence/replay/",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
-      ]
+      ],
+      "commit": "3d0b204c"
     },
     {
       "id": "US-007",
