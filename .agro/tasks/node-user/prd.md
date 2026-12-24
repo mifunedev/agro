@@ -173,11 +173,22 @@ None. The operator chose the user name `mifune` on 2026-12-24 13:05 (brief secti
 ## Acceptance Criteria
 
 - [ ] A new image logs in as `mifune`, uid 1000, home `/home/mifune`, with the symlink `/home/sandbox`.
-- [ ] The CLI reaches an unlabeled docker node as `sandbox` and a labeled docker node as the label user.
-- [ ] Each script that runs inside a node works in the old image and in the new image.
-- [ ] The docs state the migration window and the recreate that adopts the new user.
-- [ ] `CHANGELOG.md` has the `### Changed` entry under `## [Unreleased]`.
-- [ ] If a hashed routing file changes, the replay matches 17 of 17 cases at 13 USD or less.
+- [x] The CLI reaches an unlabeled docker node as `sandbox` and a labeled docker node as the label user.
+- [x] Each script that runs inside a node works in the old image and in the new image.
+- [x] The docs state the migration window and the recreate that adopts the new user.
+- [x] `CHANGELOG.md` has the `### Changed` entry under `## [Unreleased]`.
+- [x] If a hashed routing file changes, the replay matches 17 of 17 cases at 13 USD or less.
 - [ ] CI: Harness and CI: Sandbox Boot Guard are green on the PR head.
 
 ## Lessons
+
+- Review 1 (medium) found 5 defects: the root uid in the local target, the compose pull order, the brain home under root, `recreate` without `ensureImage`, and the docs for a direct `docker compose` run. Evidence: US-002 round 2, US-003 round 1, US-004 round 2, US-005 round 1 in `prd.json`. Outcome: fixed in this PR.
+- Review 2 (medium) found 3 defects. Two were fixed in round 3 (US-002 compose subcommand after the global flags, US-004 account match by the home of `AGRO_PROJECT_ROOT`), each with a red test, under the operator approval in brief section 33c. The third said that console nodes still use `sandbox`. Outcome: fixed in this PR (two); dropped (one), because operator decision 3 limits the scope to the docker image and the docker provider, and console nodes keep `sandbox`.
+- Review 3 (medium) found these defects: bash 3.2 array expansion, the image default of the compose file, the `containerUser` failure on a failed inspect, the `AGRO_PROJECT_ROOT` prefix match, the t3-mobile home, and the lost `agro restart` hint of `node shell`. Evidence: US-002 round 4, US-003 round 2, US-004 rounds 3 and 4. Outcome: fixed in this PR.
+- Review 4 (medium) found 1 defect: the local build tag did not read the user from the build-context Dockerfile. Evidence: US-002 round 5 at `70219f89`. The advisor reviewed the round 5 diff and ran no fifth full review. Outcome: fixed in this PR.
+- The manual review found that `agro node shell --help` still said `-u sandbox`. Evidence: US-007 transcript, US-003 round 3 at `67adc251` with the red test `shell-help.test.ts`. The advisor reviewed the 3-line diff and wrote `reviewed` at `67adc251` without another full review. Outcome: fixed in this PR.
+- US-002 (5 rounds), US-003 (3 rounds), and US-004 (4 rounds) went past the 2-round cap. Evidence: the advisor set `blocked` after review 2; the operator approved the repairs in brief section 33c; the later rounds were defects inside this change with one fix each. Outcome: dropped, a process observation with no code change.
+- The advisor moved the session into the worktree four times: two `cd` commands before the replay, one `cd` into `evidence/replay` to read results, and one `cd <worktree> ... ; cd /home/sandbox/harness` for the replay `build`. Evidence: each slip returned to the harness root at once; later commands used `(cd <worktree> && ...)` subshells or `git -C`. Outcome: dropped, a process observation.
+- Guards blocked seven commands, and each block used the named remedy with no bypass: a variable script path (a literal path), a python heredoc (the Edit tool), `git restore` (a named stash), an unquoted heredoc (a quoted delimiter or the Write tool), a worker `bash -c "$S"` (skipped; the string was checked statically), a worker `docker image inspect` without `--format` (the narrow `--format` that the guard named), and an advisor `jq` filter whose notes text held the word `env` (the notes text was reworded). Outcome: dropped, tooling friction.
+- One paid replay ran on `claude-opus-5-5` in two batches with a cap check before each: 17 of 17 cases match at 11.5790592 USD of the 13 USD cap. Evidence: `evidence/replay.md`. Outcome: fixed in this PR (`decisions.json` rebuilt).
+- Two baseline tests fail: `bundle-identity` standalone clipboard (port 3500 is in use) and `slack-lock` US-009 signal tests under full-suite load (28 of 28 pass alone). Evidence: `evidence/baseline.md`, the Close run. Outcome: dropped, test flakes outside this change.
