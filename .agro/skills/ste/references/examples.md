@@ -230,14 +230,14 @@ Due to the fact that the cache is sometimes corrupted, you should probably clear
 **Domain:** Warnings and cautions
 **Rules:** warning before command, named loss
 ```text before
-Run `agro destroy` to reset the sandbox. Note that this will also remove the volumes and the data in them is deleted permanently, so make sure you have a backup of anything important before you go ahead.
+Run `agro node destroy agro` to reset the sandbox. Note that this will also remove the volumes and the data in them is deleted permanently, so make sure you have a backup of anything important before you go ahead.
 ```
 
 ```text after
-**WARNING:** `agro destroy` deletes the `agro_postgres` volume and every row in the database. The deletion is permanent.
+**WARNING:** `agro node destroy agro` deletes the `agro_postgres` volume and every row in the database. The deletion is permanent.
 
 1. Back up the database with `pg_dump`.
-2. Run `agro destroy`.
+2. Run `agro node destroy agro`.
 ```
 
 **Why:** The warning precedes the command and names the volume and the rows.

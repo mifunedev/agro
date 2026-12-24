@@ -319,8 +319,8 @@ Right: 2. Start the stack. `docker compose ps` lists three containers in state `
 State who runs each step and where the step runs. Mark each command as host, container, local, or remote. A command in the wrong context damages the wrong machine.
 
 ```text
-Wrong: Run `agro destroy`.
-Right: On the host, run `agro destroy`. Never run this command inside the container.
+Wrong: Run `agro node destroy agro`.
+Right: On the host, run `agro node destroy agro`. Never run this command inside the container.
 ```
 
 ### 34. Expose every hidden sequence
@@ -411,8 +411,8 @@ Name the exact loss and the exact scope. Name the volume, branch, account, host,
 
 ```text
 Wrong: Warning: this step is destructive.
-Right: Warning: `agro destroy` removes the `agro` container and every
-       named volume of this project. Other Docker projects on the host survive.
+Right: Warning: `agro node destroy agro` removes the `agro` container and
+       every named volume of this project. Other Docker projects on the host survive.
 ```
 
 ### 43. Write a warning in full prose
@@ -421,8 +421,8 @@ Write every warning as complete sentences. Never compress a warning with an outp
 
 ```text
 Wrong: WARN: destroy = data gone
-Right: Warning: `agro destroy` deletes the Postgres data volume. The deletion
-       removes every local row.
+Right: Warning: `agro node destroy agro` deletes the Postgres data volume.
+       The deletion removes every local row.
 ```
 
 ### 44. State whether the action reverses
@@ -441,7 +441,7 @@ List each file, volume, branch, table, and remote reference the action removes. 
 
 ```text
 Wrong: The teardown cleans up.
-Right: `agro destroy` removes the container `agro`, the volume
+Right: `agro node destroy agro` removes the container `agro`, the volume
        `harness_node_modules`, and the network `harness_default`.
 ```
 

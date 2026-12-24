@@ -127,7 +127,7 @@ export async function runClipboard(args: string[], io: IO, deps: { insideSandbox
       const parsed = parseClipboardArgs(args);
       if (parsed.help) { printClipboardHelp(); return args.length ? 0 : 1; }
     }
-    if (!(deps.insideSandbox ?? runningInsideSandbox)()) throw new Error('sandbox-only — enter the existing sandbox with `agro shell <name>` and retry');
+    if (!(deps.insideSandbox ?? runningInsideSandbox)()) throw new Error('sandbox-only — enter the existing sandbox with `agro node shell <name>` and retry');
     if (args[0] === '__serve') {
       if (args.length !== 2) throw new Error('invalid private serve arguments');
       await serve(args[1]);

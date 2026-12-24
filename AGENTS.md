@@ -182,13 +182,13 @@ explanations in `docs/` and reusable procedures in canonical skills.
 
 Use the lifecycle in this order:
 
-1. Run `agro node create --provider docker --docker-socket` on the host.
+1. Run `agro node create --provider docker --profile brain` on the host.
 2. Run `agro node shell <name>`.
 3. Run `agro tool install herdr`, then `herdr`.
 4. Run `gh auth login && gh auth setup-git` once from the first Herdr pane.
 5. Run `agro node list` on the host to verify the container.
 
-Run `agro destroy <name>` only for operator-authorized teardown.
+Run `agro node destroy <name>` only for operator-authorized teardown.
 
 `agro` is the only lifecycle door, on the host and in the sandbox, and it calls
 `.agro/scripts/docker-compose.sh`. AGRO retired the legacy `oh` alias.

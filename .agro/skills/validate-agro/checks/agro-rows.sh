@@ -53,7 +53,7 @@ if [ $MODE = host ]; then
   docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1 && result R01-docker PASS "$(docker info --format 'server={{.ServerVersion}} cgroup={{.CgroupVersion}} driver={{.CgroupDriver}}')" || result R01-docker FAIL "docker or compose unavailable"
 
   echo "== R05"
-  t0=$(date +%s); agro node create --provider docker --name "$SBX" --docker-socket >/tmp/r05.log 2>&1; rc=$?
+  t0=$(date +%s); agro node create --provider docker --name "$SBX" --profile brain >/tmp/r05.log 2>&1; rc=$?
   st=$(docker inspect --format '{{.State.Status}}' "$CTR" 2>/dev/null || echo missing)
   if [ $rc = 0 ] && [ "$st" = running ] && in_sbx "agro workspace create ${AGRO_REF:+--ref $AGRO_REF}" >>/tmp/r05.log 2>&1; then
     result R05-sandbox-boot PASS "$(( $(date +%s)-t0 ))s"

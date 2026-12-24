@@ -28,10 +28,10 @@ Review-first install, PATH rules, and upgrades are in
 
 ## 2. Create the sandbox
 
-Run `agro node create --provider docker --docker-socket` on the host:
+Run `agro node create --provider docker --profile brain` on the host:
 
 ```bash
-agro node create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --profile brain
 ```
 
 The brain runs the published image and needs no project checkout. See
@@ -165,12 +165,12 @@ agro node pause <name>
 agro node resume <name>   # start it again
 ```
 
-Warning: `agro destroy` deletes the home volume, with every agent login and
+Warning: `agro node destroy` deletes the home volume, with every agent login and
 every install in it. The command has no undo. To remove the sandbox, its
 volumes, and its registry entry:
 
 ```bash
-agro destroy <name>
+agro node destroy <name>
 ```
 
 See [Lifecycle commands](./lifecycle-commands.md).

@@ -80,7 +80,7 @@ A console node from `agro node create --operator` is not a hand unless a brain m
   A create or fork of a docker hand needs `~/.ssh/id_ed25519.pub` on the brain. If the file is missing, the CLI exits 1 and prints the `ssh-keygen` command.
   The docker provider accepts two host names for a brain container:
   - The default host name, which is the first 12 characters of the container id.
-  - `agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --docker-socket` set.
+  - `agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --profile brain` set.
     For this host name, the provider checks the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount.
 
   The provider refuses each other host name.

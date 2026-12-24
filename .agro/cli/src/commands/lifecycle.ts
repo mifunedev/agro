@@ -135,14 +135,14 @@ export function resolveSandboxTarget(
 
 export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
   const run = opts.run ?? spawnRunner;
-  const { root, container: name } = resolveSandboxTarget(opts, `${opts.bin} shell`);
+  const { root, container: name } = resolveSandboxTarget(opts, `${opts.bin} node shell`);
   const target = resolveExecutionTarget({ projectRoot: root, container: name, run });
   let code: number;
   try {
     code = target.attach({ argv: ["zsh"], user: "sandbox" });
   } catch (err) {
     if (err instanceof ExecutionSpawnError && err.code === "ENOENT") {
-      throw new Error(`${err.binary} is required for \`${opts.bin} shell\` but was not found on PATH`);
+      throw new Error(`${err.binary} is required for \`${opts.bin} node shell\` but was not found on PATH`);
     }
     throw err;
   }
@@ -201,7 +201,7 @@ function sshToHand(
   const run = opts.run ?? spawnRunner;
   const r = run("ssh", ["-t", ...sshOptions(row.hand), "--", dest, HAND_LOGIN_SHELL], { stdio: "inherit" });
   if (r.error?.code === "ENOENT") {
-    throw new Error(`ssh is required for \`${opts.bin} shell\` but was not found on PATH`);
+    throw new Error(`ssh is required for \`${opts.bin} node shell\` but was not found on PATH`);
   }
   assertSpawned(r, `ssh ${dest}`);
   return r.status ?? 255;
@@ -230,7 +230,7 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   const operator = opts.operator === true;
   const explicitHand = opts.provider !== undefined || operator;
   const sandbox = !explicitHand && registeredSandbox(name);
-  if (sandbox) resolveSandboxTarget(opts, `${opts.bin} shell`);
+  if (sandbox) resolveSandboxTarget(opts, `${opts.bin} node shell`);
   const { allHandSources, execOnBase, handsNamed, isBase, listAllHands, providersOf, sshOptions, stoppedBase } = await import("./hands.js");
   const sources = (opts.handSources?.(operator) ?? allHandSources(io, {}, opts.bin, operator)).filter(
     (source) => opts.provider === undefined || source.provider === opts.provider,
@@ -277,8 +277,13 @@ export function composeVerbs(): ComposeVerb[] {
 
 const HOST_ONLY_COMPOSE_VERBS: ReadonlySet<ComposeVerb> = new Set(["restart", "destroy"]);
 
-function hostOnlyRefusal(bin: string, verb: string): string {
-  return `${new HostOnlyError(`\`${bin} ${verb}\``).message}\n`;
+const COMPOSE_VERB_COMMANDS: Readonly<Record<ComposeVerb, string>> = Object.freeze({
+  restart: "restart",
+  destroy: "node destroy",
+});
+
+function hostOnlyRefusal(bin: string, command: string): string {
+  return `${new HostOnlyError(`\`${bin} ${command}\``).message}\n`;
 }
 
 export function runComposeVerb(
@@ -287,7 +292,7 @@ export function runComposeVerb(
   extra: string[] = [],
 ): number {
   if (HOST_ONLY_COMPOSE_VERBS.has(verb) && runningInsideSandbox()) {
-    process.stderr.write(hostOnlyRefusal(opts.bin, verb));
+    process.stderr.write(hostOnlyRefusal(opts.bin, COMPOSE_VERB_COMMANDS[verb]));
     return 1;
   }
   return runCompose(verb, COMPOSE_VERBS[verb], opts, extra);
@@ -295,7 +300,7 @@ export function runComposeVerb(
 
 function runCompose(verb: ComposeVerb, composeArgs: readonly string[], opts: SandboxTargetOptions, extra: string[] = []): number {
   const run = opts.run ?? spawnRunner;
-  const root = sandboxRoot(opts, `${opts.bin} ${verb}`);
+  const root = sandboxRoot(opts, `${opts.bin} ${COMPOSE_VERB_COMMANDS[verb]}`);
   const script = requireLifecycleScript(root, "docker-compose.sh");
   return withComposeEnvFile(root, (extraArgs) => {
     const r = run("bash", [script, ...extraArgs, ...composeArgs, ...extra], {
@@ -339,7 +344,6 @@ export function namedVolumes(root: string): string[] {
 export interface DestroyOptions extends SandboxTargetOptions {
   yes?: boolean;
   keepVolume?: boolean;
-  dockerHands?: () => DockerHandProvider;
 }
 
 export function destroyConfirmationPhrase(root: string): string {
@@ -355,7 +359,7 @@ export interface TypedNameConfirmation {
 
 function lifecycleConfirmation(opts: DestroyOptions, io: LifecycleIO): TypedNameConfirmation {
   return {
-    prefix: `${opts.bin} destroy`,
+    prefix: `${opts.bin} ${COMPOSE_VERB_COMMANDS.destroy}`,
     yes: opts.yes === true,
     interactive: process.stdin.isTTY === true || io.ask !== undefined,
     ask: io.ask ?? prompt.ask,
@@ -417,21 +421,10 @@ export async function destroyBrain(
 
 export async function runDestroy(opts: DestroyOptions, io: LifecycleIO): Promise<number> {
   if (runningInsideSandbox()) {
-    io.stderr(hostOnlyRefusal(opts.bin, "destroy"));
+    io.stderr(hostOnlyRefusal(opts.bin, COMPOSE_VERB_COMMANDS.destroy));
     return 1;
   }
-  if (opts.name !== undefined && !registeredSandbox(opts.name)) {
-    const provider = opts.dockerHands?.() ?? (await import("./hands.js")).dockerHandProvider();
-    const brain = await provider.brain(opts.name);
-    if (!brain.ok) {
-      io.stderr(`${opts.bin} destroy: ${brain.error}\n`);
-      return 1;
-    }
-    if (brain.value !== undefined) {
-      return destroyBrain({ ...lifecycleConfirmation(opts, io), keepVolume: opts.keepVolume === true }, io, provider, brain.value);
-    }
-  }
-  const { root, config } = sandboxEntry(opts, `${opts.bin} destroy`);
+  const { root, config } = sandboxEntry(opts, `${opts.bin} ${COMPOSE_VERB_COMMANDS.destroy}`);
   const name = destroyConfirmationPhrase(root);
 
   const keep = opts.keepVolume === true;

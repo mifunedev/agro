@@ -47,7 +47,7 @@ Each step has one door:
 | create a base | on the host or a brain, `agro node create --provider docker --name <base> --profile base` |
 | create a hand | on the host or a brain, `agro node create --provider docker --name <hand>` |
 | create a brain | on the host, `agro node create --provider docker --name <brain> --profile brain` |
-| graduate a hand to a brain | on the host, `agro node recreate <hand> --docker-socket` |
+| graduate a hand to a brain | on the host, `agro node recreate <hand> --profile brain` |
 | equip a graduated brain | in the brain, `agro workspace create`, then `agro harness install <harness>` |
 | upgrade the CLI | in the node, `agro update`; for a hand, `agro node update <hand>` |
 | replace the container | `agro node recreate <name>`; for a brain, on the host |
@@ -80,8 +80,7 @@ default.
 |---|---|
 | `agro node shell [name]` | an interactive `zsh` in the sandbox container, an SSH login shell on a hand, or a `docker exec` login shell on a docker base — see below |
 | `agro restart [name]` | `docker-compose.sh restart` |
-| `agro node destroy <name> [--keep-volume] [--yes\|-y] [--provider <provider>] [--operator]` | for a name with a registry entry, `agro destroy <name>`; for each other name, the node destroy — see below |
-| `agro destroy [name] [--yes] [--keep-volume]` | `docker-compose.sh down -v`, then remove the registry entry; for a brain, remove the brain container and its home volume — see below |
+| `agro node destroy <name> [--keep-volume] [--yes\|-y] [--provider <provider>] [--operator]` | for a name with a registry entry, `docker-compose.sh down -v`, then remove the registry entry; for each other name, the node destroy — see below |
 | `agro compose config` | `docker-compose.sh config` — the resolved compose file |
 | `agro egress log [name]` | print the last 1000 lines of the proxy access log; mark each denied line `DENIED` — needs `access.egress: "allowlist"` |
 | `agro egress reload [name]` | rewrite `egress-allow.txt` and send the proxy `squid -k reconfigure`; the sandbox container keeps running — needs `access.egress: "allowlist"` |
@@ -99,40 +98,30 @@ default.
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--docker-socket]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
+| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--profile brain]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
 `agro restart -- --timeout 5`.
 
-### One-release aliases
+### Node verbs
 
 `agro node <verb>` holds each node verb: `list`, `create`, `fork`,
 `recreate`, `update`, `pause`, `resume`, `destroy`, `describe`, `exec`,
-`fetch`, `check`, `lifecycle`, and `shell`. Three old forms stay as aliases
-for one release. Each alias prints one line on stderr, then runs:
-
-| Alias | Runs | stderr line |
-|---|---|---|
-| `agro hands <verb>` | `agro node <verb>` | `agro hands <verb>: alias of 'agro node <verb>'; use 'agro node <verb>' instead` |
-| `agro hands destroy <name>` | `agro node destroy <name> --provider <provider>` | `agro hands destroy: alias of 'agro node destroy <name> --provider <provider>'; use 'agro node destroy <name> --provider <provider>' instead` |
-| `agro shell [name]` | `agro node shell [name]` | `agro shell: alias of 'agro node shell [name]'; use 'agro node shell [name]' instead` |
-| `agro destroy [name]` | its old behavior — see [`agro destroy` and its confirmation policy](#agro-destroy-and-its-confirmation-policy) | for a name with a registry entry, `agro destroy: alias of 'agro node destroy <name>'; use 'agro node destroy <name>' instead`, with `--keep-volume` and `--yes` when given; else `agro destroy: this alias remains for one release only` |
-
-The stderr lines use backticks where this table shows single quotes.
+`fetch`, `check`, `lifecycle`, and `shell`.
 
 `agro node destroy <name>` selects its target by the name:
 
 - When `<name>` has a registry entry under `~/.agro/sandboxes/`,
-  `agro node destroy <name>` runs `agro destroy <name>`. It passes
-  `--keep-volume`, `--yes`, and `-y` when given. `agro destroy` keeps the typed-name confirmation.
+  `agro node destroy <name>` removes the registry sandbox. It accepts only
+  `--keep-volume`, `--yes`, and `-y` there. It asks for the typed name.
 - For each other name, `agro node destroy <name>` destroys the node of the
   selected provider. `--provider` or `--operator` always selects this path.
 - To remove a docker brain, run
   `agro node destroy <brain> --provider docker` on the host. The command asks
   for the typed brain name. `--keep-volume` applies only to a brain on this
   path. See
-  [the confirmation policy](#agro-destroy-and-its-confirmation-policy).
+  [the confirmation policy](#agro-node-destroy-and-its-confirmation-policy).
 
 ## Removed verbs
 
@@ -150,14 +139,20 @@ its door. Each lifecycle step keeps a door:
 | tear down | none | `agro node destroy <name>`; for a docker brain, `agro node destroy <name> --provider docker` on the host |
 | read logs | `logs` | no door: Herdr panes and named tmux sessions hold the process output |
 
+AGRO removed the aliases `hands`, `shell`, and `destroy`. Each
+exits 1 and prints its door: `agro node <verb>`, `agro node shell [name]`, and
+`agro node destroy <name>`. AGRO removed the flag `--docker-socket`. The flag
+exits 1 and names `--profile brain`. To graduate a hand, run
+`agro node recreate <hand> --profile brain` on the host.
+
 `agro node` verbs other than `shell` and `destroy` act only on a node that
 `agro node create` made. A registry
 sandbox, for example `agro-sbx-local`, uses these paths on the host:
 
 - To stop and start the sandbox, run `docker stop <name>` and
   `docker start <name>`, or run `agro restart <name>`.
-- To read the container log, run `docker logs <name>`. This is a recovery
-  path.
+- To read the container log, run `docker logs <name>`. `docker logs` is a
+  recovery path.
 - To change the baselayer or apply a configuration change, move the sandbox
   to a `mifunetu` brain:
   1. Run `agro node destroy <name> --keep-volume`.
@@ -173,8 +168,7 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
 
 ## How a verb finds your sandbox
 
-`agro node shell [name]`, `agro restart [name]`, and `agro destroy [name]`
-resolve in this order:
+`agro node shell [name]` and `agro restart [name]` resolve in this order:
 
 1. the `name` you passed;
 2. the single registered entry, when exactly one exists;
@@ -492,7 +486,7 @@ The two commands then change no container.
 `agro harness install <id>` and `agro tool install <id>` are the only way a harness
 or a tool enters the sandbox. Nothing installs at boot, so a fresh sandbox has
 no `herdr` until you run `agro tool install herdr`. Each install lands in
-`~/.local` in the persistent home volume; `agro destroy` removes it.
+`~/.local` in the persistent home volume; `agro node destroy <name>` removes it.
 
 `agro harness install <id>` also installs on the host. When the sandbox is not
 running it uses an existing AGRO workspace as the harness root — `--workspace <name>` or
@@ -1160,11 +1154,12 @@ agro node update web --json   # one JSON line
   | Door | Where | Result |
   |---|---|---|
   | `agro node create --provider docker --name <brain> --profile brain` | the host | a new brain with a home volume, the pinned `agro` install, a workspace, and a harness |
-  | `agro node recreate <hand> --docker-socket` | the host | the hand graduates to a brain and keeps its name and its volume |
+  | `agro node recreate <hand> --profile brain` | the host | the hand graduates to a brain and keeps its name and its volume |
 
   Only the host creates, recreates, or destroys a brain. Inside a brain,
-  `create --profile brain`, `recreate --docker-socket`, `recreate` of a brain,
-  and `destroy` of a brain exit 1 before any change.
+  `create --profile brain`, `recreate` of a brain, and `destroy` of a brain
+  exit 1 before any change. Inside any container, `recreate --profile brain`
+  exits 1 before any change.
 - After the `agro` install, `create --profile brain` runs two setup steps in
   the brain:
   1. The workspace step runs `agro workspace create`.
@@ -1185,9 +1180,9 @@ agro node update web --json   # one JSON line
 - `agro workspace create` and `agro harness install` add their
   versions to `~/.agro/install-set.json`. `agro harness uninstall <harness>`
   removes the harness from that file.
-- On `create`, `--docker-socket` is an alias of `--profile brain` for one
-  release. The alias prints one line on stderr. `create` refuses
-  `--docker-socket` with `--profile base` or `--profile hand`.
+- AGRO removed `--docker-socket`. On each node verb, the flag exits 1 and names
+  `--profile brain`. `recreate` accepts only `--profile brain`. A plain
+  `recreate` keeps the profile of the node.
 - A brain mounts `/var/run/docker.sock`. When the Docker endpoint is
   another unix socket, for example rootless Docker or a custom `DOCKER_HOST`,
   `create --profile brain` and `recreate` to a brain exit 1.
@@ -1220,7 +1215,7 @@ agro node update web --json   # one JSON line
   Without a terminal and without `--yes`, the command exits 1 and removes
   nothing. `--keep-volume` keeps the home volume of a brain. For another node,
   `--keep-volume` exits 1. See
-  [the confirmation policy](#agro-destroy-and-its-confirmation-policy).
+  [the confirmation policy](#agro-node-destroy-and-its-confirmation-policy).
 - `create` and `fork` write the agro `zsh` prompt to `/home/sandbox/.zshrc`
   as the user `sandbox`, only when the file is empty or missing. A non-empty
   `~/.zshrc` stays unchanged. Each hand gets `SANDBOX_NAME=<name>` in the
@@ -1283,7 +1278,7 @@ agro node update web --json   # one JSON line
   - The default host name, which is the first 12 characters of the container
     id. The provider checks that the container id starts with the host name.
   - `agro-hand-<name>`, which `agro node create --profile brain` and
-    `agro node recreate <hand> --docker-socket` set. The provider checks that
+    `agro node recreate <hand> --profile brain` set. The provider checks that
     the container name and the configured host name equal the host name. The
     provider also checks the label `agro.hand=1` and the Docker socket mount.
 
@@ -1327,8 +1322,8 @@ agro node update web --json   # one JSON line
   `agro-hands`. To remove the network when no hand remains, run
   `docker network disconnect agro-hands <brain>`, then
   `docker network rm agro-hands`.
-- `agro destroy` runs `docker compose down -v` and removes the sandbox
-  network. The hands are not on the sandbox network, so the hands do not stop
+- For a registry sandbox, `agro node destroy <name>` runs
+  `docker compose down -v` and removes the sandbox network. The hands are not on the sandbox network, so the hands do not stop
   the removal. The hands continue to run on `agro-hands` after the brain is
   gone. Run `agro node destroy <hand> --provider docker` to remove each hand.
 - Without `/.dockerenv` and `/run/.containerenv`, the brain uses host mode. A
@@ -1389,7 +1384,7 @@ agro node update web --json   # one JSON line
   case, both remedies fail. If that container exists, run
   `agro node recreate <name> --provider docker` instead. The command gives the
   container its old name back.
-- If `destroy` removes the container and then exits 1, the volume can stay. To
+- If `destroy` removes the container but exits 1, the volume can stay. To
   delete the data in the volume, run `docker volume rm agro-hand-<name>`. For a
   brain on another home volume, name that volume. If a fork image also stays,
   then run `agro node destroy <name> --provider docker`.
@@ -1429,35 +1424,30 @@ applies the configuration. Without a TTY it runs `agro langfuse apply`.
 These verbs write under the `$HOME` of the user who runs them, in the sandbox or
 on a host. Full reference: [Langfuse](integrations/langfuse.md).
 
-## `agro destroy` and its confirmation policy
+## `agro node destroy` and its confirmation policy
 
-`agro destroy` is an alias of `agro node destroy` for one release. The alias
-keeps its old behavior: `[name]` is a registry entry or a docker brain, and
-you can omit `[name]`. `agro destroy` never destroys a hand.
-`agro node destroy <name>` runs `agro destroy <name>` for a name with a
-registry entry. See [One-release aliases](#one-release-aliases).
+For a name with a registry entry, `agro node destroy <name>` removes the
+registry sandbox. You must give `<name>`. See [Node verbs](#node-verbs).
 
 `down -v` wipes the sandbox home volume, and that volume holds provider
-authentication. `agro destroy` and `agro node destroy` are therefore the only
-lifecycle verbs that ask before they run. `agro destroy` names the volumes to delete, as read
-from `.devcontainer/docker-compose.yml`, not hardcoded. Next, `agro destroy`
-requires you to type the sandbox name. Any other input, including a blank line or
-a wrong name, aborts with a non-zero exit and removes nothing.
+authentication. `agro node destroy` is therefore the only lifecycle verb that
+asks before it runs. For a registry sandbox, `agro node destroy` names the
+volumes to delete, as read from `.devcontainer/docker-compose.yml`, not
+hardcoded. Next, the command requires you to type the sandbox name. Any other
+input, including a blank line or a wrong name, aborts with a non-zero exit and
+removes nothing.
 
-After `down -v` succeeds, `agro destroy` also removes the registry entry under
+After `down -v` succeeds, `agro node destroy` also removes the registry entry under
 `${AGRO_HOME:-~/.agro}/sandboxes/<name>/`, so the name becomes free again.
 
 When `storage.homePath` points the home mount at a host path, `down -v` cannot
-delete the host directory. `agro destroy` says so and leaves the directory in place.
+delete the host directory. `agro node destroy` says so and leaves the directory in place.
 To delete the directory, remove the directory yourself.
 
 Non-interactive use requires an explicit flag. When stdin is not a terminal
-and `--yes` is absent, `agro destroy` refuses outright rather than assume consent.
+and `--yes` is absent, `agro node destroy` refuses and removes nothing.
 
-`agro destroy` runs only on the host. When the name is not a registered
-sandbox and names a docker node with the Docker socket mount, `agro destroy <name>` asks for the brain
-name with the same policy. Then it runs `docker rm -f` on the brain container
-and `docker volume rm` on its home volume.
+`agro node destroy` of a registry sandbox runs only on the host.
 
 `agro node destroy <brain> --provider docker` applies the same policy to a
 brain, also only on the host:

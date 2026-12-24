@@ -31,7 +31,7 @@ With Node.js ≥ 22 on the host, install the npm package
 
 ```bash
 npm install -g @mifune/agro          # puts `agro` on your PATH
-npx @mifune/agro node create --provider docker --docker-socket   # or run it without a global install
+npx @mifune/agro node create --provider docker --profile brain   # or run it without a global install
 ```
 
 npm does not install Node. Without Node, use `install.sh`. The script downloads
@@ -109,10 +109,10 @@ with an existing nvm Node keeps that Node and its pin.
 
 ## Create the sandbox
 
-Run `agro node create --provider docker --docker-socket` on the host:
+Run `agro node create --provider docker --profile brain` on the host:
 
 ```bash
-agro node create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --profile brain
 agro node shell <name>
 ```
 
@@ -175,7 +175,7 @@ The image contains no agent CLI. Nothing installs one at boot. Run
 volume. Run `agro harness list` for every id. The installer pins every download
 and verifies its checksum. If AGRO installed the harness, the command runs the
 install command again and installs the latest version.
-`agro destroy` removes the home volume and every install in it. See the
+`agro node destroy <name>` removes the home volume and every install in it. See the
 [harnesses overview](harnesses/overview.md).
 
 `.zshrc` sets these aliases:
@@ -386,8 +386,8 @@ bind replaces it with your checkout.
 On every boot, the entrypoint copies each top-level entry of `/opt/home-seed`
 that the mount does not have. It never changes an entry that exists.
 
-`agro destroy` and `docker compose down -v` delete the named volume and every
-login in it. Use `agro node pause <name>` to keep them. `agro destroy` does not delete a
+`agro node destroy <name>` and `docker compose down -v` delete the named volume and every
+login in it. Use `agro node pause <name>` to keep them. `agro node destroy` does not delete a
 `storage.homePath` directory.
 
 Add volumes or bind mounts with overlay paths in `composeOverrides[]` in

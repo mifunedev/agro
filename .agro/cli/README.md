@@ -23,7 +23,7 @@ agro --help
 Or run it once without installing:
 
 ```bash
-npx @mifune/agro node create --provider docker --docker-socket
+npx @mifune/agro node create --provider docker --profile brain
 ```
 
 Prefer a `curl | bash` bootstrap (also installs Node when missing)? `install.sh`
@@ -45,7 +45,7 @@ curl -fsSL https://github.com/mifunedev/agro/releases/latest/download/install.sh
 Create a brain on the host — no project checkout needed:
 
 ```bash
-agro node create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --profile brain
 agro node list           # every node
 agro node shell <name>   # open a zsh shell in the running container
 ```
@@ -77,7 +77,7 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 |---|---|
 | `agro node shell [name]` | Open a `zsh` shell in the running sandbox container. When `name` is not a registered sandbox, open an SSH login shell on the hand with that name from `agro node list`. |
 | `agro restart [name]` | Restart the sandbox service. |
-| `agro destroy [name] [--yes]` | Remove the sandbox, wipe its named volumes (`docker compose down -v`), then delete the registry entry. Names the volumes, then requires you to type the sandbox name; refuses without a TTY unless `--yes` is passed. |
+| `agro node destroy <name> [--keep-volume] [--yes\|-y]` | For a registered sandbox: remove the sandbox, wipe its named volumes (`docker compose down -v`), then delete the registry entry. Names the volumes, then requires you to type the sandbox name; refuses without a TTY unless `--yes` is passed. For any other name: remove the node with that name. |
 | `agro update [--dry-run]` | Upgrade the installed `agro` executable and nothing else, through the mechanism that installed it. npm-managed: when the owning prefix is the global npm prefix (`npm prefix -g`), run `npm i -g @mifune/agro@latest`; refuse any other prefix. Standalone (a regular `agro` file from `install.sh`): download `AGRO_JS_URL` (default: the latest `agro.js` release asset), verify its shebang and SemVer `--version`, and rename it over the file. Refuses image-shipped, source-checkout, symbolic-link, unresolvable, unwritable-directory, and downgrade cases; never uses `sudo`; a no-op when current. Project payload vendoring is `agro vendor` — see the compatibility note below. |
 | `agro config show [--sandbox <name>]` | Print the resolved `agro.json` — every non-secret setting. |
 | `agro config set <field> <value> [--sandbox <name>]` | Set one dotted `agro.json` field (`access.sshPort 2200`), validated against the schema. A secret key is refused with a pointer at `agro secret set`. |
@@ -103,10 +103,10 @@ for the field reference.
 `agro` is the only lifecycle door, on the host and in the sandbox, and every verb
 runs `.agro/scripts/docker-compose.sh` — see
 [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md), which also
-states the confirmation policy `agro destroy` carries.
+states the confirmation policy `agro node destroy` carries.
 
-The removed verbs `sandbox`, `stop`, `logs`, and `ps` each exit 1 and print
-their door; see
+The removed verbs `sandbox`, `stop`, `logs`, `ps`, `hands`, `shell`, and
+`destroy` each exit 1 and print their door; see
 [lifecycle commands](https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#removed-verbs).
 
 `agro update` upgrades only the installed CLI. It does not recreate the sandbox

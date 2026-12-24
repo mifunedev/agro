@@ -130,7 +130,7 @@ own shell profile, keep `export` — see [manual
 configuration](#-manual-configuration).
 
 `.devcontainer/entrypoint.sh` runs `agro langfuse apply` at every start, so the
-configuration survives `agro destroy` and a recreate. A failed apply prints a
+configuration survives `agro node destroy` and a recreate. A failed apply prints a
 warning and the boot continues.
 
 The wizard and the `agro langfuse` verbs write under the `$HOME` of the user who
@@ -289,7 +289,7 @@ LANGFUSE_CODEX_DEBUG=true codex    # Codex
 | Root spans show a missing parent | By design, the Claude Code plugin starts each "Conversational Turn" root span under a carrier span and never exports the carrier. Langfuse marks the root with `isRootObservation: true` and keeps the parent id. Ignore the parent. |
 | A turn has tool and LLM spans but no root span | The Claude Code plugin can emit one turn over more than one hook firing. The plugin limits each flush to 5 seconds. If the flush of the first firing fails, Langfuse never stores the "Conversational Turn" root span, and the later spans point at a missing parent. That turn loses its root input and output. No setting recovers them. The upstream report is [langfuse/claude-observability-plugin#103](https://github.com/langfuse/claude-observability-plugin/issues/103). |
 | Your own API call returns 403 | A content delivery network blocks non-browser clients. This affects your calls, not the plugins. |
-| No traces after `agro destroy` | The command deletes the home volume, so every plugin install is gone. The entrypoint re-applies the settings at boot; run `agro config langfuse` to reinstall the plugins. |
+| No traces after `agro node destroy` | The command deletes the home volume, so every plugin install is gone. The entrypoint re-applies the settings at boot; run `agro config langfuse` to reinstall the plugins. |
 
 ## 🔒 Before a sensitive session
 

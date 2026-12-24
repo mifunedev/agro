@@ -262,7 +262,7 @@ export interface BrainNode {
 }
 
 export interface DockerHandProvider extends HandProvider {
-  recreate(ref: string, discardContainerChanges: boolean, dockerSocket?: boolean): Promise<HandOutcome<Recreated>>;
+  recreate(ref: string, discardContainerChanges: boolean, toBrain?: boolean): Promise<HandOutcome<Recreated>>;
   brain(ref: string, verb?: string): Promise<HandOutcome<BrainNode | undefined>>;
   destroyBrain(brain: BrainNode, keepVolume?: boolean): Promise<HandOutcome<void>>;
   destroyTarget(ref: string): Promise<HandOutcome<DestroyTarget>>;
@@ -1270,7 +1270,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   async function recreate(
     ref: string,
     discardContainerChanges: boolean,
-    graduate = false,
+    toBrain = false,
   ): Promise<HandOutcome<Recreated>> {
     const mode = ready(true);
     if (!mode.ok) return mode;
@@ -1299,8 +1299,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       if (!volume.value) return fail(`the volume ${containerName(name)} of hand ${name} is missing or is not a hand volume`);
     }
     const source = profileOf({ profile: old.profile, socket: mounted.value.socket });
-    if (graduate && source === "base") return fail("recreate of a base cannot change its profile; E4 adds recreate --profile");
-    const profile = graduate ? "brain" : source;
+    if (toBrain && source === "base") return fail("recreate of a base cannot change its profile");
+    const profile = toBrain ? "brain" : source;
     const publicKey = keyFor(profile);
     if (!publicKey.ok) return publicKey;
     const diff = call(["diff", old.id]);

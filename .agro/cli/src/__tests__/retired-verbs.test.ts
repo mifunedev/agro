@@ -96,9 +96,10 @@ vi.mock("../cli.js", async (importOriginal) => {
 const lifecycle = await import("../commands/lifecycle.js");
 const hands = await import("../commands/hands.js");
 const { AGRO_COMMANDS } = await import("../command-table.js");
-const { runCli, printComposeVerbHelp } = await import("../cli.js");
+const cli = await import("../cli.js");
+const { runCli } = cli;
 
-const RETIRED = ["sandbox", "stop", "logs", "ps"] as const;
+const RETIRED = ["sandbox", "stop", "logs", "ps", "hands", "shell", "destroy"] as const;
 const SRC = join(dirname(fileURLToPath(import.meta.url)), "..");
 const G1 = "[name] is a registry entry under ~/.agro/sandboxes/ or a node from `agro node list`";
 
@@ -120,6 +121,10 @@ const LOGS_DOOR =
   "agro logs: removed. No lifecycle door reads logs: Herdr panes and named tmux sessions hold the process " +
   "output, and `docker logs <name>` on the host is a recovery path.\n";
 const PS_DOOR = "agro ps: removed. List nodes with `agro node list`.\n";
+const HANDS_DOOR = "agro hands: removed. Manage nodes with `agro node <verb>`.\n";
+const SHELL_DOOR = "agro shell: removed. Open a shell with `agro node shell [name]`.\n";
+const DESTROY_DOOR =
+  "agro destroy: removed. Remove a node or a registry sandbox with `agro node destroy <name>`.\n";
 
 let home: string;
 
@@ -201,27 +206,61 @@ describe("retired verbs exit 1 and print their door before anything runs", () =>
   });
 });
 
+describe("the removed node aliases exit 1 and name the agro node replacement", () => {
+  it.each([
+    [["hands"], HANDS_DOOR],
+    [["hands", "list"], HANDS_DOOR],
+    [["hands", "--help"], HANDS_DOOR],
+    [["hands", "destroy", "p2tm-011-box", "--yes"], HANDS_DOOR],
+    [["hands", "--provider", "docker", "shell", "p2tm-011-box"], HANDS_DOOR],
+    [["shell"], SHELL_DOOR],
+    [["shell", "p2tm-011-box"], SHELL_DOOR],
+    [["shell", "--help"], SHELL_DOOR],
+    [["destroy"], DESTROY_DOOR],
+    [["destroy", "p2tm-011-box", "--keep-volume", "--yes"], DESTROY_DOOR],
+    [["destroy", "--help"], DESTROY_DOOR],
+  ] as const)("agro %j", async (argv, door) => {
+    const io = capture();
+
+    expect(await runCli([...argv])).toBe(1);
+
+    expect(io.err()).toBe(door);
+    expect(io.out()).toBe("");
+    expectNothingRan();
+  });
+
+  it("refuses agro destroy inside a sandbox with the same door", async () => {
+    vi.stubEnv("AGRO_EXECUTION_TARGET", "local");
+    const io = capture();
+
+    expect(await runCli(["destroy", "p2tm-011-box", "--yes"])).toBe(1);
+
+    expect(io.err()).toBe(DESTROY_DOOR);
+    expectNothingRan();
+  });
+});
+
 describe("the command table", () => {
   it.each(RETIRED)("holds no `%s`, so docs-reference.test.ts still flags stale doc callers", (verb) => {
     expect(Object.hasOwn(AGRO_COMMANDS, verb)).toBe(false);
   });
 
-  it.each(["shell", "restart", "destroy", "compose"])("keeps `%s`", (verb) => {
+  it.each(["node", "restart", "compose"])("keeps `%s`", (verb) => {
     expect(Object.hasOwn(AGRO_COMMANDS, verb)).toBe(true);
   });
 });
 
 describe("agro --help", () => {
-  it("lists no retired verb and keeps shell, restart, destroy, and compose config", async () => {
+  it("lists no retired verb and keeps node, restart, and compose config", async () => {
     const io = capture();
 
     expect(await runCli(["--help"])).toBe(0);
 
     const text = io.out();
-    expect(text).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps)\b/m);
-    expect(text).toMatch(/^ {2}agro shell \[name\]/m);
+    expect(text).not.toMatch(/^ {2}agro (sandbox|stop|logs|ps|hands|shell|destroy)\b/m);
+    expect(text).not.toContain("for one release");
+    expect(text).toMatch(/^ {2}agro node <args\.\.\.>/m);
     expect(text).toMatch(/^ {2}agro restart \[name\]/m);
-    expect(text).toMatch(/^ {2}agro destroy \[name\]/m);
     expect(text).toMatch(/^ {2}agro compose config/m);
     expectNothingRan();
   });
@@ -229,9 +268,10 @@ describe("agro --help", () => {
 
 describe("help that names a registry target", () => {
   const flat = (text: string): string => text.replace(/\s+/g, " ");
+  const RETIRED_CALLER = /agro (sandbox|stop|logs|ps|hands|shell|destroy)\b/;
 
   it.each([
-    [["shell", "--help"]],
+    [["node", "shell", "--help"]],
     [["restart", "--help"]],
     [["egress", "--help"]],
   ])("agro %j names the registry entry or a node from `agro node list`", async (argv) => {
@@ -240,20 +280,20 @@ describe("help that names a registry target", () => {
     expect(await runCli([...argv])).toBe(0);
 
     expect(flat(io.out())).toContain(G1);
-    expect(io.out()).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
+    expect(io.out()).not.toMatch(RETIRED_CALLER);
     expectNothingRan();
   });
 
-  it("printComposeVerbHelp(restart) names the registry target", () => {
+  it("printRestartHelp names the registry target", () => {
     const io = capture();
-    printComposeVerbHelp("restart");
+    cli.printRestartHelp();
     expect(flat(io.out())).toContain(G1);
   });
 
   it.each([
-    [["shell", "--help"]],
+    [["node", "shell", "--help"]],
+    [["node", "destroy", "--help"]],
     [["restart", "--help"]],
-    [["destroy", "--help"]],
     [["compose", "--help"]],
     [["egress", "--help"]],
     [["secret", "--help"]],
@@ -263,7 +303,9 @@ describe("help that names a registry target", () => {
 
     await runCli([...argv]);
 
-    expect(io.out() + io.err()).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
+    expect(io.out() + io.err()).not.toMatch(RETIRED_CALLER);
+    expect(io.out()).not.toContain("for one release");
+    expect(io.out()).not.toContain("is an alias");
     expectNothingRan();
   });
 
@@ -274,7 +316,7 @@ describe("help that names a registry target", () => {
 
     const text = flat(io.out());
     expect(text).toContain("`agro node recreate <name>`");
-    expect(text).toContain("`agro destroy <name> --keep-volume`");
+    expect(text).toContain("`agro node destroy <name> --keep-volume`");
     expect(text).toContain("`agro node create --provider docker --name <name> --profile brain --volume <volume>`");
     expectNothingRan();
   });
@@ -287,20 +329,20 @@ describe("kept verbs still dispatch to their implementation", () => {
     expect(vi.mocked(lifecycle.runComposeVerb)).toHaveBeenCalledWith("restart", { bin: "agro", name: "p2tm-011-box" }, []);
   });
 
-  it("agro destroy <name> --keep-volume --yes runs destroy with keepVolume", async () => {
+  it("agro node destroy <name> --keep-volume --yes runs the destroy command with both flags", async () => {
     capture();
-    expect(await runCli(["destroy", "p2tm-011-box", "--keep-volume", "--yes"])).toBe(0);
-    expect(vi.mocked(lifecycle.runDestroy)).toHaveBeenCalledWith(
-      { bin: "agro", yes: true, keepVolume: true, name: "p2tm-011-box" },
+    expect(await runCli(["node", "destroy", "p2tm-011-box", "--keep-volume", "--yes"])).toBe(0);
+    expect(vi.mocked(lifecycle.runDestroyCommand)).toHaveBeenCalledWith(
+      { bin: "agro", args: ["p2tm-011-box", "--keep-volume", "--yes"] },
       expect.anything(),
     );
   });
 
-  it("agro destroy <name> --yes runs destroy without keepVolume", async () => {
+  it("agro node destroy <name> --yes runs the destroy command without --keep-volume", async () => {
     capture();
-    expect(await runCli(["destroy", "p2tm-011-box", "--yes"])).toBe(0);
-    expect(vi.mocked(lifecycle.runDestroy)).toHaveBeenCalledWith(
-      { bin: "agro", yes: true, keepVolume: false, name: "p2tm-011-box" },
+    expect(await runCli(["node", "destroy", "p2tm-011-box", "--yes"])).toBe(0);
+    expect(vi.mocked(lifecycle.runDestroyCommand)).toHaveBeenCalledWith(
+      { bin: "agro", args: ["p2tm-011-box", "--yes"] },
       expect.anything(),
     );
   });
@@ -311,9 +353,9 @@ describe("kept verbs still dispatch to their implementation", () => {
     expect(vi.mocked(lifecycle.runComposeConfig)).toHaveBeenCalledWith({ bin: "agro" }, []);
   });
 
-  it("agro shell <name> opens the shell", async () => {
+  it("agro node shell <name> opens the shell", async () => {
     capture();
-    expect(await runCli(["shell", "p2tm-011-box"])).toBe(0);
+    expect(await runCli(["node", "shell", "p2tm-011-box"])).toBe(0);
     expect(vi.mocked(lifecycle.runShellCommand)).toHaveBeenCalledWith(
       { bin: "agro", name: "p2tm-011-box" },
       expect.anything(),
@@ -323,7 +365,7 @@ describe("kept verbs still dispatch to their implementation", () => {
 
 describe("CLI source names no retired verb outside the refusal", () => {
   it("has no `agro <verb>` or `${bin} <verb>` caller of a retired verb", () => {
-    const pattern = /(\bagro|\$\{[^}]*\}) (sandbox|stop|logs|ps)\b/;
+    const pattern = /(\bagro|\$\{[^}]*\}) (sandbox|stop|logs|ps|hands|shell|destroy)\b/;
     const offenders: string[] = [];
     for (const rel of readdirSync(SRC, { recursive: true, encoding: "utf8" })) {
       if (!rel.endsWith(".ts") || rel.split("/").includes("__tests__") || rel === "retired-verbs.ts") continue;

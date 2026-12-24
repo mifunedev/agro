@@ -4163,11 +4163,11 @@ describe("docker provider profiles", () => {
     expect(dockerRuns(calls)).toEqual([runArgv("alpha", "n4", HOST, IMAGE, "base")]);
   });
 
-  it("refuses recreate --docker-socket of a base, names E4, and changes nothing", async () => {
+  it("refuses recreate --profile brain of a base and changes nothing", async () => {
     const { provider, calls } = setup(baseRecreate());
     expect(await provider.recreate("alpha", false, true)).toEqual({
       ok: false,
-      error: "recreate of a base cannot change its profile; E4 adds recreate --profile",
+      error: "recreate of a base cannot change its profile",
     });
     expect(mutations(calls)).toEqual([]);
   });

@@ -133,13 +133,15 @@ describe("validate-agro skill", () => {
 
   it("creates the host-mode brain with the node door and stops it with pause and resume", () => {
     const rows = read("checks/agro-rows.sh");
-    expect(rows).toContain('agro node create --provider docker --name "$SBX" --docker-socket');
+    expect(rows).toContain('agro node create --provider docker --name "$SBX" --profile brain');
+    expect(rows).not.toContain("--docker-socket");
     expect(rows).toContain('agro node pause "$SBX"');
     expect(rows).toContain('agro node resume "$SBX"');
     expect(rows).toContain('CTR="agro-hand-$SBX"');
     expect(rows).not.toMatch(/agro restart "\$SBX"/);
     const rationale = reference("rationale");
-    expect(rationale).toContain("`agro node create --provider docker --docker-socket`");
+    expect(rationale).toContain("`agro node create --provider docker --profile brain`");
+    expect(rationale).not.toContain("--docker-socket");
     expect(rationale).toContain("`agro node shell`");
     expect(rationale).not.toContain("docker-egress");
   });

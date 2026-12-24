@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Removed
+
+- Remove `agro hands`, `agro shell`, `agro destroy`, and `--docker-socket`; use `agro node` and `agro node recreate --profile brain` ([#1840](https://github.com/mifunedev/agro/issues/1840)).
+
 ### Fixed
 
 - Match table separator rows in `ste-check.sh` with a pattern that every awk supports, so the checker reports findings on bullet lines under mawk ([#1358](https://github.com/mifunedev/agro/issues/1358)).

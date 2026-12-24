@@ -223,6 +223,9 @@ describe("LocalExecutionTarget", () => {
   it("refuses to destroy the sandbox from inside it", async () => {
     const { run } = makeRunner();
     await expect(target(1001, run).destroy()).rejects.toBeInstanceOf(HostOnlyError);
+    await expect(target(1001, run).destroy()).rejects.toThrow(
+      "`agro node destroy <name>` manages the sandbox container from the host",
+    );
   });
 
   it("attaches by running the argv with inherited stdio", () => {

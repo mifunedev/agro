@@ -186,7 +186,7 @@ these rules:
 - A baseline failure does not fail a criterion of the worker.
 - Edit only the owned write paths. Obey the exclusions.
 - Work only in the execution directory.
-- In a sandbox, never run `agro destroy`, `agro restart`, `docker stop`, or raw
+- In a sandbox, never run `agro node destroy`, `agro restart`, `docker stop`, or raw
   `docker compose` for the current project. For the node verbs, follow
   [`/agro` § Shared safety](../agro/SKILL.md#shared-safety).
 - Remove a worktree only with

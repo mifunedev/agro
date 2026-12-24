@@ -1,4 +1,4 @@
-export const RETIRED_VERBS = ["sandbox", "stop", "logs", "ps"] as const;
+export const RETIRED_VERBS = ["sandbox", "stop", "logs", "ps", "hands", "shell", "destroy"] as const;
 
 export type RetiredVerb = (typeof RETIRED_VERBS)[number];
 
@@ -39,5 +39,11 @@ export function retiredVerbRefusal(bin: string, verb: RetiredVerb, sub: string |
       );
     case "ps":
       return `${bin} ps: removed. List nodes with \`${bin} node list\`.\n`;
+    case "hands":
+      return `${bin} hands: removed. Manage nodes with \`${bin} node <verb>\`.\n`;
+    case "shell":
+      return `${bin} shell: removed. Open a shell with \`${bin} node shell [name]\`.\n`;
+    case "destroy":
+      return `${bin} destroy: removed. Remove a node or a registry sandbox with \`${bin} node destroy <name>\`.\n`;
   }
 }

@@ -57,7 +57,7 @@ export class LocalExecutionTarget implements ExecutionTarget {
   }
 
   async destroy(): Promise<void> {
-    throw new HostOnlyError(`\`${activeBin()} destroy\``);
+    throw new HostOnlyError(`\`${activeBin()} node destroy <name>\``);
   }
 
   async status(): Promise<ExecutionStatus> {

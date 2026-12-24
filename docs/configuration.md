@@ -102,7 +102,7 @@ or the CLI consumes the field itself.
 `agro.json` holds no install field. A harness or tool enters the sandbox only when
 you run `agro harness install <id>` or `agro tool install <id>`. Nothing installs
 at boot. The install lands in `~/.local` inside the persistent home volume, and
-`agro destroy` removes it. See
+`agro node destroy <name>` removes it. See
 [Harnesses Overview](harnesses/overview.md#installing-a-harness) and
 [Installation](installation.md).
 
