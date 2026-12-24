@@ -232,6 +232,22 @@ describe("runShell", () => {
     expect(calls.at(-1)?.args[4]).toBe(DEFAULT_CONTAINER_NAME);
   });
 
+  it("prints the start hint with the docker message and attaches nothing when the container is missing", () => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    makeRepo();
+    const { calls, run } = makeRunner([{ status: 1, stdout: "", stderr: `Error: No such container: ${DEFAULT_CONTAINER_NAME}\n` }]);
+    const { err, io } = makeIo();
+
+    expect(runShell({ bin: "agro", ...entry, run }, io)).toBe(1);
+    expect(calls).toHaveLength(1);
+    expect(calls[0].args.slice(0, 2)).toEqual(["container", "inspect"]);
+    const stderr = err.join("");
+    expect(stderr).toContain(`No such container: ${DEFAULT_CONTAINER_NAME}`);
+    expect(stderr).toContain(
+      `container \`${DEFAULT_CONTAINER_NAME}\` not running? start it with \`agro restart ${DEFAULT_CONTAINER_NAME}\`\n`,
+    );
+  });
+
   it("prints the install hint (after docker's own error) and propagates a non-zero exit", () => {
     vi.stubEnv("SANDBOX_NAME", "");
     makeRepo();

@@ -1,5 +1,4 @@
 import { readFileSync } from "node:fs";
-import { dirname } from "node:path";
 
 export const LEGACY_NODE_USER = "sandbox";
 export const NODE_USER = "mifune";
@@ -42,9 +41,21 @@ export function nodeAccount(
     .filter((fields) => fields.length >= 7 && USER_NAME.test(fields[0]))
     .map((fields) => ({ name: fields[0], uid: fields[2], home: fields[5] || nodeHome(fields[0]) }));
   const projectRoot = env.AGRO_PROJECT_ROOT ?? "";
-  const projectHome = projectRoot === "" ? undefined : dirname(projectRoot);
+  const holders = accounts
+    .filter((account) => projectRoot !== "" && account.home !== "/" && (projectRoot === account.home || projectRoot.startsWith(`${account.home}/`)))
+    .sort((a, b) => b.home.length - a.home.length);
   const found =
-    accounts.find((account) => projectHome !== undefined && account.home === projectHome) ??
-    accounts.find((account) => account.uid === String(NODE_UID));
+    holders[0] ??
+    accounts.find((account) => account.uid === String(NODE_UID)) ??
+    accounts.find((account) => account.home === nodeHome(account.name));
   return found === undefined ? undefined : { name: found.name, home: found.home };
+}
+
+export function nodeHomeOf(
+  uid: number,
+  home: string,
+  read: PasswdReader = readPasswd,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return (uid === 0 ? nodeAccount(read, env)?.home : undefined) ?? home;
 }

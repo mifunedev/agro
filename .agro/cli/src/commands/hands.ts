@@ -18,7 +18,7 @@ import {
   type ConsolePollDeps,
 } from "../lib/console-api.js";
 import { readConsoleCredentials, type ConsoleCredentials } from "../lib/console-auth.js";
-import { nodeAccount, nodeHome, readPasswd, type PasswdReader } from "../lib/node-user.js";
+import { nodeHome, nodeHomeOf, readPasswd, type PasswdReader } from "../lib/node-user.js";
 import { consoleCheckLines, parseCheck } from "../lib/hands/console-check.js";
 import {
   createConsoleProvider,
@@ -86,7 +86,7 @@ export function brainHome(
   uid: () => number = () => userInfo().uid,
   env: NodeJS.ProcessEnv = process.env,
 ): string {
-  return (uid() === 0 ? nodeAccount(read, env)?.home : undefined) ?? home();
+  return nodeHomeOf(uid(), home(), read, env);
 }
 
 export function consoleTokenMissing(home: string): string {

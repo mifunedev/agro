@@ -9,6 +9,7 @@ import {
 } from "../lib/execution/index.js";
 import {
   assertSpawned,
+  messageOf,
   requireLifecycleScript,
   spawnRunner,
   type LifecycleRunner,
@@ -137,18 +138,25 @@ export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
   const run = opts.run ?? spawnRunner;
   const { root, container: name } = resolveSandboxTarget(opts, `${opts.bin} node shell`);
   const target = resolveExecutionTarget({ projectRoot: root, container: name, run });
+  const notRunning = `container \`${name}\` not running? start it with \`${opts.bin} restart ${name}\`\n`;
   let code: number;
   try {
-    code = target.attach({ argv: ["zsh"], user: target.nodeUser() });
+    let user: string;
+    try {
+      user = target.nodeUser();
+    } catch (err) {
+      if (err instanceof ExecutionSpawnError) throw err;
+      io.stderr(`${messageOf(err)}\n${notRunning}`);
+      return 1;
+    }
+    code = target.attach({ argv: ["zsh"], user });
   } catch (err) {
     if (err instanceof ExecutionSpawnError && err.code === "ENOENT") {
       throw new Error(`${err.binary} is required for \`${opts.bin} node shell\` but was not found on PATH`);
     }
     throw err;
   }
-  if (code !== 0) {
-    io.stderr(`container \`${name}\` not running? start it with \`${opts.bin} restart ${name}\`\n`);
-  }
+  if (code !== 0) io.stderr(notRunning);
   return code;
 }
 

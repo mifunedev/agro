@@ -184,7 +184,7 @@ describe("LocalExecutionTarget", () => {
   it.each([
     ["mifune at uid 1000", `${PASSWD_HEAD}mifune:x:1000:1000::/home/mifune:/bin/zsh\n`, "mifune"],
     ["sandbox at uid 1000", `${PASSWD_HEAD}sandbox:x:1000:1000::/home/sandbox:/bin/zsh\n`, "sandbox"],
-    ["no uid 1000 account", `${PASSWD_HEAD}other:x:1001:1001::/home/other:/bin/sh\n`, "sandbox"],
+    ["no uid 1000 or /home/<name> account", `${PASSWD_HEAD}other:x:1001:1001::/opt/other:/bin/sh\n`, "sandbox"],
   ])("under root with %s runs as gosu %s in its home", async (_kind, passwd, user) => {
     const { calls, run } = makeRunner();
     const t = asRoot(passwd, run);
@@ -206,15 +206,17 @@ describe("LocalExecutionTarget", () => {
 
   it.each([
     ["the project root home names a remapped uid", BIND_MIFUNE, { AGRO_PROJECT_ROOT: "/home/mifune/harness" }, "mifune"],
+    ["a project below the home names a remapped uid", BIND_MIFUNE, { AGRO_PROJECT_ROOT: "/home/mifune/projects/x" }, "mifune"],
     ["the project root is unset", `${PASSWD_HEAD}mifune:x:1000:1000::/home/mifune:/bin/zsh\n`, {}, "mifune"],
-    ["neither rule matches", BIND_MIFUNE, {}, "sandbox"],
+    ["only the /home/<name> rule matches", BIND_MIFUNE, {}, "mifune"],
+    ["no rule matches", `${PASSWD_HEAD}other:x:1001:1001::/opt/other:/bin/sh\n`, {}, "sandbox"],
     [
       "the project root home has no account",
       `${PASSWD_HEAD}sandbox:x:1000:1000::/home/sandbox:/bin/zsh\n`,
       { AGRO_PROJECT_ROOT: "/home/mifune/harness" },
       "sandbox",
     ],
-    ["the project root home has no account and no uid 1000 exists", BIND_MIFUNE, { AGRO_PROJECT_ROOT: "/home/ghost/harness" }, "sandbox"],
+    ["the project root home has no account and no uid 1000 exists", BIND_MIFUNE, { AGRO_PROJECT_ROOT: "/home/ghost/harness" }, "mifune"],
   ])("under root when %s runs as the resolved node user", async (_kind, passwd, env, user) => {
     const { calls, run } = makeRunner();
     const t = asRootIn(passwd, env, run);
