@@ -612,7 +612,7 @@ function statusReporter(io: HandsIO, prefix: string): (hand: Hand) => void {
 function printRunning(io: HandsIO, hand: Hand, providerId: HandProviderId): void {
   if (providerId === "docker") {
     io.stdout(
-      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nspec: ${hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n` +
+      `name: ${hand.name ?? hand.label}\nstatus: ${hand.status}\nsize: ${hand.size ?? hand.spec ?? "-"}\nssh host: ${hand.sshHost ?? "-"}\n` +
         (hand.sshPort === undefined ? "" : `ssh port: ${hand.sshPort}\n`),
     );
     return;
@@ -1904,16 +1904,17 @@ async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provid
   const yes = tokens.includes("--yes") || tokens.includes("-y");
   const keepVolume = tokens.includes(KEEP_VOLUME_FLAG);
   if (isDockerHandProvider(provider)) {
-    const brain = await provider.brain(ref);
-    if (!brain.ok) return failed(io, prefix, brain.error);
-    if (brain.value !== undefined) {
-      if (deps.inContainer() || insideBrain(deps)) {
+    const target = await provider.destroyTarget(ref);
+    if (!target.ok) return failed(io, prefix, target.error);
+    const brain = target.value;
+    if (brain.kind === "self" || brain.kind === "brain") {
+      if (brain.kind === "self" || deps.inContainer() || insideBrain(deps)) {
         const command = `${prefix} ${ref} --provider docker${keepVolume ? ` ${KEEP_VOLUME_FLAG}` : ""}`;
         return failed(io, prefix, hostOnlyBrainRefusal(`destroy brain ${ref}`, command));
       }
       const { destroyBrain } = await import("./lifecycle.js");
       const confirmation = { prefix, yes, keepVolume, interactive: deps.interactive(), ask: deps.ask };
-      return destroyBrain(confirmation, io, provider, brain.value);
+      return destroyBrain(confirmation, io, provider, brain.node);
     }
   }
   if (keepVolume) return failed(io, prefix, KEEP_VOLUME_REFUSAL);

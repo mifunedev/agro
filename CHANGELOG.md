@@ -16,6 +16,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
+- Name the host command when a brain destroys itself, print the real size of a docker create, and skip the prompt for a missing docker node ([#1836](https://github.com/mifunedev/agro/issues/1836)).
 - Deny search filters such as `*.env` and `{a,.env}` in the secret-path guard, so agents cannot search the content of env files ([#1820](https://github.com/mifunedev/agro/issues/1820)).
 - Drain stdout and stderr before the CLI exits, so a pipe gets the full `agro node --help`, and correct the help scope of `--profile` and `--project` ([#1813](https://github.com/mifunedev/agro/issues/1813)).
 

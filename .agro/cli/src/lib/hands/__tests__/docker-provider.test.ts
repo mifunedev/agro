@@ -611,6 +611,22 @@ describe("docker provider guards", () => {
     expect(networkCalls(calls)).toEqual([]);
   });
 
+  it.each(["b1", NODE_BRAIN, BRAIN_ID])("destroyTarget names %s as this brain while brain still refuses it", async (ref) => {
+    const itself = inspectLine({ id: BRAIN_ID, name: NODE_BRAIN, state: "exited", mode: "host", profile: "brain" });
+    const { provider, calls } = setup(
+      {
+        [BRAIN_FACTS]: brainFacts({ networks: ["agro-hands", "user_net"] }),
+        [inspect(NODE_BRAIN)]: itself,
+        [inspect(`agro-hand-${BRAIN_ID}`)]: noSuch(`agro-hand-${BRAIN_ID}`),
+        [inspect(BRAIN_ID)]: itself,
+      },
+      onNodeBrain,
+    );
+    expect(await provider.destroyTarget(ref)).toEqual({ ok: true, value: { kind: "self" } });
+    expect(await provider.brain(ref)).toEqual({ ok: false, error: `refusing to destroy ${ref}: it is this brain` });
+    expect(mutations(calls)).toEqual([]);
+  });
+
   it("lists and destroys a hand from a brain that Docker knows by its node host name", async () => {
     const { provider, calls } = setup(
       {
@@ -716,6 +732,7 @@ describe("docker provider create", () => {
         profile: "hand",
         status: "running",
         spec: "n4",
+        size: "n4",
         sshHost: "127.0.0.1",
         sshDest: "sandbox@127.0.0.1",
         sshPort: 49153,
@@ -2717,6 +2734,16 @@ describe("docker provider destroy leftovers", () => {
       [imageTags("typo")]: ok(""),
     });
     expect(await provider.destroy("typo")).toEqual({ ok: false, error: "no docker hand named typo" });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each<[string, Script, unknown]>([
+    ["no container, volume, or fork image", { [volumeLabels("copy")]: noVolume("agro-hand-copy"), [imageTags("copy")]: ok("") }, { ok: false, error: "no docker hand named copy" }],
+    ["a kept volume", { [volumeLabels("copy")]: ok("1\tcopy\n") }, { ok: false, error: `no docker hand named copy; volume agro-hand-copy stays; ${volumeRemedy("copy")}` }],
+    ["a fork image", { [volumeLabels("copy")]: noVolume("agro-hand-copy"), [imageTags("copy")]: ok("fork-c0ffee\n") }, { ok: true, value: { kind: "fork images" } }],
+  ])("destroyTarget of a missing name with %s removes nothing", async (_, extra, expected) => {
+    const { provider, calls } = setup({ [inspect("agro-hand-copy")]: noSuch("agro-hand-copy"), ...extra });
+    expect(await provider.destroyTarget("copy")).toEqual(expected);
     expect(mutations(calls)).toEqual([]);
   });
 
