@@ -22,8 +22,8 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: worker red run 66 failures in hands, console-provider and hands-project tests, then green; hands-docker test fixed in 617d1afb (188 of 188). Advisor ran the built CLI: --profile agro exits 1 with --profile agro is now --profile brain; --profile base --docker exits 1 with --docker requires --profile brain. Reasoned from the diff: default hand, request sends the name, desktop tools per profile, base refuses --desktop and --disposable, 422 line. Deviation: the worker made 19 one-line test edits with sed -i instead of the Edit tool. REOPENED round 1 (pre-freeze reviews): see repair R1.",
+      "passes": true,
+      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: worker red run 66 failures in hands, console-provider and hands-project tests, then green; hands-docker test fixed in 617d1afb (188 of 188). Advisor ran the built CLI: --profile agro exits 1 with --profile agro is now --profile brain; --profile base --docker exits 1 with --docker requires --profile brain. Reasoned from the diff: default hand, request sends the name, desktop tools per profile, base refuses --desktop and --disposable, 422 line. Deviation: the worker made 19 one-line test edits with sed -i instead of the Edit tool. REOPENED round 1 (pre-freeze reviews): see repair R1. Round 1 repair c53740c2 accepted by the advisor: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5288 passed, 4 failed (baseline clipboard, two baseline slack-lock US-009 signal cases, expected sandbox-routing hash), 3 skipped. Executed by the worker: red runs for the EPIPE test ({code:1, stderrBytes:147340}) and the console base --project/--clone refusal (expected +0 to be 1), then green. Review pass 1 fixes: stdout EPIPE at exit, console base with --project or --clone refused before any request, base wording on both providers, help text corrected. Dropped: docker-only profile tables (true after the base wording). A new worker made the repair, because the first worker handle was lost at compaction.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/provider.ts",
@@ -36,7 +36,7 @@
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "commit": "2149ce74",
+      "commit": "c53740c2",
       "rounds": 1
     },
     {
@@ -51,8 +51,8 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: cli-pipe.test.ts failed before the fix (8192 of 21345 bytes) and passes after. Advisor: piped help with a slow reader 21451 bytes, file 21451 bytes; | head -c 20 exits 0 without a hang. Root cause: process.exit drops the queued async pipe writes; exitAfterDrain exits after both streams flush. Help statements for --profile and create --project are corrected and tested. REOPENED round 1 (pre-freeze reviews): see repair R1.",
+      "passes": true,
+      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: cli-pipe.test.ts failed before the fix (8192 of 21345 bytes) and passes after. Advisor: piped help with a slow reader 21451 bytes, file 21451 bytes; | head -c 20 exits 0 without a hang. Root cause: process.exit drops the queued async pipe writes; exitAfterDrain exits after both streams flush. Help statements for --profile and create --project are corrected and tested. REOPENED round 1 (pre-freeze reviews): see repair R1. Round 1 repair c53740c2 accepted by the advisor: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5288 passed, 4 failed (baseline clipboard, two baseline slack-lock US-009 signal cases, expected sandbox-routing hash), 3 skipped. Executed by the worker: red runs for the EPIPE test ({code:1, stderrBytes:147340}) and the console base --project/--clone refusal (expected +0 to be 1), then green. Review pass 1 fixes: stdout EPIPE at exit, console base with --project or --clone refused before any request, base wording on both providers, help text corrected. Dropped: docker-only profile tables (true after the base wording). A new worker made the repair, because the first worker handle was lost at compaction.",
       "dependsOn": [
         "US-001"
       ],
@@ -63,7 +63,7 @@
         ".agro/cli/src/__tests__/cli-pipe.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ],
-      "commit": "bcbe3c16",
+      "commit": "c53740c2",
       "rounds": 1
     },
     {
@@ -78,8 +78,8 @@
         "`git grep -n \"profile agro\\|profile sandbox\\|agro|sandbox\" -- docs .agro/skills .agro/cli/src ':!*__tests__*'` prints no line about the console request profile."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: ste-check exit 0 on the three Markdown files; agro-skill.test.ts 24 of 24; SKILL.md frontmatter unchanged and 120 lines. Reasoned: the git grep prints only hands.ts:323, a line about the refusal of the old names, not about the request profile, and the AppArmor line of catalog.ts. CHANGELOG has a Changed entry for #1832 and a Fixed entry for #1813. REOPENED round 1 (pre-freeze reviews): see repair R1.",
+      "passes": true,
+      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: ste-check exit 0 on the three Markdown files; agro-skill.test.ts 24 of 24; SKILL.md frontmatter unchanged and 120 lines. Reasoned: the git grep prints only hands.ts:323, a line about the refusal of the old names, not about the request profile, and the AppArmor line of catalog.ts. CHANGELOG has a Changed entry for #1832 and a Fixed entry for #1813. REOPENED round 1 (pre-freeze reviews): see repair R1. Round 1 repair c53740c2 accepted by the advisor: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5288 passed, 4 failed (baseline clipboard, two baseline slack-lock US-009 signal cases, expected sandbox-routing hash), 3 skipped. Executed by the worker: red runs for the EPIPE test ({code:1, stderrBytes:147340}) and the console base --project/--clone refusal (expected +0 to be 1), then green. Review pass 1 fixes: stdout EPIPE at exit, console base with --project or --clone refused before any request, base wording on both providers, help text corrected. Dropped: docker-only profile tables (true after the base wording). A new worker made the repair, because the first worker handle was lost at compaction.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -91,7 +91,7 @@
         ".agro/scripts/__tests__/agro-skill.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "722988d3",
+      "commit": "c53740c2",
       "rounds": 1
     },
     {
