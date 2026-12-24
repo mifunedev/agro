@@ -181,6 +181,14 @@ describe("hands console config source order", () => {
     });
   });
 
+  it("finds the brain home of a remapped node user through the project root under root", () => {
+    const passwd = () => "root:x:0:0:root:/root:/bin/bash\nmifune:x:501:20::/home/mifune:/bin/zsh\n";
+    expect(brainHome(passwd, () => "/root", () => 0, { AGRO_PROJECT_ROOT: "/home/mifune/harness" })).toBe("/home/mifune");
+    expect(brainHome(passwd, () => "/root", () => 0, {})).toBe("/root");
+    expect(brainHome(passwd, () => "/root", () => 0, { AGRO_PROJECT_ROOT: "/home/ghost/harness" })).toBe("/root");
+    expect(brainHome(passwd, () => "/home/op", () => 1001, { AGRO_PROJECT_ROOT: "/home/mifune/harness" })).toBe("/home/op");
+  });
+
   it("keeps the process home for a non-root process even with a uid 1000 account", () => {
     const passwd = () => "op:x:1001:1001::/home/op:/bin/bash\nmifune:x:1000:1000::/home/mifune:/bin/zsh\n";
     expect(brainHome(passwd, () => "/home/op", () => 1001)).toBe("/home/op");

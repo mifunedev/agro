@@ -194,6 +194,35 @@ describe("LocalExecutionTarget", () => {
     expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([["gosu", user, "herdr", "--version"]]);
   });
 
+  const asRootIn = (passwd: string, env: NodeJS.ProcessEnv, run: LifecycleRunner): LocalExecutionTarget =>
+    new LocalExecutionTarget({
+      projectRoot: "/workspace",
+      run,
+      env,
+      identity: () => ({ name: "root", uid: 0 }),
+      passwd: () => passwd,
+    });
+  const BIND_MIFUNE = `${PASSWD_HEAD}mifune:x:501:20::/home/mifune:/bin/zsh\n`;
+
+  it.each([
+    ["the project root home names a remapped uid", BIND_MIFUNE, { AGRO_PROJECT_ROOT: "/home/mifune/harness" }, "mifune"],
+    ["the project root is unset", `${PASSWD_HEAD}mifune:x:1000:1000::/home/mifune:/bin/zsh\n`, {}, "mifune"],
+    ["neither rule matches", BIND_MIFUNE, {}, "sandbox"],
+    [
+      "the project root home has no account",
+      `${PASSWD_HEAD}sandbox:x:1000:1000::/home/sandbox:/bin/zsh\n`,
+      { AGRO_PROJECT_ROOT: "/home/mifune/harness" },
+      "sandbox",
+    ],
+    ["the project root home has no account and no uid 1000 exists", BIND_MIFUNE, { AGRO_PROJECT_ROOT: "/home/ghost/harness" }, "sandbox"],
+  ])("under root when %s runs as the resolved node user", async (_kind, passwd, env, user) => {
+    const { calls, run } = makeRunner();
+    const t = asRootIn(passwd, env, run);
+    expect(t.nodeUser()).toBe(user);
+    await t.exec({ argv: ["herdr", "--version"], user: t.nodeUser(), stdio: "capture" });
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([["gosu", user, "herdr", "--version"]]);
+  });
+
   it("under root falls back to sandbox when /etc/passwd cannot be read", () => {
     const t = new LocalExecutionTarget({
       projectRoot: "/workspace",

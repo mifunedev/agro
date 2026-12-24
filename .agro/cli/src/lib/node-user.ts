@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 export const LEGACY_NODE_USER = "sandbox";
 export const NODE_USER = "mifune";
@@ -25,16 +26,25 @@ export type PasswdReader = () => string;
 
 export const readPasswd: PasswdReader = () => readFileSync("/etc/passwd", "utf8");
 
-export function nodeAccount(read: PasswdReader = readPasswd): NodeAccount | undefined {
+export function nodeAccount(
+  read: PasswdReader = readPasswd,
+  env: NodeJS.ProcessEnv = process.env,
+): NodeAccount | undefined {
   let text: string;
   try {
     text = read();
   } catch {
     return undefined;
   }
-  const found = text
+  const accounts = text
     .split("\n")
     .map((line) => line.split(":"))
-    .find((fields) => fields.length >= 7 && fields[2] === String(NODE_UID) && USER_NAME.test(fields[0]));
-  return found === undefined ? undefined : { name: found[0], home: found[5] || nodeHome(found[0]) };
+    .filter((fields) => fields.length >= 7 && USER_NAME.test(fields[0]))
+    .map((fields) => ({ name: fields[0], uid: fields[2], home: fields[5] || nodeHome(fields[0]) }));
+  const projectRoot = env.AGRO_PROJECT_ROOT ?? "";
+  const projectHome = projectRoot === "" ? undefined : dirname(projectRoot);
+  const found =
+    accounts.find((account) => projectHome !== undefined && account.home === projectHome) ??
+    accounts.find((account) => account.uid === String(NODE_UID));
+  return found === undefined ? undefined : { name: found.name, home: found.home };
 }

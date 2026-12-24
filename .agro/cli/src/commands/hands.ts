@@ -84,8 +84,9 @@ export function brainHome(
   read: PasswdReader = readPasswd,
   home: () => string = homedir,
   uid: () => number = () => userInfo().uid,
+  env: NodeJS.ProcessEnv = process.env,
 ): string {
-  return (uid() === 0 ? nodeAccount(read)?.home : undefined) ?? home();
+  return (uid() === 0 ? nodeAccount(read, env)?.home : undefined) ?? home();
 }
 
 export function consoleTokenMissing(home: string): string {

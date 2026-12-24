@@ -107,7 +107,7 @@ export class LocalExecutionTarget implements ExecutionTarget {
 
   nodeUser(): string {
     const me = this.identity();
-    return me.uid === 0 ? nodeAccount(this.passwd)?.name ?? LEGACY_NODE_USER : me.name;
+    return me.uid === 0 ? nodeAccount(this.passwd, this.env ?? process.env)?.name ?? LEGACY_NODE_USER : me.name;
   }
 
   describe(): string {
