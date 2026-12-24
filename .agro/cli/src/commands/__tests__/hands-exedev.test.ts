@@ -335,19 +335,19 @@ describe("agro hands lifecycle on exedev hands", () => {
   });
 
   it.each([
-    ["--profile", ["--profile", "agro"]],
-    ["--profile", ["--profile=sandbox"]],
-    ["--docker", ["--docker"]],
-    ["--t3", ["--t3"]],
-    ["--code-server", ["--code-server"]],
-    ["--ssh-key", ["--ssh-key", "k1"]],
-    ["--ssh-key", ["--ssh-key=k1"]],
-    ["--json", ["--json"]],
-  ])("refuses create %s %j with no ssh exe.dev call", async (flag, tokens) => {
+    ["--profile", ["--profile", "agro"], "console and docker hands"],
+    ["--profile", ["--profile=sandbox"], "console and docker hands"],
+    ["--docker", ["--docker"], "console hands"],
+    ["--t3", ["--t3"], "console hands"],
+    ["--code-server", ["--code-server"], "console hands"],
+    ["--ssh-key", ["--ssh-key", "k1"], "console hands"],
+    ["--ssh-key", ["--ssh-key=k1"], "console hands"],
+    ["--json", ["--json"], "console hands"],
+  ])("refuses create %s %j with no ssh exe.dev call", async (flag, tokens, scope) => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(["create", "--name", "x", ...tokens], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro node create: ${flag} applies only to console hands\n`);
+    expect(h.stderr()).toBe(`agro node create: ${flag} applies only to ${scope}\n`);
     expect(r.calls).toEqual([]);
   });
 
@@ -359,7 +359,7 @@ describe("agro hands lifecycle on exedev hands", () => {
     const r = fakeRunner();
     const h = harness(r.run);
     expect(await runHands(args, h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro node ${args[0]}: --spec applies only to console hands\n`);
+    expect(h.stderr()).toBe(`agro node ${args[0]}: --spec applies only to console and docker hands\n`);
     expect(r.calls).toEqual([]);
   });
 

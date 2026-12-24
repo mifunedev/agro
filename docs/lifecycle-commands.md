@@ -78,7 +78,7 @@ default.
 
 | Verb | Runs |
 |---|---|
-| `agro node shell [name]` | an interactive `zsh` in the sandbox container, an SSH login shell on a hand, or a `docker exec` login shell on a base — see below |
+| `agro node shell [name]` | an interactive `zsh` in the sandbox container, an SSH login shell on a hand, or a `docker exec` login shell on a docker base — see below |
 | `agro restart [name]` | `docker-compose.sh restart` |
 | `agro node destroy <name> [--keep-volume] [--yes\|-y] [--provider <provider>] [--operator]` | for a name with a registry entry, `agro destroy <name>`; for each other name, the node destroy — see below |
 | `agro destroy [name] [--yes] [--keep-volume]` | `docker-compose.sh down -v`, then remove the registry entry; for a brain, remove the brain container and its home volume — see below |
@@ -99,7 +99,7 @@ default.
 | `agro tool setup t3-mobile <enable\|pair\|disable\|status>` | reach T3 Code from a phone over Tailscale Serve — see below |
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
-| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile agro\|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--docker-socket]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
+| `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--docker-socket]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -209,8 +209,9 @@ With a name, `agro node shell` resolves the name in this order:
 
 - The SSH options are the options of `agro node exec`: the pinned host key
   alias, and the port of a host-mode docker hand.
-- A base has no sshd. Run `agro node shell <base>` on the host or a brain,
-  where Docker is reachable.
+- A docker base has no sshd. Run `agro node shell <base>` for a docker base
+  on the host or a brain, where Docker is reachable. A console base keeps
+  sshd, so `agro node shell` opens an SSH login shell on it.
 - On a docker node or a console hand, the shell runs as the user `sandbox`
   with the home `/home/sandbox`.
 - On an exe.dev hand, the user comes from the SSH destination of the exe.dev
@@ -478,7 +479,7 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when no harness root, `~/.local`, or recorded host tool exists | reports the real state of this environment |
 | `agro tool setup t3-mobile` | acts on the host | acts in the sandbox |
 | `agro clipboard start/stop` | refuses; enter the existing sandbox | manages the detached project upload service |
-| `agro node shell` | `docker exec` into the container or a base, or `ssh` to a hand | opens a local `zsh`, `docker exec` into a base, or `ssh` to a hand |
+| `agro node shell` | `docker exec` into the container or a docker base, or `ssh` to a hand | opens a local `zsh`, `docker exec` into a docker base, or `ssh` to a hand |
 
 `agro harness` and `agro tool` treat an unspawnable container runtime as an
 unreachable sandbox. On a host with no Docker, `install`, `uninstall`, `list` and
@@ -745,8 +746,8 @@ agro node update web --json   # one JSON line
   provider `<p>` only.
 - The command runs `agro update --version <brain version>` on the hand over
   SSH. The hand runs [the staged update](#the-staged-update).
-- The command refuses a base and exits 1, because a base has no sshd and no
-  `agro` CLI.
+- The command refuses a base and exits 1. A docker base has no sshd and no
+  `agro` CLI. A console base has no `agro` CLI.
 - On success, the command prints `<hand>: <old> -> <new>`, or
   `<hand>: already at <version>`, and exits 0.
 - When the hand needs a new image, the command prints
@@ -781,8 +782,9 @@ agro node update web --json   # one JSON line
   For a docker base, it runs the command through `docker exec` as the user `sandbox`.
   `--project` runs the command in the project folder of the hand.
   The hand itself supplies the isolation from the brain.
-- `create --project`, `create --clone`, `fetch`, and `update` refuse a base
-  and exit 1.
+- `create --project`, `create --clone`, `fetch`, and `update` refuse a docker
+  base and exit 1. A console base keeps sshd, so these verbs and `exec` use
+  SSH on it. `update` refuses a console base and exits 1.
 - `agro node fetch` runs `git fetch` for the brain remote in the brain project.
   Commit the result on the hand before you fetch. A fetch transfers commits only.
 - SSH uses the default brain key. The first contact accepts the host key, and
@@ -839,20 +841,27 @@ agro node update web --json   # one JSON line
   `agro tool install tailscale`, then `tailscale up`.
 - The first connection can ask for a one-time Tailscale SSH check in a browser.
   SSH waits on the terminal until the check completes.
-- `agro node create` requests a hand with the profile `sandbox`, waits up to
+- `agro node create` requests a hand with the profile `hand`, waits up to
   15 minutes for the status `running`, then prints the index, the alias, and
   the SSH host. If the free tier does not offer the requested `--spec`, the
   command prints `spec <spec> is not in the free tier; creating n4` and
   creates `n4`.
-- `create --profile agro|sandbox` sets the profile. `--docker`, `--t3`, and
-  `--code-server` turn on Docker, T3, and code-server. Each of the three flags
-  requires `--profile agro`.
-- `create --desktop` adds the desktop tool to the hand with either profile.
+- `create --profile base|hand|brain` sets the profile. The default is `hand`.
+  A console `base` is a hand without the `agro` CLI. It keeps sshd and
+  Docker. On both providers, the old profiles `agro` and `sandbox` exit 1
+  before a request. The error names the new profile: `brain` for `agro`, and
+  `hand` for `sandbox`. For a console node, `agro node list` shows the
+  `profileName` of the console: `base`, `hand`, or `brain`. For any other
+  value, the list shows `-`.
+- `--docker`, `--t3`, and `--code-server` turn on Docker, T3, and
+  code-server. Each of the three flags requires `--profile brain`. A `base`
+  refuses `--desktop` and `--disposable` before a request.
+- `create --desktop` adds the desktop tool to a hand or a brain.
   The request sends the console role tools and no `docker` field:
-  `tools: ["agro", "docker", "desktop"]` for the profile `sandbox`, and
-  `tools: ["docker", "desktop"]` for the profile `agro`. With brain authority,
-  the request always sends the `sandbox` tools, because the console forces the
-  profile `sandbox` for a brain. `--docker` adds nothing to `--desktop`. The
+  `tools: ["agro", "docker", "desktop"]` for the profile `hand`, and
+  `tools: ["docker", "desktop"]` for the profile `brain`. With brain authority,
+  the request always sends the `hand` tools, because the console forces the
+  profile `hand` for brain authority. `--docker` adds nothing to `--desktop`. The
   desktop needs at least `n4`. With `--spec n2`, the command prints
   `the desktop needs at least n4 (4 GB); use --spec n4 or larger (n8 recommended)`
   and exits 1 before it sends a request. Without `--spec`, the console default
@@ -930,9 +939,11 @@ agro node update web --json   # one JSON line
   `--ssh-key`, `--count`, `--idle-timeout`, `--json` on `create`, and the
   `check` and `lifecycle` verbs apply only to console hands. The exe.dev and
   docker providers refuse them and exit 1.
-- The `--profile` values `agro` and `sandbox` apply only to console hands. A
-  docker node takes the [docker profiles](#profiles). The exe.dev provider
-  refuses `--profile` and exits 1.
+- The console and docker providers take the profiles `base`, `hand`, and
+  `brain`. The default is `hand`. On the console, each app flag requires
+  `brain`. A docker `base` has no sshd and no `agro` CLI. A console `base`
+  is a hand without the `agro` CLI. It keeps sshd and Docker. The exe.dev
+  provider refuses `--profile` and exits 1.
 
 ### exe.dev hands
 

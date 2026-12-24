@@ -51,7 +51,7 @@ export interface ConsoleSshProxy {
 export interface ConsoleNode {
   id: string;
   name: string | null;
-  profile: string | null;
+  profileName: string | null;
   status: string;
   ipv4: string | null;
   ssh: string | null;
@@ -180,7 +180,7 @@ export function toNode(value: unknown): ConsoleNode | undefined {
   return {
     id,
     name: asText(record.name),
-    profile: asText(record.profile),
+    profileName: asText(record.profileName),
     status: asText(record.status) ?? "unknown",
     ipv4: asText(record.ipv4),
     ssh: asText(record.ssh),

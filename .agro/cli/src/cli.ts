@@ -1554,11 +1554,29 @@ export async function runCli(argv: string[]): Promise<number> {
   }
 }
 
+function exitAfterDrain(code: number): void {
+  let pending = 2;
+  const drained = () => {
+    pending -= 1;
+    if (pending === 0) process.exit(code);
+  };
+  for (const stream of [process.stdout, process.stderr]) {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      drained();
+    };
+    stream.on("error", finish);
+    stream.write("", finish);
+  }
+}
+
 runCli(process.argv.slice(2)).then(
-  (code) => process.exit(code),
+  (code) => exitAfterDrain(code),
   (err) => {
     const msg = messageOf(err);
     process.stderr.write(`${resolveProduct(process.argv[1]).bin}: ${msg}\n`);
-    process.exit(2);
+    exitAfterDrain(2);
   },
 );

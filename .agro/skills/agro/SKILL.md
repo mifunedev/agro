@@ -43,7 +43,7 @@ license: MIT
 
 ## Profiles and roles
 
-A node has one profile. `base`, `hand`, and `brain` are docker profiles, and `hand` is the docker default. A console node has the profile `agro` or `sandbox`, and `sandbox` is the console default.
+A node has one profile. `base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default. A docker `base` has no sshd and no `agro` CLI. A console `base` is a hand without the `agro` CLI; it keeps sshd and Docker.
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|
@@ -72,7 +72,7 @@ Ask the operator only if the required location stays unresolved.
 
 For application runs, decide in this order:
 
-1. If the request names an explicit location, use that location. If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.
+1. If the request names an explicit location, use that location. If that location is a docker base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.
 2. If the work is a build or a test, or needs isolation or its own resources, run `agro node list`.
    The list shows the nodes of every provider with the columns `NAME`, `PROVIDER`, `PROFILE`, `SIZE`, and `STATUS`. The key `desc` in `agro node list --json` holds the purpose of each node.
    Use a node only if its status is `running` and it holds this project.
@@ -98,7 +98,7 @@ To change the purpose, run `agro node describe <node> "<text>" --provider <provi
 - `agro node shell <node>` opens a login shell on the node. Run it in Herdr, not in an attached shell.
 - `agro node exec <node> --project <owner>/<repo> -- <command>` runs one command and returns its exit status.
 - `agro node fetch <node> --project <owner>/<repo>` moves the committed results to the brain.
-- A base has no sshd and no `agro` CLI. `agro node shell` and `agro node exec` reach a base through `docker exec` from the host or a brain. `fetch`, `update`, `create --project`, and `create --clone` refuse a base.
+- `agro node shell` and `agro node exec` reach a docker base through `docker exec` from the host or a brain. `fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.
 - On a brain, the node verbs read projects at `<harness-root>/projects/<owner>/<repo>`.
   The help of the node verbs states how the CLI resolves `<harness-root>`.
   Run the `/worktrees` project clone from that harness root.

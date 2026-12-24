@@ -201,23 +201,29 @@ describe("agro skill", () => {
     expect.soft(entrypoint).not.toContain("Until E7 merges");
   });
 
-  it("describes the docker profiles as current and a base as operator-requested", () => {
+  it("describes the docker and console profiles as current and a base as operator-requested", () => {
     const profiles = entrypoint.slice(entrypoint.indexOf("## Profiles and roles"), entrypoint.indexOf("## Select where work runs"));
-    expect.soft(profiles).toContain("`base`, `hand`, and `brain` are docker profiles, and `hand` is the docker default.");
+    expect.soft(profiles).toContain("`base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default.");
+    expect.soft(profiles).toContain("A docker `base` has no sshd and no `agro` CLI. A console `base` is a hand without the `agro` CLI; it keeps sshd and Docker.");
+    expect.soft(profiles).not.toContain("On both providers, a `base` has no sshd");
+    expect.soft(profiles).not.toContain("The console decides what");
+    expect.soft(profiles).not.toMatch(/profile `agro`|`sandbox`/);
     expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
     expect.soft(profiles).toContain("Create a base only on operator request.");
     expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");
     expect.soft(node).not.toContain("Proposed");
-    expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a base.");
-    expect.soft(node).toContain("On a base, the CLI uses `docker exec` from the host or a brain");
+    expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.");
+    expect.soft(node).toContain("On a docker base, the CLI uses `docker exec` from the host or a brain");
+    expect.soft(node).toContain("A console base is a hand without the `agro` CLI; it keeps sshd.");
+    expect.soft(node).not.toContain("A base is a docker node");
   });
 
   it("keeps a base out of the default order and gives it its own build procedure", () => {
     const select = entrypoint.slice(entrypoint.indexOf("## Select where work runs"), entrypoint.indexOf("## Reach a node"));
     expect.soft(select).toContain("Any other status does not count. A node with `PROFILE` `base` does not count.");
-    expect.soft(select).toContain("If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
+    expect.soft(select).toContain("If that location is a docker base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
     const execute = node.slice(node.indexOf("\n## Execute"), node.indexOf("\n## Verify"));
-    expect.soft(execute).toContain("For a base, follow only [Run a build on a base](#run-a-build-on-a-base).");
+    expect.soft(execute).toContain("For a docker base, follow only [Run a build on a base](#run-a-build-on-a-base).");
     const start = execute.indexOf("\n### Run a build on a base\n");
     expect(start).toBeGreaterThan(0);
     const procedure = execute.slice(start);
@@ -230,7 +236,7 @@ describe("agro skill", () => {
     const positions = commands.map((command) => procedure.indexOf(command));
     expect.soft(positions).not.toContain(-1);
     expect.soft(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect.soft(procedure).toContain("Use this procedure only when the operator requests a base.");
+    expect.soft(procedure).toContain("Use this procedure only when the operator requests a docker base.");
     expect.soft(procedure).toContain("The push to GitHub needs operator authority.");
     expect.soft(procedure).toContain("A base has no GitHub credential, so the HTTPS clone works only for a public repository.");
     expect.soft(procedure).toContain("For a private repository, stop and ask the operator. Do not copy a credential to the base.");

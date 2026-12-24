@@ -84,7 +84,7 @@ export function handName(hand: Hand): string {
 
 export type HandOutcome<T> = { ok: true; value: T } | { ok: false; error: string };
 
-export const HAND_PROFILES = ["agro", "sandbox"] as const;
+export const HAND_PROFILES = ["base", "hand", "brain"] as const;
 
 export type HandProfile = (typeof HAND_PROFILES)[number];
 

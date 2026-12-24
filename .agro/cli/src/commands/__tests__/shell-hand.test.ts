@@ -251,6 +251,18 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls).toEqual([]);
   });
 
+  it("opens the login shell on a console base over ssh", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const base: Hand = { ...hand("cb"), profile: "base" };
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "cb", run, handSources: () => [source("console", [base])] }, out.io)).toBe(0);
+    expect(calls.map((call) => call.cmd)).toEqual(["ssh"]);
+    expect(calls[0].args.slice(-2)).toEqual(["sandbox@cb.example.test", HAND_LOGIN_SHELL]);
+    expect(out.err()).toBe("");
+  });
+
   it("restricts the lookup to the --provider hand source", async () => {
     registry();
     const { calls, run } = recorder();

@@ -95,6 +95,10 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--idle-timeout",
 ] as const;
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const RENAMED_PROFILES = new Map<string, HandProfile>([
+  ["agro", "brain"],
+  ["sandbox", "hand"],
+]);
 const DOCKER_ONLY_SIZE_FLAGS = ["--cpus", "--memory"] as const;
 
 export const HAND_MISSING =
@@ -223,7 +227,7 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
+  ${bin} node create [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
   ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
@@ -308,16 +312,21 @@ Console hands:
 <hand> is an index (4), an alias, or a uuid.
 Quote '#4' if you write the # sign: an unquoted #4 starts a shell comment.
 
-\`create\` requests a sandbox hand, waits up to 15 minutes for it to reach
-\`running\`, then prints its index, alias, and SSH host. When the free tier
+\`create\` requests a hand with the profile \`hand\`, waits up to 15 minutes
+for it to reach \`running\`, then prints its index, alias, and SSH host. When the free tier
 does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-For a console hand, \`--profile agro|sandbox\` sets the hand profile. The
-profile defaults to sandbox.
+For a console node, \`--profile base|hand|brain\` sets the node profile. The
+profile defaults to hand. A docker base has no sshd and no agro CLI. A
+console base is a hand without the agro CLI; it keeps sshd and Docker.
+\`shell\`, \`exec\`, \`fetch\`, \`create --project\`, and \`create --clone\` reach
+a console base over SSH. \`update\` refuses a console base.
+On both providers, \`--profile agro\` and \`--profile sandbox\` exit 1 and
+name the new profile.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
-code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
+code-server. Each app flag requires \`--profile brain\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
 \`--ssh-key\` and with operator authority, \`create\` finds
 ~/.ssh/id_ed25519.pub in the console SSH keys, or registers it as
@@ -325,11 +334,12 @@ agro-cli@<host name>, and sends its id. When the file does not exist,
 \`create\` exits 1 and creates no hand. With brain authority, \`create\`
 sends only the \`--ssh-key\` ids.
 
-\`--desktop\` adds the desktop tool to the hand. It applies to both profiles.
+\`--desktop\` adds the desktop tool to the hand. It applies to a hand and a
+brain. A base refuses \`--desktop\` and \`--disposable\` before a request.
 \`create\` sends the console role tools: agro, docker, and desktop for the
-profile sandbox, and docker and desktop for the profile agro. With brain
-authority, \`create\` always sends the sandbox tools, because the console
-forces the profile sandbox for a brain. \`--docker\` adds nothing to
+profile hand, and docker and desktop for the profile brain. With brain
+authority, \`create\` always sends the hand tools, because the console
+forces the profile hand for brain authority. \`--docker\` adds nothing to
 \`--desktop\`. The desktop needs at least \`n4\`. With \`--spec n2\`, \`create\`
 exits 1 before it sends a request. Without \`--spec\`, the console default
 \`n4\` fits. The console refuses a smaller spec with HTTP 422
@@ -367,8 +377,8 @@ wait failed gets its last status. Each failure prints
 hands reach \`running\`, else 1. With N equal to 1, the output does not change.
 
 \`create --disposable\` requests a disposable hand with no data volume.
---disposable applies only to console hands. Only a sandbox-profile hand can
-be disposable: the console refuses \`--profile agro --disposable\` with
+--disposable applies only to console hands. Only a hand can be
+disposable: the console refuses \`--profile brain --disposable\` with
 HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED. On a disposable hand, \`pause\`,
 \`resume\`, and \`fork\` exit 1 when the console returns
 HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} node destroy <hand>\`.
@@ -422,7 +432,8 @@ waits up to 15 minutes for the VM to reach \`running\`, then prints its name
 and SSH host. \`fork\` runs \`ssh exe.dev cp <hand> [<name>] --copy-tags\`.
 \`pause\`, \`resume\`, and \`destroy\` run \`ssh exe.dev pause\`, \`resume\`,
 and \`rm\`. \`destroy\` asks for confirmation unless --yes is given.
---spec, --disposable, --profile, --docker, --t3, --code-server, --desktop,
+--spec and --profile apply only to console and docker hands.
+--disposable, --docker, --t3, --code-server, --desktop,
 --ssh-key, --count, and --json apply only to console hands.
 
 Guards: \`fork\`, \`pause\`, \`resume\`, and \`destroy\` exit 1 without a
@@ -459,9 +470,10 @@ hand volume and exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
 \`docker volume rm\` removes its home volume. Without a terminal, it exits 1
 unless --yes is given. --keep-volume keeps the home volume of a brain and
-applies to no other node. --disposable, --profile, --docker,
+applies to no other node. --disposable, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
-to \`create\` for console hands. \`list --json\` prints name, provider,
+to \`create\` for console hands. \`--profile\` applies to \`create\` for the
+console and docker providers. \`list --json\` prints name, provider,
 profile, size, status, spec, sshHost, sshPort, desc, and installSet. spec is
 the spec label. installSet is the parsed
 /home/sandbox/.agro/install-set.json of a running hand, else null.
@@ -497,7 +509,8 @@ For a docker node, \`--profile\` sets the role. The profile defaults to hand.
 A hand serves the dev environment: sshd and the pinned agro install. A base
 runs build and test: it has no sshd and no agro, and \`${bin} node shell\` and
 \`${bin} node exec\` reach it through docker exec from the host or a brain.
-\`fetch\`, \`update\`, \`--project\`, and \`--clone\` refuse a base. A brain holds
+\`fetch\`, \`update\`, \`create --project\`, and \`create --clone\` refuse a base.
+\`exec --project\` accepts a base. A brain holds
 the host Docker socket.
 
 \`create --profile brain\` creates a brain: on the host,
@@ -974,11 +987,13 @@ function parseCreate(
     else if (flag === "--cpus") args.cpus = value;
     else if (flag === "--memory") args.memory = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
-    else if (flag === "--profile" && providerId === "docker") {
+    else if (flag === "--profile" && RENAMED_PROFILES.has(value)) {
+      return { ok: false, error: `--profile ${value} is now --profile ${RENAMED_PROFILES.get(value)}` };
+    } else if (flag === "--profile" && providerId === "docker") {
       if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
       args.dockerProfile = value;
     } else if (flag === "--profile") {
-      if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be agro or sandbox" };
+      if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
       args.profile = value;
     } else {
       const slug = parseProjectSlug(value);
@@ -995,8 +1010,12 @@ function parseCreate(
   if (args.count > 1 && (args.project !== undefined || args.clone !== undefined)) {
     return { ok: false, error: "--count excludes --project and --clone" };
   }
-  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
-  if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
+  const appFlag = APP_FLAGS.find((flag) => args.profile !== "brain" && args.apps.has(flag));
+  if (appFlag !== undefined) return { ok: false, error: `${appFlag} requires --profile brain` };
+  if (args.profile === "base" && (args.desktop || args.disposable === true)) {
+    const flag = args.desktop ? "--desktop" : "--disposable";
+    return { ok: false, error: `${flag} excludes --profile base; use --profile hand` };
+  }
   if (providerId !== "docker") return { ok: true, args };
   if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
     const flag = args.project !== undefined ? "--project" : "--clone";
@@ -1390,7 +1409,7 @@ async function resolveHand(
 ): Promise<{ ok: true; hand: Hand; sshDest: string } | { ok: false; error: string }> {
   const resolved = await provider.resolve(ref);
   if (!resolved.ok) return resolved;
-  const target = handSsh(resolved.value, ref);
+  const target = handSsh(provider, resolved.value, ref);
   return target.ok ? { ok: true, hand: resolved.value, sshDest: target.sshDest } : target;
 }
 
@@ -1423,8 +1442,12 @@ export function execOnBase(
   return { ok: true, status: result.status ?? 255 };
 }
 
-function handSsh(hand: Hand, ref = handName(hand)): { ok: true; sshDest: string } | { ok: false; error: string } {
-  if (isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
+function handSsh(
+  provider: HandProvider,
+  hand: Hand,
+  ref = handName(hand),
+): { ok: true; sshDest: string } | { ok: false; error: string } {
+  if (isDockerHandProvider(provider) && isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
   return { ok: true, sshDest: hand.sshDest };
 }
@@ -1474,7 +1497,7 @@ async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider:
     const ran = execOnBase(deps.run, found.value, ["sh", "-lc", local], false);
     return ran.ok ? ran.status : failed(io, prefix, ran.error);
   }
-  const target = handSsh(found.value, parsed.ref);
+  const target = handSsh(provider, found.value, parsed.ref);
   if (!target.ok) return failed(io, prefix, target.error);
   const remote = parsed.project === undefined ? quoted : `cd ${handProjectPath(parsed.project)} && ${quoted}`;
   return runSsh(deps, provider, found.value, target.sshDest, remote);
@@ -1831,7 +1854,10 @@ function updateHand(
   prefix: string,
   bin: string,
 ): number {
-  const target = handSsh(hand);
+  if (!isDockerHandProvider(provider) && isBase(hand)) {
+    return failed(io, prefix, `hand ${handName(hand)} is a base; a console base has no agro CLI`);
+  }
+  const target = handSsh(provider, hand);
   if (!target.ok) return failed(io, prefix, target.error);
   const command = `${REMOTE_BIN} update --version ${deps.version}`;
   const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));
@@ -2162,7 +2188,8 @@ export async function runHands(
     }
     const refused = consoleOnlyFlag(providerId, verb, options);
     if (refused !== undefined) {
-      io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
+      const scope = refused === "--spec" || refused === "--profile" ? "console and docker hands" : "console hands";
+      io.stderr(`${prefix}: ${refused} applies only to ${scope}\n`);
       return 1;
     }
     if (create?.ok === false) return failed(io, prefix, create.error);
