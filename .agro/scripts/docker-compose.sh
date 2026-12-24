@@ -28,7 +28,10 @@ local build tag sandbox-<SANDBOX_NAME> follows the compose pull policy
 (AGRO_PULL_POLICY, else the pull_policy default of docker-compose.yml) before
 the label is read: always pulls first, missing pulls only an absent image, and
 never does not pull. An image that stays absent gives /home/mifune and a note
-on stderr. With build or --build, the local build tag gives /home/mifune.
+on stderr. When the local build tag is built (build or --build) or absent, the
+user comes from ARG AGRO_NODE_USER in ${AGRO_REPO_DIR:-..}/.devcontainer/Dockerfile;
+a Dockerfile without it gives /home/sandbox, and a missing one gives
+/home/mifune and a note on stderr.
 EOF
 }
 
@@ -281,6 +284,28 @@ builds_image() {
   return 1
 }
 
+build_dockerfile() {
+  local context=${AGRO_REPO_DIR:-$(read_env_value AGRO_REPO_DIR)}
+  case "${context:-..}" in
+    ..) context="$REPO_DIR" ;;
+    /*) ;;
+    *) context="$REPO_DIR/.devcontainer/$context" ;;
+  esac
+  printf '%s/.devcontainer/Dockerfile\n' "$context"
+}
+
+dockerfile_node_home() {
+  local dockerfile user
+  dockerfile=$(build_dockerfile)
+  if [ ! -f "$dockerfile" ]; then
+    printf 'note: %s is missing; using AGRO_NODE_HOME=/home/mifune\n' "$dockerfile" >&2
+    printf '/home/mifune\n'
+    return 0
+  fi
+  user=$(sed -n '/^[[:space:]]*ARG[[:space:]][[:space:]]*AGRO_NODE_USER=\([A-Za-z0-9_.-][A-Za-z0-9_.-]*\).*/{s//\1/p;q;}' "$dockerfile")
+  printf '/home/%s\n' "${user:-sandbox}"
+}
+
 node_home=${AGRO_NODE_HOME:-$(read_env_value AGRO_NODE_HOME)}
 if [ -z "$node_home" ]; then
   resolved_name="$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
@@ -296,7 +321,9 @@ if [ -z "$node_home" ]; then
     esac
   fi
   if [ "$sandbox_image" = "$build_tag" ] && builds_image; then
-    node_home=/home/mifune
+    node_home=$(dockerfile_node_home)
+  elif [ "$sandbox_image" = "$build_tag" ] && command -v docker >/dev/null 2>&1 && ! image_label_user "$sandbox_image" >/dev/null; then
+    node_home=$(dockerfile_node_home)
   else
     node_home=$(image_node_home "$sandbox_image" "$pull")
   fi

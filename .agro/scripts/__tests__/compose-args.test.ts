@@ -841,6 +841,67 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
     expect(built.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
   });
 
+  const NEW_DOCKERFILE = "ARG AGRO_NODE_USER=mifune\n\nFROM node:24 AS mifunetu\nARG AGRO_NODE_USER\n";
+  const OLD_DOCKERFILE = "FROM node:24 AS base\nRUN useradd -m -u 1000 -s /bin/zsh sandbox\n";
+
+  function contextDockerfile(dir: string, body: string): void {
+    mkdirSync(path.join(dir, ".devcontainer"), { recursive: true });
+    writeFileSync(path.join(dir, ".devcontainer", "Dockerfile"), body);
+  }
+
+  it("reads the user from the build context Dockerfile for a build of the local tag", () => {
+    contextDockerfile(tmp, NEW_DOCKERFILE);
+
+    const result = resolve("stale", {}, ["up", "--build"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.calls.filter((call) => call.startsWith("image|") || call.startsWith("pull|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("gives /home/sandbox for a build from an old checkout whose Dockerfile has no AGRO_NODE_USER", () => {
+    contextDockerfile(tmp, OLD_DOCKERFILE);
+
+    const result = resolve("labeled", {}, ["build"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.filter((call) => call.startsWith("image|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|build|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("reads the old-checkout Dockerfile when the local build tag is absent and does not pull", () => {
+    contextDockerfile(tmp, OLD_DOCKERFILE);
+
+    const result = resolve("pullable", {}, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("honors AGRO_REPO_DIR as the build context", () => {
+    contextDockerfile(tmp, NEW_DOCKERFILE);
+    const checkout = path.join(tmp, "old-checkout");
+    contextDockerfile(checkout, OLD_DOCKERFILE);
+
+    expect(resolve("stale", { AGRO_REPO_DIR: checkout }, ["up", "--build"]).calls.at(-1)).toContain(
+      "|up|--build|AGRO_NODE_HOME=/home/sandbox",
+    );
+    writeFileSync(path.join(tmp, ".env"), `AGRO_REPO_DIR=${checkout}\n`);
+    expect(resolve("stale", {}, ["build"]).calls.at(-1)).toContain("|build|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("keeps /home/mifune with a note when the build context has no Dockerfile", () => {
+    const result = resolve("stale", { AGRO_REPO_DIR: path.join(tmp, "nowhere") }, ["up", "--build"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe(
+      `note: ${path.join(tmp, "nowhere", ".devcontainer", "Dockerfile")} is missing; using AGRO_NODE_HOME=/home/mifune\n`,
+    );
+    expect(result.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
   it("does not pull for -p name ps", () => {
     const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, ["-p", "name", "ps"]);
 
