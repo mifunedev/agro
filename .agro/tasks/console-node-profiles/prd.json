@@ -103,7 +103,7 @@
       ],
       "priority": 4,
       "passes": false,
-      "notes": "",
+      "notes": "STATE 2026-12-23, before the paid replay (not started, 0 USD spent). US-001 to US-003 accepted at 722988d3; branch commits are local and not pushed since e1cdfc6a. Next: two reviews of the diff d0333d6a..HEAD before the freeze (repairs go to the same worker), then freeze the nine hashed files and cases.json, copy the replay driver from .agro/tasks/tool-host-guard/evidence/replay/replay.mts (change only the evidence path and the handle prefix), run one replay with a 13 USD cap and stop at the first mismatch, write evidence/replay.md and evidence/manual-review.md, update decisions.json. Note: #1830 changed the default model to claude-opus-5-6, so the replay cost and routes may differ from earlier replays. Then push, CI, review, Close, ready. Merge only after the console base category is on agro-console development; today it is not there, so item 4 of section 21 ends at a ready PR.",
       "dependsOn": [
         "US-003"
       ],
