@@ -1,0 +1,57 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1834-brain-token-line",
+  "description": "D1: state that a brain token cannot create --profile brain, in the help and the docs.",
+  "issue": 1834,
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "State the brain token limit in the help and the docs",
+      "description": "As a brain user, I want the help and the docs to state the brain token limit. Then an HTTP 403 for an app flag has a documented cause and remedy.",
+      "acceptanceCriteria": [
+        "The console section of `agro node --help` (`.agro/cli/src/commands/hands.ts`) holds the line \"A brain token cannot create `--profile brain`; use `--operator`.\" directly after \"Each app flag requires `--profile brain`.\"",
+        "`docs/lifecycle-commands.md` holds the same line directly after \"Each of the three flags requires `--profile brain`.\"",
+        "`.agro/cli/src/commands/__tests__/hands.test.ts` pins the help line. The test fails before the help change and passes after it.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]` that links issue #1834 and has 250 characters or fewer.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh docs/lifecycle-commands.md` exits 0.",
+        "`pnpm typecheck` and `pnpm build:harness` exit 0. `npx vitest run` shows no failure that `evidence/baseline.md` does not list, except the `sandbox-routing` hash failure until US-002."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md",
+        ".agro/tasks/brain-token-line/evidence/baseline.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Record the routing replay and the manual review",
+      "description": "As the advisor, I want one routing replay of the changed docs so that `decisions.json` matches the hashed instruction files.",
+      "acceptanceCriteria": [
+        "The advisor freezes the hashed files after one review, then runs one replay with a 13 USD cap. The replay stops at the first mismatch.",
+        "`.agro/tasks/brain-token-line/evidence/replay.md` records the cost, the commits, and one result for each case. Each case matches its oracle.",
+        "`decisions.json` holds the new provenance, and `sandbox-routing.test.ts` passes.",
+        "`.agro/tasks/brain-token-line/evidence/manual-review.md` holds a transcript of the built CLI: `node .agro/cli/dist/agro.js node --help` prints the new line. The command sends no request to a provider."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/brain-token-line/evidence/replay.md",
+        ".agro/tasks/brain-token-line/evidence/replay/",
+        ".agro/tasks/brain-token-line/evidence/manual-review.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ]
+    }
+  ]
+}
