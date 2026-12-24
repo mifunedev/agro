@@ -17,6 +17,7 @@ Status: DRAFT
 - [ ] For a name with a registry entry, `agro node destroy <name>` still runs the registry teardown: `docker-compose.sh down -v`, the typed-name confirmation, and the removal of the entry. The existing destroy tests pass with the `agro node destroy` form.
 - [ ] Each host-only refusal and each hint that named `agro destroy` or `agro shell` names `agro node destroy` or `agro node shell`.
 - [ ] With `--docker-socket`, each verb that took the flag exits 1, runs nothing, and prints a refusal that names `--profile brain`. The help has no `--docker-socket` alias line.
+- [ ] On the host, `agro node recreate <hand> --profile brain` graduates a docker hand to a brain and keeps its name and its volume, as `recreate --docker-socket` did on `8727c05a`. `recreate <hand> --docker-socket` refuses and names `agro node recreate <hand> --profile brain`. Inside a brain, `recreate --profile brain` exits 1 before any change.
 - [ ] A test in `.agro/cli/src/__tests__/retired-verbs.test.ts` fails on the base commit `8727c05a` and passes on the branch. A test of the `--docker-socket` refusal fails on `8727c05a` and passes on the branch.
 - [ ] `pnpm run typecheck`, `pnpm run build:harness`, and `pnpm exec vitest run .agro/cli` exit 0, except for the baseline failures.
 
@@ -118,7 +119,7 @@ N/A. The change keeps the registry under `~/.agro/sandboxes/` and its teardown u
 
 ## Open Questions
 
-None. The operator made three decisions on 2026-12-24. A removed alias becomes a retired verb with exit 1, as in E1. This PR retires `--docker-socket`. The operator approves one replay at a 13 USD cap.
+None. The operator made three decisions on 2026-12-24. A removed alias becomes a retired verb with exit 1, as in E1. This PR retires `--docker-socket`. The operator approves one replay at a 13 USD cap. `agro node recreate <hand> --profile brain` replaces `recreate --docker-socket` (option A, 2026-12-24 10:50).
 
 ## Acceptance Criteria
 

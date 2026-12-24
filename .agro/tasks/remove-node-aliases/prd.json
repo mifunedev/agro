@@ -5,7 +5,6 @@
   "description": "Remove the agro hands, agro shell, and agro destroy aliases for v0.55.0; each becomes a retired verb that names its agro node replacement.",
   "issue": 1840,
   "pr": 1841,
-  "blocked": "Operator decision needed: retiring --docker-socket also removes the hand-to-brain graduation `agro node recreate <hand> --docker-socket` (keeps name and volume; docs/lifecycle-commands.md lines 50 and 1163, banner next step in tier-banner.sh:37). recreate has no --profile brain today. A (recommended): add `agro node recreate <hand> --profile brain` as the replacement, so the refusal names it and graduation stays. B: drop graduation; the refusal names `agro node create --provider docker --name <name> --profile brain`, and a hand cannot become a brain in place.",
   "review": true,
   "userStories": [
     {
@@ -20,11 +19,13 @@
         "For a name with a registry entry, `agro node destroy <name>` still runs the registry teardown: `docker-compose.sh down -v`, the typed-name confirmation, and the removal of the entry. The existing destroy tests pass with the `agro node destroy` form.",
         "Each host-only refusal and each hint that named `agro destroy` or `agro shell` names `agro node destroy` or `agro node shell`.",
         "With `--docker-socket`, each verb that took the flag exits 1, runs nothing, and prints a refusal that names `--profile brain`. The help has no `--docker-socket` alias line.",
+        "On the host, `agro node recreate <hand> --profile brain` graduates a docker hand to a brain and keeps its name and its volume, as `recreate --docker-socket` did on `8727c05a`. `recreate <hand> --docker-socket` refuses and names `agro node recreate <hand> --profile brain`. Inside a brain, `recreate --profile brain` exits 1 before any change.",
         "A test in `.agro/cli/src/__tests__/retired-verbs.test.ts` fails on the base commit `8727c05a` and passes on the branch. A test of the `--docker-socket` refusal fails on `8727c05a` and passes on the branch.",
         "`pnpm run typecheck`, `pnpm run build:harness`, and `pnpm exec vitest run .agro/cli` exit 0, except for the baseline failures."
       ],
       "priority": 1,
       "passes": false,
+      "rounds": 1,
       "notes": "",
       "dependsOn": [],
       "files": [
