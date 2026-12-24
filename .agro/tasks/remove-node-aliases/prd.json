@@ -54,8 +54,10 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed Markdown file under `docs/`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "rounds": 1,
+      "commit": "69dbd954",
+      "notes": "Accepted by the advisor at 69dbd954 (worker commits 77133865, 69dbd954). Executed: git grep 'agro (hands|shell|destroy)\\b' over docs, AGENTS.md, .agro/cli/README.md, .agro/skills exits 1 (no line). Executed: git grep '--docker-socket' over the same paths plus .devcontainer prints 2 lines, docs/lifecycle-commands.md:144 and :1183, and both state the removal. Reasoned: the alias table section is gone and the policy section is now '`agro node destroy` and its confirmation policy' (worker diff). Reasoned: AGENTS.md step 1 uses --profile brain and the teardown line names `agro node destroy <name>`. Executed: CHANGELOG.md has one ### Removed entry under [Unreleased], 189 characters, linking #1840. Executed: ste-check on the 17 changed docs files: no findings. Executed: full vitest 5312 passed, 3 failed: baseline bundle-identity clipboard, baseline intermittent slack-lock US-009 SIGTERM, and sandbox-routing observed replay (stale instructionSha256, expected until US-004). docs-reference.test.ts now passes, which closes the US-001 note. Round 1 repaired the agro-skill.test.ts pin of the node.md graduation line.",
       "dependsOn": ["US-001"],
       "files": [
         "docs/",
@@ -69,6 +71,7 @@
         ".devcontainer/mifunetu/tier-banner.sh",
         ".agro/scripts/__tests__/tier-banner.test.ts",
         ".agro/scripts/__tests__/validate-agro-skill.test.ts",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/",
         "CHANGELOG.md"
       ]
