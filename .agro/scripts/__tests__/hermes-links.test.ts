@@ -155,11 +155,16 @@ describe("Hermes-only additive linking", () => {
 
   const dockerSocket = (() => { try { return lstatSync("/var/run/docker.sock").isSocket(); } catch { return false; } })();
 
-  function smokeHome(launcherBody?: string) {
+  function smokeHome(launcherBody?: string, user = "mifune") {
     const home = fixture();
     const bin = join(home, "bin");
     mkdirSync(bin);
-    writeFileSync(join(bin, "id"), "#!/bin/sh\necho sandbox\n", { mode: 0o755 });
+    writeFileSync(join(bin, "id"), `#!/bin/sh\necho ${user}\n`, { mode: 0o755 });
+    writeFileSync(
+      join(bin, "getent"),
+      `#!/bin/sh\n[ "$1 $2" = "passwd 1000" ] || exit 2\necho "${user}:x:1000:1000::/home/${user}:/bin/zsh"\n`,
+      { mode: 0o755 },
+    );
     const hermesBin = join(home, ".local/lib/hermes-agent/.hermes/bin");
     mkdirSync(hermesBin, { recursive: true });
     if (launcherBody) writeFileSync(join(hermesBin, "hermes"), launcherBody, { mode: 0o755 });
@@ -170,15 +175,33 @@ describe("Hermes-only additive linking", () => {
     });
   }
 
-  it.skipIf(dockerSocket)("runs the smoke module through the installed Hermes launcher", () => {
-    const result = smokeHome([
-      "#!/bin/sh",
-      '[ "$1" = --run-module ] || exit 9',
-      'test -f "$(dirname "$0")/../../$2.py" || exit 8',
-      'echo "module=$2"',
-    ].join("\n") + "\n");
-    expect(result.status, result.stderr).toBe(0);
-    expect(result.stdout).toMatch(/^module=agro_smoke_[A-Za-z0-9]+$/m);
+  it.skipIf(dockerSocket).each(["sandbox", "mifune"])(
+    "runs the smoke module through the installed Hermes launcher as the uid 1000 user %s",
+    (user) => {
+      const result = smokeHome([
+        "#!/bin/sh",
+        '[ "$1" = --run-module ] || exit 9',
+        'test -f "$(dirname "$0")/../../$2.py" || exit 8',
+        'echo "module=$2"',
+      ].join("\n") + "\n", user);
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stdout).toMatch(/^module=agro_smoke_[A-Za-z0-9]+$/m);
+    },
+  );
+
+  it("refuses a user other than the uid 1000 user", () => {
+    const home = fixture();
+    const bin = join(home, "bin");
+    mkdirSync(bin);
+    writeFileSync(join(bin, "id"), "#!/bin/sh\necho intruder\n", { mode: 0o755 });
+    writeFileSync(join(bin, "getent"), '#!/bin/sh\necho "mifune:x:1000:1000::/home/mifune:/bin/zsh"\n', { mode: 0o755 });
+    const result = spawnSync("bash", [resolve(".agro/scripts/hermes-install-smoke.sh")], {
+      encoding: "utf8",
+      env: { ...process.env, HOME: home, PATH: `${bin}:${process.env.PATH}`,
+        AGRO_HERMES_SMOKE: "1", SANDBOX_NAME: "oh-hermes-test" },
+    });
+    expect(result.status).toBe(64);
+    expect(result.stderr).toContain("requires the uid 1000 user (mifune)");
   });
 
   it.skipIf(dockerSocket)("fails clearly when the Hermes launcher is missing", () => {
