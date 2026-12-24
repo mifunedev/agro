@@ -27,6 +27,6 @@ describe('clipboard lifecycle contract', () => {
   it('refuses the host before accessing project state', async () => {
     let error = '';
     expect(await runClipboard(['start'], { stdout: () => {}, stderr: (s) => { error += s; } }, { insideSandbox: () => false })).toBe(1);
-    expect(error).toContain('agro shell');
+    expect(error).toContain('agro node shell <name>');
   });
 });

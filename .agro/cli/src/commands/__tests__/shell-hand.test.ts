@@ -491,7 +491,7 @@ describe("agro node destroy <name> as a plain alias", () => {
     const out = capture();
 
     expect(await runDestroyCommand({ bin: "agro", args: ["box", "--yes"], run }, out.io)).toBe(1);
-    expect(out.err()).toContain("agro destroy");
+    expect(out.err()).toContain("`agro node destroy` manages the sandbox container from the host");
     expect(vi.mocked(runHands)).not.toHaveBeenCalled();
     expect(calls).toEqual([]);
     expect(readdirSync(root).sort()).toEqual(before);

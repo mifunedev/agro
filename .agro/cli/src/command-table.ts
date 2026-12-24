@@ -1,5 +1,3 @@
-import { composeVerbs } from "./commands/lifecycle.js";
-
 export const CLIPBOARD_VERBS = ["start", "stop"] as const;
 export const CONFIG_VERBS = ["show", "set", "repo"] as const;
 export const CONFIG_INTEGRATIONS = ["langfuse"] as const;
@@ -41,7 +39,7 @@ export const AGRO_COMMANDS: Readonly<Record<string, readonly string[] | null>> =
   update: null,
   "self-upgrade": null,
   vendor: null,
-  shell: null,
+  restart: null,
   compose: null,
   workspace: WORKSPACE_SUBCOMMANDS,
   harness: INSTALLER_SUBCOMMANDS,
@@ -49,8 +47,6 @@ export const AGRO_COMMANDS: Readonly<Record<string, readonly string[] | null>> =
   gateway: null,
   escalate: null,
   egress: EGRESS_VERBS,
-  hands: HANDS_VERBS,
   node: NODE_VERBS,
   auth: AUTH_VERBS,
-  ...Object.fromEntries(composeVerbs().map((verb) => [verb, null])),
 });

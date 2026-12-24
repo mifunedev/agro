@@ -21,7 +21,7 @@ vi.mock("../cli.js", async (importOriginal) => {
   return mod;
 });
 
-const { printComposeVerbHelp, printAgroHelp } = await import("../cli.js");
+const { printRestartHelp, printAgroHelp } = await import("../cli.js");
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
 const read = (p: string): string => readFileSync(join(REPO_ROOT, p), "utf8");
@@ -167,16 +167,18 @@ describe("runtime routing of the compose verbs", () => {
 });
 
 describe("help", () => {
-  it("lists every verb in the top-level usage block", () => {
+  it("lists restart and node destroy in the top-level usage block", () => {
     const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
     printAgroHelp();
     const text = spy.mock.calls.map((c) => String(c[0])).join("");
-    for (const verb of composeVerbs()) expect(text, verb).toContain(`agro ${verb}`);
+    expect(text).toMatch(/^ {2}agro restart \[name\]/m);
+    expect(text).toContain("|destroy|");
+    expect(text).not.toMatch(/^ {2}agro destroy\b/m);
   });
 
   it("names no second door and links the verb reference", () => {
     const spy = vi.spyOn(process.stdout, "write").mockImplementation(() => true);
-    printComposeVerbHelp("restart");
+    printRestartHelp();
     const text = spy.mock.calls.map((c) => String(c[0])).join("");
     expect(text).not.toMatch(/\bmake\b/);
     expect(text).toContain("agro restart");
@@ -193,7 +195,8 @@ describe("agro is the only front door", () => {
 
   it("documents every compose verb in the lifecycle reference", () => {
     const map = read("docs/lifecycle-commands.md");
-    for (const verb of composeVerbs()) expect(map, verb).toContain(`\`agro ${verb}`);
+    expect(map).toContain("`agro restart");
+    expect(map).toContain("`agro node destroy");
   });
 
   it("drives a compose project only through docker-compose.sh", () => {
