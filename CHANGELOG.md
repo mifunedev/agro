@@ -12,6 +12,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Default Claude Code to `claude-opus-5-6[1m]` and Codex to `gpt-6.3-astra`, which needs Codex 0.178.0 or later ([#1829](https://github.com/mifunedev/agro/issues/1829)).
 
+### Fixed
+
+- Deny search filters such as `*.env` and `{a,.env}` in the secret-path guard, so agents cannot search the content of env files ([#1820](https://github.com/mifunedev/agro/issues/1820)).
+
 ## [0.53.0] - 2026-12-22
 
 ### Added
