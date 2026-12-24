@@ -44,14 +44,15 @@
         "The run creates no container, no volume, and no image, and touches no protected node."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor at f1c543db. Executed: worker transcript with name e26-missing-3b688236: before and after docker ps and docker volume checks print nothing; pnpm build:harness 0; the built CLI destroy prints the missing-node line with no question and exits 1. The advisor reran the built CLI with another new name (e26-missing-0a1b2c3d): the same line, no question, exit 1. Reasoned: the transcript states that the US-001 tests prove the brain-self and create size paths; nothing was created. ste-check 0.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/host-run-fixes/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "f1c543db"
     }
   ],
   "pr": 1837
