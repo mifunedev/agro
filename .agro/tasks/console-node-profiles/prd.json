@@ -108,8 +108,8 @@
         "`.agro/tasks/console-node-profiles/evidence/manual-review.md` holds a transcript of the built CLI. The transcript shows the `--profile agro` refusal, the `--profile base --docker` refusal, and the piped help byte count. The commands send no request to a provider."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Accepted by the advisor at be689278. Executed: freeze at 38f08242 after two reviews (pass 1 repaired c53740c2, pass 2 repaired 24492f72); one replay in three batches (R1-R8, R9-R12, R13-R17) with the cost checked between batches; 17 of 17 cases match the oracle, model claude-opus-5-5 only, total 11.45555 USD of the 13 USD cap; decisions.json rebuilt, sandbox-routing.test.ts 33 of 33; full vitest 5290 passed, 3 failed (baseline clipboard, two baseline slack-lock US-009 signal cases), 3 skipped. Advisor reran the built CLI: --profile agro exits 1 and names --profile brain. Worker transcript: base --docker, base --project, docker --profile sandbox refusals exit 1; piped help 21544 bytes equals the file. Reasoned: refusals return in parseCreate before any request (hands.ts:989, 1012, 1020). REOPENED 2026-12-24 by operator decision (brief section 23, option A): base is provider-specific; a console base keeps sshd and Docker; the console provider reads profileName. Operator-directed scope change, not a repair round.",
+      "passes": true,
+      "notes": "Accepted by the advisor at be689278. Executed: freeze at 38f08242 after two reviews (pass 1 repaired c53740c2, pass 2 repaired 24492f72); one replay in three batches (R1-R8, R9-R12, R13-R17) with the cost checked between batches; 17 of 17 cases match the oracle, model claude-opus-5-5 only, total 11.45555 USD of the 13 USD cap; decisions.json rebuilt, sandbox-routing.test.ts 33 of 33; full vitest 5290 passed, 3 failed (baseline clipboard, two baseline slack-lock US-009 signal cases), 3 skipped. Advisor reran the built CLI: --profile agro exits 1 and names --profile brain. Worker transcript: base --docker, base --project, docker --profile sandbox refusals exit 1; piped help 21544 bytes equals the file. Reasoned: refusals return in parseCreate before any request (hands.ts:989, 1012, 1020). REOPENED 2026-12-24 by operator decision (brief section 23, option A): base is provider-specific; a console base keeps sshd and Docker; the console provider reads profileName. Operator-directed scope change, not a repair round. Replay 2 accepted by the advisor at 17063183. Executed: freeze at f09138fe after one review of the section 23 change; one replay in two batches (R1-R8, R9-R17) with the cost checked between them; 17 of 17 cases match the oracle, claude-opus-5-5 only, 11.0193452 USD of the new 13 USD cap (both replays 22.4749 USD); decisions.json holds the replay 2 provenance; sandbox-routing.test.ts 33 of 33; full vitest 5300 passed, 1 failed (baseline clipboard), 3 skipped. The advisor reran the built CLI: docker --profile base --project o/r exits 1 with the sshd and agro refusal. Worker transcript: console --profile agro, base --docker and docker --profile sandbox exit 1; piped help is 21736 bytes, equal to the file. Reasoned: a console base with --project reaches placeProject over SSH (hands.ts:1019, 1245, 1395).",
       "dependsOn": [
         "US-003"
       ],
@@ -120,7 +120,7 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/console-node-profiles/evidence/replay-2/"
       ],
-      "commit": "be689278"
+      "commit": "17063183"
     }
   ],
   "blocked": null
