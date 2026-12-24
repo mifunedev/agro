@@ -312,14 +312,15 @@ Console hands:
 <hand> is an index (4), an alias, or a uuid.
 Quote '#4' if you write the # sign: an unquoted #4 starts a shell comment.
 
-\`create\` requests a sandbox hand, waits up to 15 minutes for it to reach
-\`running\`, then prints its index, alias, and SSH host. When the free tier
+\`create\` requests a hand with the profile \`hand\`, waits up to 15 minutes
+for it to reach \`running\`, then prints its index, alias, and SSH host. When the free tier
 does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
 For a console node, \`--profile base|hand|brain\` sets the node profile. The
-profile defaults to hand. The console decides what a base holds.
+profile defaults to hand. On both providers, a base has no sshd and no agro
+CLI.
 \`--profile agro\` and \`--profile sandbox\` exit 1 and name the new profile.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile brain\`. \`--ssh-key <uuid>\`
@@ -428,7 +429,8 @@ waits up to 15 minutes for the VM to reach \`running\`, then prints its name
 and SSH host. \`fork\` runs \`ssh exe.dev cp <hand> [<name>] --copy-tags\`.
 \`pause\`, \`resume\`, and \`destroy\` run \`ssh exe.dev pause\`, \`resume\`,
 and \`rm\`. \`destroy\` asks for confirmation unless --yes is given.
---spec, --disposable, --profile, --docker, --t3, --code-server, --desktop,
+--spec and --profile apply only to console and docker hands.
+--disposable, --docker, --t3, --code-server, --desktop,
 --ssh-key, --count, and --json apply only to console hands.
 
 Guards: \`fork\`, \`pause\`, \`resume\`, and \`destroy\` exit 1 without a
@@ -1011,11 +1013,12 @@ function parseCreate(
     const flag = args.desktop ? "--desktop" : "--disposable";
     return { ok: false, error: `${flag} excludes --profile base; use --profile hand` };
   }
-  if (providerId !== "docker") return { ok: true, args };
-  if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
+  const base = args.profile === "base" || args.dockerProfile === "base";
+  if (base && (args.project !== undefined || args.clone !== undefined)) {
     const flag = args.project !== undefined ? "--project" : "--clone";
     return { ok: false, error: `${flag} needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand` };
   }
+  if (providerId !== "docker") return { ok: true, args };
   if (args.dockerSocket && args.dockerProfile !== undefined && args.dockerProfile !== "brain") {
     return { ok: false, error: `${DOCKER_SOCKET_FLAG} excludes --profile ${args.dockerProfile}; use --profile brain` };
   }

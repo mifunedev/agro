@@ -1682,7 +1682,12 @@ describe("agro hands create profile and app flags", () => {
   it("names the console profiles in the help", () => {
     const prose = handsHelp("agro").replace(/\s+/g, " ");
     expect(prose).toContain("For a console node, `--profile base|hand|brain` sets the node profile. The profile defaults to hand.");
-    expect(prose).toContain("The console decides what a base holds.");
+    expect(prose).toContain("On both providers, a base has no sshd and no agro CLI.");
+    expect(prose).not.toContain("The console decides what a base holds.");
+    expect(prose).toContain("`create` requests a hand with the profile `hand`");
+    expect(prose).not.toContain("requests a sandbox hand");
+    expect(prose).toContain("--spec and --profile apply only to console and docker hands.");
+    expect(prose).not.toContain("--spec, --disposable, --profile,");
     expect(prose).toContain("Each app flag requires `--profile brain`.");
     expect(prose).toContain("`--profile agro` and `--profile sandbox` exit 1 and name the new profile.");
     expect(prose).not.toContain("agro|sandbox");

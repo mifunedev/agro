@@ -1560,8 +1560,16 @@ function exitAfterDrain(code: number): void {
     pending -= 1;
     if (pending === 0) process.exit(code);
   };
-  process.stdout.write("", drained);
-  process.stderr.write("", drained);
+  for (const stream of [process.stdout, process.stderr]) {
+    let done = false;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      drained();
+    };
+    stream.on("error", finish);
+    stream.write("", finish);
+  }
 }
 
 runCli(process.argv.slice(2)).then(

@@ -845,8 +845,9 @@ agro node update web --json   # one JSON line
   command prints `spec <spec> is not in the free tier; creating n4` and
   creates `n4`.
 - `create --profile base|hand|brain` sets the profile. The default is `hand`.
-  The console decides what a `base` holds. The old profiles `agro` and
-  `sandbox` exit 1 before a request, and the error names the new profile:
+  On both providers, a `base` has no sshd and no `agro` CLI. The old
+  profiles `agro` and `sandbox` exit 1 before a request, and the error names
+  the new profile:
   `brain` for `agro`, and `hand` for `sandbox`. `agro node list` shows the
   stored console profile, which can still be `agro` or `sandbox`.
 - `--docker`, `--t3`, and `--code-server` turn on Docker, T3, and

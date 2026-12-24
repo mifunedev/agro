@@ -204,6 +204,8 @@ describe("agro skill", () => {
   it("describes the docker and console profiles as current and a base as operator-requested", () => {
     const profiles = entrypoint.slice(entrypoint.indexOf("## Profiles and roles"), entrypoint.indexOf("## Select where work runs"));
     expect.soft(profiles).toContain("`base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default.");
+    expect.soft(profiles).toContain("On both providers, a `base` has no sshd and no `agro` CLI.");
+    expect.soft(profiles).not.toContain("The console decides what");
     expect.soft(profiles).not.toMatch(/profile `agro`|`sandbox`/);
     expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
     expect.soft(profiles).toContain("Create a base only on operator request.");

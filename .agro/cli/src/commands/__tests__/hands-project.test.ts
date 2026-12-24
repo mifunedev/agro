@@ -157,6 +157,19 @@ describe("agro hands create --project", () => {
     expect(r.calls).toEqual([]);
   });
 
+  it.each([
+    ["--project", "--project needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand"],
+    ["--clone", "--clone needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand"],
+  ])("refuses --profile base with %s on the console before any request", async (flag, error) => {
+    const { home } = brainHome();
+    const r = fakeRunner();
+    const h = harness(home, [...CREATED], r.run);
+    expect(await runHands(["create", "--profile", "base", flag, "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node create: ${error}\n`);
+    expect(h.requests).toEqual([]);
+    expect(r.calls).toEqual([]);
+  });
+
   it("exits with the push status when the push fails", async () => {
     const { home } = brainHome();
     const r = fakeRunner(0, 128);

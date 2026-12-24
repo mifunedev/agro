@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { spawnSync } from "node:child_process";
-import { closeSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { spawn, spawnSync } from "node:child_process";
+import { closeSync, mkdtempSync, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -31,10 +31,37 @@ function helpInSlowPipe(): number {
   return Number(result.stdout.trim());
 }
 
+const STDERR_BYTES = 300_000;
+
+function helpWithClosedStdoutAndSlowStderr(): Promise<{ code: number | null; stderrBytes: number }> {
+  const dir = mkdtempSync(join(tmpdir(), "agro-cli-pipe-"));
+  const preload = join(dir, "stderr.mjs");
+  writeFileSync(preload, `process.stderr.write("e".repeat(${STDERR_BYTES}));\n`);
+  const child = spawn(process.execPath, ["--import", preload, ...ARGS], { stdio: ["ignore", "pipe", "pipe"], env: ENV });
+  child.stdout.destroy();
+  let stderrBytes = 0;
+  child.stderr.on("data", (chunk: Buffer) => {
+    stderrBytes += chunk.length;
+  });
+  child.stderr.pause();
+  const timer = setTimeout(() => child.stderr.resume(), 500);
+  return new Promise((resolve) => {
+    child.on("close", (code) => {
+      clearTimeout(timer);
+      rmSync(dir, { recursive: true, force: true });
+      resolve({ code, stderrBytes });
+    });
+  });
+}
+
 describe("agro node --help through a pipe", { timeout: 60_000 }, () => {
   it("prints the same bytes to a slow pipe as to a file", () => {
     const expected = helpInFile();
     expect(expected).toBeGreaterThan(16_384);
     expect(helpInSlowPipe()).toBe(expected);
+  });
+
+  it("exits 0 and flushes stderr when the stdout reader closes early", async () => {
+    expect(await helpWithClosedStdoutAndSlowStderr()).toEqual({ code: 0, stderrBytes: STDERR_BYTES });
   });
 });
