@@ -427,3 +427,20 @@ describe("console provider sshProxy resolution", () => {
     }
   });
 });
+
+describe("console provider hand profile", () => {
+  const node = (fields: Record<string, unknown>) => ({ id: UUID, orgIndex: 7, alias: "otter", status: "running", ...fields });
+
+  it.each(["base", "hand", "brain"])("sets the profile from profileName %s and ignores the stored profile", async (profileName) => {
+    const { provider } = fakeConsole([{ status: 200, body: { nodes: [node({ profile: "sandbox", profileName })] } }]);
+    expect(await provider.list()).toMatchObject({ ok: true, value: [{ profile: profileName }] });
+  });
+
+  it.each([
+    ["an unknown profileName", { profile: "agro", profileName: "agro" }],
+    ["a missing profileName", { profile: "base" }],
+  ])("sets no profile for %s", async (_case, fields) => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node(fields) } }]);
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { profile: null } });
+  });
+});

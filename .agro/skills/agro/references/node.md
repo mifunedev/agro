@@ -14,7 +14,7 @@
 A brain is an AGRO node that holds the operator's projects and history.
 A hand is a node that a brain creates and manages through the node verbs.
 The hand serves the dev environment and runs build and test. The brain keeps the history.
-A base is a docker node that runs build and test. Create a base only on operator request.
+A docker base is a docker node that runs build and test. A console base is a hand without the `agro` CLI; it keeps sshd. Create a base only on operator request.
 Choose a node for more CPU, memory, or disk, isolated parallel work, or potentially damaging commands.
 For application runs, follow the default order in [Select where work runs](../SKILL.md#select-where-work-runs). These steps support steps 2 and 3:
 
@@ -76,7 +76,7 @@ A console node from `agro node create --operator` is not a hand unless a brain m
 - For `exedev`, the brain SSH key must be on the exe.dev account. The CLI checks it with `ssh exe.dev whoami`.
   Send no token, `.env` file, or private key to a node.
 - For `docker`, the brain needs the Docker daemon. If `docker version` fails, the CLI exits 2.
-  A docker hand gets only the brain SSH public key. A base gets no key.
+  A docker hand gets only the brain SSH public key. A docker base gets no key.
   A create or fork of a docker hand needs `~/.ssh/id_ed25519.pub` on the brain. If the file is missing, the CLI exits 1 and prints the `ssh-keygen` command.
   The docker provider accepts two host names for a brain container:
   - The default host name, which is the first 12 characters of the container id.
@@ -98,7 +98,7 @@ A console node from `agro node create --operator` is not a hand unless a brain m
 
 ## Execute
 
-For a base, follow only [Run a build on a base](#run-a-build-on-a-base). The other steps of this section need SSH, and a base has no sshd.
+For a docker base, follow only [Run a build on a base](#run-a-build-on-a-base). The other steps of this section need SSH, and a docker base has no sshd.
 
 Run these commands on the brain.
 Write a console node index without `#`; an unquoted `#7` starts a shell comment.
@@ -134,7 +134,7 @@ Write a console node index without `#`; an unquoted `#7` starts a shell comment.
    ```
 
    `agro node exec` is SSH transport, not a container or runtime boundary.
-   On a base, the CLI uses `docker exec` from the host or a brain, because a base has no sshd.
+   On a docker base, the CLI uses `docker exec` from the host or a brain, because a docker base has no sshd.
    The node itself is the isolation boundary.
    The command follows `--`. The exec exit status is the command exit status.
    With `--project`, the command runs in `projects/<owner>/<repo>` on the node.

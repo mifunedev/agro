@@ -213,7 +213,9 @@ describe("agro skill", () => {
     expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");
     expect.soft(node).not.toContain("Proposed");
     expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.");
-    expect.soft(node).toContain("On a base, the CLI uses `docker exec` from the host or a brain");
+    expect.soft(node).toContain("On a docker base, the CLI uses `docker exec` from the host or a brain");
+    expect.soft(node).toContain("A console base is a hand without the `agro` CLI; it keeps sshd.");
+    expect.soft(node).not.toContain("A base is a docker node");
   });
 
   it("keeps a base out of the default order and gives it its own build procedure", () => {
@@ -221,7 +223,7 @@ describe("agro skill", () => {
     expect.soft(select).toContain("Any other status does not count. A node with `PROFILE` `base` does not count.");
     expect.soft(select).toContain("If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
     const execute = node.slice(node.indexOf("\n## Execute"), node.indexOf("\n## Verify"));
-    expect.soft(execute).toContain("For a base, follow only [Run a build on a base](#run-a-build-on-a-base).");
+    expect.soft(execute).toContain("For a docker base, follow only [Run a build on a base](#run-a-build-on-a-base).");
     const start = execute.indexOf("\n### Run a build on a base\n");
     expect(start).toBeGreaterThan(0);
     const procedure = execute.slice(start);

@@ -14,7 +14,7 @@ import {
   type ConsolePollDeps,
 } from "../console-api.js";
 import { LOCAL_SSH_KEY_MISSING } from "./console-check.js";
-import type { Hand, HandOutcome, HandProfile, HandProvider, HandRequest, HandStatusReport } from "./provider.js";
+import { HAND_PROFILES, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
 
 const NO_NODE_ID = "the console response has no node id";
 const DESTROY_ADMIN_LINE = "destroy needs the admin role in agro-console";
@@ -204,7 +204,7 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
     index: node.orgIndex,
     alias: node.alias,
     name: node.name,
-    profile: node.profile,
+    profile: HAND_PROFILES.find((profile) => profile === node.profileName) ?? null,
     status: node.status,
     spec: node.spec ?? fallbackSpec,
     sshHost,

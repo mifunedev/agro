@@ -506,7 +506,7 @@ describe("agro node noun", () => {
 });
 
 const HANDS = [
-  { id: "u1", orgIndex: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "hand-4.example" },
+  { id: "u1", orgIndex: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", profileName: "hand", status: "running", spec: "n4", sshHost: "hand-4.example" },
   { id: "u2", orgIndex: 12, alias: "bold-heron", status: "paused", spec: "n8", sshHost: null },
 ];
 
@@ -520,7 +520,7 @@ describe("agro hands list --provider console", () => {
     expect(h.stdout()).toBe(
       [
         "NAME         PROVIDER  PROFILE  SIZE  STATUS",
-        "quiet-otter  console   sandbox  n4    running",
+        "quiet-otter  console   hand     n4    running",
         "bold-heron   console   -        n8    paused",
         "",
       ].join("\n"),
@@ -532,7 +532,7 @@ describe("agro hands list --provider console", () => {
     const h = harness([{ status: 200, body: { nodes: HANDS } }], { userHome: () => freshHome() });
     expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual([
-      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", size: "n4", desc: null },
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "hand", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", size: "n4", desc: null },
       { id: "u2", index: 12, alias: "bold-heron", name: null, profile: null, status: "paused", spec: "n8", sshHost: null, provider: "console", size: "n8", desc: null },
     ]);
   });
@@ -667,7 +667,7 @@ describe("agro hands list across providers", () => {
     expect(f.stdout()).toBe(
       [
         "NAME         PROVIDER  PROFILE  SIZE  STATUS",
-        "quiet-otter  console   sandbox  n4    running",
+        "quiet-otter  console   hand     n4    running",
         "bold-heron   console   -        n8    paused",
         "vm-a         exedev    -        -     running",
         "alpha        docker    -        -     running",
@@ -786,7 +786,7 @@ describe("agro hands list across providers", () => {
     writeDescriptions(f.home, { "exedev:vm-a": "remote build" });
     expect(await runHands(["list", "--json"], f.io, f.deps)).toBe(0);
     expect(JSON.parse(f.stdout())).toEqual([
-      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "sandbox", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", size: "n4", desc: null },
+      { id: "u1", index: 4, alias: "quiet-otter", name: "otter-box", profile: "hand", status: "running", spec: "n4", sshHost: "quiet-otter", provider: "console", size: "n4", desc: null },
       { name: "vm-a", status: "running", sshHost: "vm-a.exe.xyz", provider: "exedev", profile: null, size: null, desc: "remote build" },
       { name: "alpha", status: "running", spec: "n2", sshHost: "127.0.0.1", sshPort: 49153, installSet: null, provider: "docker", profile: null, size: null, desc: null },
     ]);
@@ -918,7 +918,7 @@ describe("agro hands list across providers", () => {
     writeFileSync(descriptionsPath({}, f.home), "{", "utf8");
     expect(await runHands(["list"], f.io, f.deps)).toBe(0);
     expect(f.stderr()).toContain(`agro node list: ${descriptionsPath({}, f.home)}: malformed JSON`);
-    expect(f.stdout()).toContain("quiet-otter  console   sandbox  n4    running");
+    expect(f.stdout()).toContain("quiet-otter  console   hand     n4    running");
   });
 
   it("applies --operator to the console provider", async () => {

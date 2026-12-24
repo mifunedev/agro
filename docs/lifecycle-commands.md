@@ -848,10 +848,11 @@ agro node update web --json   # one JSON line
   creates `n4`.
 - `create --profile base|hand|brain` sets the profile. The default is `hand`.
   A console `base` is a hand without the `agro` CLI. It keeps sshd and
-  Docker. On both providers, the old profiles `agro` and `sandbox` exit 1 before a request.
-  The error names the new profile: `brain` for `agro`, and `hand` for
-  `sandbox`. `agro node list` shows the
-  stored console profile, which can still be `agro` or `sandbox`.
+  Docker. On both providers, the old profiles `agro` and `sandbox` exit 1
+  before a request. The error names the new profile: `brain` for `agro`, and
+  `hand` for `sandbox`. For a console node, `agro node list` shows the
+  `profileName` of the console: `base`, `hand`, or `brain`. For any other
+  value, the list shows `-`.
 - `--docker`, `--t3`, and `--code-server` turn on Docker, T3, and
   code-server. Each of the three flags requires `--profile brain`. A `base`
   refuses `--desktop` and `--disposable` before a request.
