@@ -465,9 +465,10 @@ hand volume and exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
 \`docker volume rm\` removes its home volume. Without a terminal, it exits 1
 unless --yes is given. --keep-volume keeps the home volume of a brain and
-applies to no other node. --disposable, --profile, --docker,
+applies to no other node. --disposable, --docker,
 --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only
-to \`create\` for console hands. \`list --json\` prints name, provider,
+to \`create\` for console hands. \`--profile\` applies to \`create\` for the
+console and docker providers. \`list --json\` prints name, provider,
 profile, size, status, spec, sshHost, sshPort, desc, and installSet. spec is
 the spec label. installSet is the parsed
 /home/sandbox/.agro/install-set.json of a running hand, else null.
@@ -503,7 +504,8 @@ For a docker node, \`--profile\` sets the role. The profile defaults to hand.
 A hand serves the dev environment: sshd and the pinned agro install. A base
 runs build and test: it has no sshd and no agro, and \`${bin} node shell\` and
 \`${bin} node exec\` reach it through docker exec from the host or a brain.
-\`fetch\`, \`update\`, \`--project\`, and \`--clone\` refuse a base. A brain holds
+\`fetch\`, \`update\`, \`create --project\`, and \`create --clone\` refuse a base.
+\`exec --project\` accepts a base. A brain holds
 the host Docker socket.
 
 \`create --profile brain\` creates a brain: on the host,

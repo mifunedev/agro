@@ -1688,6 +1688,14 @@ describe("agro hands create profile and app flags", () => {
     expect(prose).not.toContain("agro|sandbox");
   });
 
+  it("states the scope of --profile and of --project in the help", () => {
+    const prose = handsHelp("agro").replace(/\s+/g, " ");
+    expect(prose).toContain("`--profile` applies to `create` for the console and docker providers.");
+    expect(prose).not.toContain("--disposable, --profile, --docker, --t3, --code-server, --desktop, --ssh-key, --count, and --json apply only to `create`");
+    expect(prose).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a base. `exec --project` accepts a base.");
+    expect(prose).not.toContain("`fetch`, `update`, `--project`, and `--clone` refuse a base.");
+  });
+
   it("shows the new flags in the help", () => {
     const help = handsHelp("agro");
     expect(help).toContain(
