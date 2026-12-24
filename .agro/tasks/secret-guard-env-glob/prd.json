@@ -19,14 +19,15 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor on c45564b9: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5266 passed, 2 failed (baseline clipboard and slack-lock SIGINT), 3 skipped. Worker red run: the 5 new deny cases failed and the 2 allow cases passed on the plan commit; green: agy-hooks and hooks tests 494 of 494. Reasoned: the pattern keeps the old part and adds a glob-only part that needs a non-alphanumeric character after .env, so *.environment.ts stays allowed. CHANGELOG has one Fixed entry for #1820.",
       "dependsOn": [],
       "files": [
         ".agro/hooks/deny-secret-paths.sh",
         ".agro/scripts/__tests__/agy-hooks.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "c45564b9"
     }
   ]
 }
