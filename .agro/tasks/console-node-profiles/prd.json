@@ -22,8 +22,8 @@
         "Typecheck passes."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: worker red run 66 failures in hands, console-provider and hands-project tests, then green; hands-docker test fixed in 617d1afb (188 of 188). Advisor ran the built CLI: --profile agro exits 1 with --profile agro is now --profile brain; --profile base --docker exits 1 with --docker requires --profile brain. Reasoned from the diff: default hand, request sends the name, desktop tools per profile, base refuses --desktop and --disposable, 422 line. Deviation: the worker made 19 one-line test edits with sed -i instead of the Edit tool.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/provider.ts",
@@ -35,7 +35,8 @@
         ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "2149ce74"
     },
     {
       "id": "US-002",
@@ -49,8 +50,8 @@
         "Typecheck passes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: cli-pipe.test.ts failed before the fix (8192 of 21345 bytes) and passes after. Advisor: piped help with a slow reader 21451 bytes, file 21451 bytes; | head -c 20 exits 0 without a hang. Root cause: process.exit drops the queued async pipe writes; exitAfterDrain exits after both streams flush. Help statements for --profile and create --project are corrected and tested.",
       "dependsOn": [
         "US-001"
       ],
@@ -60,7 +61,8 @@
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         ".agro/cli/src/__tests__/cli-pipe.test.ts",
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
-      ]
+      ],
+      "commit": "bcbe3c16"
     },
     {
       "id": "US-003",
@@ -74,8 +76,8 @@
         "`git grep -n \"profile agro\\|profile sandbox\\|agro|sandbox\" -- docs .agro/skills .agro/cli/src ':!*__tests__*'` prints no line about the console request profile."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Advisor on 722988d3: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5286 passed, 3 failed (baseline clipboard, baseline slack-lock signal case, expected sandbox-routing hash until US-004), 3 skipped. Executed: ste-check exit 0 on the three Markdown files; agro-skill.test.ts 24 of 24; SKILL.md frontmatter unchanged and 120 lines. Reasoned: the git grep prints only hands.ts:323, a line about the refusal of the old names, not about the request profile, and the AppArmor line of catalog.ts. CHANGELOG has a Changed entry for #1832 and a Fixed entry for #1813.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -86,7 +88,8 @@
         ".agro/skills/agro/references/node.md",
         ".agro/scripts/__tests__/agro-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "722988d3"
     },
     {
       "id": "US-004",
