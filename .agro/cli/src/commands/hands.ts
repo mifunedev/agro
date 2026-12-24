@@ -95,6 +95,10 @@ const CONSOLE_ONLY_CREATE_FLAGS = [
   "--idle-timeout",
 ] as const;
 const APP_FLAGS = ["--docker", "--t3", "--code-server"] as const;
+const RENAMED_PROFILES = new Map<string, HandProfile>([
+  ["agro", "brain"],
+  ["sandbox", "hand"],
+]);
 const DOCKER_ONLY_SIZE_FLAGS = ["--cpus", "--memory"] as const;
 
 export const HAND_MISSING =
@@ -223,7 +227,7 @@ export function handsHelp(bin: string): string {
 
 Usage:
   ${bin} node list [--provider console|exedev|docker] [--all] [--json]
-  ${bin} node create [--name <name>] [--spec <spec>] [--profile agro|sandbox] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
+  ${bin} node create [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes|off|default>] [--json] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"]
   ${bin} node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> | --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]
   ${bin} node fork <hand> [--spec <spec>] [--name <name>]
   ${bin} node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]
@@ -314,10 +318,11 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 \`destroy\` asks for confirmation unless --yes is given. \`destroy\` needs the
 admin role in agro-console.
 
-For a console hand, \`--profile agro|sandbox\` sets the hand profile. The
-profile defaults to sandbox.
+For a console node, \`--profile base|hand|brain\` sets the node profile. The
+profile defaults to hand. The console decides what a base holds.
+\`--profile agro\` and \`--profile sandbox\` exit 1 and name the new profile.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
-code-server. Each app flag requires \`--profile agro\`. \`--ssh-key <uuid>\`
+code-server. Each app flag requires \`--profile brain\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
 \`--ssh-key\` and with operator authority, \`create\` finds
 ~/.ssh/id_ed25519.pub in the console SSH keys, or registers it as
@@ -325,11 +330,12 @@ agro-cli@<host name>, and sends its id. When the file does not exist,
 \`create\` exits 1 and creates no hand. With brain authority, \`create\`
 sends only the \`--ssh-key\` ids.
 
-\`--desktop\` adds the desktop tool to the hand. It applies to both profiles.
+\`--desktop\` adds the desktop tool to the hand. It applies to a hand and a
+brain. A base refuses \`--desktop\` and \`--disposable\` before a request.
 \`create\` sends the console role tools: agro, docker, and desktop for the
-profile sandbox, and docker and desktop for the profile agro. With brain
-authority, \`create\` always sends the sandbox tools, because the console
-forces the profile sandbox for a brain. \`--docker\` adds nothing to
+profile hand, and docker and desktop for the profile brain. With brain
+authority, \`create\` always sends the hand tools, because the console
+forces the profile hand for brain authority. \`--docker\` adds nothing to
 \`--desktop\`. The desktop needs at least \`n4\`. With \`--spec n2\`, \`create\`
 exits 1 before it sends a request. Without \`--spec\`, the console default
 \`n4\` fits. The console refuses a smaller spec with HTTP 422
@@ -367,8 +373,8 @@ wait failed gets its last status. Each failure prints
 hands reach \`running\`, else 1. With N equal to 1, the output does not change.
 
 \`create --disposable\` requests a disposable hand with no data volume.
---disposable applies only to console hands. Only a sandbox-profile hand can
-be disposable: the console refuses \`--profile agro --disposable\` with
+--disposable applies only to console hands. Only a hand can be
+disposable: the console refuses \`--profile brain --disposable\` with
 HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED. On a disposable hand, \`pause\`,
 \`resume\`, and \`fork\` exit 1 when the console returns
 HTTP 409 NODE_DISPOSABLE. Delete the hand with \`${bin} node destroy <hand>\`.
@@ -978,7 +984,9 @@ function parseCreate(
       if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
       args.dockerProfile = value;
     } else if (flag === "--profile") {
-      if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be agro or sandbox" };
+      const renamed = RENAMED_PROFILES.get(value);
+      if (renamed !== undefined) return { ok: false, error: `--profile ${value} is now --profile ${renamed}` };
+      if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
       args.profile = value;
     } else {
       const slug = parseProjectSlug(value);
@@ -995,8 +1003,12 @@ function parseCreate(
   if (args.count > 1 && (args.project !== undefined || args.clone !== undefined)) {
     return { ok: false, error: "--count excludes --project and --clone" };
   }
-  const sandboxApp = APP_FLAGS.find((flag) => args.profile !== "agro" && args.apps.has(flag));
-  if (sandboxApp !== undefined) return { ok: false, error: `${sandboxApp} requires --profile agro` };
+  const appFlag = APP_FLAGS.find((flag) => args.profile !== "brain" && args.apps.has(flag));
+  if (appFlag !== undefined) return { ok: false, error: `${appFlag} requires --profile brain` };
+  if (args.profile === "base" && (args.desktop || args.disposable === true)) {
+    const flag = args.desktop ? "--desktop" : "--disposable";
+    return { ok: false, error: `${flag} excludes --profile base; use --profile hand` };
+  }
   if (providerId !== "docker") return { ok: true, args };
   if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
     const flag = args.project !== undefined ? "--project" : "--clone";

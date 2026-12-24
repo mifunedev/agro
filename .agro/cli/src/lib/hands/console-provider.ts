@@ -24,15 +24,13 @@ const NO_LIFECYCLE = "the console response has no lifecycle settings";
 const OPERATOR_AUTHORITY_LINE = "lifecycle needs operator authority: rerun with --operator";
 const BRAIN_AUTHORITY_REFUSALS: readonly string[] = ["BRAIN_TOKEN_FORBIDDEN", "BRAIN_TOKEN_TARGET_FORBIDDEN"];
 const LIFECYCLE_SETTING_OUT_OF_RANGE = "LIFECYCLE_SETTING_OUT_OF_RANGE";
-const DESKTOP_ROLE_TOOLS: Record<HandProfile, string[]> = {
-  agro: ["docker", "desktop"],
-  sandbox: ["agro", "docker", "desktop"],
-};
+const HAND_DESKTOP_TOOLS = ["agro", "docker", "desktop"];
+const BRAIN_DESKTOP_TOOLS = ["docker", "desktop"];
 const CREATE_REFUSAL_LINES: readonly { status: number; code: string; line: string }[] = [
   {
     status: 422,
     code: "DISPOSABLE_PROFILE_UNSUPPORTED",
-    line: "only a sandbox node can be disposable: drop --disposable, or use --profile sandbox",
+    line: "only a hand can be disposable: drop --disposable, or use --profile hand",
   },
   {
     status: 422,
@@ -185,7 +183,7 @@ function toolsField(
   profile: HandProfile,
   authority: ConsoleAuthority,
 ): Record<string, unknown> {
-  if (desktop === true) return { tools: DESKTOP_ROLE_TOOLS[authority === "brain" ? "sandbox" : profile] };
+  if (desktop === true) return { tools: profile === "brain" && authority !== "brain" ? BRAIN_DESKTOP_TOOLS : HAND_DESKTOP_TOOLS };
   return docker === true ? { docker: true } : {};
 }
 
@@ -308,7 +306,7 @@ export function createConsoleProvider(
     },
 
     async create(request, onStatus) {
-      const { name, spec, disposable, profile = "sandbox", docker, t3, codeServer, desktop, idleTimeoutMinutes } = request;
+      const { name, spec, disposable, profile = "hand", docker, t3, codeServer, desktop, idleTimeoutMinutes } = request;
       if (desktop === true && isBelowDesktopSpec(spec)) return { ok: false, error: SPEC_TOO_SMALL_LINE };
       const keys = request.sshKeyIds ?? [];
       const resolvedKeys = keys.length > 0 ? { ok: true as const, value: keys } : await defaultSshKeyIds();

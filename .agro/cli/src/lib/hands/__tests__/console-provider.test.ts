@@ -17,7 +17,7 @@ interface RecordedRequest {
   body: unknown;
 }
 
-function fakeConsole(replies: Reply[]) {
+function fakeConsole(replies: Reply[], authority: "operator" | "brain" = "operator") {
   const requests: RecordedRequest[] = [];
   const queue = [...replies];
   const fetchStub = (async (input: string | URL | Request, init?: RequestInit) => {
@@ -39,7 +39,7 @@ function fakeConsole(replies: Reply[]) {
     timeoutMs: 1000,
   };
   const notices: string[] = [];
-  const provider = createConsoleProvider(deps, CONFIG, "operator", (message) => notices.push(message));
+  const provider = createConsoleProvider(deps, CONFIG, authority, (message) => notices.push(message));
   return { provider, requests, notices };
 }
 
@@ -224,7 +224,7 @@ describe("console provider create with an idle timeout", () => {
       {
         method: "POST",
         path: "/api/nodes",
-        body: { profile: "sandbox", spec: "n8", sshKeyIds: ["k1"], lifecycle: { idleTimeoutMinutes: sent } },
+        body: { profile: "hand", spec: "n8", sshKeyIds: ["k1"], lifecycle: { idleTimeoutMinutes: sent } },
       },
     ]);
   });
@@ -235,7 +235,7 @@ describe("console provider create with an idle timeout", () => {
     expect(requests[0]).toEqual({
       method: "POST",
       path: "/api/nodes",
-      body: { profile: "sandbox", spec: "n8", sshKeyIds: ["k1"] },
+      body: { profile: "hand", spec: "n8", sshKeyIds: ["k1"] },
     });
   });
 
@@ -252,7 +252,7 @@ describe("console provider create with an idle timeout", () => {
       "POST /api/nodes",
     ]);
     expect(requests[2].body).toEqual({
-      profile: "sandbox",
+      profile: "hand",
       spec: "n4",
       sshKeyIds: ["k1"],
       lifecycle: { idleTimeoutMinutes: 30 },
@@ -268,6 +268,41 @@ describe("console provider create with an idle timeout", () => {
     expect(await provider.create({ sshKeyIds: ["k1"], idleTimeoutMinutes: minutes }, () => {})).toEqual({
       ok: false,
       error: `--idle-timeout ${shown} is outside the allowed range for this account; run agro node lifecycle <hand> --operator to see the range`,
+    });
+  });
+});
+
+describe("console provider create profiles", () => {
+  const CREATED: Reply = { status: 201, body: { node: { id: UUID, orgIndex: 7, status: "running" } } };
+
+  it.each(["base", "hand", "brain"] as const)("sends the profile %s without a change", async (profile) => {
+    const { provider, requests } = fakeConsole([CREATED]);
+    await provider.create({ profile, sshKeyIds: ["k1"] }, () => {});
+    expect(requests[0].body).toEqual({ profile, sshKeyIds: ["k1"] });
+  });
+
+  it("sends the profile hand by default", async () => {
+    const { provider, requests } = fakeConsole([CREATED]);
+    await provider.create({ sshKeyIds: ["k1"] }, () => {});
+    expect(requests[0].body).toEqual({ profile: "hand", sshKeyIds: ["k1"] });
+  });
+
+  it.each([
+    ["hand", "operator", ["agro", "docker", "desktop"]],
+    ["brain", "operator", ["docker", "desktop"]],
+    ["hand", "brain", ["agro", "docker", "desktop"]],
+    ["brain", "brain", ["agro", "docker", "desktop"]],
+  ] as const)("sends the desktop tools of --profile %s under %s authority", async (profile, authority, tools) => {
+    const { provider, requests } = fakeConsole([CREATED], authority);
+    await provider.create({ profile, desktop: true, sshKeyIds: ["k1"] }, () => {});
+    expect(requests[0].body).toEqual({ profile, sshKeyIds: ["k1"], tools });
+  });
+
+  it("names the hand on HTTP 422 DISPOSABLE_PROFILE_UNSUPPORTED", async () => {
+    const { provider } = fakeConsole([{ status: 422, body: { code: "DISPOSABLE_PROFILE_UNSUPPORTED" } }]);
+    expect(await provider.create({ profile: "brain", disposable: true, sshKeyIds: ["k1"] }, () => {})).toEqual({
+      ok: false,
+      error: "only a hand can be disposable: drop --disposable, or use --profile hand",
     });
   });
 });

@@ -119,7 +119,7 @@ describe("agro hands create --project", () => {
     const r = fakeRunner();
     const h = harness(home, [...CREATED], r.run);
     expect(await runHands(["create", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
-    expect(h.requests[0]).toMatchObject({ method: "POST", body: { profile: "sandbox" } });
+    expect(h.requests[0]).toMatchObject({ method: "POST", body: { profile: "hand" } });
     const ssh = r.calls.filter((c) => c.cmd === "ssh");
     expect(ssh).toHaveLength(1);
     expect(ssh[0].args).toEqual([
