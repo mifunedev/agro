@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1842-node-user",
+  "description": "Node login user <node-user> (E11): the image mifunetu logs in as <node-user>, uid 1000, home /home/<node-user>, with a /home/sandbox symlink for one release; the CLI records the user in the node label agro.node.user and reaches an unlabeled node as sandbox.",
+  "review": true,
+  "blocked": "User name under council review (brief section 33a): mifunetu, mifune, or mifunedev. Dispatch no implementation worker until the supervisor sends the result.",
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The image creates the user `<node-user>`",
+      "description": "As the operator, I want the image `mifunetu` to log in as `<node-user>` so that the prompt names the image that a visitor is in.",
+      "acceptanceCriteria": [
+        "`.devcontainer/Dockerfile` defines the user name once, as `ARG AGRO_NODE_USER=<node-user>`, and each later reference to the user or the home uses that argument.",
+        "The `mifunetu` stage creates `<node-user>` with uid 1000, the home `/home/<node-user>`, and the shell `/bin/zsh`. The stage creates no account named `sandbox`.",
+        "The `mifunetu` stage creates the symlink `/home/sandbox -> /home/<node-user>`.",
+        "The image has the label `agro.node.user=<node-user>`, and `devcontainer.json` and the `devcontainer.metadata` label name `remoteUser` `<node-user>` and `workspaceFolder` `/home/<node-user>/harness`.",
+        "`.agro/install/` files, `.agro/hooks/agy-hooks.json`, `.agro/hooks/agro-agy-hook.sh`, and `.devcontainer/mifunetu/tier-banner.sh` name `/home/<node-user>` or resolve the home at run time.",
+        "`verify-sandbox-image.sh` and `mifunetu-smoke.sh` check the user `<node-user>`, uid 1000, and the symlink.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/mifunetu-image.test.ts .agro/scripts/__tests__/verify-sandbox-image.test.ts .agro/scripts/__tests__/mifunetu-smoke.test.ts .agro/scripts/__tests__/agy-hooks.test.ts .agro/scripts/__tests__/tier-banner.test.ts` exits 0.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".devcontainer/Dockerfile",
+        ".devcontainer/devcontainer.json",
+        ".devcontainer/mifunetu/tier-banner.sh",
+        ".agro/install/banner.sh",
+        ".agro/install/path-env.sh",
+        ".agro/hooks/agy-hooks.json",
+        ".agro/hooks/agro-agy-hook.sh",
+        ".agro/scripts/verify-sandbox-image.sh",
+        ".agro/scripts/mifunetu-smoke.sh",
+        ".agro/scripts/__tests__/mifunetu-image.test.ts",
+        ".agro/scripts/__tests__/verify-sandbox-image.test.ts",
+        ".agro/scripts/__tests__/mifunetu-smoke.test.ts",
+        ".agro/scripts/__tests__/agy-hooks.test.ts",
+        ".agro/scripts/__tests__/tier-banner.test.ts"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "The boot path finds the login user at run time",
+      "description": "As the operator, I want each boot script to work in both images so that an old sandbox keeps its paths.",
+      "acceptanceCriteria": [
+        "Each script under `.agro/scripts/` and `.devcontainer/` that runs inside a node resolves the login user and the home from uid 1000 (`getent passwd 1000`). No such script names `sandbox` or `<node-user>` as a literal user.",
+        "`docker-compose.yml` and `docker-compose.image-only.yml` mount the home volume at `${AGRO_NODE_HOME}` and the harness at `${AGRO_NODE_HOME}/harness`, and the healthcheck path uses `${AGRO_NODE_HOME}`.",
+        "When `AGRO_NODE_HOME` is unset, `docker-compose.sh` sets it from the label `agro.node.user` of the image that the run uses. An image without the label gives `/home/sandbox`. An image that does not exist locally gives `/home/<node-user>`.",
+        "A test runs `docker-compose.sh --print-argv` against a fake `docker` for each of the three cases and observes the resolved value.",
+        "`sandbox-upgrade-smoke.sh` seeds a home volume with the old image as `sandbox`, boots the new image on the volume, and checks that `/home/sandbox/...` paths in the volume still resolve through the symlink.",
+        "`.github/workflows/sandbox-compatibility.yml` and `sandbox-boot-smoke.sh` run their `docker exec` commands as the user from the image label.",
+        "`pnpm exec vitest run .agro/scripts/__tests__` exits 0, except for the baseline failures."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".devcontainer/docker-compose.yml",
+        ".devcontainer/docker-compose.image-only.yml",
+        ".devcontainer/entrypoint.sh",
+        ".devcontainer/client-slack-supervise.sh",
+        ".devcontainer/egress-policy.yaml",
+        ".agro/scripts/docker-compose.sh",
+        ".agro/scripts/sandbox-healthcheck.sh",
+        ".agro/scripts/gateway.sh",
+        ".agro/scripts/provision-python.sh",
+        ".agro/scripts/sandbox-boot-smoke.sh",
+        ".agro/scripts/sandbox-upgrade-smoke.sh",
+        ".agro/skills/validate-agro/checks/agro-rows.sh",
+        ".agro/skills/validate-agro/scripts/restart-test.sh",
+        ".github/workflows/sandbox-compatibility.yml",
+        ".agro/scripts/__tests__/"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "The docker provider records and uses the node user",
+      "description": "As a brain operator, I want the CLI to reach each docker node as its own user so that one CLI manages each node.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/node-user.ts` exports `LEGACY_NODE_USER = \"sandbox\"`, `NODE_USER = \"<node-user>\"`, and one function that maps a label value to a user. An empty or absent label maps to `sandbox`.",
+        "At `node create` and `node recreate`, the docker provider reads `agro.node.user` from the image, mounts the home volume at `/home/<user>`, and writes the label `agro.node.user=<user>` on the container.",
+        "Each `docker exec --user`, the SSH destination `<user>@<host>`, the VS Code attach label, and the home paths of the provider use the user of the container label.",
+        "Old node without the label: a test with inspect output that lacks `agro.node.user` observes `--user sandbox`, `sandbox@<host>`, and `/home/sandbox` paths.",
+        "Recreate on the new image: a test observes that `recreate` of an unlabeled node on an image labeled `<node-user>` mounts the volume at `/home/<node-user>` and writes the label `<node-user>`.",
+        "Fresh `known_hosts`: a test observes that the ssh argv to a labeled node is `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=<alias>` followed by `<node-user>@<host>`, with no other change.",
+        "Stored git remote `sandbox@<host>`: a test observes that `node create --project` and the push path set the remote to `<node-user>@<host>:projects/<owner>/<repo>` and report the action `set-url` with the previous URL. The fetch check prints the `git remote set-url` command for a stored `sandbox@` URL.",
+        "`--json` callers: `agro node list --provider docker --json` keeps each key and value type of the current output. The `ssh` value names the user of the label.",
+        "`console-provider.ts` keeps `sandbox@`.",
+        "`pnpm exec vitest run .agro/cli` exits 0, except for the baseline failures. Typecheck passes."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".agro/cli/src/lib/node-user.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/lib/hands/__tests__/",
+        ".agro/cli/src/commands/__tests__/",
+        ".agro/cli/src/__tests__/destroy.test.ts"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "The registry sandbox uses the node user",
+      "description": "As the operator, I want `agro node shell`, `agro harness`, and `agro tool` to use the user of the registry sandbox so that each command works after a recreate.",
+      "acceptanceCriteria": [
+        "`node shell` of a registry sandbox, `harness.ts`, `tool.ts`, and `execution/status.ts` get the user from the label `agro.node.user` of the sandbox container through `node-user.ts`. An unlabeled container gives `sandbox`.",
+        "`SANDBOX_HARNESS_PREFIX`, `SANDBOX_INSTALL_SET`, and the other home paths of the CLI derive from `/home/<user>`.",
+        "A test for each command observes `-u sandbox` for an unlabeled container and `-u <node-user>` for a labeled container.",
+        "`pnpm exec vitest run .agro/cli` exits 0, except for the baseline failures. Typecheck passes."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-003"],
+      "files": [
+        ".agro/cli/src/lib/execution/",
+        ".agro/cli/src/commands/harness.ts",
+        ".agro/cli/src/commands/tool.ts",
+        ".agro/cli/src/commands/t3-mobile.ts",
+        ".agro/cli/src/commands/config.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/harnesses/catalog.ts",
+        ".agro/cli/src/__tests__/",
+        ".agro/cli/src/lib/__tests__/",
+        ".agro/cli/src/lib/tracing/__tests__/langfuse-fragment.test.ts"
+      ]
+    },
+    {
+      "id": "US-005",
+      "title": "The docs name the new user and the migration",
+      "description": "As a reader, I want the docs to name `/home/<node-user>` and the migration window so that I know when a sandbox changes user.",
+      "acceptanceCriteria": [
+        "`AGENTS.md` (glossary, harness folder), `.agro/skills/supervisor/SKILL.md` (harness folder rule), `docs/`, `README.md`, `.example.env`, and the skills name `/home/<node-user>/harness` for a sandbox on the new image.",
+        "The same files state that a sandbox keeps `/home/sandbox/harness` until a recreate on the new image, and that the symlink `/home/sandbox` stays for one release.",
+        "`docs/lifecycle-commands.md` states that each stored git remote `sandbox@<host>` needs a new URL after a recreate, and that console nodes keep `sandbox`.",
+        "`CHANGELOG.md` has a `### Changed` entry under `## [Unreleased]`.",
+        "`ste-check.sh` has no findings on the changed lines."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-002", "US-004"],
+      "files": [
+        "AGENTS.md",
+        "README.md",
+        ".example.env",
+        "CHANGELOG.md",
+        "docs/",
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/herdr/SKILL.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/skills/agent-browser/references/dashboard.md",
+        ".agro/skills/t3/references/sandbox-processes.md",
+        ".agro/skills/validate-agro/references/providers.md"
+      ]
+    },
+    {
+      "id": "US-006",
+      "title": "Routing replay",
+      "description": "As the operator, I want one routing replay when a hashed routing file changes so that the routing fixture matches the new docs.",
+      "acceptanceCriteria": [
+        "If no file in `.agro/scripts/__tests__/helpers/sandbox-routing.ts` changes, the story records that no replay ran.",
+        "Otherwise, one replay runs on `claude-opus-5-5` at a cost of 13 USD or less, 17 of 17 cases match, and `fixtures/sandbox-routing/decisions.json` is rebuilt.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-005"],
+      "files": [
+        ".agro/tasks/node-user/evidence/replay.md",
+        ".agro/tasks/node-user/evidence/replay/",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ]
+    },
+    {
+      "id": "US-007",
+      "title": "Manual review transcript",
+      "description": "As a reviewer, I want a command transcript so that I can check the user resolution without a new container.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/node-user/evidence/manual-review.md` records the built CLI help for `node shell` and `node create`, and `docker-compose.sh` with `docker compose config` for a random image name that does not exist.",
+        "The transcript creates no container, no volume, and no image. A read-only `docker ps -a` and `docker volume ls` before and after show no new name.",
+        "The transcript passes each environment value inline on the command."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-003", "US-004", "US-005"],
+      "files": [
+        ".agro/tasks/node-user/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
