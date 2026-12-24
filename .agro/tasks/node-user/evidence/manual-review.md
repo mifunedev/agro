@@ -20,7 +20,9 @@ agro node shell — Open a shell in the running sandbox container
 Usage:
   agro node shell [name]
 
-Runs `docker exec -it -u sandbox <container> zsh`. [name] is a registry entry
+Runs `docker exec -it -u <user> <container> zsh`. <user> is the node user from
+the container label `agro.node.user`. A node without the label is reached as
+`sandbox`. [name] is a registry entry
 under ~/.agro/sandboxes/ or a node from `agro node list`; with exactly one
 registered sandbox, or from inside a checkout a sandbox was created for, it can be
 omitted. The container is the
@@ -36,7 +38,7 @@ hands of two providers, is ambiguous and exits 1.
 
 Exit status: 0.
 
-Finding: the help names the fixed user `-u sandbox` for a registry sandbox. `.agro/cli/src/commands/__tests__/shell-hand.test.ts:114` asserts that a sandbox with the label `agro.node.user=mifune` gets `-u mifune`. The source of the help line is `.agro/cli/src/cli.ts:314`. The help does not name the node user.
+The help names the label user: `-u <user>`, where `<user>` comes from the container label `agro.node.user`, and `sandbox` for a node without the label. Commit `67adc251` made this change. This output is from a rebuild at `a2650184a67f10590c9fcfbc23b4a2bf5e458756` (2026-12-24 21:50 UTC). `pnpm run build:harness` exits 0 and writes `.agro/cli/dist/agro.js` (553.8kb).
 
 `node .agro/cli/dist/agro.js node create --help` prints the full `agro node` help (371 lines). Exit status: 0. These lines name the node user:
 
@@ -114,6 +116,6 @@ $ docker image ls --format '{{.Repository}}:{{.Tag}}'
 ## Result
 
 - The built `agro node create --help` names the `agro.node.user` label as the source of the hand user.
-- The built `agro node shell --help` names `-u sandbox` for a registry sandbox. That line disagrees with the label-user behavior that `shell-hand.test.ts:114` asserts.
+- The built `agro node shell --help` names the `agro.node.user` label user as `-u <user>`, with `sandbox` for a node without the label (fix `67adc251`).
 - An absent image with `AGRO_PULL_POLICY=never` resolves to `AGRO_NODE_HOME=/home/mifune`. The bind-mount targets are `/home/mifune` and `/home/mifune/harness`.
 - The review created no container, no volume, and no image. The review pulled nothing and touched no existing node.
