@@ -75,8 +75,14 @@
         ".agro/skills/validate-agro/checks/agro-rows.sh",
         ".agro/skills/validate-agro/scripts/restart-test.sh",
         ".github/workflows/sandbox-compatibility.yml",
-        ".agro/scripts/__tests__/"
-      ]
+        ".agro/scripts/__tests__/",
+        ".agro/scripts/hermes-install-smoke.sh",
+        ".agro/cli/src/lib/__tests__/config-render.test.ts",
+        ".agro/cli/src/lib/__tests__/registry-compose-base.test.ts",
+        ".agro/cli/src/lib/__tests__/registry.test.ts",
+        ".agro/cli/src/__tests__/sandbox.test.ts"
+      ],
+      "rounds": 1
     },
     {
       "id": "US-003",
