@@ -128,7 +128,7 @@ docker inspect --format '{{json .State.Health}}' <name>
 
 A healthy sandbox has the `/run/agro/bootstrap.ready` file.
 To find the failing check, run
-`bash /home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh` in the sandbox.
+`bash ~/harness/.agro/scripts/sandbox-healthcheck.sh` in the sandbox.
 
 Then continue with the [Quickstart](quickstart.md#3-enter-the-sandbox).
 
@@ -163,7 +163,7 @@ Flags are in [Lifecycle commands → `agro vendor`](lifecycle-commands.md#equipp
 
 ## What's installed
 
-The image is Debian Trixie (slim). The `sandbox` user is in sudoers with
+The image is Debian Trixie (slim). The node user `mifune` is in sudoers with
 `ALL=(ALL) ALL`, so `sudo` asks for the password. The password is the
 `SANDBOX_PASSWORD` secret. Run `agro secret get SANDBOX_PASSWORD` to read the
 value.
@@ -365,7 +365,7 @@ To remove `desktop`:
 
 ## Persistent storage
 
-One mount at `/home/sandbox` holds every agent login, the GitHub CLI token, the
+One mount at `/home/mifune` holds every agent login, the GitHub CLI token, the
 SSH keys, shell history, and every install. By default, the mount is the Docker
 named volume `<name>_workspace`.
 
@@ -380,8 +380,14 @@ it. Never use your host `$HOME`. After `<name>_workspace` exists,
 `agro config set storage.homePath` refuses, because the next start would orphan
 every file in that volume. `--force` overrides the refusal.
 
-The workspace at `/home/sandbox/harness` is inside that mount. A checkout
+The workspace at `/home/mifune/harness` is inside that mount. A checkout
 bind replaces it with your checkout.
+
+A sandbox from before the user `mifune` keeps the user `sandbox`, the mount
+`/home/sandbox`, and the workspace `/home/sandbox/harness` until a recreate on
+the new image. The new image keeps the symlink `/home/sandbox` to
+`/home/mifune` for one release. See
+[the node user](lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 
 On every boot, the entrypoint copies each top-level entry of `/opt/home-seed`
 that the mount does not have. It never changes an entry that exists.

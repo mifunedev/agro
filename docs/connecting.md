@@ -16,7 +16,7 @@ matches what you must reach.
 | **A — Terminal** | `agro node shell <name>` on the host | None |
 | **B — VS Code Attach (local host)** | Dev Containers → *Attach to Running Container* → your sandbox | Automatic while attached |
 | **C — VS Code Remote-SSH + Attach (remote host)** | Remote-SSH to the host, then Option B | Automatic while attached |
-| **D — Direct SSH (opt-in)** | `ssh -p 2222 sandbox@localhost` after you enable SSH | None |
+| **D — Direct SSH (opt-in)** | `ssh -p 2222 mifune@localhost` after you enable SSH | None |
 
 Inside the sandbox, first run `agro tool install herdr`. Next, run `herdr`. Run
 agents, tests, and development servers in Herdr panes.
@@ -30,8 +30,15 @@ agro node shell <name>
 ![The browser editor shows the node workspace and a terminal that opens a shell in the sandbox.](img/connecting-editor-shell.png)
 Callouts: 1 is the node workspace in the **Explorer**. 2 is the command. 3 is the shell in the sandbox.
 
-`agro node shell` attaches as the `sandbox` user. `agro node list` prints the
-node names. If the target container has no `sandbox` user, run
+`agro node shell` attaches as the node user. The label `agro.node.user` of the
+container names the node user. A sandbox on the new image has the user
+`mifune` and the harness folder at `/home/mifune/harness`. A sandbox without
+the label has the user `sandbox`. That sandbox keeps `/home/sandbox/harness`
+until a recreate on the new image. The new image keeps the symlink
+`/home/sandbox` for one release. See
+[the node user](lifecycle-commands.md#the-node-user-mifune-and-sandbox).
+`agro node list` prints the node names. If the target container has no
+`mifune` user and no `sandbox` user, run
 `docker exec -it -u <user> <container> zsh`.
 
 Option A forwards no ports. You cannot open `localhost:3000` in your laptop
@@ -69,8 +76,10 @@ You need no manual `ssh -L`.
 The base container runs no SSH daemon. Enable SSH, then connect from the host:
 
 ```bash
-ssh -p 2222 sandbox@localhost
+ssh -p 2222 mifune@localhost
 ```
+
+On an older sandbox, use `sandbox@localhost`.
 
 SSH uses public-key auth by default and binds only to host loopback. Setup, key
 configuration, the port-collision preflight, and multi-tenant nginx routing are
@@ -88,7 +97,7 @@ forwarding. If you enabled SSH inside the same sandbox with forwarding permissio
 run the following command on your laptop:
 
 ```bash
-ssh -N -L 127.0.0.1:3500:127.0.0.1:3500 -p <sandbox-ssh-port> sandbox@<sandbox-ssh-endpoint>
+ssh -N -L 127.0.0.1:3500:127.0.0.1:3500 -p <sandbox-ssh-port> mifune@<sandbox-ssh-endpoint>
 ```
 
 The SSH endpoint must run inside the environment where the service's
@@ -166,12 +175,12 @@ Tailscale is the supported path to reach T3 Code from a phone, or from any devic
 when the sandbox runs on a remote host. Access stays private to your tailnet.
 
 `tailscaled` runs inside the sandbox in userspace-networking mode, as the
-`sandbox` user. The container is the tailnet node:
+node user. The container is the tailnet node:
 
 - The sandbox needs no `NET_ADMIN`, no `/dev/net/tun`, and no compose change.
 - The host publishes no port. T3 Code listens on container loopback
   `127.0.0.1:3773`. Tailscale Serve proxies tailnet HTTPS to that address.
-- Node state lives in `/home/sandbox/.tailscale`, inside the home mount. The node
+- Node state lives in `~/.tailscale`, inside the home mount. The node
   keeps its identity across a container recreate and a move to another VM.
 - Nothing installs Tailscale at boot, and nothing joins a tailnet for you.
 

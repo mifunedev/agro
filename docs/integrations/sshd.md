@@ -66,8 +66,8 @@ To skip the preflight, prefix the command with `SANDBOX_SSH_PORT_CHECK=off`.
 At every boot, the entrypoint reads `access.*` through `agro config show`. Then
 the entrypoint does these steps:
 
-1. Writes `access.sshAuthorizedKeys` to `/home/sandbox/.ssh/authorized_keys`
-   (mode `600`, owner `sandbox`).
+1. Writes `access.sshAuthorizedKeys` to `~/.ssh/authorized_keys` of the node
+   user (mode `600`, owner the node user).
 2. Writes `/etc/ssh/sshd_config.d/agro.conf`:
 
    ```text
@@ -82,7 +82,7 @@ the entrypoint does these steps:
 When `access.sshAuthorizedKeys` is empty, the entrypoint keeps an existing
 `authorized_keys` file in the home volume. To mount a host `authorized_keys`
 file, write a small overlay that binds the file to
-`/home/sandbox/.ssh/authorized_keys:ro`. Add the overlay path to
+`/home/mifune/.ssh/authorized_keys:ro`. Add the overlay path to
 `composeOverrides`.
 
 > **No key and no password auth means no login.** In that state, the entrypoint
@@ -93,10 +93,12 @@ file, write a small overlay that binds the file to
 From the host:
 
 ```bash
-ssh -p 2222 sandbox@localhost
+ssh -p 2222 mifune@localhost
 ```
 
-You log in as the `sandbox` user. To connect from another machine, open an SSH
+You log in as the node user `mifune`. On a sandbox from before that user, log
+in as `sandbox`. See
+[the node user](../lifecycle-commands.md#the-node-user-mifune-and-sandbox). To connect from another machine, open an SSH
 tunnel to the host (`ssh -L 2222:localhost:2222 you@vm`). Alternatively, put
 nginx in front of the port (section 6).
 
@@ -106,7 +108,7 @@ host.
 ## 5. Optional: password auth
 
 Use key auth when you can. Password auth uses the `SANDBOX_PASSWORD` secret of
-the `sandbox` user. Write the value with
+the node user. Write the value with
 `agro secret set SANDBOX_PASSWORD --sandbox <name>`. Run
 `agro secret get SANDBOX_PASSWORD --sandbox <name>` to read the value.
 
@@ -162,7 +164,7 @@ TCP.
    ```
 
 5. Connect to each sandbox, for example
-   `ssh -p 2201 sandbox@agent-1.example.com`.
+   `ssh -p 2201 mifune@agent-1.example.com`.
 
 SSH sends no host name to the server, so the port selects the sandbox. The DNS
 name only helps people. To add a sandbox, allocate a new loopback and public port

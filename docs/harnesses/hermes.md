@@ -23,7 +23,7 @@ Without either option, AGRO uses the recorded harness root or the default harnes
 
 The installer uses the resolved workspace as its target root.
 Local and host targets use the selected absolute path.
-Docker targets use `/home/sandbox/harness`, not the host checkout path.
+Docker targets use `/home/mifune/harness`, not the host checkout path.
 AGRO selects `<target-root>/.hermes` as `HERMES_HOME`.
 If `<target-root>/.hermes/config.yaml` does not exist, the first install generates the file with the AGRO defaults.
 The defaults are one YAML seed: the model, provider, and base URL, the compression settings, and `onboarding.seen.profile_build_offered`.
@@ -43,7 +43,7 @@ Installation does not restart an active gateway.
 ### Installer details
 
 AGRO runs the official installer with setup and browser installation disabled.
-The sandbox user owns the installation in the persistent home volume.
+The node user owns the installation in the persistent home volume.
 The package resides at `~/.local/lib/hermes-agent`; the launcher resides at `~/.local/bin/hermes`.
 The Hermes package manager owns its Python environment.
 AGRO installs the `slack` and `teams` extras through the package manager.
@@ -63,7 +63,7 @@ Use the explicit launch command that installation prints.
 For the Docker workspace, run:
 
 ```bash
-HERMES_HOME=/home/sandbox/harness/.hermes hermes
+HERMES_HOME=/home/mifune/harness/.hermes hermes
 ```
 
 For a local or host workspace, use its actual path:
@@ -88,11 +88,11 @@ Unset `HERMES_HOME` only when the default home contains no configured state.
 To select the workspace identity explicitly, run inside the Docker sandbox:
 
 ```bash
-HERMES_HOME=/home/sandbox/harness/.hermes agro harness install hermes
-HERMES_HOME=/home/sandbox/harness/.hermes agro gateway hermes
+HERMES_HOME=/home/mifune/harness/.hermes agro harness install hermes
+HERMES_HOME=/home/mifune/harness/.hermes agro gateway hermes
 ```
 
-For a local or host workspace, replace `/home/sandbox/harness` with the selected target root.
+For a local or host workspace, replace `/home/mifune/harness` with the selected target root.
 `HERMES_GATEWAY_HOME` explicitly selects a gateway identity and overrides inherited `HERMES_HOME`.
 The diagnostic names the conflicting home and the workspace home.
 
@@ -109,7 +109,7 @@ Select the same runtime home for setup, configuration, and interactive launch.
 Inside the Docker sandbox, run:
 
 ```bash
-export HERMES_HOME=/home/sandbox/harness/.hermes
+export HERMES_HOME=/home/mifune/harness/.hermes
 hermes setup
 hermes doctor
 ```
@@ -159,7 +159,7 @@ If you do not restore a file, the next `agro harness install hermes` generates `
 Inside the sandbox, select the workspace home before configuring the provider or gateway:
 
 ```bash
-export HERMES_HOME=/home/sandbox/harness/.hermes
+export HERMES_HOME=/home/mifune/harness/.hermes
 hermes model
 hermes gateway setup
 agro gateway hermes

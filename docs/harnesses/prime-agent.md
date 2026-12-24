@@ -14,7 +14,7 @@ Run the install command on the host or in the sandbox:
 agro harness install prime-agent
 ```
 
-The command runs the upstream installer as the `sandbox` user. AGRO pins Prime Agent to version `0.10.0`:
+The command runs the upstream installer as the node user. AGRO pins Prime Agent to version `0.10.0`:
 
 ```bash
 curl -fsSL https://app.primeintellect.ai/prime-agent/install.sh | PRIME_AGENT_VERSION=0.10.0 PRIME_AGENT_RUST_PREFIX="$HOME/.local" PRIME_AGENT_UV_BIN_DIR="$HOME/.local/bin" sh
@@ -95,7 +95,7 @@ Run interactive sessions in Herdr, so that a session survives a disconnect. Run 
 
 ### Project instructions
 
-Prime Agent loads the root `AGENTS.md` from the start directory. Run `prime-agent prompt` in `/home/sandbox/harness`. The output shows `/home/sandbox/harness/AGENTS.md` under "AGENTS.md discovery". AGRO adds no Prime Agent instruction file.
+Prime Agent loads the root `AGENTS.md` from the start directory. Run `prime-agent prompt` in `/home/mifune/harness`. The output shows `/home/mifune/harness/AGENTS.md` under "AGENTS.md discovery". AGRO adds no Prime Agent instruction file.
 
 The `-nc` (`--no-context-files`) flag disables the discovery of `AGENTS.md` and `CLAUDE.md`.
 
@@ -107,7 +107,7 @@ Prime Agent discovers AGRO skills through `.agents/skills`. The link resolves to
 .agents/skills -> ../.agro/skills
 ```
 
-The `prime-agent prompt` output lists each skill at `/home/sandbox/harness/.agents/skills/<name>/SKILL.md`. Prime Agent does not list a skill that sets `disable-model-invocation: true`.
+The `prime-agent prompt` output lists each skill at `/home/mifune/harness/.agents/skills/<name>/SKILL.md`. Prime Agent does not list a skill that sets `disable-model-invocation: true`.
 
 The `-ns` (`--no-skills`) flag disables skill discovery. The `--skill <path>` flag loads one skill.
 

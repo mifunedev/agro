@@ -16,7 +16,7 @@ Run the install command on the host or inside the sandbox:
 agro harness install pi-roam
 ```
 
-The command runs the upstream installer as the `sandbox` user with `--yes --no-enroll`. The `--no-enroll` flag skips Radius enrollment and installs no machine agent. The installer places the runtime in `~/.local/share/pi/install` and links `~/.local/bin/pi-roam` in the persistent home volume.
+The command runs the upstream installer as the node user with `--yes --no-enroll`. The `--no-enroll` flag skips Radius enrollment and installs no machine agent. The installer places the runtime in `~/.local/share/pi/install` and links `~/.local/bin/pi-roam` in the persistent home volume.
 
 Verify the install inside the sandbox:
 
@@ -73,7 +73,7 @@ Treat the owner sign-in URL as a secret. Do not paste the URL into issues, pull 
 
 Choose one remote access path:
 
-- **VS Code or SSH port forwarding**: VS Code Attach-to-Container forwards container port `8799` to `localhost:8799` while attached. Over plain SSH to a sandbox with SSH enabled, forward loopback with `ssh -N -L 127.0.0.1:8799:127.0.0.1:8799 -p <sandbox-ssh-port> sandbox@<sandbox-ssh-endpoint>`.
+- **VS Code or SSH port forwarding**: VS Code Attach-to-Container forwards container port `8799` to `localhost:8799` while attached. Over plain SSH to a sandbox with SSH enabled, forward loopback with `ssh -N -L 127.0.0.1:8799:127.0.0.1:8799 -p <sandbox-ssh-port> mifune@<sandbox-ssh-endpoint>`.
 - **Tailscale Serve**: For private HTTPS access from your own devices, run `tailscale serve --bg --https=443 http://127.0.0.1:8799` inside the sandbox after you join your tailnet. See [Connecting to the Sandbox](../connecting.md#mobile-access-over-tailscale).
 - **Cloudflared tunnel**: For a temporary public link, run `/cloudflared 8799`. Warning: a Cloudflared tunnel is public bearer-URL exposure, so anyone who holds the link reaches port `8799`.
 - **Opt-in Radius enrollment**: AGRO skips Radius at install time. To enroll the sandbox as a Radius machine, run the enrollment command inside the sandbox:
@@ -92,7 +92,7 @@ When `access.egress` is `"allowlist"` in `agro.json`, add these hosts to `access
 
 See [Security considerations → Egress allowlist](../security-considerations.md#8-egress-allowlist--enforced-opt-in).
 
-> **Warning.** Pi Roam plugins and agents with "Work on This device" enabled run shell commands inside the sandbox as the `sandbox` user. AGRO's `.agro/hooks/` and `cc-safety-net` guards do not run inside Pi Roam. The Docker sandbox is the security boundary.
+> **Warning.** Pi Roam plugins and agents with "Work on This device" enabled run shell commands inside the sandbox as the node user. AGRO's `.agro/hooks/` and `cc-safety-net` guards do not run inside Pi Roam. The Docker sandbox is the security boundary.
 
 ## Coexistence with Pi CLI
 

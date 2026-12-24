@@ -241,7 +241,7 @@ agro harness install pi
 pi
 
 # Start Pi with Slack in the current Herdr tab (prompts for missing tokens in a TTY)
-cd /home/sandbox/harness
+cd /home/mifune/harness
 agro gateway pi
 
 # Or save tokens ahead of time and run the opt-in headless tmux session
@@ -263,7 +263,7 @@ For a sandbox running on your local machine:
 2. On the host, run `agro node list`. Confirm the status of your sandbox.
 3. Open the Command Palette (`Ctrl+Shift+P` / `Cmd+Shift+P`).
 4. Run **Dev Containers: Attach to Running Container**, then pick your sandbox.
-5. With **File → Open Folder**, open `/home/sandbox/harness`, the `~/harness` folder of the sandbox user.
+5. With **File → Open Folder**, open `/home/mifune/harness`, the `~/harness` folder of the node user `mifune`. A sandbox keeps `/home/sandbox/harness` until a recreate on the new image. See [the node user](docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 
 Use **Attach to Running Container**, not **Reopen in Container**.
 
@@ -276,7 +276,7 @@ your local machine:
 1. Install the [Remote - SSH extension](https://marketplace.visualstudio.com/items?itemName=ms-vscode-remote.remote-ssh) alongside Dev Containers.
 2. Run **Remote-SSH: Connect to Host** and connect to your Docker host using `user@host`.
 3. In the SSH-connected window, run **Dev Containers: Attach to Running Container** and select the sandbox on that host.
-4. With **File → Open Folder**, open `/home/sandbox/harness` (`~/harness` for the sandbox user).
+4. With **File → Open Folder**, open `/home/mifune/harness` (`~/harness` for the node user).
 
 Connect over SSH to the host, not directly to the container. See the
 [connection guide](docs/connecting.md) for more options.

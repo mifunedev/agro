@@ -161,7 +161,7 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
   3. Run `agro node shell <name>`.
 
   Step 1 removes the container and the registry entry and keeps the home
-  volume. Step 2 mounts that volume at `/home/sandbox` and keeps the other
+  volume. Step 2 mounts that volume at `/home/mifune` and keeps the other
   files in it. Step 2 installs `agro` only when the home has no
   `~/.local/bin/agro`. Then step 2 runs the workspace step and the harness
   step of a brain create.
@@ -193,9 +193,9 @@ With a name, `agro node shell` resolves the name in this order:
 
 | Result | Action |
 |---|---|
-| A registered sandbox and no hand | run `docker exec -it -u sandbox <container> zsh` |
+| A registered sandbox and no hand | run `docker exec -it -u <user> <container> zsh` |
 | No registered sandbox and one hand with sshd | run `ssh -t <ssh options> -- <ssh destination>` with `zsh -l`, or with the login shell of the user when the hand has no `zsh` |
-| No registered sandbox and one docker base | run the same login shell through `docker exec -it --user sandbox -w /home/sandbox <container id>` |
+| No registered sandbox and one docker base | run the same login shell through `docker exec -it --user <user> -w /home/<user> <container id>` |
 | A registered sandbox and a hand | exit 1 with an `ambiguous` error that names the provider of the hand |
 | Hands of two or more providers | exit 1 with an `ambiguous` error that names each provider |
 | No sandbox and no hand | exit 1 with an error that lists the registered sandboxes, the hand names, and each failed provider |
@@ -206,13 +206,47 @@ With a name, `agro node shell` resolves the name in this order:
 - A docker base has no sshd. Run `agro node shell <base>` for a docker base
   on the host or a brain, where Docker is reachable. A console base keeps
   sshd, so `agro node shell` opens an SSH login shell on it.
-- On a docker node or a console hand, the shell runs as the user `sandbox`
-  with the home `/home/sandbox`.
+- On a docker node or a registered sandbox, `<user>` is the
+  [node user](#the-node-user-mifune-and-sandbox) and the home is
+  `/home/<user>`. On a console hand, the shell runs as the user `sandbox` with
+  the home `/home/sandbox`.
 - On an exe.dev hand, the user comes from the SSH destination of the exe.dev
   hand.
 - A bare `docker exec` into a docker hand runs as `root`. For recovery on the
   Docker host of the brain, run
-  `docker exec -it -u sandbox -w /home/sandbox agro-hand-<name> zsh -l`.
+  `docker exec -it -u mifune -w /home/mifune agro-hand-<name> zsh -l`. For a
+  hand without the label `agro.node.user`, use `sandbox` in place of `mifune`.
+
+## The node user: `mifune` and `sandbox`
+
+- A node on a new image logs in as the user `mifune`, with uid 1000, the home
+  `/home/mifune`, and the prompt `mifune@<node name>`. The new images are
+  `mifunetu` and the agro image. A sandbox on a new image shows the harness
+  folder at `/home/mifune/harness`.
+- The image label `agro.node.user` names the login user. `agro node create`
+  copies the label to each docker node. Each verb reaches a docker node as the
+  user of that label. A node without the label, made before this change, is
+  reached as `sandbox`.
+- An existing node keeps the user `sandbox`, the home `/home/sandbox`, and the
+  harness folder `/home/sandbox/harness` until a recreate on an image with the
+  label. For a docker hand, run `agro node recreate <hand> --provider docker`
+  when the image ref of the hand resolves to a new image.
+- A new image keeps the symlink `/home/sandbox -> /home/mifune` for one
+  release. A path that names `/home/sandbox` resolves through the symlink. The
+  next release removes the symlink.
+- Compose mounts the home at `${AGRO_NODE_HOME}` and the harness at
+  `${AGRO_NODE_HOME}/harness`. `docker-compose.sh` sets `AGRO_NODE_HOME` from
+  the label of the sandbox image: `/home/<label>` for an image with the label,
+  `/home/sandbox` for an image without the label, and `/home/mifune` for an
+  absent image. For `up`, `pull`, `create`, and `run`, `docker-compose.sh`
+  pulls an absent registry image first.
+- After a recreate, each stored git remote
+  `sandbox@<host>:projects/<owner>/<repo>` needs the new URL
+  `mifune@<host>:projects/<owner>/<repo>`. `agro node create --project`
+  rewrites a remote that it marked. `agro node fetch` refuses a remote with
+  another user and prints the `git remote set-url` command that fixes it.
+- Console nodes keep the user `sandbox` until agro-console adopts the new
+  image. exe.dev hands do not change.
 
 ## Upgrading the CLI: `agro self-upgrade`
 
@@ -773,7 +807,7 @@ agro node update web --json   # one JSON line
   the hand. The brain pushes nothing.
 - `agro node exec` is a transport, not a container or runtime boundary.
   It runs the command after the first `--` over SSH and exits with the command's exit status.
-  For a docker base, it runs the command through `docker exec` as the user `sandbox`.
+  For a docker base, it runs the command through `docker exec` as the [node user](#the-node-user-mifune-and-sandbox).
   `--project` runs the command in the project folder of the hand.
   The hand itself supplies the isolation from the brain.
 - `create --project`, `create --clone`, `fetch`, and `update` refuse a docker
@@ -812,13 +846,15 @@ agro node update web --json   # one JSON line
   `https://console.mifune.dev`. The verb ignores the brain token. If no token
   resolves, the verb exits 2.
 - Without `--operator`, `AGRO_CONSOLE_TOKEN` or the brain token
-  `/home/sandbox/.agro/brain-token` gives brain authority. The URL is
-  `AGRO_CONSOLE_URL`, else `/home/sandbox/.agro/brain-console-url`. If neither
+  `~/.agro/brain-token` gives brain authority. `~` is the home of the process
+  that runs `agro`. The URL is
+  `AGRO_CONSOLE_URL`, else `~/.agro/brain-console-url`. If neither
   gives a URL, the verb exits 2 and prints `no brain console URL: ...`. If no
   brain token resolves, the `agro auth login` credentials give operator
   authority, with the credentials URL or `https://console.mifune.dev`. If no
   token resolves, the verb exits 2 and prints
-  `no console token: /home/sandbox/.agro/brain-token not found and no agro auth login credentials; run agro auth login`.
+  `no console token: <home>/.agro/brain-token not found and no agro auth login credentials; run agro auth login`.
+  `<home>` is the resolved home path.
   No output holds the token.
 - `<hand>` is `#<index>`, `<index>`, an alias, or a uuid. Quote `#<index>` in a
   shell, or write the index without `#`.
@@ -989,9 +1025,11 @@ agro node update web --json   # one JSON line
   `agro-hand-foo`. A short id prefix never matches a hand. After the label
   check, each verb acts on the hand by its full container id.
 - Identity: the container is `agro-hand-<name>` with the labels `agro.hand=1`,
-  `agro.hand.name=<name>`, `agro.hand.spec=<spec>`, and
-  `agro.hand.profile=<profile>`. The named volume
-  `agro-hand-<name>` holds `/home/sandbox`. The brain remote is `hand-<name>`.
+  `agro.hand.name=<name>`, `agro.hand.spec=<spec>`,
+  `agro.hand.profile=<profile>`, and `agro.node.user=<user>`. `<user>` is the
+  [node user](#the-node-user-mifune-and-sandbox): `mifune` on a new image,
+  `sandbox` on an older node. The named volume
+  `agro-hand-<name>` holds `/home/<user>`. The brain remote is `hand-<name>`.
   The brain pins the host key by the full container id.
 - Each hand has the label `agro.hand.mode=container` or
   `agro.hand.mode=host`. A brain in one mode cannot reach a hand from the
@@ -1042,13 +1080,15 @@ agro node update web --json   # one JSON line
   `fork needs a stopped source; run agro node pause <source> --provider docker first`.
 - `agro node recreate <hand>` replaces the container of a docker hand with a
   container from the current `docker run` spec of the provider. The spec
-  includes the label `devcontainer.metadata=[{"remoteUser":"sandbox"}]`, so
-  VS Code "Attach to Running Container" attaches as `sandbox`. The spec also
+  includes the label `devcontainer.metadata=[{"remoteUser":"<user>"}]`, so
+  VS Code "Attach to Running Container" attaches as `<user>`. The spec also
   includes `SANDBOX_NAME=<name>` and the agro `zsh` prompt seed. The new
-  container keeps the hand name, the image, the home volume at
-  `/home/sandbox`, the profile, the spec label, and the network mode. It also
+  container keeps the hand name, the image, the home volume, the profile, the
+  spec label, and the network mode. It also
   keeps the CPU and memory limits of the old container. It
-  gets a new owner value and a new container id.
+  gets a new owner value and a new container id. `<user>` comes from the label
+  `agro.node.user` of the image. The new container mounts the home volume at
+  `/home/<user>`.
 - Before a change, `recreate` runs `docker diff` on the old container. It
   ignores the paths that each start writes: `/etc/ssh` and below,
   `/run/sshd`, and `/run/sshd.pid` from the start script, and the `--init`
@@ -1059,8 +1099,8 @@ agro node update web --json   # one JSON line
   socket mount point that each brain start writes.
   It also ignores the `C` entries of
   their parent folders, such as `/etc`, `/run`, `/usr`, `/usr/sbin`, `/var`,
-  and `/var/log`, when no other change is below them. It also ignores
-  `/home/sandbox`.
+  and `/var/log`, when no other change is below them. It also ignores the
+  home of the old container, `/home/<old user>`.
   When another path remains, `recreate` lists each path with its change kind
   (`A`, `C`, or `D`), sorted by path, and exits 1 without a change. Above 20
   paths, a count per path prefix comes before the list.
@@ -1094,7 +1134,7 @@ agro node update web --json   # one JSON line
 - When the host recreates a hand of a brain in a container, the host key
   replaces the brain key. If the two keys differ, `exec`, `fetch`, `update`, and
   `shell` from that brain lose SSH access. The brain keeps access only when
-  `/home/sandbox/.ssh/authorized_keys` on the hand volume holds the brain key.
+  `~/.ssh/authorized_keys` on the hand volume holds the brain key.
   To write the brain key again, run
   `agro node recreate <hand> --provider docker` from that brain. This remedy does
   not apply to a graduated brain, because only the host recreates a brain.
@@ -1124,7 +1164,7 @@ agro node update web --json   # one JSON line
   Docker config folder: `DOCKER_CONFIG`, else `~/.docker`. The pull does not
   change these settings for a `unix://` or `npipe://` endpoint.
 - `create` installs the pinned `@mifune/agro@<CLI version>` and the pinned
-  `cc-safety-net` in a hand or a brain as the user `sandbox`. A base gets no
+  `cc-safety-net` in a hand or a brain as the node user. A base gets no
   install. The install has four steps:
   1. install: stage both packages in `~/.agro/cli/<CLI version>/` with one
      `npm i`.
@@ -1193,17 +1233,17 @@ agro node update web --json   # one JSON line
   3. Restore `hermes` and `openclaw` gateways in the background when
      `~/.pi/gateway/<gateway>.state` exists (boot does not autostart
      `pi` or `slack`). The restore runs `agro gateway <gateway>` as the
-     user `sandbox` with the cached CLI in `~/.agro/cli/current`. A failed
+     node user with the cached CLI in `~/.agro/cli/current`. A failed
      gateway prints `[brain] gateway <gateway> was not restored` to the
      container log.
   4. Start sshd.
 
-  When step 1 or step 2 fails, the start stops before sshd. User `sandbox`
+  When step 1 or step 2 fails, the start stops before sshd. The node user
   cannot write the root-owned guard files without `sudo`. The `sudo` rule of
-  user `sandbox` stays. `docker-init` is PID 1, so Herdr and named tmux
+  the node user stays. `docker-init` is PID 1, so Herdr and named tmux
   sessions stay alive after each client disconnects.
 - `create --volume <volume>` mounts an existing home volume at
-  `/home/sandbox` in place of a new hand volume. `create` refuses a missing
+  `/home/<user>` in place of a new hand volume. `create` refuses a missing
   volume. `create` also refuses a volume in use by a container, running or
   stopped. When the home of a hand or a brain has no `~/.local/bin/agro`,
   `create` runs the pinned `agro` install. Other home files stay.
@@ -1216,8 +1256,8 @@ agro node update web --json   # one JSON line
   nothing. `--keep-volume` keeps the home volume of a brain. For another node,
   `--keep-volume` exits 1. See
   [the confirmation policy](#agro-node-destroy-and-its-confirmation-policy).
-- `create` and `fork` write the agro `zsh` prompt to `/home/sandbox/.zshrc`
-  as the user `sandbox`, only when the file is empty or missing. A non-empty
+- `create` and `fork` write the agro `zsh` prompt to `/home/<user>/.zshrc`
+  as the node user, only when the file is empty or missing. A non-empty
   `~/.zshrc` stays unchanged. Each hand gets `SANDBOX_NAME=<name>` in the
   container and in its SSH sessions, so the prompt shows the hand name. A
   hand from an earlier release keeps its `~/.zshrc`. A `fork` of that hand
@@ -1226,7 +1266,7 @@ agro node update web --json   # one JSON line
   file, or private key goes to the hand. If the brain SSH public key does not
   exist, `create` exits 1. A base gets no key and needs no key.
 - Each start of a hand or a brain writes one public key to the root-owned file
-  `/etc/ssh/agro_authorized_keys/sandbox`. The key comes from the machine that
+  `/etc/ssh/agro_authorized_keys/<user>`. The key comes from the machine that
   ran `create`, `fork`, or the last `recreate`. sshd reads that file and the
   `.ssh/authorized_keys` file of the user. The start script never writes to
   the hand volume. A key that a user adds to the user `authorized_keys`
@@ -1289,7 +1329,7 @@ agro node update web --json   # one JSON line
 - In container mode, each hand runs only on the Docker network `agro-hands`.
   The network has the label `agro.hand.network=1`. The provider creates the
   network when the network is missing. The provider refuses a network named
-  `agro-hands` without that label. SSH connects to `sandbox@agro-hand-<name>`
+  `agro-hands` without that label. SSH connects to `<user>@agro-hand-<name>`
   on port 22.
 - Before `create`, `fork`, `recreate`, and each verb that resolves a hand, the
   provider connects the brain container to `agro-hands` when the brain is not on the
@@ -1342,7 +1382,7 @@ agro node update web --json   # one JSON line
   context is not readable, the verbs exit 1 with
   `could not read the Docker endpoint: <detail>`.
 - In host mode, the remote `hand-<name>` stores
-  `sandbox@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
+  `<user>@127.0.0.1:projects/<owner>/<repo>` with no port. The port changes
   after `pause` and `resume`. Use `agro node fetch` or `agro node exec` for
   the hand. A plain `git fetch hand-<name>` does not know the port.
 - Remote commands run in a login shell (`bash -lc`), so `agro` resolves on

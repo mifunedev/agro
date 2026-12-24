@@ -51,7 +51,7 @@ herdr integration status
 - `~/.config/herdr`: configuration, logs, and session metadata.
 - `~/.herdr`: Herdr-created worktrees and related data.
 
-Both persist in the single `/home/sandbox` mount.
+Both persist in the single `/home/mifune` mount.
 
 `agro node pause <name>` and normal rebuilds preserve metadata and layout in these volumes, but stopped containers do not preserve running agent, test, or server processes. `agro node destroy <name>` runs Compose with `-v` and removes the volumes too.
 
