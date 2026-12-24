@@ -1,0 +1,82 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1840-remove-node-aliases",
+  "description": "Remove the agro hands, agro shell, and agro destroy aliases for v0.55.0; each becomes a retired verb that names its agro node replacement.",
+  "issue": 1840,
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The CLI refuses the three removed aliases",
+      "description": "As an operator, I want `agro hands`, `agro shell`, and `agro destroy` to stop running so that the CLI has one lifecycle noun, `agro node`.",
+      "acceptanceCriteria": [
+        "`agro hands list`, `agro shell`, and `agro destroy` exit 1, run no command, and print a refusal that names the `agro node` replacement (`agro node <verb>`, `agro node shell [name]`, `agro node destroy <name>`).",
+        "`RETIRED_VERBS` in `.agro/cli/src/retired-verbs.ts` holds `hands`, `shell`, and `destroy`, and `retiredVerbRefusal` gives each one a refusal line in the form of the existing entries.",
+        "`agro --help` has no `hands`, `shell`, or `destroy` alias line. `agro node shell --help` and `agro node destroy --help` contain no text \"for one release\" and no text \"is an alias\".",
+        "`aliasNotice`, `destroyAliasNotice`, and `handsAliasNotice` no longer exist in `.agro/cli/src`.",
+        "For a name with a registry entry, `agro node destroy <name>` still runs the registry teardown: `docker-compose.sh down -v`, the typed-name confirmation, and the removal of the entry. The existing destroy tests pass with the `agro node destroy` form.",
+        "Each host-only refusal and each hint that named `agro destroy` or `agro shell` names `agro node destroy` or `agro node shell`.",
+        "A test in `.agro/cli/src/__tests__/retired-verbs.test.ts` fails on the base commit `8727c05a` and passes on the branch.",
+        "`pnpm run typecheck`, `pnpm run build:harness`, and `pnpm exec vitest run .agro/cli` exit 0, except for the baseline failures."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/commands/clipboard.ts",
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/__tests__/",
+        ".agro/cli/src/commands/__tests__/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "The docs and the changelog name only agro node",
+      "description": "As a reader of the docs, I want each page to name only the `agro node` commands so that no page teaches a removed command.",
+      "acceptanceCriteria": [
+        "`git grep -n -E 'agro (hands|shell|destroy)\\b' -- docs AGENTS.md .agro/cli/README.md .agro/skills` prints only lines that state the removal.",
+        "`docs/lifecycle-commands.md` has no alias table rows for the three verbs. Its section \"`agro destroy` and its confirmation policy\" describes the same policy under `agro node destroy`.",
+        "The `AGENTS.md` line \"Run `agro destroy <name>` only for operator-authorized teardown.\" names `agro node destroy <name>`.",
+        "Each `--docker-socket` line stays unchanged.",
+        "`CHANGELOG.md` has one `### Removed` entry under `## [Unreleased]` that names the three aliases and links the issue.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` exits 0 on each changed Markdown file under `docs/`."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        "docs/",
+        "AGENTS.md",
+        ".agro/cli/README.md",
+        ".agro/skills/delegate/SKILL.md",
+        ".agro/skills/ste/references/examples.md",
+        ".agro/skills/ste/references/rules.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Manual review transcript",
+      "description": "As the advisor, I want a command transcript of the removed aliases so that the PR shows the real CLI output.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/remove-node-aliases/evidence/manual-review.md` holds the output and exit status of `node .agro/cli/dist/agro.js hands list`, `node .agro/cli/dist/agro.js shell`, `node .agro/cli/dist/agro.js destroy`, `node .agro/cli/dist/agro.js --help`, and `node .agro/cli/dist/agro.js node destroy --help`, run after `pnpm run build:harness`.",
+        "The transcript runs `node .agro/cli/dist/agro.js node destroy agro-missing-<random> --provider docker` with a new random name and no matching node. The transcript shows the \"no docker hand named\" message.",
+        "The story creates no live resource, and it touches no existing node."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001", "US-002"],
+      "files": [
+        ".agro/tasks/remove-node-aliases/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
