@@ -10,12 +10,12 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] The `deny-secret-paths.sh glob input` block of `.agro/scripts/__tests__/agy-hooks.test.ts` has `deny` cases for `"*.env"`, `["*.env"]`, `"**/*.env"`, `"*.env*"`, and `"{a,.env}"`. These cases fail on `41cc2f48` and pass after the change.
-- [ ] The same block has `allow` cases for `"*.example.env"` and `"*.environment.ts"`. These cases pass before and after the change.
-- [ ] Each existing case of the block keeps its result.
-- [ ] `hooks.test.ts` and `agy-hooks.test.ts` pass in full.
-- [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` › `### Fixed` that links #1820.
-- [ ] Typecheck passes.
+- [x] The `deny-secret-paths.sh glob input` block of `.agro/scripts/__tests__/agy-hooks.test.ts` has `deny` cases for `"*.env"`, `["*.env"]`, `"**/*.env"`, `"*.env*"`, and `"{a,.env}"`. These cases fail on `41cc2f48` and pass after the change.
+- [x] The same block has `allow` cases for `"*.example.env"` and `"*.environment.ts"`. These cases pass before and after the change.
+- [x] Each existing case of the block keeps its result.
+- [x] `hooks.test.ts` and `agy-hooks.test.ts` pass in full.
+- [x] `CHANGELOG.md` has one entry under `## [Unreleased]` › `### Fixed` that links #1820.
+- [x] Typecheck passes.
 
 ## Summary
 
@@ -70,7 +70,16 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] The hook denies `*.env` as a string and as a list item.
-- [ ] `pnpm typecheck`, `pnpm build:harness`, and the full `npx vitest run` show no failure that the baseline does not have.
+- [x] The hook denies `*.env` as a string and as a list item.
+- [x] `pnpm typecheck`, `pnpm build:harness`, and the full `npx vitest run` show no failure that the baseline does not have.
 
 ## Lessons
+
+1. **The planned pattern was too wide.**
+   - Claim: a pattern that only lets `.env` start after a glob character also denies `*.environment.ts`.
+   - Evidence: the worker found the conflict with the plan's allow case. The fix needs a character other than a letter or digit after `.env` in a glob.
+   - Outcome: fixed in this PR.
+2. **The code review found no defect.**
+   - Claim: the review of PR #1831 at `dbd9f87b` gave no finding.
+   - Evidence: `/code-review low 1831`.
+   - Outcome: dropped, no action.
