@@ -10,10 +10,29 @@ TIMEOUT=${BOOT_SMOKE_TIMEOUT_SECONDS:-600}
 INTERVAL=${BOOT_SMOKE_INTERVAL_SECONDS:-10}
 UP_ARGS=${BOOT_SMOKE_UP_ARGS:-up -d --no-build}
 DOWN_ARGS=${BOOT_SMOKE_DOWN_ARGS:-down -v --remove-orphans}
-HEALTH_CMD=${BOOT_SMOKE_HEALTH_CMD:-bash ${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/scripts/sandbox-healthcheck.sh}
+HEALTH_CMD=${BOOT_SMOKE_HEALTH_CMD:-}
+NODE_USER=""
+PROJECT_ROOT=""
 
 compose() {
   bash "$COMPOSE" "$@"
+}
+
+image_node_user() {
+  local image user
+  image=$(docker inspect --format '{{.Image}}' "$1" 2>/dev/null) || image=""
+  user=$(docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$image" 2>/dev/null) || user=""
+  case "$user" in
+    ""|"<no value>") user=sandbox ;;
+  esac
+  printf '%s\n' "$user"
+}
+
+resolve_node_user() {
+  [ -z "$NODE_USER" ] || return 0
+  NODE_USER=$(image_node_user "$1")
+  PROJECT_ROOT=${AGRO_PROJECT_ROOT:-/home/$NODE_USER/harness}
+  HEALTH_CMD=${HEALTH_CMD:-bash $PROJECT_ROOT/.agro/scripts/sandbox-healthcheck.sh}
 }
 
 teardown() {
@@ -35,14 +54,14 @@ status_diagnostics() {
 
 verify_bind_ownership() {
   local cid="$1"
-  local project_root=${AGRO_PROJECT_ROOT:-/home/sandbox/harness}
+  local project_root=$PROJECT_ROOT
   local marker=".sandbox-boot-smoke-owner-$$"
   local host_uid host_gid observed
 
   host_uid=$(stat -c %u "$REPO_ROOT")
   host_gid=$(stat -c %g "$REPO_ROOT")
 
-  observed=$(docker exec -u sandbox "$cid" sh -lc \
+  observed=$(docker exec -u "$NODE_USER" "$cid" sh -lc \
     "id -u; id -g; stat -c %u '$project_root'; stat -c %g '$project_root'") || {
     echo "sandbox boot smoke failed: could not read sandbox and checkout ownership" >&2
     return 1
@@ -63,7 +82,7 @@ verify_bind_ownership() {
     return 1
   fi
 
-  if ! docker exec -u sandbox "$cid" sh -lc \
+  if ! docker exec -u "$NODE_USER" "$cid" sh -lc \
     "cd '$project_root' && : > '$marker' && stat -c %u:%g '$marker' && rm -f '$marker'" \
     >/tmp/sandbox-boot-smoke-owner.out 2>&1; then
     echo "sandbox boot smoke failed: the sandbox user could not write a marker into the bind-mounted checkout" >&2
@@ -83,7 +102,7 @@ verify_bind_ownership() {
 
 verify_nothing_installed() {
   local cid="$1" noun="$2" cmd="$3"
-  local prefix="${NPM_USER_PREFIX:-/home/sandbox/.local}"
+  local prefix="${NPM_USER_PREFIX:-/home/$NODE_USER/.local}"
   local states ids binary installed out
 
   if ! command -v jq >/dev/null 2>&1; then
@@ -91,7 +110,7 @@ verify_nothing_installed() {
     return 1
   fi
 
-  if ! states=$(docker exec -u sandbox "$cid" bash -lc "agro $cmd list --json" 2>/tmp/sandbox-boot-smoke-catalog.err); then
+  if ! states=$(docker exec -u "$NODE_USER" "$cid" bash -lc "agro $cmd list --json" 2>/tmp/sandbox-boot-smoke-catalog.err); then
     echo "sandbox boot smoke failed: 'agro $cmd list --json' did not run in the booted sandbox" >&2
     cat /tmp/sandbox-boot-smoke-catalog.err >&2 || true
     return 1
@@ -118,7 +137,7 @@ verify_nothing_installed() {
       failed=1
       continue
     fi
-    if ! out=$(docker exec -u sandbox "$cid" bash -lc "
+    if ! out=$(docker exec -u "$NODE_USER" "$cid" bash -lc "
         if [ -e '$prefix/bin/$binary' ]; then
           echo \"$prefix/bin/$binary exists\" >&2
           exit 1
@@ -169,9 +188,10 @@ while [ "$(date +%s)" -le "$end" ]; do
   if [ -z "$cid" ]; then
     last_status="missing-container"
   else
+    resolve_node_user "$cid"
     # shellcheck disable=SC2086 # HEALTH_CMD intentionally splits into command argv.
     if docker exec "$cid" $HEALTH_CMD >/tmp/sandbox-boot-smoke-health.out 2>/tmp/sandbox-boot-smoke-health.err; then
-      if ! docker exec -u sandbox "$cid" sh -lc \
+      if ! docker exec -u "$NODE_USER" "$cid" sh -lc \
         'test -w "$HOME/.config" && test -w "$HOME/.herdr" && command -v lsof >/dev/null && lsof -v >/dev/null 2>&1 && command -v htop >/dev/null && htop --version >/dev/null && command -v telnet >/dev/null && telnet --version >/dev/null && /sbin/ldconfig -p | grep -q libatomic.so.1'; then
         echo "sandbox boot smoke failed: required utilities, Herdr runtime, or writable state is unavailable" >&2
         status_diagnostics "$cid"

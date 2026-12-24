@@ -93,15 +93,55 @@ describe("sandbox upgrade smoke script", () => {
     expect(script).toContain('"pi:pi:--ignore-scripts @earendil-works/pi-coding-agent"');
     expect(script).toContain('"opencode:opencode:opencode-ai"');
     expect(script).toContain("npm --prefix /home/sandbox/.local install -g");
-    expect(script).toMatch(/docker run --rm[^\n]*-u sandbox[^\n]*-v "\$vol:\/home\/sandbox" "\$SEED_IMAGE"/);
+    expect(script).toMatch(/docker run --rm[^\n]*-u "\$SEED_USER" -e HOME=\/home\/sandbox[^\n]*-v "\$vol:\/home\/sandbox" "\$SEED_IMAGE"/);
     const installCall = script.indexOf('install_npm_harnesses "$VOLUME"');
     const bootCall = script.indexOf('compose up -d --no-build "$SERVICE"');
     expect(installCall).toBeGreaterThan(-1);
     expect(installCall).toBeLessThan(bootCall);
   });
 
-  it("runs each harness --version as the sandbox user after the upgrade and records failures by id and exit code", () => {
-    const verifyCall = script.indexOf('docker exec -u sandbox "$new_cid" "$binary" --version');
+  it("seeds the legacy volume as the seed image's label user and boots the new image as its label user", () => {
+    const label = `docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1"`;
+    expect(script).toContain(label);
+    expect(script).toContain('""|"<no value>") user=sandbox ;;');
+    expect(script).toContain('SEED_USER=$(image_node_user "$SEED_IMAGE")');
+    expect(script).toContain('NODE_USER=$(image_node_user "$IMAGE")');
+    expect(script).toContain('NODE_HOME="/home/$NODE_USER"');
+    expect(script).toContain('AGRO_NODE_HOME="$NODE_HOME" \\\n    docker compose');
+    expect(script).toContain('{{ if eq .Destination \\"$NODE_HOME\\" }}');
+    expect(script).toContain('docker exec -i -u "$NODE_USER" "$1" bash -s');
+    expect(script).not.toMatch(/-u sandbox\b/);
+    const seedUser = script.indexOf('SEED_USER=$(image_node_user "$SEED_IMAGE")');
+    expect(seedUser).toBeGreaterThan(-1);
+    expect(seedUser).toBeLessThan(script.indexOf('install_npm_harnesses "$VOLUME"'));
+    const nodeUser = script.indexOf('NODE_USER=$(image_node_user "$IMAGE")');
+    expect(nodeUser).toBeGreaterThan(script.indexOf('IMAGE="$BUILT_IMAGE"'));
+    expect(nodeUser).toBeLessThan(script.indexOf('compose up -d --no-build "$SERVICE"'));
+  });
+
+  it("checks that absolute /home/sandbox paths in the volume resolve through the symlink on the new image", () => {
+    expect(script).toContain("ln -s /home/sandbox/harness/UPGRADE-CANARY.txt /home/sandbox/.upgrade-canary-legacy-link");
+    expect(script).toContain("sha256sum /home/sandbox/harness/UPGRADE-CANARY.txt");
+    expect(script).toContain('sha256sum "$home/.upgrade-canary-legacy-link"');
+    expect(script).toContain("printf 'legacy_home=%s\\n' \"$(readlink -f /home/sandbox)\"");
+    expect(script).toContain('[ "$(value_of "$after" legacy_home)" = "$(value_of "$after" home)" ]');
+    expect(script).toContain('[ "$(value_of "$after" legacy_path_sha)" = "$(value_of "$before" canary_sha)" ]');
+    expect(script).toContain('[ "$(value_of "$after" legacy_link_sha)" = "$(value_of "$before" canary_sha)" ]');
+    expect(script).toContain('[ "$(value_of "$before" legacy_link_sha)" = "$(value_of "$before" canary_sha)" ]');
+    const check = script.indexOf('[ "$(value_of "$after" legacy_path_sha)"');
+    expect(check).toBeGreaterThan(script.indexOf("after=$(snapshot \"$new_cid\")"));
+    expect(check).toBeLessThan(script.indexOf('RESULT="PASS"'));
+  });
+
+  it("checks the legacy-path snapshot lines in the volume before and after the upgrade", () => {
+    const linkLine = /printf 'legacy_link_sha=%s\\n'/g;
+    expect(script.match(linkLine)).toHaveLength(2);
+    const pathLine = /printf 'legacy_path_sha=%s\\n'/g;
+    expect(script.match(pathLine)).toHaveLength(2);
+  });
+
+  it("runs each harness --version as the node user after the upgrade and records failures by id and exit code", () => {
+    const verifyCall = script.indexOf('docker exec -u "$NODE_USER" "$new_cid" "$binary" --version');
     const bootCall = script.indexOf('compose up -d --no-build "$SERVICE"');
     expect(verifyCall).toBeGreaterThan(bootCall);
     expect(verifyCall).toBeLessThan(script.indexOf('RESULT="PASS"'));

@@ -86,13 +86,16 @@ jobs:
           export SANDBOX_NAME=oh-hermes-optional-${{ github.run_id }}
           export AGRO_SANDBOX_IMAGE=agro-sandbox-optional:${{ github.sha }}
           export AGRO_PULL_POLICY=never
+          node_user=$(docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$AGRO_SANDBOX_IMAGE")
+          node_user=${node_user:-sandbox}
+          export AGRO_NODE_HOME="/home/$node_user"
           compose=(docker compose --file .devcontainer/docker-compose.image-only.yml)
           trap '"${compose[@]}" down -v >/dev/null 2>&1 || true' EXIT
           "${compose[@]}" up -d --wait --wait-timeout 600
           cid=$("${compose[@]}" ps -q sandbox)
-          docker exec "$cid" bash /home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh
+          docker exec "$cid" bash "$AGRO_NODE_HOME/harness/.agro/scripts/sandbox-healthcheck.sh"
 
-          catalog=$(docker exec -u sandbox "$cid" bash -lc \
+          catalog=$(docker exec -u "$node_user" "$cid" bash -lc \
             'cd /opt/agro-seed && AGRO_EXECUTION_TARGET=local agro harness list --json')
           ids=$(jq -r '.[] | select(.kind == "installable") | .id' <<<"$catalog")
           if [ -z "$ids" ]; then
@@ -110,7 +113,7 @@ jobs:
           for id in $ids; do
             for attempt in 1 2; do
               echo "--- agro harness install $id (attempt $attempt)"
-              if docker exec -u sandbox "$cid" bash -lc \
+              if docker exec -u "$node_user" "$cid" bash -lc \
                 "cd /opt/agro-seed && AGRO_EXECUTION_TARGET=local agro harness install '$id'"; then
                 break
               fi
@@ -123,25 +126,25 @@ jobs:
             done
           done
 
-          docker exec -u sandbox -w /tmp -e AGRO_HERMES_SMOKE=1 "$cid" \
-            bash /home/sandbox/harness/.agro/scripts/hermes-install-smoke.sh
-          docker exec -u sandbox -w /home/sandbox/harness "$cid" agro harness install hermes
-          docker exec -u sandbox -w /tmp -e AGRO_HERMES_SMOKE=1 "$cid" \
-            bash /home/sandbox/harness/.agro/scripts/hermes-install-smoke.sh
+          docker exec -u "$node_user" -w /tmp -e AGRO_HERMES_SMOKE=1 "$cid" \
+            bash "$AGRO_NODE_HOME/harness/.agro/scripts/hermes-install-smoke.sh"
+          docker exec -u "$node_user" -w "$AGRO_NODE_HOME/harness" "$cid" agro harness install hermes
+          docker exec -u "$node_user" -w /tmp -e AGRO_HERMES_SMOKE=1 "$cid" \
+            bash "$AGRO_NODE_HOME/harness/.agro/scripts/hermes-install-smoke.sh"
 
           "${compose[@]}" restart sandbox
           "${compose[@]}" up -d --wait --wait-timeout 600
-          docker exec -u sandbox -w /tmp -e AGRO_HERMES_SMOKE=1 "$cid" zsh -lic \
-            'bash /home/sandbox/harness/.agro/scripts/hermes-install-smoke.sh'
+          docker exec -u "$node_user" -w /tmp -e AGRO_HERMES_SMOKE=1 "$cid" zsh -lic \
+            "bash $AGRO_NODE_HOME/harness/.agro/scripts/hermes-install-smoke.sh"
 
           for id in $ids; do
             binary=$(jq -r --arg id "$id" '.[] | select(.id == $id) | .binary' <<<"$catalog")
             echo "--- $binary --version"
-            output=$(docker exec -u sandbox "$cid" bash -lc "
+            output=$(docker exec -u "$node_user" "$cid" bash -lc "
               path=\$(type -P '$binary')
               case \"\$path\" in
-                /home/sandbox/.local/*) ;;
-                *) echo \"$id resolved to '\$path', not under /home/sandbox/.local\" >&2; exit 1 ;;
+                $AGRO_NODE_HOME/.local/*) ;;
+                *) echo \"$id resolved to '\$path', not under $AGRO_NODE_HOME/.local\" >&2; exit 1 ;;
               esac
               \"\$path\" --version" 2>&1)
             printf '%s\n' "$output"
