@@ -145,8 +145,11 @@
         ".agro/cli/src/lib/harnesses/catalog.ts",
         ".agro/cli/src/__tests__/",
         ".agro/cli/src/lib/__tests__/",
-        ".agro/cli/src/lib/tracing/__tests__/langfuse-fragment.test.ts"
-      ]
+        ".agro/cli/src/lib/tracing/__tests__/langfuse-fragment.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/commands/hands.ts"
+      ],
+      "rounds": 1
     },
     {
       "id": "US-005",
