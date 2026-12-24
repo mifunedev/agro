@@ -65,7 +65,7 @@ Run interactive `muse` sessions in Herdr so the terminal survives a disconnect.
 
 ## Persistence
 
-The `/home/sandbox` volume preserves the launcher, native binaries, and home-local Muse state across a normal restart and recreate. Credentials live under `~/.config/muse` by default; `MUSE_AUTH_PATH` overrides the credential file. `agro destroy` removes the entire sandbox home volume, including Muse and its credentials.
+The `/home/sandbox` volume preserves the launcher, native binaries, and home-local Muse state across a normal restart and recreate. Credentials live under `~/.config/muse` by default; `MUSE_AUTH_PATH` overrides the credential file. `agro node destroy <name>` removes the entire sandbox home volume, including Muse and its credentials.
 
 ## Upstream documentation
 

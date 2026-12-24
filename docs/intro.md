@@ -24,7 +24,7 @@ working after you disconnect.
 
 ## How it works
 
-1. On the host, run `agro node create --provider docker --docker-socket`. The
+1. On the host, run `agro node create --provider docker --profile brain`. The
    brain runs the published image, so you need no project checkout.
 2. Run `agro node shell <name>`, or attach VS Code.
 3. In the sandbox, run `agro tool install herdr` and `herdr` first — nothing installs at boot.
@@ -32,7 +32,7 @@ working after you disconnect.
 
 The agent in the first Herdr pane at `/home/sandbox/harness` is the
 orchestrator. The orchestrator manages git, the sandbox lifecycle, and the
-shared agent setup. `agro node pause <name>` keeps the home volume. `agro destroy` deletes the
+shared agent setup. `agro node pause <name>` keeps the home volume. `agro node destroy <name>` deletes the
 home volume, and it asks before it runs. See
 [Lifecycle commands](lifecycle-commands.md).
 

@@ -80,12 +80,12 @@ ssh -T git@github.com    # "Hi <user>! You've successfully authenticated…"
 | `git push` prompts for a password | `gh auth setup-git` | `~/.gitconfig` has no `gh` credential helper. |
 | `Permission denied (publickey)` | `gh ssh-key list`, then `ssh -T git@github.com` | The account lacks the key, or the remote uses SSH and only HTTPS works. |
 | `gh repo create` refuses | `gh auth refresh -s repo,workflow` | The token lacks a scope. The SSH key upload needs `admin:public_key`. |
-| Login and keys gone after `agro destroy` | `gh auth login` | `agro destroy` deletes the home volume. Use `agro node pause <name>` to keep the volume. |
+| Login and keys gone after `agro node destroy` | `gh auth login` | `agro node destroy` deletes the home volume. Use `agro node pause <name>` to keep the volume. |
 
 ## Credential persistence
 
 The `gh` token lives in `~/.config/gh/`, inside the `/home/sandbox` mount. The
-token survives `agro node pause <name>` and `agro node recreate <name>`. `agro destroy`
+token survives `agro node pause <name>` and `agro node recreate <name>`. `agro node destroy <name>`
 deletes the home volume with the token and the keys. After a destroy, run
 `gh auth login` again. `storage.homePath` in `agro.json` keeps the home on a
-host path, and `agro destroy` leaves a host path in place.
+host path, and `agro node destroy` leaves a host path in place.

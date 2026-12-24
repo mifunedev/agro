@@ -19,7 +19,7 @@ herdr
 Callouts: 1 is the workspace in the **spaces** list. 2 is the first pane. 3 is the second pane.
 
 The install lands in `~/.local/bin` inside the persistent home volume, so later
-boots find `herdr` on PATH immediately. `agro destroy` removes the volume and
+boots find `herdr` on PATH immediately. `agro node destroy <name>` removes the volume and
 the install with it.
 
 Bare Herdr works before GitHub or provider authentication. It creates or reattaches a workspace for the current repository. Complete GitHub setup, provider authentication, agent sessions, tests, development servers, and reviews from Herdr panes so interactive work stays together.
@@ -41,7 +41,7 @@ herdr integration status
 ## Working model
 
 - Use Herdr workspaces, tabs, and panes for interactive setup, agents, tests, servers, and reviews.
-- Detach with `Ctrl-b q`; run `herdr` again to reattach while the container keeps running.
+- Detach with `Ctrl-b q`. The container keeps running. To reattach, run `herdr` again.
 - AGRO automation worktrees stay under `.worktrees`; open those paths in Herdr. Herdr-created worktrees default to `~/.herdr/worktrees`.
 - The Slack gateway and tunnels remain in their existing tmux sessions. Do not run Herdr inside those managed sessions.
 - A raw shell or direct agent command remains a recovery path if Herdr is unavailable.
@@ -53,7 +53,7 @@ herdr integration status
 
 Both persist in the single `/home/sandbox` mount.
 
-`agro node pause <name>` and normal rebuilds preserve metadata and layout in these volumes, but stopped containers do not preserve running agent, test, or server processes. `agro destroy` runs Compose with `-v` and removes the volumes too.
+`agro node pause <name>` and normal rebuilds preserve metadata and layout in these volumes, but stopped containers do not preserve running agent, test, or server processes. `agro node destroy <name>` runs Compose with `-v` and removes the volumes too.
 
 ## Troubleshooting
 

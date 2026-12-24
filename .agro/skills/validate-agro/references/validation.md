@@ -86,7 +86,7 @@ Run these steps in order. A failed probe makes the later steps on that provider 
    tmux new-session -d -s rs-probe "bash $SKILL/scripts/run.sh exedev checks/cg-probe.sh"
    ```
 
-2. Run the rows `R01` to `R15` and `R02b`. On a plain VM, `checks/agro-rows.sh` uses host mode: the check creates the brain `oh-hermes-mx` with `agro node create --provider docker --name oh-hermes-mx --docker-socket` and runs `agro workspace create` in it. On a VM that booted the AGRO image, the check uses image mode:
+2. Run the rows `R01` to `R15` and `R02b`. On a plain VM, `checks/agro-rows.sh` uses host mode: the check creates the brain `oh-hermes-mx` with `agro node create --provider docker --name oh-hermes-mx --profile brain` and runs `agro workspace create` in it. On a VM that booted the AGRO image, the check uses image mode:
 
    ```bash
    tmux new-session -d -s rs-rows "bash $SKILL/scripts/run.sh exedev checks/agro-rows.sh"

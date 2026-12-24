@@ -82,7 +82,7 @@ a new docker node from the agro image. The image stays for two uses:
   [#1755](https://github.com/mifunedev/agro/issues/1755) tracks the end of
   life of the image.
 - A registry sandbox that existed before the docker profiles. `agro node shell`,
-  `agro restart`, `agro destroy`, and `agro compose config` act on the
+  `agro restart`, `agro node destroy`, and `agro compose config` act on the
   sandbox. The fields `image.ref`, `image.mode`, and `image.pullPolicy` are in
   [Configuration → Prebuilt image](configuration.md#prebuilt-image).
 

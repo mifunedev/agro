@@ -144,7 +144,7 @@ With a checkout bind, the state directory resides in the checkout.
 State survives container recreation only while its backing storage remains.
 Git ignores state contents; never commit credentials.
 
-`agro destroy` removes the home volume, including image-only OpenClaw state.
+`agro node destroy <name>` removes the home volume, including image-only OpenClaw state.
 The command does not remove a host checkout's `.openclaw/` directory.
 
 `agro harness uninstall openclaw` removes the npm package and the `~/.local/bin/openclaw` launcher.

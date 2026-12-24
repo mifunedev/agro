@@ -72,7 +72,7 @@ agro harness uninstall opencode           # sandbox if running, else the host re
 agro harness uninstall opencode --force   # host removal with no record, from ~/.local
 ```
 
-Each catalog entry has a `kind`. `installable` harnesses install through the verb. `npx` fetches an `on-demand` harness (T3 Code) at each run; AGRO never installs it. An install persists because the home volume persists. `agro destroy` removes that volume, and the install with it.
+Each catalog entry has a `kind`. `installable` harnesses install through the verb. `npx` fetches an `on-demand` harness (T3 Code) at each run; AGRO never installs it. An install persists because the home volume persists. `agro node destroy <name>` removes that volume, and the install with it.
 
 ## Supported agents
 
@@ -129,7 +129,7 @@ Install a harness with `agro harness install <id>`, then authenticate it. Authen
 - **Antigravity CLI**: run `agy` and complete Google Sign-In; a remote sandbox prints an authorization URL and accepts a pasted code (see [Antigravity CLI](./antigravity-cli.md)). AGRO has not yet validated login inside the sandbox.
 - **fx**: run `fx login` for Vercel AI Gateway, `fx login codex` or `fx login grok` for a subscription, or `fx setup` for an AI Gateway API key (see [fx](./fx.md)).
 - **Prime Agent**: run `/login` in a `prime-agent` session, or set a provider API key such as `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, or `PRIME_API_KEY` (see [Prime Agent](./prime-agent.md)).
-- **T3 Code**: authenticate one of Claude / Codex / OpenCode first, then run `/t3` (or `npx t3`) and open the printed pairing URL (see [T3 Code](./t3code.md)).
+- **T3 Code**: authenticate Claude, Codex, or OpenCode first. Run `/t3` or `npx t3`. Open the printed pairing URL (see [T3 Code](./t3code.md)).
 
 ## Default surfaces
 

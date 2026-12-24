@@ -38,7 +38,7 @@ The fresh install is the first thing that a new operator does. Each row runs `ag
 | `R02b-noninteractive-cli` | `agro --version` succeeds in a non-interactive shell after the install. | Cron, systemd units, cloud-init, and `ssh host cmd` cannot run `agro`. mifunedev/agro#1262 fixed this case, which covers a version-manager install. |
 | `R03-docker-engine-host` | `agro tool install docker-engine --host` installs Docker. | The documented Docker path is broken on that base image. |
 | `R01-docker` | `dockerd` runs and `docker compose` is present. | The VM cannot run the sandbox container. |
-| `R05-sandbox-boot` | Host mode: `agro node create --provider docker --docker-socket` exits 0, the container `agro-hand-oh-hermes-mx` runs, and `agro workspace create` succeeds in it. In image mode, `agro-bootstrap` is active and the healthcheck passes. | The AGRO brain does not start. |
+| `R05-sandbox-boot` | Host mode: `agro node create --provider docker --profile brain` exits 0, the container `agro-hand-oh-hermes-mx` runs, and `agro workspace create` succeeds in it. In image mode, `agro-bootstrap` is active and the healthcheck passes. | The AGRO brain does not start. |
 | `R06-systemd` | Host mode: PID 1 in the brain container is `docker-init`, and the healthcheck passes. Image mode: PID 1 is `systemd`, and the `agro-bootstrap` unit is active and reports `success`. | Host mode: the sandbox does not boot under Compose init, or the bootstrap did not write the readiness file. Image mode: the VM does not boot under systemd supervision. |
 | `R07-container-restart` | Host mode: the healthcheck passes again after `docker restart`. Image mode: the row is `SKIPPED`, because no container exists. | A container restart does not boot the sandbox again. |
 | `R08-vm-restart` | The sandbox is healthy again after a VM restart, and files keep their content. | A VM restart loses work or corrupts state. |
@@ -50,7 +50,7 @@ The fresh install is the first thing that a new operator does. Each row runs `ag
 
 `checks/agro-rows.sh` detects one of two modes:
 
-- **host mode:** the VM is a plain host. The check installs AGRO and creates a brain container with `agro node create --provider docker --docker-socket`.
+- **host mode:** the VM is a plain host. The check installs AGRO and creates a brain container with `agro node create --provider docker --profile brain`.
 - **image mode:** the VM booted the AGRO image. `/opt/agro-seed` exists, PID 1 is systemd, and the `agro-bootstrap` unit exists. The check skips the host rows and checks the VM itself.
 
 ## Why each Hermes generated-home row
