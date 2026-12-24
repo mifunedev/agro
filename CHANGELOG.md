@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Fixed
+
+- Match table separator rows in `ste-check.sh` with a pattern that every awk supports, so the checker reports findings on bullet lines under mawk ([#1358](https://github.com/mifunedev/agro/issues/1358)).
+
 ## [0.54.0] - 2026-12-24
 
 ### Changed
