@@ -130,6 +130,6 @@ describe("default Herdr integration", () => {
     expect(herdrDocs).toContain("~/.config/herdr");
     expect(herdrDocs).toContain("~/.herdr/worktrees");
     expect(herdrDocs).not.toContain("herdr update");
-    expect(imageDocs).toContain(":/home/sandbox \\");
+    expect(imageDocs).toContain(":/home/mifune \\");
   });
 });
