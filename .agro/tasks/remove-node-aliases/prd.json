@@ -87,8 +87,9 @@
         "The story creates no live resource, and it touches no existing node."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "commit": "84829b08",
+      "notes": "Accepted by the advisor at 84829b08. Executed (worker, read back by the advisor): manual-review.md records the build (exit 0) and hands list, shell, destroy (exit 1 each, with the refusal), --help and node destroy --help and node recreate --help (exit 0), node destroy agro-missing-e4c0f932 --provider docker (exit 1, 'no docker hand named agro-missing-e4c0f932'), node create with --docker-socket in both forms (exit 1, names --profile brain), and node recreate agro-missing-e4c0f932 --docker-socket (exit 1, names `agro node recreate agro-missing-e4c0f932 --profile brain`). Executed by the advisor: docker ps -a shows no container with e4c0f932. Reasoned: stdin from /dev/null answered no prompt, and the worker created no container or volume.",
       "dependsOn": ["US-001", "US-002"],
       "files": [
         ".agro/tasks/remove-node-aliases/evidence/manual-review.md"
