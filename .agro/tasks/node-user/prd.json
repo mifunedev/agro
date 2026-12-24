@@ -224,8 +224,8 @@
         "The transcript passes each environment value inline on the command."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "executed (worker, advisor read transcript): built CLI help for node shell and node create recorded; node shell help names -u <user> from agro.node.user after the round 3 fix 67adc251. executed: AGRO_SANDBOX_IMAGE=<random absent image> AGRO_PULL_POLICY=never docker-compose.sh --print-argv config and config exit 0, AGRO_NODE_HOME=/home/mifune, mounts /home/mifune and /home/mifune/harness. executed: docker ps -a, volume ls, image ls before/after: 4/102/12 unchanged, empty diff. executed: each variable passed inline on the command, no variables file written. ste-check 0 findings. The transcript exposed the stale shell help (fixed in US-003 round 3).",
       "dependsOn": [
         "US-003",
         "US-004",
@@ -233,8 +233,10 @@
       ],
       "files": [
         ".agro/tasks/node-user/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "956865ac"
     }
   ],
-  "pr": 1843
+  "pr": 1843,
+  "reviewed": "67adc251b758cea0b43b41c38c18b8576f52f72d"
 }
