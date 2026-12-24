@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1358-ste-check-mawk-bullets",
+  "description": "ste-check examines bullet lines under mawk: make the table-separator rule portable and test it under each awk.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Make the table-separator rule portable and test it under each awk",
+      "description": "As a writer, I want `ste-check.sh` to examine bullet lines under `mawk`, so that a run in the sandbox gives the findings of a `gawk` run.",
+      "acceptanceCriteria": [
+        "`.agro/skills/ste/scripts/ste-check.sh:191` uses the portable pattern `/^[ \\t]*\\|?[ \\t]*:?---+/` in place of `-{3,}`.",
+        "The new test `.agro/skills/ste/scripts/__tests__/ste-check.test.mjs` runs the checker once for each of `mawk` and `gawk` that exists on `PATH`. The test puts the selected binary first on `PATH` under the name `awk`.",
+        "The test fixture has a bullet line with a `HEDGE` word, a bullet line with a `LONG` sentence, a numbered step with a `HEDGE` word, and the table separator rows `| --- | --- |`, `|---|`, and `| :--- | ---: |`.",
+        "For each available awk, the test expects a finding on each bullet line and on the numbered step, and no finding on a separator row.",
+        "When both awk binaries exist, the test expects the same output from each run.",
+        "The test fails under `mawk` on `origin/development`, and passes on the task branch.",
+        "`CHANGELOG.md` has a Fixed entry under `## [Unreleased]` that links #1358."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/ste/scripts/ste-check.sh",
+        ".agro/skills/ste/scripts/__tests__/ste-check.test.mjs",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Record the manual review",
+      "description": "As the operator, I want a command transcript of the fixed checker, so that I can see the bullet-line findings under `mawk`.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/ste-check-mawk-bullets/evidence/manual-review.md` records `awk -W version`, then the checker run on a new temp fixture with a bullet line and a table separator row. The transcript shows the output and the exit status of each command.",
+        "The transcript shows a finding on the bullet line and no finding on the separator row.",
+        "The story deletes the temp fixture that it creates."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/ste-check-mawk-bullets/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
