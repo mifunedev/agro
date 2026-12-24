@@ -4,6 +4,7 @@
   "branchName": "feat/1840-remove-node-aliases",
   "description": "Remove the agro hands, agro shell, and agro destroy aliases for v0.55.0; each becomes a retired verb that names its agro node replacement.",
   "issue": 1840,
+  "pr": 1841,
   "review": true,
   "userStories": [
     {
