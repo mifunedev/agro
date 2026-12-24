@@ -888,8 +888,15 @@ describe("the removed agro hands alias and the removed --docker-socket flag", ()
     [["node", "--provider", "docker", "create", "--name", "hb", "--docker-socket"], "agro node create: --docker-socket: removed. Use --profile brain\n"],
     [
       ["node", "recreate", "box", "--docker-socket"],
-      "agro node recreate: --docker-socket: removed. A recreate never adds the Docker socket; " +
-        "create a brain with `agro node create --provider docker --name <name> --profile brain`\n",
+      "agro node recreate: --docker-socket: removed. Graduate the hand with `agro node recreate box --profile brain`\n",
+    ],
+    [
+      ["node", "--provider", "docker", "recreate", "box", "--docker-socket"],
+      "agro node recreate: --docker-socket: removed. Graduate the hand with `agro node recreate box --profile brain`\n",
+    ],
+    [
+      ["node", "--provider", "docker", "recreate", "box", "--profile", "hand"],
+      "agro node recreate: recreate accepts only --profile brain (got --profile hand); a plain recreate keeps the profile of the node\n",
     ],
   ])("refuses agro %j with exit 1 through the real node verbs", async (argv, refusal) => {
     const streams = capturedStreams();
@@ -897,6 +904,19 @@ describe("the removed agro hands alias and the removed --docker-socket flag", ()
     expect(await runCli(argv)).toBe(1);
     expect(streams.err()).toBe(refusal);
     expect(streams.out()).toBe("");
+  });
+
+  it("passes agro node recreate <hand> --profile brain to the node verbs unchanged", async () => {
+    const run = stubHands();
+    capturedStreams();
+
+    expect(await runCli(["node", "recreate", "box", "--profile", "brain"])).toBe(0);
+    expect(await runCli(["node", "--provider", "docker", "recreate", "box", "--profile=brain"])).toBe(0);
+
+    expect(run.mock.calls.map((c) => [c[0], c[3]])).toEqual([
+      [["recreate", "box", "--profile", "brain"], "agro"],
+      [["--provider", "docker", "recreate", "box", "--profile=brain"], "agro"],
+    ]);
   });
 
   it("prints the agro node help for agro node --help and agro node, and names no agro hands", async () => {

@@ -60,8 +60,7 @@ const KEY = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIBrain brain@agro";
 const GIB = 1024 ** 3;
 const PROJECT_SUFFIX = ["projects", "acme", "widget"];
 const RECREATE_SOCKET_REFUSAL =
-  "agro node recreate: --docker-socket: removed. A recreate never adds the Docker socket; " +
-  "create a brain with `agro node create --provider docker --name <name> --profile brain`\n";
+  "agro node recreate: --docker-socket: removed. Graduate the hand with `agro node recreate alpha --profile brain`\n";
 const CREATE_SOCKET_REFUSAL = "agro node create: --docker-socket: removed. Use --profile brain\n";
 
 const cleanups: string[] = [];
@@ -984,13 +983,36 @@ describe("agro node refuses brain operations inside a brain", () => {
     expect(r.calls).toEqual([]);
   });
 
-  it("refuses recreate --docker-socket of a hand before any docker call", async () => {
+  it.each([[["--profile", "brain"]], [["--profile=brain"]]])("refuses recreate %j of a hand before any docker call", async (flag) => {
+    const r = fakeDocker({ hands: [ALPHA], live: true });
+    const h = harness(r.run, {}, IN_BRAIN);
+    expect(await runHands(["recreate", "alpha", ...flag], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      refusal("agro node recreate", "recreate hand alpha to a brain", "agro node recreate alpha --provider docker --profile brain"),
+    );
+    expect(r.calls).toEqual([]);
+  });
+
+  it("refuses recreate --docker-socket of a hand inside a brain with the --profile brain refusal and no docker call", async () => {
     const r = fakeDocker({ hands: [ALPHA], live: true });
     const h = harness(r.run, {}, IN_BRAIN);
     expect(await runHands(["recreate", "alpha", "--docker-socket"], h.io, h.deps)).toBe(1);
     expect(h.stderr()).toBe(RECREATE_SOCKET_REFUSAL);
     expect(r.calls).toEqual([]);
   });
+
+  it.each([[["/.dockerenv"]], [["/run/.containerenv"]]])(
+    "refuses recreate --profile brain inside a container with %j before any docker call",
+    async (markers) => {
+      const r = fakeDocker({ hands: [ALPHA], live: true });
+      const h = harness(r.run, { inContainer: () => true }, markers);
+      expect(await runHands(["recreate", "alpha", "--profile", "brain"], h.io, h.deps)).toBe(1);
+      expect(h.stderr()).toBe(
+        refusal("agro node recreate", "recreate hand alpha to a brain", "agro node recreate alpha --provider docker --profile brain"),
+      );
+      expect(r.calls).toEqual([]);
+    },
+  );
 
   it("refuses recreate of a brain after read calls only", async () => {
     const r = fakeDocker({ hands: [{ ...ALPHA, socket: true }], live: true });
@@ -1156,10 +1178,10 @@ describe("agro hands help for docker", () => {
 
   it("states the accepted brain host names and the network rule of each", () => {
     const help = handsHelp("agro").replace(/\s+/g, " ");
-    expect.soft(help).toContain("the first 12 characters of the container id, or agro-hand-<name>, which `create --profile brain` sets.");
+    expect.soft(help).toContain("the first 12 characters of the container id, or agro-hand-<name>, which `create --profile brain` and `recreate --profile brain` set.");
     expect.soft(help).toContain("the container name, the configured host name, the label agro.hand=1, and the Docker socket mount.");
     expect.soft(help).toContain("The verbs refuse each other host name.");
-    expect.soft(help).toContain("Only a brain container with the host name agro-hand-<name> can use the default bridge network, or agro-hands as its only network.");
+    expect.soft(help).toContain("Only a brain container with the host name agro-hand-<name> can use the default bridge network, or agro-hands as its only network, for example after `recreate --profile brain` of a hand.");
     expect.soft(help).toContain("Each other brain container needs a user-defined network other than agro-hands that is not internal.");
     expect.soft(help).toContain("The provider refuses host, none, and a brain with only internal networks (egress mode) for each host name.");
     expect.soft(help).not.toContain("`create` refuses the default bridge");
@@ -1287,11 +1309,59 @@ describe("agro hands recreate with docker", () => {
     expect(swaps(r.calls)).toEqual([]);
   });
 
+  it.each([[["--profile", "brain"]], [["--profile=brain"]]])(
+    "graduates a hand to a brain with %j: same name, same volume, the socket mounted",
+    async (flag) => {
+      const r = fakeDocker({ hands: [ALPHA], live: true });
+      const h = harness(r.run);
+      expect(await runHands(["recreate", "alpha", ...flag], h.io, h.deps)).toBe(0);
+      const run = swaps(r.calls).find((args) => args[0] === "run")!;
+      expect(run).toEqual(
+        expect.arrayContaining(["--name", "agro-hand-alpha", "-v", "agro-hand-alpha:/home/sandbox", "-v", "/var/run/docker.sock:/var/run/docker.sock"]),
+      );
+      expect(labelValues(run)).toContain("agro.hand.profile=brain");
+      expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
+      expect(h.stdout()).toBe("name: alpha\nstatus: running\nsize: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+    },
+  );
+
+  it("exits 1 and mounts no socket when the recreate of a graduation refuses", async () => {
+    const r = fakeDocker({ hands: [ALPHA], diff: DIRTY, live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--profile", "brain"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain("rerun with --discard-container-changes to discard them");
+    expect(swaps(r.calls)).toEqual([]);
+    expect(dockerCalls(r.calls).some((args) => args.includes("/var/run/docker.sock:/var/run/docker.sock"))).toBe(false);
+  });
+
+  it("graduates with --profile brain and --discard-container-changes in either order", async () => {
+    const r = fakeDocker({ hands: [ALPHA], diff: DIRTY, live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "--profile", "brain", "alpha", "--discard-container-changes"], h.io, h.deps)).toBe(0);
+    const run = swaps(r.calls).find((args) => args[0] === "run")!;
+    expect(run).toEqual(expect.arrayContaining(["-v", "/var/run/docker.sock:/var/run/docker.sock"]));
+    expect(h.stdout()).toContain("docker socket: mounted\n");
+  });
+
+  it.each([
+    [["--profile", "hand"], "recreate accepts only --profile brain (got --profile hand); a plain recreate keeps the profile of the node"],
+    [["--profile=base"], "recreate accepts only --profile brain (got --profile base); a plain recreate keeps the profile of the node"],
+    [["--profile", "agro"], "recreate accepts only --profile brain (got --profile agro); a plain recreate keeps the profile of the node"],
+    [["--profile"], "--profile requires a value"],
+    [["--profile="], "--profile requires a value"],
+  ])("refuses recreate alpha %j before any docker call", async (flag, error) => {
+    const r = fakeDocker({ hands: [ALPHA], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", ...flag], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node recreate: ${error}\n`);
+    expect(r.calls).toEqual([]);
+  });
+
   it.each([
     [["recreate", "alpha", "--docker-socket"]],
     [["recreate", "alpha", "--discard-container-changes", "--docker-socket"]],
     [["recreate", "alpha", "--docker-socket", "--help"]],
-  ])("refuses %j with exit 1, names agro node create --profile brain, and runs no docker call", async (argv) => {
+  ])("refuses %j with exit 1, names agro node recreate alpha --profile brain, and runs no docker call", async (argv) => {
     const r = fakeDocker({ hands: [ALPHA], live: true });
     const h = harness(r.run);
     expect(await runHands([...argv], h.io, h.deps)).toBe(1);
@@ -1321,6 +1391,25 @@ describe("agro hands recreate with docker", () => {
     expect(dockerCalls(r.calls).some((args) => args[0] === "network" && args[1] === "connect")).toBe(false);
   });
 
+  it("graduates a container-mode hand on the host with --profile brain and keeps the container mode", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }], live: true });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--profile", "brain"], h.io, h.deps)).toBe(0);
+    const run = swaps(r.calls).find((args) => args[0] === "run")!;
+    expect(run).toEqual(expect.arrayContaining(["-v", "/var/run/docker.sock:/var/run/docker.sock", "--network", "agro-hands"]));
+    expect(labelValues(run)).toContain("agro.hand.mode=container");
+    expect(run).not.toContain("-p");
+    expect(h.stdout()).toContain("docker socket: mounted\n");
+  });
+
+  it("refuses recreate --profile brain outside the docker provider", async () => {
+    const r = fakeDocker({ hands: [ALPHA] });
+    const h = harness(r.run);
+    expect(await runHands(["recreate", "alpha", "--profile", "brain", "--provider", "exedev"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(": recreate applies only to docker hands; use --provider docker\n");
+    expect(r.calls).toEqual([]);
+  });
+
   it("refuses recreate of a host-mode hand from a brain in container mode and names the host", async () => {
     const r = fakeDocker({ hands: [ALPHA], live: true });
     const h = harness(r.run, { inContainer: () => true }, ["/.dockerenv"]);
@@ -1341,11 +1430,10 @@ describe("agro hands recreate with docker", () => {
 
   it("documents recreate in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toContain("agro node recreate <hand> [--discard-container-changes]\n");
+    expect(help).toContain("agro node recreate <hand> [--discard-container-changes] [--profile brain]\n");
     expect(help).toContain("`recreate` replaces the container of a docker hand");
-    expect(help.replace(/\s+/g, " ")).toContain(
-      "A `recreate` of a hand never adds the socket: create a brain with `agro node create --provider docker --name <name> --profile brain`.",
-    );
+    expect(help).toContain("`recreate --profile brain` graduates a hand to a brain");
+    expect(help.replace(/\s+/g, " ")).toContain("`recreate` accepts only --profile brain: a plain `recreate` keeps the profile of the node.");
     expect(help).not.toContain("recreate --docker-socket");
     expect(help).toContain("The host recreates a hand of either mode");
   });
@@ -1506,7 +1594,7 @@ describe("agro node create --profile brain on the host", () => {
     expect(help).toContain("A hand serves the dev environment");
     expect(help).toContain("A base\nruns build and test: it has no sshd and no agro");
     expect(help).toContain("A brain holds\nthe host Docker socket.");
-    expect(help).toContain("agro node recreate <hand> [--discard-container-changes]\n");
+    expect(help).toContain("agro node recreate <hand> [--discard-container-changes] [--profile brain]\n");
   });
 });
 
