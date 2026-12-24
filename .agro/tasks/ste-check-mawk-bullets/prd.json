@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1358-ste-check-mawk-bullets",
+  "description": "ste-check examines bullet lines under mawk: make the table-separator rule portable and test it under each awk.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Make the table-separator rule portable and test it under each awk",
+      "description": "As a writer, I want `ste-check.sh` to examine bullet lines under `mawk`, so that a run in the sandbox gives the findings of a `gawk` run.",
+      "acceptanceCriteria": [
+        "`.agro/skills/ste/scripts/ste-check.sh:191` uses the portable pattern `/^[ \\t]*\\|?[ \\t]*:?---+/` in place of `-{3,}`.",
+        "The new test `.agro/skills/ste/scripts/__tests__/ste-check.test.mjs` runs the checker once for each of `mawk` and `gawk` that exists on `PATH`. The test puts the selected binary first on `PATH` under the name `awk`.",
+        "The test fixture has a `HEDGE` bullet line, a `LONG` bullet line, and a numbered step with a `HEDGE` word. The fixture also has the table separator rows `| --- | --- |`, `|---|`, and `| :--- | ---: |`.",
+        "The test runs once for each available awk. Each run expects a finding on each bullet line and on the numbered step. Each run expects no finding on a separator row.",
+        "When both awk binaries exist, the test expects the same output from each run.",
+        "The test fails under `mawk` on `origin/development`, and passes on the task branch.",
+        "`CHANGELOG.md` has a Fixed entry under `## [Unreleased]` that links #1358."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted by the advisor at a0b99a40. Executed: test copied onto e5c6ecec fails under mawk (1 failed, 2 skipped); on the branch 1 passed, 2 skipped (gawk absent); pnpm typecheck 0; pnpm build:harness 0; npx vitest run 5312 passed, 2 failed (baseline slack-lock US-009 SIGTERM, baseline clipboard), 5 skipped. Executed: line 191 reads /^[ \\t]*\\|?[ \\t]*:?---+/. Reasoned: the fixture holds a HEDGE bullet, a LONG bullet, a HEDGE numbered step, and the three separator rows; the same-output case and the gawk case skip without gawk. Reasoned: CHANGELOG Fixed entry has 203 characters and links #1358.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/ste/scripts/ste-check.sh",
+        ".agro/skills/ste/scripts/__tests__/ste-check.test.mjs",
+        "CHANGELOG.md"
+      ],
+      "commit": "a0b99a40"
+    },
+    {
+      "id": "US-002",
+      "title": "Record the manual review",
+      "description": "As the operator, I want a command transcript of the fixed checker, so that I can see the bullet-line findings under `mawk`.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/ste-check-mawk-bullets/evidence/manual-review.md` records `awk -W version`, then the checker run on a new temp fixture with a bullet line and a table separator row. The transcript shows the output and the exit status of each command.",
+        "The transcript shows a finding on the bullet line and no finding on the separator row.",
+        "The story deletes the temp fixture that it creates."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted by the advisor at d4b2fce4. Executed: transcript records awk -W version (mawk 1.3.4 20250131, exit 0) and the checker on a new fixture (exit 1, one HEDGE finding on bullet line 3, none on separator line 6); rm exit 0 and a test -e check prints absent. The advisor reran the checker on another new fixture: HEDGE on the bullet line, none on the separator, exit 1; the advisor deleted that fixture. ste-check on the transcript: exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/ste-check-mawk-bullets/evidence/manual-review.md"
+      ],
+      "commit": "d4b2fce4"
+    }
+  ],
+  "pr": 1839,
+  "reviewed": "087acad4f6ed94845f07a4c5a43fdbc78da83cfc"
+}

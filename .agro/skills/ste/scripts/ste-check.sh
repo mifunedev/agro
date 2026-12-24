@@ -188,7 +188,7 @@ for f in "${files[@]}"; do
     /^[ \t]*#/ { next }                      # heading
     /^[ \t]*<!--/ { next }                   # HTML comment
     /^[ \t]*\[[^]]+\]:[ \t]/ { next }        # link reference definition
-    /^[ \t]*\|?[ \t]*:?-{3,}/ { next }       # table separator row
+    /^[ \t]*\|?[ \t]*:?---+/ { next }       # table separator row
 
     {
       line = $0
