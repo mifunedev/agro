@@ -33,7 +33,8 @@
         ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts",
         ".agro/cli/src/commands/__tests__/hands-project.test.ts",
         ".agro/cli/src/commands/__tests__/hands-exedev.test.ts",
-        ".agro/cli/src/commands/__tests__/shell-hand.test.ts"
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ]
     },
     {
@@ -57,7 +58,8 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/__tests__/hands.test.ts",
-        ".agro/cli/src/__tests__/cli-pipe.test.ts"
+        ".agro/cli/src/__tests__/cli-pipe.test.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts"
       ]
     },
     {
