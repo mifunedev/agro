@@ -57,7 +57,9 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         ".devcontainer/docker-compose.yml",
         ".devcontainer/docker-compose.image-only.yml",
@@ -95,7 +97,9 @@
       "priority": 3,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         ".agro/cli/src/lib/node-user.ts",
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -120,7 +124,9 @@
       "priority": 4,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-003"],
+      "dependsOn": [
+        "US-003"
+      ],
       "files": [
         ".agro/cli/src/lib/execution/",
         ".agro/cli/src/commands/harness.ts",
@@ -148,7 +154,10 @@
       "priority": 5,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-002", "US-004"],
+      "dependsOn": [
+        "US-002",
+        "US-004"
+      ],
       "files": [
         "AGENTS.md",
         "README.md",
@@ -175,7 +184,9 @@
       "priority": 6,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-005"],
+      "dependsOn": [
+        "US-005"
+      ],
       "files": [
         ".agro/tasks/node-user/evidence/replay.md",
         ".agro/tasks/node-user/evidence/replay/",
@@ -194,10 +205,15 @@
       "priority": 7,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-003", "US-004", "US-005"],
+      "dependsOn": [
+        "US-003",
+        "US-004",
+        "US-005"
+      ],
       "files": [
         ".agro/tasks/node-user/evidence/manual-review.md"
       ]
     }
-  ]
+  ],
+  "pr": 1843
 }
