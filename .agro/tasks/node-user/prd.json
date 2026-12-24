@@ -55,8 +55,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__` exits 0, except for the baseline failures."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Accepted by the advisor at 6f2342a4 (worker commits ffbdac96, 206969bd, d4495569, 6f2342a4; rounds 1). Executed: vitest .agro/scripts/__tests__ .agro/cli/src/lib/__tests__ sandbox.test.ts: only slack-lock US-009 fails under load; slack-lock alone passes 28 of 28 twice (baseline flake). Executed: node-user-resolution.test.ts checks getent passwd 1000 and no literal user in entrypoint.sh, client-slack-supervise.sh, sandbox-healthcheck.sh, gateway.sh, provision-python.sh, hermes-install-smoke.sh. Executed: compose files mount ${AGRO_NODE_HOME:-/home/mifune} and ${AGRO_NODE_HOME:-/home/mifune}/harness and the healthcheck uses it (file read). Executed: compose-args.test.ts fake docker: labeled, unlabeled (/home/sandbox), absent (/home/mifune), pull of an absent registry ref before reading the label, no pull for the local build tag or --print-argv. Reasoned: sandbox-upgrade-smoke.sh checks the /home/sandbox symlink and a legacy absolute link in the volume; CI job runs it. Executed: boot-smoke test shows -u from the image label; workflow reads the label. Repair round 1 added hermes-install-smoke.sh, egress paths for both homes, the 5 compose CLI tests, and the pull rule.",
+      "passes": true,
+      "notes": "Accepted by the advisor at 6f2342a4 (worker commits ffbdac96, 206969bd, d4495569, 6f2342a4; rounds 1). Executed: vitest .agro/scripts/__tests__ .agro/cli/src/lib/__tests__ sandbox.test.ts: only slack-lock US-009 fails under load; slack-lock alone passes 28 of 28 twice (baseline flake). Executed: node-user-resolution.test.ts checks getent passwd 1000 and no literal user in entrypoint.sh, client-slack-supervise.sh, sandbox-healthcheck.sh, gateway.sh, provision-python.sh, hermes-install-smoke.sh. Executed: compose files mount ${AGRO_NODE_HOME:-/home/mifune} and ${AGRO_NODE_HOME:-/home/mifune}/harness and the healthcheck uses it (file read). Executed: compose-args.test.ts fake docker: labeled, unlabeled (/home/sandbox), absent (/home/mifune), pull of an absent registry ref before reading the label, no pull for the local build tag or --print-argv. Reasoned: sandbox-upgrade-smoke.sh checks the /home/sandbox symlink and a legacy absolute link in the volume; CI job runs it. Executed: boot-smoke test shows -u from the image label; workflow reads the label. Repair round 1 added hermes-install-smoke.sh, egress paths for both homes, the 5 compose CLI tests, and the pull rule. Review repair round 2 at c0ee9462: docker-compose.sh follows the effective pull policy (always pulls first, missing pulls when absent, never does not pull) and treats --build or build of the local build tag as /home/mifune; executed: compose-args.test.ts and .agro/cli/src/lib/__tests__ exit 0 (328 tests), shellcheck -S warning exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -83,7 +83,7 @@
         ".agro/cli/src/__tests__/sandbox.test.ts"
       ],
       "rounds": 2,
-      "commit": "6f2342a4"
+      "commit": "c0ee9462"
     },
     {
       "id": "US-003",
