@@ -760,6 +760,42 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
     expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
   });
 
+  it.each([
+    [["-p", "name", "up", "-d"]],
+    [["--project-name=name", "up"]],
+    [["--profile", "x", "--project-directory", "/tmp", "up"]],
+    [["-f", "extra.yml", "--ansi", "never", "--progress", "plain", "--parallel", "2", "up"]],
+    [["--env-file=f", "pull"]],
+    [["--dry-run", "create"]],
+  ])("finds the subcommand after the compose global flags in %j and applies the pull rule", (args) => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, args);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([`pull|--quiet|${REF}|AGRO_NODE_HOME=`]);
+    expect(result.calls.at(-1)).toContain(`|${args.join("|")}|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it("applies the build rule after the compose global flags in --profile x up --build", () => {
+    const result = resolve("stale", { AGRO_PULL_POLICY: "always" }, ["--profile", "x", "up", "--build"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.filter((call) => call.startsWith("image|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|--profile|x|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("does not take a global flag value for the subcommand in -p up ps", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, ["-p", "up", "ps"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|-p|up|ps|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("does not pull for -p name ps", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, ["-p", "name", "ps"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+  });
+
   it("does not pull for a verb that starts nothing", () => {
     const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, ["ps"]);
 

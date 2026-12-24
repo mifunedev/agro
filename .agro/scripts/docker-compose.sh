@@ -64,6 +64,27 @@ done
 
 [ "$#" -gt 0 ] || { usage; exit 2; }
 
+SUBCOMMAND=""
+SUBCOMMAND_ARGS=()
+compose_subcommand() {
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -f|--file|-p|--project-name|--profile|--project-directory|--env-file|--ansi|--progress|--parallel)
+        shift
+        [ "$#" -gt 0 ] && shift
+        ;;
+      -*) shift ;;
+      *)
+        SUBCOMMAND="$1"
+        shift
+        SUBCOMMAND_ARGS=("$@")
+        return 0
+        ;;
+    esac
+  done
+}
+compose_subcommand "$@"
+
 PATHS_SH="$SCRIPT_DIR/paths.sh"
 if [ ! -f "$PATHS_SH" ]; then
   printf 'error: %s is missing — the vendored .agro/scripts payload is incomplete; run `agro vendor`\n' "$PATHS_SH" >&2
@@ -160,7 +181,7 @@ ssh_value=${SANDBOX_SSH:-$(read_env_value SANDBOX_SSH)}
 if truthy "$ssh_value"; then
   args+=(-f "$(compose_path ".devcontainer/docker-compose.ssh.yml")")
 
-  if [ "$PRINT_ARGV" -eq 0 ] && [ "${1:-}" = "up" ] \
+  if [ "$PRINT_ARGV" -eq 0 ] && [ "$SUBCOMMAND" = "up" ] \
      && [ "$(printf '%s' "${SANDBOX_SSH_PORT_CHECK:-on}" | tr '[:upper:]' '[:lower:]')" != "off" ]; then
     ssh_port=${SANDBOX_SSH_PORT:-$(read_env_value SANDBOX_SSH_PORT)}
     [ -n "$ssh_port" ] || ssh_port=2222
@@ -237,7 +258,7 @@ image_node_home() {
 }
 
 starts_container() {
-  case "${1:-}" in
+  case "$SUBCOMMAND" in
     up|pull|create|run) return 0 ;;
   esac
   return 1
@@ -245,8 +266,8 @@ starts_container() {
 
 builds_image() {
   local arg
-  [ "${1:-}" = build ] && return 0
-  for arg in "$@"; do
+  [ "$SUBCOMMAND" = build ] && return 0
+  for arg in "${SUBCOMMAND_ARGS[@]}"; do
     [ "$arg" = --build ] && return 0
   done
   return 1
@@ -258,14 +279,14 @@ if [ -z "$node_home" ]; then
   sandbox_image=${AGRO_SANDBOX_IMAGE:-$(read_env_value AGRO_SANDBOX_IMAGE)}
   sandbox_image=${sandbox_image:-$build_tag}
   pull=none
-  if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ] && starts_container "$@"; then
+  if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ] && starts_container; then
     case "$(compose_pull_policy)" in
       always) pull=always ;;
       never) pull=never ;;
       *) pull=missing ;;
     esac
   fi
-  if [ "$sandbox_image" = "$build_tag" ] && builds_image "$@"; then
+  if [ "$sandbox_image" = "$build_tag" ] && builds_image; then
     node_home=/home/mifune
   else
     node_home=$(image_node_home "$sandbox_image" "$pull")
