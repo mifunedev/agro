@@ -12,8 +12,8 @@
       "acceptanceCriteria": [
         "`.agro/skills/ste/scripts/ste-check.sh:191` uses the portable pattern `/^[ \\t]*\\|?[ \\t]*:?---+/` in place of `-{3,}`.",
         "The new test `.agro/skills/ste/scripts/__tests__/ste-check.test.mjs` runs the checker once for each of `mawk` and `gawk` that exists on `PATH`. The test puts the selected binary first on `PATH` under the name `awk`.",
-        "The test fixture has a bullet line with a `HEDGE` word, a bullet line with a `LONG` sentence, a numbered step with a `HEDGE` word, and the table separator rows `| --- | --- |`, `|---|`, and `| :--- | ---: |`.",
-        "For each available awk, the test expects a finding on each bullet line and on the numbered step, and no finding on a separator row.",
+        "The test fixture has a `HEDGE` bullet line, a `LONG` bullet line, and a numbered step with a `HEDGE` word. The fixture also has the table separator rows `| --- | --- |`, `|---|`, and `| :--- | ---: |`.",
+        "The test runs once for each available awk. Each run expects a finding on each bullet line and on the numbered step. Each run expects no finding on a separator row.",
         "When both awk binaries exist, the test expects the same output from each run.",
         "The test fails under `mawk` on `origin/development`, and passes on the task branch.",
         "`CHANGELOG.md` has a Fixed entry under `## [Unreleased]` that links #1358."
@@ -50,5 +50,6 @@
       "commit": "d4b2fce4"
     }
   ],
-  "pr": 1839
+  "pr": 1839,
+  "reviewed": "087acad4f6ed94845f07a4c5a43fdbc78da83cfc"
 }
