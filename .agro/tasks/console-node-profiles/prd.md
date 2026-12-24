@@ -131,3 +131,14 @@ None. § Architectural Decisions holds the recommended answers. No answer change
 - [ ] The PR merges only after the console `base` category is on console `development`.
 
 ## Lessons
+
+- **The first C2 text contradicted the console definition of a base.** Evidence: agro-console #1073 (`e100801e`) defines a console base as a hand without the `agro` CLI that keeps sshd and Docker. C2 at `0e0eaa5d` said that a base has no sshd on both providers, and the CLI read the stored console `profile`. Outcome: fixed in this PR (`4a201412`, `b6ba3e1a`, `c086c3b5`) by operator decision A, with a second replay.
+- **Review pass 1 before the freeze found five defects.** Evidence: a stdout EPIPE crash at exit, a console base with `--project` that sent a request, and three help and docs statements. Outcome: fixed in this PR (`c53740c2`).
+- **Review pass 2 before the freeze found four defects.** Evidence: `node shell` on a console base, the rename message on docker, the exe.dev refusal text, and a docs link to the docker profile table. Outcome: fixed in this PR (`24492f72`). The operator decision later replaced the console base refusals.
+- **The review of the provider-specific base found three routing lines that sent any base to the docker-only procedure.** Evidence: `SKILL.md:75`, `node.md:51` and `node.md:290`. Outcome: fixed in this PR (`c086c3b5`).
+- **The changelog entry for #1832 does not name the console base behavior.** Evidence: the entry has 224 characters, and the shortest clause takes it to 251. Outcome: dropped, because the limit is 250 characters and the docs state the behavior.
+- **The plan allowed one replay, and the task ran two.** Evidence: replay 1 cost 11.4556 USD and became stale after the operator decision. Replay 2 cost 11.0193 USD under a new 13 USD cap. Outcome: dropped, because the operator approved the second replay.
+- **The first C2 worker made 19 one-line test edits with `sed -i`, and it committed a story while a test failed.** Evidence: the US-001 and US-003 notes. The worker amended the commit before acceptance. Outcome: dropped, because this is a process observation.
+- **A new worker made the repairs, because the first worker handle was lost at compaction.** Evidence: the US-001 notes. Outcome: dropped, because this is a process observation.
+- **The advisor made two command slips.** Evidence: one command left the session in the worktree evidence folder, and the advisor returned to the harness root at once. One `git add` used the wrong relative path and failed. Outcome: dropped, because both were recovered at once.
+- **The guard blocked four advisor commands and four worker commands.** Evidence: the rules `shell.dynamic-executable`, `analysis.dynamic-shell-source` and `analysis.unsupported-heredoc`. Each command ran again in the form that the guard names, and no command bypassed the guard. Outcome: dropped, because this is tooling friction.
