@@ -39,14 +39,15 @@
         "The story deletes the temp fixture that it creates."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor at d4b2fce4. Executed: transcript records awk -W version (mawk 1.3.4 20250131, exit 0) and the checker on a new fixture (exit 1, one HEDGE finding on bullet line 3, none on separator line 6); rm exit 0 and a test -e check prints absent. The advisor reran the checker on another new fixture: HEDGE on the bullet line, none on the separator, exit 1; the advisor deleted that fixture. ste-check on the transcript: exit 0.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/ste-check-mawk-bullets/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "d4b2fce4"
     }
   ],
   "pr": 1839
