@@ -42,8 +42,8 @@
         "`.agro/tasks/brain-token-line/evidence/manual-review.md` holds a transcript of the built CLI: `node .agro/cli/dist/agro.js node --help` prints the new line. The command sends no request to a provider."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor at f373ac22. Executed: freeze at 8aeda5a8 after the advisor review of 00e9cd53; one replay in two batches (R1-R8, R9-R17) with the cost checked between them; 17 of 17 cases match the oracle (R4 and R15 name one extra owner, which the grader accepts), claude-opus-5-5 only, 11.4551152 USD of the 13 USD cap; decisions.json rebuilt; sandbox-routing.test.ts 33 of 33. The advisor ran the built CLI: node --help prints the line. Worker transcript: help lines 104-105 and docs lines 857-859 hold the line.",
       "dependsOn": [
         "US-001"
       ],
@@ -52,7 +52,8 @@
         ".agro/tasks/brain-token-line/evidence/replay/",
         ".agro/tasks/brain-token-line/evidence/manual-review.md",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
-      ]
+      ],
+      "commit": "f373ac22"
     }
   ],
   "pr": 1835
