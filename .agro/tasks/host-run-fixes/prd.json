@@ -45,10 +45,13 @@
       "priority": 2,
       "passes": false,
       "notes": "",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         ".agro/tasks/host-run-fixes/evidence/manual-review.md"
       ]
     }
-  ]
+  ],
+  "pr": 1837
 }
