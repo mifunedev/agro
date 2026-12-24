@@ -58,7 +58,9 @@
       "rounds": 1,
       "commit": "69dbd954",
       "notes": "Accepted by the advisor at 69dbd954 (worker commits 77133865, 69dbd954). Executed: git grep 'agro (hands|shell|destroy)\\b' over docs, AGENTS.md, .agro/cli/README.md, .agro/skills exits 1 (no line). Executed: git grep '--docker-socket' over the same paths plus .devcontainer prints 2 lines, docs/lifecycle-commands.md:144 and :1183, and both state the removal. Reasoned: the alias table section is gone and the policy section is now '`agro node destroy` and its confirmation policy' (worker diff). Reasoned: AGENTS.md step 1 uses --profile brain and the teardown line names `agro node destroy <name>`. Executed: CHANGELOG.md has one ### Removed entry under [Unreleased], 189 characters, linking #1840. Executed: ste-check on the 17 changed docs files: no findings. Executed: full vitest 5312 passed, 3 failed: baseline bundle-identity clipboard, baseline intermittent slack-lock US-009 SIGTERM, and sandbox-routing observed replay (stale instructionSha256, expected until US-004). docs-reference.test.ts now passes, which closes the US-001 note. Round 1 repaired the agro-skill.test.ts pin of the node.md graduation line.",
-      "dependsOn": ["US-001"],
+      "dependsOn": [
+        "US-001"
+      ],
       "files": [
         "docs/",
         "AGENTS.md",
@@ -90,7 +92,10 @@
       "passes": true,
       "commit": "84829b08",
       "notes": "Accepted by the advisor at 84829b08. Executed (worker, read back by the advisor): manual-review.md records the build (exit 0) and hands list, shell, destroy (exit 1 each, with the refusal), --help and node destroy --help and node recreate --help (exit 0), node destroy agro-missing-e4c0f932 --provider docker (exit 1, 'no docker hand named agro-missing-e4c0f932'), node create with --docker-socket in both forms (exit 1, names --profile brain), and node recreate agro-missing-e4c0f932 --docker-socket (exit 1, names `agro node recreate agro-missing-e4c0f932 --profile brain`). Executed by the advisor: docker ps -a shows no container with e4c0f932. Reasoned: stdin from /dev/null answered no prompt, and the worker created no container or volume.",
-      "dependsOn": ["US-001", "US-002"],
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
       "files": [
         ".agro/tasks/remove-node-aliases/evidence/manual-review.md"
       ]
@@ -107,11 +112,15 @@
       "priority": 4,
       "passes": true,
       "notes": "Accepted by the advisor. Executed: freeze at b1414280 (instructionSha256 a54564a2..., casesSha256 dd9ee867...); run 1 8 exit 0 (5.4503 USD); cap check 5.4503 + 9 x 0.7079 = 11.82 < 13; run 9 17 exit 0; total 11.3697598 USD; 17 of 17 match; every result file names only claude-opus-5-5. Executed: build exit 0 wrote decisions.json; sandbox-routing.test.ts 33 of 33 passed. Executed: ste-check on evidence/replay.md no findings. One paid replay, no second run.",
-      "dependsOn": ["US-002"],
+      "dependsOn": [
+        "US-002"
+      ],
       "files": [
         ".agro/tasks/remove-node-aliases/evidence/replay.md",
         ".agro/tasks/remove-node-aliases/evidence/replay/"
-      ]
+      ],
+      "commit": "54598ee7d1425d2846bdff8e08e2209b94984315"
     }
-  ]
+  ],
+  "reviewed": "54598ee7d1425d2846bdff8e08e2209b94984315"
 }

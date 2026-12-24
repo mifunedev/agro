@@ -132,3 +132,12 @@ None. The operator made three decisions on 2026-12-24. A removed alias becomes a
 - [ ] CI is green on the PR.
 
 ## Lessons
+
+- Claim: the US-001 worker deleted code that only the aliases used: the brain branch of `runDestroy`, `parseDestroyArgs`, and their tests. Evidence: worker commits `67501057` and `ddda0d18`; `agro node destroy` still tears down a registry sandbox (US-001 notes, `destroy.test.ts`). Outcome: fixed in this PR.
+- Claim: the retirement of `--docker-socket` removed the in-place graduation of a hand to a brain. Evidence: the advisor stopped at US-001, and the operator chose option A on 2026-12-24 10:50. Outcome: fixed in this PR; `agro node recreate <hand> --profile brain` graduates the hand and keeps its name and volume.
+- Claim: the `recreate` refusal now applies inside any container, not only inside an AGRO sandbox. Evidence: US-001 worker diff in `.agro/cli/src/commands/hands.ts`. Outcome: fixed in this PR; the stricter refusal is intended.
+- Claim: the US-002 docs pass also fixed STE findings in the lines that it changed. Evidence: worker commit `77133865`; `ste-check.sh` has no findings on the changed docs. Outcome: fixed in this PR.
+- Claim: the paid routing replay cost 11.3698 USD for 17 cases, under the 13 USD cap. Evidence: `evidence/replay.md`; 17 of 17 match on `claude-opus-5-5`. Outcome: dropped, because the cost is a record and not a defect.
+- Claim: `.agro/hooks/deny-env-dump.sh` still denies the retired `agro hands exec` form. Evidence: the plan Out of Scope names the hook. Outcome: dropped, because a deny of a retired form is harmless and its tests pin the pattern.
+- Claim: CC Safety Net blocked a variable script path, a python heredoc, and a `git restore` during the run. Evidence: the advisor used a literal path, the Edit tool, and a named stash, which are the remedies that the guard names. No workaround routed around a guard. Outcome: dropped, because each block took its named remedy.
+- Claim: the code review of PR #1841 found no defect. Evidence: `/code-review low 1841`. Outcome: dropped, because no finding exists.
