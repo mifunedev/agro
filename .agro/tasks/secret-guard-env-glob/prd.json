@@ -4,6 +4,7 @@
   "branchName": "bug/1820-secret-guard-env-glob",
   "description": "The secret-path guard denies the search filter *.env and similar globs that select env files.",
   "review": true,
+  "pr": 1831,
   "userStories": [
     {
       "id": "US-001",
