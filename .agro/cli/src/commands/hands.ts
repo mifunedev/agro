@@ -319,8 +319,10 @@ does not offer the requested spec, \`create\` creates \`n4\` and says so.
 admin role in agro-console.
 
 For a console node, \`--profile base|hand|brain\` sets the node profile. The
-profile defaults to hand. On both providers, a base has no sshd and no agro
-CLI.
+profile defaults to hand. A docker base has no sshd and no agro CLI. A
+console base is a hand without the agro CLI; it keeps sshd and Docker.
+\`shell\`, \`exec\`, \`fetch\`, \`create --project\`, and \`create --clone\` reach
+a console base over SSH. \`update\` refuses a console base.
 On both providers, \`--profile agro\` and \`--profile sandbox\` exit 1 and
 name the new profile.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
@@ -1014,12 +1016,11 @@ function parseCreate(
     const flag = args.desktop ? "--desktop" : "--disposable";
     return { ok: false, error: `${flag} excludes --profile base; use --profile hand` };
   }
-  const base = args.profile === "base" || args.dockerProfile === "base";
-  if (base && (args.project !== undefined || args.clone !== undefined)) {
+  if (providerId !== "docker") return { ok: true, args };
+  if (args.dockerProfile === "base" && (args.project !== undefined || args.clone !== undefined)) {
     const flag = args.project !== undefined ? "--project" : "--clone";
     return { ok: false, error: `${flag} needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand` };
   }
-  if (providerId !== "docker") return { ok: true, args };
   if (args.dockerSocket && args.dockerProfile !== undefined && args.dockerProfile !== "brain") {
     return { ok: false, error: `${DOCKER_SOCKET_FLAG} excludes --profile ${args.dockerProfile}; use --profile brain` };
   }
@@ -1408,7 +1409,7 @@ async function resolveHand(
 ): Promise<{ ok: true; hand: Hand; sshDest: string } | { ok: false; error: string }> {
   const resolved = await provider.resolve(ref);
   if (!resolved.ok) return resolved;
-  const target = handSsh(resolved.value, ref);
+  const target = handSsh(provider, resolved.value, ref);
   return target.ok ? { ok: true, hand: resolved.value, sshDest: target.sshDest } : target;
 }
 
@@ -1441,8 +1442,12 @@ export function execOnBase(
   return { ok: true, status: result.status ?? 255 };
 }
 
-function handSsh(hand: Hand, ref = handName(hand)): { ok: true; sshDest: string } | { ok: false; error: string } {
-  if (isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
+function handSsh(
+  provider: HandProvider,
+  hand: Hand,
+  ref = handName(hand),
+): { ok: true; sshDest: string } | { ok: false; error: string } {
+  if (isDockerHandProvider(provider) && isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
   return { ok: true, sshDest: hand.sshDest };
 }
@@ -1492,7 +1497,7 @@ async function runExec(tokens: string[], io: HandsIO, deps: HandsDeps, provider:
     const ran = execOnBase(deps.run, found.value, ["sh", "-lc", local], false);
     return ran.ok ? ran.status : failed(io, prefix, ran.error);
   }
-  const target = handSsh(found.value, parsed.ref);
+  const target = handSsh(provider, found.value, parsed.ref);
   if (!target.ok) return failed(io, prefix, target.error);
   const remote = parsed.project === undefined ? quoted : `cd ${handProjectPath(parsed.project)} && ${quoted}`;
   return runSsh(deps, provider, found.value, target.sshDest, remote);
@@ -1849,7 +1854,10 @@ function updateHand(
   prefix: string,
   bin: string,
 ): number {
-  const target = handSsh(hand);
+  if (!isDockerHandProvider(provider) && isBase(hand)) {
+    return failed(io, prefix, `hand ${handName(hand)} is a base; a console base has no agro CLI`);
+  }
+  const target = handSsh(provider, hand);
   if (!target.ok) return failed(io, prefix, target.error);
   const command = `${REMOTE_BIN} update --version ${deps.version}`;
   const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));

@@ -95,7 +95,9 @@ function harness(home: string, replies: Reply[], run: LifecycleRunner, overrides
   return { requests, io, deps, stdout: () => out.join(""), stderr: () => err.join(""), all: () => out.join("") + err.join("") };
 }
 
-const CREATED: Reply[] = [{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: RUNNING }];
+const BASE_NODE = { ...RUNNING, profile: "base", profileName: "base" };
+
+const CREATED: Reply[] =[{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: RUNNING }];
 
 describe("project slug and quoting", () => {
   it("accepts exactly one owner and one repo", () => {
@@ -157,17 +159,14 @@ describe("agro hands create --project", () => {
     expect(r.calls).toEqual([]);
   });
 
-  it.each([
-    ["--project", "--project needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand"],
-    ["--clone", "--clone needs sshd and agro, and a base has no sshd and no agro CLI; use --profile hand"],
-  ])("refuses --profile base with %s on the console before any request", async (flag, error) => {
+  it.each(["--project", "--clone"])("accepts --profile base with %s on the console and sets up the project over SSH", async (flag) => {
     const { home } = brainHome();
     const r = fakeRunner();
-    const h = harness(home, [...CREATED], r.run);
-    expect(await runHands(["create", "--profile", "base", flag, "acme/widget"], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe(`agro node create: ${error}\n`);
-    expect(h.requests).toEqual([]);
-    expect(r.calls).toEqual([]);
+    const h = harness(home, [{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: BASE_NODE }], r.run);
+    expect(await runHands(["create", "--profile", "base", flag, "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(h.requests[0]).toMatchObject({ method: "POST", body: { profile: "base" } });
+    expect(r.calls.filter((c) => c.cmd === "ssh")).toHaveLength(1);
+    expect(h.stderr()).not.toContain("base has no sshd");
   });
 
   it("exits with the push status when the push fails", async () => {
@@ -233,6 +232,23 @@ describe("agro hands exec", () => {
       },
     ]);
     expect(r.calls[0].args.some((arg) => arg.includes("BatchMode"))).toBe(false);
+  });
+
+  it("runs the command on a console base over SSH", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(3);
+    const h = harness(home, [{ status: 200, body: BASE_NODE }], r.run);
+    expect(await runHands(["exec", "#7", "--project", "acme/widget", "--", "pnpm", "test"], h.io, h.deps)).toBe(3);
+    expect(r.calls).toEqual([
+      {
+        cmd: "ssh",
+        args: [...SSH_OPTIONS, "--", "sandbox@calm-lynx", "cd projects/acme/widget && pnpm test"],
+        stdio: "inherit",
+        cwd: undefined,
+        gitSsh: undefined,
+      },
+    ]);
+    expect(h.stderr()).toBe("");
   });
 
   it("falls back to the console SSH host when the hand has no alias", async () => {
@@ -330,6 +346,23 @@ describe("agro hands fetch", () => {
       { cmd: "git", args: ["-C", project, "remote", "get-url", "hand-7"], stdio: "capture", cwd: undefined, gitSsh: undefined },
       { cmd: "git", args: ["-C", project, "fetch", "hand-7"], stdio: "inherit", cwd: undefined, gitSsh: GIT_SSH },
     ]);
+  });
+
+  it("fetches from a console base over SSH", async () => {
+    const { home, project } = brainHome();
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: BASE_NODE }], r.run);
+    expect(await runHands(["fetch", "calm-lynx", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(r.calls.at(-1)).toEqual({ cmd: "git", args: ["-C", project, "fetch", "hand-7"], stdio: "inherit", cwd: undefined, gitSsh: GIT_SSH });
+  });
+
+  it("refuses update on a console base before any SSH call", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: BASE_NODE }], r.run);
+    expect(await runHands(["update", "#7", "--provider", "console"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe("agro node update: hand calm-lynx is a base; a console base has no agro CLI\n");
+    expect(r.calls).toEqual([]);
   });
 
   it("fetches a remote that already points at the alias", async () => {

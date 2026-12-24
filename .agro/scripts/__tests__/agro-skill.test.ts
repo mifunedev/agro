@@ -204,14 +204,15 @@ describe("agro skill", () => {
   it("describes the docker and console profiles as current and a base as operator-requested", () => {
     const profiles = entrypoint.slice(entrypoint.indexOf("## Profiles and roles"), entrypoint.indexOf("## Select where work runs"));
     expect.soft(profiles).toContain("`base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default.");
-    expect.soft(profiles).toContain("On both providers, a `base` has no sshd and no `agro` CLI.");
+    expect.soft(profiles).toContain("A docker `base` has no sshd and no `agro` CLI. A console `base` is a hand without the `agro` CLI; it keeps sshd and Docker.");
+    expect.soft(profiles).not.toContain("On both providers, a `base` has no sshd");
     expect.soft(profiles).not.toContain("The console decides what");
     expect.soft(profiles).not.toMatch(/profile `agro`|`sandbox`/);
     expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
     expect.soft(profiles).toContain("Create a base only on operator request.");
     expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");
     expect.soft(node).not.toContain("Proposed");
-    expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a base.");
+    expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.");
     expect.soft(node).toContain("On a base, the CLI uses `docker exec` from the host or a brain");
   });
 

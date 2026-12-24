@@ -202,7 +202,6 @@ With a name, `agro node shell` resolves the name in this order:
 | A registered sandbox and no hand | run `docker exec -it -u sandbox <container> zsh` |
 | No registered sandbox and one hand with sshd | run `ssh -t <ssh options> -- <ssh destination>` with `zsh -l`, or with the login shell of the user when the hand has no `zsh` |
 | No registered sandbox and one docker base | run the same login shell through `docker exec -it --user sandbox -w /home/sandbox <container id>` |
-| No registered sandbox and one console base | exit 1 with `hand <name> is a base; a base has no sshd and no agro CLI` |
 | A registered sandbox and a hand | exit 1 with an `ambiguous` error that names the provider of the hand |
 | Hands of two or more providers | exit 1 with an `ambiguous` error that names each provider |
 | No sandbox and no hand | exit 1 with an error that lists the registered sandboxes, the hand names, and each failed provider |
@@ -210,9 +209,9 @@ With a name, `agro node shell` resolves the name in this order:
 
 - The SSH options are the options of `agro node exec`: the pinned host key
   alias, and the port of a host-mode docker hand.
-- A base has no sshd. Run `agro node shell <base>` for a docker base on the
-  host or a brain, where Docker is reachable. `agro node shell` refuses a
-  console base and exits 1.
+- A docker base has no sshd. Run `agro node shell <base>` for a docker base
+  on the host or a brain, where Docker is reachable. A console base keeps
+  sshd, so `agro node shell` opens an SSH login shell on it.
 - On a docker node or a console hand, the shell runs as the user `sandbox`
   with the home `/home/sandbox`.
 - On an exe.dev hand, the user comes from the SSH destination of the exe.dev
@@ -747,8 +746,8 @@ agro node update web --json   # one JSON line
   provider `<p>` only.
 - The command runs `agro update --version <brain version>` on the hand over
   SSH. The hand runs [the staged update](#the-staged-update).
-- The command refuses a base and exits 1, because a base has no sshd and no
-  `agro` CLI.
+- The command refuses a base and exits 1. A docker base has no sshd and no
+  `agro` CLI. A console base has no `agro` CLI.
 - On success, the command prints `<hand>: <old> -> <new>`, or
   `<hand>: already at <version>`, and exits 0.
 - When the hand needs a new image, the command prints
@@ -783,8 +782,9 @@ agro node update web --json   # one JSON line
   For a docker base, it runs the command through `docker exec` as the user `sandbox`.
   `--project` runs the command in the project folder of the hand.
   The hand itself supplies the isolation from the brain.
-- `create --project`, `create --clone`, `fetch`, and `update` refuse a base
-  and exit 1.
+- `create --project`, `create --clone`, `fetch`, and `update` refuse a docker
+  base and exit 1. A console base keeps sshd, so these verbs and `exec` use
+  SSH on it. `update` refuses a console base and exits 1.
 - `agro node fetch` runs `git fetch` for the brain remote in the brain project.
   Commit the result on the hand before you fetch. A fetch transfers commits only.
 - SSH uses the default brain key. The first contact accepts the host key, and
@@ -847,8 +847,8 @@ agro node update web --json   # one JSON line
   command prints `spec <spec> is not in the free tier; creating n4` and
   creates `n4`.
 - `create --profile base|hand|brain` sets the profile. The default is `hand`.
-  On both providers, a `base` has no sshd and no `agro` CLI. On both
-  providers, the old profiles `agro` and `sandbox` exit 1 before a request.
+  A console `base` is a hand without the `agro` CLI. It keeps sshd and
+  Docker. On both providers, the old profiles `agro` and `sandbox` exit 1 before a request.
   The error names the new profile: `brain` for `agro`, and `hand` for
   `sandbox`. `agro node list` shows the
   stored console profile, which can still be `agro` or `sandbox`.
@@ -940,8 +940,9 @@ agro node update web --json   # one JSON line
   docker providers refuse them and exit 1.
 - The console and docker providers take the profiles `base`, `hand`, and
   `brain`. The default is `hand`. On the console, each app flag requires
-  `brain`. A `base` has no sshd and no `agro` CLI. The exe.dev provider
-  refuses `--profile` and exits 1.
+  `brain`. A docker `base` has no sshd and no `agro` CLI. A console `base`
+  is a hand without the `agro` CLI. It keeps sshd and Docker. The exe.dev
+  provider refuses `--profile` and exits 1.
 
 ### exe.dev hands
 

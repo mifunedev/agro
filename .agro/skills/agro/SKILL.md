@@ -43,7 +43,7 @@ license: MIT
 
 ## Profiles and roles
 
-A node has one profile. `base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default. On both providers, a `base` has no sshd and no `agro` CLI.
+A node has one profile. `base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default. A docker `base` has no sshd and no `agro` CLI. A console `base` is a hand without the `agro` CLI; it keeps sshd and Docker.
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|
@@ -98,7 +98,7 @@ To change the purpose, run `agro node describe <node> "<text>" --provider <provi
 - `agro node shell <node>` opens a login shell on the node. Run it in Herdr, not in an attached shell.
 - `agro node exec <node> --project <owner>/<repo> -- <command>` runs one command and returns its exit status.
 - `agro node fetch <node> --project <owner>/<repo>` moves the committed results to the brain.
-- A base has no sshd and no `agro` CLI. `agro node shell` and `agro node exec` reach a base through `docker exec` from the host or a brain. `fetch`, `update`, `create --project`, and `create --clone` refuse a base.
+- `agro node shell` and `agro node exec` reach a docker base through `docker exec` from the host or a brain. `fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.
 - On a brain, the node verbs read projects at `<harness-root>/projects/<owner>/<repo>`.
   The help of the node verbs states how the CLI resolves `<harness-root>`.
   Run the `/worktrees` project clone from that harness root.
