@@ -21,8 +21,8 @@
         "`pnpm typecheck`, `pnpm build:harness`, and `npx vitest run .agro/cli` exit 0, apart from the failures in `evidence/baseline.md`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor at 34c6b619: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5310 passed, 3 failed (baseline clipboard, two baseline slack-lock US-009 signal cases), 3 skipped. Executed (worker red run, then green): own-brain destroy inside a brain prints hostOnlyBrainRefusal with and without --keep-volume (red with the operator message before the fix); create prints size: 2c/640m with --memory 640m and size: n4 without; missing-node destroy asks no question for no volume and for a kept volume; a fork image still gets the prompt. Advisor diff review: new read-only destroyTarget; every findContainer caller handles the new self kind; --json unchanged. Executed: git diff --name-only origin/development lists no hashed routing file and no cases.json. Reasoned: CHANGELOG Fixed entry has 197 characters and links #1836. Behavior note: destroy <missing> --keep-volume now reports the missing node in place of the keep-volume refusal.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/hands.ts",
@@ -30,7 +30,8 @@
         ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
         ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "34c6b619"
     },
     {
       "id": "US-002",
