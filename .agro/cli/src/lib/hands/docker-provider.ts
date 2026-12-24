@@ -265,7 +265,10 @@ export interface DockerHandProvider extends HandProvider {
   recreate(ref: string, discardContainerChanges: boolean, dockerSocket?: boolean): Promise<HandOutcome<Recreated>>;
   brain(ref: string, verb?: string): Promise<HandOutcome<BrainNode | undefined>>;
   destroyBrain(brain: BrainNode, keepVolume?: boolean): Promise<HandOutcome<void>>;
+  destroyTarget(ref: string): Promise<HandOutcome<DestroyTarget>>;
 }
+
+export type DestroyTarget = { kind: "self" } | { kind: "brain"; node: BrainNode } | { kind: "hand" } | { kind: "fork images" };
 
 export interface DockerDeps {
   run: LifecycleRunner;
@@ -394,7 +397,7 @@ interface Plan extends StartPlan {
   memTotal: number;
 }
 
-type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled"; error: string };
+type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled" | "self"; error: string };
 
 interface Created {
   containerId?: string;
@@ -781,8 +784,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return found.value.kind === "hand" ? { ok: true, value: found.value.container } : absent(found.value, ref);
   }
 
+  function itself(verb: string, ref: string): HandOutcome<Found> {
+    return { ok: true, value: { kind: "self", error: brainRefusal(verb, ref).error } };
+  }
+
   function findContainer(verb: string, ref: string): HandOutcome<Found> {
-    if (isBrainName(ref)) return brainRefusal(verb, ref);
+    if (isBrainName(ref)) return itself(verb, ref);
     const byName = containerName(ref);
     for (const target of FULL_ID.test(ref) ? [byName, ref] : [byName]) {
       const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
@@ -793,7 +800,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       const container = parseInspect(result.stdout);
       if (container === undefined) return fail(`docker container inspect returned malformed output for ${target}`);
       if (target === byName ? container.name !== target : container.id !== ref) continue;
-      if (isBrain(container)) return brainRefusal(verb, ref);
+      if (isBrain(container)) return itself(verb, ref);
       const { labeled, ...hand } = container;
       if (!labeled) {
         const error = `refusing to ${verb} ${container.name}: it is not labeled ${HAND_LABEL}`;
@@ -1187,14 +1194,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
     const started = startAdmitted(startPlan, image, created);
     if (!started.ok) return started;
-    if (profile === "base") return { ok: true, value: describe(started.value) };
+    const size = sizeLabel(startPlan.spec, startPlan);
+    if (profile === "base") return { ok: true, value: { ...describe(started.value), size } };
     const installed = volume === undefined ? installAgro(startPlan) : installMissingAgro(startPlan);
     if (!installed.ok) return installed;
     if (profile === "brain" && request.harness !== undefined) {
       const setUp = setUpBrain(name, request.harness);
       if (!setUp.ok) return setUp;
     }
-    return { ok: true, value: describe(started.value) };
+    return { ok: true, value: { ...describe(started.value), size } };
   }
 
   async function fork(ref: string, request: HandRequest): Promise<HandOutcome<ForkOutcome>> {
@@ -1268,6 +1276,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!mode.ok) return mode;
     const found = findContainer("recreate", ref);
     if (!found.ok) return found;
+    if (found.value.kind === "self") return absent(found.value, ref);
     const backup = HAND_NAME.test(ref) ? findBackup(ref) : { ok: true as const, value: undefined };
     if (!backup.ok) return backup;
     if (backup.value !== undefined) return restoreBackup(ref, backup.value, found.value);
@@ -1412,14 +1421,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const found = findContainer("destroy", ref);
     if (!found.ok) return found;
     if (found.value.kind !== "hand") {
-      const missing = absent(found.value, ref);
-      if (!HAND_NAME.test(ref)) return missing;
-      const leftover = handVolume(ref);
-      if (!leftover.ok) return leftover;
-      if (leftover.value) return fail(`${missing.error}; volume ${containerName(ref)} stays; ${volumeRemedy(ref)}`);
-      const images = removeForkImages(ref);
-      if (!images.ok) return images;
-      return images.value > 0 ? OK : missing;
+      const forks = leftForks(found.value, ref);
+      return forks.ok ? removeForkImages(ref, forks.value) : forks;
     }
     const { container } = found.value;
     const brain = brainOf(container);
@@ -1478,6 +1481,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!mode.ok) return mode;
     const found = findContainer(verb, ref);
     if (!found.ok) return found;
+    if (found.value.kind === "self") return fail(found.value.error);
     return found.value.kind === "hand" ? brainOf(found.value.container) : { ok: true, value: undefined };
   }
 
@@ -1487,15 +1491,44 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return keepVolume ? OK : voided(call(["volume", "rm", node.volume]));
   }
 
-  function removeForkImages(name: string): HandOutcome<number> {
+  function forkTags(name: string): HandOutcome<string[]> {
     const tags = call(["image", "ls", "--format", "{{.Tag}}", containerName(name)]);
     if (!tags.ok) return tags;
-    const forks = tags.value.split(/\s+/).filter((value) => value.startsWith("fork"));
-    for (const tag of forks) {
+    return { ok: true, value: tags.value.split(/\s+/).filter((value) => value.startsWith("fork")) };
+  }
+
+  function leftForks(found: Exclude<Found, { kind: "hand" }>, ref: string): HandOutcome<string[]> {
+    const missing = absent(found, ref);
+    if (found.kind === "self" || !HAND_NAME.test(ref)) return missing;
+    const leftover = handVolume(ref);
+    if (!leftover.ok) return leftover;
+    if (leftover.value) return fail(`${missing.error}; volume ${containerName(ref)} stays; ${volumeRemedy(ref)}`);
+    const forks = forkTags(ref);
+    if (!forks.ok) return forks;
+    return forks.value.length > 0 ? forks : missing;
+  }
+
+  function removeForkImages(name: string, tags: string[]): HandOutcome<void> {
+    for (const tag of tags) {
       const removed = removeImage(`${containerName(name)}:${tag}`);
       if (!removed.ok) return removed;
     }
-    return { ok: true, value: forks.length };
+    return OK;
+  }
+
+  async function destroyTarget(ref: string): Promise<HandOutcome<DestroyTarget>> {
+    const mode = ready(false);
+    if (!mode.ok) return mode;
+    const found = findContainer("destroy", ref);
+    if (!found.ok) return found;
+    if (found.value.kind === "self") return { ok: true, value: { kind: "self" } };
+    if (found.value.kind === "hand") {
+      const node = brainOf(found.value.container);
+      if (!node.ok) return node;
+      return { ok: true, value: node.value === undefined ? { kind: "hand" } : { kind: "brain", node: node.value } };
+    }
+    const forks = leftForks(found.value, ref);
+    return forks.ok ? { ok: true, value: { kind: "fork images" } } : forks;
   }
 
   function removeImage(image: string): HandOutcome<void> {
@@ -1556,5 +1589,6 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     destroy,
     brain,
     destroyBrain,
+    destroyTarget,
   };
 }
