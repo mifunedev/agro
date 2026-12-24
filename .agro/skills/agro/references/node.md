@@ -48,7 +48,7 @@ These operator requests select this route:
 
 - "Offload the current branch of mifunedev/<repo> to hand sbx-dev-001, run pnpm test, commit, and fetch it here."
 - "Run <command> on hand sbx-dev-001 in mifunedev/<repo>."
-- "Run the build and the tests on a fresh base, then destroy it." Follow [Run a build on a base](#run-a-build-on-a-base).
+- "Run the build and the tests on a fresh docker base, then destroy it." Follow [Run a build on a base](#run-a-build-on-a-base).
 - "List my nodes."
 - "Pause hand sbx-dev-001" and "Resume hand sbx-dev-001".
 - "Make agro-sbx-dev-001 a hand." This request enrolls an existing exe.dev VM.
@@ -211,7 +211,7 @@ Do not infer fork authority from permission to create a different node.
 
 ### Run a build on a base
 
-Use this procedure only when the operator requests a base. Run the commands on the host or on a brain.
+Use this procedure only when the operator requests a docker base. Run the commands on the host or on a brain.
 If the operator asks only for the destroy of a base, skip this procedure and follow [Cleanup](#cleanup).
 If the procedure stops before step 9, do not destroy the base, even when the request also asks for its destroy. Report that the base stays.
 These limits apply:
@@ -287,7 +287,7 @@ These limits apply:
 
 ## Verify
 
-For a base, inspect only the exit status of each command.
+For a docker base, inspect only the exit status of each command.
 For another node, inspect the execution exit code and fetched commits on the brain.
 The advisor, not the node, accepts the result.
 Run `agro node list` before finishing.

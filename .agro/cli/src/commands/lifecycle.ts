@@ -250,7 +250,8 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   }
   if (matches.length === 1 && matches[0].provider === "docker" && isBase(matches[0].hand)) {
     return shellToBase(opts, matches[0], { execOnBase, stoppedBase }, io);
-  }  if (matches.length === 1) return sshToHand(opts, matches[0], sshOptions, io);
+  }
+  if (matches.length === 1) return sshToHand(opts, matches[0], sshOptions, io);
   const sandboxes = listEntries();
   const hands = fanOut.rows.map((row) => handName(row.hand));
   const failed = fanOut.failures.map((failure) => failure.provider);

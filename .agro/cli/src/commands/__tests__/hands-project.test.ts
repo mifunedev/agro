@@ -97,7 +97,7 @@ function harness(home: string, replies: Reply[], run: LifecycleRunner, overrides
 
 const BASE_NODE = { ...RUNNING, profile: "base", profileName: "base" };
 
-const CREATED: Reply[] =[{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: RUNNING }];
+const CREATED: Reply[] = [{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: RUNNING }];
 
 describe("project slug and quoting", () => {
   it("accepts exactly one owner and one repo", () => {

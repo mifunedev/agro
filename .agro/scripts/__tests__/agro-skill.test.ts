@@ -221,7 +221,7 @@ describe("agro skill", () => {
   it("keeps a base out of the default order and gives it its own build procedure", () => {
     const select = entrypoint.slice(entrypoint.indexOf("## Select where work runs"), entrypoint.indexOf("## Reach a node"));
     expect.soft(select).toContain("Any other status does not count. A node with `PROFILE` `base` does not count.");
-    expect.soft(select).toContain("If that location is a base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
+    expect.soft(select).toContain("If that location is a docker base, follow [Run a build on a base](references/node.md#run-a-build-on-a-base) instead of steps 2 to 4.");
     const execute = node.slice(node.indexOf("\n## Execute"), node.indexOf("\n## Verify"));
     expect.soft(execute).toContain("For a docker base, follow only [Run a build on a base](#run-a-build-on-a-base).");
     const start = execute.indexOf("\n### Run a build on a base\n");
@@ -236,7 +236,7 @@ describe("agro skill", () => {
     const positions = commands.map((command) => procedure.indexOf(command));
     expect.soft(positions).not.toContain(-1);
     expect.soft(positions).toEqual([...positions].sort((a, b) => a - b));
-    expect.soft(procedure).toContain("Use this procedure only when the operator requests a base.");
+    expect.soft(procedure).toContain("Use this procedure only when the operator requests a docker base.");
     expect.soft(procedure).toContain("The push to GitHub needs operator authority.");
     expect.soft(procedure).toContain("A base has no GitHub credential, so the HTTPS clone works only for a public repository.");
     expect.soft(procedure).toContain("For a private repository, stop and ask the operator. Do not copy a credential to the base.");
