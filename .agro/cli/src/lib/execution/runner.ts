@@ -64,7 +64,7 @@ function recoveryRoute(): string {
   const bin = activeBin();
   if (invokedFromImage()) {
     return (
-      `the sandbox image ships this CLI; move the brain on the host (\`${bin} destroy <name> --keep-volume\`, then ` +
+      `the sandbox image ships this CLI; move the brain on the host (\`${bin} node destroy <name> --keep-volume\`, then ` +
       `\`${bin} node create --provider docker --name <name> --profile brain --volume <volume>\`), ` +
       `then \`${bin} node recreate <name>\``
     );

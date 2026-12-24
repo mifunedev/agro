@@ -365,7 +365,7 @@ describe("kept verbs still dispatch to their implementation", () => {
 
 describe("CLI source names no retired verb outside the refusal", () => {
   it("has no `agro <verb>` or `${bin} <verb>` caller of a retired verb", () => {
-    const pattern = /(\bagro|\$\{[^}]*\}) (sandbox|stop|logs|ps)\b/;
+    const pattern = /(\bagro|\$\{[^}]*\}) (sandbox|stop|logs|ps|hands|shell|destroy)\b/;
     const offenders: string[] = [];
     for (const rel of readdirSync(SRC, { recursive: true, encoding: "utf8" })) {
       if (!rel.endsWith(".ts") || rel.split("/").includes("__tests__") || rel === "retired-verbs.ts") continue;
