@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1820-secret-guard-env-glob",
+  "description": "The secret-path guard denies the search filter *.env and similar globs that select env files.",
+  "review": true,
+  "pr": 1831,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Deny each search filter that selects an env file",
+      "description": "As an operator, I want the secret-path guard to deny the search filter `*.env` so that an agent cannot search the content of env files.",
+      "acceptanceCriteria": [
+        "The `deny-secret-paths.sh glob input` block of `.agro/scripts/__tests__/agy-hooks.test.ts` has `deny` cases for `\"*.env\"`, `[\"*.env\"]`, `\"**/*.env\"`, `\"*.env*\"`, and `\"{a,.env}\"`. These cases fail on `41cc2f48` and pass after the change.",
+        "The same block has `allow` cases for `\"*.example.env\"` and `\"*.environment.ts\"`. These cases pass before and after the change.",
+        "Each existing case of the block keeps its result.",
+        "`hooks.test.ts` and `agy-hooks.test.ts` pass in full.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` › `### Fixed` that links #1820.",
+        "Typecheck passes."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor on c45564b9: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5266 passed, 2 failed (baseline clipboard and slack-lock SIGINT), 3 skipped. Worker red run: the 5 new deny cases failed and the 2 allow cases passed on the plan commit; green: agy-hooks and hooks tests 494 of 494. Reasoned: the pattern keeps the old part and adds a glob-only part that needs a non-alphanumeric character after .env, so *.environment.ts stays allowed. CHANGELOG has one Fixed entry for #1820.",
+      "dependsOn": [],
+      "files": [
+        ".agro/hooks/deny-secret-paths.sh",
+        ".agro/scripts/__tests__/agy-hooks.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "c45564b9"
+    }
+  ],
+  "reviewed": "dbd9f87b7a12dd3e69965d31155818f7ff0ab6da"
+}

@@ -12,7 +12,7 @@ mapfile -t paths < <(jq -r '
 
 OPERATOR_PATH='(^|/)\.config(/|$)|(^|/)settings\.local\.json$'
 
-DENY_PATH='(^|/)\.env([^/]*)?$'
+DENY_PATH='(^|/)\.env([^/]*)?$|[*?{,]\.env([^/[:alnum:]][^/]*)?$'
 DENY_PATH+='|\.pem$'
 DENY_PATH+='|\.key$'
 DENY_PATH+='|\.cert$'
