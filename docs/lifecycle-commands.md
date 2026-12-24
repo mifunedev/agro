@@ -854,7 +854,8 @@ agro node update web --json   # one JSON line
   `profileName` of the console: `base`, `hand`, or `brain`. For any other
   value, the list shows `-`.
 - `--docker`, `--t3`, and `--code-server` turn on Docker, T3, and
-  code-server. Each of the three flags requires `--profile brain`. A `base`
+  code-server. Each of the three flags requires `--profile brain`. A brain
+  token cannot create `--profile brain`; use `--operator`. A `base`
   refuses `--desktop` and `--disposable` before a request.
 - `create --desktop` adds the desktop tool to a hand or a brain.
   The request sends the console role tools and no `docker` field:
