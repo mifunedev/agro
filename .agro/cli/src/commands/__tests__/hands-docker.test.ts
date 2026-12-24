@@ -1415,7 +1415,7 @@ describe("agro hands create --docker-socket on the host", () => {
   it("documents create --profile brain and the --docker-socket alias in the help", () => {
     const help = handsHelp("agro");
     expect(help).toContain("agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base|hand|brain]");
-    expect(help).toContain("[--profile agro|sandbox]");
+    expect(help).toContain("agro node create [--name <name>] [--spec <spec>] [--profile base|hand|brain]");
     expect(help).toContain("`create --profile brain` creates a brain");
     expect(help).toContain("`--docker-socket` is an alias of `--profile brain` for one release.");
     expect(help).toContain("The profile defaults to hand.");
