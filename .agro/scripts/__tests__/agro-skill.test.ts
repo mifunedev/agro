@@ -201,9 +201,10 @@ describe("agro skill", () => {
     expect.soft(entrypoint).not.toContain("Until E7 merges");
   });
 
-  it("describes the docker profiles as current and a base as operator-requested", () => {
+  it("describes the docker and console profiles as current and a base as operator-requested", () => {
     const profiles = entrypoint.slice(entrypoint.indexOf("## Profiles and roles"), entrypoint.indexOf("## Select where work runs"));
-    expect.soft(profiles).toContain("`base`, `hand`, and `brain` are docker profiles, and `hand` is the docker default.");
+    expect.soft(profiles).toContain("`base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default.");
+    expect.soft(profiles).not.toMatch(/profile `agro`|`sandbox`/);
     expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
     expect.soft(profiles).toContain("Create a base only on operator request.");
     expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");

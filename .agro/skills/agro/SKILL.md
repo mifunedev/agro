@@ -43,7 +43,7 @@ license: MIT
 
 ## Profiles and roles
 
-A node has one profile. `base`, `hand`, and `brain` are docker profiles, and `hand` is the docker default. A console node has the profile `agro` or `sandbox`, and `sandbox` is the console default.
+A node has one profile. `base`, `hand`, and `brain` are the docker and console profiles, and `hand` is the default. The console decides what a console `base` holds.
 
 | Profile | Role | `agro` CLI on the node |
 |---|---|---|

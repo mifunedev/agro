@@ -11,10 +11,12 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Changed
 
 - Default Claude Code to `claude-opus-5-6[1m]` and Codex to `gpt-6.3-astra`, which needs Codex 0.178.0 or later ([#1829](https://github.com/mifunedev/agro/issues/1829)).
+- Send the console profiles `base`, `hand`, and `brain` from `agro node create`, default to `hand`, and refuse the old profiles `agro` and `sandbox` with the new name ([#1832](https://github.com/mifunedev/agro/issues/1832)).
 
 ### Fixed
 
 - Deny search filters such as `*.env` and `{a,.env}` in the secret-path guard, so agents cannot search the content of env files ([#1820](https://github.com/mifunedev/agro/issues/1820)).
+- Drain stdout and stderr before the CLI exits, so a pipe gets the full `agro node --help`, and correct the help scope of `--profile` and `--project` ([#1813](https://github.com/mifunedev/agro/issues/1813)).
 
 ## [0.53.0] - 2026-12-22
 
