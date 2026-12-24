@@ -114,6 +114,7 @@ interface FakeOptions {
   marks?: Record<string, string>;
   imageMissing?: boolean;
   imageUser?: string;
+  userInspect?: RunResult;
   diff?: string;
   live?: boolean;
   installSet?: string;
@@ -202,7 +203,9 @@ function fakeDocker(options: FakeOptions = {}) {
       const found = hands[index];
       if (found === undefined) return noSuch(target);
       if (args[3] === INSPECT_FORMAT) return inspectLine(found);
-      if (args[3] === NODE_USER_FORMAT) return ok(`${found.user ?? ""}\n`);
+      if (args[3] === NODE_USER_FORMAT) {
+        return options.userInspect ?? ok(`${found.user ?? ""}\n`);
+      }
       if (args[3] === NODE_BRAIN_FORMAT) return ok(`/${found.name}\t${found.name}\t1\t/home/sandbox,/var/run/docker.sock,\tagro-hands \n`);
       if (args[3] === MOUNTS_FORMAT) return ok(`${mountsJson(found)}\n`);
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
@@ -1921,6 +1924,16 @@ describe("agro node exec, fetch, and update on a docker base", () => {
     const h = harness(r.run);
     expect(await runHands(["exec", "bb", "--", "true"], h.io, h.deps)).toBe(0);
     expect(execCalls(r.calls)).toEqual([["exec", "-i", "--user", "mifune", "-w", "/home/mifune", ID, "sh", "-lc", "true"]]);
+  });
+
+  it("fails exec on a base whose label read fails with the docker error and runs no exec", async () => {
+    const r = fakeDocker({ hands: [{ ...BASE, user: "mifune" }], userInspect: { status: 1, stdout: "", stderr: "Error response from daemon: i/o timeout\n" } });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "bb", "--", "true"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(
+      `agro node exec: could not read the agro.node.user label of container ${ID}: docker container inspect failed with status 1: Error response from daemon: i/o timeout\n`,
+    );
+    expect(execCalls(r.calls)).toEqual([]);
   });
 
   it("changes to the project path first with --project", async () => {

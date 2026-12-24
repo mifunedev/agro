@@ -1455,7 +1455,9 @@ export function execOnBase(
       error: `hand ${handName(hand)} is a base; run shell and exec on a base from the host or a brain, where Docker is reachable: ${reachable.error}`,
     };
   }
-  const user = containerUser(run, hand.id);
+  const labeled = containerUser(run, hand.id);
+  if (!labeled.ok) return labeled;
+  const user = labeled.value;
   const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", user, "-w", nodeHome(user), hand.id, ...argv], {
     stdio: "inherit",
   });

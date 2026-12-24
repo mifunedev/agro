@@ -235,7 +235,7 @@ describe("runShell", () => {
   it("prints the install hint (after docker's own error) and propagates a non-zero exit", () => {
     vi.stubEnv("SANDBOX_NAME", "");
     makeRepo();
-    const { run } = makeRunner([{ status: 126 }]);
+    const { run } = makeRunner([{ status: 0, stdout: "\n" }, { status: 126 }]);
     const { err, io } = makeIo();
 
     expect(runShell({ bin: "agro", ...entry, run }, io)).toBe(126);

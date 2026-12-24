@@ -261,7 +261,6 @@ describe("DockerComposeExecutionTarget.status", () => {
 describe("DockerComposeExecutionTarget.nodeUser", () => {
   it.each([
     ["an unlabeled", { status: 0, stdout: "\n" }, "sandbox"],
-    ["a missing", { status: 1, stdout: "", stderr: "No such container" }, "sandbox"],
     ["a labeled", { status: 0, stdout: "mifune\n" }, "mifune"],
   ] as const)("reads %s container label once", (_kind, label, user) => {
     const { calls, run } = makeRunner([label]);
@@ -276,6 +275,21 @@ describe("DockerComposeExecutionTarget.nodeUser", () => {
         opts: { stdio: "capture" },
       },
     ]);
+  });
+
+  it("throws the docker error of a failed label read, caches nothing, and reads the label user on the next call", () => {
+    const { calls, run } = makeRunner([
+      { status: 1, stdout: "", stderr: "Error response from daemon: i/o timeout\n" },
+      { status: 0, stdout: "mifune\n" },
+    ]);
+    const target = new DockerComposeExecutionTarget({ projectRoot: makeRepo(), container: "my-box", run });
+
+    expect(() => target.nodeUser()).toThrow(
+      "could not read the agro.node.user label of container my-box: docker container inspect failed with status 1: Error response from daemon: i/o timeout",
+    );
+    expect(target.nodeUser()).toBe("mifune");
+    expect(target.nodeUser()).toBe("mifune");
+    expect(calls).toHaveLength(2);
   });
 });
 

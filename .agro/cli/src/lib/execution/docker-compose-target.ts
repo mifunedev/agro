@@ -96,7 +96,15 @@ export class DockerComposeExecutionTarget implements ExecutionTarget {
   }
 
   nodeUser(): string {
-    this.user ??= containerUser(this.run, this.requireContainer());
+    if (this.user !== undefined) return this.user;
+    const name = this.requireContainer();
+    const labeled = containerUser((cmd, args, opts) => {
+      const r = this.run(cmd, args, opts);
+      assertSpawned(r, `docker container inspect ${name}`);
+      return r;
+    }, name);
+    if (!labeled.ok) throw new Error(labeled.error);
+    this.user = labeled.value;
     return this.user;
   }
 

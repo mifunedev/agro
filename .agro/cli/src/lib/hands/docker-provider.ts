@@ -578,14 +578,17 @@ export function isDockerHandProvider(provider: HandProvider): provider is Docker
   return "brain" in provider && "destroyBrain" in provider;
 }
 
-export function containerUser(run: LifecycleRunner, id: string): string {
+export function containerUser(run: LifecycleRunner, id: string): HandOutcome<string> {
   const read = docker(run, ["container", "inspect", "--format", NODE_USER_FORMAT, id]);
-  return nodeUserOf(succeeded(read) ? read.stdout : undefined);
+  if (succeeded(read)) return { ok: true, value: nodeUserOf(read.stdout) };
+  return fail(`could not read the ${NODE_USER_LABEL} label of container ${id}: ${failure("container inspect", read)}`);
 }
 
 export function handInstallSet(run: LifecycleRunner, hand: Hand): InstallSet | null {
   if (hand.status !== "running") return null;
-  const user = containerUser(run, hand.id);
+  const labeled = containerUser(run, hand.id);
+  if (!labeled.ok) return null;
+  const user = labeled.value;
   const read = docker(run, ["exec", "--user", user, hand.id, "cat", `${nodeHome(user)}/${INSTALL_SET}`]);
   if (!succeeded(read)) return null;
   const parsed = parseInstallSet(read.stdout ?? "");

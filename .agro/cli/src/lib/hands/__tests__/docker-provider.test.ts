@@ -4343,7 +4343,25 @@ describe("docker provider node user", () => {
     });
     handInstallSet(run, { ...(result.ok ? result.value : ({} as Hand)), status: "running" });
     expect(calls.at(-1)?.args).toEqual(["exec", "--user", "mifune", ID, "cat", "/home/mifune/.agro/install-set.json"]);
-    expect(containerUser(run, ID)).toBe(NODE_USER);
+    expect(containerUser(run, ID)).toEqual({ ok: true, value: NODE_USER });
+  });
+
+  it("maps a successful inspect with an empty label to sandbox", () => {
+    const { run } = fakeRunner({ [key("container", "inspect", "--format", NODE_USER_FORMAT, ID)]: ok("\n") });
+    expect(containerUser(run, ID)).toEqual({ ok: true, value: LEGACY_NODE_USER });
+  });
+
+  it("fails a label read whose inspect fails, names the container and the docker error, and runs no exec", () => {
+    const { run, calls } = fakeRunner({
+      [key("container", "inspect", "--format", NODE_USER_FORMAT, ID)]: { status: 1, stdout: "", stderr: "Error response from daemon: i/o timeout\n" },
+    });
+    expect(containerUser(run, ID)).toEqual({
+      ok: false,
+      error: `could not read the agro.node.user label of container ${ID}: docker container inspect failed with status 1: Error response from daemon: i/o timeout`,
+    });
+    const hand: Hand = { id: ID, label: "alpha", index: null, alias: "alpha", name: "alpha", profile: "hand", status: "running", spec: "n4", sshHost: null, sshDest: null, hostKeyAlias: ID, remoteName: null };
+    expect(handInstallSet(run, hand)).toBeNull();
+    expect(calls.some((c) => c.args[0] === "exec")).toBe(false);
   });
 
   it("lists each node with the user of its label and sandbox for an unlabeled node", async () => {
