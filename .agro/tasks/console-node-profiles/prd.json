@@ -33,6 +33,8 @@
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/__tests__/console-api.test.ts",
+        ".agro/cli/src/lib/console-api.ts",
         ".agro/cli/src/lib/hands/__tests__/console-provider.test.ts",
         ".agro/cli/src/lib/hands/console-provider.ts",
         ".agro/cli/src/lib/hands/provider.ts"
