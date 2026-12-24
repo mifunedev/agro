@@ -23,9 +23,12 @@ When AGRO_NODE_HOME is unset in the environment and the env files, the script
 exports it as /home/<user> from the label agro.node.user of the sandbox image
 (AGRO_SANDBOX_IMAGE, else sandbox-<SANDBOX_NAME>). An image without the label
 gives /home/sandbox. An image that is not present locally gives /home/mifune.
-For up, pull, create, and run without --print-argv, an absent image other than
-the local build tag sandbox-<SANDBOX_NAME> is pulled first and then inspected;
-a failed pull keeps /home/mifune and prints a note on stderr.
+For up, pull, create, and run without --print-argv, an image other than the
+local build tag sandbox-<SANDBOX_NAME> follows the compose pull policy
+(AGRO_PULL_POLICY, else the pull_policy default of docker-compose.yml) before
+the label is read: always pulls first, missing pulls only an absent image, and
+never does not pull. An image that stays absent gives /home/mifune and a note
+on stderr. With build or --build, the local build tag gives /home/mifune.
 EOF
 }
 
@@ -196,22 +199,57 @@ image_label_user() {
   docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1" 2>/dev/null
 }
 
-image_node_home() {
-  local image="$1" may_pull="$2" user
-  command -v docker >/dev/null 2>&1 || { printf '/home/mifune\n'; return 0; }
-  if ! user=$(image_label_user "$image"); then
-    if [ "$may_pull" -eq 1 ] && docker pull --quiet "$image" >/dev/null 2>&1 && user=$(image_label_user "$image"); then
-      :
-    else
-      [ "$may_pull" -eq 0 ] || printf 'note: could not pull %s to read its agro.node.user label; using AGRO_NODE_HOME=/home/mifune\n' "$image" >&2
-      printf '/home/mifune\n'
-      return 0
-    fi
+compose_pull_policy() {
+  local policy=${AGRO_PULL_POLICY:-$(read_env_value AGRO_PULL_POLICY)}
+  if [ -z "$policy" ]; then
+    policy=$(sed -n 's/^[[:space:]]*pull_policy:[[:space:]]*\${AGRO_PULL_POLICY:-\([A-Za-z_]*\)}.*/\1/p' \
+      "$(compose_path ".devcontainer/docker-compose.yml")" 2>/dev/null | head -n 1)
   fi
-  case "$user" in
-    ""|"<no value>") user=sandbox ;;
+  printf '%s\n' "${policy:-missing}"
+}
+
+label_home() {
+  case "$1" in
+    ""|"<no value>") printf '/home/sandbox\n' ;;
+    *) printf '/home/%s\n' "$1" ;;
   esac
-  printf '/home/%s\n' "$user"
+}
+
+image_node_home() {
+  local image="$1" pull="$2" user
+  command -v docker >/dev/null 2>&1 || { printf '/home/mifune\n'; return 0; }
+  if [ "$pull" = always ] && docker pull --quiet "$image" >/dev/null 2>&1; then
+    pull=none
+  fi
+  if user=$(image_label_user "$image"); then
+    label_home "$user"
+    return 0
+  fi
+  if [ "$pull" = missing ] && docker pull --quiet "$image" >/dev/null 2>&1 && user=$(image_label_user "$image"); then
+    label_home "$user"
+    return 0
+  fi
+  case "$pull" in
+    never) printf 'note: %s is not present locally and AGRO_PULL_POLICY=never; using AGRO_NODE_HOME=/home/mifune\n' "$image" >&2 ;;
+    always|missing) printf 'note: could not pull %s to read its agro.node.user label; using AGRO_NODE_HOME=/home/mifune\n' "$image" >&2 ;;
+  esac
+  printf '/home/mifune\n'
+}
+
+starts_container() {
+  case "${1:-}" in
+    up|pull|create|run) return 0 ;;
+  esac
+  return 1
+}
+
+builds_image() {
+  local arg
+  [ "${1:-}" = build ] && return 0
+  for arg in "$@"; do
+    [ "$arg" = --build ] && return 0
+  done
+  return 1
 }
 
 node_home=${AGRO_NODE_HOME:-$(read_env_value AGRO_NODE_HOME)}
@@ -219,13 +257,19 @@ if [ -z "$node_home" ]; then
   build_tag="sandbox-$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
   sandbox_image=${AGRO_SANDBOX_IMAGE:-$(read_env_value AGRO_SANDBOX_IMAGE)}
   sandbox_image=${sandbox_image:-$build_tag}
-  may_pull=0
-  if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ]; then
-    case "${1:-}" in
-      up|pull|create|run) may_pull=1 ;;
+  pull=none
+  if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ] && starts_container "$@"; then
+    case "$(compose_pull_policy)" in
+      always) pull=always ;;
+      never) pull=never ;;
+      *) pull=missing ;;
     esac
   fi
-  node_home=$(image_node_home "$sandbox_image" "$may_pull")
+  if [ "$sandbox_image" = "$build_tag" ] && builds_image "$@"; then
+    node_home=/home/mifune
+  else
+    node_home=$(image_node_home "$sandbox_image" "$pull")
+  fi
   export AGRO_NODE_HOME="$node_home"
 fi
 

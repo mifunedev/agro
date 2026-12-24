@@ -525,7 +525,7 @@ describe("scripts/docker-compose.sh — config discovery", () => {
 });
 
 describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => {
-  type ImageState = "labeled" | "unlabeled" | "absent" | "pullable" | "unpullable";
+  type ImageState = "labeled" | "unlabeled" | "absent" | "pullable" | "unpullable" | "stale";
   const LABEL_FORMAT = '{{ index .Config.Labels "agro.node.user" }}';
 
   beforeEach(() => {
@@ -545,7 +545,7 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
         `printf 'AGRO_NODE_HOME=%s\\n' "\${AGRO_NODE_HOME:-}" >> ${JSON.stringify(log)}`,
         `pulled=${JSON.stringify(`${log}.pulled`)}`,
         'if [ "$1" = "pull" ]; then',
-        `  [ ${JSON.stringify(state)} = pullable ] || { echo 'pull access denied' >&2; exit 1; }`,
+        `  case ${JSON.stringify(state)} in pullable|stale) ;; *) echo 'pull access denied' >&2; exit 1 ;; esac`,
         '  : > "$pulled"',
         "  exit 0",
         "fi",
@@ -554,6 +554,7 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
         "    labeled) printf 'mifune\\n' ;;",
         "    unlabeled) printf '\\n' ;;",
         '    pullable) [ -f "$pulled" ] || exit 1; printf \'\\n\' ;;',
+        '    stale) if [ -f "$pulled" ]; then printf \'mifune\\n\'; else printf \'\\n\'; fi ;;',
         '    absent|unpullable) printf \'Error response from daemon: No such image: %s\\n\' "${@: -1}" >&2; exit 1 ;;',
         "  esac",
         "fi",
@@ -572,7 +573,7 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
   ): { status: number | null; stdout: string; stderr: string; calls: string[] } {
     const fake = fakeDocker(state);
     const childEnv: NodeJS.ProcessEnv = { ...process.env, PATH: `${fake.bin}:${process.env.PATH}`, ...env };
-    for (const key of ["AGRO_SANDBOX_IMAGE", "SANDBOX_NAME"]) if (!(key in env)) delete childEnv[key];
+    for (const key of ["AGRO_SANDBOX_IMAGE", "SANDBOX_NAME", "AGRO_PULL_POLICY"]) if (!(key in env)) delete childEnv[key];
     const result = spawnSync("bash", [SCRIPT, "--repo-dir", tmp, ...args], { encoding: "utf8", env: childEnv });
     const calls = existsSync(fake.log) ? readFileSync(fake.log, "utf8").trimEnd().split("\n") : [];
     return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls };
@@ -685,6 +686,78 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe("AGRO_NODE_HOME=/home/mifune\n");
     expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+  });
+
+  const pulls = (calls: string[]): string[] => calls.filter((call) => call.startsWith("pull|"));
+  const REF = "ghcr.io/example/agro:latest";
+
+  it("with AGRO_PULL_POLICY=always pulls a stale local image first, so the pulled label decides", () => {
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF, AGRO_PULL_POLICY: "always" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.calls.slice(0, 2)).toEqual([
+      `pull|--quiet|${REF}|AGRO_NODE_HOME=`,
+      `image|inspect|--format|${LABEL_FORMAT}|${REF}|AGRO_NODE_HOME=`,
+    ]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("takes the always default from the pull_policy of the compose file in use", () => {
+    writeFileSync(
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "services:\n  sandbox:\n    pull_policy: ${AGRO_PULL_POLICY:-always}\n",
+    );
+
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF }, ["up", "-d"]);
+
+    expect(result.calls[0]).toBe(`pull|--quiet|${REF}|AGRO_NODE_HOME=`);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("reads AGRO_PULL_POLICY from the env file", () => {
+    writeFileSync(path.join(tmp, ".env"), "AGRO_PULL_POLICY=always\n");
+
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF }, ["up"]);
+
+    expect(result.calls[0]).toBe(`pull|--quiet|${REF}|AGRO_NODE_HOME=`);
+  });
+
+  it("with the missing default keeps a present stale image and does not pull", () => {
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF }, ["up", "-d"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("with AGRO_PULL_POLICY=never never pulls an absent image and gives /home/mifune with a note", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF, AGRO_PULL_POLICY: "never" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.stderr).toBe(
+      `note: ${REF} is not present locally and AGRO_PULL_POLICY=never; using AGRO_NODE_HOME=/home/mifune\n`,
+    );
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it.each([["up", "--build", "-d"], ["build"]])(
+    "%s on the local build tag ignores the stale local label and gives /home/mifune without a pull",
+    (...args) => {
+      const result = resolve("stale", { AGRO_PULL_POLICY: "always" }, args);
+
+      expect(result.status, result.stderr).toBe(0);
+      expect(pulls(result.calls)).toEqual([]);
+      expect(result.calls.filter((call) => call.startsWith("image|"))).toEqual([]);
+      expect(result.calls.at(-1)).toContain(`|${args.join("|")}|AGRO_NODE_HOME=/home/mifune`);
+    },
+  );
+
+  it("never pulls the local build tag even with AGRO_PULL_POLICY=always", () => {
+    const result = resolve("stale", { AGRO_PULL_POLICY: "always" }, ["up", "-d"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
   });
 
   it("does not pull for a verb that starts nothing", () => {
