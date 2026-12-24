@@ -105,8 +105,8 @@
         "All 17 cases match, and the total cost is 13 USD or less. On a mismatch or a cost above the cap, the advisor sets `blocked` and stops."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor. Executed: freeze at b1414280 (instructionSha256 a54564a2..., casesSha256 dd9ee867...); run 1 8 exit 0 (5.4503 USD); cap check 5.4503 + 9 x 0.7079 = 11.82 < 13; run 9 17 exit 0; total 11.3697598 USD; 17 of 17 match; every result file names only claude-opus-5-5. Executed: build exit 0 wrote decisions.json; sandbox-routing.test.ts 33 of 33 passed. Executed: ste-check on evidence/replay.md no findings. One paid replay, no second run.",
       "dependsOn": ["US-002"],
       "files": [
         ".agro/tasks/remove-node-aliases/evidence/replay.md",
