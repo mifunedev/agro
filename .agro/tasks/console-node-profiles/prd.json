@@ -4,6 +4,7 @@
   "branchName": "feat/1832-console-node-profiles",
   "description": "C2: the console create request uses the profiles base, hand, and brain; agro and sandbox are refused; #1813 help through a pipe.",
   "review": true,
+  "pr": 1833,
   "userStories": [
     {
       "id": "US-001",
