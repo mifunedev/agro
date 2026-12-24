@@ -88,6 +88,7 @@ function setup(script: Script, over: Partial<DockerDeps> = {}) {
     [mounts(ID2)]: ok("[]\n"),
     [limits(ID)]: measured(2, 4),
     [limits(ID2)]: measured(2, 4),
+    [IMAGE_INSPECT]: ok("sha256:abc\n"),
     [IMAGE_USER]: ok("\n"),
     ...script,
   });
@@ -4382,6 +4383,45 @@ describe("docker provider node user", () => {
     expect(dockerRuns(calls)).toEqual([mifuneArgv]);
     expect(labelValues(mifuneArgv)).toContain("agro.node.user=mifune");
     expect(mifuneArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/mifune"]));
+  });
+
+  const absentImageRecreate = (extra: Script = {}): Script => ({
+    [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "host" }),
+    [inspect("agro-hand-alpha-recreate-old")]: noSuch("agro-hand-alpha-recreate-old"),
+    [volumeLabels("alpha")]: ok("1\talpha\n"),
+    [key("diff", ID)]: ok("C /home/sandbox\n"),
+    [IMAGE_INSPECT]: { status: 1, stderr: "Error: No such image\n" },
+    [PULL]: ok(),
+    [IMAGE_USER]: ok(`${NODE_USER}\n`),
+    [key("stop", ID)]: ok(),
+    [key("rename", ID, "agro-hand-alpha-recreate-old")]: ok(),
+    [key(...mifuneArgv)]: ok(`${ID2}\n`),
+    [probe("alpha")]: ok(),
+    [userSeed("alpha", NODE_USER)]: ok(),
+    [key("rm", ID)]: ok(),
+    [port("alpha")]: ok("127.0.0.1:49300\n"),
+    ...extra,
+  });
+
+  it("pulls an absent image tag at recreate, then reads its label and mounts /home/<label user>", async () => {
+    const { provider, calls, temps } = setup(absentImageRecreate());
+    const result = await provider.recreate("alpha", false);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", hand: { sshDest: "mifune@127.0.0.1" } } });
+    const keys = calls.map((c) => key(...c.args));
+    expect(keys.indexOf(IMAGE_INSPECT)).toBeLessThan(keys.indexOf(PULL));
+    expect(keys.indexOf(PULL)).toBeLessThan(keys.indexOf(IMAGE_USER));
+    expect(keys.indexOf(IMAGE_USER)).toBeLessThan(keys.indexOf(key(...mifuneArgv)));
+    expect(calls.find((c) => c.args[0] === "pull")?.env).toMatchObject({ DOCKER_CONFIG: TMP });
+    expect(temps.removed).toEqual([TMP]);
+    expect(dockerRuns(calls)).toEqual([mifuneArgv]);
+    expect(mifuneArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/mifune"]));
+  });
+
+  it("fails a recreate whose absent image does not pull and changes nothing", async () => {
+    const { provider, calls } = setup(absentImageRecreate({ [PULL]: { status: 1, stderr: "Error: manifest unknown\n" } }));
+    expect(await provider.recreate("alpha", false)).toEqual({ ok: false, error: "docker pull failed with status 1: Error: manifest unknown" });
+    expect(calls.some((c) => ["stop", "rename", "run", "rm"].includes(c.args[0]))).toBe(false);
+    expect(calls.some((c) => key(...c.args) === IMAGE_USER)).toBe(false);
   });
 
   it("forks a labeled source as its user", async () => {

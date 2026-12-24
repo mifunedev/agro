@@ -1347,6 +1347,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
     const size = measuredSize(old);
     if (!size.ok) return size;
+    const pulled = ensureImage(image);
+    if (!pulled.ok) return pulled;
     const user = imageUser(image);
     if (!user.ok) return user;
     const dockerSocket = profile === "brain";
