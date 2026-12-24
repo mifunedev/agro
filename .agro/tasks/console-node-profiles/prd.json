@@ -119,5 +119,6 @@
       ],
       "commit": "be689278"
     }
-  ]
+  ],
+  "blocked": "Operator decision needed (2026-12-24). agro-console #1073 (e100801e) put the base category on console development: a console base is a hand without the agro CLI; it keeps sshd and Docker. The console API returns profile (stored: sandbox or agro) and a new profileName (base, hand, brain). C2 at 0e0eaa5d contradicts this: (1) the frozen text in SKILL.md, docs/lifecycle-commands.md and the help says that on both providers a base has no sshd and no agro CLI; (2) handSsh, node shell and the create --project/--clone checks treat a console base as having no sshd; (3) console-provider toHand reads profile, not profileName, so the runtime base checks never match a console node and agro node list shows sandbox or agro. The fix edits hashed files, so it needs a second paid replay of about 11.5 USD; 11.45555 USD of the 13 USD cap is spent. Options: A (recommended) approve a repair plus a second replay with a new 13 USD cap; B merge as is and fix later; C hold C2."
 }
