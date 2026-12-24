@@ -102,8 +102,8 @@
         "`pnpm exec vitest run .agro/cli` exits 0, except for the baseline failures. Typecheck passes."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Accepted by the advisor at b5005c3c. Executed: pnpm run typecheck exit 0; vitest .agro/cli: 2997 passed, 4 failed (bundle-identity baseline, 3 harness-catalog owned by US-004). Executed (worker tests, rerun by the advisor): node-user.ts maps absent, empty, and invalid labels to sandbox; create reads the image label after ensureImage, mounts /home/<user>, writes --label agro.node.user; unlabeled inspect gives --user sandbox, sandbox@<host>, /home/sandbox; recreate of an unlabeled node on a mifune-labeled image mounts /home/mifune and writes the label; ssh argv to a labeled node is -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<id> -- mifune@<host>; create --project set-url from sandbox@ to mifune@ with the previous URL; fetch prints the set-url fix; list --provider docker --json keeps its 10 keys and types. Reasoned: docker list --json has no ssh key and docker create refuses --json, so the label user appears in the ssh destination of exec, shell, and fetch. Reasoned: console-provider.ts unchanged. Reasoned (advisor read): recreate keeps the image ref of the old container, so a node adopts mifune when the ref resolves to a labeled image. Review repair round 1 at 51528797: recreate calls ensureImage before imageUser; executed: tests for a pulled absent tag (mounts /home/mifune) and a failed pull (no stop, rename, run, or rm); vitest hands and commands exit 0 (1333).",
+      "passes": true,
+      "notes": "Accepted by the advisor at b5005c3c. Executed: pnpm run typecheck exit 0; vitest .agro/cli: 2997 passed, 4 failed (bundle-identity baseline, 3 harness-catalog owned by US-004). Executed (worker tests, rerun by the advisor): node-user.ts maps absent, empty, and invalid labels to sandbox; create reads the image label after ensureImage, mounts /home/<user>, writes --label agro.node.user; unlabeled inspect gives --user sandbox, sandbox@<host>, /home/sandbox; recreate of an unlabeled node on a mifune-labeled image mounts /home/mifune and writes the label; ssh argv to a labeled node is -o StrictHostKeyChecking=accept-new -o HostKeyAlias=<id> -- mifune@<host>; create --project set-url from sandbox@ to mifune@ with the previous URL; fetch prints the set-url fix; list --provider docker --json keeps its 10 keys and types. Reasoned: docker list --json has no ssh key and docker create refuses --json, so the label user appears in the ssh destination of exec, shell, and fetch. Reasoned: console-provider.ts unchanged. Reasoned (advisor read): recreate keeps the image ref of the old container, so a node adopts mifune when the ref resolves to a labeled image. Review repair round 1 at 51528797: recreate calls ensureImage before imageUser; executed: tests for a pulled absent tag (mounts /home/mifune) and a failed pull (no stop, rename, run, or rm); vitest hands and commands exit 0 (1333). Round 2 (third review, 33c rule) at 77820bcc: containerUser returns a failure on a failed inspect and sandbox only for a successful empty label; node exec on a base exits 1 with the docker error and runs no exec; the compose target caches only a successful lookup; list --json gives installSet null for an unreadable hand. Executed: red first (5 failed), then green; typecheck exit 0; vitest .agro/cli only the bundle-identity baseline fails. The advisor assigned the lost node shell hint to US-004.",
       "dependsOn": [
         "US-001"
       ],
@@ -115,9 +115,12 @@
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/lib/hands/__tests__/",
         ".agro/cli/src/commands/__tests__/",
-        ".agro/cli/src/__tests__/destroy.test.ts"
+        ".agro/cli/src/__tests__/destroy.test.ts",
+        ".agro/cli/src/lib/execution/docker-compose-target.ts",
+        ".agro/cli/src/__tests__/execution-target.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
       ],
-      "commit": "51528797",
+      "commit": "77820bcc",
       "rounds": 2
     },
     {
