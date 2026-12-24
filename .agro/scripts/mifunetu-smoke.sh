@@ -39,6 +39,9 @@ probe=$(docker run --rm --pull=never "$image" bash -lc '
 printf "user=%s\n" "$(id -un)"
 printf "uid=%s\n" "$(id -u)"
 printf "workdir=%s\n" "$(pwd)"
+printf "home=%s\n" "$(getent passwd 1000 | cut -d: -f6)"
+printf "legacy-home=%s\n" "$(readlink /home/sandbox || echo absent)"
+printf "no-sandbox-account=%s\n" "$(getent passwd sandbox || echo absent)"
 printf "no-agro=%s\n" "$(command -v agro || echo absent)"
 printf "node=%s\n" "$(node --version 2>&1)"
 printf "pnpm-pin=%s\n" "$(cd /tmp && COREPACK_ENABLE_NETWORK=0 pnpm --version 2>&1)"
@@ -66,9 +69,12 @@ expect() {
   fi
 }
 
-expect user '^sandbox$'
+expect user '^mifune$'
 expect uid '^1000$'
-expect workdir '^/home/sandbox$'
+expect workdir '^/home/mifune$'
+expect home '^/home/mifune$'
+expect legacy-home '^/home/mifune$'
+expect no-sandbox-account '^absent$'
 expect no-agro '^absent$'
 expect node '^v24\.'
 expect pnpm-pin "^${pnpm_pin//./\\.}$"

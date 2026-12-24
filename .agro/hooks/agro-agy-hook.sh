@@ -19,7 +19,7 @@ case "$TARGET" in
     GIT_TOP="$(git rev-parse --show-toplevel 2>/dev/null || true)"
     for candidate in \
       "$SCRIPT_DIR/$TARGET" \
-      "${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.agro/hooks/$TARGET" \
+      "${AGRO_PROJECT_ROOT:-$HOME/harness}/.agro/hooks/$TARGET" \
       ${GIT_TOP:+"$GIT_TOP/.agro/hooks/$TARGET"}; do
       if [ -f "$candidate" ] && [ -x "$candidate" ]; then
         RESOLVED_HOOK="$candidate"

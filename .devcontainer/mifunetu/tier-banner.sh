@@ -8,9 +8,9 @@ mifunetu_tier_banner() (
   fi
 
   if [ -n "${SANDBOX_VOLUME:-}" ]; then
-    volume="$SANDBOX_VOLUME → /home/sandbox (persists across recreate)"
+    volume="$SANDBOX_VOLUME → $HOME (persists across recreate)"
   else
-    volume="unknown → /home/sandbox"
+    volume="unknown → $HOME"
   fi
 
   workspace=false
