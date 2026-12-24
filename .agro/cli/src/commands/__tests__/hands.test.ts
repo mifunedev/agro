@@ -1631,7 +1631,7 @@ describe("agro hands create profile and app flags", () => {
       },
     });
     expect(await runHands(["create", "--provider", "exedev", "--profile", profile], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro node create: --profile applies only to console hands\n");
+    expect(h.stderr()).toBe("agro node create: --profile applies only to console and docker hands\n");
     expect(runs).toEqual([]);
     expect(h.calls).toEqual([]);
   });
@@ -1689,7 +1689,7 @@ describe("agro hands create profile and app flags", () => {
     expect(prose).toContain("--spec and --profile apply only to console and docker hands.");
     expect(prose).not.toContain("--spec, --disposable, --profile,");
     expect(prose).toContain("Each app flag requires `--profile brain`.");
-    expect(prose).toContain("`--profile agro` and `--profile sandbox` exit 1 and name the new profile.");
+    expect(prose).toContain("On both providers, `--profile agro` and `--profile sandbox` exit 1 and name the new profile.");
     expect(prose).not.toContain("agro|sandbox");
   });
 

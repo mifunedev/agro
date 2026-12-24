@@ -251,6 +251,17 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls).toEqual([]);
   });
 
+  it("refuses a console base before any ssh call", async () => {
+    registry();
+    const { calls, run } = recorder();
+    const base: Hand = { ...hand("cb"), profile: "base" };
+    const out = io();
+
+    expect(await runShellCommand({ bin: "agro", name: "cb", run, handSources: () => [source("console", [base])] }, out.io)).toBe(1);
+    expect(out.err()).toBe("agro node shell: hand cb is a base; a base has no sshd and no agro CLI\n");
+    expect(calls).toEqual([]);
+  });
+
   it("restricts the lookup to the --provider hand source", async () => {
     registry();
     const { calls, run } = recorder();

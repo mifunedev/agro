@@ -78,7 +78,7 @@ default.
 
 | Verb | Runs |
 |---|---|
-| `agro node shell [name]` | an interactive `zsh` in the sandbox container, an SSH login shell on a hand, or a `docker exec` login shell on a base — see below |
+| `agro node shell [name]` | an interactive `zsh` in the sandbox container, an SSH login shell on a hand, or a `docker exec` login shell on a docker base — see below |
 | `agro restart [name]` | `docker-compose.sh restart` |
 | `agro node destroy <name> [--keep-volume] [--yes\|-y] [--provider <provider>] [--operator]` | for a name with a registry entry, `agro destroy <name>`; for each other name, the node destroy — see below |
 | `agro destroy [name] [--yes] [--keep-volume]` | `docker-compose.sh down -v`, then remove the registry entry; for a brain, remove the brain container and its home volume — see below |
@@ -202,6 +202,7 @@ With a name, `agro node shell` resolves the name in this order:
 | A registered sandbox and no hand | run `docker exec -it -u sandbox <container> zsh` |
 | No registered sandbox and one hand with sshd | run `ssh -t <ssh options> -- <ssh destination>` with `zsh -l`, or with the login shell of the user when the hand has no `zsh` |
 | No registered sandbox and one docker base | run the same login shell through `docker exec -it --user sandbox -w /home/sandbox <container id>` |
+| No registered sandbox and one console base | exit 1 with `hand <name> is a base; a base has no sshd and no agro CLI` |
 | A registered sandbox and a hand | exit 1 with an `ambiguous` error that names the provider of the hand |
 | Hands of two or more providers | exit 1 with an `ambiguous` error that names each provider |
 | No sandbox and no hand | exit 1 with an error that lists the registered sandboxes, the hand names, and each failed provider |
@@ -209,8 +210,9 @@ With a name, `agro node shell` resolves the name in this order:
 
 - The SSH options are the options of `agro node exec`: the pinned host key
   alias, and the port of a host-mode docker hand.
-- A base has no sshd. Run `agro node shell <base>` on the host or a brain,
-  where Docker is reachable.
+- A base has no sshd. Run `agro node shell <base>` for a docker base on the
+  host or a brain, where Docker is reachable. `agro node shell` refuses a
+  console base and exits 1.
 - On a docker node or a console hand, the shell runs as the user `sandbox`
   with the home `/home/sandbox`.
 - On an exe.dev hand, the user comes from the SSH destination of the exe.dev
@@ -478,7 +480,7 @@ Upgrade the sandbox image to remove the warning. Override the detection with
 | `agro tool list/status` | probes the host install prefix `~/.local` when the container is not reachable; reports `?` when no harness root, `~/.local`, or recorded host tool exists | reports the real state of this environment |
 | `agro tool setup t3-mobile` | acts on the host | acts in the sandbox |
 | `agro clipboard start/stop` | refuses; enter the existing sandbox | manages the detached project upload service |
-| `agro node shell` | `docker exec` into the container or a base, or `ssh` to a hand | opens a local `zsh`, `docker exec` into a base, or `ssh` to a hand |
+| `agro node shell` | `docker exec` into the container or a docker base, or `ssh` to a hand | opens a local `zsh`, `docker exec` into a docker base, or `ssh` to a hand |
 
 `agro harness` and `agro tool` treat an unspawnable container runtime as an
 unreachable sandbox. On a host with no Docker, `install`, `uninstall`, `list` and
@@ -845,10 +847,10 @@ agro node update web --json   # one JSON line
   command prints `spec <spec> is not in the free tier; creating n4` and
   creates `n4`.
 - `create --profile base|hand|brain` sets the profile. The default is `hand`.
-  On both providers, a `base` has no sshd and no `agro` CLI. The old
-  profiles `agro` and `sandbox` exit 1 before a request, and the error names
-  the new profile:
-  `brain` for `agro`, and `hand` for `sandbox`. `agro node list` shows the
+  On both providers, a `base` has no sshd and no `agro` CLI. On both
+  providers, the old profiles `agro` and `sandbox` exit 1 before a request.
+  The error names the new profile: `brain` for `agro`, and `hand` for
+  `sandbox`. `agro node list` shows the
   stored console profile, which can still be `agro` or `sandbox`.
 - `--docker`, `--t3`, and `--code-server` turn on Docker, T3, and
   code-server. Each of the three flags requires `--profile brain`. A `base`
@@ -936,8 +938,10 @@ agro node update web --json   # one JSON line
   `--ssh-key`, `--count`, `--idle-timeout`, `--json` on `create`, and the
   `check` and `lifecycle` verbs apply only to console hands. The exe.dev and
   docker providers refuse them and exit 1.
-- The console and docker providers take the [profiles](#profiles) `base`,
-  `hand`, and `brain`. The exe.dev provider refuses `--profile` and exits 1.
+- The console and docker providers take the profiles `base`, `hand`, and
+  `brain`. The default is `hand`. On the console, each app flag requires
+  `brain`. A `base` has no sshd and no `agro` CLI. The exe.dev provider
+  refuses `--profile` and exits 1.
 
 ### exe.dev hands
 

@@ -321,7 +321,8 @@ admin role in agro-console.
 For a console node, \`--profile base|hand|brain\` sets the node profile. The
 profile defaults to hand. On both providers, a base has no sshd and no agro
 CLI.
-\`--profile agro\` and \`--profile sandbox\` exit 1 and name the new profile.
+On both providers, \`--profile agro\` and \`--profile sandbox\` exit 1 and
+name the new profile.
 \`--docker\` turns on Docker. \`--t3\` turns on T3. \`--code-server\` turns on
 code-server. Each app flag requires \`--profile brain\`. \`--ssh-key <uuid>\`
 adds a console SSH key to the hand. Repeat it for more keys. Without
@@ -984,12 +985,12 @@ function parseCreate(
     else if (flag === "--cpus") args.cpus = value;
     else if (flag === "--memory") args.memory = value;
     else if (flag === "--ssh-key") args.sshKeyIds.push(value);
-    else if (flag === "--profile" && providerId === "docker") {
+    else if (flag === "--profile" && RENAMED_PROFILES.has(value)) {
+      return { ok: false, error: `--profile ${value} is now --profile ${RENAMED_PROFILES.get(value)}` };
+    } else if (flag === "--profile" && providerId === "docker") {
       if (!isOneOf(DOCKER_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
       args.dockerProfile = value;
     } else if (flag === "--profile") {
-      const renamed = RENAMED_PROFILES.get(value);
-      if (renamed !== undefined) return { ok: false, error: `--profile ${value} is now --profile ${renamed}` };
       if (!isOneOf(HAND_PROFILES, value)) return { ok: false, error: "--profile must be base, hand, or brain" };
       args.profile = value;
     } else {
@@ -2179,7 +2180,8 @@ export async function runHands(
     }
     const refused = consoleOnlyFlag(providerId, verb, options);
     if (refused !== undefined) {
-      io.stderr(`${prefix}: ${refused} applies only to console hands\n`);
+      const scope = refused === "--spec" || refused === "--profile" ? "console and docker hands" : "console hands";
+      io.stderr(`${prefix}: ${refused} applies only to ${scope}\n`);
       return 1;
     }
     if (create?.ok === false) return failed(io, prefix, create.error);

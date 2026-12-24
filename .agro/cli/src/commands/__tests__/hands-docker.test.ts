@@ -1449,11 +1449,15 @@ describe("agro node create --provider docker --profile", () => {
     expect(h.stderr()).toBe("");
   });
 
-  it.each(["agro", "sandbox", "desktop"])("refuses --profile %s before any docker run", async (profile) => {
+  it.each([
+    ["agro", "--profile agro is now --profile brain"],
+    ["sandbox", "--profile sandbox is now --profile hand"],
+    ["desktop", "--profile must be base, hand, or brain"],
+  ])("refuses --profile %s before any docker run", async (profile, error) => {
     const r = fakeDocker();
     const h = harness(r.run);
     expect(await runHands(["create", "--provider", "docker", "--name", "hb", "--profile", profile], h.io, h.deps)).toBe(1);
-    expect(h.stderr()).toBe("agro node create: --profile must be base, hand, or brain\n");
+    expect(h.stderr()).toBe(`agro node create: ${error}\n`);
     expect(startRun(r.calls)).toBeUndefined();
   });
 
