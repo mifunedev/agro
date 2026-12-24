@@ -45,6 +45,7 @@ import {
   type RunResult,
 } from "../commands/lifecycle.js";
 import { agroConfigPath } from "../lib/agro-config.js";
+import { NODE_USER_FORMAT } from "../lib/hands/docker-provider.js";
 import * as hands from "../commands/hands.js";
 import { NODE_VERBS } from "../command-table.js";
 
@@ -147,10 +148,28 @@ describe("runShell", () => {
     expect(calls).toEqual([
       {
         cmd: "docker",
+        args: ["container", "inspect", "--format", NODE_USER_FORMAT, "configured"],
+        opts: { stdio: "capture" },
+      },
+      {
+        cmd: "docker",
         args: ["exec", "-it", "-u", "sandbox", "configured", "zsh"],
         opts: { stdio: "inherit" },
       },
     ]);
+  });
+
+  it.each([
+    ["an unlabeled", { status: 0, stdout: "\n" }, "sandbox"],
+    ["a labeled", { status: 0, stdout: "mifune\n" }, "mifune"],
+  ] as const)("logs in to %s registry sandbox as its node user", (_kind, label, user) => {
+    vi.stubEnv("SANDBOX_NAME", "");
+    const root = makeRepo();
+    writeOhJson(root, { name: "configured" });
+    const { calls, run } = makeRunner([label, { status: 0 }]);
+
+    expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
+    expect(calls.at(-1)?.args).toEqual(["exec", "-it", "-u", user, "configured", "zsh"]);
   });
 
   it("resolves the only registered sandbox when no name is given", () => {
@@ -160,9 +179,9 @@ describe("runShell", () => {
     const { calls, run } = makeRunner([{ status: 0 }]);
 
     expect(runShell({ bin: "agro", run }, makeIo().io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("docker");
-    expect(calls[0].args).toEqual(["exec", "-it", "-u", "sandbox", "my-sandbox", "zsh"]);
+    expect(calls).toHaveLength(2);
+    expect(calls[1].cmd).toBe("docker");
+    expect(calls[1].args).toEqual(["exec", "-it", "-u", "sandbox", "my-sandbox", "zsh"]);
   });
 
   it("resolves the entry whose repo contains the cwd", () => {
@@ -179,7 +198,7 @@ describe("runShell", () => {
     const { calls, run } = makeRunner([{ status: 0 }]);
 
     expect(runShell({ bin: "agro", cwd: join(checkout, "src"), run }, makeIo().io)).toBe(0);
-    expect(calls[0].args[4]).toBe("repo-box");
+    expect(calls.at(-1)?.args[4]).toBe("repo-box");
   });
 
   it(`falls back to "${DEFAULT_CONTAINER_NAME}" when agro.json carries no name`, () => {
@@ -189,7 +208,7 @@ describe("runShell", () => {
     const { calls, run } = makeRunner([{ status: 0 }]);
 
     expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls[0].args[4]).toBe(DEFAULT_CONTAINER_NAME);
+    expect(calls.at(-1)?.args[4]).toBe(DEFAULT_CONTAINER_NAME);
   });
 
   it("an ambient SANDBOX_NAME beats agro.json, matching what compose interpolates", () => {
@@ -199,7 +218,7 @@ describe("runShell", () => {
     const { calls, run } = makeRunner([{ status: 0 }]);
 
     expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls[0].args[4]).toBe("from-env");
+    expect(calls.at(-1)?.args[4]).toBe("from-env");
   });
 
   it(`uses "${DEFAULT_CONTAINER_NAME}" when agro.json is absent`, () => {
@@ -208,9 +227,9 @@ describe("runShell", () => {
     const { calls, run } = makeRunner([{ status: 0 }]);
 
     expect(runShell({ bin: "agro", ...entry, run }, makeIo().io)).toBe(0);
-    expect(calls).toHaveLength(1);
-    expect(calls[0].cmd).toBe("docker");
-    expect(calls[0].args[4]).toBe(DEFAULT_CONTAINER_NAME);
+    expect(calls).toHaveLength(2);
+    expect(calls.every((c) => c.cmd === "docker")).toBe(true);
+    expect(calls.at(-1)?.args[4]).toBe(DEFAULT_CONTAINER_NAME);
   });
 
   it("prints the install hint (after docker's own error) and propagates a non-zero exit", () => {
@@ -557,6 +576,7 @@ describe("docker verb routing", () => {
     const shell = makeRunner([{ status: 0 }]);
     expect(runShell({ bin: "agro", ...entry, run: shell.run }, makeIo().io)).toBe(0);
     expect(shell.calls.map((c) => [c.cmd, ...c.args])).toEqual([
+      ["docker", "container", "inspect", "--format", NODE_USER_FORMAT, "configured"],
       ["docker", "exec", "-it", "-u", "sandbox", "configured", "zsh"],
     ]);
   });

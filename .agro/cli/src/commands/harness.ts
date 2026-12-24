@@ -19,7 +19,9 @@ import {
   markSandboxInstall,
   onPath,
   removeInstalled,
+  sandboxPrefix,
   sandboxRefusal,
+  sandboxTargetRoot,
   unreachableReason,
   writeInstalledNote,
   writeTable,
@@ -41,6 +43,7 @@ import {
   stateHomeRootRefusal,
 } from "../lib/host-workspace.js";
 import { INSTALL_SET, recordInstallArgv, removeInstallArgv } from "../lib/install-set.js";
+import { nodeHome } from "../lib/node-user.js";
 import { ask as promptAsk, askYesNo } from "../lib/prompt.js";
 import { resolveProjectRoot } from "../lib/project.js";
 import { InvalidSandboxEntryError } from "../lib/agro-config.js";
@@ -56,7 +59,6 @@ import {
   resolveInstallArgv,
   resolveUninstallArgv,
   resolveVerifyArgv,
-  SANDBOX_HARNESS_PREFIX,
   type HarnessEntry,
 } from "../lib/harnesses/catalog.js";
 import { configuredContainerName, DEFAULT_CONTAINER_NAME } from "./lifecycle.js";
@@ -94,7 +96,7 @@ interface HarnessState {
   docs: string;
 }
 
-type InstallUser = "root" | "sandbox" | undefined;
+type InstallUser = string | undefined;
 
 export const PROBE_TIMEOUT_MS = 15_000;
 
@@ -146,21 +148,21 @@ async function probeInstalled(
   }
 }
 
-function sandboxMarkerPath(id: string): string {
-  return `${SANDBOX_HARNESS_PREFIX}/share/agro/harnesses/${id}.installed`;
+function sandboxMarkerPath(target: ExecutionTarget, id: string): string {
+  return `${sandboxPrefix(target)}/share/agro/harnesses/${id}.installed`;
 }
 
-function legacySandboxMarkerPaths(entry: HarnessEntry): string[] {
+function legacySandboxMarkerPaths(target: ExecutionTarget, entry: HarnessEntry): string[] {
   return Object.entries(HARNESS_ALIASES)
     .filter(([, alias]) => alias.canonical === entry.id)
-    .map(([alias]) => sandboxMarkerPath(alias));
+    .map(([alias]) => sandboxMarkerPath(target, alias));
 }
 
 async function sandboxMarkerExists(target: ExecutionTarget, entry: HarnessEntry): Promise<boolean> {
-  for (const marker of [sandboxMarkerPath(entry.id), ...legacySandboxMarkerPaths(entry)]) {
+  for (const marker of [sandboxMarkerPath(target, entry.id), ...legacySandboxMarkerPaths(target, entry)]) {
     const r = await target.exec({
       argv: ["test", "-f", marker],
-      user: "sandbox",
+      user: target.nodeUser(),
       stdio: "capture",
       timeoutMs: PROBE_TIMEOUT_MS,
     });
@@ -169,7 +171,9 @@ async function sandboxMarkerExists(target: ExecutionTarget, entry: HarnessEntry)
   return false;
 }
 
-const SANDBOX_INSTALL_SET = `/home/sandbox/${INSTALL_SET}`;
+function sandboxInstallSet(target: ExecutionTarget): string {
+  return `${nodeHome(target.nodeUser())}/${INSTALL_SET}`;
+}
 
 async function recordSandboxHarness(
   target: ExecutionTarget,
@@ -178,34 +182,36 @@ async function recordSandboxHarness(
   io: HarnessIO,
   env?: Record<string, string>,
 ): Promise<boolean> {
+  const installSet = sandboxInstallSet(target);
   const verified = await target.exec({
-    argv: resolveVerifyArgv(entry, SANDBOX_HARNESS_PREFIX),
-    user: "sandbox",
+    argv: resolveVerifyArgv(entry, sandboxPrefix(target)),
+    user: target.nodeUser(),
     stdio: "capture",
     timeoutMs: PROBE_TIMEOUT_MS,
     ...(env ? { env } : {}),
   });
   const version = verified.exitCode === 0 ? verified.stdout.split(/\r?\n/).find((line) => line.trim() !== "")?.trim() : undefined;
   const recorded = await target.exec({
-    argv: recordInstallArgv(SANDBOX_INSTALL_SET, "harnesses", entry.id, version ?? "unknown"),
-    user: "sandbox",
+    argv: recordInstallArgv(installSet, "harnesses", entry.id, version ?? "unknown"),
+    user: target.nodeUser(),
     stdio: "capture",
   });
   if (recorded.exitCode === 0) return true;
   const detail = recorded.stderr.trim() || `exit ${recorded.exitCode}`;
-  io.stderr(`${bin} harness: ${entry.id} is installed, but recording it in ${SANDBOX_INSTALL_SET} failed: ${detail}\n`);
+  io.stderr(`${bin} harness: ${entry.id} is installed, but recording it in ${installSet} failed: ${detail}\n`);
   return false;
 }
 
 async function forgetSandboxHarness(target: ExecutionTarget, entry: HarnessEntry, bin: string, io: HarnessIO): Promise<boolean> {
+  const installSet = sandboxInstallSet(target);
   const removed = await target.exec({
-    argv: removeInstallArgv(SANDBOX_INSTALL_SET, "harnesses", entry.id),
-    user: "sandbox",
+    argv: removeInstallArgv(installSet, "harnesses", entry.id),
+    user: target.nodeUser(),
     stdio: "capture",
   });
   if (removed.exitCode === 0) return true;
   const detail = removed.stderr.trim() || `exit ${removed.exitCode}`;
-  io.stderr(`${bin} harness: ${entry.id} is removed, but removing it from ${SANDBOX_INSTALL_SET} failed: ${detail}\n`);
+  io.stderr(`${bin} harness: ${entry.id} is removed, but removing it from ${installSet} failed: ${detail}\n`);
   return false;
 }
 
@@ -319,10 +325,6 @@ export async function runHarnessStatus(
     renderTable(collected, io, opts.bin);
   }
   return 0;
-}
-
-function sandboxTargetRoot(target: ExecutionTarget): string {
-  return target.kind === "docker-compose" ? "/home/sandbox/harness" : target.workspace.targetRoot;
 }
 
 function shellPath(path: string): string {
@@ -690,8 +692,8 @@ export async function runHarnessUninstall(
     );
   }
 
-  const outcome = await removeHarness(entry, target, SANDBOX_HARNESS_PREFIX, "sandbox", opts, io);
-  const markers = [...legacySandboxMarkerPaths(entry), sandboxMarkerPath(entry.id)];
+  const outcome = await removeHarness(entry, target, sandboxPrefix(target), target.nodeUser(), opts, io);
+  const markers = [...legacySandboxMarkerPaths(target, entry), sandboxMarkerPath(target, entry.id)];
   if (outcome.dropReceipt && !(await clearSandboxMarkers(target, markers, opts.bin, io))) {
     return 1;
   }
@@ -727,27 +729,29 @@ export async function runHarnessInstall(
 
   const hermes = entry.id === "hermes";
   const openclaw = entry.id === "openclaw";
+  const user = target.nodeUser();
+  const prefix = sandboxPrefix(target);
   const targetRoot = sandboxTargetRoot(target);
   const installEnv = hermes ? hermesEnv(targetRoot) : openclaw ? openclawEnv(targetRoot) : undefined;
   if (hermes) {
-    const checked = await validateHermesHome(target, io, opts.bin, "sandbox", env.HERMES_HOME);
+    const checked = await validateHermesHome(target, io, opts.bin, user, env.HERMES_HOME);
     if (checked !== 0) return checked;
-    const code = await reconcileHermes(target, io, opts.bin, "sandbox");
+    const code = await reconcileHermes(target, io, opts.bin, user);
     if (code !== 0) return code;
   }
   if (openclaw) {
-    const checked = await validateOpenclawState(target, io, opts.bin, "sandbox", env.OPENCLAW_STATE_DIR);
+    const checked = await validateOpenclawState(target, io, opts.bin, user, env.OPENCLAW_STATE_DIR);
     if (checked !== 0) return checked;
   }
 
-  const already = await probeInstalled(target, entry, SANDBOX_HARNESS_PREFIX, "sandbox", installEnv);
+  const already = await probeInstalled(target, entry, prefix, user, installEnv);
   if (already === null) {
     io.stderr("docker is required to install into the running sandbox but was not found on PATH\n");
     return 1;
   }
 
   if (hermes) {
-    const code = await seedHermes(target, io, opts.bin, "sandbox");
+    const code = await seedHermes(target, io, opts.bin, user);
     if (code !== 0) return code;
   }
   if (already && await sandboxMarkerExists(target, entry)) {
@@ -756,8 +760,8 @@ export async function runHarnessInstall(
     io.stdout(`installing ${entry.title} into the sandbox…\n`);
   }
   const r = await target.exec({
-    argv: resolveInstallArgv(entry, SANDBOX_HARNESS_PREFIX),
-    user: entry.installUser,
+    argv: resolveInstallArgv(entry, prefix),
+    user: entry.installUser === "root" ? "root" : user,
     stdio: "inherit",
     ...(installEnv ? { env: installEnv } : {}),
   });
@@ -767,22 +771,22 @@ export async function runHarnessInstall(
   }
 
   if (hermes) {
-    if (await probeInstalled(target, entry, SANDBOX_HARNESS_PREFIX, "sandbox", installEnv) !== true) {
+    if (await probeInstalled(target, entry, prefix, user, installEnv) !== true) {
       io.stderr(`${opts.bin} harness: Hermes installation finished but executable verification failed.\n`);
       return 1;
     }
-    const code = await reconcileHermes(target, io, opts.bin, "sandbox");
+    const code = await reconcileHermes(target, io, opts.bin, user);
     if (code !== 0) return code;
-    const configured = await configureHermes(target, io, opts.bin, "sandbox");
+    const configured = await configureHermes(target, io, opts.bin, user);
     if (configured !== 0) return configured;
   }
   if (openclaw) {
-    const configured = await configureOpenclaw(target, io, opts.bin, "sandbox");
+    const configured = await configureOpenclaw(target, io, opts.bin, user);
     if (configured !== 0) return configured;
   }
 
-  if (!(await markSandboxInstall(target, sandboxMarkerPath(entry.id), true, opts.bin, "harness", io))) return 1;
-  if (!(await clearSandboxMarkers(target, legacySandboxMarkerPaths(entry), opts.bin, io))) return 1;
+  if (!(await markSandboxInstall(target, sandboxMarkerPath(target, entry.id), true, opts.bin, "harness", io))) return 1;
+  if (!(await clearSandboxMarkers(target, legacySandboxMarkerPaths(target, entry), opts.bin, io))) return 1;
   if (!(await recordSandboxHarness(target, entry, opts.bin, io, installEnv))) return 1;
 
   io.stdout(`${entry.id}: installed — see ${sourceDocsUrl(entry.docsPath)} for authentication\n`);

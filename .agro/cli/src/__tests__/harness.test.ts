@@ -18,7 +18,7 @@ import {
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
 import {
   HARNESS_CATALOG,
-  SANDBOX_HARNESS_PREFIX,
+  sandboxHarnessPrefix,
 } from "../lib/harnesses/catalog.js";
 import { defaultAgroConfig, agroConfigPath } from "../lib/agro-config.js";
 import { INSTALL_SET, recordInstallArgv, removeInstallArgv } from "../lib/install-set.js";
@@ -33,6 +33,8 @@ vi.mock("../cli.js", async (importOriginal) => {
 });
 
 const { parseHarnessArgs, printHarnessHelp } = await import("../cli.js");
+
+const SANDBOX_HARNESS_PREFIX = sandboxHarnessPrefix("sandbox");
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -2318,5 +2320,47 @@ describe("OpenClaw workspace binding", () => {
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("/elsewhere/.openclaw");
     expect(result.stderr).toContain(join(root, ".openclaw"));
+  });
+});
+
+describe("the node user of the registry sandbox", () => {
+  const HOST: NodeJS.ProcessEnv = { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose" };
+  const isLabelRead = (cmd: string, args: string[]): boolean =>
+    cmd === "docker" && args[0] === "container" && args[1] === "inspect";
+
+  function labeledRunner(label: string): { calls: RecordedCall[]; run: LifecycleRunner } {
+    return makeRunner((cmd, args) => {
+      if (isInspect(cmd, args)) return running;
+      if (isLabelRead(cmd, args)) return { status: 0, stdout: `${label}\n`, stderr: "" };
+      return undefined;
+    });
+  }
+
+  const execUsers = (calls: RecordedCall[]): Set<string> =>
+    new Set(execCalls(calls).map((c) => c.args[c.args.indexOf("-u") + 1]));
+
+  it.each([
+    ["an unlabeled", "", "sandbox"],
+    ["a labeled", "mifune", "mifune"],
+  ])("install, list, and uninstall reach %s container as -u %s", async (_kind, label, user) => {
+    const root = makeRepo();
+    const homedir = fakeHome().homedir;
+    const opts = { bin: "agro", cwd: root, env: HOST, homedir, interactive: false };
+
+    const installed = labeledRunner(label);
+    expect(await runHarnessInstall("claude", { ...opts, run: installed.run }, makeIo().io)).toBe(0);
+    const listed = labeledRunner(label);
+    expect(await runHarnessList({ ...opts, run: listed.run, json: true }, makeIo().io)).toBe(0);
+    const removed = labeledRunner(label);
+    expect(await runHarnessUninstall("claude", { ...opts, run: removed.run }, makeIo().io)).toBe(0);
+
+    for (const calls of [installed.calls, listed.calls, removed.calls]) {
+      expect(calls.filter((c) => isLabelRead(c.cmd, c.args))).toHaveLength(1);
+      expect(execUsers(calls)).toEqual(new Set([user]));
+    }
+    const install = execCalls(installed.calls).find((c) => c.args.includes("@anthropic-ai/claude-code"))!;
+    expect(install.args).toContain(`/home/${user}/.local`);
+    expect(execCalls(installed.calls).at(-1)!.args).toContain(`/home/${user}/${INSTALL_SET}`);
+    expect(execCalls(removed.calls).at(-2)!.args.at(-1)).toBe(`/home/${user}/.local/share/agro/harnesses/claude.installed`);
   });
 });

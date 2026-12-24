@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  DockerComposeExecutionTarget,
   ExecutionSpawnError,
   resolveExecutionTarget,
   type LifecycleRunner,
@@ -254,6 +255,27 @@ describe("DockerComposeExecutionTarget.status", () => {
     const target = resolveExecutionTarget({ projectRoot: root, container: "my-box", run });
 
     expect(await target.status()).toBe("absent");
+  });
+});
+
+describe("DockerComposeExecutionTarget.nodeUser", () => {
+  it.each([
+    ["an unlabeled", { status: 0, stdout: "\n" }, "sandbox"],
+    ["a missing", { status: 1, stdout: "", stderr: "No such container" }, "sandbox"],
+    ["a labeled", { status: 0, stdout: "mifune\n" }, "mifune"],
+  ] as const)("reads %s container label once", (_kind, label, user) => {
+    const { calls, run } = makeRunner([label]);
+    const target = new DockerComposeExecutionTarget({ projectRoot: makeRepo(), container: "my-box", run });
+
+    expect(target.nodeUser()).toBe(user);
+    expect(target.nodeUser()).toBe(user);
+    expect(calls).toEqual([
+      {
+        cmd: "docker",
+        args: ["container", "inspect", "--format", '{{ index .Config.Labels "agro.node.user" }}', "my-box"],
+        opts: { stdio: "capture" },
+      },
+    ]);
   });
 });
 

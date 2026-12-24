@@ -11,7 +11,7 @@ const HOME = "/home/node";
 const PREFIX = `${HOME}/.local`;
 const AGRO_HOME = "/fake/agro-home";
 const DEFAULT_HARNESS = `${AGRO_HOME}/workspaces/harness`;
-const SANDBOX_HARNESS = "/home/sandbox/harness";
+const SANDBOX_HARNESS = `${HOME}/harness`;
 const scriptIn = (root: string) => `${root}/.agro/scripts/tailscaled.sh`;
 const SCRIPT = scriptIn(DEFAULT_HARNESS);
 

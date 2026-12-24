@@ -139,7 +139,7 @@ export function runShell(opts: SandboxTargetOptions, io: LifecycleIO): number {
   const target = resolveExecutionTarget({ projectRoot: root, container: name, run });
   let code: number;
   try {
-    code = target.attach({ argv: ["zsh"], user: "sandbox" });
+    code = target.attach({ argv: ["zsh"], user: target.nodeUser() });
   } catch (err) {
     if (err instanceof ExecutionSpawnError && err.code === "ENOENT") {
       throw new Error(`${err.binary} is required for \`${opts.bin} node shell\` but was not found on PATH`);

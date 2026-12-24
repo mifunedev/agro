@@ -29,7 +29,6 @@ export interface T3MobileOptions {
 
 const USAGE_EXIT = 2;
 const DAEMON_SCRIPT = "tailscaled.sh";
-const SANDBOX_HARNESS_ROOT = "/home/sandbox/harness";
 
 const ACTION_SUMMARIES: Readonly<Record<T3MobileAction, string>> = {
   enable: "Start Tailscale, publish T3 Code over Serve, then pair a phone",
@@ -177,7 +176,7 @@ function daemonScriptIn(root: string): string {
 
 function harnessRoots(host: T3MobileHost): string[] {
   const recorded = brainHarnessRoot(host.env, host.home);
-  return runningInsideSandbox(host.env, host.exists) ? [SANDBOX_HARNESS_ROOT, recorded] : [recorded];
+  return runningInsideSandbox(host.env, host.exists) ? [join(host.home, "harness"), recorded] : [recorded];
 }
 
 function findDaemonScript(host: T3MobileHost): { script?: string; expected: string[] } {

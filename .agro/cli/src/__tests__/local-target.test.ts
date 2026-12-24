@@ -158,6 +158,19 @@ describe("resolveExecutionTarget", () => {
 });
 
 describe("LocalExecutionTarget", () => {
+  it("names the current user as the node user and reads no label", () => {
+    const { calls, run } = makeRunner();
+    const mifune = new LocalExecutionTarget({
+      projectRoot: "/workspace",
+      run,
+      env: {},
+      identity: () => ({ name: "mifune", uid: 1000 }),
+    });
+    expect(mifune.nodeUser()).toBe("mifune");
+    expect(target(0, run).nodeUser()).toBe("sandbox");
+    expect(calls).toEqual([]);
+  });
+
   it("is always ready and can exec", async () => {
     const { run } = makeRunner();
     const t = target(1001, run);

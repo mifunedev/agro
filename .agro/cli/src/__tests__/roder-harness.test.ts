@@ -6,7 +6,7 @@ import { runHarnessInstall, runHarnessUninstall, type HarnessIO } from "../comma
 import { agroConfigPath, defaultAgroConfig } from "../lib/agro-config.js";
 import type { LifecycleRunner, RunResult } from "../lib/execution/runner.js";
 
-import { findHarness, harnessLaunchCommand, resolveInstallArgv, resolveUninstallArgv, resolveVerifyArgv, SANDBOX_HARNESS_PREFIX } from "../lib/harnesses/catalog.js";
+import { findHarness, harnessLaunchCommand, resolveInstallArgv, resolveUninstallArgv, resolveVerifyArgv, sandboxHarnessPrefix } from "../lib/harnesses/catalog.js";
 
 const cleanups: string[] = [];
 afterEach(() => {
@@ -59,7 +59,7 @@ describe("Roder harness lifecycle", () => {
     expect(resolveInstallArgv(roder, "/tmp/roder home/.local")).toEqual([
       "npm", "--prefix", "/tmp/roder home/.local", "install", "-g", "--ignore-scripts", "@roderai/roder@0.3.26",
     ]);
-    expect(resolveVerifyArgv(roder, SANDBOX_HARNESS_PREFIX)).toEqual(["roder", "--version"]);
+    expect(resolveVerifyArgv(roder, sandboxHarnessPrefix("sandbox"))).toEqual(["roder", "--version"]);
     expect(resolveUninstallArgv(roder, "/tmp/roder home/.local")).toEqual([
       "npm", "--prefix", "/tmp/roder home/.local", "uninstall", "-g", "@roderai/roder",
     ]);

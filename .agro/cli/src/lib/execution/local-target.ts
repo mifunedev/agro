@@ -1,4 +1,5 @@
 import { userInfo } from "node:os";
+import { LEGACY_NODE_USER } from "../node-user.js";
 import { activeBin } from "../product.js";
 import {
   assertSpawned,
@@ -99,6 +100,11 @@ export class LocalExecutionTarget implements ExecutionTarget {
     });
     assertSpawned(r, cmd);
     return r.status ?? 1;
+  }
+
+  nodeUser(): string {
+    const me = this.identity();
+    return me.uid === 0 ? LEGACY_NODE_USER : me.name;
   }
 
   describe(): string {
