@@ -18,7 +18,7 @@ import {
   type ConsolePollDeps,
 } from "../lib/console-api.js";
 import { readConsoleCredentials, type ConsoleCredentials } from "../lib/console-auth.js";
-import { nodeHome } from "../lib/node-user.js";
+import { nodeAccount, nodeHome, readPasswd, type PasswdReader } from "../lib/node-user.js";
 import { consoleCheckLines, parseCheck } from "../lib/hands/console-check.js";
 import {
   createConsoleProvider,
@@ -79,6 +79,10 @@ import type { HandProviderId } from "../lib/host-config.js";
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
 export { shellQuote } from "../lib/hands/provider.js";
+
+export function brainHome(read: PasswdReader = readPasswd, home: () => string = homedir): string {
+  return nodeAccount(read)?.home ?? home();
+}
 
 export function consoleTokenMissing(home: string): string {
   return `no console token: ${brainTokenPath(home)} not found and no agro auth login credentials; run agro auth login`;
@@ -203,7 +207,7 @@ function defaultDeps(): HandsDeps {
   return {
     fetch: (input, init) => globalThis.fetch(input, init),
     env: process.env,
-    homeDir: homedir,
+    homeDir: () => brainHome(),
     userHome: homedir,
     readFile: (path) => {
       try {

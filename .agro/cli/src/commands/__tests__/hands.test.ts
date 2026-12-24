@@ -6,6 +6,7 @@ import { readConsoleCredentials, type ConsoleCredentials } from "../../lib/conso
 import { CONSOLE_CONFIG_MISSING, resolveConsoleConfig } from "../../lib/console-api.js";
 import { HANDS_VERBS, NODE_VERBS } from "../../command-table.js";
 import {
+  brainHome,
   consoleTokenMissing,
   HAND_MISSING,
   handsHelp,
@@ -162,6 +163,29 @@ describe("hands console config source order", () => {
       error: consoleTokenMissing(home),
     });
     expect(consoleTokenMissing(home)).toContain(`${home}/.agro/brain-token`);
+  });
+
+  it("finds the brain token in the uid 1000 home when HOME is /root", () => {
+    const passwd = () => "root:x:0:0:root:/root:/bin/bash\nmifune:x:1000:1000::/home/mifune:/bin/zsh\n";
+    const home = brainHome(passwd, () => "/root");
+    expect(home).toBe("/home/mifune");
+    const files = {
+      "/home/mifune/.agro/brain-token": `${TOKEN}\n`,
+      "/home/mifune/.agro/brain-console-url": "https://brain.example/\n",
+      "/root/.agro/brain-token": "wrong\n",
+    };
+    expect(resolveHandsConsoleConfig({ HOME: "/root" }, () => home, brainFiles(files).readFile, credentials("cred"), false)).toMatchObject({
+      ok: true,
+      config: { url: "https://brain.example", token: TOKEN, source: "file" },
+      authority: "brain",
+    });
+  });
+
+  it("takes the process home as the brain home when no uid 1000 account exists", () => {
+    expect(brainHome(() => "root:x:0:0:root:/root:/bin/bash\n", () => "/Users/op")).toBe("/Users/op");
+    expect(brainHome(() => {
+      throw new Error("ENOENT");
+    }, () => "/Users/op")).toBe("/Users/op");
   });
 
   it("names the brain files under ~ in the help", () => {

@@ -12,6 +12,7 @@ import {
   type LifecycleRunner,
   type RunResult,
 } from "../lib/execution/index.js";
+import { sandboxPrefix } from "../lib/execution/status.js";
 
 
 interface RecordedCall {
@@ -167,8 +168,43 @@ describe("LocalExecutionTarget", () => {
       identity: () => ({ name: "mifune", uid: 1000 }),
     });
     expect(mifune.nodeUser()).toBe("mifune");
-    expect(target(0, run).nodeUser()).toBe("sandbox");
     expect(calls).toEqual([]);
+  });
+
+  const PASSWD_HEAD = "root:x:0:0:root:/root:/bin/bash\nnobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin\n";
+  const asRoot = (passwd: string, run: LifecycleRunner): LocalExecutionTarget =>
+    new LocalExecutionTarget({
+      projectRoot: "/workspace",
+      run,
+      env: {},
+      identity: () => ({ name: "root", uid: 0 }),
+      passwd: () => passwd,
+    });
+
+  it.each([
+    ["mifune at uid 1000", `${PASSWD_HEAD}mifune:x:1000:1000::/home/mifune:/bin/zsh\n`, "mifune"],
+    ["sandbox at uid 1000", `${PASSWD_HEAD}sandbox:x:1000:1000::/home/sandbox:/bin/zsh\n`, "sandbox"],
+    ["no uid 1000 account", `${PASSWD_HEAD}other:x:1001:1001::/home/other:/bin/sh\n`, "sandbox"],
+  ])("under root with %s runs as gosu %s in its home", async (_kind, passwd, user) => {
+    const { calls, run } = makeRunner();
+    const t = asRoot(passwd, run);
+    expect(t.nodeUser()).toBe(user);
+    expect(sandboxPrefix(t)).toBe(`/home/${user}/.local`);
+    await t.exec({ argv: ["herdr", "--version"], user: t.nodeUser(), stdio: "capture" });
+    expect(calls.map((c) => [c.cmd, ...c.args])).toEqual([["gosu", user, "herdr", "--version"]]);
+  });
+
+  it("under root falls back to sandbox when /etc/passwd cannot be read", () => {
+    const t = new LocalExecutionTarget({
+      projectRoot: "/workspace",
+      run: makeRunner().run,
+      env: {},
+      identity: () => ({ name: "root", uid: 0 }),
+      passwd: () => {
+        throw new Error("EACCES");
+      },
+    });
+    expect(t.nodeUser()).toBe("sandbox");
   });
 
   it("is always ready and can exec", async () => {
