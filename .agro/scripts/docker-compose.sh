@@ -23,6 +23,9 @@ When AGRO_NODE_HOME is unset in the environment and the env files, the script
 exports it as /home/<user> from the label agro.node.user of the sandbox image
 (AGRO_SANDBOX_IMAGE, else sandbox-<SANDBOX_NAME>). An image without the label
 gives /home/sandbox. An image that is not present locally gives /home/mifune.
+For up, pull, create, and run without --print-argv, an absent image other than
+the local build tag sandbox-<SANDBOX_NAME> is pulled first and then inspected;
+a failed pull keeps /home/mifune and prints a note on stderr.
 EOF
 }
 
@@ -189,26 +192,40 @@ if command -v jq >/dev/null 2>&1 && [ -f "$CONFIG_JSON" ]; then
   done < <(jq -r '.composeOverrides[]?' "$CONFIG_JSON")
 fi
 
+image_label_user() {
+  docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1" 2>/dev/null
+}
+
 image_node_home() {
-  local user
+  local image="$1" may_pull="$2" user
   command -v docker >/dev/null 2>&1 || { printf '/home/mifune\n'; return 0; }
-  if user=$(docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1" 2>/dev/null); then
-    case "$user" in
-      ""|"<no value>") user=sandbox ;;
-    esac
-  else
-    user=mifune
+  if ! user=$(image_label_user "$image"); then
+    if [ "$may_pull" -eq 1 ] && docker pull --quiet "$image" >/dev/null 2>&1 && user=$(image_label_user "$image"); then
+      :
+    else
+      [ "$may_pull" -eq 0 ] || printf 'note: could not pull %s to read its agro.node.user label; using AGRO_NODE_HOME=/home/mifune\n' "$image" >&2
+      printf '/home/mifune\n'
+      return 0
+    fi
   fi
+  case "$user" in
+    ""|"<no value>") user=sandbox ;;
+  esac
   printf '/home/%s\n' "$user"
 }
 
 node_home=${AGRO_NODE_HOME:-$(read_env_value AGRO_NODE_HOME)}
 if [ -z "$node_home" ]; then
+  build_tag="sandbox-$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
   sandbox_image=${AGRO_SANDBOX_IMAGE:-$(read_env_value AGRO_SANDBOX_IMAGE)}
-  if [ -z "$sandbox_image" ]; then
-    sandbox_image="sandbox-$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
+  sandbox_image=${sandbox_image:-$build_tag}
+  may_pull=0
+  if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ]; then
+    case "${1:-}" in
+      up|pull|create|run) may_pull=1 ;;
+    esac
   fi
-  node_home=$(image_node_home "$sandbox_image")
+  node_home=$(image_node_home "$sandbox_image" "$may_pull")
   export AGRO_NODE_HOME="$node_home"
 fi
 

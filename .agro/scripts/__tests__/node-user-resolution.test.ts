@@ -11,6 +11,7 @@ const IN_NODE_SCRIPTS = [
   ".agro/scripts/sandbox-healthcheck.sh",
   ".agro/scripts/gateway.sh",
   ".agro/scripts/provision-python.sh",
+  ".agro/scripts/hermes-install-smoke.sh",
 ];
 
 const LITERAL_USER =

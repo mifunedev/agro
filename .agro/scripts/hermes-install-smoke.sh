@@ -5,8 +5,9 @@ if [ "${AGRO_HERMES_SMOKE:-}" != "1" ] || [[ "${SANDBOX_NAME:-}" != oh-hermes-* 
   echo "ERROR: use AGRO_HERMES_SMOKE=1 only in a disposable oh-hermes-* sandbox" >&2
   exit 64
 fi
-if [ -S /var/run/docker.sock ] || [ "$(id -un)" != sandbox ]; then
-  echo "ERROR: Hermes smoke requires sandbox user and no Docker socket" >&2
+NODE_USER="$( { getent passwd 1000 || getent passwd | awk -F: '$6 == "/home/" $1 { print; exit }'; } | cut -d: -f1)"
+if [ -S /var/run/docker.sock ] || [ -z "$NODE_USER" ] || [ "$(id -un)" != "$NODE_USER" ]; then
+  echo "ERROR: Hermes smoke requires the uid 1000 user (${NODE_USER:-none}) and no Docker socket" >&2
   exit 64
 fi
 

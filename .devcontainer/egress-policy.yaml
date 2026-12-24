@@ -46,3 +46,4 @@ network_policies:
         access: read-write
     binaries:
       - path: /home/sandbox/.local/lib/node_modules/@anthropic-ai/claude-code/bin/*
+      - path: /home/mifune/.local/lib/node_modules/@anthropic-ai/claude-code/bin/*

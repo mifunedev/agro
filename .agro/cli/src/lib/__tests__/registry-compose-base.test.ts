@@ -6,7 +6,7 @@ import { entryRoot, materialize } from "../registry.js";
 import { configCheckout, agroConfigPath, readAgroConfig, type ImageMode } from "../agro-config.js";
 
 const BUILD_STANZA = "context: ${AGRO_REPO_DIR:-..}";
-const CHECKOUT_MOUNT = "${AGRO_REPO_DIR:-..}:/home/sandbox/harness";
+const CHECKOUT_MOUNT = "${AGRO_REPO_DIR:-..}:${AGRO_NODE_HOME:-/home/mifune}/harness";
 
 type Base = "image-only" | "repo";
 

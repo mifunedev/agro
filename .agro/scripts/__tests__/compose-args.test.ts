@@ -525,7 +525,7 @@ describe("scripts/docker-compose.sh — config discovery", () => {
 });
 
 describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => {
-  type ImageState = "labeled" | "unlabeled" | "absent";
+  type ImageState = "labeled" | "unlabeled" | "absent" | "pullable" | "unpullable";
   const LABEL_FORMAT = '{{ index .Config.Labels "agro.node.user" }}';
 
   beforeEach(() => {
@@ -543,11 +543,18 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
         "#!/usr/bin/env bash",
         `printf '%s|' "$@" >> ${JSON.stringify(log)}`,
         `printf 'AGRO_NODE_HOME=%s\\n' "\${AGRO_NODE_HOME:-}" >> ${JSON.stringify(log)}`,
+        `pulled=${JSON.stringify(`${log}.pulled`)}`,
+        'if [ "$1" = "pull" ]; then',
+        `  [ ${JSON.stringify(state)} = pullable ] || { echo 'pull access denied' >&2; exit 1; }`,
+        '  : > "$pulled"',
+        "  exit 0",
+        "fi",
         'if [ "$1 $2" = "image inspect" ]; then',
         `  case ${JSON.stringify(state)} in`,
         "    labeled) printf 'mifune\\n' ;;",
         "    unlabeled) printf '\\n' ;;",
-        '    absent) printf \'Error response from daemon: No such image: %s\\n\' "${@: -1}" >&2; exit 1 ;;',
+        '    pullable) [ -f "$pulled" ] || exit 1; printf \'\\n\' ;;',
+        '    absent|unpullable) printf \'Error response from daemon: No such image: %s\\n\' "${@: -1}" >&2; exit 1 ;;',
         "  esac",
         "fi",
         "exit 0",
@@ -630,6 +637,61 @@ describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => 
     expect(result.status, result.stderr).toBe(0);
     expect(result.stderr).toBe("");
     expect(result.calls.at(-1)).toBe(`compose|-f|${path.join(tmp, ".devcontainer", "docker-compose.yml")}|up|-d|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it.each(["up", "pull", "create", "run"])(
+    "pulls an absent registry ref before %s and reads its label, so an old unlabeled image gives /home/sandbox",
+    (verb) => {
+      const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, [verb]);
+
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(result.calls.slice(0, 3)).toEqual([
+        `image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:v0.54.0|AGRO_NODE_HOME=`,
+        "pull|--quiet|ghcr.io/example/agro:v0.54.0|AGRO_NODE_HOME=",
+        `image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:v0.54.0|AGRO_NODE_HOME=`,
+      ]);
+      expect(result.calls.at(-1)).toBe(
+        `compose|-f|${path.join(tmp, ".devcontainer", "docker-compose.yml")}|${verb}|AGRO_NODE_HOME=/home/sandbox`,
+      );
+    },
+  );
+
+  it("keeps /home/mifune with a one-line note when the pull fails", () => {
+    const result = resolve("unpullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:gone" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe(
+      "note: could not pull ghcr.io/example/agro:gone to read its agro.node.user label; using AGRO_NODE_HOME=/home/mifune\n",
+    );
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toHaveLength(1);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("never pulls the absent local build tag sandbox-<SANDBOX_NAME>, which the current Dockerfile builds", () => {
+    writeFileSync(path.join(tmp, ".env"), "SANDBOX_NAME=box\n");
+
+    const result = resolve("pullable", {}, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-box|AGRO_NODE_HOME=`);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("never pulls with --print-argv", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, ["--print-argv", "up"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/mifune\n");
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+  });
+
+  it("does not pull for a verb that starts nothing", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, ["ps"]);
+
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|ps|AGRO_NODE_HOME=/home/mifune");
   });
 
   it("gives /home/mifune when docker is not installed", () => {

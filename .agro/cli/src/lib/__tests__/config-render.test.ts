@@ -46,6 +46,8 @@ const HOST_SIDE_KEYS = [
   "AGRO_PULL_POLICY",
 ];
 
+const WRAPPER_RESOLVED_KEYS = ["AGRO_NODE_HOME"];
+
 function composeInterpolatedVars(): string[] {
   const found = new Set<string>();
   for (const name of readdirSync(DEVCONTAINER)) {
@@ -123,9 +125,17 @@ describe("renderComposeEnv", () => {
         !rendered.has(key) &&
         !rendered.has(legacyAliasOf(key)) &&
         !SECRET_KEYS.includes(key as (typeof SECRET_KEYS)[number]) &&
-        !RETIRED.includes(key),
+        !RETIRED.includes(key) &&
+        !WRAPPER_RESOLVED_KEYS.includes(key),
     );
     expect(uncovered).toEqual([]);
+  });
+
+  it("leaves AGRO_NODE_HOME to docker-compose.sh, which resolves it from the image label", () => {
+    expect(composeInterpolatedVars()).toContain("AGRO_NODE_HOME");
+    expect(keysOf(fullConfig())).not.toContain("AGRO_NODE_HOME");
+    const wrapper = readFileSync(join(REPO_ROOT, ".agro/scripts/docker-compose.sh"), "utf8");
+    expect(wrapper).toContain('export AGRO_NODE_HOME="$node_home"');
   });
 
   it("keeps a legacy AGRO_ fallback for every AGRO_ key the compose files interpolate", () => {
