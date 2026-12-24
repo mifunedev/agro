@@ -3,7 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { LifecycleRunner, RunResult } from "../../lib/execution/runner.js";
-import { INSPECT_FORMAT, LIST_FORMAT, MOUNTS_FORMAT, NETWORKS_FORMAT, NODE_BRAIN_FORMAT } from "../../lib/hands/docker-provider.js";
+import {
+  INSPECT_FORMAT,
+  LIST_FORMAT,
+  MOUNTS_FORMAT,
+  NETWORKS_FORMAT,
+  NODE_BRAIN_FORMAT,
+  NODE_USER_FORMAT,
+} from "../../lib/hands/docker-provider.js";
 import type { HandRequest } from "../../lib/hands/provider.js";
 import { harnessIds } from "../../lib/harnesses/catalog.js";
 import { allHandSources, handsHelp, runHands, type HandsDeps } from "../hands.js";
@@ -93,6 +100,7 @@ interface HandFixture {
   profile?: string;
   nanoCpus?: number;
   memory?: number;
+  user?: string;
 }
 
 interface FakeOptions {
@@ -105,6 +113,7 @@ interface FakeOptions {
   brainNetworks?: string;
   marks?: Record<string, string>;
   imageMissing?: boolean;
+  imageUser?: string;
   diff?: string;
   live?: boolean;
   installSet?: string;
@@ -131,6 +140,7 @@ function inspectLine(hand: HandFixture): RunResult {
       hand.mode ?? "host",
       hand.profile ?? "",
       hand.socket ? "/home/sandbox,/var/run/docker.sock," : "/home/sandbox,",
+      ...(hand.user === undefined ? [] : [hand.user]),
     ].join("\t") + "\n",
   );
 }
@@ -151,6 +161,7 @@ function fakeDocker(options: FakeOptions = {}) {
       return Array.isArray(preflight) ? (preflight.length > 1 ? preflight.shift()! : preflight[0]) : preflight;
     }
     if (first === "info") return ok(`${25 * GIB} ${options.ncpu ?? 32}\n`);
+    if (first === "image" && second === "inspect" && args[3] === NODE_USER_FORMAT) return ok(`${options.imageUser ?? ""}\n`);
     if (first === "image" && second === "inspect" && options.imageMissing) return { status: 1, stderr: "Error: No such image\n" };
     if (first === "context" && second === "inspect") return ok("unix:///var/run/docker.sock\n");
     if (first === "ps" && args.some((arg) => arg.startsWith("volume="))) return ok(options.volumeUsers ?? "");
@@ -168,6 +179,7 @@ function fakeDocker(options: FakeOptions = {}) {
               hand.spec ?? "n2",
               hand.mode ?? "host",
               hand.profile ?? "",
+              ...(hand.user === undefined ? [] : [hand.user]),
             ].join("\t"),
           )
           .join("\n") + "\n",
@@ -190,6 +202,7 @@ function fakeDocker(options: FakeOptions = {}) {
       const found = hands[index];
       if (found === undefined) return noSuch(target);
       if (args[3] === INSPECT_FORMAT) return inspectLine(found);
+      if (args[3] === NODE_USER_FORMAT) return ok(`${found.user ?? ""}\n`);
       if (args[3] === NODE_BRAIN_FORMAT) return ok(`/${found.name}\t${found.name}\t1\t/home/sandbox,/var/run/docker.sock,\tagro-hands \n`);
       if (args[3] === MOUNTS_FORMAT) return ok(`${mountsJson(found)}\n`);
       if (args[3] === "{{.HostConfig.Memory}}") return ok(`${options.memCaps?.[index] ?? 2 * GIB}\n`);
@@ -213,7 +226,7 @@ function fakeDocker(options: FakeOptions = {}) {
       if (at >= 0) hands.splice(at, 1);
       return ok("");
     }
-    if (first === "exec" && args.at(-1) === "/home/sandbox/.agro/install-set.json") return ok(options.installSet ?? "");
+    if (first === "exec" && /^\/home\/[a-z]+\/\.agro\/install-set\.json$/.test(args.at(-1) ?? "")) return ok(options.installSet ?? "");
     if (first === "exec" && args.includes("test")) return { status: 1, stdout: "", stderr: "" };
     if (first === "exec" && args.at(-2) === "-lc" && args.at(-3) === "sh") return options.execResult ?? ok("");
     if (first === "exec" && options.failingScript !== undefined && args.at(-1)?.includes(options.failingScript)) {
@@ -673,6 +686,85 @@ describe("agro hands with hands.provider docker", () => {
     expect(r.calls[connectAt].args).toEqual(["network", "connect", "agro-hands", BRAIN_HOST]);
     expect(connectAt).toBeLessThan(sshAt);
     expect(r.calls[sshAt].args).toEqual([...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]);
+  });
+
+  it("execs on a labeled hand as its user with only the accept-new and alias options", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container", user: "mifune" }] });
+    const h = harness(r.run, {}, ["/.dockerenv"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    const ssh = r.calls.filter((c) => c.cmd === "ssh");
+    expect(ssh.map((c) => c.args)).toEqual([
+      ["-o", "StrictHostKeyChecking=accept-new", "-o", `HostKeyAlias=${ID}`, "--", "mifune@agro-hand-alpha", "bash -lc true"],
+    ]);
+  });
+
+  it("execs on an unlabeled hand as sandbox", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, mode: "container" }] });
+    const h = harness(r.run, {}, ["/.dockerenv"]);
+    expect(await runHands(["exec", "alpha", "--", "true"], h.io, h.deps)).toBe(0);
+    expect(r.calls.find((c) => c.cmd === "ssh")?.args).toEqual([...SSH_HOST_OPTIONS, "--", "sandbox@agro-hand-alpha", "bash -lc true"]);
+  });
+
+  it("repoints a stored sandbox@ remote to the mifune user of a new node and reports the previous URL", async () => {
+    const r = fakeDocker({
+      imageUser: "mifune",
+      remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" },
+      marks: { "hand-w": "docker" },
+    });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
+    expect(remoteCalls).toEqual([
+      ["add", "hand-w", "mifune@127.0.0.1:projects/acme/widget"],
+      ["get-url", "hand-w"],
+      ["set-url", "hand-w", "mifune@127.0.0.1:projects/acme/widget"],
+    ]);
+    expect(r.remotes["hand-w"]).toBe("mifune@127.0.0.1:projects/acme/widget");
+    expect(r.calls.find((c) => c.cmd === "ssh")?.args.slice(6, 8)).toEqual(["--", "mifune@127.0.0.1"]);
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
+    expect(h.stderr()).toBe(
+      "agro node create: remote hand-w pointed sandbox@127.0.0.1:projects/acme/widget -> mifune@127.0.0.1:projects/acme/widget\n",
+    );
+    const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
+    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "-v", "agro-hand-w:/home/mifune"]));
+  });
+
+  it("prints the set-url command when fetch finds a stored sandbox@ remote of a mifune node", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, user: "mifune" }], remotes: { "hand-alpha": "sandbox@127.0.0.1:projects/acme/widget" } });
+    const h = harness(r.run);
+    expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    const path = join(h.home, ".agro", "workspaces", "harness", ...PROJECT_SUFFIX);
+    expect(h.stderr()).toBe(
+      `agro node fetch: remote hand-alpha points at sandbox@127.0.0.1:projects/acme/widget, not mifune@127.0.0.1; run: git -C ${path} remote set-url hand-alpha mifune@127.0.0.1:projects/acme/widget\n`,
+    );
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("fetch"))).toBe(false);
+  });
+
+  it("fetches through a stored remote that names the node user", async () => {
+    const r = fakeDocker({ hands: [{ ...ALPHA, user: "mifune" }], remotes: { "hand-alpha": "mifune@127.0.0.1:projects/acme/widget" } });
+    const h = harness(r.run);
+    expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("fetch"))).toBe(true);
+  });
+
+  it("keeps each key and value type of list --json for a labeled and an unlabeled hand", async () => {
+    const set = { version: VERSION, integrity: "sha512-AAAA", provenance: "https://slsa.dev/provenance/v1", previous: null, baselayerContract: 1 };
+    const r = fakeDocker({
+      hands: [{ ...ALPHA, user: "mifune" }, { id: ID2, name: "agro-hand-beta", state: "exited", spec: "n4" }],
+      installSet: `${JSON.stringify(set)}\n`,
+    });
+    const h = harness(r.run);
+    expect(await runHands(["list", "--provider", "docker", "--json"], h.io, h.deps)).toBe(0);
+    const rows = JSON.parse(h.stdout()) as Record<string, unknown>[];
+    const shape = (row: Record<string, unknown>) =>
+      Object.fromEntries(Object.entries(row).map(([name, value]) => [name, value === null ? "null" : typeof value]));
+    expect(rows.map(shape)).toEqual([
+      { name: "string", status: "string", spec: "string", sshHost: "string", sshPort: "number", installSet: "object", provider: "string", profile: "string", size: "string", desc: "null" },
+      { name: "string", status: "string", spec: "string", sshHost: "null", sshPort: "null", installSet: "null", provider: "string", profile: "string", size: "string", desc: "null" },
+    ]);
+    expect(dockerCalls(r.calls).filter((args) => args[0] === "exec")).toEqual([
+      ["exec", "--user", "mifune", ID, "cat", "/home/mifune/.agro/install-set.json"],
+    ]);
   });
 
   it("points the TLS pull at the docker folder under the brain home", async () => {
@@ -1172,7 +1264,11 @@ describe("agro hands help for docker", () => {
     expect(help).toContain("The provider connects the brain container\nto that network.");
     expect(help).not.toContain("on the brain network");
     expect(help).toContain("`fork` needs a stopped source; run `agro node pause`\nfirst.");
-    expect(help).toContain("/etc/ssh/agro_authorized_keys/sandbox");
+    expect(help).toContain("/etc/ssh/agro_authorized_keys/<user>");
+    expect(help).toContain("For docker hands, it connects to <user>@<container name> or <user>@127.0.0.1");
+    expect(help).toContain("of the container, or sandbox for an older node without the label.");
+    expect(help).not.toContain("sandbox@<container name>");
+    expect(help).toContain("/home/<user>/.agro/install-set.json");
     expect(help).toContain("needs a local Docker endpoint.");
   });
 
@@ -1818,6 +1914,13 @@ describe("agro node exec, fetch, and update on a docker base", () => {
     expect(await runHands(["exec", "bb", "--", "echo", "hi there"], h.io, h.deps)).toBe(3);
     expect(execCalls(r.calls)).toEqual([["exec", "-i", "--user", "sandbox", "-w", "/home/sandbox", ID, "sh", "-lc", "echo 'hi there'"]]);
     expect(r.calls.some((c) => c.cmd === "ssh")).toBe(false);
+  });
+
+  it("runs the command on a labeled base as its user in its home", async () => {
+    const r = fakeDocker({ hands: [{ ...BASE, user: "mifune" }] });
+    const h = harness(r.run);
+    expect(await runHands(["exec", "bb", "--", "true"], h.io, h.deps)).toBe(0);
+    expect(execCalls(r.calls)).toEqual([["exec", "-i", "--user", "mifune", "-w", "/home/mifune", ID, "sh", "-lc", "true"]]);
   });
 
   it("changes to the project path first with --project", async () => {

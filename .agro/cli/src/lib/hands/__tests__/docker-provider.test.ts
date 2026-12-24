@@ -6,8 +6,10 @@ import { describe, expect, it } from "vitest";
 import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import type { LifecycleRunner, RunResult } from "../../execution/runner.js";
 import {
+  containerUser,
   createDockerProvider,
   dockerPreflight,
+  handInstallSet,
   INSPECT_FORMAT,
   LIST_FORMAT,
   MOUNTS_FORMAT,
@@ -16,11 +18,12 @@ import {
   PS_FORMAT,
   installSteps,
   PENDING_RECORD,
-  START_SCRIPT as START_SCRIPT_UNDER_TEST,
-  BRAIN_START_SCRIPT,
-  GATEWAY_RESTORE_SCRIPT,
+  startScript,
+  brainStartScript,
+  gatewayRestoreScript,
   GUARD_SETTINGS,
-  ZSHRC_SEED_SCRIPT,
+  NODE_USER_FORMAT,
+  zshrcSeedScript,
   specMeaningNotice,
   type DockerDeps,
   type DockerHandProvider,
@@ -28,6 +31,12 @@ import {
 } from "../docker-provider.js";
 import { parseInstallSet, SAFETY_NET_VERSION } from "../../install-set.js";
 import type { Hand } from "../provider.js";
+import { LEGACY_NODE_USER, NODE_USER, NODE_USER_LABEL, nodeHome, nodeUserOf } from "../../node-user.js";
+
+const START_SCRIPT_UNDER_TEST = startScript(LEGACY_NODE_USER);
+const BRAIN_START_SCRIPT = brainStartScript(LEGACY_NODE_USER);
+const GATEWAY_RESTORE_SCRIPT = gatewayRestoreScript(LEGACY_NODE_USER);
+const ZSHRC_SEED_SCRIPT = zshrcSeedScript(LEGACY_NODE_USER);
 
 const VERSION = "0.41.1";
 const IMAGE = `ghcr.io/mifunedev/mifunetu:${VERSION}`;
@@ -79,6 +88,7 @@ function setup(script: Script, over: Partial<DockerDeps> = {}) {
     [mounts(ID2)]: ok("[]\n"),
     [limits(ID)]: measured(2, 4),
     [limits(ID2)]: measured(2, 4),
+    [IMAGE_USER]: ok("\n"),
     ...script,
   });
   const temps = { made: [] as string[], removed: [] as string[] };
@@ -110,6 +120,8 @@ const INFO = key("info", "--format", "{{.MemTotal}} {{.NCPU}}");
 const IDS = key("ps", "-a", "-q", "--no-trunc", "--filter", "label=agro.hand=1");
 const IMAGE_INSPECT = key("image", "inspect", "--format", "{{.Id}}", IMAGE);
 const PULL = key("pull", IMAGE);
+const imageUser = (image: string) => key("image", "inspect", "--format", NODE_USER_FORMAT, image);
+const IMAGE_USER = imageUser(IMAGE);
 const NETS = key("container", "inspect", "--format", NETWORKS_FORMAT, BRAIN_HOST);
 const LIST = key("ps", "-a", "--no-trunc", "--filter", "label=agro.hand=1", "--format", PS_FORMAT);
 
@@ -197,6 +209,7 @@ function inspectLine(fields: {
   mode?: string;
   profile?: string;
   mounts?: string;
+  user?: string;
 }): RunResult {
   return ok(
     [
@@ -210,6 +223,7 @@ function inspectLine(fields: {
       fields.mode ?? "",
       fields.profile ?? "",
       fields.mounts ?? "",
+      ...(fields.user === undefined ? [] : [fields.user]),
     ].join("\t") + "\n",
   );
 }
@@ -228,7 +242,14 @@ const SIZES: Record<string, { cpus: string; memory: string }> = {
   n64: { cpus: "8", memory: "64g" },
 };
 
-function runArgv(name: string, spec: string, network: string[], image = IMAGE, profile: Profile = "hand"): string[] {
+function runArgv(
+  name: string,
+  spec: string,
+  network: string[],
+  image = IMAGE,
+  profile: Profile = "hand",
+  user = LEGACY_NODE_USER,
+): string[] {
   const host = network[0] !== "--network";
   const { cpus, memory } = SIZES[spec];
   return [
@@ -251,7 +272,9 @@ function runArgv(name: string, spec: string, network: string[], image = IMAGE, p
     "--label",
     `agro.hand.profile=${profile}`,
     "--label",
-    'devcontainer.metadata=[{"remoteUser":"sandbox"}]',
+    `devcontainer.metadata=[{"remoteUser":"${user}"}]`,
+    "--label",
+    `agro.node.user=${user}`,
     "--restart",
     "unless-stopped",
     "--init",
@@ -268,7 +291,7 @@ function runArgv(name: string, spec: string, network: string[], image = IMAGE, p
     "--oom-score-adj",
     "1000",
     "-v",
-    `agro-hand-${name}:/home/sandbox`,
+    `agro-hand-${name}:/home/${user}`,
     ...(profile === "brain" ? ["-v", "/var/run/docker.sock:/var/run/docker.sock", "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`] : []),
     ...(profile === "base" ? [] : ["-e", `AGRO_HAND_PUBKEY=${KEY}`]),
     "-e",
@@ -281,7 +304,7 @@ function runArgv(name: string, spec: string, network: string[], image = IMAGE, p
     "sh",
     image,
     "-c",
-    profile === "base" ? BASE_START : profile === "brain" ? BRAIN_START_SCRIPT : START_SCRIPT,
+    profile === "base" ? BASE_START : profile === "brain" ? brainStartScript(user) : user === LEGACY_NODE_USER ? START_SCRIPT : startScript(user),
   ];
 }
 
@@ -743,7 +766,7 @@ describe("docker provider create", () => {
     const run = dockerRuns(calls)[0];
     expect(run.slice(run.indexOf("--memory"), run.indexOf("--cpus") + 2)).toEqual(["--memory", "4g", "--memory-swap", "4g", "--cpus", "2"]);
     expect(run).toContain("agro.hand.spec=n4");
-    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "context", "image", "volume", "volume", "run", "ps", "exec", "exec", "exec", "exec", "exec", "exec", "port"]);
+    expect(calls.map((c) => c.args[0])).toEqual(["info", "container", "volume", "ps", "context", "image", "image", "volume", "volume", "run", "ps", "exec", "exec", "exec", "exec", "exec", "exec", "port"]);
   });
 
   it("runs the exact capped container for n8 on the agro-hands network inside a container", async () => {
@@ -1148,7 +1171,7 @@ describe("docker provider pinned install", () => {
 
   it("keeps the install output off stdout so a --json caller reads one JSON line", async () => {
     const stdio: string[] = [];
-    const { run } = fakeRunner({ [CONTEXT]: ok(""), ...created() });
+    const { run } = fakeRunner({ [CONTEXT]: ok(""), [IMAGE_USER]: ok("\n"), ...created() });
     const provider = createDockerProvider({
       run: (cmd, args, opts) => {
         stdio.push(String(opts.stdio));
@@ -2998,6 +3021,7 @@ describe("docker provider recreate", () => {
       ok: true,
       value: {
         kind: "refused",
+        home: "/home/sandbox",
         changes: [
           { kind: "C", path: "/etc" },
           { kind: "C", path: "/etc/environment" },
@@ -3105,6 +3129,7 @@ describe("docker provider recreate", () => {
       ok: true,
       value: {
         kind: "refused",
+        home: "/home/sandbox",
         changes: [
           { kind: "C", path: "/usr" },
           { kind: "A", path: "/usr/local/bin/tool" },
@@ -3245,6 +3270,7 @@ describe("docker provider recreate", () => {
       ok: true,
       value: {
         kind: "refused",
+        home: "/home/sandbox",
         changes: [
           { kind: "C", path: "/var" },
           { kind: "C", path: "/var/lib" },
@@ -3394,7 +3420,7 @@ describe("docker provider graduation to a brain", () => {
     const { provider, calls } = setup(graduationScript(diff([...START_WRITES, "C /root", "A /root/.vscode-server"])));
     expect(await provider.recreate("alpha", false, true)).toEqual({
       ok: true,
-      value: { kind: "refused", changes: [{ kind: "C", path: "/root" }, { kind: "A", path: "/root/.vscode-server" }] },
+      value: { kind: "refused", home: "/home/sandbox", changes: [{ kind: "C", path: "/root" }, { kind: "A", path: "/root/.vscode-server" }] },
     });
     expect(mutations(calls)).toEqual([]);
     expect(calls.some((c) => c.args[0] === "exec")).toBe(false);
@@ -3412,6 +3438,7 @@ describe("docker provider graduation to a brain", () => {
       ok: true,
       value: {
         kind: "refused",
+        home: "/home/sandbox",
         changes: [
           { kind: "C", path: "/etc" },
           { kind: "A", path: "/etc/claude-code" },
@@ -3428,6 +3455,7 @@ describe("docker provider graduation to a brain", () => {
       ok: true,
       value: {
         kind: "refused",
+        home: "/home/sandbox",
         changes: [
           { kind: "C", path: "/usr" },
           { kind: "C", path: "/usr/local" },
@@ -4189,5 +4217,185 @@ describe("docker provider profiles", () => {
     const hand = setup(script("hand"));
     expect(await hand.provider.recreate("alpha", false, true)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, hand: { profile: "brain" } } });
     expect(dockerRuns(hand.calls)).toEqual([brainArgv]);
+  });
+});
+
+describe("node user", () => {
+  it("names sandbox the legacy user and mifune the node user", () => {
+    expect(LEGACY_NODE_USER).toBe("sandbox");
+    expect(NODE_USER).toBe("mifune");
+    expect(NODE_USER_LABEL).toBe("agro.node.user");
+    expect(nodeHome(NODE_USER)).toBe("/home/mifune");
+  });
+
+  it.each([undefined, null, "", "\n", "  "])("maps the absent or empty label %j to sandbox", (label) => {
+    expect(nodeUserOf(label)).toBe(LEGACY_NODE_USER);
+  });
+
+  it("maps a label value to its user", () => {
+    expect(nodeUserOf("mifune\n")).toBe(NODE_USER);
+    expect(nodeUserOf("sandbox")).toBe(LEGACY_NODE_USER);
+  });
+});
+
+describe("docker provider node user", () => {
+  const HOST = ["-p", "127.0.0.1::22"];
+  const userSeed = (name: string, user: string) =>
+    key("exec", "--user", user, "-e", `AGRO_ZSHRC=${agroZshrc}`, `agro-hand-${name}`, "sh", "-c", zshrcSeedScript(user));
+  const userInstalls = (name: string, user: string) =>
+    STEPS.map(({ step }) => key("exec", "--user", user, `agro-hand-${name}`, "bash", "-lc", scriptOf(step)));
+  const mifuneArgv = runArgv("alpha", "n4", HOST, IMAGE, "hand", NODE_USER);
+  const execs = (calls: Call[]) => calls.filter((c) => c.args[0] === "exec").map((c) => key(...c.args));
+  const labelValues = (argv: string[]) => argv.filter((_, i) => argv[i - 1] === "--label");
+
+  it("reads the image label at create, mounts the home at /home/mifune, and writes the label on the container", async () => {
+    const [install, verify, link, record] = userInstalls("alpha", NODE_USER);
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [IMAGE_USER]: ok(`${NODE_USER}\n`),
+        [key(...mifuneArgv)]: ok(`${ID}\n`),
+        [userSeed("alpha", NODE_USER)]: ok(),
+        [install]: ok("added 1 package\n"),
+        [verify]: ok(`${VERSION}\n`),
+        [link]: ok(),
+        [record]: ok(),
+      }),
+    );
+    const result = await provider.create({ name: "alpha" }, silent);
+    expect(result.ok && result.value.sshDest).toBe("mifune@127.0.0.1");
+    expect(dockerRuns(calls)).toEqual([mifuneArgv]);
+    expect(labelValues(mifuneArgv)).toEqual(expect.arrayContaining(["agro.node.user=mifune", 'devcontainer.metadata=[{"remoteUser":"mifune"}]']));
+    expect(mifuneArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/mifune"]));
+    expect(mifuneArgv.at(-1)).toContain("/etc/ssh/agro_authorized_keys/mifune");
+    expect(mifuneArgv.at(-1)).not.toContain("sandbox");
+    const keys = calls.map((c) => key(...c.args));
+    expect(keys.indexOf(IMAGE_USER)).toBeGreaterThan(keys.indexOf(IMAGE_INSPECT));
+    expect(keys.indexOf(IMAGE_USER)).toBeLessThan(keys.indexOf(key(...mifuneArgv)));
+    expect(execs(calls)).toEqual([probe("alpha"), userSeed("alpha", NODE_USER), install, verify, link, record]);
+    expect(zshrcSeedScript(NODE_USER)).toBe('test -s /home/mifune/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/mifune/.zshrc');
+  });
+
+  it("sets up a brain on a labeled image as mifune under /home/mifune", async () => {
+    const argv = runArgv("alpha", "n4", HOST, IMAGE, "brain", NODE_USER);
+    const [install, verify, link, record] = userInstalls("alpha", NODE_USER);
+    const workspace = key("exec", "--user", NODE_USER, "agro-hand-alpha", "bash", "-lc", "/home/mifune/.local/bin/agro workspace create");
+    const harness = key(
+      "exec",
+      "--user",
+      NODE_USER,
+      "agro-hand-alpha",
+      "bash",
+      "-lc",
+      "cd /home/mifune/.agro/workspaces/harness && /home/mifune/.local/bin/agro harness install pi",
+    );
+    const { provider, calls } = setup(
+      createScript("alpha", {
+        [IMAGE_USER]: ok(`${NODE_USER}\n`),
+        [key(...argv)]: ok(`${ID}\n`),
+        [userSeed("alpha", NODE_USER)]: ok(),
+        [install]: ok("added 1 package\n"),
+        [verify]: ok(`${VERSION}\n`),
+        [link]: ok(),
+        [record]: ok(),
+        [workspace]: ok(),
+        [harness]: ok(),
+      }),
+    );
+    const result = await provider.create({ name: "alpha", dockerProfile: "brain", harness: "pi" }, silent);
+    expect(result.ok && result.value.sshDest).toBe("mifune@127.0.0.1");
+    expect(execs(calls).slice(-2)).toEqual([workspace, harness]);
+    const start = argv.at(-1)!;
+    expect(start).toContain("gosu mifune bash -lc");
+    expect(start).toContain("/home/mifune/.pi/gateway/$b.state");
+    expect(start).toContain('usermod -aG "$(getent group "$gid" | cut -d: -f1)" mifune');
+    expect(start).not.toContain("sandbox");
+  });
+
+  it("reaches an old node whose inspect output lacks agro.node.user as sandbox under /home/sandbox", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha" }),
+      [port("alpha")]: ok("127.0.0.1:49200\n"),
+    });
+    const result = await provider.resolve("alpha");
+    expect(result.ok && result.value.sshDest).toBe("sandbox@127.0.0.1");
+    const { run, calls } = fakeRunner({
+      [key("container", "inspect", "--format", NODE_USER_FORMAT, ID)]: ok("\n"),
+      [key("exec", "--user", "sandbox", ID, "cat", "/home/sandbox/.agro/install-set.json")]: ok(""),
+    });
+    handInstallSet(run, { ...(result.ok ? result.value : ({} as Hand)), status: "running" });
+    expect(calls.map((c) => c.args)).toEqual([
+      ["container", "inspect", "--format", NODE_USER_FORMAT, ID],
+      ["exec", "--user", "sandbox", ID, "cat", "/home/sandbox/.agro/install-set.json"],
+    ]);
+  });
+
+  it("reaches a labeled node as its label user", async () => {
+    const { provider } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", user: NODE_USER }),
+      [port("alpha")]: ok("127.0.0.1:49200\n"),
+    });
+    const result = await provider.resolve("alpha");
+    expect(result.ok && result.value.sshDest).toBe("mifune@127.0.0.1");
+    const { run, calls } = fakeRunner({
+      [key("container", "inspect", "--format", NODE_USER_FORMAT, ID)]: ok("mifune\n"),
+      [key("exec", "--user", "mifune", ID, "cat", "/home/mifune/.agro/install-set.json")]: ok(""),
+    });
+    handInstallSet(run, { ...(result.ok ? result.value : ({} as Hand)), status: "running" });
+    expect(calls.at(-1)?.args).toEqual(["exec", "--user", "mifune", ID, "cat", "/home/mifune/.agro/install-set.json"]);
+    expect(containerUser(run, ID)).toBe(NODE_USER);
+  });
+
+  it("lists each node with the user of its label and sandbox for an unlabeled node", async () => {
+    const { provider } = setup({
+      [LIST]: ok(
+        [
+          [ID, "agro-hand-alpha", "running", "alpha", "n4", "host", "hand", "mifune"].join("\t"),
+          [ID2, "agro-hand-beta", "running", "beta", "n4", "host", "hand"].join("\t"),
+        ].join("\n") + "\n",
+      ),
+      [port("alpha")]: ok("127.0.0.1:49200\n"),
+      [port("beta")]: ok("127.0.0.1:49201\n"),
+      [details(ID, ID2)]: ok(""),
+    });
+    const listed = await provider.list();
+    expect(listed.ok && listed.value.map((hand) => hand.sshDest)).toEqual(["mifune@127.0.0.1", "sandbox@127.0.0.1"]);
+  });
+
+  it("recreates an unlabeled node on an image labeled mifune at /home/mifune with the label mifune", async () => {
+    const BACKUP = "agro-hand-alpha-recreate-old";
+    const { provider, calls } = setup({
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", mode: "host" }),
+      [inspect(BACKUP)]: noSuch(BACKUP),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("diff", ID)]: ok("C /home/sandbox\nA /home/sandbox/.zshrc\n"),
+      [IMAGE_USER]: ok(`${NODE_USER}\n`),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, BACKUP)]: ok(),
+      [key(...mifuneArgv)]: ok(`${ID2}\n`),
+      [probe("alpha")]: ok(),
+      [userSeed("alpha", NODE_USER)]: ok(),
+      [key("rm", ID)]: ok(),
+      [port("alpha")]: ok("127.0.0.1:49300\n"),
+    });
+    const result = await provider.recreate("alpha", false);
+    expect(result).toMatchObject({ ok: true, value: { kind: "recreated", discarded: [], hand: { sshDest: "mifune@127.0.0.1" } } });
+    expect(dockerRuns(calls)).toEqual([mifuneArgv]);
+    expect(labelValues(mifuneArgv)).toContain("agro.node.user=mifune");
+    expect(mifuneArgv).toEqual(expect.arrayContaining(["-v", "agro-hand-alpha:/home/mifune"]));
+  });
+
+  it("forks a labeled source as its user", async () => {
+    const argv = runArgv("copy", "n4", HOST, FORK_IMAGE, "hand", NODE_USER);
+    const { provider, calls } = setup(
+      forkScript({
+        [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", spec: "n4", state: "exited", user: NODE_USER }),
+        [key(...argv)]: ok(`${ID2}\n`),
+        [userSeed("copy", NODE_USER)]: ok(),
+      }),
+    );
+    const result = await provider.fork("alpha", { name: "copy" }, silent);
+    expect(result.ok && result.value.hand?.sshDest).toBe("mifune@127.0.0.1");
+    expect(dockerRuns(calls).at(-1)).toEqual(argv);
+    expect(calls.some((c) => c.args[0] === "image" && c.args[3] === NODE_USER_FORMAT)).toBe(false);
   });
 });
