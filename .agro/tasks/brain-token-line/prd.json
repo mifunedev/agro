@@ -19,8 +19,8 @@
         "`pnpm typecheck` and `pnpm build:harness` exit 0. `npx vitest run` shows no failure that `evidence/baseline.md` does not list, except the `sandbox-routing` hash failure until US-002."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted by the advisor at 00e9cd53: pnpm typecheck 0, pnpm build:harness 0, npx vitest run 5297 passed, 4 failed (baseline clipboard, two baseline slack-lock US-009 signal cases, expected sandbox-routing hash until US-002), 3 skipped. Executed: worker red run (hands.test.ts:1694 AssertionError) then green; ste-check 0 on docs/lifecycle-commands.md; the built CLI help prints the line. Reasoned from the diff: the exact line follows the app-flag sentence in the help and the docs; the CHANGELOG Changed entry has 188 characters and links #1834. Advisor review of the diff before the freeze: no finding.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/hands.ts",
@@ -28,7 +28,8 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md",
         ".agro/tasks/brain-token-line/evidence/baseline.md"
-      ]
+      ],
+      "commit": "00e9cd53"
     },
     {
       "id": "US-002",
