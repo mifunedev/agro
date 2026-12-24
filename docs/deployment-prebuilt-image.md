@@ -13,7 +13,7 @@ brain, run `agro node create` on the host:
 
 ```bash
 agro node create --provider docker --name <name> --profile brain
-agro node shell <name>   # attach as the sandbox user
+agro node shell <name>   # attach as the node user
 ```
 
 ## The mifunetu image
@@ -44,9 +44,13 @@ sets the pnpm version. The image holds no agro, no bun, and no
 
 A user `~/.zshrc` overrides the image `zsh` default.
 
-The image runs as user `sandbox` with uid 1000. The start directory is
-`/home/sandbox`, and the default command is `/bin/bash -l`. `sudo` in the
-image asks for a password. User `sandbox` has no password. To install system
+The image runs as user `mifune` with uid 1000. The label `agro.node.user`
+names that user. The start directory is
+`/home/mifune`, and the default command is `/bin/bash -l`. The image keeps
+the symlink `/home/sandbox -> /home/mifune` for one release. See
+[the node user](lifecycle-commands.md#the-node-user-mifune-and-sandbox).
+`sudo` in the
+image asks for a password. User `mifune` has no password. To install system
 packages, start the container with `docker run --user root`. The image ships
 no SSH host keys. Before you start `sshd`, run `ssh-keygen -A` as root.
 
@@ -55,16 +59,16 @@ no SSH host keys. Before you start `sshd`, run `ssh-keygen -A` as root.
 To run the image as a managed node, run
 `agro node create --provider docker --name <name> --profile base`. To run the
 image without `agro`, start the image with `docker run`, and put
-`/home/sandbox` on a named volume:
+`/home/mifune` on a named volume:
 
 ```bash
 docker run -it --init --name <name> \
   -e SANDBOX_NAME=<name> -e SANDBOX_VOLUME=<name>-home \
-  -v <name>-home:/home/sandbox \
+  -v <name>-home:/home/mifune \
   ghcr.io/mifunedev/mifunetu:<X.Y.Z>
 ```
 
-Without the `/home/sandbox` volume, a container removal deletes every login and
+Without the `/home/mifune` volume, a container removal deletes every login and
 every edit. The banner prints `profile: base`. `agro node list` does not show
 this container. A hand also needs `sshd` and the `agro` CLI. Only
 `agro node create` creates a hand. See

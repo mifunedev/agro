@@ -36,7 +36,7 @@ One brain uses one provider. `hands.provider` in the host config `${AGRO_HOME:-~
 | Credential | brain token | brain SSH key on the exe.dev account | Docker socket of the brain |
 | Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM | `create` only |
 | Brain remote | `hand-<index>` | `hand-<vm>` | `hand-<name>` |
-| SSH destination | `sandbox@<alias>` over Tailscale | `<vm>.exe.xyz`, login shell | `sandbox@agro-hand-<name>` or `sandbox@127.0.0.1` on the recorded port, login shell |
+| SSH destination | `sandbox@<alias>` over Tailscale | `<vm>.exe.xyz`, login shell | `<user>@agro-hand-<name>` or `<user>@127.0.0.1` on the recorded port, login shell; `<user>` is the label `agro.node.user`: `mifune`, or `sandbox` on an older node |
 | Authority fence | console token scope | tag guard and brain guard in the CLI | label guard `agro.hand=1` and brain guard in the CLI |
 
 `<harness-root>` is the brain harness root. The help of the node verbs states how the CLI resolves it.
@@ -170,7 +170,8 @@ For an existing node, such as an enrolled exe.dev VM or an existing console or d
    ```
 
    For a console node, use `hand-<index>` and `sandbox@<alias>:projects/<owner>/<repo>`.
-   For a docker node, use `hand-<name>` and `sandbox@<recorded-ssh-host>:projects/<owner>/<repo>`.
+   For a docker node, use `hand-<name>` and `<user>@<recorded-ssh-host>:projects/<owner>/<repo>`.
+   After a recreate on the new image, set the URL of a `sandbox@` remote to `mifune@`. See [the node user](../../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 
 3. Push the current branch. `agro node fetch` pins the host key alias, but no node verb pushes to an existing node.
    Pin the alias in `GIT_SSH_COMMAND` yourself.
@@ -259,7 +260,7 @@ These limits apply:
 
    If the clone fails, stop and report the error.
 
-   Without `--project`, `agro node exec` starts in `/home/sandbox` on a base. Thus `--project <owner>/<repo>` selects the same folder in the next steps.
+   Without `--project`, `agro node exec` starts in the home of the node user, `/home/<user>`, on a base. Thus `--project <owner>/<repo>` selects the same folder in the next steps.
 6. Compare the commit on the base with the local commit. If the command fails or the values differ, stop and report.
    Do not change the folder to make the values equal:
 

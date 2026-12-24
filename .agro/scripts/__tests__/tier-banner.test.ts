@@ -20,6 +20,7 @@ interface Node {
   hostname?: string;
   volume?: string;
   agroImage?: boolean;
+  home?: string;
 }
 
 const roots: string[] = [];
@@ -66,7 +67,7 @@ function fakeNode(node: Node): { env: NodeJS.ProcessEnv } {
     mkdirSync(path.join(root, "etc"), { recursive: true });
     writeFileSync(path.join(root, "etc/hostname"), `${node.hostname}\n`);
   }
-  const env: NodeJS.ProcessEnv = { HOME: home, PATH: bin, MIFUNETU_ROOT: root };
+  const env: NodeJS.ProcessEnv = { HOME: node.home ?? home, PATH: bin, MIFUNETU_ROOT: root };
   if (node.name !== undefined) env.SANDBOX_NAME = node.name;
   if (node.volume !== undefined) env.SANDBOX_VOLUME = node.volume;
   if (node.network !== undefined) env.SANDBOX_NETWORK = node.network;
@@ -80,14 +81,14 @@ function banner(node: Node, interactive = true): string {
     encoding: "utf8",
   });
   expect(result.status).toBe(0);
-  return result.stdout;
+  return node.home === undefined ? result.stdout.replaceAll(env.HOME!, "<home>") : result.stdout;
 }
 
 function lines(name: string, profile: string, volume: string, next: string): string {
   return [`name: ${name}`, `profile: ${profile}`, volume, `next: ${next}`, ""].join("\n");
 }
 
-const kept = (volume: string) => `volume: ${volume} → /home/sandbox (persists across recreate)`;
+const kept = (volume: string) => `volume: ${volume} → <home> (persists across recreate)`;
 const AGRO = ["node", "agro"];
 const HAND = { commands: AGRO, sshd: true, network: "agro-hands", name: "alpha", volume: "agro-hand-alpha" };
 const BRAIN = { commands: AGRO, workspace: true, harness: true, socket: true, name: "main", volume: "main" };
@@ -152,7 +153,7 @@ describe("tier banner", () => {
       [
         "name: main",
         "profile: brain",
-        "volume: main → /home/sandbox (persists across recreate)",
+        "volume: main → <home> (persists across recreate)",
         "next: agro node create --provider docker --name <hand>",
         "",
       ].join("\n"),
@@ -173,8 +174,15 @@ describe("tier banner", () => {
 
   it("prints the unknown volume line when SANDBOX_VOLUME is unset", () => {
     expect(banner({ name: "box" })).toBe(
-      lines("box", "base", "volume: unknown → /home/sandbox", "npm i -g @mifune/agro"),
+      lines("box", "base", "volume: unknown → <home>", "npm i -g @mifune/agro"),
     );
+  });
+
+  it.each(["/home/mifune", "/home/sandbox"])("names the home %s of the login user at run time", (home) => {
+    expect(banner({ name: "box", volume: "box", home })).toBe(
+      lines("box", "base", `volume: box → ${home} (persists across recreate)`, "npm i -g @mifune/agro"),
+    );
+    expect(banner({ name: "box", home })).toBe(lines("box", "base", `volume: unknown → ${home}`, "npm i -g @mifune/agro"));
   });
 
   it("names the node from the hostname when SANDBOX_NAME is unset", () => {

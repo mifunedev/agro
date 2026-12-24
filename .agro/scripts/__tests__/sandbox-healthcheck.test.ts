@@ -223,17 +223,54 @@ describe("sandbox healthcheck", () => {
     const compose = readFileSync(COMPOSE, "utf8");
 
     expect(compose).toContain("healthcheck:");
-    expect(compose).toContain("/home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh");
+    expect(compose).toContain("${AGRO_NODE_HOME:-/home/mifune}/harness/.agro/scripts/sandbox-healthcheck.sh");
     const startPeriod = /start_period: (\d+)s/.exec(compose);
     expect(startPeriod, "compose declares no healthcheck start_period").not.toBeNull();
     expect(Number(startPeriod![1])).toBeGreaterThanOrEqual(600);
   });
 
-  it("delegates tmux checks to the sandbox user when Docker invokes as root", () => {
+  it("delegates tmux checks to the uid 1000 user when Docker invokes as root", () => {
     const script = readFileSync(SCRIPT, "utf8");
 
-    expect(script).toContain('gosu sandbox "$TMUX_BIN" "$@"');
-    expect(script).toContain('id sandbox >/dev/null');
+    expect(script).toContain("getent passwd 1000 ||");
+    expect(script).toContain('gosu "$NODE_USER" "$TMUX_BIN" "$@"');
+    expect(script).toContain('id "$NODE_USER" >/dev/null');
+    expect(script).not.toMatch(/gosu sandbox\b|id sandbox\b|\/home\/sandbox/);
     expect(script).toContain('has-session -t "=$1"');
+  });
+
+  it.each(["sandbox", "mifune"])("reads the harness under the home of uid 1000 when the user is %s", (user) => {
+    const { dir, bin, tmux, systemctl, pid1CommFile } = fixture();
+    const home = join(dir, "home", user);
+    mkdirSync(join(home, "harness"), { recursive: true });
+    writeFileSync(join(home, "harness", "agro.json"), JSON.stringify({ hermesDashboard: { enabled: true } }));
+    const getent = join(bin, "getent");
+    writeFileSync(
+      getent,
+      `#!/usr/bin/env bash\n[ "$1 $2" = "passwd 1000" ] || exit 2\nprintf '%s\\n' "${user}:x:1000:1000::${home}:/bin/zsh"\n`,
+    );
+    chmodSync(getent, 0o755);
+    const hermes = join(bin, "hermes");
+    writeFileSync(hermes, "#!/usr/bin/env bash\nexit 0\n");
+    chmodSync(hermes, 0o755);
+
+    const env: Record<string, string> = {
+      PATH: `${bin}:${process.env.PATH}`,
+      AGRO_PID1_COMM_FILE: pid1CommFile,
+      TMUX_BIN: tmux,
+      HERMES_BIN: hermes,
+      SYSTEMCTL_BIN: systemctl,
+      HEALTHCHECK_ACTIVE_UNITS: ALL_UNITS,
+    };
+    const result = spawnSync("bash", [SCRIPT], {
+      cwd: ROOT,
+      env: Object.fromEntries(
+        Object.entries({ ...process.env, ...env }).filter(([key]) => key !== "HARNESS" && key !== "AGRO_PROJECT_ROOT"),
+      ) as Record<string, string>,
+      encoding: "utf8",
+    });
+
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("missing required tmux session: app-hermes-dashboard");
   });
 });

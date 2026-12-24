@@ -1,7 +1,7 @@
 import { existsSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
-import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../harnesses/catalog.js";
+import { harnessBinPath, sandboxHarnessPrefix } from "../harnesses/catalog.js";
 import {
   isRootToolReceipt,
   readHostConfig,
@@ -9,6 +9,7 @@ import {
   writeHostConfig,
   type HostConfig,
 } from "../host-config.js";
+import { nodeHome } from "../node-user.js";
 import { ask, askYesNo, type Asker } from "../prompt.js";
 import { LocalExecutionTarget } from "./local-target.js";
 import { ExecutionSpawnError, messageOf, type LifecycleRunner } from "./runner.js";
@@ -115,8 +116,16 @@ export function probeableHost(
   return { root, prefix };
 }
 
+export function sandboxPrefix(target: ExecutionTarget): string {
+  return sandboxHarnessPrefix(target.nodeUser());
+}
+
+export function sandboxTargetRoot(target: ExecutionTarget): string {
+  return target.kind === "docker-compose" ? `${nodeHome(target.nodeUser())}/harness` : target.workspace.targetRoot;
+}
+
 export interface ProbeSite {
-  user: "sandbox" | undefined;
+  user: string | undefined;
   prefix: string;
   location: "sandbox" | "host";
 }
@@ -142,7 +151,7 @@ export async function collectProbes<Entry, Item>(
   const probeTarget = host ? hostTargetFor(host.root, host.prefix, run, env ?? process.env) : target;
   const site: ProbeSite = host
     ? { user: undefined, prefix: host.prefix, location: "host" }
-    : { user: "sandbox", prefix: SANDBOX_HARNESS_PREFIX, location: "sandbox" };
+    : { user: target.nodeUser(), prefix: sandboxPrefix(target), location: "sandbox" };
   const items: Item[] = [];
   for (const entry of entries) items.push(await probe(probeTarget, entry, site));
   return { items, hostPrefix: host?.prefix };
@@ -191,7 +200,7 @@ export async function removeInstalled(
   installed: boolean | null,
   target: ExecutionTarget,
   prefix: string,
-  user: "root" | "sandbox" | undefined,
+  user: string | undefined,
   opts: { bin: string; interactive?: boolean },
   io: { stdout: (s: string) => void; stderr: (s: string) => void; ask?: Asker },
 ): Promise<RemovalOutcome> {
@@ -228,7 +237,7 @@ export async function markSandboxInstall(
 ): Promise<boolean> {
   const r = await target.exec({
     argv: installed ? ["sh", "-c", `mkdir -p "$(dirname "$1")" && : > "$1"`, "sh", marker] : ["rm", "-f", marker],
-    user: "sandbox",
+    user: target.nodeUser(),
     stdio: "capture",
   });
   if (r.exitCode !== 0) {

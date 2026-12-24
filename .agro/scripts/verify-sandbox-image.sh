@@ -4,6 +4,9 @@ set -euo pipefail
 
 EXPECTED_CODENAME=trixie
 EXPECTED_DOCKER_SUITE=trixie
+EXPECTED_USER=mifune
+EXPECTED_HOME=/home/mifune
+LEGACY_HOME=/home/sandbox
 EXPECTED_UID=1000
 EXPECTED_GID=1000
 EXPECTED_NODE_MAJOR=24
@@ -49,13 +52,25 @@ else
   fail "Docker apt suite is not $EXPECTED_DOCKER_SUITE: $docker_suite"
 fi
 
-ids=$(run 'id -u sandbox; id -g sandbox')
+ids=$(run "id -u $EXPECTED_USER; id -g $EXPECTED_USER; getent passwd $EXPECTED_UID | cut -d: -f1,6; readlink $LEGACY_HOME" || true)
 built_uid=$(sed -n 1p <<<"$ids")
 built_gid=$(sed -n 2p <<<"$ids")
+uid_entry=$(sed -n 3p <<<"$ids")
+legacy_link=$(sed -n 4p <<<"$ids")
 if [ "$built_uid" = "$EXPECTED_UID" ] && [ "$built_gid" = "$EXPECTED_GID" ]; then
-  ok "built-in sandbox user is $EXPECTED_UID:$EXPECTED_GID"
+  ok "built-in user $EXPECTED_USER is $EXPECTED_UID:$EXPECTED_GID"
 else
-  fail "built-in sandbox user is $built_uid:$built_gid, expected $EXPECTED_UID:$EXPECTED_GID"
+  fail "built-in user $EXPECTED_USER is $built_uid:$built_gid, expected $EXPECTED_UID:$EXPECTED_GID"
+fi
+if [ "$uid_entry" = "$EXPECTED_USER:$EXPECTED_HOME" ]; then
+  ok "uid $EXPECTED_UID is $EXPECTED_USER with home $EXPECTED_HOME"
+else
+  fail "uid $EXPECTED_UID is '$uid_entry', expected '$EXPECTED_USER:$EXPECTED_HOME'"
+fi
+if [ "$legacy_link" = "$EXPECTED_HOME" ]; then
+  ok "$LEGACY_HOME links to $EXPECTED_HOME"
+else
+  fail "$LEGACY_HOME links to '$legacy_link', expected $EXPECTED_HOME"
 fi
 
 node_version=$(run 'node --version')
@@ -134,15 +149,15 @@ fi
 
 if python_out=$(docker run --rm --network none --entrypoint /bin/bash "$IMAGE" -c '
   set -euo pipefail
-  cp -a /opt/home-seed/. /home/sandbox/
-  exec gosu sandbox env -i HOME=/home/sandbox USER=sandbox UV_OFFLINE=1 \
-    PATH=/home/sandbox/.local/bin:/usr/local/bin:/usr/bin:/bin \
+  cp -a /opt/home-seed/. /home/mifune/
+  exec gosu mifune env -i HOME=/home/mifune USER=mifune UV_OFFLINE=1 \
+    PATH=/home/mifune/.local/bin:/usr/local/bin:/usr/bin:/bin \
     bash --noprofile --norc -c '\''
       set -euo pipefail
       bash /opt/agro-seed/.agro/scripts/provision-python.sh --verify
       python -c "import sys; assert sys.version_info[:2] == (3, 13)"
       python3 -c "import sys; assert sys.version_info[:2] == (3, 13)"
-      /home/sandbox/.local/share/agro/kernel/bin/python -c "import sys, ipykernel; assert sys.version_info[:2] == (3, 13)"
+      /home/mifune/.local/share/agro/kernel/bin/python -c "import sys, ipykernel; assert sys.version_info[:2] == (3, 13)"
     '\''
 ' 2>&1); then
   ok "seeded sandbox defaults and kernel use Python 3.13 (ipykernel present)"
@@ -166,7 +181,7 @@ check_nothing_baked() {
 
   baked=$(jq -r "$filter | select(.installed == true) | \"\(.id) (\(.binary))\"" <<<"$json")
   if [ -n "$baked" ]; then
-    fail "the image ships baked ${noun}s: $(tr '\n' ' ' <<<"$baked")— these must be installed into /home/sandbox/.local by the CLI, not baked"
+    fail "the image ships baked ${noun}s: $(tr '\n' ' ' <<<"$baked")— these must be installed into $EXPECTED_HOME/.local by the CLI, not baked"
   else
     ok "no $noun is baked into the image ($(tr '\n' ' ' <<<"$ids"))"
   fi

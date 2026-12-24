@@ -14,7 +14,7 @@ Run the install command on the host or in the sandbox:
 agro harness install fx
 ```
 
-The command runs the upstream installer as the `sandbox` user. The installer writes the binary to `~/.local/bin` in the persistent home volume. AGRO pins fx to version `v0.0.13`:
+The command runs the upstream installer as the node user. The installer writes the binary to `~/.local/bin` in the persistent home volume. AGRO pins fx to version `v0.0.13`:
 
 ```bash
 curl -fsSL https://fx.sh/setup.sh | FX_INSTALL_DIR="$HOME/.local/bin" bash -s v0.0.13

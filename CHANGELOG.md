@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Changed
+
+- Rename the node user to `mifune` with the home `/home/mifune`, keep a `/home/sandbox` symlink for one release, and keep old nodes on `sandbox` until recreate ([#1843](https://github.com/mifunedev/agro/pull/1843)).
+
 ### Removed
 
 - Remove `agro hands`, `agro shell`, `agro destroy`, and `--docker-socket`; use `agro node` and `agro node recreate --profile brain` ([#1840](https://github.com/mifunedev/agro/issues/1840)).

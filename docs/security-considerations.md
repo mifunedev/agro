@@ -25,7 +25,7 @@ Real credentials never enter the tracked checkout.
   `.agro/cli/src/lib/secrets.ts` holds the secret allowlist.
   `.agro/cli/src/lib/config-render.ts` refuses to render a secret into the
   compose environment. See [Configuration](configuration.md).
-- Provider authentication lives in the `/home/sandbox` mount, not in the
+- Provider authentication lives in the `/home/mifune` mount, not in the
   repository.
 
 No mechanism scans commit contents for a pasted secret.
@@ -139,7 +139,7 @@ accidents. Docker is the security boundary (section 4).
 
 ## 4. Sandbox isolation — ENFORCED, with opt-in exceptions
 
-Agents run in a container as the non-root `sandbox` user. Agent work stays off
+Agents run in a container as the non-root node user `mifune`. Agent work stays off
 the host filesystem and out of host user state.
 
 **Docker socket (off by default).** The compose files mount no Docker socket.
@@ -213,7 +213,7 @@ Treat the printed URL fragment as a bearer credential. Never commit the token
 or include it in screenshots, logs, prompts, or chat.
 The page removes the fragment and keeps the token in tab session storage.
 The API requires authentication and loopback Host with a matching Origin when present.
-These checks do not protect against another process running as the same sandbox user.
+These checks do not protect against another process running as the same node user.
 
 Uploads accept arbitrary file bytes as inert attachments, including empty generic files.
 Declared PNG, JPEG, and WebP require matching signatures and nonempty bytes.

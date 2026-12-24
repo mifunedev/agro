@@ -1,5 +1,15 @@
 import { spawn, spawnSync } from "node:child_process";
-import { chmodSync, lstatSync, mkdtempSync, readFileSync, readlinkSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  lstatSync,
+  mkdtempSync,
+  readFileSync,
+  readlinkSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
@@ -376,6 +386,26 @@ describe.concurrent("Antigravity CLI hooks config and symlink wiring", () => {
         env: { ...process.env, HOME: "/nonexistent", AGRO_PROJECT_ROOT: "/nonexistent" },
       },
     );
+    expect(result.status).toBe(0);
+    expect(JSON.parse(result.stdout).decision).toBe("deny");
+  });
+
+  it("resolves the harness under the HOME of the login user when AGRO_PROJECT_ROOT is unset", async () => {
+    const raw = readFileSync(CONFIG, "utf8");
+    expect(raw).not.toContain("/home/sandbox");
+    expect(raw).not.toContain("/home/mifune");
+    const home = mkdtempSync(join(tmpdir(), "agy-home-"));
+    const cwd = mkdtempSync(join(tmpdir(), "agy-cwd-"));
+    scratch.push(home, cwd);
+    symlinkSync(ROOT, join(home, "harness"));
+    const cfg: AgyHooksConfig = JSON.parse(raw);
+    const runGroup = cfg["agro-security-guards"]!.PreToolUse!.find((g) => g.matcher === "run_command")!;
+    const env = { ...process.env, HOME: home };
+    delete env.AGRO_PROJECT_ROOT;
+    const result = await runWithInput("sh", ["-c", runGroup.hooks[0].command], JSON.stringify(runCommandPayload("env")), {
+      cwd,
+      env,
+    });
     expect(result.status).toBe(0);
     expect(JSON.parse(result.stdout).decision).toBe("deny");
   });

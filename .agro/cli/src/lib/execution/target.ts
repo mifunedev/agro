@@ -37,6 +37,8 @@ export interface ExecutionTarget {
 
   attach?(request: ExecRequest): number;
 
+  nodeUser(): string;
+
   destroy?(): Promise<void>;
 
   describe(): string;

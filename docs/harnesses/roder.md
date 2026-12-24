@@ -14,7 +14,7 @@ Run on the host with a running sandbox, or inside the sandbox:
 agro harness install roder
 ```
 
-In the sandbox, AGRO runs `npm --prefix /home/sandbox/.local install -g --ignore-scripts @roderai/roder@0.3.26` as the `sandbox` user. The package and `~/.local/bin/roder` launcher live in the persistent home volume and survive a container recreate. AGRO pins a tested Roder version. Run the same command again to reinstall that pinned version. A maintainer pull request bumps the pin to a newer release.
+In the sandbox, AGRO runs `npm --prefix /home/mifune/.local install -g --ignore-scripts @roderai/roder@0.3.26` as the node user. The package and `~/.local/bin/roder` launcher live in the persistent home volume and survive a container recreate. AGRO pins a tested Roder version. Run the same command again to reinstall that pinned version. A maintainer pull request bumps the pin to a newer release.
 
 The bundled binaries support linux-x64, linux-arm64, and darwin-arm64, and need glibc 2.35 or newer. The package requires Node.js 18 or newer; AGRO already requires Node.js 22 or newer.
 
@@ -72,7 +72,7 @@ Keep interactive sessions in Herdr. Run persistent unattended services in named 
 agro harness uninstall roder
 ```
 
-AGRO runs `npm --prefix /home/sandbox/.local uninstall -g @roderai/roder` as the `sandbox` user, then removes its own install marker. npm removes the package and its launcher. AGRO preserves `~/.roder`, including configuration and credentials.
+AGRO runs `npm --prefix /home/mifune/.local uninstall -g @roderai/roder` as the node user, then removes its own install marker. npm removes the package and its launcher. AGRO preserves `~/.roder`, including configuration and credentials.
 
 ## Upstream
 

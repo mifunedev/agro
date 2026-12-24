@@ -2,7 +2,7 @@
 
 Use this procedure to reach T3 Code from a phone. T3 Code stays private on your
 tailnet. The tailnet node is the **sandbox container**. The `tailscaled` daemon
-runs in userspace-networking mode as the unprivileged `sandbox` user. The
+runs in userspace-networking mode as the unprivileged node user. The
 procedure adds no container capability and publishes no host port. T3 Code
 stays bound to container loopback. Tailscale Serve terminates HTTPS on the
 tailnet and proxies to `127.0.0.1:3773`.

@@ -18,7 +18,20 @@ provided args.
 --extra-env-file adds a lower-precedence --env-file ahead of the dotenv; `agro`
 renders the non-secret settings of agro.json into that file.
 --print-argv prints one argv entry per line instead of executing; useful for
-safe diagnostics and tests.
+safe diagnostics and tests. It also prints AGRO_NODE_HOME=<path> on stderr.
+When AGRO_NODE_HOME is unset in the environment and the env files, the script
+exports it as /home/<user> from the label agro.node.user of the sandbox image
+(AGRO_SANDBOX_IMAGE, else sandbox-<SANDBOX_NAME>). An image without the label
+gives /home/sandbox. An image that is not present locally gives /home/mifune.
+For up, pull, create, and run without --print-argv, an image other than the
+local build tag sandbox-<SANDBOX_NAME> follows the compose pull policy
+(AGRO_PULL_POLICY, else the pull_policy default of docker-compose.yml) before
+the label is read: always pulls first, missing pulls only an absent image, and
+never does not pull. An image that stays absent gives /home/mifune and a note
+on stderr. When the local build tag is built (build or --build) or absent, the
+user comes from ARG AGRO_NODE_USER in ${AGRO_REPO_DIR:-..}/.devcontainer/Dockerfile;
+a Dockerfile without it gives /home/sandbox, and a missing one gives
+/home/mifune and a note on stderr.
 EOF
 }
 
@@ -53,6 +66,27 @@ while [ "$#" -gt 0 ]; do
 done
 
 [ "$#" -gt 0 ] || { usage; exit 2; }
+
+SUBCOMMAND=""
+SUBCOMMAND_ARGS=()
+compose_subcommand() {
+  while [ "$#" -gt 0 ]; do
+    case "$1" in
+      -f|--file|-p|--project-name|--profile|--project-directory|--env-file|--ansi|--progress|--parallel)
+        shift
+        [ "$#" -gt 0 ] && shift
+        ;;
+      -*) shift ;;
+      *)
+        SUBCOMMAND="$1"
+        shift
+        SUBCOMMAND_ARGS=("$@")
+        return 0
+        ;;
+    esac
+  done
+}
+compose_subcommand "$@"
 
 PATHS_SH="$SCRIPT_DIR/paths.sh"
 if [ ! -f "$PATHS_SH" ]; then
@@ -150,7 +184,7 @@ ssh_value=${SANDBOX_SSH:-$(read_env_value SANDBOX_SSH)}
 if truthy "$ssh_value"; then
   args+=(-f "$(compose_path ".devcontainer/docker-compose.ssh.yml")")
 
-  if [ "$PRINT_ARGV" -eq 0 ] && [ "${1:-}" = "up" ] \
+  if [ "$PRINT_ARGV" -eq 0 ] && [ "$SUBCOMMAND" = "up" ] \
      && [ "$(printf '%s' "${SANDBOX_SSH_PORT_CHECK:-on}" | tr '[:upper:]' '[:lower:]')" != "off" ]; then
     ssh_port=${SANDBOX_SSH_PORT:-$(read_env_value SANDBOX_SSH_PORT)}
     [ -n "$ssh_port" ] || ssh_port=2222
@@ -185,9 +219,121 @@ if command -v jq >/dev/null 2>&1 && [ -f "$CONFIG_JSON" ]; then
   done < <(jq -r '.composeOverrides[]?' "$CONFIG_JSON")
 fi
 
+image_label_user() {
+  docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1" 2>/dev/null
+}
+
+compose_pull_policy() {
+  local policy=${AGRO_PULL_POLICY:-$(read_env_value AGRO_PULL_POLICY)}
+  if [ -z "$policy" ]; then
+    policy=$(sed -n '/^[[:space:]]*pull_policy:[[:space:]]*\${AGRO_PULL_POLICY:-\([A-Za-z_]*\)}.*/{s//\1/p;q;}' \
+      "$(compose_path ".devcontainer/docker-compose.yml")" 2>/dev/null)
+  fi
+  printf '%s\n' "${policy:-missing}"
+}
+
+compose_image_default() {
+  local name="$1" image
+  image=$(sed -n '/^[[:space:]]*image:[[:space:]]*\${AGRO_SANDBOX_IMAGE:-\(.*\)}[[:space:]]*$/{s//\1/p;q;}' \
+    "$(compose_path ".devcontainer/docker-compose.yml")" 2>/dev/null)
+  image=${image//'${SANDBOX_NAME:-agro}'/$name}
+  printf '%s\n' "${image:-sandbox-$name}"
+}
+
+label_home() {
+  case "$1" in
+    ""|"<no value>") printf '/home/sandbox\n' ;;
+    *) printf '/home/%s\n' "$1" ;;
+  esac
+}
+
+image_node_home() {
+  local image="$1" pull="$2" user
+  command -v docker >/dev/null 2>&1 || { printf '/home/mifune\n'; return 0; }
+  if [ "$pull" = always ] && docker pull --quiet "$image" >/dev/null 2>&1; then
+    pull=none
+  fi
+  if user=$(image_label_user "$image"); then
+    label_home "$user"
+    return 0
+  fi
+  if [ "$pull" = missing ] && docker pull --quiet "$image" >/dev/null 2>&1 && user=$(image_label_user "$image"); then
+    label_home "$user"
+    return 0
+  fi
+  case "$pull" in
+    never) printf 'note: %s is not present locally and AGRO_PULL_POLICY=never; using AGRO_NODE_HOME=/home/mifune\n' "$image" >&2 ;;
+    always|missing) printf 'note: could not pull %s to read its agro.node.user label; using AGRO_NODE_HOME=/home/mifune\n' "$image" >&2 ;;
+  esac
+  printf '/home/mifune\n'
+}
+
+starts_container() {
+  case "$SUBCOMMAND" in
+    up|pull|create|run) return 0 ;;
+  esac
+  return 1
+}
+
+builds_image() {
+  local arg
+  [ "$SUBCOMMAND" = build ] && return 0
+  for arg in ${SUBCOMMAND_ARGS[@]+"${SUBCOMMAND_ARGS[@]}"}; do
+    [ "$arg" = --build ] && return 0
+  done
+  return 1
+}
+
+build_dockerfile() {
+  local context=${AGRO_REPO_DIR:-$(read_env_value AGRO_REPO_DIR)}
+  case "${context:-..}" in
+    ..) context="$REPO_DIR" ;;
+    /*) ;;
+    *) context="$REPO_DIR/.devcontainer/$context" ;;
+  esac
+  printf '%s/.devcontainer/Dockerfile\n' "$context"
+}
+
+dockerfile_node_home() {
+  local dockerfile user
+  dockerfile=$(build_dockerfile)
+  if [ ! -f "$dockerfile" ]; then
+    printf 'note: %s is missing; using AGRO_NODE_HOME=/home/mifune\n' "$dockerfile" >&2
+    printf '/home/mifune\n'
+    return 0
+  fi
+  user=$(sed -n '/^[[:space:]]*ARG[[:space:]][[:space:]]*AGRO_NODE_USER=\([A-Za-z0-9_.-][A-Za-z0-9_.-]*\).*/{s//\1/p;q;}' "$dockerfile")
+  printf '/home/%s\n' "${user:-sandbox}"
+}
+
+node_home=${AGRO_NODE_HOME:-$(read_env_value AGRO_NODE_HOME)}
+if [ -z "$node_home" ]; then
+  resolved_name="$(agro_sandbox_name "${SANDBOX_NAME:-$(read_env_value SANDBOX_NAME)}")"
+  build_tag="sandbox-$resolved_name"
+  sandbox_image=${AGRO_SANDBOX_IMAGE:-$(read_env_value AGRO_SANDBOX_IMAGE)}
+  sandbox_image=${sandbox_image:-$(compose_image_default "$resolved_name")}
+  pull=none
+  if [ "$PRINT_ARGV" -eq 0 ] && [ "$sandbox_image" != "$build_tag" ] && starts_container; then
+    case "$(compose_pull_policy)" in
+      always) pull=always ;;
+      never) pull=never ;;
+      *) pull=missing ;;
+    esac
+  fi
+  if [ "$sandbox_image" = "$build_tag" ] && builds_image; then
+    node_home=$(dockerfile_node_home)
+  elif [ "$sandbox_image" = "$build_tag" ] && command -v docker >/dev/null 2>&1 && ! image_label_user "$sandbox_image" >/dev/null; then
+    node_home=$(dockerfile_node_home)
+  else
+    node_home=$(image_node_home "$sandbox_image" "$pull")
+  fi
+  export AGRO_NODE_HOME="$node_home"
+fi
+
 if [ "$PRINT_ARGV" -eq 1 ]; then
-  printf '%s\n' docker compose "${args[@]}" "$@"
+  printf 'AGRO_NODE_HOME=%s\n' "$node_home" >&2
+  printf '%s\n' docker compose ${args[@]+"${args[@]}"} "$@"
   exit 0
 fi
 
-exec docker compose "${args[@]}" "$@"
+exec docker compose ${args[@]+"${args[@]}"} "$@"

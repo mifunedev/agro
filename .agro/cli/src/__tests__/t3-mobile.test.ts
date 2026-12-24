@@ -11,7 +11,7 @@ const HOME = "/home/node";
 const PREFIX = `${HOME}/.local`;
 const AGRO_HOME = "/fake/agro-home";
 const DEFAULT_HARNESS = `${AGRO_HOME}/workspaces/harness`;
-const SANDBOX_HARNESS = "/home/sandbox/harness";
+const SANDBOX_HARNESS = `${HOME}/harness`;
 const scriptIn = (root: string) => `${root}/.agro/scripts/tailscaled.sh`;
 const SCRIPT = scriptIn(DEFAULT_HARNESS);
 
@@ -32,6 +32,7 @@ interface FakeHostOptions {
   scriptRoots?: string[];
   inSandbox?: boolean;
   agroHome?: string;
+  root?: { passwd: string; projectRoot?: string };
 }
 
 function fakeHost(o: FakeHostOptions) {
@@ -48,9 +49,11 @@ function fakeHost(o: FakeHostOptions) {
       HOME,
       AGRO_HOME: o.agroHome ?? AGRO_HOME,
       ...(o.inSandbox ? { AGRO_EXECUTION_TARGET: "local" } : { AGRO_EXECUTION_TARGET: "docker-compose" }),
+      ...(o.root?.projectRoot ? { AGRO_PROJECT_ROOT: o.root.projectRoot } : {}),
     },
     home: HOME,
     exists: (path) => paths.has(path),
+    ...(o.root ? { uid: 0, passwd: () => o.root!.passwd } : { uid: 1000, passwd: () => "" }),
   };
   return { host, paths };
 }
@@ -135,6 +138,19 @@ describe("agro tool setup t3-mobile enable — daemon", () => {
     );
     expect(r.code).toBe(0);
     expect(r.calls[0]).toEqual(["bash", scriptIn(SANDBOX_HARNESS)]);
+  });
+
+  it.each([
+    ["the project root", "/home/mifune/projects/x"],
+    ["no project root", undefined],
+  ])("a root caller inside the sandbox finds the node account's harness checkout through %s", async (_kind, projectRoot) => {
+    const passwd = "root:x:0:0:root:/root:/bin/bash\nmifune:x:501:20::/home/mifune:/bin/zsh\n";
+    const r = await enable(
+      { inSandbox: true, agroHome: RECORDED_HOME, scriptRoots: ["/srv/harness", "/home/mifune/harness"], root: { passwd, projectRoot } },
+      () => () => undefined,
+    );
+    expect(r.code).toBe(0);
+    expect(r.calls[0]).toEqual(["bash", "/home/mifune/harness/.agro/scripts/tailscaled.sh"]);
   });
 
   it("inside the sandbox falls back to the recorded harness when the checkout lacks the script", async () => {

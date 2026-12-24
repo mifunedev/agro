@@ -13,9 +13,10 @@ import {
   resolveInstallArgv,
   resolveUninstallArgv,
   resolveVerifyArgv,
-  SANDBOX_HARNESS_PREFIX,
+  sandboxHarnessPrefix,
   type HarnessEntry,
 } from "../lib/harnesses/catalog.js";
+import { LEGACY_NODE_USER } from "../lib/node-user.js";
 
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..", "..");
@@ -24,7 +25,8 @@ const read = (rel: string): string => readFileSync(join(REPO_ROOT, rel), "utf8")
 const DOCKERFILE = read(".devcontainer/Dockerfile");
 const COMPOSE_YML = read(".devcontainer/docker-compose.yml");
 const ENTRYPOINT = read(".devcontainer/entrypoint.sh");
-const NPM_USER_PREFIX = "/home/sandbox/.local";
+const NPM_USER_PREFIX = "/home/${AGRO_NODE_USER}/.local";
+const SANDBOX_HARNESS_PREFIX = sandboxHarnessPrefix(LEGACY_NODE_USER);
 
 // Comments may legitimately name a harness package; only instructions may not.
 const DOCKERFILE_CODE = DOCKERFILE.split("\n")
@@ -134,10 +136,10 @@ describe("harness catalog", () => {
 
     it("ships antigravity-cli defaults in the image, entrypoint, and zshrc", () => {
       expect(DOCKERFILE).toContain("alias agy='agy --dangerously-skip-permissions'");
-      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/antigravity-cli/statusline.sh");
-      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/antigravity-cli/settings.json");
-      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/config/agro-agy-hook.sh");
-      expect(DOCKERFILE).toContain("/home/sandbox/.gemini/config/hooks.json");
+      expect(DOCKERFILE).toContain("/home/${AGRO_NODE_USER}/.gemini/antigravity-cli/statusline.sh");
+      expect(DOCKERFILE).toContain("/home/${AGRO_NODE_USER}/.gemini/antigravity-cli/settings.json");
+      expect(DOCKERFILE).toContain("/home/${AGRO_NODE_USER}/.gemini/config/agro-agy-hook.sh");
+      expect(DOCKERFILE).toContain("/home/${AGRO_NODE_USER}/.gemini/config/hooks.json");
       expect(DOCKERFILE).toContain('"defaultPermissionMode": "bypassPermissions"');
       expect(DOCKERFILE).toContain(
         '"statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}',
@@ -210,7 +212,7 @@ describe("harness catalog", () => {
       for (const h of HARNESS_CATALOG) {
         expect(h.installUser, h.id).toBe("sandbox");
       }
-      expect(DOCKERFILE).toContain("UV_TOOL_DIR=/home/sandbox");
+      expect(DOCKERFILE).toContain("UV_TOOL_DIR=/home/${AGRO_NODE_USER}");
     });
   });
 
@@ -272,7 +274,7 @@ describe("harness catalog", () => {
       "%s: installs as the sandbox user into NPM_USER_PREFIX",
       (_id, h) => {
         expect(h.installUser).toBe("sandbox");
-        expect(resolveInstallArgv(h, SANDBOX_HARNESS_PREFIX)).toContain(NPM_USER_PREFIX);
+        expect(resolveInstallArgv(h, sandboxHarnessPrefix("${AGRO_NODE_USER}"))).toContain(NPM_USER_PREFIX);
       },
     );
 
@@ -435,7 +437,7 @@ describe("prefix token and resolvers", () => {
   const HOST_PREFIX = "/home/me/.agro/.local";
 
   it("binds the sandbox prefix to the value the Dockerfile exports", () => {
-    expect(SANDBOX_HARNESS_PREFIX).toBe(NPM_USER_PREFIX);
+    expect(sandboxHarnessPrefix("${AGRO_NODE_USER}")).toBe(NPM_USER_PREFIX);
   });
 
   const PREFIX_SPELLINGS = [

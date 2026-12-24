@@ -6,7 +6,8 @@ import { readConsoleCredentials, type ConsoleCredentials } from "../../lib/conso
 import { CONSOLE_CONFIG_MISSING, resolveConsoleConfig } from "../../lib/console-api.js";
 import { HANDS_VERBS, NODE_VERBS } from "../../command-table.js";
 import {
-  CONSOLE_TOKEN_MISSING,
+  brainHome,
+  consoleTokenMissing,
   HAND_MISSING,
   handsHelp,
   normalizeHandRef,
@@ -105,6 +106,7 @@ function harness(replies: Reply[], overrides: Partial<HandsDeps> = {}) {
 }
 
 const HOME = () => "/home/sandbox";
+const CONSOLE_TOKEN_MISSING = consoleTokenMissing(HOME());
 const BRAIN = { [TOKEN_PATH]: `${TOKEN}\n`, [URL_PATH]: "https://brain.example/\n" };
 const ENV_TOKEN = { AGRO_CONSOLE_TOKEN: "env_token" };
 const ENV_BOTH = { AGRO_CONSOLE_TOKEN: "env_token", AGRO_CONSOLE_URL: "https://env.example/" };
@@ -147,6 +149,65 @@ describe("hands console config source order", () => {
     expect(result).toEqual({ ok: false, error: CONSOLE_TOKEN_MISSING });
     expect(CONSOLE_TOKEN_MISSING).toContain(TOKEN_PATH);
     expect(CONSOLE_TOKEN_MISSING).toContain("agro auth login");
+  });
+
+  it.each(["/home/sandbox", "/home/mifune"])("reads the brain token and URL under the brain home %s", (home) => {
+    const files = { [`${home}/.agro/brain-token`]: `${TOKEN}\n`, [`${home}/.agro/brain-console-url`]: "https://brain.example/\n" };
+    expect(resolveHandsConsoleConfig({}, () => home, brainFiles(files).readFile, noCredentials, false)).toEqual({
+      ok: true,
+      config: { url: "https://brain.example", token: TOKEN, source: "file" },
+      authority: "brain",
+    });
+    expect(resolveHandsConsoleConfig({}, () => home, brainFiles({}).readFile, noCredentials, false)).toEqual({
+      ok: false,
+      error: consoleTokenMissing(home),
+    });
+    expect(consoleTokenMissing(home)).toContain(`${home}/.agro/brain-token`);
+  });
+
+  it("finds the brain token in the uid 1000 home when HOME is /root", () => {
+    const passwd = () => "root:x:0:0:root:/root:/bin/bash\nmifune:x:1000:1000::/home/mifune:/bin/zsh\n";
+    const home = brainHome(passwd, () => "/root", () => 0);
+    expect(home).toBe("/home/mifune");
+    const files = {
+      "/home/mifune/.agro/brain-token": `${TOKEN}\n`,
+      "/home/mifune/.agro/brain-console-url": "https://brain.example/\n",
+      "/root/.agro/brain-token": "wrong\n",
+    };
+    expect(resolveHandsConsoleConfig({ HOME: "/root" }, () => home, brainFiles(files).readFile, credentials("cred"), false)).toMatchObject({
+      ok: true,
+      config: { url: "https://brain.example", token: TOKEN, source: "file" },
+      authority: "brain",
+    });
+  });
+
+  it("finds the brain home of a remapped node user through the project root under root", () => {
+    const passwd = () => "root:x:0:0:root:/root:/bin/bash\nmifune:x:501:20::/home/mifune:/bin/zsh\n";
+    expect(brainHome(passwd, () => "/root", () => 0, { AGRO_PROJECT_ROOT: "/home/mifune/harness" })).toBe("/home/mifune");
+    expect(brainHome(passwd, () => "/root", () => 0, { AGRO_PROJECT_ROOT: "/home/mifune/projects/x" })).toBe("/home/mifune");
+    expect(brainHome(passwd, () => "/root", () => 0, {})).toBe("/home/mifune");
+    expect(brainHome(passwd, () => "/root", () => 0, { AGRO_PROJECT_ROOT: "/home/ghost/harness" })).toBe("/home/mifune");
+    expect(brainHome(() => "root:x:0:0:root:/root:/bin/bash\n", () => "/root", () => 0, {})).toBe("/root");
+    expect(brainHome(passwd, () => "/home/op", () => 1001, { AGRO_PROJECT_ROOT: "/home/mifune/harness" })).toBe("/home/op");
+  });
+
+  it("keeps the process home for a non-root process even with a uid 1000 account", () => {
+    const passwd = () => "op:x:1001:1001::/home/op:/bin/bash\nmifune:x:1000:1000::/home/mifune:/bin/zsh\n";
+    expect(brainHome(passwd, () => "/home/op", () => 1001)).toBe("/home/op");
+  });
+
+  it("takes the process home under root when no uid 1000 account exists", () => {
+    expect(brainHome(() => "root:x:0:0:root:/root:/bin/bash\n", () => "/root", () => 0)).toBe("/root");
+    expect(brainHome(() => {
+      throw new Error("ENOENT");
+    }, () => "/root", () => 0)).toBe("/root");
+  });
+
+  it("names the brain files under ~ in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toContain("~/.agro/brain-token");
+    expect(help).toContain("~/.agro/brain-console-url");
+    expect(help).not.toContain("/home/sandbox");
   });
 
   it("fails without the URL file and AGRO_CONSOLE_URL instead of using the public console", () => {

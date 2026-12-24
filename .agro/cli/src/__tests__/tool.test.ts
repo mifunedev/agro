@@ -1780,3 +1780,47 @@ describe("agro tool uninstall — a root-level tool", () => {
     expect(help).toContain("`uninstall` refuses each root-level tool");
   });
 });
+
+describe("the node user of the registry sandbox", () => {
+  const HOST: NodeJS.ProcessEnv = { ...process.env, AGRO_EXECUTION_TARGET: "docker-compose" };
+  const isLabelRead = (cmd: string, args: string[]): boolean =>
+    cmd === "docker" && args[0] === "container" && args[1] === "inspect";
+
+  function labeledRunner(label: string): { calls: RecordedCall[]; run: LifecycleRunner } {
+    return makeRunner((cmd, args) => {
+      if (isInspect(cmd, args)) return running;
+      if (isLabelRead(cmd, args)) return { status: 0, stdout: `${label}\n`, stderr: "" };
+      if (isExecOf(cmd, args, "command -v tailscale")) return { status: 1, stdout: "", stderr: "" };
+      return undefined;
+    });
+  }
+
+  const execs = (calls: RecordedCall[]): RecordedCall[] =>
+    calls.filter((c) => c.cmd === "docker" && c.args[0] === "exec");
+  const execUsers = (calls: RecordedCall[]): Set<string> =>
+    new Set(execs(calls).map((c) => c.args[c.args.indexOf("-u") + 1]));
+
+  it.each([
+    ["an unlabeled", "", "sandbox"],
+    ["a labeled", "mifune", "mifune"],
+  ])("install, list, and uninstall reach %s container as -u %s", async (_kind, label, user) => {
+    const root = makeRepo();
+    const homedir = fakeHome().homedir;
+    const opts = { bin: "agro", cwd: root, env: HOST, homedir, interactive: false, yes: true };
+
+    const installed = labeledRunner(label);
+    expect(await runToolInstall("tailscale", { ...opts, run: installed.run }, makeIo().io)).toBe(0);
+    const listed = labeledRunner(label);
+    expect(await runToolList({ ...opts, run: listed.run, json: true }, makeIo().io)).toBe(0);
+    const removed = labeledRunner(label);
+    expect(await runToolUninstall("herdr", { ...opts, run: removed.run }, makeIo().io)).toBe(0);
+
+    for (const calls of [installed.calls, listed.calls, removed.calls]) {
+      expect(calls.filter((c) => isLabelRead(c.cmd, c.args))).toHaveLength(1);
+      expect(execUsers(calls)).toEqual(new Set([user]));
+    }
+    expect(execs(installed.calls).some((c) => c.args.includes(`/home/${user}/harness/.agro`))).toBe(true);
+    expect(execs(installed.calls).some((c) => c.args.at(-1) === `/home/${user}/.local/share/agro/tools/tailscale.installed`)).toBe(true);
+    expect(execs(removed.calls).some((c) => c.args.join(" ").endsWith(`rm -rf /home/${user}/.local/bin/herdr`))).toBe(true);
+  });
+});

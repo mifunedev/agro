@@ -278,26 +278,26 @@ describe("Dockerfile uv ownership", () => {
     const text = dockerfile();
     const block = text.slice(text.indexOf("ENV UV_TOOL_DIR="), text.indexOf("# Pi self-updates"));
     for (const dir of [
-      "/home/sandbox/.local/share/uv",
-      "/home/sandbox/.cache",
+      "/home/${AGRO_NODE_USER}/.local/share/uv",
+      "/home/${AGRO_NODE_USER}/.cache",
     ]) {
-      expect(block).toContain(`      ${dir} \\`);
+      expect(block).toContain(`      "${dir}" \\`);
     }
     expect(block).toContain('"$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR"');
   });
 
   it("pins the uv python install and cache dirs into the image env", () => {
     const text = dockerfile();
-    expect(text).toContain("ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python");
-    expect(text).toContain("ENV UV_CACHE_DIR=/home/sandbox/.cache/uv");
+    expect(text).toContain("ENV UV_PYTHON_INSTALL_DIR=/home/${AGRO_NODE_USER}/.local/share/uv/python");
+    expect(text).toContain("ENV UV_CACHE_DIR=/home/${AGRO_NODE_USER}/.cache/uv");
   });
 
   it("provisions Python as the sandbox user, not root", () => {
     const text = dockerfile();
     expect(text).toContain("ARG INSTALL_PYTHON_KERNEL=true");
     expect(text).toContain("ARG AGRO_PYTHON_VERSION=3.13");
-    expect(text).toContain("ENV UV_PYTHON_BIN_DIR=/home/sandbox/.local/bin");
-    expect(text).toContain('su - sandbox -c "AGRO_PYTHON_VERSION=');
+    expect(text).toContain("ENV UV_PYTHON_BIN_DIR=/home/${AGRO_NODE_USER}/.local/bin");
+    expect(text).toContain('su - "${AGRO_NODE_USER}" -c "AGRO_PYTHON_VERSION=');
     expect(text).toContain("/tmp/provision-python.sh");
   });
 
@@ -311,16 +311,17 @@ describe("Dockerfile uv ownership", () => {
 describe("entrypoint uv ownership repair", () => {
   it("repairs the uv tree on every boot", () => {
     const text = entrypoint();
-    expect(text).toContain("/home/sandbox/.local/share/uv/python");
-    expect(text).toContain("/home/sandbox/.cache/uv");
-    expect(text).toContain('find /home/sandbox -path "$AGRO_PROJECT_ROOT" -prune -o');
+    expect(text).toContain('"$NODE_HOME/.local/share/uv/python"');
+    expect(text).toContain('"$NODE_HOME/.cache/uv"');
+    expect(text).toContain('find "$NODE_HOME" -path "$AGRO_PROJECT_ROOT" -prune -o');
     expect(text).toContain('-exec chown -h "$owner" {} +');
   });
 
   it("runs provisioning after provider links and does not abort boot on failure", () => {
     const text = entrypoint();
     const links = text.indexOf('link-providers.sh" --init');
-    const provision = text.indexOf('gosu sandbox env HOME=/home/sandbox AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/provision-python.sh"; then');
+    const provision = text.indexOf('gosu "$NODE_USER" env HOME="$NODE_HOME" AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/provision-python.sh"; then');
+    expect(links).toBeGreaterThan(-1);
     expect(provision).toBeGreaterThan(links);
     expect(text).toContain('"${AGRO_PROVISION_PYTHON:-true}" = "true"');
     expect(text).toContain("WARNING: Python provisioning did not complete");

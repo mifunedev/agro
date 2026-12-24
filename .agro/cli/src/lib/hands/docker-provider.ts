@@ -28,10 +28,12 @@ import {
   type HandProvider,
   type HandRequest,
 } from "./provider.js";
+import { nodeHome, nodeUserOf, NODE_USER_LABEL } from "../node-user.js";
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
-const VSCODE_ATTACH_LABEL = 'devcontainer.metadata=[{"remoteUser":"sandbox"}]';
+const vscodeAttachLabel = (user: string) => `devcontainer.metadata=[{"remoteUser":"${user}"}]`;
+export const NODE_USER_FORMAT =`{{ index .Config.Labels "${NODE_USER_LABEL}" }}`;
 const DEFAULT_SPEC = "n4";
 const ADMISSION_RATIO = 0.75;
 const PUBLIC_KEY_PATH = "~/.ssh/id_ed25519.pub";
@@ -43,6 +45,7 @@ export const PS_FORMAT = [
   '{{.Label "agro.hand.spec"}}',
   '{{.Label "agro.hand.mode"}}',
   '{{.Label "agro.hand.profile"}}',
+  `{{.Label "${NODE_USER_LABEL}"}}`,
 ].join("\t");
 export const INSPECT_FORMAT = [
   "{{.Id}}",
@@ -55,6 +58,7 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.mode"}}',
   '{{index .Config.Labels "agro.hand.profile"}}',
   "{{range .Mounts}}{{.Destination}},{{end}}",
+  `{{index .Config.Labels "${NODE_USER_LABEL}"}}`,
 ].join("\t");
 export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
 export const NODE_BRAIN_FORMAT = [
@@ -67,11 +71,10 @@ export const NODE_BRAIN_FORMAT = [
 export const MOUNTS_FORMAT = "{{json .Mounts}}";
 export const LIST_FORMAT = ["{{.Id}}", "{{.HostConfig.NanoCpus}}", "{{.HostConfig.Memory}}", MOUNTS_FORMAT].join("\t");
 export const DOCKER_SOCKET = "/var/run/docker.sock";
-const HOME_DIR = "/home/sandbox";
-export const START_SCRIPT = [
+export const startScript = (user: string) => [
   "install -d -m 755 -o root -g root /etc/ssh/agro_authorized_keys",
-  'printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/sandbox',
-  "chmod 644 /etc/ssh/agro_authorized_keys/sandbox",
+  `printf "%s\\n" "$AGRO_HAND_PUBKEY" > /etc/ssh/agro_authorized_keys/${user}`,
+  `chmod 644 /etc/ssh/agro_authorized_keys/${user}`,
   "mkdir -p /etc/ssh/sshd_config.d",
   'printf "PermitRootLogin no\\nPubkeyAuthentication yes\\nPasswordAuthentication no\\nAuthorizedKeysFile /etc/ssh/agro_authorized_keys/%%u .ssh/authorized_keys\\nSetEnv SANDBOX_NAME=%s SANDBOX_VOLUME=%s SANDBOX_NETWORK=%s\\n" "$SANDBOX_NAME" "$SANDBOX_VOLUME" "$SANDBOX_NETWORK" > /etc/ssh/sshd_config.d/agro.conf',
   "mkdir -p /run/sshd",
@@ -94,22 +97,27 @@ export const GUARD_SETTINGS = JSON.stringify({
     ],
   },
 });
-const GUARD_SCRIPT = [
+const guardScript = (user: string) => [
   `{ test "$(node -p "require('${SAFETY_NET_DIR}/package.json').version" 2>/dev/null)" = ${SAFETY_NET_VERSION} || { NODE_DISABLE_COMPILE_CACHE=1 npm install --global --prefix /usr/local --cache ${GUARD_NPM_CACHE} --no-update-notifier --no-fund --no-audit --ignore-scripts cc-safety-net@${SAFETY_NET_VERSION} && rm -rf ${GUARD_NPM_CACHE}; }; }`,
   `test -x ${SAFETY_NET_BIN}`,
   `install -d -m 755 -o root -g root ${MANAGED_SETTINGS_DIR}`,
   `printf "%s\\n" "$AGRO_GUARD_SETTINGS" > ${MANAGED_SETTINGS}`,
   `chmod 644 ${MANAGED_SETTINGS}`,
-  `if [ -S ${DOCKER_SOCKET} ]; then gid=$(stat -c %g ${DOCKER_SOCKET}); if [ "$gid" != "$(getent group docker | cut -d: -f3)" ]; then if getent group "$gid" >/dev/null; then usermod -aG "$(getent group "$gid" | cut -d: -f1)" sandbox; else groupmod -g "$gid" docker; fi; fi; fi`,
+  `if [ -S ${DOCKER_SOCKET} ]; then gid=$(stat -c %g ${DOCKER_SOCKET}); if [ "$gid" != "$(getent group docker | cut -d: -f3)" ]; then if getent group "$gid" >/dev/null; then usermod -aG "$(getent group "$gid" | cut -d: -f1)" ${user}; else groupmod -g "$gid" docker; fi; fi; fi`,
 ].join(" && ");
-const CACHED_AGRO = `${HOME_DIR}/${CURRENT_LINK}/node_modules/.bin/agro`;
-const GATEWAY_STATE_DIR = `${HOME_DIR}/.pi/gateway`;
-const HARNESS_FOLDER = `${HOME_DIR}/.agro/workspaces/harness`;
-export const GATEWAY_RESTORE_SCRIPT = `for b in hermes openclaw; do if [ -f ${GATEWAY_STATE_DIR}/$b.state ] && [ -x ${CACHED_AGRO} ]; then (cd ${HARNESS_FOLDER} && gosu sandbox bash -lc "exec ${CACHED_AGRO} gateway $b") || echo "[brain] gateway $b was not restored" >&2; fi; done`;
-export const BRAIN_START_SCRIPT = `${GUARD_SCRIPT} && { ( ${GATEWAY_RESTORE_SCRIPT} ) </dev/null & } && ${START_SCRIPT}`;
+const cachedAgro = (user: string) => `${nodeHome(user)}/${CURRENT_LINK}/node_modules/.bin/agro`;
+const harnessFolder = (user: string) => `${nodeHome(user)}/.agro/workspaces/harness`;
+export const gatewayRestoreScript = (user: string) => {
+  const agro = cachedAgro(user);
+  return `for b in hermes openclaw; do if [ -f ${nodeHome(user)}/.pi/gateway/$b.state ] && [ -x ${agro} ]; then (cd ${harnessFolder(user)} && gosu ${user} bash -lc "exec ${agro} gateway $b") || echo "[brain] gateway $b was not restored" >&2; fi; done`;
+};
+export const brainStartScript = (user: string) =>
+  `${guardScript(user)} && { ( ${gatewayRestoreScript(user)} ) </dev/null & } && ${startScript(user)}`;
 export const BASE_START_SCRIPT = "exec sleep infinity";
-const START_SCRIPTS: Record<DockerProfile, string> = { base: BASE_START_SCRIPT, hand: START_SCRIPT, brain: BRAIN_START_SCRIPT };
-export const ZSHRC_SEED_SCRIPT = 'test -s /home/sandbox/.zshrc || printf "%s" "$AGRO_ZSHRC" > /home/sandbox/.zshrc';
+const startScriptOf = (profile: DockerProfile, user: string) =>
+  profile === "base" ? BASE_START_SCRIPT : profile === "brain" ? brainStartScript(user) : startScript(user);
+export const zshrcSeedScript = (user: string) =>
+  `test -s ${nodeHome(user)}/.zshrc || printf "%s" "$AGRO_ZSHRC" > ${nodeHome(user)}/.zshrc`;
 
 export type InstallStep = "install" | "verify" | "link" | "record";
 
@@ -215,7 +223,7 @@ const MIN_MEMORY_MIB = 512;
 const MEMORY_RULE = "--memory must be <N>g or <N>m with a positive integer N, at least 512m";
 const CPUS_FLAG = /^(?:0|[1-9][0-9]*)(?:\.[0-9]{1,2})?$/;
 const MISSING_KEY = `the brain SSH public key ${PUBLIC_KEY_PATH} is missing; create it with ssh-keygen -t ed25519`;
-const RUN_WRITES = [
+const runWrites = (user: string) => [
   "/etc/ssh",
   "/run/sshd",
   "/run/sshd.pid",
@@ -226,10 +234,10 @@ const RUN_WRITES = [
   "/var/log/btmp",
   "/var/log/lastlog",
   "/usr/sbin/docker-init",
-  "/home/sandbox",
+  nodeHome(user),
 ];
-const BRAIN_RUN_WRITES = [
-  ...RUN_WRITES,
+const brainRunWrites = (user: string) => [
+  ...runWrites(user),
   SAFETY_NET_BIN,
   "/usr/local/bin/ccsn",
   SAFETY_NET_DIR,
@@ -250,8 +258,8 @@ export interface ContainerChange {
 }
 
 export type Recreated =
-  | { kind: "refused"; changes: ContainerChange[] }
-  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[]; dockerSocket: boolean }
+  | { kind: "refused"; changes: ContainerChange[]; home: string }
+  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[]; home: string; dockerSocket: boolean }
   | { kind: "restored" };
 
 export interface BrainNode {
@@ -295,6 +303,7 @@ interface HandContainer {
   mode: HandMode | null;
   profile: DockerProfile | null;
   socket: boolean;
+  user: string;
 }
 
 interface NodeSize {
@@ -362,7 +371,7 @@ interface NodeMounts {
   home?: string;
 }
 
-function parseMounts(json: string): NodeMounts | undefined {
+function parseMounts(json: string, user: string): NodeMounts | undefined {
   let mounts: unknown;
   try {
     mounts = JSON.parse(json);
@@ -373,7 +382,7 @@ function parseMounts(json: string): NodeMounts | undefined {
   const records = mounts.filter((mount): mount is Record<string, unknown> => mount !== null && typeof mount === "object");
   const socket = records.some((mount) => mount.Destination === DOCKER_SOCKET);
   const home = records.find(
-    (mount) => mount.Destination === HOME_DIR && mount.Type === "volume" && typeof mount.Name === "string" && mount.Name !== "",
+    (mount) => mount.Destination === nodeHome(user) && mount.Type === "volume" && typeof mount.Name === "string" && mount.Name !== "",
   )?.Name;
   return typeof home === "string" ? { socket, home } : { socket };
 }
@@ -390,6 +399,7 @@ interface StartPlan extends NodeSize {
   owner: string;
   mode: HandMode;
   profile: DockerProfile;
+  user: string;
   volume?: string;
 }
 
@@ -497,8 +507,8 @@ function profileOf(container: { profile: DockerProfile | null; socket: boolean }
 
 function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
-  if (fields.length < 6 || fields.length > 7) return undefined;
-  const [id, name, state, handName, spec, mode, profile = ""] = fields.map((field) => field.trim());
+  if (fields.length < 6 || fields.length > 8) return undefined;
+  const [id, name, state, handName, spec, mode, profile = "", user = ""] = fields.map((field) => field.trim());
   if (!CONTAINER_ID.test(id) || !HAND_NAME.test(handName) || name !== containerName(handName) || state === "") {
     return undefined;
   }
@@ -512,13 +522,16 @@ function parsePsLine(line: string): HandContainer | undefined {
     mode: modeOf(mode),
     profile: profileLabelOf(profile),
     socket: false,
+    user: nodeUserOf(user),
   };
 }
 
 function parseInspect(stdout: string | undefined): (HandContainer & { labeled: boolean }) | undefined {
   const fields = (stdout ?? "").replace(/\r?\n$/, "").split("\t");
-  if (fields.length < 8 || fields.length > 10) return undefined;
-  const [id, rawName, state, image, label, handName, spec, mode, profile = "", mounts = ""] = fields.map((field) => field.trim());
+  if (fields.length < 8 || fields.length > 11) return undefined;
+  const [id, rawName, state, image, label, handName, spec, mode, profile = "", mounts = "", user = ""] = fields.map((field) =>
+    field.trim(),
+  );
   if (!CONTAINER_ID.test(id) || rawName === "") return undefined;
   return {
     id,
@@ -530,6 +543,7 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
     mode: modeOf(mode),
     profile: profileLabelOf(profile),
     socket: mountsSocket(mounts),
+    user: nodeUserOf(user),
     labeled: label === "1",
   };
 }
@@ -564,9 +578,18 @@ export function isDockerHandProvider(provider: HandProvider): provider is Docker
   return "brain" in provider && "destroyBrain" in provider;
 }
 
+export function containerUser(run: LifecycleRunner, id: string): HandOutcome<string> {
+  const read = docker(run, ["container", "inspect", "--format", NODE_USER_FORMAT, id]);
+  if (succeeded(read)) return { ok: true, value: nodeUserOf(read.stdout) };
+  return fail(`could not read the ${NODE_USER_LABEL} label of container ${id}: ${failure("container inspect", read)}`);
+}
+
 export function handInstallSet(run: LifecycleRunner, hand: Hand): InstallSet | null {
   if (hand.status !== "running") return null;
-  const read = docker(run, ["exec", "--user", "sandbox", hand.id, "cat", `${HOME_DIR}/${INSTALL_SET}`]);
+  const labeled = containerUser(run, hand.id);
+  if (!labeled.ok) return null;
+  const user = labeled.value;
+  const read = docker(run, ["exec", "--user", user, hand.id, "cat", `${nodeHome(user)}/${INSTALL_SET}`]);
   if (!succeeded(read)) return null;
   const parsed = parseInstallSet(read.stdout ?? "");
   return parsed.ok ? parsed.value : null;
@@ -767,7 +790,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       status: container.state,
       spec: container.spec,
       sshHost: host,
-      sshDest: host === null ? null : `sandbox@${host}`,
+      sshDest: host === null ? null : `${container.user}@${host}`,
       ...(port === undefined ? {} : { sshPort: port }),
       hostKeyAlias: container.id,
       remoteName: `hand-${container.handName}`,
@@ -874,7 +897,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return { ok: true, value: size };
   }
 
-  function plan(verb: string, request: HandRequest, fallback: SizedSpec, profile: DockerProfile): HandOutcome<Plan> {
+  function plan(
+    verb: string,
+    request: HandRequest,
+    fallback: SizedSpec,
+    profile: DockerProfile,
+  ): HandOutcome<Omit<Plan, "user">> {
     const name = request.name ?? deps.randomHex();
     if (!HAND_NAME.test(name)) return fail(`--name must match ${HAND_NAME.source}`);
     if (isBrainName(name) || isBrainName(containerName(name))) return brainRefusal(verb, name);
@@ -939,6 +967,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     } finally {
       deps.removeTempDir(config);
     }
+  }
+
+  function imageUser(image: string): HandOutcome<string> {
+    const read = call(["image", "inspect", "--format", NODE_USER_FORMAT, image]);
+    return read.ok ? { ok: true, value: nodeUserOf(read.value) } : read;
   }
 
   function claimVolume(planned: Plan, created: Created): HandOutcome<void> {
@@ -1025,18 +1058,18 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!checked.ok) return checked;
     const sshd = sshdReady(planned.profile, containerName(planned.name), planned.name);
     if (!sshd.ok) return sshd;
-    const seeded = seedZshrc(planned.name);
+    const seeded = seedZshrc(planned);
     return seeded.ok ? started : seeded;
   }
 
-  function seedZshrc(name: string): HandOutcome<void> {
-    const args = ["exec", "--user", "sandbox", "-e", `AGRO_ZSHRC=${agroZshrc}`, containerName(name), "sh", "-c", ZSHRC_SEED_SCRIPT];
+  function seedZshrc({ name, user }: StartPlan): HandOutcome<void> {
+    const args = ["exec", "--user", user, "-e", `AGRO_ZSHRC=${agroZshrc}`, containerName(name), "sh", "-c", zshrcSeedScript(user)];
     const result = docker(run, args);
     return succeeded(result) ? OK : fail(`zshrc seed on hand ${name} failed: ${failure("exec", result)}`);
   }
 
   function start(planned: StartPlan, image: string, created: Created): HandOutcome<HandContainer> {
-    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile } = planned;
+    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile, user } = planned;
     const socket = profile === "brain";
     const container = containerName(name);
     const home = planned.volume ?? container;
@@ -1061,7 +1094,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "--label",
       `agro.hand.profile=${profile}`,
       "--label",
-      VSCODE_ATTACH_LABEL,
+      vscodeAttachLabel(user),
+      "--label",
+      `${NODE_USER_LABEL}=${user}`,
       "--restart",
       "unless-stopped",
       "--init",
@@ -1078,7 +1113,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "--oom-score-adj",
       "1000",
       "-v",
-      `${home}:/home/sandbox`,
+      `${home}:${nodeHome(user)}`,
       ...(socket ? ["-v", `${DOCKER_SOCKET}:${DOCKER_SOCKET}`, "-e", `AGRO_GUARD_SETTINGS=${GUARD_SETTINGS}`] : []),
       ...(publicKey === undefined ? [] : ["-e", `AGRO_HAND_PUBKEY=${publicKey}`]),
       "-e",
@@ -1094,7 +1129,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "sh",
       image,
       "-c",
-      START_SCRIPTS[profile],
+      startScriptOf(profile, user),
     ]);
     const id = started.ok ? started.value.trim() : "";
     if (!started.ok || !CONTAINER_ID.test(id)) {
@@ -1103,15 +1138,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       return started.ok ? fail(`docker run returned no container id for ${container}`) : started;
     }
     created.containerId = id;
-    return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec, mode, profile, socket } };
+    return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec, mode, profile, socket, user } };
   }
 
   function installAgro(planned: StartPlan): HandOutcome<void> {
-    const { name } = planned;
+    const { name, user } = planned;
     for (const { step, script } of installSteps(deps.version)) {
       const stepFailure = (detail: string) =>
         fail(`agro install on hand ${name} failed at step ${step}: ${detail}; the hand container stays; run ${destroyCommand(planned)}`);
-      const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
+      const result = docker(run, ["exec", "--user", user, containerName(name), "bash", "-lc", script]);
       if (!succeeded(result)) return stepFailure(failure("exec", result));
       const printed = (result.stdout ?? "").replace(/\r?\n$/, "").split(/\r?\n/).at(-1) ?? "";
       if (step === "verify" && printed !== deps.version) {
@@ -1121,14 +1156,14 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return OK;
   }
 
-  function setUpBrain(name: string, harness: string): HandOutcome<void> {
-    const agro = `${HOME_DIR}/${BIN_LINK}`;
+  function setUpBrain({ name, user }: StartPlan, harness: string): HandOutcome<void> {
+    const agro = `${nodeHome(user)}/${BIN_LINK}`;
     const steps = [
       { step: "workspace", script: `${agro} workspace create` },
-      { step: "harness", script: `cd ${HARNESS_FOLDER} && ${shellQuote([agro, "harness", "install", harness])}` },
+      { step: "harness", script: `cd ${harnessFolder(user)} && ${shellQuote([agro, "harness", "install", harness])}` },
     ];
     for (const { step, script } of steps) {
-      const result = docker(run, ["exec", "--user", "sandbox", containerName(name), "bash", "-lc", script]);
+      const result = docker(run, ["exec", "--user", user, containerName(name), "bash", "-lc", script]);
       if (!succeeded(result)) {
         return fail(
           `brain setup on ${name} failed at step ${step}: ${failure("exec", result)}; the brain container stays; ` +
@@ -1140,8 +1175,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function installMissingAgro(planned: StartPlan): HandOutcome<void> {
-    const { name } = planned;
-    const probed = docker(run, ["exec", "--user", "sandbox", containerName(name), "test", "-x", `${HOME_DIR}/${BIN_LINK}`]);
+    const { name, user } = planned;
+    const probed = docker(run, ["exec", "--user", user, containerName(name), "test", "-x", `${nodeHome(user)}/${BIN_LINK}`]);
     if (succeeded(probed)) return OK;
     if (probed.status !== 1 || probed.error !== undefined) {
       return fail(`agro probe on hand ${name} failed: ${failure("exec", probed)}; the hand container stays; run ${destroyCommand(planned)}`);
@@ -1183,10 +1218,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
     const planned = plan("create", request, DEFAULT_SIZE, profile);
     if (!planned.ok) return planned;
-    const startPlan: Plan = { ...planned.value, ...(volume === undefined ? {} : { volume }) };
-    const { name } = startPlan;
     const pulled = ensureImage(image);
     if (!pulled.ok) return pulled;
+    const user = imageUser(image);
+    if (!user.ok) return user;
+    const startPlan: Plan = { ...planned.value, user: user.value, ...(volume === undefined ? {} : { volume }) };
+    const { name } = startPlan;
     const created: Created = { volume: false };
     if (volume === undefined) {
       const claimed = claimVolume(startPlan, created);
@@ -1199,7 +1236,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const installed = volume === undefined ? installAgro(startPlan) : installMissingAgro(startPlan);
     if (!installed.ok) return installed;
     if (profile === "brain" && request.harness !== undefined) {
-      const setUp = setUpBrain(name, request.harness);
+      const setUp = setUpBrain(startPlan, request.harness);
       if (!setUp.ok) return setUp;
     }
     return { ok: true, value: { ...describe(started.value), size } };
@@ -1220,14 +1257,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!measured.ok) return measured;
     const planned = plan("fork", request, { ...measured.value, spec: spec ?? DEFAULT_SPEC }, profile);
     if (!planned.ok) return planned;
-    const { name, owner } = planned.value;
+    const forkPlan: Plan = { ...planned.value, user: source.value.user };
+    const { name, owner } = forkPlan;
     const image = `${containerName(name)}:fork-${owner}`;
     const created: Created = { volume: false };
     const committed = call(["commit", id, image]);
     if (!committed.ok) return committed;
     created.image = image;
-    const volume = claimVolume(planned.value, created);
-    if (!volume.ok) return abandon(planned.value, created, volume.error);
+    const volume = claimVolume(forkPlan, created);
+    if (!volume.ok) return abandon(forkPlan, created, volume.error);
     const copied = call([
       "run",
       "--rm",
@@ -1261,8 +1299,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "-c",
       "cp -a /from/. /to/",
     ]);
-    if (!copied.ok) return abandon(planned.value, created, copied.error);
-    const started = startAdmitted(planned.value, image, created);
+    if (!copied.ok) return abandon(forkPlan, created, copied.error);
+    const started = startAdmitted(forkPlan, image, created);
     if (!started.ok) return started;
     return { ok: true, value: { hand: describe(started.value), job: null } };
   }
@@ -1305,13 +1343,17 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!publicKey.ok) return publicKey;
     const diff = call(["diff", old.id]);
     if (!diff.ok) return diff;
-    const changes = containerChanges(diff.value, source === "brain" ? BRAIN_RUN_WRITES : RUN_WRITES);
+    const changes = containerChanges(diff.value, source === "brain" ? brainRunWrites(old.user) : runWrites(old.user));
     if (!changes.ok) return changes;
     if (changes.value.length > 0 && !discardContainerChanges) {
-      return { ok: true, value: { kind: "refused", changes: changes.value } };
+      return { ok: true, value: { kind: "refused", changes: changes.value, home: nodeHome(old.user) } };
     }
     const size = measuredSize(old);
     if (!size.ok) return size;
+    const pulled = ensureImage(image);
+    if (!pulled.ok) return pulled;
+    const user = imageUser(image);
+    if (!user.ok) return user;
     const dockerSocket = profile === "brain";
     if (dockerSocket) {
       const socket = requireSocketEndpoint();
@@ -1325,11 +1367,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       owner: deps.randomHex(),
       mode: fromHost ? (old.mode ?? mode.value) : mode.value,
       profile,
+      user: user.value,
       ...(moved ? { volume: home } : {}),
     };
     const swapped = swap(old, planned, image);
     if (!swapped.ok) return swapped;
-    return { ok: true, value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value, dockerSocket } };
+    return {
+      ok: true,
+      value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value, home: nodeHome(old.user), dockerSocket },
+    };
   }
 
   function findBackup(name: string): HandOutcome<HandContainer | undefined> {
@@ -1442,7 +1488,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   function mountsOf(container: HandContainer): HandOutcome<NodeMounts> {
     const read = call(["container", "inspect", "--format", MOUNTS_FORMAT, container.id]);
     if (!read.ok) return read;
-    const mounts = parseMounts(read.value);
+    const mounts = parseMounts(read.value, container.user);
     if (mounts === undefined) return fail(`docker container inspect returned unreadable mounts for ${container.name}`);
     return { ok: true, value: mounts };
   }
@@ -1453,10 +1499,11 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       stdio: "capture",
       timeoutMs: LIST_INSPECT_TIMEOUT_MS,
     });
+    const users = new Map(containers.map((container) => [container.id, container.user]));
     return new Map(
       (read.stdout ?? "").split(/\r?\n/).map((line) => {
         const [id, nanoCpus, memory, mounts = ""] = line.split("\t");
-        return [id, { limits: parseLimits(nanoCpus, memory), mounts: parseMounts(mounts) }];
+        return [id, { limits: parseLimits(nanoCpus, memory), mounts: parseMounts(mounts, nodeUserOf(users.get(id))) }];
       }),
     );
   }

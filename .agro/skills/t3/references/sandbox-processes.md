@@ -119,10 +119,11 @@ tmux new-session -d -s app-web 'pnpm dev 2>&1 | tee /tmp/app-web.log'
 The `tee` to `/tmp/<session>.log` is the convention — one log file per
 session keeps later inspection straightforward.
 
-From the host, drive tmux inside the container with `docker exec`:
+From the host, drive tmux inside the container with `docker exec`. On a
+sandbox from before the image user `mifune`, use `-u sandbox`:
 
 ```bash
-docker exec -it -u sandbox agro \
+docker exec -it -u mifune agro \
   tmux new-session -d -s app-docs 'pnpm ... 2>&1 | tee /tmp/app-docs.log'
 ```
 
@@ -153,6 +154,6 @@ tmux new-session -d -s agent-t3code \
 - **`nohup cmd &`** — orphans the process, lost on container restart,
   invisible to `tmux ls`.
 - **Running as root** — breaks `/proc/<pid>/fd/*` resolution for the
-  sandbox user, hiding which process owns which socket.
+  node user, hiding which process owns which socket.
 - **Unnamed sessions** (`tmux` with no `-s`) — shows as `0`, `1`, `2` in
   `tmux ls`; impossible to map back to an app.

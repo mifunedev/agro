@@ -46,6 +46,10 @@ NPM_HARNESSES=(
   "opencode:opencode:opencode-ai"
 )
 
+LEGACY_HOME=/home/sandbox
+SEED_USER=""
+NODE_USER=""
+NODE_HOME=""
 IMAGE=""
 BUILT_IMAGE=""
 RESULT="FAIL"
@@ -61,7 +65,17 @@ compose() {
     AGRO_SANDBOX_IMAGE="$IMAGE" \
     AGRO_PULL_POLICY=missing \
     AGRO_HOME_MOUNT=workspace \
+    AGRO_NODE_HOME="$NODE_HOME" \
     docker compose --project-name "$PROJECT" --env-file "$WORKDIR/empty.env" -f "$COMPOSE_FILE" "$@"
+}
+
+image_node_user() {
+  local user
+  user=$(docker image inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$1" 2>/dev/null) || user=""
+  case "$user" in
+    ""|"<no value>") user=sandbox ;;
+  esac
+  printf '%s\n' "$user"
 }
 
 container_id() {
@@ -140,7 +154,7 @@ wait_ready() {
 }
 
 sandbox_sh() {
-  docker exec -i -u sandbox "$1" bash -s
+  docker exec -i -u "$NODE_USER" "$1" bash -s
 }
 
 snapshot() {
@@ -156,6 +170,10 @@ printf 'agro_dir=%s\n' "$( [ -d "$harness/.agro" ] && echo present || echo absen
 printf 'agro_marker=%s\n' "$( [ -f "$harness/.agro/.image-seeded" ] && echo present || echo absent)"
 printf 'agro_scripts_sha=%s\n' "$( [ -d "$harness/.agro/scripts" ] && (cd "$harness/.agro/scripts" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1) || echo absent)"
 printf 'agro_entries=%s\n' "$( [ -d "$harness/.agro" ] && (cd "$harness/.agro" && ls -A1 | LC_ALL=C sort | tr '\n' ',') || echo absent)"
+printf 'legacy_path_sha=%s\n' "$( [ -f /home/sandbox/harness/UPGRADE-CANARY.txt ] && sha256sum /home/sandbox/harness/UPGRADE-CANARY.txt | cut -d' ' -f1 || echo absent)"
+printf 'legacy_link_sha=%s\n' "$( [ -f "$home/.upgrade-canary-legacy-link" ] && sha256sum "$home/.upgrade-canary-legacy-link" | cut -d' ' -f1 || echo absent)"
+printf 'legacy_home=%s\n' "$(readlink -f /home/sandbox)"
+printf 'home=%s\n' "$(readlink -f "$home")"
 EOF
 }
 
@@ -172,6 +190,8 @@ printf 'agro_dir=%s\n' "$( [ -d "$harness/.agro" ] && echo present || echo absen
 printf 'agro_marker=%s\n' "$( [ -f "$harness/.agro/.image-seeded" ] && echo present || echo absent)"
 printf 'agro_scripts_sha=%s\n' "$( [ -d "$harness/.agro/scripts" ] && (cd "$harness/.agro/scripts" && find . -type f -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1) || echo absent)"
 printf 'agro_entries=%s\n' "$( [ -d "$harness/.agro" ] && (cd "$harness/.agro" && ls -A1 | LC_ALL=C sort | tr '\n' ',') || echo absent)"
+printf 'legacy_path_sha=%s\n' "$( [ -f /home/sandbox/harness/UPGRADE-CANARY.txt ] && sha256sum /home/sandbox/harness/UPGRADE-CANARY.txt | cut -d' ' -f1 || echo absent)"
+printf 'legacy_link_sha=%s\n' "$( [ -f "$home/.upgrade-canary-legacy-link" ] && sha256sum "$home/.upgrade-canary-legacy-link" | cut -d' ' -f1 || echo absent)"
 EOF
 }
 
@@ -194,6 +214,7 @@ github.com:
 HOSTS
 chmod 0600 /home/sandbox/.config/gh/hosts.yml
 printf 'sandbox-upgrade-smoke canary\nproject=%s\nseed_image=%s\nwritten=%s\n' "$PROJECT" "$SEED_IMAGE" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > /home/sandbox/harness/UPGRADE-CANARY.txt
+ln -s /home/sandbox/harness/UPGRADE-CANARY.txt /home/sandbox/.upgrade-canary-legacy-link
 chown -R 1000:1000 /home/sandbox
 EOF
 }
@@ -203,7 +224,7 @@ install_npm_harnesses() {
   for spec in "${NPM_HARNESSES[@]}"; do
     IFS=: read -r id binary args <<<"$spec"
     log "installing $id with $SEED_IMAGE's node $(docker run --rm --entrypoint node "$SEED_IMAGE" --version): npm --prefix /home/sandbox/.local install -g $args"
-    docker run --rm -u sandbox -e HOME=/home/sandbox --entrypoint bash -v "$vol:/home/sandbox" "$SEED_IMAGE" -c "npm --prefix /home/sandbox/.local install -g $args >/dev/null && $binary --version" \
+    docker run --rm -u "$SEED_USER" -e HOME=/home/sandbox --entrypoint bash -v "$vol:/home/sandbox" "$SEED_IMAGE" -c "npm --prefix /home/sandbox/.local install -g $args >/dev/null && $binary --version" \
       | sed 's/^/    /' \
       || fail "precondition: $id did not install and run on $SEED_IMAGE"
   done
@@ -230,6 +251,8 @@ if ! docker image inspect --format '{{.Id}}' "$SEED_IMAGE" >/dev/null 2>&1; then
   log "pulling $SEED_IMAGE"
   docker pull "$SEED_IMAGE"
 fi
+SEED_USER=$(image_node_user "$SEED_IMAGE")
+log "seed image user: $SEED_USER; the seeded volume uses the legacy home $LEGACY_HOME"
 
 log "step 2/7: seed workspace volume $VOLUME from $SEED_IMAGE's real /opt/agro-seed, plus synthetic canary state"
 seed_workspace_fixture "$VOLUME"
@@ -245,6 +268,7 @@ printf '%s\n' "$before" | sed 's/^/    /'
 [ "$(value_of "$before" agro_dir)" = "present" ] || fail "precondition: the seeded volume does not have $PROJECT_ROOT/.agro"
 [ "$(value_of "$before" legacy_dir)" = "absent" ] || fail "precondition: the seeded volume has a retired $PROJECT_ROOT/.oh"
 [ "$(value_of "$before" agro_marker)" = "present" ] || fail "precondition: $PROJECT_ROOT/.agro/.image-seeded was not stamped into the seeded volume"
+[ "$(value_of "$before" legacy_link_sha)" = "$(value_of "$before" canary_sha)" ] || fail "precondition: the absolute $LEGACY_HOME link in the seeded volume does not resolve to UPGRADE-CANARY.txt"
 
 log "step 4/7: install the npm harnesses into $VOLUME with $SEED_IMAGE's node"
 install_npm_harnesses "$VOLUME"
@@ -258,13 +282,15 @@ else
   docker build --file "$REPO_ROOT/.devcontainer/Dockerfile" --tag "$BUILT_IMAGE" "$REPO_ROOT"
   IMAGE="$BUILT_IMAGE"
 fi
+NODE_USER=$(image_node_user "$IMAGE")
+NODE_HOME="/home/$NODE_USER"
 
-log "step 6/7: boot $IMAGE against the seeded volume $VOLUME — the only boot this smoke performs"
+log "step 6/7: boot $IMAGE as $NODE_USER against the seeded volume $VOLUME at $NODE_HOME — the only boot this smoke performs"
 compose up -d --no-build "$SERVICE"
 wait_ready "upgraded boot"
 new_cid="$READY_CID"
-mounted_volume=$(docker inspect --format '{{ range .Mounts }}{{ if eq .Destination "/home/sandbox" }}{{ .Name }}{{ end }}{{ end }}' "$new_cid")
-[ "$mounted_volume" = "$VOLUME" ] || fail "the upgraded container mounted volume '$mounted_volume' at /home/sandbox, not the seeded volume '$VOLUME'"
+mounted_volume=$(docker inspect --format "{{ range .Mounts }}{{ if eq .Destination \"$NODE_HOME\" }}{{ .Name }}{{ end }}{{ end }}" "$new_cid")
+[ "$mounted_volume" = "$VOLUME" ] || fail "the upgraded container mounted volume '$mounted_volume' at $NODE_HOME, not the seeded volume '$VOLUME'"
 
 log "step 7/7: assert state survived"
 after=$(snapshot "$new_cid")
@@ -284,6 +310,13 @@ bootstrap_log=$(docker logs "$new_cid" 2>&1 || true)
   || fail "$PROJECT_ROOT/.agro/.image-seeded changed (before $(value_of "$before" agro_marker), after $(value_of "$after" agro_marker))"
 [ "$(value_of "$after" agro_scripts_sha)" = "$(value_of "$before" agro_scripts_sha)" ] \
   || fail "$PROJECT_ROOT/.agro/scripts content changed across the upgrade"
+[ "$(value_of "$after" legacy_home)" = "$(value_of "$after" home)" ] \
+  || fail "$LEGACY_HOME resolves to $(value_of "$after" legacy_home), not the home $(value_of "$after" home) of $NODE_USER"
+[ "$(value_of "$after" legacy_path_sha)" = "$(value_of "$before" canary_sha)" ] \
+  || fail "$LEGACY_HOME/harness/UPGRADE-CANARY.txt does not resolve through $LEGACY_HOME on $IMAGE (sha $(value_of "$after" legacy_path_sha))"
+[ "$(value_of "$after" legacy_link_sha)" = "$(value_of "$before" canary_sha)" ] \
+  || fail "the absolute $LEGACY_HOME link in the volume does not resolve on $IMAGE (sha $(value_of "$after" legacy_link_sha))"
+log "legacy $LEGACY_HOME paths in the volume resolve to $(value_of "$after" legacy_home) on $IMAGE"
 before_entries=$(value_of "$before" agro_entries)
 after_entries=$(value_of "$after" agro_entries)
 IFS=',' read -r -a entries <<<"$before_entries"
@@ -306,11 +339,11 @@ fi
 docker exec "$new_cid" test -f "$READY_FILE" || fail "the bootstrap readiness file $READY_FILE is missing after the upgrade"
 log "compose health after upgrade: $(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}no-healthcheck{{end}}' "$new_cid" 2>/dev/null || echo inspect-failed)"
 
-log "npm harnesses after upgrade on $IMAGE's node $(docker exec -u sandbox "$new_cid" node --version)"
+log "npm harnesses after upgrade on $IMAGE's node $(docker exec -u "$NODE_USER" "$new_cid" node --version)"
 failed_harnesses=""
 for spec in "${NPM_HARNESSES[@]}"; do
   IFS=: read -r id binary _ <<<"$spec"
-  if output=$(docker exec -u sandbox "$new_cid" "$binary" --version 2>&1); then
+  if output=$(docker exec -u "$NODE_USER" "$new_cid" "$binary" --version 2>&1); then
     code=0
   else
     code=$?

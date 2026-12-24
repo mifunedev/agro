@@ -18,8 +18,15 @@ const REPO_ROOT = path.resolve(import.meta.dirname, "../../..");
 const SCRIPT = path.join(REPO_ROOT, ".agro", "scripts", "docker-compose.sh");
 
 let tmp: string;
+const PINNED_NODE_HOME = "/home/compose-args-node";
+const savedNodeHome = process.env.AGRO_NODE_HOME;
+
+function withoutNodeHome(stderr: string): string {
+  return stderr.replace(`AGRO_NODE_HOME=${PINNED_NODE_HOME}\n`, "");
+}
 
 beforeEach(() => {
+  process.env.AGRO_NODE_HOME = PINNED_NODE_HOME;
   tmp = mkdtempSync(path.join(tmpdir(), "compose-args-"));
   mkdirSync(path.join(tmp, ".devcontainer"), { recursive: true });
   writeFileSync(path.join(tmp, ".devcontainer", "docker-compose.yml"), "services: {}\n");
@@ -27,6 +34,8 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  if (savedNodeHome === undefined) delete process.env.AGRO_NODE_HOME;
+  else process.env.AGRO_NODE_HOME = savedNodeHome;
   rmSync(tmp, { recursive: true, force: true });
 });
 
@@ -35,7 +44,7 @@ function printArgv(args: string[] = ["config"]): string[] {
     encoding: "utf8",
   });
 
-  expect(result.stderr).toBe("");
+  expect(withoutNodeHome(result.stderr)).toBe("");
   expect(result.status).toBe(0);
   return result.stdout.trimEnd().split("\n");
 }
@@ -239,7 +248,7 @@ describe("scripts/docker-compose.sh egress overlay (issue #1397)", () => {
       encoding: "utf8",
       env: { ...process.env, ...env },
     });
-    expect(result.stderr).toBe("");
+    expect(withoutNodeHome(result.stderr)).toBe("");
     expect(result.status).toBe(0);
     return result.stdout.trimEnd().split("\n");
   }
@@ -337,7 +346,7 @@ describe("scripts/docker-compose.sh --extra-env-file (issue #880)", () => {
       [SCRIPT, "--repo-dir", tmp, "--extra-env-file", file, "--print-argv", "config"],
       { encoding: "utf8" },
     );
-    expect(result.stderr).toBe("");
+    expect(withoutNodeHome(result.stderr)).toBe("");
     expect(result.status).toBe(0);
     expect(result.stdout.trimEnd().split("\n")).toEqual([
       "docker",
@@ -402,7 +411,7 @@ describe("scripts/docker-compose.sh --extra-env-file (issue #880)", () => {
     });
     expect(result.status).toBe(0);
     expect(result.stderr).toContain("agro.json");
-    expect(result.stderr.trimEnd().split("\n")).toHaveLength(1);
+    expect(withoutNodeHome(result.stderr).trimEnd().split("\n")).toHaveLength(1);
     expect(result.stdout).not.toContain("--env-file");
   });
 
@@ -416,7 +425,7 @@ describe("scripts/docker-compose.sh --extra-env-file (issue #880)", () => {
       { encoding: "utf8" },
     );
     expect(result.status).toBe(0);
-    expect(result.stderr).toBe("");
+    expect(withoutNodeHome(result.stderr)).toBe("");
   });
 });
 
@@ -512,5 +521,415 @@ describe("scripts/docker-compose.sh — config discovery", () => {
     );
     expect(result.status).toBe(2);
     expect(result.stderr).toContain("paths.sh is missing");
+  });
+});
+
+describe("scripts/docker-compose.sh AGRO_NODE_HOME from the image label", () => {
+  type ImageState = "labeled" | "unlabeled" | "absent" | "pullable" | "unpullable" | "stale";
+  const LABEL_FORMAT = '{{ index .Config.Labels "agro.node.user" }}';
+
+  beforeEach(() => {
+    delete process.env.AGRO_NODE_HOME;
+  });
+
+  function fakeDocker(state: ImageState): { bin: string; log: string } {
+    const bin = path.join(tmp, `docker-${state}`);
+    const log = path.join(tmp, `docker-${state}.log`);
+    mkdirSync(bin, { recursive: true });
+    const docker = path.join(bin, "docker");
+    writeFileSync(
+      docker,
+      [
+        "#!/usr/bin/env bash",
+        `printf '%s|' "$@" >> ${JSON.stringify(log)}`,
+        `printf 'AGRO_NODE_HOME=%s\\n' "\${AGRO_NODE_HOME:-}" >> ${JSON.stringify(log)}`,
+        `pulled=${JSON.stringify(`${log}.pulled`)}`,
+        'if [ "$1" = "pull" ]; then',
+        `  case ${JSON.stringify(state)} in pullable|stale) ;; *) echo 'pull access denied' >&2; exit 1 ;; esac`,
+        '  : > "$pulled"',
+        "  exit 0",
+        "fi",
+        'if [ "$1 $2" = "image inspect" ]; then',
+        `  case ${JSON.stringify(state)} in`,
+        "    labeled) printf 'mifune\\n' ;;",
+        "    unlabeled) printf '\\n' ;;",
+        '    pullable) [ -f "$pulled" ] || exit 1; printf \'\\n\' ;;',
+        '    stale) if [ -f "$pulled" ]; then printf \'mifune\\n\'; else printf \'\\n\'; fi ;;',
+        '    absent|unpullable) printf \'Error response from daemon: No such image: %s\\n\' "${@: -1}" >&2; exit 1 ;;',
+        "  esac",
+        "fi",
+        "exit 0",
+        "",
+      ].join("\n"),
+    );
+    chmodSync(docker, 0o755);
+    return { bin, log };
+  }
+
+  function resolve(
+    state: ImageState,
+    env: NodeJS.ProcessEnv = {},
+    args: string[] = ["--print-argv", "config"],
+  ): { status: number | null; stdout: string; stderr: string; calls: string[] } {
+    const fake = fakeDocker(state);
+    const childEnv: NodeJS.ProcessEnv = { ...process.env, PATH: `${fake.bin}:${process.env.PATH}`, ...env };
+    for (const key of ["AGRO_SANDBOX_IMAGE", "SANDBOX_NAME", "AGRO_PULL_POLICY"]) if (!(key in env)) delete childEnv[key];
+    const result = spawnSync("bash", [SCRIPT, "--repo-dir", tmp, ...args], { encoding: "utf8", env: childEnv });
+    const calls = existsSync(fake.log) ? readFileSync(fake.log, "utf8").trimEnd().split("\n") : [];
+    return { status: result.status, stdout: result.stdout, stderr: result.stderr, calls };
+  }
+
+  it.each<[ImageState, string]>([
+    ["labeled", "/home/mifune"],
+    ["unlabeled", "/home/sandbox"],
+    ["absent", "/home/mifune"],
+  ])("resolves an %s image to %s with --print-argv", (state, home) => {
+    const result = resolve(state, { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:pinned" });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe(`AGRO_NODE_HOME=${home}\n`);
+    expect(result.calls).toEqual([`image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:pinned|AGRO_NODE_HOME=`]);
+    expect(result.stdout.trimEnd().split("\n")).toEqual([
+      "docker",
+      "compose",
+      "-f",
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "config",
+    ]);
+  });
+
+  it("inspects the compose default image sandbox-<SANDBOX_NAME> from the env file", () => {
+    writeFileSync(path.join(tmp, ".env"), "SANDBOX_NAME=box\n");
+
+    const result = resolve("unlabeled");
+
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/sandbox\n");
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-box|AGRO_NODE_HOME=`);
+  });
+
+  it("inspects sandbox-agro when no sandbox name is set", () => {
+    const result = resolve("labeled");
+
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-agro|AGRO_NODE_HOME=`);
+  });
+
+  it("reads AGRO_SANDBOX_IMAGE from the rendered env file", () => {
+    const file = path.join(tmp, "rendered.list");
+    writeFileSync(file, "AGRO_SANDBOX_IMAGE=ghcr.io/example/agro:rendered\n");
+
+    const result = resolve("unlabeled", {}, ["--extra-env-file", file, "--print-argv", "config"]);
+
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/sandbox\n");
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:rendered|AGRO_NODE_HOME=`);
+  });
+
+  it("keeps an AGRO_NODE_HOME from the environment or the env file and asks docker nothing", () => {
+    expect(resolve("unlabeled", { AGRO_NODE_HOME: "/home/custom" }).stderr).toBe("AGRO_NODE_HOME=/home/custom\n");
+    writeFileSync(path.join(tmp, ".env"), "AGRO_NODE_HOME=/home/from-file\n");
+    const fromFile = resolve("unlabeled");
+
+    expect(fromFile.stderr).toBe("AGRO_NODE_HOME=/home/from-file\n");
+    expect(fromFile.calls).toEqual([]);
+  });
+
+  it("exports the resolved value to docker compose", () => {
+    const result = resolve("unlabeled", { AGRO_SANDBOX_IMAGE: "old:image" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.calls.at(-1)).toBe(`compose|-f|${path.join(tmp, ".devcontainer", "docker-compose.yml")}|up|-d|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it.each(["up", "pull", "create", "run"])(
+    "pulls an absent registry ref before %s and reads its label, so an old unlabeled image gives /home/sandbox",
+    (verb) => {
+      const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, [verb]);
+
+      expect(result.status, result.stderr).toBe(0);
+      expect(result.stderr).toBe("");
+      expect(result.calls.slice(0, 3)).toEqual([
+        `image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:v0.54.0|AGRO_NODE_HOME=`,
+        "pull|--quiet|ghcr.io/example/agro:v0.54.0|AGRO_NODE_HOME=",
+        `image|inspect|--format|${LABEL_FORMAT}|ghcr.io/example/agro:v0.54.0|AGRO_NODE_HOME=`,
+      ]);
+      expect(result.calls.at(-1)).toBe(
+        `compose|-f|${path.join(tmp, ".devcontainer", "docker-compose.yml")}|${verb}|AGRO_NODE_HOME=/home/sandbox`,
+      );
+    },
+  );
+
+  it("keeps /home/mifune with a one-line note when the pull fails", () => {
+    const result = resolve("unpullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:gone" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe(
+      "note: could not pull ghcr.io/example/agro:gone to read its agro.node.user label; using AGRO_NODE_HOME=/home/mifune\n",
+    );
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toHaveLength(1);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("never pulls the absent local build tag sandbox-<SANDBOX_NAME>, which the current Dockerfile builds", () => {
+    writeFileSync(path.join(tmp, ".env"), "SANDBOX_NAME=box\n");
+
+    const result = resolve("pullable", {}, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-box|AGRO_NODE_HOME=`);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("never pulls with --print-argv", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, ["--print-argv", "up"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/mifune\n");
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+  });
+
+  const pulls = (calls: string[]): string[] => calls.filter((call) => call.startsWith("pull|"));
+  const REF = "ghcr.io/example/agro:latest";
+
+  it("with AGRO_PULL_POLICY=always pulls a stale local image first, so the pulled label decides", () => {
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF, AGRO_PULL_POLICY: "always" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.calls.slice(0, 2)).toEqual([
+      `pull|--quiet|${REF}|AGRO_NODE_HOME=`,
+      `image|inspect|--format|${LABEL_FORMAT}|${REF}|AGRO_NODE_HOME=`,
+    ]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("takes the always default from the pull_policy of the compose file in use", () => {
+    writeFileSync(
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "services:\n  sandbox:\n    pull_policy: ${AGRO_PULL_POLICY:-always}\n",
+    );
+
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF }, ["up", "-d"]);
+
+    expect(result.calls[0]).toBe(`pull|--quiet|${REF}|AGRO_NODE_HOME=`);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("reads AGRO_PULL_POLICY from the env file", () => {
+    writeFileSync(path.join(tmp, ".env"), "AGRO_PULL_POLICY=always\n");
+
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF }, ["up"]);
+
+    expect(result.calls[0]).toBe(`pull|--quiet|${REF}|AGRO_NODE_HOME=`);
+  });
+
+  it("with the missing default keeps a present stale image and does not pull", () => {
+    const result = resolve("stale", { AGRO_SANDBOX_IMAGE: REF }, ["up", "-d"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("with AGRO_PULL_POLICY=never never pulls an absent image and gives /home/mifune with a note", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF, AGRO_PULL_POLICY: "never" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.stderr).toBe(
+      `note: ${REF} is not present locally and AGRO_PULL_POLICY=never; using AGRO_NODE_HOME=/home/mifune\n`,
+    );
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it.each([["up", "--build", "-d"], ["build"]])(
+    "%s on the local build tag ignores the stale local label and gives /home/mifune without a pull",
+    (...args) => {
+      const result = resolve("stale", { AGRO_PULL_POLICY: "always" }, args);
+
+      expect(result.status, result.stderr).toBe(0);
+      expect(pulls(result.calls)).toEqual([]);
+      expect(result.calls.filter((call) => call.startsWith("image|"))).toEqual([]);
+      expect(result.calls.at(-1)).toContain(`|${args.join("|")}|AGRO_NODE_HOME=/home/mifune`);
+    },
+  );
+
+  it("never pulls the local build tag even with AGRO_PULL_POLICY=always", () => {
+    const result = resolve("stale", { AGRO_PULL_POLICY: "always" }, ["up", "-d"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it.each([
+    [["-p", "name", "up", "-d"]],
+    [["--project-name=name", "up"]],
+    [["--profile", "x", "--project-directory", "/tmp", "up"]],
+    [["-f", "extra.yml", "--ansi", "never", "--progress", "plain", "--parallel", "2", "up"]],
+    [["--env-file=f", "pull"]],
+    [["--dry-run", "create"]],
+  ])("finds the subcommand after the compose global flags in %j and applies the pull rule", (args) => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, args);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([`pull|--quiet|${REF}|AGRO_NODE_HOME=`]);
+    expect(result.calls.at(-1)).toContain(`|${args.join("|")}|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it("applies the build rule after the compose global flags in --profile x up --build", () => {
+    const result = resolve("stale", { AGRO_PULL_POLICY: "always" }, ["--profile", "x", "up", "--build"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.filter((call) => call.startsWith("image|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|--profile|x|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("does not take a global flag value for the subcommand in -p up ps", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, ["-p", "up", "ps"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|-p|up|ps|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("expands every array with the empty-safe idiom that bash 3.2 needs under set -u", () => {
+    const script = readFileSync(SCRIPT, "utf8");
+    const expansions = [...script.matchAll(/\$\{([A-Za-z_][A-Za-z0-9_]*)\[@\]\}/g)];
+    expect(expansions.length).toBeGreaterThan(0);
+    for (const match of expansions) {
+      const name = match[1];
+      const at = match.index ?? 0;
+      const idiom = `\${${name}[@]+"\${${name}[@]}"}`;
+      const start = script.lastIndexOf(`\${${name}[@]+`, at);
+      expect(start >= 0 && script.slice(start, start + idiom.length) === idiom && at < start + idiom.length, `${name} at ${at}`).toBe(true);
+    }
+  });
+
+  it.each(["ps", "down", "stop", "logs"])("runs %s with no further arguments", (verb) => {
+    const result = resolve("unlabeled", { AGRO_SANDBOX_IMAGE: REF }, [verb]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.at(-1)).toContain(`|${verb}|AGRO_NODE_HOME=/home/sandbox`);
+  });
+
+  it("reads the image default from an image-only compose body when AGRO_SANDBOX_IMAGE is unset", () => {
+    writeFileSync(
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "services:\n  sandbox:\n    image: ${AGRO_SANDBOX_IMAGE:-ghcr.io/mifunedev/agro:latest}\n    pull_policy: ${AGRO_PULL_POLICY:-always}\n",
+    );
+
+    const result = resolve("unlabeled", { AGRO_PULL_POLICY: "missing" }, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|ghcr.io/mifunedev/agro:latest|AGRO_NODE_HOME=`);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("expands ${SANDBOX_NAME:-agro} in the build body default and keeps the build-tag rules", () => {
+    writeFileSync(
+      path.join(tmp, ".devcontainer", "docker-compose.yml"),
+      "services:\n  sandbox:\n    image: ${AGRO_SANDBOX_IMAGE:-sandbox-${SANDBOX_NAME:-agro}}\n    pull_policy: ${AGRO_PULL_POLICY:-missing}\n",
+    );
+    writeFileSync(path.join(tmp, ".env"), "SANDBOX_NAME=box\n");
+
+    const plain = resolve("absent", {}, ["up", "-d"]);
+    expect(pulls(plain.calls)).toEqual([]);
+    expect(plain.calls[0]).toBe(`image|inspect|--format|${LABEL_FORMAT}|sandbox-box|AGRO_NODE_HOME=`);
+    expect(plain.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/mifune");
+
+    const built = resolve("stale", {}, ["up", "--build"]);
+    expect(built.calls.filter((call) => call.startsWith("image|") || call.startsWith("pull|"))).toEqual([]);
+    expect(built.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  const NEW_DOCKERFILE = "ARG AGRO_NODE_USER=mifune\n\nFROM node:24 AS mifunetu\nARG AGRO_NODE_USER\n";
+  const OLD_DOCKERFILE = "FROM node:24 AS base\nRUN useradd -m -u 1000 -s /bin/zsh sandbox\n";
+
+  function contextDockerfile(dir: string, body: string): void {
+    mkdirSync(path.join(dir, ".devcontainer"), { recursive: true });
+    writeFileSync(path.join(dir, ".devcontainer", "Dockerfile"), body);
+  }
+
+  it("reads the user from the build context Dockerfile for a build of the local tag", () => {
+    contextDockerfile(tmp, NEW_DOCKERFILE);
+
+    const result = resolve("stale", {}, ["up", "--build"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.calls.filter((call) => call.startsWith("image|") || call.startsWith("pull|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("gives /home/sandbox for a build from an old checkout whose Dockerfile has no AGRO_NODE_USER", () => {
+    contextDockerfile(tmp, OLD_DOCKERFILE);
+
+    const result = resolve("labeled", {}, ["build"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.calls.filter((call) => call.startsWith("image|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|build|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("reads the old-checkout Dockerfile when the local build tag is absent and does not pull", () => {
+    contextDockerfile(tmp, OLD_DOCKERFILE);
+
+    const result = resolve("pullable", {}, ["up", "-d"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(pulls(result.calls)).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|up|-d|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("honors AGRO_REPO_DIR as the build context", () => {
+    contextDockerfile(tmp, NEW_DOCKERFILE);
+    const checkout = path.join(tmp, "old-checkout");
+    contextDockerfile(checkout, OLD_DOCKERFILE);
+
+    expect(resolve("stale", { AGRO_REPO_DIR: checkout }, ["up", "--build"]).calls.at(-1)).toContain(
+      "|up|--build|AGRO_NODE_HOME=/home/sandbox",
+    );
+    writeFileSync(path.join(tmp, ".env"), `AGRO_REPO_DIR=${checkout}\n`);
+    expect(resolve("stale", {}, ["build"]).calls.at(-1)).toContain("|build|AGRO_NODE_HOME=/home/sandbox");
+  });
+
+  it("keeps /home/mifune with a note when the build context has no Dockerfile", () => {
+    const result = resolve("stale", { AGRO_REPO_DIR: path.join(tmp, "nowhere") }, ["up", "--build"]);
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe(
+      `note: ${path.join(tmp, "nowhere", ".devcontainer", "Dockerfile")} is missing; using AGRO_NODE_HOME=/home/mifune\n`,
+    );
+    expect(result.calls.at(-1)).toContain("|up|--build|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("does not pull for -p name ps", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: REF }, ["-p", "name", "ps"]);
+
+    expect(pulls(result.calls)).toEqual([]);
+  });
+
+  it("does not pull for a verb that starts nothing", () => {
+    const result = resolve("pullable", { AGRO_SANDBOX_IMAGE: "ghcr.io/example/agro:v0.54.0" }, ["ps"]);
+
+    expect(result.calls.filter((call) => call.startsWith("pull|"))).toEqual([]);
+    expect(result.calls.at(-1)).toContain("|ps|AGRO_NODE_HOME=/home/mifune");
+  });
+
+  it("gives /home/mifune when docker is not installed", () => {
+    const binDir = path.join(tmp, "nodocker");
+    mkdirSync(binDir, { recursive: true });
+    for (const tool of ["awk", "tr", "cat", "grep", "sed", "dirname"]) {
+      const found = spawnSync("bash", ["-c", `command -v ${tool}`], { encoding: "utf8" });
+      if (found.status === 0) symlinkSync(found.stdout.trim(), path.join(binDir, tool));
+    }
+    const bash = spawnSync("bash", ["-c", "command -v bash"], { encoding: "utf8" }).stdout.trim();
+
+    const result = spawnSync(bash, [SCRIPT, "--repo-dir", tmp, "--print-argv", "config"], {
+      encoding: "utf8",
+      env: { PATH: binDir },
+    });
+
+    expect(result.status, result.stderr).toBe(0);
+    expect(result.stderr).toBe("AGRO_NODE_HOME=/home/mifune\n");
   });
 });

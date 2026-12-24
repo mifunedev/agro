@@ -7,7 +7,7 @@ import { HAND_LOGIN_SHELL, runDestroyCommand, runShellCommand, type LifecycleIO,
 import { runHands, sshOptions, type HandSource } from "../hands.js";
 import { agroConfigPath } from "../../lib/agro-config.js";
 import type { Hand } from "../../lib/hands/provider.js";
-import { INSPECT_FORMAT } from "../../lib/hands/docker-provider.js";
+import { INSPECT_FORMAT, NODE_USER_FORMAT } from "../../lib/hands/docker-provider.js";
 import type { HandProviderId } from "../../lib/host-config.js";
 
 vi.mock("../hands.js", async (importOriginal) => {
@@ -105,7 +105,26 @@ describe("agro shell <name> across sandboxes and hands", () => {
     const sources = [source("console", [hand("other")]), source("docker", [])];
 
     expect(await runShellCommand({ bin: "agro", name: "box", run, handSources: () => sources }, io().io)).toBe(0);
-    expect(calls).toEqual([{ cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "box", "zsh"], stdio: "inherit" }]);
+    expect(calls).toEqual([
+      { cmd: "docker", args: ["container", "inspect", "--format", NODE_USER_FORMAT, "box"], stdio: "capture" },
+      { cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "box", "zsh"], stdio: "inherit" },
+    ]);
+  });
+
+  it("execs into a sandbox labeled with the node user mifune as -u mifune", async () => {
+    registry("box");
+    const calls: Array<{ cmd: string; args: string[]; stdio: string }> = [];
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      calls.push({ cmd, args: [...args], stdio: opts.stdio });
+      return args[0] === "container" ? { status: 0, stdout: "mifune\n", stderr: "" } : { status: 0 };
+    };
+    const sources = [source("console", [hand("other")]), source("docker", [])];
+
+    expect(await runShellCommand({ bin: "agro", name: "box", run, handSources: () => sources }, io().io)).toBe(0);
+    expect(calls).toEqual([
+      { cmd: "docker", args: ["container", "inspect", "--format", NODE_USER_FORMAT, "box"], stdio: "capture" },
+      { cmd: "docker", args: ["exec", "-it", "-u", "mifune", "box", "zsh"], stdio: "inherit" },
+    ]);
   });
 
   it("runs ssh -t to the sshDest of the one matching hand as sandbox with a login zsh", async () => {
@@ -324,7 +343,10 @@ describe("agro shell <name> across sandboxes and hands", () => {
 
     expect(await runShellCommand({ bin: "agro", run, handSources }, io().io)).toBe(0);
     expect(handSources).not.toHaveBeenCalled();
-    expect(calls).toEqual([{ cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "solo", "zsh"], stdio: "inherit" }]);
+    expect(calls).toEqual([
+      { cmd: "docker", args: ["container", "inspect", "--format", NODE_USER_FORMAT, "solo"], stdio: "capture" },
+      { cmd: "docker", args: ["exec", "-it", "-u", "sandbox", "solo", "zsh"], stdio: "inherit" },
+    ]);
   });
 });
 

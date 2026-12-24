@@ -12,10 +12,10 @@ Codex is OpenAI's CLI coding agent. Codex takes a natural-language task descript
 agro harness install codex
 ```
 
-The verb installs the `@openai/codex` package into the persistent home volume as the `sandbox` user:
+The verb installs the `@openai/codex` package into the persistent home volume as the node user:
 
 ```bash
-npm --prefix /home/sandbox/.local install -g @openai/codex
+npm --prefix /home/mifune/.local install -g @openai/codex
 ```
 
 Verify the install:
@@ -31,7 +31,7 @@ codex update                   # the harness updates itself
 agro harness install codex     # or re-run the door
 ```
 
-Both write to `/home/sandbox/.local`, because the sandbox exports `NPM_CONFIG_PREFIX` as that prefix. Do not use `sudo`: `codex` is not on sudo's `secure_path`, and a root-owned install would leave the home volume.
+Both write to `/home/mifune/.local`, because the sandbox exports `NPM_CONFIG_PREFIX` as that prefix. Do not use `sudo`: `codex` is not on sudo's `secure_path`, and a root-owned install would leave the home volume.
 
 ## Default model
 
@@ -67,7 +67,7 @@ Run `codex login` once and follow the prompts:
 codex login
 ```
 
-`codex login` signs you in with your ChatGPT account (or an OpenAI API key) and writes credentials to `~/.codex/`. The single `/home/sandbox` volume persists those credentials across a container recreate.
+`codex login` signs you in with your ChatGPT account (or an OpenAI API key) and writes credentials to `~/.codex/`. The single `/home/mifune` volume persists those credentials across a container recreate.
 
 On a headless or remote sandbox where the browser callback cannot reach the container, use device-code auth instead. Device-code auth prints a code for another device and needs no port forwarding:
 

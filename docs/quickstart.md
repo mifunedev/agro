@@ -41,14 +41,16 @@ The brain runs the published image and needs no project checkout. See
 
 ```bash
 agro node list           # every node
-agro node shell <name>   # zsh in the container, as the sandbox user
+agro node shell <name>   # zsh in the container, as the node user
 ```
 
 ![The editor terminal shows the agro node shell banner and the zsh prompt in the sandbox.](img/quickstart-shell.png)
 Callouts: 1 is the sandbox name. 2 is the next step. 3 is the shell in the sandbox.
 
 Omit `<name>` when the registry holds one sandbox. The working directory is
-`/home/sandbox/harness`. To attach VS Code or connect from another machine, see
+`/home/mifune/harness` on the new image. An older sandbox keeps
+`/home/sandbox/harness`; see
+[the node user](./lifecycle-commands.md#the-node-user-mifune-and-sandbox). To attach VS Code or connect from another machine, see
 [Connecting to the sandbox](./connecting.md).
 
 ## Start Herdr first

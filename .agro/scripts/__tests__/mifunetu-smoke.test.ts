@@ -24,15 +24,29 @@ if [[ $last == "npm i -g "* || $last == "cat > /tmp/agro.tgz && "* ]]; then
   exit 0
 fi
 [[ "$*" == "run --rm --pull=never $FAKE_IMAGE bash -lc "* ]] || { echo "unexpected docker invocation: $*" >&2; exit 64; }
-[[ $fail == user ]] && echo user=node || echo user=sandbox
+[[ $fail == user ]] && echo user=sandbox || echo user=mifune
 [[ $fail == uid ]] && echo uid=0 || echo uid=1000
-[[ $fail == workdir ]] && echo workdir=/ || echo workdir=/home/sandbox
+[[ $fail == workdir ]] && echo workdir=/home/sandbox || echo workdir=/home/mifune
+[[ $fail == home ]] && echo home=/home/sandbox || echo home=/home/mifune
+[[ $fail == legacy-home ]] && echo legacy-home=absent || echo legacy-home=/home/mifune
+[[ $fail == no-sandbox-account ]] && echo no-sandbox-account=sandbox:x:1001:1001::/home/sandbox:/bin/zsh || echo no-sandbox-account=absent
 [[ $fail == no-agro ]] && echo no-agro=/usr/local/bin/agro || echo no-agro=absent
 [[ $fail == node ]] && echo node=v22.1.0 || echo node=v24.22.1
 [[ $fail == pnpm-pin ]] && echo pnpm-pin=9.0.0 || echo "pnpm-pin=$FAKE_PNPM"
 `;
 
-const CHECKS = ["user", "uid", "workdir", "no-agro", "node", "pnpm-pin", "agro-install"];
+const CHECKS = [
+  "user",
+  "uid",
+  "workdir",
+  "home",
+  "legacy-home",
+  "no-sandbox-account",
+  "no-agro",
+  "node",
+  "pnpm-pin",
+  "agro-install",
+];
 
 let fixture = "";
 let bin = "";
@@ -89,6 +103,9 @@ describe("mifunetu-smoke.sh", () => {
     expect(calls()).toHaveLength(2);
     expect(probe.startsWith(`run --rm --pull=never ${IMAGE} bash -lc `)).toBe(true);
     expect(probe).toContain("cd /tmp && COREPACK_ENABLE_NETWORK=0 pnpm --version");
+    expect(probe).toContain('printf "home=%s\\n" "$(getent passwd 1000 | cut -d: -f6)"');
+    expect(probe).toContain('printf "legacy-home=%s\\n" "$(readlink /home/sandbox || echo absent)"');
+    expect(probe).toContain('printf "no-sandbox-account=%s\\n" "$(getent passwd sandbox || echo absent)"');
     expect(install).toBe(`run --rm --pull=never ${IMAGE} bash -lc npm i -g @mifune/agro >&2 && agro --version`);
     expect(calls().join("\n")).not.toContain("sudo");
     for (const call of calls()) expect(call.startsWith("run --rm --pull=never ")).toBe(true);

@@ -12,10 +12,10 @@ Claude Code is Anthropic's terminal-based AI coding agent. Claude Code reads the
 agro harness install claude
 ```
 
-The verb installs the `@anthropic-ai/claude-code` package into the persistent home volume as the `sandbox` user:
+The verb installs the `@anthropic-ai/claude-code` package into the persistent home volume as the node user:
 
 ```bash
-npm --prefix /home/sandbox/.local install -g @anthropic-ai/claude-code
+npm --prefix /home/mifune/.local install -g @anthropic-ai/claude-code
 ```
 
 Verify the install:
@@ -31,7 +31,7 @@ claude update                        # the harness updates itself
 agro harness install claude     # or re-run the door
 ```
 
-Both write to `/home/sandbox/.local`, because the sandbox exports `NPM_CONFIG_PREFIX` as that prefix. Do not use `sudo`: `claude` is not on sudo's `secure_path`, and a root-owned install would leave the home volume.
+Both write to `/home/mifune/.local`, because the sandbox exports `NPM_CONFIG_PREFIX` as that prefix. Do not use `sudo`: `claude` is not on sudo's `secure_path`, and a root-owned install would leave the home volume.
 
 ## Authentication
 
@@ -43,7 +43,7 @@ claude auth logout
 
 Launching a bare `claude` when unauthenticated starts the same OAuth flow, but `claude auth login` is the explicit, scriptable path.
 
-Claude Code stores credentials in `~/.claude/.credentials.json` inside the sandbox. The `/home/sandbox` mount persists that file across a container recreate. The sandbox banner at login shows whether credentials are present.
+Claude Code stores credentials in `~/.claude/.credentials.json` inside the sandbox. The `/home/mifune` mount persists that file across a container recreate. The sandbox banner at login shows whether credentials are present.
 
 ## Uninstall
 

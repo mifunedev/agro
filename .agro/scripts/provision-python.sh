@@ -2,7 +2,7 @@
 
 set -euo pipefail
 
-SANDBOX_USER="${AGRO_SANDBOX_USER:-sandbox}"
+SANDBOX_USER="${AGRO_SANDBOX_USER:-$( { getent passwd 1000 || getent passwd | awk -F: '$6 == "/home/" $1 { print; exit }'; } | cut -d: -f1)}"
 PY_VERSION="${AGRO_PYTHON_VERSION:-3.13}"
 
 MODE="provision"

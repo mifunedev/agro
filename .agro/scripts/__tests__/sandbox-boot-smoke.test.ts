@@ -25,6 +25,7 @@ function fixture(
     pid1?: string;
     readyFileMissing?: boolean;
     clockExpiresAfterOnePoll?: boolean;
+    nodeUser?: string;
   } = {},
 ) {
   const runtimeUid = opts.runtimeUid ?? HOST_UID;
@@ -135,8 +136,18 @@ JSON
     exit 0
     ;;
   inspect)
+    if [ "$2 $3" = "--format {{.Image}}" ]; then
+      printf 'sha256:smoke-image\n'
+      exit 0
+    fi
     printf 'starting\n'
     exit 0
+    ;;
+  image)
+    if [ "$2 $3" = "inspect --format" ] && [ "$4" = '{{ index .Config.Labels "agro.node.user" }}' ] && [ "$5" = "sha256:smoke-image" ]; then
+      printf '%s\n' ${JSON.stringify(opts.nodeUser ?? "")}
+      exit 0
+    fi
     ;;
   logs)
     printf 'entrypoint log tail\n'
@@ -169,10 +180,11 @@ if [ "$count" -le 2 ]; then echo 1000; else echo 1001; fi
 }
 
 function runSmoke(fx: ReturnType<typeof fixture>, extraEnv: Record<string, string> = {}) {
+  const { AGRO_PROJECT_ROOT: _hostProjectRoot, ...hostEnv } = process.env;
   return spawnSync("bash", [SCRIPT], {
     cwd: ROOT,
     env: {
-      ...process.env,
+      ...hostEnv,
       PATH: `${fx.bin}:${process.env.PATH}`,
       BOOT_SMOKE_COMPOSE: fx.compose,
       BOOT_SMOKE_TIMEOUT_SECONDS: "3",
@@ -248,6 +260,33 @@ describe("sandbox boot smoke", { timeout: SMOKE_TEST_TIMEOUT_MS }, () => {
     expect(result.stdout).toContain(`herdr not installed at boot (herdr absent from ${PREFIX})`);
     expect(result.stdout).toContain(`cloudflared not installed at boot (cloudflared absent from ${PREFIX})`);
     expect(result.stdout).toContain("installed no harness or tool at boot");
+  });
+
+  it("runs each docker exec as the user from the image label agro.node.user", () => {
+    const fx = fixture({ nodeUser: "mifune" });
+
+    const result = runSmoke(fx, { NPM_USER_PREFIX: "" });
+
+    expect(result.status, result.stderr).toBe(0);
+    const dockerCalls = readFileSync(fx.dockerLog, "utf8");
+    expect(dockerCalls).toContain("inspect --format {{.Image}} cid-123");
+    expect(dockerCalls).toContain('image inspect --format {{ index .Config.Labels "agro.node.user" }} sha256:smoke-image');
+    expect(dockerCalls).toContain("exec cid-123 bash /home/mifune/harness/.agro/scripts/sandbox-healthcheck.sh");
+    expect(dockerCalls).toContain("exec -u mifune cid-123 sh -lc");
+    expect(dockerCalls).toContain("exec -u mifune cid-123 bash -lc agro harness list --json");
+    expect(dockerCalls).not.toContain("-u sandbox");
+    expect(result.stdout).toContain("claude not installed at boot (claude absent from /home/mifune/.local)");
+  });
+
+  it("runs each docker exec as sandbox when the image has no agro.node.user label", () => {
+    const fx = fixture();
+
+    const result = runSmoke(fx);
+
+    expect(result.status, result.stderr).toBe(0);
+    const dockerCalls = readFileSync(fx.dockerLog, "utf8");
+    expect(dockerCalls).toContain("exec cid-123 bash /home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh");
+    expect(dockerCalls).not.toContain("-u mifune");
   });
 
   it("ignores on-demand harnesses and baked-in tools, which install nowhere", () => {

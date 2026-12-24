@@ -139,7 +139,7 @@ fi
 hermes_status="$status_x"
 hermes_detail="not installed — run: ${cli_bin} harness install hermes"
 if _agro_has_binary hermes; then
-  if [ -s "${HERMES_HOME:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}/.hermes}/auth.json" ]; then
+  if [ -s "${HERMES_HOME:-${AGRO_PROJECT_ROOT:-$HOME/harness}/.hermes}/auth.json" ]; then
     hermes_status="$status_ok"
     hermes_detail="authenticated"
   else
@@ -234,7 +234,7 @@ if [ -d "/home/orchestrator" ] && [ "$(whoami)" = "sandbox" ]; then
   printf '\n'
   printf '  [!] Container reverted orchestrator → sandbox. /home/orchestrator still present.\n'
   printf '      Recommended (preserves auth):\n'
-  printf '        sudo chown -R 1000:1000 /home/sandbox\n'
+  printf '        sudo chown -R 1000:1000 %s\n' "$HOME"
   printf '      Reset: docker compose down -v && docker compose up --build\n'
   printf '\n'
 fi

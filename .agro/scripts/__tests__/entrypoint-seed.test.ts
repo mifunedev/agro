@@ -189,7 +189,7 @@ describe("entrypoint seed_antigravity_config", () => {
     const repairEnd = text.indexOf("\n}\n", repairStart);
     expect(repairEnd).toBeGreaterThan(repairStart);
     const repairBody = text.slice(repairStart, repairEnd);
-    expect(repairBody).toContain('seed_antigravity_config /home/sandbox "$owner"');
+    expect(repairBody).toContain('seed_antigravity_config "$NODE_HOME" "$owner"');
   });
 
   it("seeds statusline.sh (0755) from AGRO_HOME_SEED_SRC and settings.json (0600) on a fresh home", () => {

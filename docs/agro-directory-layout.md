@@ -56,7 +56,7 @@ registry entry `${AGRO_HOME:-~/.agro}/sandboxes/<name>/`:
 | `.agro/scripts/` | Generated lifecycle wrapper and its helpers. |
 
 The registry is user-level state on the host. In the image, `AGRO_PROJECT_ROOT`
-is `/home/sandbox/harness`, inside the persistent sandbox home.
+is `/home/mifune/harness`, inside the persistent sandbox home.
 
 ## Control-plane distribution
 

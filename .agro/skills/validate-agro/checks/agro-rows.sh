@@ -7,9 +7,22 @@ SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
 SBX=oh-hermes-mx
 CTR="agro-hand-$SBX"
 if [ -d /opt/agro-seed ] && [ "$(ps -p 1 -o comm=)" = systemd ] && systemctl cat agro-bootstrap >/dev/null 2>&1; then MODE=image; else MODE=host; fi
-if [ $MODE = image ]; then HARNESS=/home/sandbox/harness; else HARNESS=/home/sandbox/.agro/workspaces/harness; fi
-HC="env HARNESS=$HARNESS AGRO_PROJECT_ROOT=$HARNESS bash $HARNESS/.agro/scripts/sandbox-healthcheck.sh"
-in_sbx() { if [ $MODE = image ]; then su - sandbox -c "$*"; else docker exec -u sandbox "$CTR" bash -lc "$*"; fi; }
+NODE_USER=""; NODE_HOME=""; HC=""
+resolve_node_user() {
+  local harness
+  if [ $MODE = image ]; then
+    NODE_USER=$(getent passwd 1000 | cut -d: -f1); NODE_HOME=$(getent passwd 1000 | cut -d: -f6)
+    harness="$NODE_HOME/harness"
+  else
+    NODE_USER=$(docker inspect --format '{{ index .Config.Labels "agro.node.user" }}' "$CTR" 2>/dev/null)
+    case "$NODE_USER" in ""|"<no value>") NODE_USER=sandbox ;; esac
+    NODE_HOME="/home/$NODE_USER"
+    harness="$NODE_HOME/.agro/workspaces/harness"
+  fi
+  HC="env HARNESS=$harness AGRO_PROJECT_ROOT=$harness bash $harness/.agro/scripts/sandbox-healthcheck.sh"
+}
+in_sbx() { if [ $MODE = image ]; then su - "$NODE_USER" -c "$*"; else docker exec -u "$NODE_USER" "$CTR" bash -lc "$*"; fi; }
+[ $MODE = host ] || resolve_node_user
 echo "== mode=$MODE user=$(id -un) kernel=$(uname -r) cgroupfs=$(stat -fc %T /sys/fs/cgroup)"
 
 echo "== R13"
@@ -55,6 +68,7 @@ if [ $MODE = host ]; then
   echo "== R05"
   t0=$(date +%s); agro node create --provider docker --name "$SBX" --profile brain >/tmp/r05.log 2>&1; rc=$?
   st=$(docker inspect --format '{{.State.Status}}' "$CTR" 2>/dev/null || echo missing)
+  resolve_node_user
   if [ $rc = 0 ] && [ "$st" = running ] && in_sbx "agro workspace create ${AGRO_REF:+--ref $AGRO_REF}" >>/tmp/r05.log 2>&1; then
     result R05-sandbox-boot PASS "$(( $(date +%s)-t0 ))s"
   else
@@ -105,11 +119,11 @@ echo "== R14"
 if [ $MODE = host ]; then
   result R14-hermes-install SKIPPED "hermes-install-smoke refuses a Docker-socket brain"
 else
-  in_sbx 'cd /home/sandbox/harness && agro harness install hermes' >/tmp/r14i.log 2>&1; irc=$?
+  in_sbx "cd $NODE_HOME/harness && agro harness install hermes" >/tmp/r14i.log 2>&1; irc=$?
   if [ $irc != 0 ]; then
-    in_sbx 'cd /home/sandbox/harness && AGRO_EXECUTION_TARGET=local agro harness install hermes' >/tmp/r14i.log 2>&1 && irc="1, then 0 with AGRO_EXECUTION_TARGET=local"
+    in_sbx "cd $NODE_HOME/harness && AGRO_EXECUTION_TARGET=local agro harness install hermes" >/tmp/r14i.log 2>&1 && irc="1, then 0 with AGRO_EXECUTION_TARGET=local"
   fi
-  in_sbx "cd /tmp && AGRO_HERMES_SMOKE=1 SANDBOX_NAME=$SBX AGRO_PROJECT_ROOT=/home/sandbox/harness bash /home/sandbox/harness/.agro/scripts/hermes-install-smoke.sh" >/tmp/r14.log 2>&1; rc=$?
+  in_sbx "cd /tmp && AGRO_HERMES_SMOKE=1 SANDBOX_NAME=$SBX AGRO_PROJECT_ROOT=$NODE_HOME/harness bash $NODE_HOME/harness/.agro/scripts/hermes-install-smoke.sh" >/tmp/r14.log 2>&1; rc=$?
   [ $rc = 0 ] || { echo "-- r14 install log"; tail -12 /tmp/r14i.log; }
   [ $rc = 0 ] && result R14-hermes-install PASS "install=$irc" || result R14-hermes-install FAIL "install=$irc smoke=$rc $(tail -2 /tmp/r14.log | tr '\n' ' ')"
 fi

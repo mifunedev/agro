@@ -9,8 +9,8 @@ services:
       context: ${AGRO_REPO_DIR:-..}
       dockerfile: .devcontainer/Dockerfile
     volumes:
-      - ${AGRO_HOME_MOUNT:-workspace}:/home/sandbox
-      - ${AGRO_REPO_DIR:-..}:/home/sandbox/harness
+      - ${AGRO_HOME_MOUNT:-workspace}:${AGRO_NODE_HOME:-/home/mifune}
+      - ${AGRO_REPO_DIR:-..}:${AGRO_NODE_HOME:-/home/mifune}/harness
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
@@ -31,7 +31,7 @@ services:
     entrypoint: ["/usr/local/bin/sandbox-main.sh"]
     stop_signal: SIGTERM
     healthcheck:
-      test: ["CMD", "bash", "-c", "exec bash /home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh"]
+      test: ["CMD", "bash", "-c", "exec bash ${AGRO_NODE_HOME:-/home/mifune}/harness/.agro/scripts/sandbox-healthcheck.sh"]
       interval: 30s
       timeout: 10s
       retries: 3

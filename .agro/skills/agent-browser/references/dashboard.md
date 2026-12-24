@@ -44,7 +44,7 @@ first method that applies:
 | Connection | Method |
 |---|---|
 | VS Code attached to the sandbox | The Ports panel forwards `4848`. Open `http://localhost:4848`. |
-| Direct SSH to the sandbox | `ssh -p 2222 -L 4848:127.0.0.1:4848 sandbox@localhost`, then open `http://localhost:4848`. |
+| Direct SSH to the sandbox | `ssh -p 2222 -L 4848:127.0.0.1:4848 mifune@localhost`, then open `http://localhost:4848`. An older sandbox uses `sandbox@localhost`. |
 | Remote VM without VS Code | Forward `4848` through an `ssh -L` tunnel to the VM, then into the sandbox. |
 | No port forward is possible | Use a public tunnel. See [Public tunnel](#public-tunnel). |
 

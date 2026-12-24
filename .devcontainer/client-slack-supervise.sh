@@ -3,7 +3,8 @@ set -u
 
 BACKEND="${GATEWAY_BACKEND:-pi}"
 SUPERVISE_CMD="${SUPERVISE_CMD:-}"
-HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-/home/sandbox/harness}}"
+NODE_HOME="$( { getent passwd 1000 || getent passwd | awk -F: '$6 == "/home/" $1 { print; exit }'; } | cut -d: -f6)"
+HARNESS="${HARNESS:-${AGRO_PROJECT_ROOT:-$NODE_HOME/harness}}"
 BRIDGE_ENTRY="${BRIDGE_ENTRY:-$HARNESS/.pi/bridge/node_modules/pi-messenger-bridge/dist/index.js}"
 RECOVERY_ENTRY="${RECOVERY_ENTRY:-$HARNESS/.pi/bridge-recovery/index.ts}"
 SLACK_PROMPT_FILE="${SLACK_PROMPT_FILE:-$HARNESS/.pi/slack-prompt.md}"

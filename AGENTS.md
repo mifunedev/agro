@@ -109,7 +109,11 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **console node** means an agro-console node created with operator authority
   through `agro node --provider console --operator` or the credentials fallback.
 - **harness folder** means `~/.agro/workspaces/harness` on the host. A sandbox
-  started from the harness folder shows the folder at `/home/sandbox/harness`.
+  started from the harness folder shows the folder at `/home/mifune/harness`
+  on the new image, where the login user is `mifune`. A sandbox keeps
+  `/home/sandbox/harness` until a recreate on the new image. The new image
+  keeps the symlink `/home/sandbox` for one release. See
+  [the node user](docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
   The supervisor and the advisors it spawns start from the harness folder. See
   [`/supervisor` § Harness folder and operator rules](.agro/skills/supervisor/SKILL.md#harness-folder-and-operator-rules).
 - **control plane** means only the portable `.agro/` machinery that manages lifecycle,

@@ -30,7 +30,7 @@ working after you disconnect.
 3. In the sandbox, run `agro tool install herdr` and `herdr` first — nothing installs at boot.
 4. In a Herdr pane, install a harness, authenticate it, and start the agent.
 
-The agent in the first Herdr pane at `/home/sandbox/harness` is the
+The agent in the first Herdr pane at `/home/mifune/harness` is the
 orchestrator. The orchestrator manages git, the sandbox lifecycle, and the
 shared agent setup. `agro node pause <name>` keeps the home volume. `agro node destroy <name>` deletes the
 home volume, and it asks before it runs. See

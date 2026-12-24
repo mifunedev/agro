@@ -8,6 +8,7 @@ import { spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execut
 import { brainHarnessRoot } from "../lib/hands/provider.js";
 import { resolveControlDir } from "../lib/layout.js";
 import { findTool } from "../lib/tools/catalog.js";
+import { nodeHomeOf, readPasswd, type PasswdReader } from "../lib/node-user.js";
 import type { LifecycleIO } from "./lifecycle.js";
 
 export const SETUP_TARGETS = ["t3-mobile"] as const;
@@ -19,6 +20,8 @@ export interface T3MobileHost {
   env: NodeJS.ProcessEnv;
   home: string;
   exists: (path: string) => boolean;
+  uid?: number;
+  passwd?: PasswdReader;
 }
 
 export interface T3MobileOptions {
@@ -29,7 +32,6 @@ export interface T3MobileOptions {
 
 const USAGE_EXIT = 2;
 const DAEMON_SCRIPT = "tailscaled.sh";
-const SANDBOX_HARNESS_ROOT = "/home/sandbox/harness";
 
 const ACTION_SUMMARIES: Readonly<Record<T3MobileAction, string>> = {
   enable: "Start Tailscale, publish T3 Code over Serve, then pair a phone",
@@ -177,7 +179,9 @@ function daemonScriptIn(root: string): string {
 
 function harnessRoots(host: T3MobileHost): string[] {
   const recorded = brainHarnessRoot(host.env, host.home);
-  return runningInsideSandbox(host.env, host.exists) ? [SANDBOX_HARNESS_ROOT, recorded] : [recorded];
+  if (!runningInsideSandbox(host.env, host.exists)) return [recorded];
+  const home = nodeHomeOf(host.uid ?? userInfo().uid, host.home, host.passwd ?? readPasswd, host.env);
+  return [join(home, "harness"), recorded];
 }
 
 function findDaemonScript(host: T3MobileHost): { script?: string; expected: string[] } {

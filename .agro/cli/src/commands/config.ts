@@ -154,7 +154,7 @@ export async function runConfigSet(
     if (volume !== undefined) {
       io.stderr(
         `${opts.bin} config set: ${HOME_PATH_FIELD} refused — the named volume ${volume} already exists.\n` +
-          `The next start would mount ${value} at /home/sandbox instead, and every file already ` +
+          `The next start would mount ${value} as the sandbox home instead, and every file already ` +
           `in ${volume} would be orphaned there, invisible to the sandbox.\n` +
           "Pass --force to change it anyway.\n",
       );

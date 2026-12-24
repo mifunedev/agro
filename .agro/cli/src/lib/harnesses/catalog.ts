@@ -5,6 +5,7 @@ import {
   piTracingWriter,
 } from "../tracing/harness-writers.js";
 import type { TracingWriter } from "../tracing/writer.js";
+import { nodeHome } from "../node-user.js";
 
 export type HarnessKind = "installable" | "on-demand";
 
@@ -22,7 +23,9 @@ export interface HarnessEntry {
   readonly tracingWriter?: TracingWriter;
 }
 
-export const SANDBOX_HARNESS_PREFIX = "/home/sandbox/.local";
+export function sandboxHarnessPrefix(user: string): string {
+  return `${nodeHome(user)}/.local`;
+}
 
 export const HARNESS_PREFIX_TOKEN = "{{prefix}}";
 

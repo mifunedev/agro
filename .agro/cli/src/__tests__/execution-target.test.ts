@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
+  DockerComposeExecutionTarget,
   ExecutionSpawnError,
   resolveExecutionTarget,
   type LifecycleRunner,
@@ -254,6 +255,41 @@ describe("DockerComposeExecutionTarget.status", () => {
     const target = resolveExecutionTarget({ projectRoot: root, container: "my-box", run });
 
     expect(await target.status()).toBe("absent");
+  });
+});
+
+describe("DockerComposeExecutionTarget.nodeUser", () => {
+  it.each([
+    ["an unlabeled", { status: 0, stdout: "\n" }, "sandbox"],
+    ["a labeled", { status: 0, stdout: "mifune\n" }, "mifune"],
+  ] as const)("reads %s container label once", (_kind, label, user) => {
+    const { calls, run } = makeRunner([label]);
+    const target = new DockerComposeExecutionTarget({ projectRoot: makeRepo(), container: "my-box", run });
+
+    expect(target.nodeUser()).toBe(user);
+    expect(target.nodeUser()).toBe(user);
+    expect(calls).toEqual([
+      {
+        cmd: "docker",
+        args: ["container", "inspect", "--format", '{{ index .Config.Labels "agro.node.user" }}', "my-box"],
+        opts: { stdio: "capture" },
+      },
+    ]);
+  });
+
+  it("throws the docker error of a failed label read, caches nothing, and reads the label user on the next call", () => {
+    const { calls, run } = makeRunner([
+      { status: 1, stdout: "", stderr: "Error response from daemon: i/o timeout\n" },
+      { status: 0, stdout: "mifune\n" },
+    ]);
+    const target = new DockerComposeExecutionTarget({ projectRoot: makeRepo(), container: "my-box", run });
+
+    expect(() => target.nodeUser()).toThrow(
+      "could not read the agro.node.user label of container my-box: docker container inspect failed with status 1: Error response from daemon: i/o timeout",
+    );
+    expect(target.nodeUser()).toBe("mifune");
+    expect(target.nodeUser()).toBe("mifune");
+    expect(calls).toHaveLength(2);
   });
 });
 

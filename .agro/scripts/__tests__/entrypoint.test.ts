@@ -16,26 +16,38 @@ describe("devcontainer entrypoint home mount ownership", () => {
     const text = entrypoint();
 
     expect(text).toContain("sandbox_ownership()");
-    expect(text).toContain('$(id -u sandbox)');
-    expect(text).toContain('$(id -g sandbox)');
+    expect(text).toContain('$(id -u "$NODE_USER")');
+    expect(text).toContain('$(id -g "$NODE_USER")');
     expect(text).toContain('owner="$(sandbox_ownership)"');
-    expect(text).toContain('find /home/sandbox -path "$AGRO_PROJECT_ROOT" -prune -o');
+    expect(text).toContain('find "$NODE_HOME" -path "$AGRO_PROJECT_ROOT" -prune -o');
     expect(text).toContain('-exec chown -h "$owner" {} +');
-    expect(text).toContain("chmod 700 /home/sandbox/.ssh");
+    expect(text).toContain('chmod 700 "$NODE_HOME/.ssh"');
+  });
+
+  it("resolves the login user and the home from uid 1000 before any use", () => {
+    const text = entrypoint();
+    const resolve = text.indexOf('NODE_ACCOUNT="$(node_account)"');
+
+    expect(text).toContain("getent passwd 1000 ||");
+    expect(text).toContain('NODE_USER="${NODE_ACCOUNT%%:*}"');
+    expect(text).toContain('NODE_HOME="$(printf \'%s\\n\' "$NODE_ACCOUNT" | cut -d: -f6)"');
+    expect(resolve).toBeGreaterThan(-1);
+    expect(resolve).toBeLessThan(text.indexOf("sandbox_ownership() {"));
+    expect(text).not.toMatch(/gosu sandbox\b|id -[ug] sandbox\b|-o sandbox\b|\/home\/sandbox|usermod [^\n]* sandbox$/m);
   });
 
   it("prunes the checkout rather than relying on -xdev, which the home mount defeats", () => {
     const text = entrypoint();
 
     expect(text).not.toContain("-xdev");
-    expect(text).not.toContain('chown -hR "$owner" "/home/sandbox/$dir"');
+    expect(text).not.toContain('chown -hR "$owner" "$NODE_HOME/$dir"');
   });
 
   it("seeds the home mount from the image before host UID reconciliation", () => {
     const text = entrypoint();
     const seedFn = text.indexOf("# >>> seed_home >>>");
-    const seedCall = text.indexOf("seed_home /home/sandbox");
-    const uidSync = text.indexOf("usermod -u \"$HOST_UID\" sandbox");
+    const seedCall = text.indexOf('seed_home "$NODE_HOME"');
+    const uidSync = text.indexOf('usermod -u "$HOST_UID" "$NODE_USER"');
 
     expect(seedFn).toBeGreaterThan(-1);
     expect(text).toContain('if [ -e "$dest/$name" ] || [ -L "$dest/$name" ]; then');
@@ -47,7 +59,8 @@ describe("devcontainer entrypoint home mount ownership", () => {
 
   it("runs home mount repair after host UID reconciliation", () => {
     const text = entrypoint();
-    const uidSync = text.indexOf("usermod -u \"$HOST_UID\" sandbox");
+    const uidSync = text.indexOf('usermod -u "$HOST_UID" "$NODE_USER"');
+    expect(uidSync).toBeGreaterThan(-1);
     const secondRepair = text.indexOf('if [ -n "${SANDBOX_PASSWORD:-}" ]; then');
 
     expect(secondRepair).toBeGreaterThan(uidSync);
@@ -74,8 +87,9 @@ describe("devcontainer entrypoint home mount ownership", () => {
       block.indexOf('echo "[entrypoint] no checkout bind at $HARNESS_DIR'),
     );
     expect(reconBranch).not.toContain("2>/dev/null || true");
-    expect(reconBranch).not.toContain("groupmod -g \"$HOST_GID\" sandbox 2>/dev/null");
-    expect(reconBranch).not.toContain("usermod -u \"$HOST_UID\" sandbox 2>/dev/null");
+    expect(reconBranch).toContain('groupmod -g "$HOST_GID" "$NODE_USER"');
+    expect(reconBranch).not.toContain('groupmod -g "$HOST_GID" "$NODE_USER" 2>/dev/null');
+    expect(reconBranch).not.toContain('usermod -u "$HOST_UID" "$NODE_USER" 2>/dev/null');
   });
 
   it("sets the sandbox password when SANDBOX_PASSWORD is non-empty, else locks it with a named recovery command", () => {
@@ -86,19 +100,20 @@ describe("devcontainer entrypoint home mount ownership", () => {
     expect(end).toBeGreaterThan(start);
     const block = text.slice(start, end);
 
-    expect(block).toContain('echo "sandbox:${SANDBOX_PASSWORD}" | chpasswd');
+    expect(block).toContain('echo "$NODE_USER:${SANDBOX_PASSWORD}" | chpasswd');
     expect(block).toContain("WARNING: failed to set sandbox password");
-    expect(block).toContain("passwd -l sandbox");
+    expect(block).toContain('passwd -l "$NODE_USER"');
     expect(block).toContain("WARNING: failed to lock sandbox password");
     expect(block).toContain("agro secret set SANDBOX_PASSWORD");
   });
 
   it("runs the password step after host UID reconciliation and before home mount repair", () => {
     const text = entrypoint();
-    const uidSync = text.indexOf('usermod -u "$HOST_UID" sandbox');
+    const uidSync = text.indexOf('usermod -u "$HOST_UID" "$NODE_USER"');
     const passwordStep = text.indexOf('if [ -n "${SANDBOX_PASSWORD:-}" ]; then');
     const repair = text.indexOf("repair_home_mount_ownership", passwordStep);
 
+    expect(uidSync).toBeGreaterThan(-1);
     expect(passwordStep).toBeGreaterThan(uidSync);
     expect(repair).toBeGreaterThan(passwordStep);
   });
@@ -110,7 +125,7 @@ describe("devcontainer entrypoint home mount ownership", () => {
 
     expect(start).toBeGreaterThan(text.indexOf("uid_reconcile_step() {"));
     expect(block).toContain('if getent group "$SOCK_GID" >/dev/null 2>&1; then');
-    expect(block).toContain('usermod -aG "$SOCK_GROUP" sandbox');
+    expect(block).toContain('usermod -aG "$SOCK_GROUP" "$NODE_USER"');
     expect(block).toContain('groupmod -g "$SOCK_GID" docker');
     expect(block).toContain("uid_reconcile_step");
     expect(block).not.toContain("2>/dev/null ||");
@@ -123,9 +138,9 @@ describe("devcontainer entrypoint home mount ownership", () => {
       text.indexOf("uid_reconcile_step() {"),
       text.indexOf('if [ -n "${SANDBOX_PASSWORD:-}" ]; then'),
     );
-    const usermod = block.indexOf("uid_reconcile_step \"set sandbox UID to host UID $HOST_UID\" usermod -u \"$HOST_UID\" sandbox");
-    const success = block.indexOf("sandbox UID synced to host");
-    const incomplete = block.indexOf("sandbox UID/GID reconciliation incomplete");
+    const usermod = block.indexOf('uid_reconcile_step "set $NODE_USER UID to host UID $HOST_UID" usermod -u "$HOST_UID" "$NODE_USER"');
+    const success = block.indexOf("$NODE_USER UID synced to host");
+    const incomplete = block.indexOf("$NODE_USER UID/GID reconciliation incomplete");
 
     expect(usermod).toBeGreaterThan(-1);
     expect(success).toBeGreaterThan(usermod);
@@ -248,7 +263,7 @@ describe("devcontainer entrypoint control dir", () => {
     const text = entrypoint();
     expect(text).toContain('CLI_BIN="$(agro_env_value BIN)"');
     expect(text).toContain('[ -n "$CLI_BIN" ] || CLI_BIN=agro');
-    expect(text).toContain('gosu sandbox "$CLI_BIN" config show');
+    expect(text).toContain('gosu "$NODE_USER" "$CLI_BIN" config show');
     expect(text).not.toContain("${AGRO_BIN:-");
   });
 
@@ -256,18 +271,20 @@ describe("devcontainer entrypoint control dir", () => {
     for (const file of [".devcontainer/docker-compose.yml", ".devcontainer/docker-compose.image-only.yml"]) {
       const compose = readFileSync(join(ROOT, file), "utf8");
       const test = compose.split("\n").find((line) => /^\s*test:/.test(line)) ?? "";
-      expect(test, file).toContain('["CMD", "bash", "-c", "exec bash /home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh"]');
+      expect(test, file).toContain(
+        '["CMD", "bash", "-c", "exec bash ${AGRO_NODE_HOME:-/home/mifune}/harness/.agro/scripts/sandbox-healthcheck.sh"]',
+      );
     }
   });
 });
 
 describe("devcontainer entrypoint never runs control-plane scripts as root", () => {
   const PROVISION_CALL =
-    'gosu sandbox env HOME=/home/sandbox AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/provision-python.sh"';
+    'gosu "$NODE_USER" env HOME="$NODE_HOME" AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/provision-python.sh"';
 
-  it("starts provision-python.sh through gosu sandbox in the link-providers form", () => {
+  it("starts provision-python.sh through gosu as the node user in the link-providers form", () => {
     const text = entrypoint();
-    expect(text).toContain('gosu sandbox env AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/link-providers.sh" --init');
+    expect(text).toContain('gosu "$NODE_USER" env AGRO_PROJECT_ROOT="$HARNESS" bash "$CONTROL_DIR/scripts/link-providers.sh" --init');
     expect(text).toContain(`if ! ${PROVISION_CALL}; then`);
   });
 
@@ -285,9 +302,9 @@ describe("devcontainer entrypoint never runs control-plane scripts as root", () 
       ".cache",
       ".cache/uv",
     ]) {
-      expect(body, dir).toMatch(new RegExp(`/home/sandbox/${dir.replace(/\./g, "\\.")}( |$)`, "m"));
+      expect(body, dir).toMatch(new RegExp(`"\\$NODE_HOME/${dir.replace(/\./g, "\\.")}"( |$)`, "m"));
     }
-    expect(body).toContain("install -d -o sandbox -g sandbox");
+    expect(body).toContain('install -d -o "$NODE_USER" -g "$NODE_USER"');
     expect(body).toContain('-exec chown -h "$owner" {} +');
     const repaired = text.lastIndexOf("\nrepair_home_mount_ownership\n");
     expect(repaired).toBeGreaterThan(-1);
@@ -359,8 +376,8 @@ describe("client-slack bridge supervisor", () => {
 });
 
 describe("devcontainer entrypoint tailscaled start", () => {
-  const RUN_DIR_LINE = "install -d -o sandbox -g sandbox -m 0755 /var/run/tailscale 2>/dev/null || true";
-  const CALL = 'gosu sandbox bash -lc "exec bash \\"$CONTROL_DIR\\"/scripts/tailscaled.sh"';
+  const RUN_DIR_LINE = 'install -d -o "$NODE_USER" -g "$NODE_USER" -m 0755 /var/run/tailscale 2>/dev/null || true';
+  const CALL = 'gosu "$NODE_USER" bash -lc "exec bash \\"$CONTROL_DIR\\"/scripts/tailscaled.sh"';
   const BOOT_LOG = "/tmp/agro-tailscaled-boot.log";
   const GUARD = 'if [ -f "$CONTROL_DIR/scripts/tailscaled.sh" ]; then';
   const LAUNCH = `start_tailscaled >${BOOT_LOG} 2>&1 </dev/null &`;
@@ -404,7 +421,7 @@ describe("devcontainer entrypoint tailscaled start", () => {
     const log = join(dir, "boot.log");
     mkdirSync(bin);
     mkdirSync(join(control, "scripts"), { recursive: true });
-    writeFileSync(join(bin, "gosu"), '#!/bin/sh\n[ "$2 $3" = "bash -lc" ] || exit 97\nexec bash -c "$4"\n');
+    writeFileSync(join(bin, "gosu"), '#!/bin/sh\n[ "$1 $2 $3" = "mifune bash -lc" ] || exit 97\nexec bash -c "$4"\n');
     chmodSync(join(bin, "gosu"), 0o755);
     for (const tool of ["bash", "install", "sleep"]) {
       symlinkSync(execFileSync("bash", ["-c", 'command -v "$1"', "_", tool], { encoding: "utf8" }).trim(), join(bin, tool));
@@ -413,7 +430,7 @@ describe("devcontainer entrypoint tailscaled start", () => {
     const started = Date.now();
     const result = spawnSync(join(bin, "bash"), ["-c", `set -e\n${block(log)}echo BOOT_CONTINUED\n`], {
       encoding: "utf8",
-      env: { PATH: bin, HOME: dir, CONTROL_DIR: control },
+      env: { PATH: bin, HOME: dir, CONTROL_DIR: control, NODE_USER: "mifune" },
       timeout: 20000,
     });
     return { status: result.status, output: `${result.stdout}${result.stderr}`, ms: Date.now() - started, log, dir };

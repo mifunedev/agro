@@ -69,32 +69,45 @@ in the loop "operator", never a personal name.
 
 **Harness folder rule.** The harness folder rule applies to the supervisor
 role. Every supervisor session, each advisor that the supervisor spawns, and
-their workspace operations start in the sandbox at `/home/sandbox/harness`, the
+their workspace operations start in the sandbox at `<sandbox harness>`, the
 sandbox view of the harness folder `~/.agro/workspaces/harness` on the host. A
 session, an advisor spawn, or a workspace operation with any other start folder
-is a violation. Each advisor tab opens at the exact harness folder root. After
+is a violation.
+
+`<sandbox harness>` is `$HOME/harness` of the login user of the sandbox:
+
+- On a sandbox on the new image, the login user is `mifune`, and
+  `<sandbox harness>` is `/home/mifune/harness`.
+- On an older sandbox, the login user is `sandbox`, and `<sandbox harness>` is
+  `/home/sandbox/harness`. The sandbox keeps this path until a recreate on the
+  new image.
+
+On the new image, do not use `/home/sandbox/harness`. The symlink
+`/home/sandbox` stays for one release only, and the working-directory check
+compares exact paths. See
+[the node user](../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox). Each advisor tab opens at the exact harness folder root. After
 launch, a session that started at the root can run work below the root, for
 example in a worktree under `.worktrees/`.
 
 The harness folder has two views. On the host, the path is the fixed
 `~/.agro/workspaces/harness`. The `harnessRoot` value in `~/.agro/config.json`
 does not change this rule. Inside the sandbox, the bind mount in
-`.devcontainer/docker-compose.yml` shows a folder at `/home/sandbox/harness`.
-`/home/sandbox/harness` is the harness folder only when the sandbox started from
+`.devcontainer/docker-compose.yml` shows a folder at `<sandbox harness>`.
+`<sandbox harness>` is the harness folder only when the sandbox started from
 the harness folder. The working-directory check is best-effort, because the
 check cannot see the bind-mount source. Start the sandbox from the harness
 folder on the host.
 
-Advisors start only in the sandbox. Pass `/home/sandbox/harness` to
+Advisors start only in the sandbox. Pass `<sandbox harness>` to
 `herdr tab create --cwd`. Before the harness launches, run the working-directory
 check of § Duty 1 with `herdr pane get <pane>`. The `cwd` value must equal
-`/home/sandbox/harness`. A non-empty `foreground_cwd` must also equal
-`/home/sandbox/harness`. An empty `foreground_cwd` is unknown, not a mismatch.
+`<sandbox harness>`. A non-empty `foreground_cwd` must also equal
+`<sandbox harness>`. An empty `foreground_cwd` is unknown, not a mismatch.
 The check applies before launch only, because `foreground_cwd` moves after
 launch.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
-one time. Before the retry, pass `/home/sandbox/harness` again to
+one time. Before the retry, pass `<sandbox harness>` again to
 `herdr tab create --cwd`. After a second mismatch, do not launch.
 Stop and report the blocker through § Duty 5, with the reported directories.
 
@@ -161,7 +174,7 @@ herdr pane current | jq -r '.result.pane.pane_id, .result.pane.workspace_id'
 Create the tab in that workspace.
 
 ```bash
-herdr tab create --workspace w7 --cwd /home/sandbox/harness \
+herdr tab create --workspace w7 --cwd "$HOME/harness" \
   --env AGRO_SUPERVISOR_PANE= --label advisor-1 --no-focus
 ```
 

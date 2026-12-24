@@ -311,7 +311,9 @@ export function printShellHelp(bin: string = AGRO_PRODUCT.bin): void {
 Usage:
   ${bin} node shell [name]
 
-Runs \`docker exec -it -u sandbox <container> zsh\`. [name] is a registry entry
+Runs \`docker exec -it -u <user> <container> zsh\`. <user> is the node user from
+the container label \`agro.node.user\`. A node without the label is reached as
+\`sandbox\`. [name] is a registry entry
 under ~/.agro/sandboxes/ or a node from \`${bin} node list\`; with exactly one
 registered sandbox, or from inside a checkout a sandbox was created for, it can be
 omitted. The container is the
@@ -319,7 +321,7 @@ entry's own name, or "${DEFAULT_CONTAINER_NAME}" when the entry sets none. Exits
 exit code.
 
 When [name] is not a registered sandbox, \`${bin} node shell\` looks up the hands of
-every provider, as \`${bin} node list\` does, and runs \`ssh -t <sandbox@host> zsh -l\`
+every provider, as \`${bin} node list\` does, and runs \`ssh -t <user>@<host> zsh -l\`
 on the one hand with that name. When the hand has no zsh, it runs the login shell
 of the user with \`-l\` instead. A name that matches a sandbox and a hand, or
 hands of two providers, is ambiguous and exits 1.

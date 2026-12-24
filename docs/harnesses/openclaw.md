@@ -29,7 +29,7 @@ The sandbox image meets this requirement.
 
 The installer uses the resolved workspace as its target root.
 Local and host targets use the selected absolute path.
-Docker targets use `/home/sandbox/harness`, not the host checkout path.
+Docker targets use `/home/mifune/harness`, not the host checkout path.
 AGRO selects `<target-root>/.openclaw` as `OPENCLAW_STATE_DIR`.
 Git ignores the state directory.
 
@@ -66,7 +66,7 @@ Use the launch command that installation prints.
 For the Docker workspace, run:
 
 ```bash
-OPENCLAW_STATE_DIR=/home/sandbox/harness/.openclaw openclaw
+OPENCLAW_STATE_DIR=/home/mifune/harness/.openclaw openclaw
 ```
 
 For a local or host workspace, use its actual path:
@@ -84,7 +84,7 @@ Select the workspace state directory before you run setup.
 Inside the Docker sandbox, run:
 
 ```bash
-export OPENCLAW_STATE_DIR=/home/sandbox/harness/.openclaw
+export OPENCLAW_STATE_DIR=/home/mifune/harness/.openclaw
 openclaw onboard --no-install-daemon
 ```
 

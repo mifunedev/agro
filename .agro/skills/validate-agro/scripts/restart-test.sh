@@ -19,7 +19,8 @@ exec >>"$LOG" 2>&1
 trap finish EXIT
 trap "" HUP
 trap "exit 130" INT TERM
-HC="su sandbox -c 'bash /home/sandbox/harness/.agro/scripts/sandbox-healthcheck.sh' >/dev/null 2>&1 && echo ok"
+NODE_ACCOUNT='a=$(getent passwd 1000); u=${a%%:*}; h=$(printf "%s\n" "$a" | cut -d: -f6)'
+HC="$NODE_ACCOUNT; su \"\$u\" -c \"bash \$h/harness/.agro/scripts/sandbox-healthcheck.sh\" >/dev/null 2>&1 && echo ok"
 echo "== $PROVIDER $NAME mode=$MODE image=$IMAGE date=$(date -u +%FT%TZ)"
 t0=$(now); px create "$NAME" >/dev/null; t1=$(now)
 wait_shell || { echo "RESULT R13-time-to-shell FAIL"; exit 1; }
@@ -38,7 +39,7 @@ for _ in $(seq 1 36); do
   case "$state" in active|failed*) break;; esac; sleep 5
 done
 r1=$(now)
-px exec "$NAME" 'echo "state: $(systemctl is-active agro-bootstrap)"; echo "marker: $(cat /root/marker 2>/dev/null || echo missing)"; stat -c "%s %n" /home/sandbox/harness/agro.json /home/sandbox/harness/package.json /home/sandbox/harness/pnpm-lock.yaml; dmesg | grep -c "recovery complete" | sed "s/^/ext4_recovery_lines: /"'
+px exec "$NAME" "$NODE_ACCOUNT"'; echo "state: $(systemctl is-active agro-bootstrap)"; echo "marker: $(cat /root/marker 2>/dev/null || echo missing)"; stat -c "%s %n" "$h/harness/agro.json" "$h/harness/package.json" "$h/harness/pnpm-lock.yaml"; dmesg | grep -c "recovery complete" | sed "s/^/ext4_recovery_lines: /"'
 h=$(px exec "$NAME" "$HC" 2>/dev/null)
 echo "TIMING restart_to_settled_s=$(elapsed "$r0" "$r1")"
 [ "$h" = ok ] && echo "RESULT R08-vm-restart PASS mode=$MODE" || echo "RESULT R08-vm-restart FAIL mode=$MODE state=[$state]"

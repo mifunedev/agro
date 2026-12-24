@@ -160,7 +160,7 @@ describe("materialize", () => {
     materialize(root, { repo: "/srv/checkout" });
     const withRepo = readFileSync(join(root, ".devcontainer", "docker-compose.yml"), "utf8");
     expect(withRepo).toContain("context: ${AGRO_REPO_DIR:-..}");
-    expect(withRepo).toContain("${AGRO_REPO_DIR:-..}:/home/sandbox/harness");
+    expect(withRepo).toContain("${AGRO_REPO_DIR:-..}:${AGRO_NODE_HOME:-/home/mifune}/harness");
   });
 
   it("overwrites a drifted file so the entry always matches the CLI", () => {

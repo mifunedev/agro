@@ -42,7 +42,7 @@ Flags:
 
 ## Updating a harness
 
-Two paths update a harness in the sandbox. Both land in `/home/sandbox/.local` in the persistent home volume.
+Two paths update a harness in the sandbox. Both land in `/home/mifune/.local` in the persistent home volume. On an older sandbox, the home is `/home/sandbox` until a recreate on the new image. See [the node user](../lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 
 ```bash
 agro harness install claude   # runs the install command again; installs the latest version
@@ -51,13 +51,13 @@ claude update                      # the harness updates itself
 
 If AGRO installed the harness, `agro harness install <id>` runs the install command of the catalog entry again. Each install command installs the latest version.
 
-- In the sandbox, AGRO writes the marker `/home/sandbox/.local/share/agro/harnesses/<id>.installed` after an install. If the marker exists and the binary runs, the command prints `updating <title> in the sandbox…`.
+- In the sandbox, AGRO writes the marker `/home/mifune/.local/share/agro/harnesses/<id>.installed` after an install. If the marker exists and the binary runs, the command prints `updating <title> in the sandbox…`.
 - On the host, AGRO records the install in the host config. If the record exists and the binary runs, the command prints `updating <title> on the host…`.
 - On the host, if the binary runs but is outside `~/.local/bin` and has no record, AGRO did not install the binary. The command prints `already installed` and changes nothing.
 
 For Hermes, the update also configures the Hermes workspace again.
 
-The harness self-update path works because npm's global prefix in the sandbox is `/home/sandbox/.local`, not `/usr/local`. Never run a harness update through `sudo`. The harness binaries are not on sudo's `secure_path`. A root-owned install would also land outside the home volume and disappear on the next recreate.
+The harness self-update path works because npm's global prefix in the sandbox is `/home/mifune/.local`, not `/usr/local`. Never run a harness update through `sudo`. The harness binaries are not on sudo's `secure_path`. A root-owned install would also land outside the home volume and disappear on the next recreate.
 
 A new image can change the Node major, for example from Node 22 to Node 24. The home volume keeps the harnesses that npm built on the old Node. If a harness fails after the upgrade, run `agro harness install <id>`. The install rebuilds the harness on the new Node.
 
@@ -65,7 +65,7 @@ A new image can change the Node major, for example from Node 22 to Node 24. The 
 
 `agro harness uninstall <id>` undoes an install. The command resolves its target exactly as `install` does: the running sandbox when one is reachable, the host when none is.
 
-In the sandbox the command removes from `/home/sandbox/.local` with no further checks. On the host the command removes only what it recorded, and refuses when no record exists unless you pass `--force`.
+In the sandbox the command removes from `/home/mifune/.local` with no further checks. On the host the command removes only what it recorded, and refuses when no record exists unless you pass `--force`.
 
 ```bash
 agro harness uninstall opencode           # sandbox if running, else the host record

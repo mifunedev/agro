@@ -20,7 +20,9 @@ import {
   onPath,
   PROJECT_ABSENT_STATUS,
   removeInstalled,
+  sandboxPrefix,
   sandboxRefusal,
+  sandboxTargetRoot,
   unreachableReason,
   writeInstalledNote,
   writeTable,
@@ -30,7 +32,7 @@ import {
 } from "../lib/execution/status.js";
 import type { ExecutionTarget } from "../lib/execution/target.js";
 import { sourceDocsUrl } from "../lib/docs.js";
-import { harnessBinPath, SANDBOX_HARNESS_PREFIX } from "../lib/harnesses/catalog.js";
+import { harnessBinPath } from "../lib/harnesses/catalog.js";
 import { NAMES } from "../lib/layout.js";
 import {
   readHostConfig,
@@ -96,7 +98,7 @@ interface ToolRow {
   docs: string;
 }
 
-type ProbeUser = "root" | "sandbox" | undefined;
+type ProbeUser = string | undefined;
 
 function findProjectRoot(opts: ToolOptions): string | undefined {
   if (runningInsideSandbox(opts.env ?? process.env)) return resolveProjectRoot(opts.cwd);
@@ -121,21 +123,17 @@ function targetFor(
   });
 }
 
-function sandboxMarkerPath(entry: ToolEntry): string {
-  return `${SANDBOX_HARNESS_PREFIX}/share/agro/tools/${entry.id}.installed`;
+function sandboxMarkerPath(target: ExecutionTarget, entry: ToolEntry): string {
+  return `${sandboxPrefix(target)}/share/agro/tools/${entry.id}.installed`;
 }
 
 async function sandboxMarkerExists(target: ExecutionTarget, entry: ToolEntry): Promise<boolean> {
   const r = await target.exec({
-    argv: ["test", "-f", sandboxMarkerPath(entry)],
-    user: "sandbox",
+    argv: ["test", "-f", sandboxMarkerPath(target, entry)],
+    user: target.nodeUser(),
     stdio: "capture",
   });
   return r.exitCode === 0;
-}
-
-function sandboxTargetRoot(target: ExecutionTarget): string {
-  return target.kind === "docker-compose" ? "/home/sandbox/harness" : target.workspace.targetRoot;
 }
 
 async function runSandboxStartScript(
@@ -148,7 +146,7 @@ async function runSandboxStartScript(
   const controlDir = `${sandboxTargetRoot(target)}/${NAMES.controlDir}`;
   const present = await target.exec({
     argv: ["test", "-f", `${controlDir}/${entry.startScript}`],
-    user: "sandbox",
+    user: target.nodeUser(),
     stdio: "capture",
   });
   if (present.exitCode !== 0) {
@@ -157,7 +155,7 @@ async function runSandboxStartScript(
   }
   const r = await target.exec({
     argv: ["bash", "-lc", 'exec bash "$1/$2"', "start-script", controlDir, entry.startScript],
-    user: "sandbox",
+    user: target.nodeUser(),
     stdio: "inherit",
   });
   if (r.exitCode !== 0) {
@@ -509,7 +507,8 @@ export async function runToolInstall(
 
   if (entry.installArgv === undefined) return refuseContainer();
 
-  const already = await probeInstalled(target, entry, "sandbox");
+  const user = target.nodeUser();
+  const already = await probeInstalled(target, entry, user);
   if (already === true && entry.updatesOnRerun !== true && await sandboxMarkerExists(target, entry)) {
     io.stdout(`${entry.id}: already installed (${entry.binary})\n`);
     return await runSandboxStartScript(entry, target, opts.bin, io);
@@ -524,7 +523,7 @@ export async function runToolInstall(
   io.stdout(`installing ${entry.title} into the sandbox…\n`);
   const r = await target.exec({
     argv: [...entry.installArgv],
-    user: entry.installUser ?? "sandbox",
+    user: entry.installUser === "root" ? "root" : user,
     stdio: "inherit",
   });
   if (r.exitCode !== 0) {
@@ -532,7 +531,7 @@ export async function runToolInstall(
     return r.exitCode;
   }
 
-  if (!(await markSandboxInstall(target, sandboxMarkerPath(entry), true, opts.bin, "tool", io))) return 1;
+  if (!(await markSandboxInstall(target, sandboxMarkerPath(target, entry), true, opts.bin, "tool", io))) return 1;
 
   const started = await runSandboxStartScript(entry, target, opts.bin, io);
   if (started !== 0) return started;
@@ -592,8 +591,8 @@ export async function runToolUninstall(
     );
   }
 
-  const outcome = await removeTool(entry, target, SANDBOX_HARNESS_PREFIX, "sandbox", opts, io);
-  if (outcome.dropReceipt && !(await markSandboxInstall(target, sandboxMarkerPath(entry), false, opts.bin, "tool", io))) {
+  const outcome = await removeTool(entry, target, sandboxPrefix(target), target.nodeUser(), opts, io);
+  if (outcome.dropReceipt && !(await markSandboxInstall(target, sandboxMarkerPath(target, entry), false, opts.bin, "tool", io))) {
     return 1;
   }
   return outcome.code;

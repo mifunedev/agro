@@ -491,7 +491,7 @@ Name the directory each command runs from. Give an absolute path or a repo-relat
 
 ```text
 Wrong: Run `pnpm test`.
-Right: From the repo root `/home/sandbox/harness`, run `pnpm test`.
+Right: From the repo root `/home/mifune/harness`, run `pnpm test`.
 ```
 
 ## 9. Ambiguity, missing information, and placeholders

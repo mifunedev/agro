@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, hostname, tmpdir } from "node:os";
+import { homedir, hostname, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
 import {
@@ -18,6 +18,7 @@ import {
   type ConsolePollDeps,
 } from "../lib/console-api.js";
 import { readConsoleCredentials, type ConsoleCredentials } from "../lib/console-auth.js";
+import { nodeHome, nodeHomeOf, readPasswd, type PasswdReader } from "../lib/node-user.js";
 import { consoleCheckLines, parseCheck } from "../lib/hands/console-check.js";
 import {
   createConsoleProvider,
@@ -36,6 +37,7 @@ import {
   isDockerHandProvider,
   HAND_LABEL,
   HAND_PREFIX,
+  containerUser,
   handInstallSet,
   specMeaningNotice,
   type ContainerChange,
@@ -78,8 +80,18 @@ export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
 export { shellQuote } from "../lib/hands/provider.js";
 
-export const BRAIN_HOME = "/home/sandbox";
-export const CONSOLE_TOKEN_MISSING = `no console token: ${brainTokenPath(BRAIN_HOME)} not found and no agro auth login credentials; run agro auth login`;
+export function brainHome(
+  read: PasswdReader = readPasswd,
+  home: () => string = homedir,
+  uid: () => number = () => userInfo().uid,
+  env: NodeJS.ProcessEnv = process.env,
+): string {
+  return nodeHomeOf(uid(), home(), read, env);
+}
+
+export function consoleTokenMissing(home: string): string {
+  return `no console token: ${brainTokenPath(home)} not found and no agro auth login credentials; run agro auth login`;
+}
 
 const CONSOLE_ONLY_CREATE_FLAGS = [
   "--spec",
@@ -167,6 +179,14 @@ function remoteUrlHost(url: string): string | undefined {
   return (SSH_URL.exec(url) ?? SCP_URL.exec(url))?.[1];
 }
 
+const URL_USER = /^(?:ssh:\/\/)?([^@/:]+)@/;
+
+function otherUser(url: string, sshDest: string): boolean {
+  const found = URL_USER.exec(url)?.[1];
+  const expected = URL_USER.exec(sshDest)?.[1];
+  return found !== undefined && expected !== undefined && found !== expected;
+}
+
 function sameHost(host: string, sshHost: string): boolean {
   const found = host.toLowerCase();
   const expected = sshHost.toLowerCase();
@@ -192,7 +212,7 @@ function defaultDeps(): HandsDeps {
   return {
     fetch: (input, init) => globalThis.fetch(input, init),
     env: process.env,
-    homeDir: () => BRAIN_HOME,
+    homeDir: () => brainHome(),
     userHome: homedir,
     readFile: (path) => {
       try {
@@ -301,9 +321,9 @@ Authority:
   ignore the brain token. Without a token, the verbs exit 2.
 
   Without \`--operator\`, AGRO_CONSOLE_TOKEN gives brain authority. Else the
-  brain token ${brainTokenPath(BRAIN_HOME)} gives brain authority. With brain
+  brain token ${brainTokenPath("~")} gives brain authority. With brain
   authority, the URL is AGRO_CONSOLE_URL, else
-  ${brainConsoleUrlPath(BRAIN_HOME)}. Else the credentials that
+  ${brainConsoleUrlPath("~")}. Else the credentials that
   \`${bin} auth login\` writes give operator authority. The URL is the
   credentials URL, else ${DEFAULT_CONSOLE_URL}. Without a token, the verbs
   exit 2.
@@ -452,7 +472,10 @@ containers. The verbs need no console token. They exit 2 when
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
-goes to /etc/ssh/agro_authorized_keys/sandbox in the hand. \`--spec\` takes
+goes to /etc/ssh/agro_authorized_keys/<user> in the hand. The user is the
+agro.node.user label of the image, or sandbox for an image without the
+label. \`create\` writes the user to the agro.node.user label of the
+container. \`--spec\` takes
 n2 (1 CPU, 2 GiB), n4 (2 CPUs, 4 GiB), n8 (4 CPUs, 8 GiB), n16 (4 CPUs,
 16 GiB), n32 (8 CPUs, 32 GiB), or n64 (8 CPUs, 64 GiB). The default is n4.
 \`--cpus <n>\` sets the CPUs: a positive number up to the host CPU count,
@@ -477,12 +500,12 @@ to \`create\` for console hands. \`--profile\` applies to \`create\` for the
 console and docker providers. \`list --json\` prints name, provider,
 profile, size, status, spec, sshHost, sshPort, desc, and installSet. spec is
 the spec label. installSet is the parsed
-/home/sandbox/.agro/install-set.json of a running hand, else null.
+/home/<user>/.agro/install-set.json of a running hand, else null.
 
 \`recreate\` replaces the container of a docker hand with a container from
 the current \`docker run\` spec. The hand keeps its name, image, volume,
 spec, CPU and memory limits, network mode, and run state. First it runs \`docker diff\` on the old
-container and lists each changed path outside /home/sandbox, except the paths
+container and lists each changed path outside /home/<user>, except the paths
 that the start script, the --init mount point, and SSH login records write.
 With such paths, \`recreate\` exits 1 and changes nothing.
 \`--discard-container-changes\` lists the paths and then recreates the hand.
@@ -526,7 +549,7 @@ After a graduation with \`recreate --profile brain\`, run \`${bin} node shell <b
 \`${bin} workspace create\`, and \`${bin} harness install <harness>\` in the brain.
 \`--docker-socket\` is removed: use \`--profile brain\`.
 
-\`create --volume <volume>\` mounts an existing home volume at /home/sandbox
+\`create --volume <volume>\` mounts an existing home volume at /home/<user>
 instead of a new hand volume. It refuses a volume that does not exist and a
 volume that any container uses, running or stopped. When the home has no
 ~/.local/bin/agro, create runs the pinned agro install into it. Other home
@@ -583,13 +606,14 @@ the hand. If the hand has no alias, SSH connects to the console SSH host. The
 brain must be in the same tailnet as the hand. The first connection can ask
 for a one-time Tailscale SSH check in a browser. SSH waits until the check
 completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
-For docker hands, it connects to sandbox@<container name> or sandbox@127.0.0.1
-on the published port in a login shell. SSH uses the
+For docker hands, it connects to <user>@<container name> or <user>@127.0.0.1
+on the published port in a login shell. The user is the agro.node.user label
+of the container, or sandbox for an older node without the label. SSH uses the
 default brain key. The brain pins a console hand host key under
 <uuid>.tailscale over Tailscale and under <uuid> at the console SSH host. It
 pins an exe.dev hand host key by its VM name and a docker hand host key by
-its container id. \`fetch\` refuses a remote that points at another host and
-prints the \`git remote set-url\` command that fixes it.
+its container id. \`fetch\` refuses a remote that points at another host or
+another user and prints the \`git remote set-url\` command that fixes it.
 `;
 }
 
@@ -1431,7 +1455,10 @@ export function execOnBase(
       error: `hand ${handName(hand)} is a base; run shell and exec on a base from the host or a brain, where Docker is reachable: ${reachable.error}`,
     };
   }
-  const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", "sandbox", "-w", BRAIN_HOME, hand.id, ...argv], {
+  const labeled = containerUser(run, hand.id);
+  if (!labeled.ok) return labeled;
+  const user = labeled.value;
+  const result = run("docker", ["exec", tty ? "-it" : "-i", "--user", user, "-w", nodeHome(user), hand.id, ...argv], {
     stdio: "inherit",
   });
   return { ok: true, status: result.status ?? 255 };
@@ -1532,7 +1559,7 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
     const current = deps.run("git", ["-C", found.path, "remote", "get-url", remote], { stdio: "capture" });
     const url = current.stdout?.trim() ?? "";
     const host = current.status === 0 ? remoteUrlHost(url) : undefined;
-    if (host !== undefined && !sameHost(host, sshHost)) {
+    if (host !== undefined && (!sameHost(host, sshHost) || otherUser(url, sshDest))) {
       const expected = `${sshDest}:${handProjectPath(parsed.project)}`;
       io.stderr(
         `${prefix}: remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${found.path} remote set-url ${remote} ${expected}\n`,
@@ -1676,8 +1703,8 @@ function parseRecreate(tokens: string[]): { ok: true; args: RecreateArgs } | { o
 }
 const CHANGE_LIST_SUMMARY_MIN = 20;
 
-function changeReport(prefix: string, ref: string, changes: ContainerChange[]): string {
-  const lines = [`${prefix}: hand ${ref} has ${changes.length} container changes outside /home/sandbox`];
+function changeReport(prefix: string, ref: string, changes: ContainerChange[], home: string): string {
+  const lines = [`${prefix}: hand ${ref} has ${changes.length} container changes outside ${home}`];
   if (changes.length > CHANGE_LIST_SUMMARY_MIN) {
     const groups = new Map<string, number>();
     for (const { path } of changes) {
@@ -1708,7 +1735,7 @@ async function runRecreate(
   if (!result.ok) return failed(io, prefix, result.error);
   const outcome = result.value;
   if (outcome.kind === "refused") {
-    io.stderr(changeReport(prefix, ref, outcome.changes));
+    io.stderr(changeReport(prefix, ref, outcome.changes, outcome.home));
     return failed(io, prefix, `refusing to recreate ${ref}: the new container would lose these changes; rerun with ${DISCARD_FLAG} to discard them`);
   }
   if (outcome.kind === "restored") {
@@ -1716,7 +1743,7 @@ async function runRecreate(
     return 0;
   }
   if (outcome.discarded.length > 0) {
-    io.stderr(changeReport(prefix, ref, outcome.discarded));
+    io.stderr(changeReport(prefix, ref, outcome.discarded, outcome.home));
     io.stderr(`${prefix}: discarded ${outcome.discarded.length} container changes of hand ${ref}\n`);
   }
   printRunning(io, outcome.hand, "docker");

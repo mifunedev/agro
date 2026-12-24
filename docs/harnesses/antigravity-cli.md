@@ -16,7 +16,7 @@ Each `agro harness` verb also accepts `agy` and `antigravity-cli` as supported n
 
 Nothing installs Antigravity CLI at boot, and no configuration key selects it. See [Harnesses Overview](./overview.md#installing-a-harness) for what the verb does and what happens when the sandbox is not running.
 
-AGRO runs the upstream installer as the `sandbox` user, with the binary directed into the home mount:
+AGRO runs the upstream installer as the node user, with the binary directed into the home mount:
 
 ```bash
 curl -fsSL https://antigravity.google/cli/install.sh | gzip -cdf | bash -s -- --dir "$HOME/.local/bin"
@@ -137,7 +137,7 @@ Because container boot never overwrites an existing `~/.gemini/antigravity-cli/s
 
 ## State persistence
 
-Antigravity CLI keeps its settings at `~/.gemini/antigravity-cli/settings.json` and global skills under `~/.gemini/antigravity-cli/skills/`. The single `/home/sandbox` mount persists `~/.gemini/antigravity-cli` across a container rebuild.
+Antigravity CLI keeps its settings at `~/.gemini/antigravity-cli/settings.json` and global skills under `~/.gemini/antigravity-cli/skills/`. The single `/home/mifune` mount persists `~/.gemini/antigravity-cli` across a container rebuild.
 
 :::warning Volume removal deletes Antigravity CLI state
 `agro node destroy <name>` and `docker compose down -v` delete the sandbox home volume, `~/.gemini/antigravity-cli` included. Use `agro node pause <name>` when you want that state to survive.

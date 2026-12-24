@@ -13,6 +13,8 @@ type Overrides = Partial<{
   dockerSuite: string;
   uid: string;
   gid: string;
+  uidEntry: string;
+  legacyLink: string;
   node: string;
   pnpm: string;
   npm: string;
@@ -42,6 +44,8 @@ function fixture(o: Overrides = {}) {
     dockerSuite: "trixie",
     uid: "1000",
     gid: "1000",
+    uidEntry: "mifune:/home/mifune",
+    legacyLink: "/home/mifune",
     node: "v24.22.1",
     pnpm: "10.33.0",
     npm: "11.19.0",
@@ -68,10 +72,10 @@ function fixture(o: Overrides = {}) {
 if [ "$1" = "image" ]; then printf '%s\\n' ${JSON.stringify(v.architecture)}; exit 0; fi
 cmd="\${@: -1}"
 case "$cmd" in
-  *"cp -a /opt/home-seed/. /home/sandbox/"*)
+  *"cp -a /opt/home-seed/. /home/mifune/"*)
     [[ "$*" == *"--network none"* ]] || exit 91
-    [[ "$cmd" == *"gosu sandbox env -i HOME=/home/sandbox"* ]] || exit 92
-    [[ "$cmd" == *"PATH=/home/sandbox/.local/bin:/usr/local/bin:/usr/bin:/bin"* ]] || exit 93
+    [[ "$cmd" == *"gosu mifune env -i HOME=/home/mifune USER=mifune"* ]] || exit 92
+    [[ "$cmd" == *"PATH=/home/mifune/.local/bin:/usr/local/bin:/usr/bin:/bin"* ]] || exit 93
     [[ "$cmd" == *"bash --noprofile --norc"* ]] || exit 94
     [[ "$cmd" == *"provision-python.sh --verify"* ]] || exit 95
     [[ "$cmd" == *'python -c '* && "$cmd" == *'python3 -c '* ]] || exit 96
@@ -83,7 +87,8 @@ case "$cmd" in
     ;;
   *VERSION_CODENAME*) printf '%s' ${JSON.stringify(v.codename)} ;;
   *docker.list*) printf 'deb [arch=amd64] https://download.docker.com/linux/debian %s stable\\n' ${JSON.stringify(v.dockerSuite)} ;;
-  *"id -u sandbox"*) printf '%s\\n%s\\n' ${JSON.stringify(v.uid)} ${JSON.stringify(v.gid)} ;;
+  *"id -u mifune; id -g mifune; getent passwd 1000 | cut -d: -f1,6; readlink /home/sandbox"*)
+    printf '%s\\n%s\\n%s\\n%s\\n' ${JSON.stringify(v.uid)} ${JSON.stringify(v.gid)} ${JSON.stringify(v.uidEntry)} ${JSON.stringify(v.legacyLink)} ;;
   "node --version") printf '%s\\n' ${JSON.stringify(v.node)} ;;
   "pnpm --version") printf '%s\\n' ${JSON.stringify(v.pnpm)} ;;
   "npm --version") printf '%s\\n' ${JSON.stringify(v.npm)} ;;
@@ -176,7 +181,9 @@ describe.concurrent("verify-sandbox-image", () => {
     expect(result.status).toBe(0);
     expect(result.stdout).toContain("base distribution is Debian trixie");
     expect(result.stdout).toContain("Docker apt suite is trixie");
-    expect(result.stdout).toContain("built-in sandbox user is 1000:1000");
+    expect(result.stdout).toContain("built-in user mifune is 1000:1000");
+    expect(result.stdout).toContain("uid 1000 is mifune with home /home/mifune");
+    expect(result.stdout).toContain("/home/sandbox links to /home/mifune");
     expect(result.stdout).toContain("node is major 24");
     expect(result.stdout).toContain("node is v24.22.1, at least v24.22.1");
     expect(result.stdout).toContain("pnpm is exactly 10.33.0");
@@ -218,7 +225,10 @@ describe.concurrent("verify-sandbox-image", () => {
   it.each<[string, Overrides, string]>([
     ["a Bookworm base", { codename: "bookworm" }, "base distribution codename is 'bookworm'"],
     ["a Bookworm Docker suite", { dockerSuite: "bookworm" }, "Docker apt suite is not trixie"],
-    ["a shifted sandbox UID", { uid: "1001" }, "built-in sandbox user is 1001:1000"],
+    ["a shifted mifune UID", { uid: "1001" }, "built-in user mifune is 1001:1000"],
+    ["uid 1000 still named sandbox", { uidEntry: "sandbox:/home/sandbox" }, "uid 1000 is 'sandbox:/home/sandbox', expected 'mifune:/home/mifune'"],
+    ["no /home/sandbox symlink", { legacyLink: "" }, "/home/sandbox links to '', expected /home/mifune"],
+    ["a /home/sandbox symlink to another home", { legacyLink: "/home/node" }, "/home/sandbox links to '/home/node', expected /home/mifune"],
     ["a wrong Node major", { node: "v22.14.0" }, "node major is not 24"],
     ["a Node 24 older than 24.22.1", { node: "v24.21.0" }, "node is v24.21.0, expected at least v24.22.1"],
     ["a Node 24 one patch short of 24.22.1", { node: "v24.22.0" }, "node is v24.22.0, expected at least v24.22.1"],

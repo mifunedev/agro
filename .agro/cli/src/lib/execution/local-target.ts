@@ -1,4 +1,5 @@
 import { userInfo } from "node:os";
+import { LEGACY_NODE_USER, nodeAccount, readPasswd, type PasswdReader } from "../node-user.js";
 import { activeBin } from "../product.js";
 import {
   assertSpawned,
@@ -33,6 +34,7 @@ export interface LocalTargetOptions {
   run?: LifecycleRunner;
   env?: NodeJS.ProcessEnv;
   identity?: () => LocalIdentity;
+  passwd?: PasswdReader;
   cwd?: string;
 }
 
@@ -45,6 +47,7 @@ export class LocalExecutionTarget implements ExecutionTarget {
   private readonly run: LifecycleRunner;
   private readonly env?: NodeJS.ProcessEnv;
   private readonly identity: () => LocalIdentity;
+  private readonly passwd: PasswdReader;
   private readonly cwd?: string;
 
   constructor(opts: LocalTargetOptions) {
@@ -52,6 +55,7 @@ export class LocalExecutionTarget implements ExecutionTarget {
     this.run = opts.run ?? spawnRunner;
     this.env = opts.env;
     this.identity = opts.identity ?? defaultIdentity;
+    this.passwd = opts.passwd ?? readPasswd;
     this.cwd = opts.cwd;
     this.workspace = { hostRoot: opts.projectRoot, targetRoot: opts.projectRoot };
   }
@@ -99,6 +103,11 @@ export class LocalExecutionTarget implements ExecutionTarget {
     });
     assertSpawned(r, cmd);
     return r.status ?? 1;
+  }
+
+  nodeUser(): string {
+    const me = this.identity();
+    return me.uid === 0 ? nodeAccount(this.passwd, this.env ?? process.env)?.name ?? LEGACY_NODE_USER : me.name;
   }
 
   describe(): string {

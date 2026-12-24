@@ -43,27 +43,29 @@ describe("mifunetu image stage", () => {
     ["uv", "https://astral.sh/uv/install.sh"],
     ["pnpm 10.33.0", "corepack prepare pnpm@10.33.0 --activate"],
     ["the timezone", "ENV TZ=America/Denver"],
-    ["PNPM_HOME", 'ENV PNPM_HOME="/home/sandbox/.local/share/pnpm"'],
-    ["NPM_USER_PREFIX", 'ENV NPM_USER_PREFIX="/home/sandbox/.local"'],
+    ["PNPM_HOME", 'ENV PNPM_HOME="/home/${AGRO_NODE_USER}/.local/share/pnpm"'],
+    ["NPM_USER_PREFIX", 'ENV NPM_USER_PREFIX="/home/${AGRO_NODE_USER}/.local"'],
     ["PATH", 'ENV PATH="$NPM_USER_PREFIX/bin:$PNPM_HOME:$PATH"'],
     ["COREPACK_ENABLE_DOWNLOAD_PROMPT", "ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0"],
-    ["the root corepack cache copied to user sandbox", "cp -a /root/.cache/node/corepack /home/sandbox/.cache/node/corepack"],
-    ["sandbox ownership of its corepack cache", "chown -R sandbox:sandbox /home/sandbox/.cache/node"],
+    ["the root corepack cache copied to the node user", 'cp -a /root/.cache/node/corepack "/home/${AGRO_NODE_USER}/.cache/node/corepack"'],
+    ["node user ownership of its corepack cache", 'chown -R "${AGRO_NODE_USER}:${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/.cache/node"'],
     ["the license label", 'LABEL org.opencontainers.image.licenses="Apache-2.0"'],
     ["NPM_CONFIG_PREFIX", 'ENV NPM_CONFIG_PREFIX="$NPM_USER_PREFIX"'],
     ["NPM_CONFIG_CACHE inside the npm prefix", 'ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"'],
     ["NPM_CONFIG_UPDATE_NOTIFIER", "ENV NPM_CONFIG_UPDATE_NOTIFIER=false"],
-    ["UV_TOOL_DIR", "ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools"],
-    ["UV_TOOL_BIN_DIR", "ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin"],
-    ["UV_PYTHON_INSTALL_DIR", "ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python"],
-    ["UV_PYTHON_BIN_DIR", "ENV UV_PYTHON_BIN_DIR=/home/sandbox/.local/bin"],
-    ["UV_CACHE_DIR", "ENV UV_CACHE_DIR=/home/sandbox/.cache/uv"],
+    ["UV_TOOL_DIR", "ENV UV_TOOL_DIR=/home/${AGRO_NODE_USER}/.local/share/uv/tools"],
+    ["UV_TOOL_BIN_DIR", "ENV UV_TOOL_BIN_DIR=/home/${AGRO_NODE_USER}/.local/bin"],
+    ["UV_PYTHON_INSTALL_DIR", "ENV UV_PYTHON_INSTALL_DIR=/home/${AGRO_NODE_USER}/.local/share/uv/python"],
+    ["UV_PYTHON_BIN_DIR", "ENV UV_PYTHON_BIN_DIR=/home/${AGRO_NODE_USER}/.local/bin"],
+    ["UV_CACHE_DIR", "ENV UV_CACHE_DIR=/home/${AGRO_NODE_USER}/.cache/uv"],
     ["the bash shell", 'SHELL ["/bin/bash", "-c"]'],
     ["removal of the node user", "userdel -r node"],
-    ["user sandbox with uid 1000", "useradd -m -u 1000 -s /bin/zsh sandbox"],
-    ["the sandbox sudoers file", "/etc/sudoers.d/sandbox"],
-    ["docker group membership", "usermod -aG docker sandbox"],
-    ["an empty sandbox-owned .zshrc", "install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc"],
+    ["the node user with uid 1000, home /home/<user>, and zsh", 'useradd -m -u 1000 -s /bin/zsh "${AGRO_NODE_USER}"'],
+    ["the /home/sandbox compatibility symlink", 'ln -s "/home/${AGRO_NODE_USER}" /home/sandbox'],
+    ["the node user sudoers file", '"/etc/sudoers.d/${AGRO_NODE_USER}"'],
+    ["docker group membership", 'usermod -aG docker "${AGRO_NODE_USER}"'],
+    ["an empty node-user-owned .zshrc", 'install -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" -m 0644 /dev/null "/home/${AGRO_NODE_USER}/.zshrc"'],
+    ["the node user label", 'LABEL agro.node.user="${AGRO_NODE_USER}"'],
     ["the zsh login PATH fragment", `printf '%s\\n' "emulate sh -c '. /etc/profile.d/mifunetu-path.sh'" >> /etc/zsh/zprofile`],
     ["the tier banner", "COPY .devcontainer/mifunetu/tier-banner.sh /etc/profile.d/mifunetu-tier.sh"],
     ["the tier banner mode", "chmod 0644 /etc/profile.d/mifunetu-tier.sh"],
@@ -91,23 +93,54 @@ describe("mifunetu image stage", () => {
   it.each(["/opt/agro", "agro-assets", "cc-safety-net", "AGRO_", "HERMES_HOME"])(
     "contains no agro string %s",
     (text) => {
-      expect(mifunetuText).not.toContain(text);
+      expect(mifunetuText.replaceAll("AGRO_NODE_USER", "")).not.toContain(text);
       expect(tierBanner).not.toContain(text);
       expect(systemZshrc).not.toContain(text);
     },
   );
 
-  it("sets SHELL to the sandbox login shell after it creates user sandbox", () => {
-    const useradd = mifunetu.findIndex((line) => line.includes("useradd -m -u 1000 -s /bin/zsh sandbox"));
+  it("sets SHELL to the login shell of the node user after it creates the user", () => {
+    const useradd = mifunetu.findIndex((line) => line.includes('useradd -m -u 1000 -s /bin/zsh "${AGRO_NODE_USER}"'));
     expect(useradd).toBeGreaterThan(0);
     expect(mifunetu.indexOf("ENV SHELL=/bin/zsh")).toBeGreaterThan(useradd);
     expect(dockerfile.match(/^ENV SHELL=/gm)).toHaveLength(1);
   });
 
-  it("names agro in any letter case only in the source label", () => {
-    expect(mifunetu.filter((line) => /agro/i.test(line))).toEqual([
+  it("names agro in any letter case only in the source label, the node user label, and the node user argument", () => {
+    expect(mifunetu.map((line) => line.replaceAll("AGRO_NODE_USER", "")).filter((line) => /agro/i.test(line))).toEqual([
       'LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"',
+      'LABEL agro.node.user="${}"',
     ]);
+  });
+
+  it("defines the node user once, as mifune, before the first stage", () => {
+    const lines = dockerfile.split("\n");
+    const firstFrom = lines.findIndex((line) => /^FROM\s/.test(line));
+    expect(lines.slice(0, firstFrom).filter((line) => line.trim() !== "")).toEqual(["ARG AGRO_NODE_USER=mifune"]);
+    expect(dockerfile.match(/AGRO_NODE_USER=/g)).toEqual(["AGRO_NODE_USER="]);
+    expect(dockerfile.split("\n").filter((line) => /\bmifune\b/.test(line))).toEqual(["ARG AGRO_NODE_USER=mifune"]);
+  });
+
+  it.each(["mifunetu", "base", "home", "final"])("redeclares the node user argument in the %s stage before its first use", (name) => {
+    const lines = stage(name);
+    const declared = lines.indexOf("ARG AGRO_NODE_USER");
+    const firstUse = lines.findIndex((line) => line.includes("${AGRO_NODE_USER}"));
+    expect(declared).toBeGreaterThan(0);
+    expect(firstUse).toBeGreaterThan(declared);
+  });
+
+  it("creates no account named sandbox and keeps /home/sandbox only as a symlink", () => {
+    expect(dockerfile).not.toMatch(/\b(useradd|adduser|groupadd|usermod)\b[^\n]*\bsandbox\b/);
+    expect(dockerfile).not.toMatch(/\bsandbox:sandbox\b|-o sandbox\b|su - sandbox\b|^USER sandbox$|gosu sandbox\b/m);
+    expect(dockerfile.match(/\/home\/sandbox\b/g)).toEqual(["/home/sandbox"]);
+    expect(mifunetuText).toContain('ln -s "/home/${AGRO_NODE_USER}" /home/sandbox');
+  });
+
+  it("creates the symlink in the layer that creates the user", () => {
+    const layer = mifunetuText.slice(mifunetuText.indexOf("RUN userdel -r node"));
+    const end = layer.indexOf("\n\n");
+    const run = layer.slice(0, end);
+    expect(run.indexOf("ln -s")).toBeGreaterThan(run.indexOf("useradd"));
   });
 
   it("sources the tier banner after the PATH fragment in zsh login shells", () => {
@@ -141,10 +174,10 @@ describe("mifunetu image stage", () => {
     expect(dockerfile).not.toMatch(/\bb[u]n\b/i);
   });
 
-  it("ends as user sandbox in the home directory with no entrypoint and a login shell as the default command", () => {
+  it("ends as the node user in the home directory with no entrypoint and a login shell as the default command", () => {
     expect(instructions(mifunetu).slice(-4)).toEqual([
-      "USER sandbox",
-      "WORKDIR /home/sandbox",
+      "USER ${AGRO_NODE_USER}",
+      "WORKDIR /home/${AGRO_NODE_USER}",
       "ENTRYPOINT []",
       'CMD ["/bin/bash", "-l"]',
     ]);
@@ -154,9 +187,9 @@ describe("mifunetu image stage", () => {
     ]);
   });
 
-  it("adds the sandbox user bin directories to PATH only for login shells of user sandbox through /etc/profile.d", () => {
+  it("adds the node user bin directories to PATH only for login shells of the node user through /etc/profile.d", () => {
     expect(mifunetuText).toContain("> /etc/profile.d/mifunetu-path.sh");
-    expect(mifunetuText).toContain(`'if [ "$(id -un)" = sandbox ]; then'`);
+    expect(mifunetuText).toContain(`"if [ \\"\\$(id -un)\\" = \${AGRO_NODE_USER} ]; then"`);
     expect(mifunetuText).not.toContain(`'if [ "$(id -u)" = 1000 ]; then'`);
     expect(mifunetuText).toContain('"  for mifunetu_dir in $PNPM_HOME $NPM_USER_PREFIX/bin; do"');
     expect(mifunetuText).toContain(`'    case ":$PATH:" in *":$mifunetu_dir:"*) ;; *) PATH="$mifunetu_dir:$PATH" ;; esac'`);
@@ -180,8 +213,8 @@ describe("mifunetu image stage", () => {
   });
 
   it("gives uid 1000 no path under /usr/local", () => {
-    expect(dockerfile).not.toMatch(/chown\b[^\n]*\b(1000|sandbox)\b[^\n]*\/usr\/local/);
-    expect(dockerfile).not.toMatch(/chown\b[^\n]*\b(1000|sandbox)\b[^\n]*\$COREPACK/);
+    expect(dockerfile).not.toMatch(/chown\b[^\n]*\b(1000|sandbox|AGRO_NODE_USER)\b[^\n]*\/usr\/local/);
+    expect(dockerfile).not.toMatch(/chown\b[^\n]*\b(1000|sandbox|AGRO_NODE_USER)\b[^\n]*\$COREPACK/);
   });
 
   it("keeps the literal corepack pnpm pin as the only pin in the Dockerfile", () => {
@@ -350,7 +383,9 @@ describe("mifunetu system zsh default", () => {
 
   it("leaves the agro .zshrc banner in place, and the home stage still installs that .zshrc as the user ~/.zshrc", () => {
     expect(agroZshrc).toContain('source "${AGRO_PROJECT_ROOT:-$HOME/harness}/.agro/install/banner.sh" 2>/dev/null');
-    expect(stage("home").join("\n")).toContain("COPY --chown=sandbox:sandbox .agro/install/.zshrc /home/sandbox/.zshrc");
+    expect(stage("home").join("\n")).toContain(
+      "COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/install/.zshrc /home/${AGRO_NODE_USER}/.zshrc",
+    );
   });
 });
 
@@ -410,9 +445,38 @@ describe("base stage on mifunetu", () => {
 });
 
 describe("final stage", () => {
+  const finalText = stage("final").join("\n").replaceAll("${AGRO_NODE_USER}", "mifune");
+
   it("keeps the systemd init command and an empty entrypoint", () => {
     const final = instructions(stage("final"));
     expect(final.slice(-2)).toEqual(["ENTRYPOINT []", 'CMD ["/sbin/init"]']);
+  });
+
+  it("names remoteUser mifune and workspaceFolder /home/mifune/harness in the devcontainer.metadata label", () => {
+    const label = /^LABEL devcontainer\.metadata="((?:[^"\\]|\\.)*)"$/m.exec(finalText);
+    expect(label).not.toBeNull();
+    expect(JSON.parse(label![1].replaceAll('\\"', '"'))).toEqual([
+      { remoteUser: "mifune", workspaceFolder: "/home/mifune/harness" },
+    ]);
+  });
+
+  it("writes remoteUser mifune and workspaceFolder /home/mifune/harness to the image devcontainer.json", () => {
+    expect(finalText).toContain(
+      'echo "{\\"workspaceFolder\\":\\"/home/mifune/harness\\",\\"remoteUser\\":\\"mifune\\"}" > /.devcontainer/devcontainer.json',
+    );
+  });
+
+  it("seeds the home of the node user", () => {
+    expect(finalText).toContain("COPY --from=home --chown=mifune:mifune /home/mifune /opt/home-seed");
+    expect(finalText).toContain('install -d -o "mifune" -g "mifune" -m 0755 "/home/mifune" "/home/mifune/harness"');
+  });
+});
+
+describe("devcontainer.json", () => {
+  it("names remoteUser mifune and workspaceFolder /home/mifune/harness", () => {
+    const config = JSON.parse(readFileSync(path.join(repoRoot, ".devcontainer/devcontainer.json"), "utf8"));
+    expect(config.remoteUser).toBe("mifune");
+    expect(config.workspaceFolder).toBe("/home/mifune/harness");
   });
 });
 

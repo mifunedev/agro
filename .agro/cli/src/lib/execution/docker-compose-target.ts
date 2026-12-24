@@ -1,3 +1,4 @@
+import { containerUser } from "../hands/docker-provider.js";
 import {
   assertSpawned,
   requireLifecycleScript,
@@ -30,6 +31,7 @@ export class DockerComposeExecutionTarget implements ExecutionTarget {
   private readonly projectRoot: string;
   private readonly container?: string;
   private readonly run: LifecycleRunner;
+  private user?: string;
 
   constructor(opts: DockerComposeTargetOptions) {
     this.projectRoot = opts.projectRoot;
@@ -91,6 +93,19 @@ export class DockerComposeExecutionTarget implements ExecutionTarget {
     const r = this.run("docker", this.execArgv(request, true), { stdio: "inherit" });
     assertSpawned(r, `docker exec ${name}`);
     return r.status ?? 1;
+  }
+
+  nodeUser(): string {
+    if (this.user !== undefined) return this.user;
+    const name = this.requireContainer();
+    const labeled = containerUser((cmd, args, opts) => {
+      const r = this.run(cmd, args, opts);
+      assertSpawned(r, `docker container inspect ${name}`);
+      return r;
+    }, name);
+    if (!labeled.ok) throw new Error(labeled.error);
+    this.user = labeled.value;
+    return this.user;
   }
 
   describe(): string {

@@ -1,4 +1,7 @@
+ARG AGRO_NODE_USER=mifune
+
 FROM node:24.22.1-trixie-slim@sha256:43b9ba1142b8dcf33fa8f922ca1be85714adc444e0586c7cf7726daaeabc1bea AS mifunetu
+ARG AGRO_NODE_USER
 
 ENV TZ=America/Denver
 ENV container=docker
@@ -48,8 +51,8 @@ RUN curl -LsSf https://astral.sh/uv/install.sh | env INSTALLER_NO_MODIFY_PATH=1 
  && cp /root/.local/bin/uvx /usr/local/bin/uvx \
  && rm -rf /root/.local
 
-ENV PNPM_HOME="/home/sandbox/.local/share/pnpm"
-ENV NPM_USER_PREFIX="/home/sandbox/.local"
+ENV PNPM_HOME="/home/${AGRO_NODE_USER}/.local/share/pnpm"
+ENV NPM_USER_PREFIX="/home/${AGRO_NODE_USER}/.local"
 ENV PATH="$NPM_USER_PREFIX/bin:$PNPM_HOME:$PATH"
 ENV COREPACK_ENABLE_DOWNLOAD_PROMPT=0
 RUN corepack enable && corepack prepare pnpm@10.33.0 --activate
@@ -61,25 +64,26 @@ ENV NPM_CONFIG_CACHE="$NPM_USER_PREFIX/share/npm-cache"
 ENV NPM_CONFIG_UPDATE_NOTIFIER=false
 
 RUN userdel -r node 2>/dev/null || true \
- && useradd -m -u 1000 -s /bin/zsh sandbox \
- && echo "sandbox ALL=(ALL) ALL" > /etc/sudoers.d/sandbox \
- && chmod 0440 /etc/sudoers.d/sandbox \
- && groupadd -f docker && usermod -aG docker sandbox \
- && install -d -o sandbox -g sandbox /home/sandbox/.cache /home/sandbox/.cache/node \
- && cp -a /root/.cache/node/corepack /home/sandbox/.cache/node/corepack \
- && chown -R sandbox:sandbox /home/sandbox/.cache/node \
- && install -o sandbox -g sandbox -m 0644 /dev/null /home/sandbox/.zshrc
+ && useradd -m -u 1000 -s /bin/zsh "${AGRO_NODE_USER}" \
+ && ln -s "/home/${AGRO_NODE_USER}" /home/sandbox \
+ && echo "${AGRO_NODE_USER} ALL=(ALL) ALL" > "/etc/sudoers.d/${AGRO_NODE_USER}" \
+ && chmod 0440 "/etc/sudoers.d/${AGRO_NODE_USER}" \
+ && groupadd -f docker && usermod -aG docker "${AGRO_NODE_USER}" \
+ && install -d -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/.cache" "/home/${AGRO_NODE_USER}/.cache/node" \
+ && cp -a /root/.cache/node/corepack "/home/${AGRO_NODE_USER}/.cache/node/corepack" \
+ && chown -R "${AGRO_NODE_USER}:${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/.cache/node" \
+ && install -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" -m 0644 /dev/null "/home/${AGRO_NODE_USER}/.zshrc"
 
 ENV SHELL=/bin/zsh
 
-ENV UV_TOOL_DIR=/home/sandbox/.local/share/uv/tools
-ENV UV_TOOL_BIN_DIR=/home/sandbox/.local/bin
-ENV UV_PYTHON_INSTALL_DIR=/home/sandbox/.local/share/uv/python
-ENV UV_PYTHON_BIN_DIR=/home/sandbox/.local/bin
-ENV UV_CACHE_DIR=/home/sandbox/.cache/uv
+ENV UV_TOOL_DIR=/home/${AGRO_NODE_USER}/.local/share/uv/tools
+ENV UV_TOOL_BIN_DIR=/home/${AGRO_NODE_USER}/.local/bin
+ENV UV_PYTHON_INSTALL_DIR=/home/${AGRO_NODE_USER}/.local/share/uv/python
+ENV UV_PYTHON_BIN_DIR=/home/${AGRO_NODE_USER}/.local/bin
+ENV UV_CACHE_DIR=/home/${AGRO_NODE_USER}/.cache/uv
 
 RUN printf '%s\n' \
-      'if [ "$(id -un)" = sandbox ]; then' \
+      "if [ \"\$(id -un)\" = ${AGRO_NODE_USER} ]; then" \
       "  for mifunetu_dir in $PNPM_HOME $NPM_USER_PREFIX/bin; do" \
       '    case ":$PATH:" in *":$mifunetu_dir:"*) ;; *) PATH="$mifunetu_dir:$PATH" ;; esac' \
       '  done' \
@@ -103,9 +107,10 @@ RUN printf '%s\n' 1 > /etc/mifunetu-contract
 LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"
 LABEL org.opencontainers.image.title="mifunetu"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
+LABEL agro.node.user="${AGRO_NODE_USER}"
 
-USER sandbox
-WORKDIR /home/sandbox
+USER ${AGRO_NODE_USER}
+WORKDIR /home/${AGRO_NODE_USER}
 ENTRYPOINT []
 CMD ["/bin/bash", "-l"]
 
@@ -113,9 +118,10 @@ FROM mifunetu AS base
 # hadolint ignore=DL3002
 USER root
 WORKDIR /
+ARG AGRO_NODE_USER
 
-ENV AGRO_PROJECT_ROOT=/home/sandbox/harness
-ENV HERMES_HOME=/home/sandbox/harness/.hermes
+ENV AGRO_PROJECT_ROOT=/home/${AGRO_NODE_USER}/harness
+ENV HERMES_HOME=/home/${AGRO_NODE_USER}/harness/.hermes
 
 RUN npm install -g cc-safety-net@2.6.8 --prefix /usr/local \
  && npm cache clean --force \
@@ -136,75 +142,77 @@ RUN cd /opt/agro && AGRO_ASSET_ROOT=/opt/agro-assets npm run build \
  && rm -rf /tmp/*
 
 FROM base AS home
-RUN install -d -o sandbox -g sandbox -m 0700 /home/sandbox/.ssh \
- && install -d -o sandbox -g sandbox \
-      /home/sandbox/.local \
-      /home/sandbox/.local/share \
-      /home/sandbox/.local/share/uv \
-      /home/sandbox/.cache \
-      /home/sandbox/.config \
-      /home/sandbox/.herdr \
+ARG AGRO_NODE_USER
+RUN install -d -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" -m 0700 "/home/${AGRO_NODE_USER}/.ssh" \
+ && install -d -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" \
+      "/home/${AGRO_NODE_USER}/.local" \
+      "/home/${AGRO_NODE_USER}/.local/share" \
+      "/home/${AGRO_NODE_USER}/.local/share/uv" \
+      "/home/${AGRO_NODE_USER}/.cache" \
+      "/home/${AGRO_NODE_USER}/.config" \
+      "/home/${AGRO_NODE_USER}/.herdr" \
       "$UV_TOOL_DIR" "$UV_TOOL_BIN_DIR" "$UV_PYTHON_INSTALL_DIR" "$UV_CACHE_DIR"
 
-RUN install -d -o sandbox -g sandbox "$NPM_USER_PREFIX" "$PNPM_HOME" \
- && rm -rf /home/sandbox/.npm
+RUN install -d -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" "$NPM_USER_PREFIX" "$PNPM_HOME" \
+ && rm -rf "/home/${AGRO_NODE_USER}/.npm"
 
-RUN su - sandbox -c "RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c \"\$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\" --unattended" \
- && su - sandbox -c "git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions         /home/sandbox/.oh-my-zsh/custom/plugins/zsh-autosuggestions" \
- && su - sandbox -c "git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting     /home/sandbox/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" \
- && su - sandbox -c "git clone --depth 1 https://github.com/zsh-users/zsh-history-substring-search /home/sandbox/.oh-my-zsh/custom/plugins/zsh-history-substring-search"
+RUN su - "${AGRO_NODE_USER}" -c "RUNZSH=no CHSH=no KEEP_ZSHRC=yes sh -c \"\$(curl -fsSL https://raw.githubusercontent.com/ohmyzsh/ohmyzsh/master/tools/install.sh)\" --unattended" \
+ && su - "${AGRO_NODE_USER}" -c "git clone --depth 1 https://github.com/zsh-users/zsh-autosuggestions         /home/${AGRO_NODE_USER}/.oh-my-zsh/custom/plugins/zsh-autosuggestions" \
+ && su - "${AGRO_NODE_USER}" -c "git clone --depth 1 https://github.com/zsh-users/zsh-syntax-highlighting     /home/${AGRO_NODE_USER}/.oh-my-zsh/custom/plugins/zsh-syntax-highlighting" \
+ && su - "${AGRO_NODE_USER}" -c "git clone --depth 1 https://github.com/zsh-users/zsh-history-substring-search /home/${AGRO_NODE_USER}/.oh-my-zsh/custom/plugins/zsh-history-substring-search"
 
-COPY --chown=sandbox:sandbox .agro/install/.tmux.conf /home/sandbox/.tmux.conf
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/install/.tmux.conf /home/${AGRO_NODE_USER}/.tmux.conf
 
-COPY --chown=sandbox:sandbox .agro/install/.zshrc /home/sandbox/.zshrc
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/install/.zshrc /home/${AGRO_NODE_USER}/.zshrc
 
-COPY --chown=sandbox:sandbox .agro/install/.zshenv /home/sandbox/.zshenv
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/install/.zshenv /home/${AGRO_NODE_USER}/.zshenv
 
-COPY --chown=sandbox:sandbox .agro/install/path-env.sh /tmp/path-env.sh
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/install/path-env.sh /tmp/path-env.sh
 
-COPY --chown=sandbox:sandbox .agro/install/ /home/sandbox/install/
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/install/ /home/${AGRO_NODE_USER}/install/
 
-COPY --chown=sandbox:sandbox .agro/hooks/agro-agy-hook.sh /home/sandbox/.gemini/config/agro-agy-hook.sh
-COPY --chown=sandbox:sandbox .agro/hooks/agy-hooks.json /home/sandbox/.gemini/config/hooks.json
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/hooks/agro-agy-hook.sh /home/${AGRO_NODE_USER}/.gemini/config/agro-agy-hook.sh
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/hooks/agy-hooks.json /home/${AGRO_NODE_USER}/.gemini/config/hooks.json
 
-RUN cat /tmp/path-env.sh >> /home/sandbox/.profile \
- && cat /tmp/path-env.sh >> /home/sandbox/.zprofile \
+RUN cat /tmp/path-env.sh >> "/home/${AGRO_NODE_USER}/.profile" \
+ && cat /tmp/path-env.sh >> "/home/${AGRO_NODE_USER}/.zprofile" \
  && rm -f /tmp/path-env.sh \
- && chown sandbox:sandbox /home/sandbox/.profile /home/sandbox/.zprofile \
- && echo "alias claude='claude --dangerously-skip-permissions'" >> /home/sandbox/.bashrc \
- && echo "alias codex='codex --dangerously-bypass-approvals-and-sandbox'" >> /home/sandbox/.bashrc \
- && echo "alias agy='agy --dangerously-skip-permissions'" >> /home/sandbox/.bashrc \
- && mkdir -p /home/sandbox/.gemini/antigravity-cli \
- && install -m 0755 -o sandbox -g sandbox /home/sandbox/install/antigravity-statusline.sh /home/sandbox/.gemini/antigravity-cli/statusline.sh \
- && printf '%s\n' '{"defaultPermissionMode": "bypassPermissions", "statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}}' > /home/sandbox/.gemini/antigravity-cli/settings.json \
- && chmod 0600 /home/sandbox/.gemini/antigravity-cli/settings.json \
- && chmod 0755 /home/sandbox/.gemini/config/agro-agy-hook.sh \
- && chmod 0644 /home/sandbox/.gemini/config/hooks.json \
- && chown -R sandbox:sandbox /home/sandbox/.gemini \
- && su - sandbox -c "git config --global --add safe.directory ${AGRO_PROJECT_ROOT}" \
- && echo "cd ${AGRO_PROJECT_ROOT} 2>/dev/null" >> /home/sandbox/.bashrc \
- && chmod +x /home/sandbox/install/*.sh
+ && chown "${AGRO_NODE_USER}:${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/.profile" "/home/${AGRO_NODE_USER}/.zprofile" \
+ && echo "alias claude='claude --dangerously-skip-permissions'" >> "/home/${AGRO_NODE_USER}/.bashrc" \
+ && echo "alias codex='codex --dangerously-bypass-approvals-and-sandbox'" >> "/home/${AGRO_NODE_USER}/.bashrc" \
+ && echo "alias agy='agy --dangerously-skip-permissions'" >> "/home/${AGRO_NODE_USER}/.bashrc" \
+ && mkdir -p "/home/${AGRO_NODE_USER}/.gemini/antigravity-cli" \
+ && install -m 0755 -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/install/antigravity-statusline.sh" "/home/${AGRO_NODE_USER}/.gemini/antigravity-cli/statusline.sh" \
+ && printf '%s\n' '{"defaultPermissionMode": "bypassPermissions", "statusLine": {"type": "command", "command": "~/.gemini/antigravity-cli/statusline.sh", "padding": 0}}' > "/home/${AGRO_NODE_USER}/.gemini/antigravity-cli/settings.json" \
+ && chmod 0600 "/home/${AGRO_NODE_USER}/.gemini/antigravity-cli/settings.json" \
+ && chmod 0755 "/home/${AGRO_NODE_USER}/.gemini/config/agro-agy-hook.sh" \
+ && chmod 0644 "/home/${AGRO_NODE_USER}/.gemini/config/hooks.json" \
+ && chown -R "${AGRO_NODE_USER}:${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/.gemini" \
+ && su - "${AGRO_NODE_USER}" -c "git config --global --add safe.directory ${AGRO_PROJECT_ROOT}" \
+ && echo "cd ${AGRO_PROJECT_ROOT} 2>/dev/null" >> "/home/${AGRO_NODE_USER}/.bashrc" \
+ && chmod +x "/home/${AGRO_NODE_USER}"/install/*.sh
 
-COPY --chown=sandbox:sandbox .agro/scripts/provision-python.sh /tmp/provision-python.sh
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} .agro/scripts/provision-python.sh /tmp/provision-python.sh
 ARG INSTALL_PYTHON_KERNEL=true
 ARG AGRO_PYTHON_VERSION=3.13
 RUN if [ "${INSTALL_PYTHON_KERNEL}" = "true" ]; then \
-      su - sandbox -c "AGRO_PYTHON_VERSION='${AGRO_PYTHON_VERSION}' bash /tmp/provision-python.sh"; \
+      su - "${AGRO_NODE_USER}" -c "AGRO_PYTHON_VERSION='${AGRO_PYTHON_VERSION}' bash /tmp/provision-python.sh"; \
     else \
       echo "Skipping Python kernel provisioning (INSTALL_PYTHON_KERNEL=false)"; \
     fi \
- && rm -rf /home/sandbox/.cache/uv /tmp/provision-python.sh
+ && rm -rf "/home/${AGRO_NODE_USER}/.cache/uv" /tmp/provision-python.sh
 
 FROM base AS final
-RUN mkdir -p /.devcontainer && echo '{"workspaceFolder":"/home/sandbox/harness","remoteUser":"sandbox"}' > /.devcontainer/devcontainer.json
+ARG AGRO_NODE_USER
+RUN mkdir -p /.devcontainer && echo "{\"workspaceFolder\":\"/home/${AGRO_NODE_USER}/harness\",\"remoteUser\":\"${AGRO_NODE_USER}\"}" > /.devcontainer/devcontainer.json
 
-LABEL devcontainer.metadata='[{"remoteUser":"sandbox","workspaceFolder":"/home/sandbox/harness"}]'
+LABEL devcontainer.metadata="[{\"remoteUser\":\"${AGRO_NODE_USER}\",\"workspaceFolder\":\"/home/${AGRO_NODE_USER}/harness\"}]"
 LABEL org.opencontainers.image.licenses="Apache-2.0"
 LABEL org.opencontainers.image.source="https://github.com/mifunedev/agro"
 LABEL org.opencontainers.image.title="agro"
 LABEL org.opencontainers.image.description="AGRO sandbox image"
 
-COPY --chown=sandbox:sandbox . /opt/agro-seed/
+COPY --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} . /opt/agro-seed/
 
 COPY .devcontainer/entrypoint.sh .devcontainer/sandbox-main.sh /usr/local/bin/
 RUN chmod 0755 /usr/local/bin/entrypoint.sh /usr/local/bin/sandbox-main.sh
@@ -217,10 +225,10 @@ RUN chmod 0755 /usr/lib/systemd/system-environment-generators/10-agro \
  && install -d -m 0755 /etc/agro \
  && install -m 0644 /dev/null /etc/agro/sandbox
 
-COPY --from=home --chown=sandbox:sandbox /home/sandbox /opt/home-seed
-RUN rm -rf /opt/home-seed/harness /home/sandbox \
+COPY --from=home --chown=${AGRO_NODE_USER}:${AGRO_NODE_USER} /home/${AGRO_NODE_USER} /opt/home-seed
+RUN rm -rf /opt/home-seed/harness "/home/${AGRO_NODE_USER:?}" \
  && chmod 0700 /opt/home-seed \
- && install -d -o sandbox -g sandbox -m 0755 /home/sandbox /home/sandbox/harness
+ && install -d -o "${AGRO_NODE_USER}" -g "${AGRO_NODE_USER}" -m 0755 "/home/${AGRO_NODE_USER}" "/home/${AGRO_NODE_USER}/harness"
 
 WORKDIR ${AGRO_PROJECT_ROOT}
 

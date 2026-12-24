@@ -31,7 +31,10 @@ interface EgressPolicy {
 }
 
 const NODE_BINARY = "/usr/local/bin/node";
-const CLAUDE_BINARY_GLOB = "/home/sandbox/.local/lib/node_modules/@anthropic-ai/claude-code/bin/*";
+const CLAUDE_BINARY_GLOBS = [
+  "/home/sandbox/.local/lib/node_modules/@anthropic-ai/claude-code/bin/*",
+  "/home/mifune/.local/lib/node_modules/@anthropic-ai/claude-code/bin/*",
+];
 
 describe("the canonical egress policy", () => {
   const policy = parse(egressPolicy) as EgressPolicy;
@@ -64,7 +67,7 @@ describe("the canonical egress policy", () => {
   });
 
   it("gives only the Claude Code native binary Anthropic access", () => {
-    expect(binaries("anthropic")).toEqual([CLAUDE_BINARY_GLOB]);
+    expect(binaries("anthropic")).toEqual(CLAUDE_BINARY_GLOBS);
     expect(hosts("anthropic")).toContain("api.anthropic.com");
     expect(hosts("anthropic")).toContain("platform.claude.com");
   });

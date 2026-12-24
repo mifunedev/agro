@@ -38,7 +38,7 @@ and an agent cannot verify which account you intend.
 ## SSH authentication
 
 An SSH remote (`git@github.com:...`) pushes with a key that lives in the
-`/home/sandbox` mount. The key survives a container restart. Get a key that
+`/home/mifune` mount. The key survives a container restart. Get a key that
 GitHub trusts in one of two ways.
 
 **A. Interactive: pick SSH during `gh auth login`.**
@@ -84,7 +84,7 @@ ssh -T git@github.com    # "Hi <user>! You've successfully authenticated…"
 
 ## Credential persistence
 
-The `gh` token lives in `~/.config/gh/`, inside the `/home/sandbox` mount. The
+The `gh` token lives in `~/.config/gh/`, inside the `/home/mifune` mount. The
 token survives `agro node pause <name>` and `agro node recreate <name>`. `agro node destroy <name>`
 deletes the home volume with the token and the keys. After a destroy, run
 `gh auth login` again. `storage.homePath` in `agro.json` keeps the home on a
