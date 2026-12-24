@@ -332,7 +332,7 @@ describe("agro skill", () => {
   it("states the accepted brain host names, the bridge rule, and the hand SSH key", () => {
     const prerequisites = node.slice(node.indexOf("## Prerequisites"), node.indexOf("## Execute"));
     expect.soft(prerequisites).toContain("the first 12 characters of the container id");
-    expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --docker-socket` set.");
+    expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --profile brain` set.");
     expect.soft(prerequisites).toContain("the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount");
     expect.soft(prerequisites).toContain("Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network, or `agro-hands` as its only network.");
     expect.soft(prerequisites).toContain("Each other brain container needs a user-defined Docker network other than `agro-hands`, without `internal: true`.");
