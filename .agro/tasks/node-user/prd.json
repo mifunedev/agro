@@ -232,5 +232,6 @@
       ]
     }
   ],
-  "pr": 1843
+  "pr": 1843,
+  "blocked": "Round cap: the second review of PR #1843 (at 8ac479ca) needs a third repair round for US-002 and US-004 (rounds would be 3, cap 2). US-004: nodeAccount() finds the node user only at uid 1000, but compose bind mode changes that uid to the host uid (for example 501), so root inside the sandbox maps to the missing account sandbox and the brain home falls back to /root. Proposed fix: under root, match the passwd account whose home is the parent of AGRO_PROJECT_ROOT (the image ENV), then uid 1000, then sandbox. US-002: docker-compose.sh reads only $1 as the subcommand, so a global flag before it (-p name up) skips the pull rule. Proposed fix: find the subcommand after global flags. Dropped: console hands keep sandbox@ (decision 3). Decision needed: approve one more repair round for US-002 and US-004."
 }
