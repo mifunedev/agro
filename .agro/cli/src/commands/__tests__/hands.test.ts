@@ -167,7 +167,7 @@ describe("hands console config source order", () => {
 
   it("finds the brain token in the uid 1000 home when HOME is /root", () => {
     const passwd = () => "root:x:0:0:root:/root:/bin/bash\nmifune:x:1000:1000::/home/mifune:/bin/zsh\n";
-    const home = brainHome(passwd, () => "/root");
+    const home = brainHome(passwd, () => "/root", () => 0);
     expect(home).toBe("/home/mifune");
     const files = {
       "/home/mifune/.agro/brain-token": `${TOKEN}\n`,
@@ -181,11 +181,16 @@ describe("hands console config source order", () => {
     });
   });
 
-  it("takes the process home as the brain home when no uid 1000 account exists", () => {
-    expect(brainHome(() => "root:x:0:0:root:/root:/bin/bash\n", () => "/Users/op")).toBe("/Users/op");
+  it("keeps the process home for a non-root process even with a uid 1000 account", () => {
+    const passwd = () => "op:x:1001:1001::/home/op:/bin/bash\nmifune:x:1000:1000::/home/mifune:/bin/zsh\n";
+    expect(brainHome(passwd, () => "/home/op", () => 1001)).toBe("/home/op");
+  });
+
+  it("takes the process home under root when no uid 1000 account exists", () => {
+    expect(brainHome(() => "root:x:0:0:root:/root:/bin/bash\n", () => "/root", () => 0)).toBe("/root");
     expect(brainHome(() => {
       throw new Error("ENOENT");
-    }, () => "/Users/op")).toBe("/Users/op");
+    }, () => "/root", () => 0)).toBe("/root");
   });
 
   it("names the brain files under ~ in the help", () => {

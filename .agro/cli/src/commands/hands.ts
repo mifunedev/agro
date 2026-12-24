@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, hostname, tmpdir } from "node:os";
+import { homedir, hostname, tmpdir, userInfo } from "node:os";
 import { join } from "node:path";
 import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
 import {
@@ -80,8 +80,12 @@ export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
 export { shellQuote } from "../lib/hands/provider.js";
 
-export function brainHome(read: PasswdReader = readPasswd, home: () => string = homedir): string {
-  return nodeAccount(read)?.home ?? home();
+export function brainHome(
+  read: PasswdReader = readPasswd,
+  home: () => string = homedir,
+  uid: () => number = () => userInfo().uid,
+): string {
+  return (uid() === 0 ? nodeAccount(read)?.home : undefined) ?? home();
 }
 
 export function consoleTokenMissing(home: string): string {
