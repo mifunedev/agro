@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1836-host-run-fixes",
+  "description": "Host run fixes before v0.54.0: the own-brain destroy refusal names the host command, the create output prints the real size, and a missing-node destroy asks no question.",
+  "issue": 1836,
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Fix the destroy and create messages of a docker node",
+      "description": "As an operator, I want each refusal and each create report of a docker node to state the real fact and the next command. Then I do not guess the host command, the size, or whether the node exists.",
+      "acceptanceCriteria": [
+        "Inside a brain, `agro node destroy <this brain> --provider docker --keep-volume` exits 1 and prints `agro node destroy: refusing to destroy brain <name> inside a brain: only the host creates, recreates, or destroys a brain; run agro node destroy <name> --provider docker --keep-volume on the host`. Without `--keep-volume`, the printed command has no `--keep-volume`. A test in `hands-docker.test.ts` pins both lines.",
+        "The human create output of a docker node prints `size: <label>` in place of `spec: <spec>`. The label is the SIZE column label of `agro node list`. A create with `--memory 640m` prints `size: 2c/640m`. A create with no override prints `size: n4`. Tests pin both lines.",
+        "`agro node destroy <missing> --provider docker`, with no container, no hand volume, and no fork image for that name, asks no question, prints `agro node destroy: no docker hand named <missing>`, and exits 1. A test asserts that the confirm function received no question.",
+        "When a hand volume stays for a missing name, the same command asks no question, prints the current kept-volume message, and exits 1. A test pins the message.",
+        "When a fork image stays for a missing name, the confirmation prompt still runs before the removal of the image. A test pins the prompt.",
+        "`CHANGELOG.md` has one `### Fixed` entry under `## [Unreleased]` of 250 characters or less that links issue #1836.",
+        "`git diff --name-only origin/development` lists none of the nine hashed routing files and not `cases.json`.",
+        "`pnpm typecheck`, `pnpm build:harness`, and `npx vitest run .agro/cli` exit 0, apart from the failures in `evidence/baseline.md`."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Record the manual review",
+      "description": "As a reviewer, I want a command transcript of the changed paths. The PR then shows the behavior through the entry point that a user types.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/host-run-fixes/evidence/manual-review.md` holds the command, output, and exit status of `pnpm build:harness` and of `node .agro/cli/dist/agro.js node destroy e26-missing-<hex> --provider docker` with a new random name. The destroy prints the missing-node line, asks no question, and exits 1.",
+        "Before and after the destroy run, `docker ps -a --filter name=e26-missing-<hex> -q` and `docker volume ls --filter name=e26-missing-<hex> -q` print nothing.",
+        "The transcript states that the tests of US-001 prove the brain-self path and the create path, because a live brain or a live create needs operator approval.",
+        "The run creates no container, no volume, and no image, and touches no protected node."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": ["US-001"],
+      "files": [
+        ".agro/tasks/host-run-fixes/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
