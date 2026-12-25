@@ -256,11 +256,14 @@ With a name, `agro node shell` resolves the name in this order:
   `agro node create --project` sets the expected URL and prints
   `remote <name> pointed <old> -> <new>`.
 - If an unmarked remote differs from the expected URL only in the user,
-  `agro node create --project` adds no mark and exits 1. The command prints
-  the same line as `agro node fetch`, for example:
-  `remote hand-7 points at sandbox@calm-lynx:projects/acme/widget, not mifune@calm-lynx; run: git -C <project> remote set-url hand-7 mifune@calm-lynx:projects/acme/widget`.
+  `agro node create --project` adds no mark and exits 1. The new hand exists,
+  so the command adds a destroy hint to the `agro node fetch` line, for
+  example:
+  `agro node create: remote hand-7 points at sandbox@calm-lynx:projects/acme/widget, not mifune@calm-lynx; run: git -C <project> remote set-url hand-7 mifune@calm-lynx:projects/acme/widget; the hand exists: delete it with agro node destroy calm-lynx --provider console`.
+  This rule applies to docker and console hands.
 - `agro node fetch` refuses a remote with another user and prints the
-  `git remote set-url` command that fixes it.
+  `git remote set-url` command that fixes it. The `fetch` line has no destroy
+  hint.
 - Each verb reaches a console node as the console login user. The login user
   is `loginUser` from the console response. If `loginUser` is absent, the
   login user is `sshUser`. If both are absent, the login user is `sandbox`.
@@ -275,8 +278,9 @@ With a name, `agro node shell` resolves the name in this order:
   `hand <ref>: the console returned an invalid login user "<value>"`. The CLI
   JSON-escapes `<value>`.
 - If `create --project` refuses a new console hand for a malformed login
-  user, the hand stays in the console. The error ends with
-  `; the hand exists: delete it with agro node destroy <alias> --provider console`.
+  user, the hand stays in the console. The hand exists, so the error ends
+  with the destroy hint
+  `; the hand exists: delete it with agro node destroy <name> --provider <provider>`.
 - For a malformed login user, `create` and `describe` exit 0. `create` prints
   `ssh -`, and `create --json` prints `"ssh": null`.
 - exe.dev hands do not change.
