@@ -51,8 +51,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on the changed lines."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Accepted at 8b8f1a06. executed (diff read): node help names <user>@<alias> (loginUser, then sshUser, then sandbox) and <user>@<sshHost>; create line ssh <user@host or ->. lifecycle-commands.md: the console rule, the mifune switch and existing-node default, the proxy user, the malformed-user exit 1, the create --project rewrite of a remote that differs only in the user (any provider), console SSH and remote lines with <user>@; node.md console row and remote lines. CHANGELOG ### Changed under Unreleased, 190 characters, links #1846. executed: ste-check 0 findings on lifecycle-commands.md, node.md, CHANGELOG.md; worker filtered hands.ts findings to changed lines: none. executed (advisor): vitest commands/__tests__ 845/845 exit 0; worker typecheck exit 0. Expected: sandbox-routing.test.ts fails until US-003. | Reopened round 1 (US-001 round 2): create and describe now succeed on a malformed user; the exit-1 verbs are exec, shell, fetch, create --project, update.",
+      "passes": true,
+      "notes": "Accepted at 8b8f1a06. executed (diff read): node help names <user>@<alias> (loginUser, then sshUser, then sandbox) and <user>@<sshHost>; create line ssh <user@host or ->. lifecycle-commands.md: the console rule, the mifune switch and existing-node default, the proxy user, the malformed-user exit 1, the create --project rewrite of a remote that differs only in the user (any provider), console SSH and remote lines with <user>@; node.md console row and remote lines. CHANGELOG ### Changed under Unreleased, 190 characters, links #1846. executed: ste-check 0 findings on lifecycle-commands.md, node.md, CHANGELOG.md; worker filtered hands.ts findings to changed lines: none. executed (advisor): vitest commands/__tests__ 845/845 exit 0; worker typecheck exit 0. Expected: sandbox-routing.test.ts fails until US-003. | Reopened round 1 (US-001 round 2): create and describe now succeed on a malformed user; the exit-1 verbs are exec, shell, fetch, create --project, update. | Round 1 accepted 761c27d6: lifecycle-commands.md lists exec, shell, fetch, create --project, update as the exit-1 verbs, create and describe exit 0 with ssh - or \"ssh\": null, the JSON-escaped value, and proxy nodes never refused. executed: ste-check 0 findings; vitest commands/__tests__ 850/850 (worker).",
       "dependsOn": [
         "US-001"
       ],
@@ -63,7 +63,7 @@
         ".agro/skills/agro/references/node.md",
         "CHANGELOG.md"
       ],
-      "commit": "8b8f1a06",
+      "commit": "761c27d6",
       "rounds": 1
     },
     {
