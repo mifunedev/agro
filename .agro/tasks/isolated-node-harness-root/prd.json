@@ -19,8 +19,8 @@
         "`ste-check.sh` exits 0 on `AGENTS.md`, `docs/security-considerations.md`, `docs/harnesses/antigravity-cli.md`, and `.agro/skills/git/SKILL.md`. The finding count of `.agro/skills/health-check/SKILL.md` does not increase from 50."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Commits 10711bab and 9698a95a. Criteria 1-3, 5, 6: reasoned, advisor read the diff. Criterion 4: executed, git grep printed no line, exit 1. Criterion 7: executed, ste-check.sh exit 0 on the four files; health-check stays at 50 findings. Decision: the glossary also names the docker brain root $HOME/.agro/workspaces/harness.",
       "dependsOn": [],
       "files": [
         "AGENTS.md",
@@ -28,7 +28,8 @@
         "docs/harnesses/antigravity-cli.md",
         ".agro/skills/git/SKILL.md",
         ".agro/skills/health-check/SKILL.md"
-      ]
+      ],
+      "commit": "9698a95a8359ca714d484357ce07c1505abdced6"
     },
     {
       "id": "US-002",
@@ -46,8 +47,8 @@
         "`ste-check.sh` exits 0 on `.agro/skills/supervisor/SKILL.md`. The finding count of `.agro/skills/herdr/SKILL.md` does not increase from 8."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Criteria 1-3: executed, vitest supervisor-skill.test.ts exit 0, 11 passed. Criterion 4: executed, the test file against the origin/development skill gives 11 failed (11). Criteria 5-7: reasoned, advisor read the diff. Criterion 8: executed, entry is 198 characters. Criterion 9: executed, supervisor exit 0; herdr stays at 8 findings.",
       "dependsOn": [
         "US-001"
       ],
@@ -56,7 +57,8 @@
         ".agro/skills/herdr/SKILL.md",
         ".agro/scripts/__tests__/supervisor-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "e8adcab923cd64c6e94207adbc7748914004ad6a"
     },
     {
       "id": "US-003",
@@ -70,15 +72,16 @@
         "`ste-check.sh` exits 0 on `.agro/skills/supervisor/SKILL.md`."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Criteria 1, 3, 4: executed, vitest supervisor-skill.test.ts exit 0, 11 passed. Criterion 2: reasoned, advisor read the diff; source is the tool schema in the agy 1.6.4 binary, no live agy session ran. Criterion 5: executed, ste-check.sh exit 0.",
       "dependsOn": [
         "US-002"
       ],
       "files": [
         ".agro/skills/supervisor/SKILL.md",
         ".agro/scripts/__tests__/supervisor-skill.test.ts"
-      ]
+      ],
+      "commit": "a1b7442e70e395f890c2866a68f0f6d795f32b51"
     },
     {
       "id": "US-004",
@@ -90,14 +93,15 @@
         "The transcript changes no file outside the evidence folder and starts no agent."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Criteria 1, 2: executed, advisor read the transcript; the root block printed /home/exedev/.agro/workspaces/harness. Criterion 3: executed, git status is clean; the commit holds one evidence file. Integrated gates at 721a04b9: build 0, typecheck 0 (first run was killed with 137 under parallel load, rerun alone passed), link check 0, 40 local links resolve, full suite in 2 shards has only the 7 baseline zsh failures. Deviations: verification ran in the task worktree, because the main checkout has an operator change in agro.json. Boundary: no reverse Herdr sends, /escalate --supervisor, inherited destinations, relays, or Slack bypass.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
         ".agro/tasks/isolated-node-harness-root/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "721a04b9e1b59d7f813ebbd6b89c188674f7dfbf"
     }
   ],
   "pr": 1851
