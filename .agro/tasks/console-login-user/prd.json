@@ -51,8 +51,8 @@
         "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on the changed lines."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at 8b8f1a06. executed (diff read): node help names <user>@<alias> (loginUser, then sshUser, then sandbox) and <user>@<sshHost>; create line ssh <user@host or ->. lifecycle-commands.md: the console rule, the mifune switch and existing-node default, the proxy user, the malformed-user exit 1, the create --project rewrite of a remote that differs only in the user (any provider), console SSH and remote lines with <user>@; node.md console row and remote lines. CHANGELOG ### Changed under Unreleased, 190 characters, links #1846. executed: ste-check 0 findings on lifecycle-commands.md, node.md, CHANGELOG.md; worker filtered hands.ts findings to changed lines: none. executed (advisor): vitest commands/__tests__ 845/845 exit 0; worker typecheck exit 0. Expected: sandbox-routing.test.ts fails until US-003.",
       "dependsOn": [
         "US-001"
       ],
@@ -62,7 +62,8 @@
         "docs/lifecycle-commands.md",
         ".agro/skills/agro/references/node.md",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "8b8f1a06"
     },
     {
       "id": "US-003",
