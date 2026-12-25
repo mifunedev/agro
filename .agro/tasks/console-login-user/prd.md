@@ -11,7 +11,7 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] `toNode` in `.agro/cli/src/lib/console-api.ts` reads `loginUser`. If `loginUser` is absent, `toNode` reads `sshUser`. If both are absent, the user is `sandbox`.
-- [ ] A user value that does not match `^[a-z_][a-z0-9_-]{0,31}$` is malformed. The provider rejects it for each verb that resolves one node (`create`, `get`, `ssh`, `exec`, `shell`, `fetch`, `create --project`) with exit 1 and the message `hand <ref>: the console returned an invalid login user "<value>"`. `node list` keeps the row and prints `ssh -`; `node list --json` writes `"ssh": null` for the row.
+- [ ] A user value that does not match `^[a-z_][a-z0-9_-]{0,31}$` is malformed. The provider rejects it for each verb that resolves one node (`create`, `exec`, `shell`, `fetch`, `create --project`) with exit 1 and the message `hand <ref>: the console returned an invalid login user "<value>"`. `node list` and `node list --json` keep the row and its keys; `node list` has no `ssh` field.
 - [ ] `toHand` in `.agro/cli/src/lib/hands/console-provider.ts` builds `sshDest` as `<user>@<alias>` over Tailscale and `<user>@<sshHost>` without an alias. A node with `sshProxy` keeps `<proxy.user>@<proxy.host>`.
 - [ ] A test reaches a node with `loginUser: "mifune"` as `mifune@<alias>`, a node with only `sshUser: "sandbox"` as `sandbox@<alias>`, and a node with neither field as `sandbox@<alias>`.
 - [ ] Failure environment, fresh `known_hosts`: the ssh argv for a `mifune` node still has `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=<id>` (or `<id>.tailscale`) and `-- mifune@<host>`.
