@@ -99,15 +99,16 @@
         "The transcript makes no live console call and starts no server. It passes each environment value inline on the command."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at d6bffa21 (advisor read the transcript). executed (worker): pnpm run build:harness exit 0; node .agro/cli/dist/agro.js node --help exit 0, quoted lines name <user>@<alias> (loginUser, then sshUser, then sandbox), <user>@<sshHost>, ssh <user@host or ->, sudo passwd <user>. executed: vitest console-provider + hands + hands-project + shell-hand 571/571 exit 0, with the test names for each case. reasoned: no live console call, no server, no environment values, no env file. ste-check 0 findings.",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
         ".agro/tasks/console-login-user/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "d6bffa21"
     }
   ],
   "pr": 1846
