@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import type { LifecycleRunner, RunResult } from "../../execution/runner.js";
@@ -1688,6 +1689,121 @@ describe("docker provider lifecycle verbs", () => {
   });
 });
 
+const OPERATIONS = [
+  { verb: "create", profile: "base" },
+  { verb: "create", profile: "hand" },
+  { verb: "create", profile: "brain" },
+  { verb: "fork", profile: "base" },
+  { verb: "fork", profile: "hand" },
+] as const;
+const ADMISSION_OUTCOMES = ["admitted", "refused before launch", "removed after launch"] as const;
+
+interface AdmissionCase {
+  operation: (typeof OPERATIONS)[number];
+  hostBytes: bigint;
+  memoryMiB: bigint;
+  capsBeforeLaunch: bigint[];
+  capsAfterLaunch: bigint[];
+  vanishedAt: number | null;
+}
+
+const MIB_BYTES = 1024n ** 2n;
+const GIB_BYTES = 1024n ** 3n;
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_MEMORY_MIB = MAX_SAFE;
+const MAX_HOST_BYTES = MAX_SAFE / 3n;
+const MILLION = 1_000_000n;
+
+const sum = (values: bigint[]) => values.reduce((total, value) => total + value, 0n);
+const fitsHost = (total: bigint, hostBytes: bigint) => 4n * total <= 3n * hostBytes;
+const isNearLimit = (total: bigint, hostBytes: bigint) => {
+  const quarterBytesOver = 4n * total - 3n * hostBytes;
+  return quarterBytesOver >= -8n && quarterBytesOver <= 8n;
+};
+const copyBytes = (verb: "create" | "fork") => (verb === "fork" ? GIB_BYTES : 0n);
+
+function capsTotalling(total: bigint, millionths: bigint[]): bigint[] {
+  const caps = millionths.map((share) => (total * share) / (MILLION * BigInt(millionths.length)));
+  return [...caps, total - sum(caps)];
+}
+
+const memoryUpTo = (maxMiB: bigint) =>
+  fc.oneof(
+    fc.bigInt(512n, 65_536n),
+    fc.bigInt(512n, maxMiB),
+    fc.bigInt(1n, maxMiB / 1024n).map((gib) => gib * 1024n),
+  );
+const millionthsUpTo = (maxLength: number) => fc.array(fc.bigInt(0n, MILLION), { maxLength });
+const bytesOverLimit = fc.bigInt(-1n, 2n);
+const anyOperationAndHost = {
+  operation: fc.constantFrom(...OPERATIONS),
+  hostBytes: fc.oneof(fc.bigInt(1n, MAX_HOST_BYTES), fc.bigInt(1n, 256n * GIB_BYTES)),
+  vanishedAt: fc.option(fc.nat(8), { freq: 2 }),
+};
+
+const nearLimitCase: fc.Arbitrary<AdmissionCase> = fc
+  .record({
+    ...anyOperationAndHost,
+    memoryMiB: memoryUpTo(MAX_HOST_BYTES / MIB_BYTES),
+    millionths: millionthsUpTo(7),
+    overBeforeLaunch: bytesOverLimit,
+    overAfterLaunch: bytesOverLimit,
+  })
+  .map(({ millionths, overBeforeLaunch, overAfterLaunch, ...scenario }) => {
+    const requested = scenario.memoryMiB * MIB_BYTES;
+    const roomForOthers = (3n * scenario.hostBytes) / 4n - requested;
+    const roomBeforeLaunch = roomForOthers - copyBytes(scenario.operation.verb);
+    return {
+      ...scenario,
+      capsBeforeLaunch: capsTotalling(roomBeforeLaunch + overBeforeLaunch, millionths),
+      capsAfterLaunch: [requested, ...capsTotalling(roomForOthers + overAfterLaunch, millionths)],
+    };
+  })
+  .filter(({ capsBeforeLaunch, capsAfterLaunch }) => [...capsBeforeLaunch, ...capsAfterLaunch].every((cap) => cap >= 0n));
+
+const anyCase: fc.Arbitrary<AdmissionCase> = fc
+  .record({ ...anyOperationAndHost, memoryMiB: memoryUpTo(MAX_MEMORY_MIB), millionths: millionthsUpTo(8) })
+  .map(({ millionths, ...scenario }) => {
+    const capsBeforeLaunch = millionths.map((share) => (scenario.hostBytes * share) / MILLION);
+    return { ...scenario, capsBeforeLaunch, capsAfterLaunch: [scenario.memoryMiB * MIB_BYTES, ...capsBeforeLaunch] };
+  });
+
+const admissionCase = fc.oneof({ weight: 3, arbitrary: nearLimitCase }, { weight: 1, arbitrary: anyCase });
+
+function capListing(caps: bigint[], vanishedAt: number | null, idPrefix: string) {
+  const replies = caps.map((cap) => ok(`${cap}\n`));
+  if (vanishedAt !== null) replies.splice(vanishedAt, 0, noObject("vanished"));
+  return replies.map((reply, index) => ({ id: `${idPrefix}${index}`.padEnd(64, "a"), reply }));
+}
+
+async function admissionOutcome(scenario: AdmissionCase): Promise<string> {
+  const { verb, profile } = scenario.operation;
+  const creates = verb === "create";
+  const [name, image, id] = creates ? ["alpha", IMAGE, ID] : ["copy", FORK_IMAGE, ID2];
+  const memory = scenario.memoryMiB % 1024n === 0n ? `${scenario.memoryMiB / 1024n}g` : `${scenario.memoryMiB}m`;
+  const argv = withLimits(runArgv(name, "n4", ["-p", "127.0.0.1::22"], image, profile), "2", memory);
+  const listings = [
+    capListing(scenario.capsBeforeLaunch, scenario.vanishedAt, "e"),
+    capListing(scenario.capsAfterLaunch, scenario.vanishedAt, "f"),
+  ];
+  const script: Script = {
+    ...CLEANUP_OK,
+    [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", profile }),
+    [INFO]: ok(`${scenario.hostBytes} 32\n`),
+    [IDS]: listings.map((listing) => ok(listing.map((container) => container.id).join("\n"))),
+    ...Object.fromEntries(listings.flat().map((container) => [mems(container.id), container.reply])),
+    [key(...argv)]: ok(`${id}\n`),
+  };
+  const { provider, calls } = setup(creates ? createScript(name, script) : forkScript(script));
+  const result = creates
+    ? await provider.create({ name, memory, dockerProfile: profile }, silent)
+    : await provider.fork("alpha", { name, memory }, silent);
+  if (result.ok) return "admitted";
+  if (!result.error.startsWith("refusing n4: hand memory caps would total")) return result.error;
+  if (mutations(calls).length === 0) return "refused before launch";
+  return mutations(calls).includes(`rm -f ${id}`) ? "removed after launch" : "left after refusal";
+}
+
 describe("docker provider admission", () => {
   it("removes a new hand when the post-run admission sum exceeds the limit", async () => {
     const name = "alpha";
@@ -1757,6 +1873,47 @@ describe("docker provider admission", () => {
     });
     expect(dockerRuns(calls)).toEqual([]);
   });
+
+  it("admits a create whose total is exactly 75% of host memory", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [INFO]: ok(`${24 * GIB} 32\n`),
+        [IDS]: ok(`${ID2}\n`),
+        [mems(ID2)]: ok(`${10 * GIB}\n`),
+        [hostRun(name, "n8")]: ok(`${ID}\n`),
+      }),
+    );
+    expect((await provider.create({ name, spec: "n8" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toHaveLength(1);
+  });
+
+  it("agrees with an exact integer oracle for create and fork", async () => {
+    const seen: string[] = [];
+    const planningNearLimit: boolean[] = [];
+    const recheckNearLimit: boolean[] = [];
+    await fc.assert(
+      fc.asyncProperty(admissionCase, async (scenario) => {
+        const { operation, hostBytes, memoryMiB, capsBeforeLaunch, capsAfterLaunch } = scenario;
+        const totalBeforeLaunch = sum(capsBeforeLaunch) + memoryMiB * MIB_BYTES + copyBytes(operation.verb);
+        const totalAfterLaunch = sum(capsAfterLaunch);
+        const launches = fitsHost(totalBeforeLaunch, hostBytes);
+        const outcomeAfterLaunch = fitsHost(totalAfterLaunch, hostBytes) ? "admitted" : "removed after launch";
+        const expected = launches ? outcomeAfterLaunch : "refused before launch";
+        planningNearLimit.push(isNearLimit(totalBeforeLaunch, hostBytes));
+        if (launches) recheckNearLimit.push(isNearLimit(totalAfterLaunch, hostBytes));
+        seen.push(`${operation.verb} ${expected}`);
+        expect(await admissionOutcome(scenario)).toBe(expected);
+      }),
+      { seed: 20261225, numRuns: 2000 },
+    );
+    for (const nearLimit of [planningNearLimit, recheckNearLimit]) {
+      expect(nearLimit.filter(Boolean).length).toBeGreaterThanOrEqual(nearLimit.length / 2);
+    }
+    for (const label of ["create", "fork"].flatMap((verb) => ADMISSION_OUTCOMES.map((outcome) => `${verb} ${outcome}`))) {
+      expect(seen.filter((entry) => entry === label).length, label).toBeGreaterThan(100);
+    }
+  }, 30_000);
 });
 
 describe("docker provider owner nonce", () => {
