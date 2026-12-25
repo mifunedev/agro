@@ -18,6 +18,7 @@ Status: DRAFT
 - [ ] Failure environment, stored git remote: with a remote `hand-<index>` at `sandbox@<alias>:projects/<owner>/<repo>` and `loginUser: "mifune"`, `node fetch` exits 1 and prints `git -C <project> remote set-url hand-<index> mifune@<alias>:projects/<owner>/<repo>`. `node create --project` sets the URL only of a remote that the CLI marked, and prints the previous URL. For an unmarked remote that differs only in the user, `node create --project` exits 1, prints the same `git remote set-url` command, and adds no mark.
 - [ ] When `create --project` refuses a new hand for its login user, the error states that the hand exists and names `agro node destroy <name> --provider console`.
 - [ ] The desktop next step and the help name the login user of the hand, not the fixed user `sandbox`.
+- [ ] When `create --project` refuses a stale unmarked remote after it creates the hand, the error states that the hand exists and names `agro node destroy <name> --provider <provider>`.
 - [ ] Failure environment, `--json` caller: `node create --provider console --json` and `node list --provider console --json` keep each key and its type; the `ssh` value is `ssh mifune@<alias>` for a running `mifune` node.
 - [ ] Every test uses the fake console deps. No test and no command makes a live console call.
 - [ ] `pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/console-provider.test.ts .agro/cli/src/commands/__tests__` exits 0, and `pnpm run typecheck` exits 0.
