@@ -1709,8 +1709,9 @@ interface AdmissionCase {
 
 const MIB_BYTES = 1024n ** 2n;
 const GIB_BYTES = 1024n ** 3n;
-const MAX_MEMORY_MIB = BigInt(Number.MAX_SAFE_INTEGER);
-const MAX_HOST_BYTES = MAX_MEMORY_MIB / 3n;
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+const MAX_MEMORY_MIB = MAX_SAFE;
+const MAX_HOST_BYTES = MAX_SAFE / 3n;
 const MILLION = 1_000_000n;
 
 const sum = (values: bigint[]) => values.reduce((total, value) => total + value, 0n);
@@ -1889,20 +1890,26 @@ describe("docker provider admission", () => {
 
   it("agrees with an exact integer oracle for create and fork", async () => {
     const seen: string[] = [];
-    let nearLimitRuns = 0;
+    const planningNearLimit: boolean[] = [];
+    const recheckNearLimit: boolean[] = [];
     await fc.assert(
       fc.asyncProperty(admissionCase, async (scenario) => {
         const { operation, hostBytes, memoryMiB, capsBeforeLaunch, capsAfterLaunch } = scenario;
         const totalBeforeLaunch = sum(capsBeforeLaunch) + memoryMiB * MIB_BYTES + copyBytes(operation.verb);
-        const outcomeAfterLaunch = fitsHost(sum(capsAfterLaunch), hostBytes) ? "admitted" : "removed after launch";
-        const expected = fitsHost(totalBeforeLaunch, hostBytes) ? outcomeAfterLaunch : "refused before launch";
-        if (isNearLimit(totalBeforeLaunch, hostBytes)) nearLimitRuns += 1;
+        const totalAfterLaunch = sum(capsAfterLaunch);
+        const launches = fitsHost(totalBeforeLaunch, hostBytes);
+        const outcomeAfterLaunch = fitsHost(totalAfterLaunch, hostBytes) ? "admitted" : "removed after launch";
+        const expected = launches ? outcomeAfterLaunch : "refused before launch";
+        planningNearLimit.push(isNearLimit(totalBeforeLaunch, hostBytes));
+        if (launches) recheckNearLimit.push(isNearLimit(totalAfterLaunch, hostBytes));
         seen.push(`${operation.verb} ${expected}`);
         expect(await admissionOutcome(scenario)).toBe(expected);
       }),
       { seed: 20261225, numRuns: 2000 },
     );
-    expect(nearLimitRuns).toBeGreaterThanOrEqual(seen.length / 2);
+    for (const nearLimit of [planningNearLimit, recheckNearLimit]) {
+      expect(nearLimit.filter(Boolean).length).toBeGreaterThanOrEqual(nearLimit.length / 2);
+    }
     for (const label of ["create", "fork"].flatMap((verb) => ADMISSION_OUTCOMES.map((outcome) => `${verb} ${outcome}`))) {
       expect(seen.filter((entry) => entry === label).length, label).toBeGreaterThan(100);
     }
