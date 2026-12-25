@@ -194,7 +194,8 @@ function isBelowDesktopSpec(spec: string | undefined): boolean {
 }
 
 function invalidLoginUser(user: string): string {
-  return `the console returned an invalid login user ${JSON.stringify(user)}`;
+  const escaped = JSON.stringify(user).replace(/[^\x20-\x7e]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return `the console returned an invalid login user ${escaped}`;
 }
 
 function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {

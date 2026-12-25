@@ -520,6 +520,16 @@ describe("console provider login user", () => {
     if (resolved.ok) expect(resolved.value.sshError).not.toMatch(/[\u0000-\u001f]/);
   });
 
+  it("escapes DEL, C1 controls, bidi overrides, and astral characters of a malformed login user", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ loginUser: "a\u009b31m\u007fb\u202ec\u00e9\u{1f600}" }) } }]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved).toMatchObject({
+      ok: true,
+      value: { sshError: 'the console returned an invalid login user "a\\u009b31m\\u007fb\\u202ec\\u00e9\\ud83d\\ude00"' },
+    });
+    if (resolved.ok) expect(resolved.value.sshError).toMatch(/^[\x20-\x7e]*$/);
+  });
+
   it("reaches a proxy node as the proxy user whatever its login user is", async () => {
     const { provider } = fakeConsole([
       {
