@@ -115,10 +115,13 @@ envelope — `{"event":"pane.agent_status_changed","data":{...}}` — so read
 `.data`, not `.result`. Only `wait agent-status` accepts `done`; `agent wait`
 does not.
 
-**Start a new agent in its own pane** (everything after `--` is the argv):
+**Start a new agent in its own pane** (everything after `--` is the argv).
+Replace `<harness root>` in this example and the next one with the path that the
+root block in [`/supervisor` § Harness folder and operator
+rules](../supervisor/SKILL.md#harness-folder-and-operator-rules) prints:
 
 ```bash
-herdr agent start reviewer --cwd "$HOME/harness" --split right -- claude
+herdr agent start reviewer --cwd "<harness root>" --split right -- claude
 ```
 
 **Open a worktree as a workspace.** AGRO automation worktrees live under
@@ -128,7 +131,7 @@ opening an existing harness worktree over letting Herdr create one, so
 
 ```bash
 herdr worktree list --json | jq -r '.result.worktrees[] | "\(.branch // "detached")\t\(.path)"'
-herdr worktree open --cwd "$HOME/harness" --path .worktrees/bug/715-pi-langfuse-shutdown --no-focus
+herdr worktree open --cwd "<harness root>" --path .worktrees/bug/715-pi-langfuse-shutdown --no-focus
 ```
 
 Pass `--no-focus` on anything you create in the background — stealing focus
