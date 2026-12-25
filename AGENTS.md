@@ -115,7 +115,9 @@ cross the isolated-node boundary or make persistent work depend on an attached t
   through `agro node --provider console --operator` or the credentials fallback.
 - **harness folder** means the harness repo root on the current isolated node. In a
   container sandbox, the root is `$HOME/harness`. On a dedicated VM, the root is
-  `$HOME/.agro/workspaces/harness`. In a sandbox on the new image, the login user is
+  `$HOME/.agro/workspaces/harness`. A docker brain that
+  `agro node create --profile brain` makes also uses `$HOME/.agro/workspaces/harness`.
+  In a sandbox on the new image, the login user is
   `mifune` and the root is `/home/mifune/harness`. An older sandbox keeps
   `/home/sandbox/harness` until a recreate on the new image. The new image
   keeps the symlink `/home/sandbox` for one release. See
