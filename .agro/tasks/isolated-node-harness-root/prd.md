@@ -1,6 +1,6 @@
 # PRD: Isolated node boundary and harness repo root
 
-Status: DRAFT
+Status: APPROVED
 
 ## User Stories
 
@@ -145,3 +145,10 @@ None
 - [ ] All CI checks of the PR pass.
 
 ## Lessons
+
+- **A docker brain also uses the VM path.** Evidence: `docs/lifecycle-commands.md` puts its workspace at `~/.agro/workspaces/harness`. Outcome: fixed in this PR. The root block tests both folders, and the glossary names the docker brain.
+- **`NotificationTimeoutSeconds` does not stop a command.** Evidence: the tool schema in `agy` 1.6.4 says that the system reports a command that "is still running". Outcome: fixed in this PR. The skill tells the supervisor to stop the task with `manage_task` `kill`.
+- **A harness folder does not prove isolation.** Evidence: a laptop host has the same `~/.agro/workspaces/harness` folder. Outcome: fixed in this PR. Without a container marker, the skill requires an operator statement.
+- **Seven `zsh` tests fail on a VM without `zsh`.** Evidence: `evidence/baseline.md` and `spawnSync zsh ENOENT`. Outcome: dropped, because CI installs `zsh` and runs these tests.
+- **A typecheck beside two test shards exited with code 137.** Evidence: this VM has 4 GB of memory and no swap, and the same command alone exited 0. Outcome: dropped, because this is tooling friction on one VM.
+- **The code review found no defect to repair.** Evidence: the advisor read the full diff at `721a04b9`. Outcome: dropped, because no action remains.
