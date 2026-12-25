@@ -393,7 +393,7 @@ request at a time. It sends the next request after the console returns the
 node id of the previous hand. A refusal without a node id stops the later
 requests. The waits run at the same time. Then \`create\` prints one line for
 each hand with a node id, in request order:
-\`hand <index> alias <alias> status <status> ssh <sandbox@host or ->\`. With
+\`hand <index> alias <alias> status <status> ssh <user@host or ->\`. With
 \`--desktop\`, each line adds \`desktop <rdpAddress>\` or
 \`desktop not listening\`, and the next steps follow once. With \`--json\`,
 \`create\` prints one JSON line for each hand in request order. A hand whose
@@ -605,11 +605,12 @@ https://github.com/<owner>/<repo>.git on the hand with the hand's own git
 credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
 runs \`git fetch hand-<index>\` in the brain project. For console hands, SSH
-connects to sandbox@<alias> over Tailscale. The alias is the tailnet name of
-the hand. If the hand has no alias, SSH connects to the console SSH host. The
-brain must be in the same tailnet as the hand. The first connection can ask
-for a one-time Tailscale SSH check in a browser. SSH waits until the check
-completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
+connects to <user>@<alias> over Tailscale. The user is loginUser from the
+console, else sshUser, else sandbox. The alias is the tailnet name of the
+hand. If the hand has no alias, SSH connects to <user>@<sshHost>, the console
+SSH host. The brain must be in the same tailnet as the hand. The first
+connection can ask for a one-time Tailscale SSH check in a browser. SSH waits
+until the check completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
 For docker hands, it connects to <user>@<container name> or <user>@127.0.0.1
 on the published port in a login shell. The user is the agro.node.user label
 of the container, or sandbox for an older node without the label. SSH uses the
