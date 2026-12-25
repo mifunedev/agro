@@ -21,8 +21,8 @@
         "`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/console-provider.test.ts .agro/cli/src/commands/__tests__` exits 0, and `pnpm run typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Accepted at b477d76d (worker commits c1ff3fa0, b477d76d). executed: worker red runs (22 new tests failed before the fix; shell-hand malformed case failed before b477d76d). executed (advisor): vitest console-provider + commands/__tests__ + lifecycle 990/990 exit 0; typecheck exit 0. executed (diff read): toNode loginUser -> sshUser -> sandbox; USER_NAME exported from node-user.ts, one rule; toHand builds <user>@<alias> or <user>@<sshHost>, keeps <proxy.user>@<proxy.host>, and for a malformed user sets sshDest null and sshError; resolve and awaitRunning reject a malformed user (create, fork, exec, fetch, create --project, update); node shell prints sshError and exits 1 (lifecycle.ts). executed (tests): mifune/sandbox/neither; ssh argv keeps accept-new and HostKeyAlias; fetch with stored sandbox@ remote prints set-url to mifune@; create --project sets the URL when only the user differs (pointRemote onlyUserDiffers, both providers) and prints the previous URL; create/list --json keep keys and types, ssh = ssh mifune@<alias>. reasoned: tests use fake console deps; no live call. Amended (2d883b29): no get or ssh verb exists; node list has no ssh field, so the criterion is keep the row and its keys. Round 1 = the node shell gap, files widened to lifecycle.ts, provider.ts, lifecycle.test.ts. The worker first appended a test with a heredoc, reverted it with git checkout, and redid it with Edit before any commit; no guard was involved.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/console-api.ts",
@@ -35,7 +35,9 @@
         ".agro/cli/src/commands/lifecycle.ts",
         ".agro/cli/src/lib/hands/provider.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts"
-      ]
+      ],
+      "commit": "b477d76d",
+      "rounds": 1
     },
     {
       "id": "US-002",
