@@ -1411,6 +1411,8 @@ function placeProject(
   retarget: boolean,
 ): number {
   if (slug === undefined) return 0;
+  const refusal = sshRefusal(hand, hand.id);
+  if (refusal !== undefined) return failed(io, prefix, refusal);
   const { sshDest, remoteName } = hand;
   if (sshDest === null || remoteName === null) {
     io.stderr(`${prefix}: hand ${hand.id} has no SSH host or index\n`);
@@ -1471,11 +1473,17 @@ export function execOnBase(
   return { ok: true, status: result.status ?? 255 };
 }
 
+export function sshRefusal(hand: Hand, ref: string): string | undefined {
+  return hand.sshError === undefined ? undefined : `hand ${ref}: ${hand.sshError}`;
+}
+
 function handSsh(
   provider: HandProvider,
   hand: Hand,
   ref = handName(hand),
 ): { ok: true; sshDest: string } | { ok: false; error: string } {
+  const refusal = sshRefusal(hand, ref);
+  if (refusal !== undefined) return { ok: false, error: refusal };
   if (isDockerHandProvider(provider) && isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
   return { ok: true, sshDest: hand.sshDest };

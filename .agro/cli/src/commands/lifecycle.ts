@@ -196,12 +196,14 @@ function sshToHand(
   opts: ShellCommandOptions,
   row: ListedHand,
   sshOptions: (hand: ListedHand["hand"]) => string[],
+  sshRefusal: (hand: ListedHand["hand"], ref: string) => string | undefined,
   io: LifecycleIO,
 ): number {
   const name = handName(row.hand);
   const dest = row.hand.sshDest;
-  if (row.hand.sshError !== undefined) {
-    io.stderr(`${row.hand.sshError}\n`);
+  const refusal = sshRefusal(row.hand, name);
+  if (refusal !== undefined) {
+    io.stderr(`${refusal}\n`);
     return 1;
   }
   if (dest === null) {
@@ -243,7 +245,7 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   const explicitHand = opts.provider !== undefined || operator;
   const sandbox = !explicitHand && registeredSandbox(name);
   if (sandbox) resolveSandboxTarget(opts, `${opts.bin} node shell`);
-  const { allHandSources, execOnBase, handsNamed, isBase, listAllHands, providersOf, sshOptions, stoppedBase } = await import("./hands.js");
+  const { allHandSources, execOnBase, handsNamed, isBase, listAllHands, providersOf, sshOptions, sshRefusal, stoppedBase } = await import("./hands.js");
   const sources = (opts.handSources?.(operator) ?? allHandSources(io, {}, opts.bin, operator)).filter(
     (source) => opts.provider === undefined || source.provider === opts.provider,
   );
@@ -263,7 +265,7 @@ export async function runShellCommand(opts: ShellCommandOptions, io: LifecycleIO
   if (matches.length === 1 && matches[0].provider === "docker" && isBase(matches[0].hand)) {
     return shellToBase(opts, matches[0], { execOnBase, stoppedBase }, io);
   }
-  if (matches.length === 1) return sshToHand(opts, matches[0], sshOptions, io);
+  if (matches.length === 1) return sshToHand(opts, matches[0], sshOptions, sshRefusal, io);
   const sandboxes = listEntries();
   const hands = fanOut.rows.map((row) => handName(row.hand));
   const failed = fanOut.failures.map((failure) => failure.provider);

@@ -15,7 +15,7 @@ import {
 } from "../console-api.js";
 import { USER_NAME } from "../node-user.js";
 import { LOCAL_SSH_KEY_MISSING } from "./console-check.js";
-import { HAND_PROFILES, handName, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
+import { HAND_PROFILES, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
 
 const NO_NODE_ID = "the console response has no node id";
 const DESTROY_ADMIN_LINE = "destroy needs the admin role in agro-console";
@@ -193,28 +193,23 @@ function isBelowDesktopSpec(spec: string | undefined): boolean {
   return gb !== undefined && Number(gb) < DESKTOP_MIN_SPEC_GB;
 }
 
-function validLoginUser(node: ConsoleNode): boolean {
-  return USER_NAME.test(node.loginUser);
-}
-
-function invalidLoginUser(node: ConsoleNode, ref: string): string {
-  return `hand ${ref}: the console returned an invalid login user "${node.loginUser}"`;
+function invalidLoginUser(user: string): string {
+  return `the console returned an invalid login user ${JSON.stringify(user)}`;
 }
 
 function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
   const viaTailscale = node.sshHost !== null && node.alias !== null;
   const proxy = node.sshHost === null ? (node.sshProxy ?? null) : null;
   const sshHost = node.sshHost !== null ? (viaTailscale ? node.alias : node.sshHost) : (proxy?.host ?? null);
-  const valid = validLoginUser(node);
-  const sshDest = !valid
-    ? null
-    : proxy !== null
+  const userError = proxy === null && !USER_NAME.test(node.loginUser) ? invalidLoginUser(node.loginUser) : undefined;
+  const sshDest =
+    proxy !== null
       ? `${proxy.user}@${proxy.host}`
-      : sshHost === null
+      : sshHost === null || userError !== undefined
         ? null
         : `${node.loginUser}@${sshHost}`;
   const sshPort = proxy !== null && proxy.port !== 22 ? proxy.port : undefined;
-  const hand: Hand = {
+  return {
     id: node.id,
     label: `#${node.orgIndex}`,
     index: node.orgIndex,
@@ -225,11 +220,11 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
     spec: node.spec ?? fallbackSpec,
     sshHost,
     sshDest,
+    ...(userError === undefined ? {} : { sshError: userError }),
     ...(sshPort === undefined ? {} : { sshPort }),
     hostKeyAlias: viaTailscale ? `${node.id}.tailscale` : node.id,
     remoteName: node.orgIndex === null ? null : `hand-${node.orgIndex}`,
   };
-  return valid ? hand : { ...hand, sshError: invalidLoginUser(node, handName(hand)) };
 }
 
 export function createConsoleProvider(
@@ -267,7 +262,6 @@ export function createConsoleProvider(
     const report = (next: ConsoleNode) => onStatus(toHand(next, fallbackSpec));
     report(initial);
     const waited = await waitForRunning(deps, config, initial, requestedAt, report, { pendingOn404: fork !== undefined });
-    if (waited.ok && !validLoginUser(waited.node)) return { ok: false, error: invalidLoginUser(waited.node, waited.node.id) };
     if (waited.ok) return { ok: true, value: toHand(waited.node, fallbackSpec) };
     const last = waited.node;
     if (waited.reason === "request") return { ok: false, error: `hand ${last.id}: ${waited.message}` };
@@ -320,8 +314,7 @@ export function createConsoleProvider(
 
     async resolve(ref) {
       const read = await readNode(ref);
-      if (!read.ok) return read;
-      return validLoginUser(read.value) ? { ok: true, value: toHand(read.value) } : { ok: false, error: invalidLoginUser(read.value, ref) };
+      return read.ok ? { ok: true, value: toHand(read.value) } : read;
     },
 
     async create(request, onStatus) {

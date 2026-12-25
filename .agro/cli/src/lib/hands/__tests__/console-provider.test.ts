@@ -454,7 +454,7 @@ describe("console provider login user", () => {
     sshHost: "203.0.113.10",
     ...fields,
   });
-  const invalid = (value: string) => `hand #7: the console returned an invalid login user "${value}"`;
+  const invalid = (value: string) => `the console returned an invalid login user "${value}"`;
 
   it.each([
     ["loginUser mifune", { loginUser: "mifune", sshUser: "mifune" }, "mifune@otter"],
@@ -500,14 +500,36 @@ describe("console provider login user", () => {
     });
   });
 
-  it.each(["Mifune", "1mifune", "mi fune", "root;rm", "a".repeat(33)])("rejects the malformed login user %s on resolve", async (value) => {
+  it.each(["Mifune", "1mifune", "mi fune", "root;rm", "a".repeat(33)])("resolves a node with the malformed login user %s without an SSH destination", async (value) => {
     const { provider } = fakeConsole([{ status: 200, body: { node: node({ loginUser: value }) } }]);
-    expect(await provider.resolve("#7")).toEqual({ ok: false, error: invalid(value) });
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshHost: "otter", sshDest: null, sshError: invalid(value) } });
   });
 
-  it("rejects a malformed sshUser when loginUser is absent", async () => {
+  it("resolves a node with a malformed sshUser and no loginUser without an SSH destination", async () => {
     const { provider } = fakeConsole([{ status: 200, body: { node: node({ sshUser: "Bad" }) } }]);
-    expect(await provider.resolve("#7")).toEqual({ ok: false, error: invalid("Bad") });
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshDest: null, sshError: invalid("Bad") } });
+  });
+
+  it("escapes control characters of a malformed login user", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ loginUser: "bad\u001b[31m\nuser" }) } }]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved).toMatchObject({
+      ok: true,
+      value: { sshError: 'the console returned an invalid login user "bad\\u001b[31m\\nuser"' },
+    });
+    if (resolved.ok) expect(resolved.value.sshError).not.toMatch(/[\u0000-\u001f]/);
+  });
+
+  it("reaches a proxy node as the proxy user whatever its login user is", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: { node: node({ sshHost: null, loginUser: "Bad User", sshProxy: { host: "ssh.mifune.dev", port: 2222, user: "otter" } }) },
+      },
+    ]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved).toMatchObject({ ok: true, value: { sshDest: "otter@ssh.mifune.dev", sshPort: 2222 } });
+    if (resolved.ok) expect(resolved.value).not.toHaveProperty("sshError");
   });
 
   it("keeps a node with a malformed login user in the list without an SSH destination", async () => {
@@ -518,23 +540,21 @@ describe("console provider login user", () => {
     expect(listed).toMatchObject({
       ok: true,
       value: [
-        { id: UUID, sshHost: "otter", sshDest: null, sshError: 'hand otter: the console returned an invalid login user "Bad"' },
+        { id: UUID, sshHost: "otter", sshDest: null, sshError: invalid("Bad") },
         { id: "n2", sshDest: "mifune@heron" },
       ],
     });
     if (listed.ok) expect(listed.value[1]).not.toHaveProperty("sshError");
   });
 
-  it("fails create when the running node has a malformed login user", async () => {
+  it("creates a node with a malformed login user without an SSH destination", async () => {
     const { provider } = fakeConsole([
       { status: 202, body: { id: UUID, status: "queued" } },
       { status: 200, body: { node: node({ loginUser: "Bad" }) } },
     ]);
-    const reported: (string | null)[] = [];
-    expect(await provider.create({ sshKeyIds: ["k1"] }, (hand) => reported.push(hand.sshDest))).toEqual({
-      ok: false,
-      error: `hand ${UUID}: the console returned an invalid login user "Bad"`,
+    expect(await provider.create({ sshKeyIds: ["k1"] }, () => {})).toMatchObject({
+      ok: true,
+      value: { id: UUID, status: "running", sshDest: null, sshError: invalid("Bad") },
     });
-    expect(reported.at(-1)).toBeNull();
   });
 });

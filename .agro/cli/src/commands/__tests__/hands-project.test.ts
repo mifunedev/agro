@@ -528,6 +528,25 @@ describe("console login user", () => {
     expect(r.calls).toEqual([]);
   });
 
+  it("runs exec on a proxy node as the proxy user whatever its login user is", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const proxied = { ...MALFORMED, sshHost: null, sshProxy: { host: "ssh.mifune.dev", port: 22, user: "otter" } };
+    const h = harness(home, [{ status: 200, body: proxied }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
+    expect(r.calls[0].args).toEqual([...CONSOLE_SSH_OPTIONS, "--", "otter@ssh.mifune.dev", "ls"]);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("escapes a control character of a malformed login user in the exec refusal", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: { ...RUNNING, loginUser: "x\u001b]0;pwn\u0007" } }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe('agro node exec: hand #7: the console returned an invalid login user "x\\u001b]0;pwn\\u0007"\n');
+    expect(r.calls).toEqual([]);
+  });
+
   it("refuses fetch on a malformed login user before any git call", async () => {
     const { home } = brainHome();
     const r = fakeRunner(0, 0);

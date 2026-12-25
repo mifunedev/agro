@@ -2003,11 +2003,36 @@ describe("agro node console login user --json", () => {
     expect(typesOf(row)).toEqual(typesOf(CREATED_JSON));
   });
 
-  it("prints the create JSON line with ssh null and exits 1 on a malformed login user", async () => {
+  it("creates a malformed node and prints the create JSON line with ssh null", async () => {
     const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }]);
-    expect(await runHands(["create", "--provider", "console", "--json"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["create", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
     expect(JSON.parse(h.stdout())).toEqual({ ...CREATED_JSON, ssh: null });
-    expect(h.stderr()).toContain('agro node create: hand u9: the console returned an invalid login user "Bad"\n');
+  });
+
+  it("creates a malformed node and prints ssh host without an SSH call", async () => {
+    const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }]);
+    expect(await runHands(["create", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain("alias: calm-lynx\n");
+  });
+
+  it("describes a malformed node", async () => {
+    const f = fleet([{ status: 200, body: { ...HANDS[0], loginUser: "Bad User" } }]);
+    expect(await runHands(["describe", "--provider", "console", "4", "api work"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("described quiet-otter\n");
+    expect(f.stderr()).toBe("");
+  });
+
+  it("refuses update without --provider on a malformed node before any SSH call", async () => {
+    const ssh: string[][] = [];
+    const runner = fleetRunner();
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "ssh" && !args.includes("exe.dev")) ssh.push(args);
+      return runner.run(cmd, args, opts);
+    };
+    const f = fleet([{ status: 200, body: [{ ...HANDS[0], loginUser: "Bad User" }, HANDS[1]] }], {}, { run });
+    expect(await runHands(["update", "quiet-otter"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe('agro node update: hand quiet-otter: the console returned an invalid login user "Bad User"\n');
+    expect(ssh).toEqual([]);
   });
 
   it("keeps each list key and its type for a mifune node and a malformed node", async () => {
@@ -2033,8 +2058,9 @@ describe("agro node console login user --json", () => {
 
   it("prints ssh - in the create row of a malformed node", async () => {
     const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }, QUEUED, { status: 200, body: MIFUNE_HAND }]);
-    expect(await runHands(["create", "--provider", "console", "--count", "2"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["create", "--provider", "console", "--count", "2"], h.io, h.deps)).toBe(0);
     expect(h.stdout()).toContain("hand 7 alias calm-lynx status running ssh -\n");
+    expect(h.stdout()).toContain("hand 7 alias calm-lynx status running ssh mifune@calm-lynx\n");
   });
 });
 
