@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Changed
+
+- Reach a console node as `loginUser` from the console, then `sshUser`, then `sandbox`, and repoint a marked remote that differs only in the user ([#1846](https://github.com/mifunedev/agro/pull/1846)).
+
 ## [0.55.0] - 2026-12-24
 
 ### Changed

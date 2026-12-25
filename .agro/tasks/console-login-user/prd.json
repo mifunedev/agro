@@ -1,0 +1,118 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1845-console-login-user",
+  "description": "Console nodes use the console login user: the CLI reaches a console node as loginUser, then sshUser, then sandbox, and rejects a malformed value (brief sections 35 and 35a; agro-console #1088).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The console provider reaches a node as its login user",
+      "description": "As an operator, I want the CLI to reach a console node as the login user that the console returns. Then a node with the user `mifune` works, and an older node stays `sandbox`.",
+      "acceptanceCriteria": [
+        "`toNode` in `.agro/cli/src/lib/console-api.ts` reads `loginUser`. If `loginUser` is absent, `toNode` reads `sshUser`. If both are absent, the user is `sandbox`.",
+        "A user value that does not match `^[a-z_][a-z0-9_-]{0,31}$` is malformed. The provider still resolves the node, and a node behind `sshProxy` keeps its proxy destination. For a node without a proxy, each verb that opens SSH (`exec`, `shell`, `fetch`, `create --project`, `update`) exits 1 with `hand <ref>: the console returned an invalid login user <value>`, where `<value>` is the JSON-escaped value. `create` and `describe` succeed, and `create` prints `ssh -` (`\"ssh\": null` with `--json`). `node list` and `node list --json` keep the row and its keys; `node list` has no `ssh` field.",
+        "`toHand` in `.agro/cli/src/lib/hands/console-provider.ts` builds `sshDest` as `<user>@<alias>` over Tailscale and `<user>@<sshHost>` without an alias. A node with `sshProxy` keeps `<proxy.user>@<proxy.host>`.",
+        "A test reaches a node with `loginUser: \"mifune\"` as `mifune@<alias>`, a node with only `sshUser: \"sandbox\"` as `sandbox@<alias>`, and a node with neither field as `sandbox@<alias>`.",
+        "Failure environment, fresh `known_hosts`: the ssh argv for a `mifune` node still has `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=<id>` (or `<id>.tailscale`) and `-- mifune@<host>`.",
+        "Failure environment, stored git remote: with a remote `hand-<index>` at `sandbox@<alias>:projects/<owner>/<repo>` and `loginUser: \"mifune\"`, `node fetch` exits 1 and prints `git -C <project> remote set-url hand-<index> mifune@<alias>:projects/<owner>/<repo>`. `node create --project` sets the URL only of a remote that the CLI marked, and prints the previous URL. For an unmarked remote that differs only in the user, `node create --project` exits 1, prints the same `git remote set-url` command, and adds no mark.",
+        "Failure environment, `--json` caller: `node create --provider console --json` and `node list --provider console --json` keep each key and its type; the `ssh` value is `ssh mifune@<alias>` for a running `mifune` node.",
+        "Every test uses the fake console deps. No test and no command makes a live console call.",
+        "`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/console-provider.test.ts .agro/cli/src/commands/__tests__` exits 0, and `pnpm run typecheck` exits 0.",
+        "When `create --project` refuses a new hand for its login user, the error states that the hand exists and names `agro node destroy <name> --provider console`.",
+        "The desktop next step and the help name the login user of the hand, not the fixed user `sandbox`.",
+        "When `create --project` refuses a stale unmarked remote after it creates the hand, the error states that the hand exists and names `agro node destroy <name> --provider <provider>`."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Accepted at b477d76d (worker commits c1ff3fa0, b477d76d). executed: worker red runs (22 new tests failed before the fix; shell-hand malformed case failed before b477d76d). executed (advisor): vitest console-provider + commands/__tests__ + lifecycle 990/990 exit 0; typecheck exit 0. executed (diff read): toNode loginUser -> sshUser -> sandbox; USER_NAME exported from node-user.ts, one rule; toHand builds <user>@<alias> or <user>@<sshHost>, keeps <proxy.user>@<proxy.host>, and for a malformed user sets sshDest null and sshError; resolve and awaitRunning reject a malformed user (create, fork, exec, fetch, create --project, update); node shell prints sshError and exits 1 (lifecycle.ts). executed (tests): mifune/sandbox/neither; ssh argv keeps accept-new and HostKeyAlias; fetch with stored sandbox@ remote prints set-url to mifune@; create --project sets the URL when only the user differs (pointRemote onlyUserDiffers, both providers) and prints the previous URL; create/list --json keep keys and types, ssh = ssh mifune@<alias>. reasoned: tests use fake console deps; no live call. Amended (2d883b29): no get or ssh verb exists; node list has no ssh field, so the criterion is keep the row and its keys. Round 1 = the node shell gap, files widened to lifecycle.ts, provider.ts, lifecycle.test.ts. The worker first appended a test with a heredoc, reverted it with git checkout, and redid it with Edit before any commit; no guard was involved. | Reopened round 2 (review 1 of PR 1846, 4 in-change defects, one fix each): describe fails on a malformed user; update without --provider prints has no SSH host; a proxy node is rejected though the proxy route does not use the user; the value reaches stderr unescaped. Fix: resolve succeeds; validate only where sshDest uses the user; SSH-opening paths reject through sshError; JSON-escape the value. | Round 2 accepted b3650c3a: resolve and awaitRunning return the hand; toHand keeps the proxy destination and sets sshError only for a non-proxy malformed user; sshRefusal(hand, ref) in hands.ts is the one check, called by handSsh (exec, fetch, update), placeProject (create --project), and sshToHand (shell); the value is JSON-escaped. executed: worker red run 17 failed before the fix; advisor vitest console-provider + commands/__tests__ + lifecycle 997/997 exit 0; typecheck exit 0. | Reopened round 3 (review 2 of PR 1846; brief 33c rule: in-change defects with one fix each): the user-only repoint rewrites and marks unmarked remotes; create --project on a malformed user leaves an orphan hand with no guidance; the desktop next step says sudo passwd sandbox. Dropped: the silent sandbox fallback when the console omits both fields, because the 1088 contract puts loginUser in every response and a console without the field provisions only sandbox. | Round 3 accepted 56543301: pointRemote sets the URL only of a marked remote; an unmarked remote that differs only in the user gives action stale and create --project exits 1 with the shared staleRemote line (same as fetch), no mark; the refused new hand names agro node destroy <alias> --provider console; Hand.loginUser (valid user only) drives desktopNextSteps (sudo passwd <user>, else \"$USER\"); help names <user>. executed: worker red run 7 failed before the fix; advisor vitest console-provider + commands/__tests__ + lifecycle 1002/1002 exit 0; typecheck exit 0. | Reopened round 4 (review 3 of PR 1846; 33c rule): the stale-remote refusal of create --project runs after the hand exists and gives no destroy hint. | Round 4 accepted fd9db788: placeProject builds one createdHint (the hand exists: delete it with <bin> node destroy <name> --provider <providerId>) for the login-user refusal and the stale-remote refusal of create --project; fetch keeps its plain line. executed: worker red run 2 failed before the fix; advisor vitest 1003/1003 exit 0; typecheck exit 0. | Reopened round 5 (review 4 nit, folded: file in this PR, exposed by it): JSON.stringify leaves DEL, C1 controls (U+009B CSI), and bidi overrides unescaped; escape every character outside printable ASCII as \\uXXXX. | Round 5 accepted a1d70b33: invalidLoginUser escapes every UTF-16 unit outside x20-x7e as \\uXXXX after JSON.stringify. executed: worker red run 1 failed before the fix (U+009B, U+007F, U+202E, U+00E9, surrogate pair); advisor vitest 1004/1004 exit 0; typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/console-api.ts",
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/lib/node-user.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/__tests__/",
+        ".agro/cli/src/commands/__tests__/",
+        ".agro/cli/src/lib/__tests__/",
+        ".agro/cli/src/commands/lifecycle.ts",
+        ".agro/cli/src/lib/hands/provider.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts"
+      ],
+      "commit": "a1d70b33",
+      "rounds": 5
+    },
+    {
+      "id": "US-002",
+      "title": "The help and the docs name the console login user",
+      "description": "As an operator, I want the help and the docs to state how the CLI picks the console login user. Then I can predict the SSH destination and fix a stored remote.",
+      "acceptanceCriteria": [
+        "The `agro node` help in `.agro/cli/src/commands/hands.ts` says that SSH connects to `<user>@<alias>` for console hands, where `<user>` is `loginUser` from the console, then `sshUser`, then `sandbox`. The create line reads `ssh <user@host or ->`.",
+        "`docs/lifecycle-commands.md` replaces \"Console nodes keep the user `sandbox` until agro-console adopts the new image\" with the console rule, and its console SSH lines use `<user>@<alias>`.",
+        "`.agro/skills/agro/references/node.md` uses `<user>@<alias>` in the console SSH row and in the console remote lines, and names the rule.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]`, at most 250 characters, that links the PR.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on the changed lines."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Accepted at 8b8f1a06. executed (diff read): node help names <user>@<alias> (loginUser, then sshUser, then sandbox) and <user>@<sshHost>; create line ssh <user@host or ->. lifecycle-commands.md: the console rule, the mifune switch and existing-node default, the proxy user, the malformed-user exit 1, the create --project rewrite of a remote that differs only in the user (any provider), console SSH and remote lines with <user>@; node.md console row and remote lines. CHANGELOG ### Changed under Unreleased, 190 characters, links #1846. executed: ste-check 0 findings on lifecycle-commands.md, node.md, CHANGELOG.md; worker filtered hands.ts findings to changed lines: none. executed (advisor): vitest commands/__tests__ 845/845 exit 0; worker typecheck exit 0. Expected: sandbox-routing.test.ts fails until US-003. | Reopened round 1 (US-001 round 2): create and describe now succeed on a malformed user; the exit-1 verbs are exec, shell, fetch, create --project, update. | Round 1 accepted 761c27d6: lifecycle-commands.md lists exec, shell, fetch, create --project, update as the exit-1 verbs, create and describe exit 0 with ssh - or \"ssh\": null, the JSON-escaped value, and proxy nodes never refused. executed: ste-check 0 findings; vitest commands/__tests__ 850/850 (worker). | Reopened round 2 (US-001 round 3): docs must state that create --project sets the URL only of a marked remote and exits 1 with the set-url line for an unmarked one; the destroy hint for a refused new hand; the desktop step sudo passwd <user>. | Round 2 accepted 7c1fd67f: lifecycle-commands.md states the marked-remote repoint, the exit 1 with the set-url line for an unmarked remote, the destroy hint for a refused new hand, and sudo passwd <user> (else \"$USER\"); CHANGELOG says marked remote (199 characters). executed: ste-check 0 findings on both files; vitest commands/__tests__ 855/855 (worker). | Reopened round 3 (US-001 round 4): the stale-remote bullet must name the destroy hint. | Round 3 accepted 2631b1f2: the stale-remote and login-user bullets name the destroy hint with the real provider; fetch has no hint. executed: ste-check 0 findings; vitest commands/__tests__ 856/856 (worker). | Reopened round 4 (Close full suite): agro-skill.test.ts pins sandbox@<alias> in node.md; files widened with that test. | Round 4 accepted 3f1f1df5: agro-skill.test.ts pins <user>@<alias> in node.md (two assertions). executed: worker red 2 failed before; advisor vitest agro-skill.test.ts 24/24 exit 0. The advisor reviewed the two-line test diff and moved reviewed to 3f1f1df5.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/agro/references/node.md",
+        "CHANGELOG.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts"
+      ],
+      "commit": "3f1f1df5",
+      "rounds": 4
+    },
+    {
+      "id": "US-003",
+      "title": "Routing replay",
+      "description": "As a maintainer, I want the routing fixture to match the changed instructions so that `sandbox-routing.test.ts` stays green.",
+      "acceptanceCriteria": [
+        "If no hashed routing file changes, the story records that no replay ran.",
+        "Otherwise, one replay runs on `claude-opus-5-5` at a cost of 13 USD or less, 17 of 17 cases match, and `fixtures/sandbox-routing/decisions.json` is rebuilt.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "executed: hashed routing files changed (instructionSha256 d7b37e6c…, frozen at 85198a04 after review pass 4); one replay on claude-opus-5-5 in two batches with a cap check before each; 17 of 17 match; 11.7043256 USD of the 13 USD cap; driver build exit 0 rebuilt decisions.json. executed: pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts exit 0, 33 of 33. Only task files changed between the freeze and the replay commit. The advisor ran the paid driver; evidence/replay.md records the run.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/console-login-user/evidence/replay.md",
+        ".agro/tasks/console-login-user/evidence/replay/",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ],
+      "commit": "406b3214"
+    },
+    {
+      "id": "US-004",
+      "title": "Manual review transcript",
+      "description": "As a reviewer, I want a command transcript so that I can check the console login user without a live console call.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/console-login-user/evidence/manual-review.md` records the built CLI help lines for the console SSH user (`node .agro/cli/dist/agro.js node --help`) and one run of the US-001 tests with its exit status.",
+        "The transcript makes no live console call and starts no server. It passes each environment value inline on the command."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Accepted at d6bffa21 (advisor read the transcript). executed (worker): pnpm run build:harness exit 0; node .agro/cli/dist/agro.js node --help exit 0, quoted lines name <user>@<alias> (loginUser, then sshUser, then sandbox), <user>@<sshHost>, ssh <user@host or ->, sudo passwd <user>. executed: vitest console-provider + hands + hands-project + shell-hand 571/571 exit 0, with the test names for each case. reasoned: no live console call, no server, no environment values, no env file. ste-check 0 findings.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/console-login-user/evidence/manual-review.md"
+      ],
+      "commit": "d6bffa21"
+    }
+  ],
+  "pr": 1846,
+  "reviewed": "3f1f1df583a215a6e9a73bab5804e57140776370"
+}

@@ -1989,6 +1989,81 @@ describe("agro hands create --json", () => {
   });
 });
 
+describe("agro node console login user --json", () => {
+  const MIFUNE_HAND = { ...RUNNING_HAND, loginUser: "mifune", sshUser: "mifune" };
+  const MALFORMED_HAND = { ...RUNNING_HAND, loginUser: "Bad" };
+  const typesOf = (row: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value === null ? "null" : typeof value]));
+
+  it("keeps each create key and its type and prints ssh mifune@<alias>", async () => {
+    const h = harness([QUEUED, { status: 200, body: MIFUNE_HAND }]);
+    expect(await runHands(["create", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    const row = JSON.parse(h.stdout());
+    expect(row).toEqual({ ...CREATED_JSON, ssh: "ssh mifune@calm-lynx" });
+    expect(typesOf(row)).toEqual(typesOf(CREATED_JSON));
+  });
+
+  it("creates a malformed node and prints the create JSON line with ssh null", async () => {
+    const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }]);
+    expect(await runHands(["create", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    expect(JSON.parse(h.stdout())).toEqual({ ...CREATED_JSON, ssh: null });
+  });
+
+  it("creates a malformed node and prints ssh host without an SSH call", async () => {
+    const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }]);
+    expect(await runHands(["create", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain("alias: calm-lynx\n");
+  });
+
+  it("describes a malformed node", async () => {
+    const f = fleet([{ status: 200, body: { ...HANDS[0], loginUser: "Bad User" } }]);
+    expect(await runHands(["describe", "--provider", "console", "4", "api work"], f.io, f.deps)).toBe(0);
+    expect(f.stdout()).toBe("described quiet-otter\n");
+    expect(f.stderr()).toBe("");
+  });
+
+  it("refuses update without --provider on a malformed node before any SSH call", async () => {
+    const ssh: string[][] = [];
+    const runner = fleetRunner();
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "ssh" && !args.includes("exe.dev")) ssh.push(args);
+      return runner.run(cmd, args, opts);
+    };
+    const f = fleet([{ status: 200, body: [{ ...HANDS[0], loginUser: "Bad User" }, HANDS[1]] }], {}, { run });
+    expect(await runHands(["update", "quiet-otter"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe('agro node update: hand quiet-otter: the console returned an invalid login user "Bad User"\n');
+    expect(ssh).toEqual([]);
+  });
+
+  it("keeps each list key and its type for a mifune node and a malformed node", async () => {
+    const legacy = harness([{ status: 200, body: { nodes: [RUNNING_HAND] } }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--json"], legacy.io, legacy.deps)).toBe(0);
+    const [expected] = JSON.parse(legacy.stdout());
+    const h = harness([{ status: 200, body: { nodes: [MIFUNE_HAND, { ...MALFORMED_HAND, id: "u10", orgIndex: 8, alias: "bold-heron" }] } }], {
+      userHome: () => freshHome(),
+    });
+    expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    const rows = JSON.parse(h.stdout());
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual(expected);
+    expect(rows.map(typesOf)).toEqual([typesOf(expected), typesOf(expected)]);
+    expect(rows[1]).toMatchObject({ id: "u10", alias: "bold-heron", sshHost: "bold-heron" });
+  });
+
+  it("keeps a malformed node in the list table", async () => {
+    const h = harness([{ status: 200, body: { nodes: [MALFORMED_HAND] } }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain("calm-lynx  console");
+  });
+
+  it("prints ssh - in the create row of a malformed node", async () => {
+    const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }, QUEUED, { status: 200, body: MIFUNE_HAND }]);
+    expect(await runHands(["create", "--provider", "console", "--count", "2"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain("hand 7 alias calm-lynx status running ssh -\n");
+    expect(h.stdout()).toContain("hand 7 alias calm-lynx status running ssh mifune@calm-lynx\n");
+  });
+});
+
 describe("agro hands destroy admin role", () => {
   it("prints the admin role line on HTTP 403 with no error code", async () => {
     const h = operator([{ status: 403, body: { error: "forbidden" } }]);
@@ -2385,6 +2460,25 @@ describe("agro hands create --desktop", () => {
     expect(h.sleeps).toEqual([1000, 5000, 5000]);
     expect(h.stdout()).toBe(`${RUNNING_LINES}desktop: xrdp listening on ${TAILNET_NAME}:3389\n${NEXT_LINES}`);
     expect(h.stderr()).not.toContain("warning");
+  });
+
+  it.each([
+    ["mifune", "next: ssh mifune@calm-lynx\n", "next: sudo passwd mifune\n"],
+    ["Bad User", "", 'next: sudo passwd "$USER"\n'],
+  ])("names the login user %s in the desktop next steps", async (loginUser, sshLine, passwdLine) => {
+    const body = { ...DESKTOP_HAND, loginUser };
+    const h = harness([QUEUED, { status: 200, body }, { status: 200, body }]);
+    expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      `${RUNNING_LINES}desktop: xrdp not listening\n${sshLine}next: tailscale up\n${passwdLine}` +
+        "next: open the Connect card of the hand in the console and download the .rdp file\n",
+    );
+  });
+
+  it("names the login user of the hand in the help", () => {
+    const prose = handsHelp("agro").replace(/\s+/g, " ");
+    expect(prose).toContain("`sudo passwd <user>` on the hand, where <user> is the login user of the hand,");
+    expect(prose).not.toContain("sudo passwd sandbox");
   });
 
   it("warns on stderr and exits 0 when xrdp does not listen after 120 s", async () => {
@@ -2912,6 +3006,17 @@ describe("agro hands create --count", () => {
         COUNT_NEXT_LINES,
     );
     expect(h.stderr()).toContain("agro node create: warning: hand u2 is running but xrdp is not listening");
+  });
+
+  it.each([
+    [["mifune", "mifune"], "next: sudo passwd mifune\n"],
+    [["mifune", "sandbox"], 'next: sudo passwd "$USER"\n'],
+  ])("names the shared login user %j in the next steps of several desktop hands", async (users, passwdLine) => {
+    const desktop = (k: number) =>
+      node(k, "running", { desktop: true, rdpListening: true, tailnetName: `alias-${k}.ts.net`, tailnetAddress: null, loginUser: users[k - 1] });
+    const h = counted({ u1: [desktop(1)], u2: [desktop(2)] }, undefined, { desktopPollMs: 10, desktopTimeoutMs: 30 });
+    expect(await runHands([...BASE_CREATE, "--count", "2", "--desktop"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain(`next: tailscale up\n${passwdLine}`);
   });
 
   it("adds the desktop object to each JSON line with --desktop", async () => {

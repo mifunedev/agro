@@ -187,6 +187,14 @@ function otherUser(url: string, sshDest: string): boolean {
   return found !== undefined && expected !== undefined && found !== expected;
 }
 
+function staleRemote(path: string, remote: string, url: string, sshDest: string, expected: string): string {
+  return `remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${path} remote set-url ${remote} ${expected}`;
+}
+
+function onlyUserDiffers(previous: string, url: string): boolean {
+  return otherUser(previous, url) && previous.replace(URL_USER, "") === url.replace(URL_USER, "");
+}
+
 function sameHost(host: string, sshHost: string): boolean {
   const found = host.toLowerCase();
   const expected = sshHost.toLowerCase();
@@ -370,8 +378,8 @@ seconds for rdpListening. If xrdp does not listen or the hand leaves
 running, \`create\` prints a warning and exits 0. \`create\` then prints a
 desktop line and the next steps, also when the project placement fails, and
 exits with the placement status. The next steps: \`tailscale up\` and
-\`sudo passwd sandbox\` on the hand, then the .rdp file from the Connect
-card of the hand in the console. With \`--json\`,
+\`sudo passwd <user>\` on the hand, where <user> is the login user of the hand,
+then the .rdp file from the Connect card of the hand in the console. With \`--json\`,
 the line adds desktop with rdpListening, tailnetName, and rdpAddress
 (<tailnet name or address>:${RDP_PORT} when xrdp listens, else null).
 
@@ -389,7 +397,7 @@ request at a time. It sends the next request after the console returns the
 node id of the previous hand. A refusal without a node id stops the later
 requests. The waits run at the same time. Then \`create\` prints one line for
 each hand with a node id, in request order:
-\`hand <index> alias <alias> status <status> ssh <sandbox@host or ->\`. With
+\`hand <index> alias <alias> status <status> ssh <user@host or ->\`. With
 \`--desktop\`, each line adds \`desktop <rdpAddress>\` or
 \`desktop not listening\`, and the next steps follow once. With \`--json\`,
 \`create\` prints one JSON line for each hand in request order. A hand whose
@@ -601,11 +609,12 @@ https://github.com/<owner>/<repo>.git on the hand with the hand's own git
 credential. \`exec\` runs the command over SSH,
 in the project folder with --project, and exits with its status. \`fetch\`
 runs \`git fetch hand-<index>\` in the brain project. For console hands, SSH
-connects to sandbox@<alias> over Tailscale. The alias is the tailnet name of
-the hand. If the hand has no alias, SSH connects to the console SSH host. The
-brain must be in the same tailnet as the hand. The first connection can ask
-for a one-time Tailscale SSH check in a browser. SSH waits until the check
-completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
+connects to <user>@<alias> over Tailscale. The user is loginUser from the
+console, else sshUser, else sandbox. The alias is the tailnet name of the
+hand. If the hand has no alias, SSH connects to <user>@<sshHost>, the console
+SSH host. The brain must be in the same tailnet as the hand. The first
+connection can ask for a one-time Tailscale SSH check in a browser. SSH waits
+until the check completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
 For docker hands, it connects to <user>@<container name> or <user>@127.0.0.1
 on the published port in a login shell. The user is the agro.node.user label
 of the container, or sandbox for an older node without the label. SSH uses the
@@ -1061,10 +1070,13 @@ function rdpAddress(state: DesktopState): string | null {
   return !state.rdpListening || host === null ? null : `${host}:${RDP_PORT}`;
 }
 
-const DESKTOP_NEXT_STEPS =
-  "next: tailscale up\n" +
-  "next: sudo passwd sandbox\n" +
-  "next: open the Connect card of the hand in the console and download the .rdp file\n";
+function desktopNextSteps(loginUser: string | undefined): string {
+  return (
+    "next: tailscale up\n" +
+    `next: sudo passwd ${loginUser ?? '"$USER"'}\n` +
+    "next: open the Connect card of the hand in the console and download the .rdp file\n"
+  );
+}
 
 function sshCommand(hand: Hand): string | null {
   if (hand.sshDest === null) return null;
@@ -1077,7 +1089,7 @@ function printDesktop(io: HandsIO, hand: Hand, state: DesktopState): void {
   io.stdout(
     `desktop: ${state.rdpListening ? `xrdp listening${address === null ? "" : ` on ${address}`}` : "xrdp not listening"}\n` +
       (ssh === null ? "" : `next: ${ssh}\n`) +
-      DESKTOP_NEXT_STEPS,
+      desktopNextSteps(hand.loginUser),
   );
 }
 
@@ -1122,15 +1134,17 @@ function pointRemote(
   remote: string,
   url: string,
   retarget: boolean,
-): { action: "add" | "set-url" | "keep"; result: RunResult; previous?: string } {
+): { action: "add" | "set-url" | "keep" | "stale"; result: RunResult; previous?: string } {
   const git = (args: string[]) => deps.run("git", ["-C", path, ...args], { stdio: "capture" });
   const added = git(["remote", "add", remote, url]);
-  if (added.status === 0 || !retarget) return { action: "add", result: added };
+  if (added.status === 0) return { action: "add", result: added };
   const current = git(["remote", "get-url", remote]);
   if (current.status !== 0) return { action: "add", result: added };
-  const mark = git(["config", "--get", remoteMarkKey(remote)]);
-  if (mark.status !== 0 || mark.stdout?.trim() !== DOCKER_REMOTE_MARK) return { action: "add", result: added };
   const previous = current.stdout?.trim() ?? "";
+  const mark = retarget ? git(["config", "--get", remoteMarkKey(remote)]) : undefined;
+  if (mark?.status !== 0 || mark.stdout?.trim() !== DOCKER_REMOTE_MARK) {
+    return onlyUserDiffers(previous, url) ? { action: "stale", result: added, previous } : { action: "add", result: added };
+  }
   if (previous === url) return { action: "keep", result: current };
   return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
 }
@@ -1146,6 +1160,7 @@ function pushProject(
   slug: ProjectSlug,
   local: { path: string; branch: string },
   retarget: boolean,
+  createdHint: string,
 ): number {
   const folder = handProjectPath(slug);
   const prepared = runSsh(
@@ -1161,6 +1176,9 @@ function pushProject(
   }
   const url = `${sshDest}:${folder}`;
   const added = pointRemote(deps, local.path, remote, url, retarget);
+  if (added.action === "stale") {
+    return failed(io, prefix, `${staleRemote(local.path, remote, added.previous ?? "", sshDest, url)}; ${createdHint}`);
+  }
   if (added.result.status !== 0) {
     io.stderr(
       `${prefix}: git remote ${added.action} ${remote} failed: ${added.result.stderr?.trim() || messageOf(added.result.error)}\n`,
@@ -1199,6 +1217,7 @@ async function runCreate(
   provider: HandProvider,
   prefix: string,
   awaitDesktop: AwaitDesktop | undefined,
+  bin: string,
 ) {
   const { name, spec, cpus, memory, project, clone, disposable, desktop, profile, dockerProfile, apps, sshKeyIds, json, count, idleTimeoutMinutes, desc, dockerSocket, volume, harness } = args;
   let local: { path: string; branch: string } | undefined;
@@ -1261,7 +1280,7 @@ async function runCreate(
   if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
   if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
   const described = await describeCreated([running]);
-  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker");
+  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId, bin);
   const desktopState = await waitForDesktop();
   if (desktopState !== undefined) printDesktop(io, running, desktopState);
   return placed !== 0 ? placed : described;
@@ -1361,7 +1380,11 @@ export async function createMany(
     if (hand === undefined) continue;
     io.stdout(json ? createdLine(hand, created.desktop) : handLine(created, hand, request.desktop === true));
   }
-  if (!json && settled.some((created) => created.desktop !== undefined)) io.stdout(DESKTOP_NEXT_STEPS);
+  const desktops = settled.filter((created) => created.desktop !== undefined);
+  if (!json && desktops.length > 0) {
+    const users = new Set(desktops.map((created) => (created.outcome.ok ? created.outcome.value : created.last)?.loginUser));
+    io.stdout(desktopNextSteps(users.size === 1 ? [...users][0] : undefined));
+  }
   for (const created of settled) {
     if (!created.outcome.ok) io.stderr(`${prefix}: hand ${created.index} of ${count}: ${created.outcome.error}\n`);
   }
@@ -1401,16 +1424,23 @@ function placeProject(
   hand: Hand,
   slug: ProjectSlug | undefined,
   local: { path: string; branch: string } | undefined,
-  retarget: boolean,
+  providerId: HandProviderId,
+  bin: string,
 ): number {
   if (slug === undefined) return 0;
+  const name = handName(hand);
+  const createdHint = `the hand exists: delete it with ${bin} node destroy ${name} --provider ${providerId}`;
+  const refusal = sshRefusal(hand, name);
+  if (refusal !== undefined) return failed(io, prefix, `${refusal}; ${createdHint}`);
   const { sshDest, remoteName } = hand;
   if (sshDest === null || remoteName === null) {
     io.stderr(`${prefix}: hand ${hand.id} has no SSH host or index\n`);
     return 1;
   }
   io.stdout(`project: ~/${handProjectPath(slug)}\n`);
-  if (local !== undefined) return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local, retarget);
+  if (local !== undefined) {
+    return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local, providerId === "docker", createdHint);
+  }
   const cloned = runSsh(
     deps,
     provider,
@@ -1464,11 +1494,17 @@ export function execOnBase(
   return { ok: true, status: result.status ?? 255 };
 }
 
+export function sshRefusal(hand: Hand, ref: string): string | undefined {
+  return hand.sshError === undefined ? undefined : `hand ${ref}: ${hand.sshError}`;
+}
+
 function handSsh(
   provider: HandProvider,
   hand: Hand,
   ref = handName(hand),
 ): { ok: true; sshDest: string } | { ok: false; error: string } {
+  const refusal = sshRefusal(hand, ref);
+  if (refusal !== undefined) return { ok: false, error: refusal };
   if (isDockerHandProvider(provider) && isBase(hand)) return { ok: false, error: `hand ${ref} is a base; a base has no sshd and no agro CLI` };
   if (hand.sshDest === null) return { ok: false, error: `hand ${ref} has no SSH host (status ${hand.status})` };
   return { ok: true, sshDest: hand.sshDest };
@@ -1560,11 +1596,7 @@ async function runFetch(tokens: string[], io: HandsIO, deps: HandsDeps, provider
     const url = current.stdout?.trim() ?? "";
     const host = current.status === 0 ? remoteUrlHost(url) : undefined;
     if (host !== undefined && (!sameHost(host, sshHost) || otherUser(url, sshDest))) {
-      const expected = `${sshDest}:${handProjectPath(parsed.project)}`;
-      io.stderr(
-        `${prefix}: remote ${remote} points at ${url}, not ${sshDest}; run: git -C ${found.path} remote set-url ${remote} ${expected}\n`,
-      );
-      return 1;
+      return failed(io, prefix, staleRemote(found.path, remote, url, sshDest, `${sshDest}:${handProjectPath(parsed.project)}`));
     }
   }
   const fetched = deps.run("git", ["-C", found.path, "fetch", remote], {
@@ -2268,7 +2300,7 @@ export async function runHands(
     if (!parsed.ok) return failed(io, prefix, parsed.error);
     printSpecMeaning(io, prefix, providerId, parsed.args.spec);
     const opened = open();
-    return opened === undefined ? 2 : runCreate(parsed.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop);
+    return opened === undefined ? 2 : runCreate(parsed.args, opened.io, deps, providerId, opened.provider, prefix, opened.awaitDesktop, bin);
   }
   const opened = open();
   if (opened === undefined) return 2;

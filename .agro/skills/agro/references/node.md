@@ -36,7 +36,7 @@ One brain uses one provider. `hands.provider` in the host config `${AGRO_HOME:-~
 | Credential | brain token | brain SSH key on the exe.dev account | Docker socket of the brain |
 | Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM | `create` only |
 | Brain remote | `hand-<index>` | `hand-<vm>` | `hand-<name>` |
-| SSH destination | `sandbox@<alias>` over Tailscale | `<vm>.exe.xyz`, login shell | `<user>@agro-hand-<name>` or `<user>@127.0.0.1` on the recorded port, login shell; `<user>` is the label `agro.node.user`: `mifune`, or `sandbox` on an older node |
+| SSH destination | `<user>@<alias>` over Tailscale; `<user>` is `loginUser` from the console, then `sshUser`, then `sandbox` | `<vm>.exe.xyz`, login shell | `<user>@agro-hand-<name>` or `<user>@127.0.0.1` on the recorded port, login shell; `<user>` is the label `agro.node.user`: `mifune`, or `sandbox` on an older node |
 | Authority fence | console token scope | tag guard and brain guard in the CLI | label guard `agro.hand=1` and brain guard in the CLI |
 
 `<harness-root>` is the brain harness root. The help of the node verbs states how the CLI resolves it.
@@ -169,7 +169,7 @@ For an existing node, such as an enrolled exe.dev VM or an existing console or d
    git -C <harness-root>/projects/<owner>/<repo> remote add hand-<vm> <vm>.exe.xyz:projects/<owner>/<repo>
    ```
 
-   For a console node, use `hand-<index>` and `sandbox@<alias>:projects/<owner>/<repo>`.
+   For a console node, use `hand-<index>` and `<user>@<alias>:projects/<owner>/<repo>`, where `<user>` is the console login user of the SSH destination row.
    For a docker node, use `hand-<name>` and `<user>@<recorded-ssh-host>:projects/<owner>/<repo>`.
    After a recreate on the new image, set the URL of a `sandbox@` remote to `mifune@`. See [the node user](../../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
 
@@ -198,9 +198,9 @@ git -C <harness-root>/projects/<owner>/<repo> status --short
 git -C <harness-root>/projects/<owner>/<repo> remote get-url hand-<index>
 ```
 If only the remote is missing, add it with the SSH destination recorded at creation.
-For a console node, run:
+For a console node, run the command below. `<user>` is the console login user of the SSH destination row.
 ```bash
-git -C <harness-root>/projects/<owner>/<repo> remote add hand-<index> sandbox@<alias>:projects/<owner>/<repo>
+git -C <harness-root>/projects/<owner>/<repo> remote add hand-<index> <user>@<alias>:projects/<owner>/<repo>
 ```
 For an exe.dev node, use `hand-<vm>` and the destination `<vm>.exe.xyz:projects/<owner>/<repo>`.
 If an existing remote differs, stop for advisor review; do not overwrite it.

@@ -454,3 +454,117 @@ describe("agro hands fetch", () => {
     expect(r.calls).toEqual([]);
   });
 });
+
+describe("console login user", () => {
+  const MIFUNE = { ...RUNNING, loginUser: "mifune", sshUser: "mifune" };
+  const MALFORMED = { ...RUNNING, loginUser: "Bad User", sshUser: "Bad User" };
+  const INVALID = 'the console returned an invalid login user "Bad User"';
+  const STORED = "sandbox@calm-lynx:projects/acme/widget";
+  const EXPECTED = "mifune@calm-lynx:projects/acme/widget";
+
+  it("runs exec as mifune with accept-new and the Tailscale host key alias", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: MIFUNE }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
+    expect(r.calls[0].args).toEqual([...SSH_OPTIONS, "--", "mifune@calm-lynx", "ls"]);
+  });
+
+  it("runs exec as mifune at the console SSH host without an alias", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: { ...MIFUNE, alias: null } }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
+    expect(r.calls[0].args).toEqual([...CONSOLE_SSH_OPTIONS, "--", "mifune@hand-7.example", "ls"]);
+  });
+
+  it("runs exec as sandbox for a node with only sshUser sandbox", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: { ...RUNNING, sshUser: "sandbox" } }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
+    expect(r.calls[0].args).toEqual([...SSH_OPTIONS, "--", "sandbox@calm-lynx", "ls"]);
+  });
+
+  it("refuses fetch from a stored sandbox remote and prints the mifune set-url command", async () => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", STORED);
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: MIFUNE }], r.run);
+    expect(await runHands(["fetch", "#7", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(r.calls.some((c) => c.args.includes("fetch"))).toBe(false);
+    expect(h.stderr()).toContain(`git -C ${project} remote set-url hand-7 ${EXPECTED}`);
+  });
+
+  it("refuses an unmarked stored sandbox remote on create --project, prints the set-url command, and adds no mark", async () => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", STORED);
+    const r = fakeRunner();
+    const h = harness(home, [{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: MIFUNE }], r.run);
+    expect(await runHands(["create", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(git(project, "remote", "get-url", "hand-7")).toBe(STORED);
+    expect(h.stderr()).toContain(
+      `agro node create: remote hand-7 points at ${STORED}, not mifune@calm-lynx; run: git -C ${project} remote set-url hand-7 ${EXPECTED}; the hand exists: delete it with agro node destroy calm-lynx --provider console\n`,
+    );
+    expect(spawnSync("git", ["-C", project, "config", "--get", "remote.hand-7.agroHand"]).status).toBe(1);
+    expect(r.calls.some((c) => c.cmd === "git" && (c.args.includes("set-url") || c.args.includes("push")))).toBe(false);
+  });
+
+  it("keeps a stored remote at another host on create --project", async () => {
+    const { home, project } = brainHome();
+    git(project, "remote", "add", "hand-7", "sandbox@other-host:projects/acme/widget");
+    const r = fakeRunner();
+    const h = harness(home, [{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: MIFUNE }], r.run);
+    expect(await runHands(["create", "--project", "acme/widget"], h.io, h.deps)).not.toBe(0);
+    expect(git(project, "remote", "get-url", "hand-7")).toBe("sandbox@other-host:projects/acme/widget");
+  });
+
+  it("refuses exec on a malformed login user before any SSH call", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: MALFORMED }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node exec: hand #7: ${INVALID}\n`);
+    expect(r.calls).toEqual([]);
+  });
+
+  it("runs exec on a proxy node as the proxy user whatever its login user is", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const proxied = { ...MALFORMED, sshHost: null, sshProxy: { host: "ssh.mifune.dev", port: 22, user: "otter" } };
+    const h = harness(home, [{ status: 200, body: proxied }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(0);
+    expect(r.calls[0].args).toEqual([...CONSOLE_SSH_OPTIONS, "--", "otter@ssh.mifune.dev", "ls"]);
+    expect(h.stderr()).toBe("");
+  });
+
+  it("escapes a control character of a malformed login user in the exec refusal", async () => {
+    const { home } = brainHome(false);
+    const r = fakeRunner(0);
+    const h = harness(home, [{ status: 200, body: { ...RUNNING, loginUser: "x\u001b]0;pwn\u0007" } }], r.run);
+    expect(await runHands(["exec", "#7", "--", "ls"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe('agro node exec: hand #7: the console returned an invalid login user "x\\u001b]0;pwn\\u0007"\n');
+    expect(r.calls).toEqual([]);
+  });
+
+  it("refuses fetch on a malformed login user before any git call", async () => {
+    const { home } = brainHome();
+    const r = fakeRunner(0, 0);
+    const h = harness(home, [{ status: 200, body: MALFORMED }], r.run);
+    expect(await runHands(["fetch", "#7", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toBe(`agro node fetch: hand #7: ${INVALID}\n`);
+    expect(r.calls).toEqual([]);
+  });
+
+  it("fails create --project on a malformed login user and touches no remote", async () => {
+    const { home, project } = brainHome();
+    const r = fakeRunner();
+    const h = harness(home, [{ status: 202, body: { id: HAND_ID, status: "queued" } }, { status: 200, body: MALFORMED }], r.run);
+    expect(await runHands(["create", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(h.stderr()).toContain(
+      `agro node create: hand calm-lynx: ${INVALID}; the hand exists: delete it with agro node destroy calm-lynx --provider console\n`,
+    );
+    expect(r.calls.filter((c) => c.cmd === "ssh")).toEqual([]);
+    expect(git(project, "remote")).toBe("");
+  });
+});

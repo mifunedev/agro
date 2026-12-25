@@ -13,6 +13,7 @@ import {
   type ConsoleNode,
   type ConsolePollDeps,
 } from "../console-api.js";
+import { USER_NAME } from "../node-user.js";
 import { LOCAL_SSH_KEY_MISSING } from "./console-check.js";
 import { HAND_PROFILES, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
 
@@ -192,11 +193,23 @@ function isBelowDesktopSpec(spec: string | undefined): boolean {
   return gb !== undefined && Number(gb) < DESKTOP_MIN_SPEC_GB;
 }
 
+function invalidLoginUser(user: string): string {
+  const escaped = JSON.stringify(user).replace(/[^\x20-\x7e]/g, (unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`);
+  return `the console returned an invalid login user ${escaped}`;
+}
+
 function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
   const viaTailscale = node.sshHost !== null && node.alias !== null;
   const proxy = node.sshHost === null ? (node.sshProxy ?? null) : null;
   const sshHost = node.sshHost !== null ? (viaTailscale ? node.alias : node.sshHost) : (proxy?.host ?? null);
-  const sshDest = proxy !== null ? `${proxy.user}@${proxy.host}` : sshHost === null ? null : `sandbox@${sshHost}`;
+  const validUser = USER_NAME.test(node.loginUser);
+  const userError = proxy === null && !validUser ? invalidLoginUser(node.loginUser) : undefined;
+  const sshDest =
+    proxy !== null
+      ? `${proxy.user}@${proxy.host}`
+      : sshHost === null || userError !== undefined
+        ? null
+        : `${node.loginUser}@${sshHost}`;
   const sshPort = proxy !== null && proxy.port !== 22 ? proxy.port : undefined;
   return {
     id: node.id,
@@ -209,6 +222,8 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
     spec: node.spec ?? fallbackSpec,
     sshHost,
     sshDest,
+    ...(userError === undefined ? {} : { sshError: userError }),
+    ...(validUser ? { loginUser: node.loginUser } : {}),
     ...(sshPort === undefined ? {} : { sshPort }),
     hostKeyAlias: viaTailscale ? `${node.id}.tailscale` : node.id,
     remoteName: node.orgIndex === null ? null : `hand-${node.orgIndex}`,

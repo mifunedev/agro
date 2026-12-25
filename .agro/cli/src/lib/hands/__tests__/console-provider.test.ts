@@ -444,3 +444,127 @@ describe("console provider hand profile", () => {
     expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { profile: null } });
   });
 });
+
+describe("console provider login user", () => {
+  const node = (fields: Record<string, unknown>) => ({
+    id: UUID,
+    orgIndex: 7,
+    alias: "otter",
+    status: "running",
+    sshHost: "203.0.113.10",
+    ...fields,
+  });
+  const invalid = (value: string) => `the console returned an invalid login user "${value}"`;
+
+  it.each([
+    ["loginUser mifune", { loginUser: "mifune", sshUser: "mifune" }, "mifune@otter"],
+    ["loginUser ahead of sshUser", { loginUser: "mifune", sshUser: "sandbox" }, "mifune@otter"],
+    ["only sshUser sandbox", { sshUser: "sandbox" }, "sandbox@otter"],
+    ["neither field", {}, "sandbox@otter"],
+  ])("reaches a node with %s as the resolved user over Tailscale", async (_case, fields, sshDest) => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node(fields) } }]);
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshDest, hostKeyAlias: `${UUID}.tailscale` } });
+  });
+
+  it("reaches a node without an alias as <user>@<sshHost>", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ alias: null, loginUser: "mifune" }) } }]);
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshDest: "mifune@203.0.113.10", hostKeyAlias: UUID } });
+  });
+
+  it("keeps the proxy user for a node with sshProxy", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: { node: node({ sshHost: null, loginUser: "mifune", sshProxy: { host: "ssh.mifune.dev", port: 22, user: "otter" } }) },
+      },
+    ]);
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshDest: "otter@ssh.mifune.dev" } });
+  });
+
+  it("reaches each listed node as its own user", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: {
+          nodes: [
+            node({ loginUser: "mifune" }),
+            node({ id: "n2", orgIndex: 8, alias: "heron", sshUser: "sandbox" }),
+            node({ id: "n3", orgIndex: 9, alias: "lynx" }),
+          ],
+        },
+      },
+    ]);
+    expect(await provider.list()).toMatchObject({
+      ok: true,
+      value: [{ sshDest: "mifune@otter" }, { sshDest: "sandbox@heron" }, { sshDest: "sandbox@lynx" }],
+    });
+  });
+
+  it.each(["Mifune", "1mifune", "mi fune", "root;rm", "a".repeat(33)])("resolves a node with the malformed login user %s without an SSH destination", async (value) => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ loginUser: value }) } }]);
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshHost: "otter", sshDest: null, sshError: invalid(value) } });
+  });
+
+  it("resolves a node with a malformed sshUser and no loginUser without an SSH destination", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ sshUser: "Bad" }) } }]);
+    expect(await provider.resolve("#7")).toMatchObject({ ok: true, value: { sshDest: null, sshError: invalid("Bad") } });
+  });
+
+  it("escapes control characters of a malformed login user", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ loginUser: "bad\u001b[31m\nuser" }) } }]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved).toMatchObject({
+      ok: true,
+      value: { sshError: 'the console returned an invalid login user "bad\\u001b[31m\\nuser"' },
+    });
+    if (resolved.ok) expect(resolved.value.sshError).not.toMatch(/[\u0000-\u001f]/);
+  });
+
+  it("escapes DEL, C1 controls, bidi overrides, and astral characters of a malformed login user", async () => {
+    const { provider } = fakeConsole([{ status: 200, body: { node: node({ loginUser: "a\u009b31m\u007fb\u202ec\u00e9\u{1f600}" }) } }]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved).toMatchObject({
+      ok: true,
+      value: { sshError: 'the console returned an invalid login user "a\\u009b31m\\u007fb\\u202ec\\u00e9\\ud83d\\ude00"' },
+    });
+    if (resolved.ok) expect(resolved.value.sshError).toMatch(/^[\x20-\x7e]*$/);
+  });
+
+  it("reaches a proxy node as the proxy user whatever its login user is", async () => {
+    const { provider } = fakeConsole([
+      {
+        status: 200,
+        body: { node: node({ sshHost: null, loginUser: "Bad User", sshProxy: { host: "ssh.mifune.dev", port: 2222, user: "otter" } }) },
+      },
+    ]);
+    const resolved = await provider.resolve("#7");
+    expect(resolved).toMatchObject({ ok: true, value: { sshDest: "otter@ssh.mifune.dev", sshPort: 2222 } });
+    if (resolved.ok) expect(resolved.value).not.toHaveProperty("sshError");
+  });
+
+  it("keeps a node with a malformed login user in the list without an SSH destination", async () => {
+    const { provider } = fakeConsole([
+      { status: 200, body: { nodes: [node({ loginUser: "Bad" }), node({ id: "n2", orgIndex: 8, alias: "heron", loginUser: "mifune" })] } },
+    ]);
+    const listed = await provider.list();
+    expect(listed).toMatchObject({
+      ok: true,
+      value: [
+        { id: UUID, sshHost: "otter", sshDest: null, sshError: invalid("Bad") },
+        { id: "n2", sshDest: "mifune@heron" },
+      ],
+    });
+    if (listed.ok) expect(listed.value[1]).not.toHaveProperty("sshError");
+  });
+
+  it("creates a node with a malformed login user without an SSH destination", async () => {
+    const { provider } = fakeConsole([
+      { status: 202, body: { id: UUID, status: "queued" } },
+      { status: 200, body: { node: node({ loginUser: "Bad" }) } },
+    ]);
+    expect(await provider.create({ sshKeyIds: ["k1"] }, () => {})).toMatchObject({
+      ok: true,
+      value: { id: UUID, status: "running", sshDest: null, sshError: invalid("Bad") },
+    });
+  });
+});

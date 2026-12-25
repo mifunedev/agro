@@ -208,8 +208,9 @@ With a name, `agro node shell` resolves the name in this order:
   sshd, so `agro node shell` opens an SSH login shell on it.
 - On a docker node or a registered sandbox, `<user>` is the
   [node user](#the-node-user-mifune-and-sandbox) and the home is
-  `/home/<user>`. On a console hand, the shell runs as the user `sandbox` with
-  the home `/home/sandbox`.
+  `/home/<user>`. On a console hand, the shell runs as the
+  [console login user](#the-node-user-mifune-and-sandbox) with the home
+  `/home/<user>`.
 - On an exe.dev hand, the user comes from the SSH destination of the exe.dev
   hand.
 - A bare `docker exec` into a docker hand runs as `root`. For recovery on the
@@ -251,11 +252,38 @@ With a name, `agro node shell` resolves the name in this order:
   `AGRO_NODE_HOME=/home/sandbox` on the same command line.
 - After a recreate, each stored git remote
   `sandbox@<host>:projects/<owner>/<repo>` needs the new URL
-  `mifune@<host>:projects/<owner>/<repo>`. `agro node create --project`
-  rewrites a remote that it marked. `agro node fetch` refuses a remote with
-  another user and prints the `git remote set-url` command that fixes it.
-- Console nodes keep the user `sandbox` until agro-console adopts the new
-  image. exe.dev hands do not change.
+  `mifune@<host>:projects/<owner>/<repo>`. If the CLI marked a stored remote,
+  `agro node create --project` sets the expected URL and prints
+  `remote <name> pointed <old> -> <new>`.
+- If an unmarked remote differs from the expected URL only in the user,
+  `agro node create --project` adds no mark and exits 1. The new hand exists,
+  so the command adds a destroy hint to the `agro node fetch` line, for
+  example:
+  `agro node create: remote hand-7 points at sandbox@calm-lynx:projects/acme/widget, not mifune@calm-lynx; run: git -C <project> remote set-url hand-7 mifune@calm-lynx:projects/acme/widget; the hand exists: delete it with agro node destroy calm-lynx --provider console`.
+  This rule applies to docker and console hands.
+- `agro node fetch` refuses a remote with another user and prints the
+  `git remote set-url` command that fixes it. The `fetch` line has no destroy
+  hint.
+- Each verb reaches a console node as the console login user. The login user
+  is `loginUser` from the console response. If `loginUser` is absent, the
+  login user is `sshUser`. If both are absent, the login user is `sandbox`.
+  The home is `/home/<login user>`.
+- A new console node gets `mifune` only when agro-console turns on the switch
+  for the node. An existing console node stays `sandbox`. A node behind the
+  console SSH proxy uses the proxy user. The CLI never refuses a proxy node
+  for its login user.
+- A login user that does not match `^[a-z_][a-z0-9_-]{0,31}$` is malformed.
+  For a malformed login user, `exec`, `shell`, `fetch`, `create --project`,
+  and `update` exit 1 with
+  `hand <ref>: the console returned an invalid login user "<value>"`. The CLI
+  JSON-escapes `<value>`.
+- If `create --project` refuses a new console hand for a malformed login
+  user, the hand stays in the console. The hand exists, so the error ends
+  with the destroy hint
+  `; the hand exists: delete it with agro node destroy <name> --provider <provider>`.
+- For a malformed login user, `create` and `describe` exit 0. `create` prints
+  `ssh -`, and `create --json` prints `"ssh": null`.
+- exe.dev hands do not change.
 
 ## Upgrading the CLI: `agro self-upgrade`
 
@@ -868,14 +896,16 @@ agro node update web --json   # one JSON line
 - `<hand>` is `#<index>`, `<index>`, an alias, or a uuid. Quote `#<index>` in a
   shell, or write the index without `#`.
 - The brain remote is `hand-<index>`. SSH, `exec`, `fetch`, and the remote
-  connect to `sandbox@<alias>` over Tailscale. The alias is the tailnet
-  (MagicDNS) name of the hand. If the hand has no alias, SSH connects to the
+  connect to `<user>@<alias>` over Tailscale. `<user>` is the
+  [console login user](#the-node-user-mifune-and-sandbox): `loginUser`, then
+  `sshUser`, then `sandbox`. The alias is the tailnet (MagicDNS) name of the
+  hand. If the hand has no alias, SSH connects to `<user>@<sshHost>`, the
   console SSH host. The brain pins the Tailscale host key under
   `<uuid>.tailscale` and the console SSH host key under `<uuid>`.
 - `fetch` reads the URL of the remote `hand-<index>` first. If the URL points
-  at another host, `fetch` runs no `git fetch` and exits 1. It prints the
-  command that fixes the remote:
-  `git -C <project> remote set-url hand-<index> sandbox@<alias>:projects/<owner>/<repo>`.
+  at another host or another user, `fetch` runs no `git fetch` and exits 1. It
+  prints the command that fixes the remote:
+  `git -C <project> remote set-url hand-<index> <user>@<alias>:projects/<owner>/<repo>`.
 - The brain must be in the same tailnet as the hand. To join a tailnet, run
   `agro tool install tailscale`, then `tailscale up`.
 - The first connection can ask for a one-time Tailscale SSH check in a browser.
@@ -922,9 +952,10 @@ agro node update web --json   # one JSON line
   With `--project` or `--clone`, the command places the project before the
   reads. If the placement fails, the command still reads the hand and prints
   the desktop lines, then exits with the placement status. The command then prints a `desktop:`
-  line and `next:` lines: SSH to the hand when the hand has an SSH host, run `tailscale up` and `sudo passwd sandbox`,
+  line and `next:` lines: SSH to the hand when the hand has an SSH host, run `tailscale up` and `sudo passwd <user>`,
   then download the `.rdp` file from the Connect card of the hand in the
-  console. `create --desktop --json` adds
+  console. `<user>` is the login user of the hand. If the CLI does not know
+  one login user, the line is `sudo passwd "$USER"`. `create --desktop --json` adds
   `desktop: {rdpListening, tailnetName, rdpAddress}`. `rdpAddress` is
   `<tailnetName or tailnetAddress>:3389` when `rdpListening` is true, else
   `null`. The text `desktop:` line shows the same address.
@@ -937,8 +968,8 @@ agro node update web --json   # one JSON line
 - `create --json` prints one JSON line with `id`, `index`, `alias`, `name`,
   `status`, `spec`, `sshHost`, and `ssh`. `sshHost` is the alias, or the
   console SSH host when the hand has no alias. `ssh` is
-  `ssh sandbox@<sshHost>` only when the status is `running`, else `null`. After the free tier refuses the
-  spec, `spec` is `n4`. If the console returns a hand id and
+  `ssh <user>@<sshHost>` only when the status is `running`, else `null`. After
+  the free tier refuses the spec, `spec` is `n4`. If the console returns a hand id and
   the wait then fails, `create --json` prints the line with the last status and
   exits 1. `--json` excludes `--project` and `--clone`.
 - `create --count <N>` requests N hands. N is an integer from 1 to 10. The
@@ -950,7 +981,7 @@ agro node update web --json   # one JSON line
   hand. A refusal without a node id stops the later requests. The waits run at
   the same time. The command then prints one line for each hand with a node id,
   in request order:
-  `hand <index> alias <alias> status <status> ssh <sandbox@host or ->`. With
+  `hand <index> alias <alias> status <status> ssh <user@host or ->`. With
   `--desktop`, each line adds `desktop <rdpAddress>` or
   `desktop not listening`, and the `next:` lines follow once. With `--json`,
   the command prints one JSON line for each hand in request order. A hand
