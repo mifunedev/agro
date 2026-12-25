@@ -252,12 +252,15 @@ With a name, `agro node shell` resolves the name in this order:
   `AGRO_NODE_HOME=/home/sandbox` on the same command line.
 - After a recreate, each stored git remote
   `sandbox@<host>:projects/<owner>/<repo>` needs the new URL
-  `mifune@<host>:projects/<owner>/<repo>`. If a stored remote differs from the
-  expected URL only in the user, `agro node create --project` sets the
-  expected URL and prints `remote <name> pointed <old> -> <new>`. This rule
-  applies to each provider and to each remote, marked or not. `agro node fetch`
-  refuses a remote with another user and prints the `git remote set-url`
-  command that fixes it.
+  `mifune@<host>:projects/<owner>/<repo>`. If the CLI marked a stored remote,
+  `agro node create --project` sets the expected URL and prints
+  `remote <name> pointed <old> -> <new>`.
+- If an unmarked remote differs from the expected URL only in the user,
+  `agro node create --project` adds no mark and exits 1. The command prints
+  the same line as `agro node fetch`, for example:
+  `remote hand-7 points at sandbox@calm-lynx:projects/acme/widget, not mifune@calm-lynx; run: git -C <project> remote set-url hand-7 mifune@calm-lynx:projects/acme/widget`.
+- `agro node fetch` refuses a remote with another user and prints the
+  `git remote set-url` command that fixes it.
 - Each verb reaches a console node as the console login user. The login user
   is `loginUser` from the console response. If `loginUser` is absent, the
   login user is `sshUser`. If both are absent, the login user is `sandbox`.
@@ -271,6 +274,9 @@ With a name, `agro node shell` resolves the name in this order:
   and `update` exit 1 with
   `hand <ref>: the console returned an invalid login user "<value>"`. The CLI
   JSON-escapes `<value>`.
+- If `create --project` refuses a new console hand for a malformed login
+  user, the hand stays in the console. The error ends with
+  `; the hand exists: delete it with agro node destroy <alias> --provider console`.
 - For a malformed login user, `create` and `describe` exit 0. `create` prints
   `ssh -`, and `create --json` prints `"ssh": null`.
 - exe.dev hands do not change.
@@ -942,9 +948,10 @@ agro node update web --json   # one JSON line
   With `--project` or `--clone`, the command places the project before the
   reads. If the placement fails, the command still reads the hand and prints
   the desktop lines, then exits with the placement status. The command then prints a `desktop:`
-  line and `next:` lines: SSH to the hand when the hand has an SSH host, run `tailscale up` and `sudo passwd sandbox`,
+  line and `next:` lines: SSH to the hand when the hand has an SSH host, run `tailscale up` and `sudo passwd <user>`,
   then download the `.rdp` file from the Connect card of the hand in the
-  console. `create --desktop --json` adds
+  console. `<user>` is the login user of the hand. If the CLI does not know
+  one login user, the line is `sudo passwd "$USER"`. `create --desktop --json` adds
   `desktop: {rdpListening, tailnetName, rdpAddress}`. `rdpAddress` is
   `<tailnetName or tailnetAddress>:3389` when `rdpListening` is true, else
   `null`. The text `desktop:` line shows the same address.
