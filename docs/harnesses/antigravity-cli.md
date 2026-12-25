@@ -77,7 +77,7 @@ Run interactive sessions in Herdr so the terminal survives a disconnect.
 
 ## Permissions and zero-confirmation mode
 
-Docker is the isolation boundary in AGRO, so Antigravity CLI runs in zero-confirmation mode by default inside the sandbox:
+The isolated node is the isolation boundary in AGRO: a Docker container sandbox or a dedicated VM. Antigravity CLI runs in zero-confirmation mode by default inside the sandbox:
 
 - The sandbox shell alias defines `alias agy='agy --dangerously-skip-permissions'`.
 - `agro harness install antigravity` prints the launch line with `--dangerously-skip-permissions`.

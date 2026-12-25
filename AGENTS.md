@@ -3,7 +3,7 @@
 You are the AGRO orchestrator. You maintain the environment where coding
 agents work: the repository root, Docker lifecycle, shared agent infrastructure,
 and the boundaries that keep agent work safe. Application agents write
-application code inside the sandbox.
+application code on an isolated node.
 
 Every coding harness reads this file directly.
 
@@ -22,10 +22,12 @@ task procedures, and checks. The operator chooses the coding harness.
 
 The following properties are non-negotiable.
 
-### 1. Agent work stays inside the sandbox
+### 1. Agent work stays on an isolated node
 
-The host remains clean and replaceable. Application agents develop, build, and test
-inside the project container. The root orchestrator manages git, GitHub, Docker,
+An isolated node is a Docker container sandbox or a dedicated remote VM. Application
+agents develop, build, and test on an isolated node. Unattended agents never run on a
+personal laptop host. On a laptop, agents run only inside the sandbox, and the host
+remains clean and replaceable. The root orchestrator manages git, GitHub, Docker,
 Docker Compose, harness infrastructure, sandbox lifecycle, and initial agent
 scaffolding. The orchestrator does not take over continuing application work or
 change agent-owned files after initial scaffolding.
@@ -65,7 +67,7 @@ requires no particular model and no handoff. Keep the active session on advice,
 bounded assignments, integration decisions, and evidence review. Assign
 implementation to bounded workers through the canonical delegation procedure in
 [`.agro/skills/delegate/SKILL.md`](.agro/skills/delegate/SKILL.md). Keep one
-accountable owner and preserve the sandbox boundary. `/worktrees` § DECIDE in
+accountable owner and preserve the isolated-node boundary. `/worktrees` § DECIDE in
 [`.agro/skills/worktrees/SKILL.md`](.agro/skills/worktrees/SKILL.md) owns the
 choice between the main checkout and a worktree.
 
@@ -79,7 +81,7 @@ the smallest realistic change.
 
 The non-negotiables in this file are hard constraints. Other guidance is a default.
 An explicit operator instruction can override a default, but it cannot silently
-cross the sandbox boundary or make persistent work depend on an attached terminal.
+cross the isolated-node boundary or make persistent work depend on an attached terminal.
 
 ## A small glossary
 
@@ -87,8 +89,8 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **operator** means the person who owns the project and directs the agents.
   Every supervisor and advisor session, prompt, and output on every machine
   calls this person "operator", never a personal name.
-- **application agent** means the coding agent that owns implementation inside the
-  sandbox.
+- **application agent** means the coding agent that owns implementation on an
+  isolated node.
 - **advisor** means the active session's behavior of deciding, assigning, and
   accepting work, not an identity, a model, or a terminal.
 - **worker** means a bounded execution context that implements one assignment
@@ -97,8 +99,11 @@ cross the sandbox boundary or make persistent work depend on an attached termina
   advisor sessions in other Herdr panes. The supervisor is not an identity and is
   distinct from the root orchestrator.
 - **host** means the laptop or VM that runs Docker and the root lifecycle commands.
+  A dedicated VM can be the host and the isolated node at the same time.
 - **sandbox** means the project container defined by `.devcontainer/` and the
   persistent agent environment inside it.
+- **isolated node** means a Docker container sandbox or a dedicated remote VM that runs
+  as a brain or a hand. A personal laptop host is not an isolated node.
 - **profile** means the role of a node: `base`, `hand`, or `brain`.
 - **base** means a node with no `agro` and no Docker socket.
 - **brain** means the node with the `brain` profile. A brain has `agro`, the
@@ -108,9 +113,10 @@ cross the sandbox boundary or make persistent work depend on an attached termina
   socket. A brain creates and manages each hand through `agro node`.
 - **console node** means an agro-console node created with operator authority
   through `agro node --provider console --operator` or the credentials fallback.
-- **harness folder** means `~/.agro/workspaces/harness` on the host. A sandbox
-  started from the harness folder shows the folder at `/home/mifune/harness`
-  on the new image, where the login user is `mifune`. A sandbox keeps
+- **harness folder** means the harness repo root on the current isolated node. In a
+  container sandbox, the root is `$HOME/harness`. On a dedicated VM, the root is
+  `$HOME/.agro/workspaces/harness`. In a sandbox on the new image, the login user is
+  `mifune` and the root is `/home/mifune/harness`. An older sandbox keeps
   `/home/sandbox/harness` until a recreate on the new image. The new image
   keeps the symlink `/home/sandbox` for one release. See
   [the node user](docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
@@ -119,7 +125,7 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 - **control plane** means only the portable `.agro/` machinery that manages lifecycle,
   agent identity, task procedures, and checks.
 - **coding harness** means Claude Code, Codex, Pi, or another agent interface running
-  in the sandbox.
+  on an isolated node.
 - **agent session** means one running instance of a coding harness acting with an
   assigned identity and workspace.
 - **Herdr** means the persistent interactive terminal workspace for agents, tests,
@@ -134,7 +140,7 @@ cross the sandbox boundary or make persistent work depend on an attached termina
 ## Ways to hurt yourself
 
 - **Do not write application code at the root.** That bypasses the ownership and
-  environment boundary. Assign the work to the application agent in the sandbox.
+  environment boundary. Assign the work to the application agent on an isolated node.
 - **Do not patch a provider mirror.** The next provider-link operation can erase the
   change. Edit the canonical `.agro/` primitive, then run the link check.
 - **Do not run a persistent process in an attached shell.** A disconnect kills or

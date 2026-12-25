@@ -181,7 +181,7 @@ bash .agro/scripts/git-maintenance.sh push-force <remote> <branch>   # uses --fo
 bash .agro/scripts/git-maintenance.sh push-delete <remote> <branch>  # refuses development, main, master
 ```
 
-**Scope rule:** only **non-agent-mediated** invocations — raw scheduler/tmux shell scripts that never spawn a provider — bypass the PreToolUse hooks. Agent-driven sessions, including harness loops, pass through the guard and must use the shim. The shim is a compatibility shim, not a security control. The same script-file gap is also an evasion route; Docker is the security boundary.
+**Scope rule:** only **non-agent-mediated** invocations — raw scheduler/tmux shell scripts that never spawn a provider — bypass the PreToolUse hooks. Agent-driven sessions, including harness loops, pass through the guard and must use the shim. The shim is a compatibility shim, not a security control. The same script-file gap is also an evasion route; the isolated node (a container sandbox or a dedicated VM) is the security boundary.
 
 ## Catching Up Feature Branches
 
