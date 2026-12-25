@@ -2462,6 +2462,25 @@ describe("agro hands create --desktop", () => {
     expect(h.stderr()).not.toContain("warning");
   });
 
+  it.each([
+    ["mifune", "next: ssh mifune@calm-lynx\n", "next: sudo passwd mifune\n"],
+    ["Bad User", "", 'next: sudo passwd "$USER"\n'],
+  ])("names the login user %s in the desktop next steps", async (loginUser, sshLine, passwdLine) => {
+    const body = { ...DESKTOP_HAND, loginUser };
+    const h = harness([QUEUED, { status: 200, body }, { status: 200, body }]);
+    expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toBe(
+      `${RUNNING_LINES}desktop: xrdp not listening\n${sshLine}next: tailscale up\n${passwdLine}` +
+        "next: open the Connect card of the hand in the console and download the .rdp file\n",
+    );
+  });
+
+  it("names the login user of the hand in the help", () => {
+    const prose = handsHelp("agro").replace(/\s+/g, " ");
+    expect(prose).toContain("`sudo passwd <user>` on the hand, where <user> is the login user of the hand,");
+    expect(prose).not.toContain("sudo passwd sandbox");
+  });
+
   it("warns on stderr and exits 0 when xrdp does not listen after 120 s", async () => {
     const h = harness([QUEUED, DESKTOP_RUNNING, RDP_DOWN]);
     expect(await runHands([...BASE_CREATE, "--desktop"], h.io, h.deps)).toBe(0);
@@ -2987,6 +3006,17 @@ describe("agro hands create --count", () => {
         COUNT_NEXT_LINES,
     );
     expect(h.stderr()).toContain("agro node create: warning: hand u2 is running but xrdp is not listening");
+  });
+
+  it.each([
+    [["mifune", "mifune"], "next: sudo passwd mifune\n"],
+    [["mifune", "sandbox"], 'next: sudo passwd "$USER"\n'],
+  ])("names the shared login user %j in the next steps of several desktop hands", async (users, passwdLine) => {
+    const desktop = (k: number) =>
+      node(k, "running", { desktop: true, rdpListening: true, tailnetName: `alias-${k}.ts.net`, tailnetAddress: null, loginUser: users[k - 1] });
+    const h = counted({ u1: [desktop(1)], u2: [desktop(2)] }, undefined, { desktopPollMs: 10, desktopTimeoutMs: 30 });
+    expect(await runHands([...BASE_CREATE, "--count", "2", "--desktop"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain(`next: tailscale up\n${passwdLine}`);
   });
 
   it("adds the desktop object to each JSON line with --desktop", async () => {

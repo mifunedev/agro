@@ -201,7 +201,8 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
   const viaTailscale = node.sshHost !== null && node.alias !== null;
   const proxy = node.sshHost === null ? (node.sshProxy ?? null) : null;
   const sshHost = node.sshHost !== null ? (viaTailscale ? node.alias : node.sshHost) : (proxy?.host ?? null);
-  const userError = proxy === null && !USER_NAME.test(node.loginUser) ? invalidLoginUser(node.loginUser) : undefined;
+  const validUser = USER_NAME.test(node.loginUser);
+  const userError = proxy === null && !validUser ? invalidLoginUser(node.loginUser) : undefined;
   const sshDest =
     proxy !== null
       ? `${proxy.user}@${proxy.host}`
@@ -221,6 +222,7 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
     sshHost,
     sshDest,
     ...(userError === undefined ? {} : { sshError: userError }),
+    ...(validUser ? { loginUser: node.loginUser } : {}),
     ...(sshPort === undefined ? {} : { sshPort }),
     hostKeyAlias: viaTailscale ? `${node.id}.tailscale` : node.id,
     remoteName: node.orgIndex === null ? null : `hand-${node.orgIndex}`,
