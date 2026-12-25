@@ -7,13 +7,13 @@ description: |
   compaction decisions, escalation routes, and status questions. Require a
   bounded background monitor with a completion notice for observation and
   waits; use the harness stop and list operations for handles (Claude Code:
-  Monitor, TaskStop; Pi: MonitorCreate, MonitorList, MonitorStop). Never poll
-  or use LoopCreate. Use Herdr only for launch and guarded downward steering.
+  Monitor, TaskStop; Pi: MonitorCreate, MonitorList, MonitorStop; Antigravity
+  CLI: run_command, manage_task). Never poll or use LoopCreate. Use Herdr only for launch and guarded downward steering.
   Block reverse Herdr messages. Do not write or review code. Own context
   budgets and operator escalation. Do NOT trigger for active-session
   implementation, code review, bounded worker dispatch via /delegate, or
   one-off `herdr` commands (use /herdr).
-allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop
+allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop, run_command, manage_task
 ---
 
 # Supervisor
@@ -151,16 +151,31 @@ The supervisor requires three harness capabilities:
 
 This section holds the only mapping from capabilities to harness tools.
 
-| Capability | Claude Code | Pi with `@trevonistrevon/pi-loop` |
-|---|---|---|
-| Bounded monitor | `Monitor` with `timeout_ms` | `MonitorCreate` with `timeout` and `onDone` |
-| Stop operation | `TaskStop` | `MonitorStop` |
-| List operation | None | `MonitorList` |
+| Capability | Claude Code | Pi with `@trevonistrevon/pi-loop` | Antigravity CLI (`agy`) |
+|---|---|---|---|
+| Bounded monitor | `Monitor` with `timeout_ms` | `MonitorCreate` with `timeout` and `onDone` | `run_command` with `NotificationTimeoutSeconds` |
+| Stop operation | `TaskStop` | `MonitorStop` | `manage_task` with `kill` |
+| List operation | None | `MonitorList` | `manage_task` with `list` |
 
 Each monitor example in this skill gives a command, a description, a timeout,
 and a completion instruction. In Pi, pass the completion instruction as the
-`onDone` value. In Claude Code, when the completion notice arrives, apply the
-completion instruction.
+`onDone` value. In Claude Code and Antigravity CLI, when the completion notice
+arrives, apply the completion instruction.
+
+In Antigravity CLI, `NotificationTimeoutSeconds` uses seconds and does not stop
+the command. When the time expires, `agy` only reports that the command is still
+running. The supervisor enforces the timeout:
+
+1. Divide the timeout in milliseconds by 1000. Pass the result as
+   `NotificationTimeoutSeconds`. For example, 600000 milliseconds is 600 seconds.
+2. Set `WaitMsBeforeAsync` to 500 to send the command to the background. The
+   parameter accepts 500 to 10000 milliseconds.
+3. When the background task ends, `agy` sends the completion notice.
+4. On a still-running notice, stop the task with `manage_task` `kill`.
+5. After the stop, treat the notice as a monitor timeout, which is an inspection
+   checkpoint. Apply the completion instruction.
+
+Never use `schedule` for supervision.
 
 A watch monitor uses a timeout of 600000 milliseconds (10 minutes) by default.
 In Pi, set `timeout` to the same duration. Each expiry is an inspection

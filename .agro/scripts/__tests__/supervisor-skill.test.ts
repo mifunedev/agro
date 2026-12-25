@@ -3,6 +3,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "nod
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { skillDescription } from "./helpers/skill-doc.js";
 
 const repoRoot = resolve(import.meta.dirname, "../../..");
 const skill = readFileSync(join(repoRoot, ".agro/skills/supervisor/SKILL.md"), "utf8");
@@ -69,5 +70,34 @@ describe("supervisor harness root block", () => {
 
   it("keeps the calling shell alive after a failure", () => {
     expect(run(`${rootBlock()}\nprintf alive`).stdout).toBe("alive");
+  });
+});
+
+describe("supervisor Antigravity CLI monitor mapping", () => {
+  const rows = skill
+    .split("\n")
+    .filter((line) => line.startsWith("|"))
+    .map((line) => line.split("|").slice(1, -1).map((cell) => cell.trim()));
+  const header = rows.find((cells) => cells[0] === "Capability") ?? [];
+  const column = header.findIndex((cell) => cell.startsWith("Antigravity CLI"));
+
+  it.each([
+    ["Bounded monitor", "`run_command` with `NotificationTimeoutSeconds`"],
+    ["Stop operation", "`manage_task` with `kill`"],
+    ["List operation", "`manage_task` with `list`"],
+  ])("maps %s", (capability, expected) => {
+    expect(column).toBeGreaterThan(0);
+    expect(rows.find((cells) => cells[0] === capability)?.[column]).toBe(expected);
+  });
+
+  it("names the tools in frontmatter within the description limit", () => {
+    const { frontmatter, flat } = skillDescription(skill);
+    const allowedTools = /^allowed-tools: (.+)$/m.exec(frontmatter)?.[1].split(", ") ?? [];
+    expect(flat.length).toBeGreaterThan(0);
+    expect(flat.length).toBeLessThanOrEqual(1024);
+    for (const tool of ["run_command", "manage_task"]) {
+      expect(flat).toContain(tool);
+      expect(allowedTools).toContain(tool);
+    }
   });
 });
