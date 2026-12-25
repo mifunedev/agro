@@ -5,7 +5,7 @@ export const NODE_USER = "mifune";
 export const NODE_USER_LABEL = "agro.node.user";
 export const NODE_UID = 1000;
 
-const USER_NAME = /^[a-z_][a-z0-9_-]{0,31}$/;
+export const USER_NAME = /^[a-z_][a-z0-9_-]{0,31}$/;
 
 export function nodeUserOf(label: string | null | undefined): string {
   const user = label?.trim() ?? "";

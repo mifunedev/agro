@@ -1989,6 +1989,55 @@ describe("agro hands create --json", () => {
   });
 });
 
+describe("agro node console login user --json", () => {
+  const MIFUNE_HAND = { ...RUNNING_HAND, loginUser: "mifune", sshUser: "mifune" };
+  const MALFORMED_HAND = { ...RUNNING_HAND, loginUser: "Bad" };
+  const typesOf = (row: Record<string, unknown>) =>
+    Object.fromEntries(Object.entries(row).map(([key, value]) => [key, value === null ? "null" : typeof value]));
+
+  it("keeps each create key and its type and prints ssh mifune@<alias>", async () => {
+    const h = harness([QUEUED, { status: 200, body: MIFUNE_HAND }]);
+    expect(await runHands(["create", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    const row = JSON.parse(h.stdout());
+    expect(row).toEqual({ ...CREATED_JSON, ssh: "ssh mifune@calm-lynx" });
+    expect(typesOf(row)).toEqual(typesOf(CREATED_JSON));
+  });
+
+  it("prints the create JSON line with ssh null and exits 1 on a malformed login user", async () => {
+    const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }]);
+    expect(await runHands(["create", "--provider", "console", "--json"], h.io, h.deps)).toBe(1);
+    expect(JSON.parse(h.stdout())).toEqual({ ...CREATED_JSON, ssh: null });
+    expect(h.stderr()).toContain('agro node create: hand u9: the console returned an invalid login user "Bad"\n');
+  });
+
+  it("keeps each list key and its type for a mifune node and a malformed node", async () => {
+    const legacy = harness([{ status: 200, body: { nodes: [RUNNING_HAND] } }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console", "--json"], legacy.io, legacy.deps)).toBe(0);
+    const [expected] = JSON.parse(legacy.stdout());
+    const h = harness([{ status: 200, body: { nodes: [MIFUNE_HAND, { ...MALFORMED_HAND, id: "u10", orgIndex: 8, alias: "bold-heron" }] } }], {
+      userHome: () => freshHome(),
+    });
+    expect(await runHands(["list", "--provider", "console", "--json"], h.io, h.deps)).toBe(0);
+    const rows = JSON.parse(h.stdout());
+    expect(rows).toHaveLength(2);
+    expect(rows[0]).toEqual(expected);
+    expect(rows.map(typesOf)).toEqual([typesOf(expected), typesOf(expected)]);
+    expect(rows[1]).toMatchObject({ id: "u10", alias: "bold-heron", sshHost: "bold-heron" });
+  });
+
+  it("keeps a malformed node in the list table", async () => {
+    const h = harness([{ status: 200, body: { nodes: [MALFORMED_HAND] } }], { userHome: () => freshHome() });
+    expect(await runHands(["list", "--provider", "console"], h.io, h.deps)).toBe(0);
+    expect(h.stdout()).toContain("calm-lynx  console");
+  });
+
+  it("prints ssh - in the create row of a malformed node", async () => {
+    const h = harness([QUEUED, { status: 200, body: MALFORMED_HAND }, QUEUED, { status: 200, body: MIFUNE_HAND }]);
+    expect(await runHands(["create", "--provider", "console", "--count", "2"], h.io, h.deps)).toBe(1);
+    expect(h.stdout()).toContain("hand 7 alias calm-lynx status running ssh -\n");
+  });
+});
+
 describe("agro hands destroy admin role", () => {
   it("prints the admin role line on HTTP 403 with no error code", async () => {
     const h = operator([{ status: 403, body: { error: "forbidden" } }]);

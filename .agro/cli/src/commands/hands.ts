@@ -187,6 +187,10 @@ function otherUser(url: string, sshDest: string): boolean {
   return found !== undefined && expected !== undefined && found !== expected;
 }
 
+function onlyUserDiffers(previous: string, url: string): boolean {
+  return otherUser(previous, url) && previous.replace(URL_USER, "") === url.replace(URL_USER, "");
+}
+
 function sameHost(host: string, sshHost: string): boolean {
   const found = host.toLowerCase();
   const expected = sshHost.toLowerCase();
@@ -1125,12 +1129,14 @@ function pointRemote(
 ): { action: "add" | "set-url" | "keep"; result: RunResult; previous?: string } {
   const git = (args: string[]) => deps.run("git", ["-C", path, ...args], { stdio: "capture" });
   const added = git(["remote", "add", remote, url]);
-  if (added.status === 0 || !retarget) return { action: "add", result: added };
+  if (added.status === 0) return { action: "add", result: added };
   const current = git(["remote", "get-url", remote]);
   if (current.status !== 0) return { action: "add", result: added };
+  const previous = current.stdout?.trim() ?? "";
+  if (onlyUserDiffers(previous, url)) return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
+  if (!retarget) return { action: "add", result: added };
   const mark = git(["config", "--get", remoteMarkKey(remote)]);
   if (mark.status !== 0 || mark.stdout?.trim() !== DOCKER_REMOTE_MARK) return { action: "add", result: added };
-  const previous = current.stdout?.trim() ?? "";
   if (previous === url) return { action: "keep", result: current };
   return { action: "set-url", result: git(["remote", "set-url", remote, url]), previous };
 }

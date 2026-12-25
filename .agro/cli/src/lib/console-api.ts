@@ -1,6 +1,7 @@
 import { join } from "node:path";
 import { messageOf } from "./execution/runner.js";
 import type { ConsoleCredentials } from "./console-auth.js";
+import { LEGACY_NODE_USER } from "./node-user.js";
 
 export const DEFAULT_CONSOLE_URL = "https://console.mifune.dev";
 export const CONSOLE_CONFIG_MISSING = "not logged in to agro-console: run agro auth login";
@@ -60,6 +61,7 @@ export interface ConsoleNode {
   spec: string | null;
   sshHost: string | null;
   sshProxy?: ConsoleSshProxy | null;
+  loginUser: string;
 }
 
 export type ApiResult =
@@ -189,6 +191,7 @@ export function toNode(value: unknown): ConsoleNode | undefined {
     spec: asText(record.spec),
     sshHost: asText(record.sshHost),
     sshProxy: asSshProxy(record.sshProxy),
+    loginUser: asText(record.loginUser) ?? asText(record.sshUser) ?? LEGACY_NODE_USER,
   };
 }
 

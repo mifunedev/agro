@@ -13,6 +13,7 @@ import {
   type ConsoleNode,
   type ConsolePollDeps,
 } from "../console-api.js";
+import { USER_NAME } from "../node-user.js";
 import { LOCAL_SSH_KEY_MISSING } from "./console-check.js";
 import { HAND_PROFILES, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
 
@@ -192,11 +193,24 @@ function isBelowDesktopSpec(spec: string | undefined): boolean {
   return gb !== undefined && Number(gb) < DESKTOP_MIN_SPEC_GB;
 }
 
+function validLoginUser(node: ConsoleNode): boolean {
+  return USER_NAME.test(node.loginUser);
+}
+
+function invalidLoginUser(node: ConsoleNode, ref: string): string {
+  return `hand ${ref}: the console returned an invalid login user "${node.loginUser}"`;
+}
+
 function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
   const viaTailscale = node.sshHost !== null && node.alias !== null;
   const proxy = node.sshHost === null ? (node.sshProxy ?? null) : null;
   const sshHost = node.sshHost !== null ? (viaTailscale ? node.alias : node.sshHost) : (proxy?.host ?? null);
-  const sshDest = proxy !== null ? `${proxy.user}@${proxy.host}` : sshHost === null ? null : `sandbox@${sshHost}`;
+  const sshDest =
+    proxy !== null
+      ? `${proxy.user}@${proxy.host}`
+      : sshHost === null || !validLoginUser(node)
+        ? null
+        : `${node.loginUser}@${sshHost}`;
   const sshPort = proxy !== null && proxy.port !== 22 ? proxy.port : undefined;
   return {
     id: node.id,
@@ -250,6 +264,7 @@ export function createConsoleProvider(
     const report = (next: ConsoleNode) => onStatus(toHand(next, fallbackSpec));
     report(initial);
     const waited = await waitForRunning(deps, config, initial, requestedAt, report, { pendingOn404: fork !== undefined });
+    if (waited.ok && !validLoginUser(waited.node)) return { ok: false, error: invalidLoginUser(waited.node, waited.node.id) };
     if (waited.ok) return { ok: true, value: toHand(waited.node, fallbackSpec) };
     const last = waited.node;
     if (waited.reason === "request") return { ok: false, error: `hand ${last.id}: ${waited.message}` };
@@ -302,7 +317,8 @@ export function createConsoleProvider(
 
     async resolve(ref) {
       const read = await readNode(ref);
-      return read.ok ? { ok: true, value: toHand(read.value) } : read;
+      if (!read.ok) return read;
+      return validLoginUser(read.value) ? { ok: true, value: toHand(read.value) } : { ok: false, error: invalidLoginUser(read.value, ref) };
     },
 
     async create(request, onStatus) {
