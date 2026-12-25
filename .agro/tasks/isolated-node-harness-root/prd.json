@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1850-isolated-node-harness-root",
+  "description": "Isolated node boundary and harness repo root: accept a dedicated VM brain in AGENTS.md and /supervisor, and map Antigravity CLI to the monitor capabilities.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "State the isolation boundary as an isolated node",
+      "description": "As an operator, I want the docs to name an isolated node as the boundary so that a dedicated VM brain is valid.",
+      "acceptanceCriteria": [
+        "`AGENTS.md` defines `isolated node` in the glossary as a Docker container sandbox or a dedicated remote VM that runs as a brain or a hand.",
+        "`AGENTS.md` non-negotiable 1 states that agent work stays on an isolated node, and that unattended agents never run on a personal laptop host.",
+        "`AGENTS.md` defines `harness folder` with both roots: `$HOME/harness` in a container sandbox and `$HOME/.agro/workspaces/harness` on a dedicated VM.",
+        "`git grep -n \"Agent work stays inside the sandbox\" -- . ':!.agro/tasks' ':!CHANGELOG.md'` prints no line.",
+        "`docs/security-considerations.md`, `docs/harnesses/antigravity-cli.md`, and `.agro/skills/git/SKILL.md` no longer name Docker as the only boundary.",
+        "`docs/security-considerations.md` states that a dedicated VM has no container layer, and that the VM limits the damage to that VM.",
+        "`ste-check.sh` exits 0 on `AGENTS.md`, `docs/security-considerations.md`, `docs/harnesses/antigravity-cli.md`, and `.agro/skills/git/SKILL.md`. The finding count of `.agro/skills/health-check/SKILL.md` does not increase from 50."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        "AGENTS.md",
+        "docs/security-considerations.md",
+        "docs/harnesses/antigravity-cli.md",
+        ".agro/skills/git/SKILL.md",
+        ".agro/skills/health-check/SKILL.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Validate the exact harness repo root in the supervisor skill",
+      "description": "As a supervisor, I want `/supervisor` to resolve the harness repo root of the current node so that a VM brain starts advisors correctly.",
+      "acceptanceCriteria": [
+        "§ Harness folder and operator rules keeps its heading and holds one Bash block that prints the harness repo root.",
+        "A test extracts that block and runs it with a temporary `HOME`. The block prints `$HOME/harness` for a container layout and `$HOME/.agro/workspaces/harness` for a VM layout.",
+        "The same test proves that the block exits nonzero and prints no path when neither root holds the harness. A clone under `projects/` does not count as a root.",
+        "The new test fails against `.agro/skills/supervisor/SKILL.md` of `origin/development`.",
+        "The skill forbids supervision on a personal laptop host. When no container marker exists, the skill requires an operator statement that the machine is a dedicated VM.",
+        "The skill keeps the exact-path check of `cwd` and `foreground_cwd`, the single retry, and the ban on a start inside `projects/`.",
+        "The `herdr` examples in `/supervisor` and `/herdr` use the resolved root, not a literal `$HOME/harness`.",
+        "`CHANGELOG.md` has one entry of 250 characters or less under `## [Unreleased]` § Fixed that links the PR or the issue.",
+        "`ste-check.sh` exits 0 on `.agro/skills/supervisor/SKILL.md`. The finding count of `.agro/skills/herdr/SKILL.md` does not increase from 8."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/skills/herdr/SKILL.md",
+        ".agro/scripts/__tests__/supervisor-skill.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Map Antigravity CLI to the monitor capabilities",
+      "description": "As a supervisor on Antigravity CLI, I want the capability table to name the `agy` tools so that I can supervise with a bounded monitor.",
+      "acceptanceCriteria": [
+        "The table in § Monitor capabilities has an Antigravity CLI column: `run_command` with `NotificationTimeoutSeconds`, `manage_task` `kill`, and `manage_task` `list`.",
+        "The skill states that `NotificationTimeoutSeconds` uses seconds and does not stop the command, and names the stop action after a still-running notice.",
+        "The skill frontmatter names the `agy` tools in `description` and `allowed-tools`. The description has 1024 characters or less.",
+        "A test proves the three mapped cells and the description limit.",
+        "`ste-check.sh` exits 0 on `.agro/skills/supervisor/SKILL.md`."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/supervisor/SKILL.md",
+        ".agro/scripts/__tests__/supervisor-skill.test.ts"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Capture the review evidence",
+      "description": "As a reviewer, I want a command transcript from a VM brain so that I can confirm the fix.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/isolated-node-harness-root/evidence/manual-review.md` holds the commands and the observed output on this VM brain. The commands are the root block, the new test, and `link-providers.sh --check`.",
+        "The transcript shows the root block of the skill printing `/home/exedev/.agro/workspaces/harness` on this VM brain.",
+        "The transcript changes no file outside the evidence folder and starts no agent."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/isolated-node-harness-root/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
