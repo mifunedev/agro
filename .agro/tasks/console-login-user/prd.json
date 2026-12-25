@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1845-console-login-user",
+  "description": "Console nodes use the console login user: the CLI reaches a console node as loginUser, then sshUser, then sandbox, and rejects a malformed value (brief sections 35 and 35a; agro-console #1088).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The console provider reaches a node as its login user",
+      "description": "As an operator, I want the CLI to reach a console node as the login user that the console returns. Then a node with the user `mifune` works, and an older node stays `sandbox`.",
+      "acceptanceCriteria": [
+        "`toNode` in `.agro/cli/src/lib/console-api.ts` reads `loginUser`. If `loginUser` is absent, `toNode` reads `sshUser`. If both are absent, the user is `sandbox`.",
+        "A user value that does not match `^[a-z_][a-z0-9_-]{0,31}$` is malformed. The provider rejects it for each verb that resolves one node (`create`, `get`, `ssh`, `exec`, `shell`, `fetch`, `create --project`) with exit 1 and the message `hand <ref>: the console returned an invalid login user \"<value>\"`. `node list` keeps the row and prints `ssh -`; `node list --json` writes `\"ssh\": null` for the row.",
+        "`toHand` in `.agro/cli/src/lib/hands/console-provider.ts` builds `sshDest` as `<user>@<alias>` over Tailscale and `<user>@<sshHost>` without an alias. A node with `sshProxy` keeps `<proxy.user>@<proxy.host>`.",
+        "A test reaches a node with `loginUser: \"mifune\"` as `mifune@<alias>`, a node with only `sshUser: \"sandbox\"` as `sandbox@<alias>`, and a node with neither field as `sandbox@<alias>`.",
+        "Failure environment, fresh `known_hosts`: the ssh argv for a `mifune` node still has `-o StrictHostKeyChecking=accept-new -o HostKeyAlias=<id>` (or `<id>.tailscale`) and `-- mifune@<host>`.",
+        "Failure environment, stored git remote: with a remote `hand-<index>` at `sandbox@<alias>:projects/<owner>/<repo>` and `loginUser: \"mifune\"`, `node fetch` exits 1 and prints `git -C <project> remote set-url hand-<index> mifune@<alias>:projects/<owner>/<repo>`; `node create --project` sets the URL to `mifune@<alias>:projects/<owner>/<repo>` and prints the previous URL.",
+        "Failure environment, `--json` caller: `node create --provider console --json` and `node list --provider console --json` keep each key and its type; the `ssh` value is `ssh mifune@<alias>` for a running `mifune` node.",
+        "Every test uses the fake console deps. No test and no command makes a live console call.",
+        "`pnpm exec vitest run .agro/cli/src/lib/hands/__tests__/console-provider.test.ts .agro/cli/src/commands/__tests__` exits 0, and `pnpm run typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/console-api.ts",
+        ".agro/cli/src/lib/hands/console-provider.ts",
+        ".agro/cli/src/lib/node-user.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/hands/__tests__/",
+        ".agro/cli/src/commands/__tests__/",
+        ".agro/cli/src/lib/__tests__/"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "The help and the docs name the console login user",
+      "description": "As an operator, I want the help and the docs to state how the CLI picks the console login user. Then I can predict the SSH destination and fix a stored remote.",
+      "acceptanceCriteria": [
+        "The `agro node` help in `.agro/cli/src/commands/hands.ts` says that SSH connects to `<user>@<alias>` for console hands, where `<user>` is `loginUser` from the console, then `sshUser`, then `sandbox`. The create line reads `ssh <user@host or ->`.",
+        "`docs/lifecycle-commands.md` replaces \"Console nodes keep the user `sandbox` until agro-console adopts the new image\" with the console rule, and its console SSH lines use `<user>@<alias>`.",
+        "`.agro/skills/agro/references/node.md` uses `<user>@<alias>` in the console SSH row and in the console remote lines, and names the rule.",
+        "`CHANGELOG.md` has one `### Changed` entry under `## [Unreleased]`, at most 250 characters, that links the PR.",
+        "`bash .agro/skills/ste/scripts/ste-check.sh` reports no finding on the changed lines."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/agro/references/node.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Routing replay",
+      "description": "As a maintainer, I want the routing fixture to match the changed instructions so that `sandbox-routing.test.ts` stays green.",
+      "acceptanceCriteria": [
+        "If no hashed routing file changes, the story records that no replay ran.",
+        "Otherwise, one replay runs on `claude-opus-5-5` at a cost of 13 USD or less, 17 of 17 cases match, and `fixtures/sandbox-routing/decisions.json` is rebuilt.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/console-login-user/evidence/replay.md",
+        ".agro/tasks/console-login-user/evidence/replay/",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Manual review transcript",
+      "description": "As a reviewer, I want a command transcript so that I can check the console login user without a live console call.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/console-login-user/evidence/manual-review.md` records the built CLI help lines for the console SSH user (`node .agro/cli/dist/agro.js node --help`) and one run of the US-001 tests with its exit status.",
+        "The transcript makes no live console call and starts no server. It passes each environment value inline on the command."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/console-login-user/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
