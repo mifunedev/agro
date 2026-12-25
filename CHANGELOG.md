@@ -8,9 +8,15 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.56.0] - 2026-12-25
+
 ### Changed
 
 - Reach a console node as `loginUser` from the console, then `sshUser`, then `sandbox`, and repoint a marked remote that differs only in the user ([#1846](https://github.com/mifunedev/agro/pull/1846)).
+
+### Known issues
+
+- `agro node create --json` and `agro node list --json` do not include a login-user field for a console node; check the login user on the node, for example with `agro node exec <hand> -- whoami` ([#1846](https://github.com/mifunedev/agro/pull/1846)).
 
 ## [0.55.0] - 2026-12-24
 
