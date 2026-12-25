@@ -117,10 +117,23 @@ None.
 
 ## Acceptance Criteria
 
-- [ ] The CLI reaches a console node as `loginUser`, then `sshUser`, then `sandbox`, and rejects a malformed value with a clear error.
-- [ ] ssh, exec, shell, git remotes, and `--json` use the login user.
-- [ ] The help, the docs, and `CHANGELOG.md` state the rule.
-- [ ] If a hashed routing file changes, the replay matches 17 of 17 cases at 13 USD or less.
+- [x] The CLI reaches a console node as `loginUser`, then `sshUser`, then `sandbox`, and rejects a malformed value with a clear error.
+- [x] ssh, exec, shell, git remotes, and `--json` use the login user.
+- [x] The help, the docs, and `CHANGELOG.md` state the rule.
+- [x] If a hashed routing file changes, the replay matches 17 of 17 cases at 13 USD or less.
 - [ ] CI: Harness and CI: Sandbox Boot Guard are green on the PR head, where they apply.
 
 ## Lessons
+
+- The plan named verbs that do not exist (`get`, `ssh`) and a `ssh` field that `node list` does not have. Evidence: US-001 report; the advisor amended criterion 2 at `2d883b29`. Outcome: fixed in this PR.
+- The first `node shell` path printed "has no ssh destination" for a malformed user, because the CLI found the hand through the list. Evidence: US-001 round 1 at `b477d76d` added `sshError` on `Hand` and the check in `lifecycle.ts`. Outcome: fixed in this PR.
+- Review 1 (medium) found four defects: `describe` failed on a malformed user, `update` without `--provider` printed the wrong error, a proxy node was refused for a user it does not use, and the value reached stderr unescaped. Evidence: US-001 round 2 at `b3650c3a` (resolve succeeds, one `sshRefusal` check at each SSH path, JSON escape), US-002 round 1 at `761c27d6`. Outcome: fixed in this PR.
+- Review 2 (medium) found four issues. Three were fixed in US-001 round 3 at `56543301` and US-002 round 2 at `7c1fd67f`: the user-only repoint rewrote and marked unmarked remotes (now only a marked remote, else exit 1 with the `set-url` line), a refused new hand gave no destroy step, and the desktop step said `sudo passwd sandbox`. The fourth said that a response without `loginUser` and `sshUser` falls back to `sandbox` silently. Outcome: fixed in this PR (three); dropped (one), because the agro-console #1088 contract puts `loginUser` in every node response and list entry, and a console without the field provisions only `sandbox`.
+- Review 3 (medium) found that the stale-remote refusal of `create --project` gave no destroy step after the hand existed. Evidence: US-001 round 4 at `fd9db788`, US-002 round 3 at `2631b1f2`. Outcome: fixed in this PR.
+- Review 4 (medium) found one nit: `JSON.stringify` leaves DEL, C1 controls, and bidi overrides unescaped. Evidence: US-001 round 5 at `a1d70b33` escapes every unit outside printable ASCII. The advisor reviewed that one-line diff and ran no fifth full review. Outcome: fixed in this PR.
+- The Close full suite found that `agro-skill.test.ts` pinned the old text `sandbox@<alias>` of `node.md`. Evidence: US-002 round 4 at `3f1f1df5` updates two assertions; the advisor reviewed the two-line diff and moved `reviewed` to `3f1f1df5`. Outcome: fixed in this PR.
+- US-001 went to 5 rounds, past the 2-round cap. Evidence: each round fixed a defect inside this change with one recommended fix, under the rule that brief section 33c states for such defects. Outcome: dropped, a process observation.
+- The advisor moved the session into the worktree once, with `cd <worktree> && ... ; cd /home/sandbox/harness` to write the plan, and returned at once. Later commands used subshells and `git -C`. Outcome: dropped, a process observation.
+- The US-001 worker first appended a test with a heredoc, reverted the file with `git checkout`, and redid the change with Edit before any commit. No guard was involved. Outcome: dropped, a process observation.
+- One paid replay ran on `claude-opus-5-5` in two batches with a cap check before each: 17 of 17 match at 11.7043256 USD of the 13 USD cap. Evidence: `evidence/replay.md`. Outcome: fixed in this PR (`decisions.json` rebuilt).
+- Two baseline tests fail: `bundle-identity` standalone clipboard (port 3500 is in use) and `slack-lock` US-009 signal tests under full-suite load. Evidence: `evidence/baseline.md`. Outcome: dropped, test flakes outside this change.
