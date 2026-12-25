@@ -2,6 +2,7 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readlinkSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import agroZshrc from "agro-asset:.agro/install/.zshrc";
 import type { LifecycleRunner, RunResult } from "../../execution/runner.js";
@@ -1688,6 +1689,118 @@ describe("docker provider lifecycle verbs", () => {
   });
 });
 
+type AdmissionOutcome = "admitted" | "refused before launch" | "removed after launch";
+
+interface AdmissionCase {
+  verb: "create" | "fork";
+  profile: Profile;
+  host: bigint;
+  memory: string;
+  before: bigint[];
+  after: bigint[];
+  vanishedAt: number | null;
+}
+
+const EXACT_MIB = 1_048_576n;
+const EXACT_GIB = 1_073_741_824n;
+const MAX_HOST = 3_002_399_751_580_330n;
+const MAX_MEMORY_MIB = 9_007_199_254_740_991n;
+const MAX_FITTING_MIB = ((3n * MAX_HOST) / 4n - EXACT_GIB) / EXACT_MIB;
+const SHARES = 1_000_000n;
+
+const tally = (): Record<AdmissionOutcome, number> => ({ admitted: 0, "refused before launch": 0, "removed after launch": 0 });
+const sum = (values: bigint[]) => values.reduce((total, value) => total + value, 0n);
+const fits = (total: bigint, host: bigint) => 4n * total <= 3n * host;
+const nearLimit = (total: bigint, host: bigint) => 4n * total - 3n * host <= 8n && 3n * host - 4n * total <= 8n;
+const requestedBytes = (memory: string) => BigInt(memory.slice(0, -1)) * (memory.endsWith("g") ? 1024n : 1n) * EXACT_MIB;
+
+function splitBytes(bytes: bigint, shares: bigint[]): bigint[] {
+  let left = bytes;
+  const parts = shares.map((share) => {
+    const part = (left * share) / SHARES;
+    left -= part;
+    return part;
+  });
+  return [...parts, left];
+}
+
+const memoryUpTo = (maxMiB: bigint) =>
+  fc.oneof(
+    fc.bigInt(512n, maxMiB).map((n) => `${n}m`),
+    fc.bigInt(1n, maxMiB / 1024n).map((n) => `${n}g`),
+    fc.bigInt(512n, 65_536n).map((n) => `${n}m`),
+  );
+const sharesUpTo = (maxLength: number) => fc.array(fc.bigInt(0n, SHARES), { maxLength });
+const limitOffset = fc.bigInt(-1n, 2n);
+const vanishedAt = fc.option(fc.nat(8), { freq: 2 });
+const operation = fc.oneof(
+  fc.record({ verb: fc.constant("create" as const), profile: fc.constantFrom<Profile>("base", "hand", "brain") }),
+  fc.record({ verb: fc.constant("fork" as const), profile: fc.constantFrom<Profile>("base", "hand") }),
+);
+
+const nearLimitCase: fc.Arbitrary<AdmissionCase> = fc
+  .record({ operation, vanishedAt, memory: memoryUpTo(MAX_FITTING_MIB) })
+  .chain(({ operation: { verb, profile }, vanishedAt, memory }) => {
+    const requested = requestedBytes(memory);
+    const extra = requested + (verb === "fork" ? EXACT_GIB : 0n);
+    return fc
+      .record({
+        host: fc.bigInt((4n * (extra + 2n)) / 3n + 1n, MAX_HOST),
+        offset: limitOffset,
+        shares: sharesUpTo(7),
+        recheckOffset: fc.option(limitOffset, { freq: 4 }),
+        recheckShares: sharesUpTo(6),
+      })
+      .map(({ host, offset, shares, recheckOffset, recheckShares }) => {
+        const limit = (3n * host) / 4n;
+        const before = splitBytes(limit + offset - extra, shares);
+        const others = recheckOffset === null ? before : splitBytes(limit + recheckOffset - requested, recheckShares);
+        return { verb, profile, host, memory, before, after: [requested, ...others], vanishedAt };
+      });
+  });
+
+const anyCase: fc.Arbitrary<AdmissionCase> = fc
+  .record({
+    operation,
+    vanishedAt,
+    host: fc.bigInt(1n, MAX_HOST),
+    memory: memoryUpTo(MAX_MEMORY_MIB),
+    shares: sharesUpTo(8),
+  })
+  .map(({ operation: { verb, profile }, vanishedAt, host, memory, shares }) => {
+    const before = shares.map((share) => (host * share) / SHARES);
+    return { verb, profile, host, memory, before, after: [requestedBytes(memory), ...before], vanishedAt };
+  });
+
+const admissionCase = fc.oneof({ weight: 3, arbitrary: nearLimitCase }, { weight: 1, arbitrary: anyCase });
+
+async function admissionOutcome({ verb, profile, host, memory, before, after, vanishedAt }: AdmissionCase): Promise<string> {
+  const listing = (caps: bigint[], prefix: string) => {
+    const replies = caps.map((cap) => ok(`${cap}\n`));
+    if (vanishedAt !== null) replies.splice(vanishedAt, 0, noObject("vanished"));
+    return replies.map((reply, index) => ({ id: `${prefix}${index}`.padEnd(64, "a"), reply }));
+  };
+  const listings = [listing(before, "e"), listing(after, "f")];
+  const name = verb === "create" ? "alpha" : "copy";
+  const memoryMiB = requestedBytes(memory) / EXACT_MIB;
+  const flag = memoryMiB % 1024n === 0n ? `${memoryMiB / 1024n}g` : `${memoryMiB}m`;
+  const argv = withLimits(runArgv(name, "n4", ["-p", "127.0.0.1::22"], verb === "create" ? IMAGE : FORK_IMAGE, profile), "2", flag);
+  const script: Script = {
+    ...CLEANUP_OK,
+    [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", state: "exited", profile }),
+    [INFO]: ok(`${host} 32\n`),
+    [IDS]: listings.map((listed) => ok(listed.map(({ id }) => id).join("\n"))),
+    ...Object.fromEntries(listings.flat().map(({ id, reply }) => [mems(id), reply])),
+    [key(...argv)]: ok(`${verb === "create" ? ID : ID2}\n`),
+  };
+  const { provider, calls } = setup(verb === "create" ? createScript(name, script) : forkScript(script));
+  const result = verb === "create" ? await provider.create({ name, memory, dockerProfile: profile }, silent) : await provider.fork("alpha", { name, memory }, silent);
+  if (result.ok) return "admitted";
+  if (!result.error.startsWith("refusing n4: hand memory caps would total")) return result.error;
+  if (mutations(calls).length === 0) return "refused before launch";
+  return mutations(calls).includes(`rm -f ${verb === "create" ? ID : ID2}`) ? "removed after launch" : "left after refusal";
+}
+
 describe("docker provider admission", () => {
   it("removes a new hand when the post-run admission sum exceeds the limit", async () => {
     const name = "alpha";
@@ -1757,6 +1870,41 @@ describe("docker provider admission", () => {
     });
     expect(dockerRuns(calls)).toEqual([]);
   });
+
+  it("admits a create whose total is exactly 75% of host memory", async () => {
+    const name = "alpha";
+    const { provider, calls } = setup(
+      createScript(name, {
+        [INFO]: ok(`${24 * GIB} 32\n`),
+        [IDS]: ok(`${ID2}\n`),
+        [mems(ID2)]: ok(`${10 * GIB}\n`),
+        [hostRun(name, "n8")]: ok(`${ID}\n`),
+      }),
+    );
+    expect((await provider.create({ name, spec: "n8" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls)).toHaveLength(1);
+  });
+
+  it("agrees with an exact integer oracle for create and fork", async () => {
+    const seen = { create: tally(), fork: tally() };
+    const totals = { planning: [] as boolean[], evaluated: [] as boolean[] };
+    await fc.assert(
+      fc.asyncProperty(admissionCase, async (scenario) => {
+        const { verb, host, before, after } = scenario;
+        const planningTotal = sum(before) + requestedBytes(scenario.memory) + (verb === "fork" ? EXACT_GIB : 0n);
+        const recheckTotal = sum(after);
+        const planned = fits(planningTotal, host);
+        const expected = !planned ? "refused before launch" : fits(recheckTotal, host) ? "admitted" : "removed after launch";
+        totals.planning.push(nearLimit(planningTotal, host));
+        totals.evaluated.push(nearLimit(planningTotal, host), ...(planned ? [nearLimit(recheckTotal, host)] : []));
+        seen[verb][expected] += 1;
+        expect(await admissionOutcome(scenario)).toBe(expected);
+      }),
+      { seed: 20261225, numRuns: 2000 },
+    );
+    for (const near of Object.values(totals)) expect(near.filter(Boolean).length * 2).toBeGreaterThanOrEqual(near.length);
+    for (const count of Object.values(seen).flatMap((outcomes) => Object.values(outcomes))) expect(count).toBeGreaterThan(100);
+  }, 30_000);
 });
 
 describe("docker provider owner nonce", () => {
