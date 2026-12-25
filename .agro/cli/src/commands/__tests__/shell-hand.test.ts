@@ -4,7 +4,7 @@ import { chmodSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { HAND_LOGIN_SHELL, runDestroyCommand, runShellCommand, type LifecycleIO, type LifecycleRunner, type RunResult } from "../lifecycle.js";
-import { runHands, sshOptions, type HandSource } from "../hands.js";
+import { allHandSources, runHands, sshOptions, type HandSource } from "../hands.js";
 import { agroConfigPath } from "../../lib/agro-config.js";
 import type { Hand } from "../../lib/hands/provider.js";
 import { INSPECT_FORMAT, NODE_USER_FORMAT } from "../../lib/hands/docker-provider.js";
@@ -280,6 +280,27 @@ describe("agro shell <name> across sandboxes and hands", () => {
     expect(calls.map((call) => call.cmd)).toEqual(["ssh"]);
     expect(calls[0].args.slice(-2)).toEqual(["sandbox@cb.example.test", HAND_LOGIN_SHELL]);
     expect(out.err()).toBe("");
+  });
+
+  it.each([
+    ["Bad User", 1, 'hand calm-lynx: the console returned an invalid login user "Bad User"\n'],
+    ["mifune", 0, ""],
+  ])("reaches a console hand with login user %s through the console list", async (loginUser, status, stderr) => {
+    registry();
+    const { calls, run } = recorder();
+    const out = io();
+    const node = { id: "u7", status: "running", orgIndex: 7, alias: "calm-lynx", sshHost: "hand-7.example", loginUser };
+    const consoleSources = () =>
+      allHandSources(out.io, {
+        fetch: (async () => new Response(JSON.stringify({ nodes: [node] }), { status: 200 })) as typeof fetch,
+        env: { AGRO_CONSOLE_TOKEN: "tok", AGRO_CONSOLE_URL: "https://c.example" },
+        readFile: () => undefined,
+        readCredentials: () => undefined,
+      }).filter((entry) => entry.provider === "console");
+
+    expect(await runShellCommand({ bin: "agro", name: "calm-lynx", provider: "console", run, handSources: consoleSources }, out.io)).toBe(status);
+    expect(out.err()).toBe(stderr);
+    expect(calls.map((call) => call.args.at(-2))).toEqual(status === 0 ? ["mifune@calm-lynx"] : []);
   });
 
   it("restricts the lookup to the --provider hand source", async () => {

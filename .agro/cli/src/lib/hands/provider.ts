@@ -73,6 +73,7 @@ export interface Hand {
   size?: string | null;
   sshHost: string | null;
   sshDest: string | null;
+  sshError?: string;
   sshPort?: number;
   hostKeyAlias: string;
   remoteName: string | null;

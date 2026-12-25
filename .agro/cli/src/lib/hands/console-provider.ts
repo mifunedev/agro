@@ -15,7 +15,7 @@ import {
 } from "../console-api.js";
 import { USER_NAME } from "../node-user.js";
 import { LOCAL_SSH_KEY_MISSING } from "./console-check.js";
-import { HAND_PROFILES, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
+import { HAND_PROFILES, handName, type Hand, type HandOutcome, type HandProfile, type HandProvider, type HandRequest, type HandStatusReport } from "./provider.js";
 
 const NO_NODE_ID = "the console response has no node id";
 const DESTROY_ADMIN_LINE = "destroy needs the admin role in agro-console";
@@ -205,14 +205,16 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
   const viaTailscale = node.sshHost !== null && node.alias !== null;
   const proxy = node.sshHost === null ? (node.sshProxy ?? null) : null;
   const sshHost = node.sshHost !== null ? (viaTailscale ? node.alias : node.sshHost) : (proxy?.host ?? null);
-  const sshDest =
-    proxy !== null
+  const valid = validLoginUser(node);
+  const sshDest = !valid
+    ? null
+    : proxy !== null
       ? `${proxy.user}@${proxy.host}`
-      : sshHost === null || !validLoginUser(node)
+      : sshHost === null
         ? null
         : `${node.loginUser}@${sshHost}`;
   const sshPort = proxy !== null && proxy.port !== 22 ? proxy.port : undefined;
-  return {
+  const hand: Hand = {
     id: node.id,
     label: `#${node.orgIndex}`,
     index: node.orgIndex,
@@ -227,6 +229,7 @@ function toHand(node: ConsoleNode, fallbackSpec: string | null = null): Hand {
     hostKeyAlias: viaTailscale ? `${node.id}.tailscale` : node.id,
     remoteName: node.orgIndex === null ? null : `hand-${node.orgIndex}`,
   };
+  return valid ? hand : { ...hand, sshError: invalidLoginUser(node, handName(hand)) };
 }
 
 export function createConsoleProvider(

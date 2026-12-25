@@ -200,6 +200,10 @@ function sshToHand(
 ): number {
   const name = handName(row.hand);
   const dest = row.hand.sshDest;
+  if (row.hand.sshError !== undefined) {
+    io.stderr(`${row.hand.sshError}\n`);
+    return 1;
+  }
   if (dest === null) {
     io.stderr(
       `hand \`${name}\` on ${row.provider} has no ssh destination; start it with \`${opts.bin} node resume ${name} --provider ${row.provider}\`\n`,

@@ -514,13 +514,15 @@ describe("console provider login user", () => {
     const { provider } = fakeConsole([
       { status: 200, body: { nodes: [node({ loginUser: "Bad" }), node({ id: "n2", orgIndex: 8, alias: "heron", loginUser: "mifune" })] } },
     ]);
-    expect(await provider.list()).toMatchObject({
+    const listed = await provider.list();
+    expect(listed).toMatchObject({
       ok: true,
       value: [
-        { id: UUID, sshHost: "otter", sshDest: null },
+        { id: UUID, sshHost: "otter", sshDest: null, sshError: 'hand otter: the console returned an invalid login user "Bad"' },
         { id: "n2", sshDest: "mifune@heron" },
       ],
     });
+    if (listed.ok) expect(listed.value[1]).not.toHaveProperty("sshError");
   });
 
   it("fails create when the running node has a malformed login user", async () => {
