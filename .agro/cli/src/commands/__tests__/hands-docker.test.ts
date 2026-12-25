@@ -732,6 +732,19 @@ describe("agro hands with hands.provider docker", () => {
     expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "-v", "agro-hand-w:/home/mifune"]));
   });
 
+  it("refuses an unmarked stored sandbox@ remote of a new mifune node and names the destroy step", async () => {
+    const r = fakeDocker({ imageUser: "mifune", remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" } });
+    const h = harness(r.run);
+    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    const path = join(h.home, ".agro", "workspaces", "harness", ...PROJECT_SUFFIX);
+    expect(h.stderr()).toBe(
+      `agro node create: remote hand-w points at sandbox@127.0.0.1:projects/acme/widget, not mifune@127.0.0.1; run: git -C ${path} remote set-url hand-w mifune@127.0.0.1:projects/acme/widget; the hand exists: delete it with agro node destroy w --provider docker\n`,
+    );
+    expect(r.remotes["hand-w"]).toBe("sandbox@127.0.0.1:projects/acme/widget");
+    expect(r.marks).toEqual({});
+    expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
+  });
+
   it("prints the set-url command when fetch finds a stored sandbox@ remote of a mifune node", async () => {
     const r = fakeDocker({ hands: [{ ...ALPHA, user: "mifune" }], remotes: { "hand-alpha": "sandbox@127.0.0.1:projects/acme/widget" } });
     const h = harness(r.run);

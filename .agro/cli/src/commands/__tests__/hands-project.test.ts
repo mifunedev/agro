@@ -504,7 +504,7 @@ describe("console login user", () => {
     expect(await runHands(["create", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
     expect(git(project, "remote", "get-url", "hand-7")).toBe(STORED);
     expect(h.stderr()).toContain(
-      `agro node create: remote hand-7 points at ${STORED}, not mifune@calm-lynx; run: git -C ${project} remote set-url hand-7 ${EXPECTED}\n`,
+      `agro node create: remote hand-7 points at ${STORED}, not mifune@calm-lynx; run: git -C ${project} remote set-url hand-7 ${EXPECTED}; the hand exists: delete it with agro node destroy calm-lynx --provider console\n`,
     );
     expect(spawnSync("git", ["-C", project, "config", "--get", "remote.hand-7.agroHand"]).status).toBe(1);
     expect(r.calls.some((c) => c.cmd === "git" && (c.args.includes("set-url") || c.args.includes("push")))).toBe(false);

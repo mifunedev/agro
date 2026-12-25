@@ -1160,6 +1160,7 @@ function pushProject(
   slug: ProjectSlug,
   local: { path: string; branch: string },
   retarget: boolean,
+  createdHint: string,
 ): number {
   const folder = handProjectPath(slug);
   const prepared = runSsh(
@@ -1175,7 +1176,9 @@ function pushProject(
   }
   const url = `${sshDest}:${folder}`;
   const added = pointRemote(deps, local.path, remote, url, retarget);
-  if (added.action === "stale") return failed(io, prefix, staleRemote(local.path, remote, added.previous ?? "", sshDest, url));
+  if (added.action === "stale") {
+    return failed(io, prefix, `${staleRemote(local.path, remote, added.previous ?? "", sshDest, url)}; ${createdHint}`);
+  }
   if (added.result.status !== 0) {
     io.stderr(
       `${prefix}: git remote ${added.action} ${remote} failed: ${added.result.stderr?.trim() || messageOf(added.result.error)}\n`,
@@ -1277,7 +1280,7 @@ async function runCreate(
   if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
   if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
   const described = await describeCreated([running]);
-  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId === "docker", bin);
+  const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId, bin);
   const desktopState = await waitForDesktop();
   if (desktopState !== undefined) printDesktop(io, running, desktopState);
   return placed !== 0 ? placed : described;
@@ -1421,22 +1424,23 @@ function placeProject(
   hand: Hand,
   slug: ProjectSlug | undefined,
   local: { path: string; branch: string } | undefined,
-  retarget: boolean,
+  providerId: HandProviderId,
   bin: string,
 ): number {
   if (slug === undefined) return 0;
   const name = handName(hand);
+  const createdHint = `the hand exists: delete it with ${bin} node destroy ${name} --provider ${providerId}`;
   const refusal = sshRefusal(hand, name);
-  if (refusal !== undefined) {
-    return failed(io, prefix, `${refusal}; the hand exists: delete it with ${bin} node destroy ${name} --provider console`);
-  }
+  if (refusal !== undefined) return failed(io, prefix, `${refusal}; ${createdHint}`);
   const { sshDest, remoteName } = hand;
   if (sshDest === null || remoteName === null) {
     io.stderr(`${prefix}: hand ${hand.id} has no SSH host or index\n`);
     return 1;
   }
   io.stdout(`project: ~/${handProjectPath(slug)}\n`);
-  if (local !== undefined) return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local, retarget);
+  if (local !== undefined) {
+    return pushProject(io, deps, provider, prefix, hand, sshDest, remoteName, slug, local, providerId === "docker", createdHint);
+  }
   const cloned = runSsh(
     deps,
     provider,
