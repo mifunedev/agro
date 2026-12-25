@@ -264,10 +264,15 @@ With a name, `agro node shell` resolves the name in this order:
   The home is `/home/<login user>`.
 - A new console node gets `mifune` only when agro-console turns on the switch
   for the node. An existing console node stays `sandbox`. A node behind the
-  console SSH proxy uses the proxy user.
-- If the login user does not match `^[a-z_][a-z0-9_-]{0,31}$`, `create`,
-  `exec`, `shell`, `fetch`, `create --project`, and `update` exit 1 with
-  `hand <ref>: the console returned an invalid login user "<value>"`.
+  console SSH proxy uses the proxy user. The CLI never refuses a proxy node
+  for its login user.
+- A login user that does not match `^[a-z_][a-z0-9_-]{0,31}$` is malformed.
+  For a malformed login user, `exec`, `shell`, `fetch`, `create --project`,
+  and `update` exit 1 with
+  `hand <ref>: the console returned an invalid login user "<value>"`. The CLI
+  JSON-escapes `<value>`.
+- For a malformed login user, `create` and `describe` exit 0. `create` prints
+  `ssh -`, and `create --json` prints `"ssh": null`.
 - exe.dev hands do not change.
 
 ## Upgrading the CLI: `agro self-upgrade`
