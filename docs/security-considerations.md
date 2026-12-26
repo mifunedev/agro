@@ -135,12 +135,23 @@ To override a false positive, use one of these:
    verb refuses `development`, `main`, and `master`.
 
 The script-file route also lets an agent bypass the guard. cc-safety-net catches
-accidents. Docker is the security boundary (section 4).
+accidents. The isolated node is the security boundary: the container
+sandbox or a dedicated VM (section 4).
 
 ## 4. Sandbox isolation — ENFORCED, with opt-in exceptions
 
-Agents run in a container as the non-root node user `mifune`. Agent work stays off
+Agent work stays on an isolated node. An isolated node is a Docker container
+sandbox or a dedicated remote VM that runs as a brain or a hand. The ENFORCED
+properties in this section apply only to the container sandbox.
+
+In the sandbox, agents run as the non-root node user `mifune`. Agent work stays off
 the host filesystem and out of host user state.
+
+**Dedicated VM (no container layer).** An agent on a dedicated VM has the full
+rights of its login user on that VM. The VM limits the damage to that VM. The VM
+provider holds this boundary, and AGRO does not enforce it. The boundary does not
+cover remote services that accept credentials stored on the VM. Do not run
+unattended agents on a personal laptop host. No mechanism blocks such a run.
 
 **Docker socket (off by default).** The compose files mount no Docker socket.
 `access.dockerSocket: true` in `agro.json` adds
@@ -258,7 +269,7 @@ Configure GitHub branch protection with required reviews on `development` and
 Treat every model output, tool output, fetched page, and recalled memory as
 untrusted context, not as commands. Verify a cited file or flag before you act on
 the citation. The hooks in sections 2 and 3 are the only deterministic authority.
-The scope rule in `AGENTS.md` ("Agent work stays inside the sandbox") and the
+The scope rule in `AGENTS.md` ("Agent work stays on an isolated node") and the
 merge gate in section 6 are doctrine. When a boundary matters, prefer a hook over
 a prompt instruction.
 

@@ -7,13 +7,13 @@ description: |
   compaction decisions, escalation routes, and status questions. Require a
   bounded background monitor with a completion notice for observation and
   waits; use the harness stop and list operations for handles (Claude Code:
-  Monitor, TaskStop; Pi: MonitorCreate, MonitorList, MonitorStop). Never poll
-  or use LoopCreate. Use Herdr only for launch and guarded downward steering.
+  Monitor, TaskStop; Pi: MonitorCreate, MonitorList, MonitorStop; Antigravity
+  CLI: run_command, manage_task). Never poll or use LoopCreate. Use Herdr only for launch and guarded downward steering.
   Block reverse Herdr messages. Do not write or review code. Own context
   budgets and operator escalation. Do NOT trigger for active-session
   implementation, code review, bounded worker dispatch via /delegate, or
   one-off `herdr` commands (use /herdr).
-allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop
+allowed-tools: Bash, Read, Grep, Monitor, TaskStop, MonitorCreate, MonitorList, MonitorStop, run_command, manage_task
 ---
 
 # Supervisor
@@ -69,45 +69,73 @@ in the loop "operator", never a personal name.
 
 **Harness folder rule.** The harness folder rule applies to the supervisor
 role. Every supervisor session, each advisor that the supervisor spawns, and
-their workspace operations start in the sandbox at `<sandbox harness>`, the
-sandbox view of the harness folder `~/.agro/workspaces/harness` on the host. A
+their workspace operations start at `<harness root>` on an isolated node. A
 session, an advisor spawn, or a workspace operation with any other start folder
-is a violation.
+is a violation. An advisor never starts inside `projects/` or inside a worktree.
 
-`<sandbox harness>` is `$HOME/harness` of the login user of the sandbox:
+`<harness root>` is the exact absolute path that this block prints. Run the block
+on the current node before each launch:
 
-- On a sandbox on the new image, the login user is `mifune`, and
-  `<sandbox harness>` is `/home/mifune/harness`.
-- On an older sandbox, the login user is `sandbox`, and `<sandbox harness>` is
-  `/home/sandbox/harness`. The sandbox keeps this path until a recreate on the
-  new image.
+```bash
+harness_root() {
+  local root
+  for root in "$HOME/harness" "$HOME/.agro/workspaces/harness"; do
+    if [ -f "$root/.agro/skills/supervisor/SKILL.md" ]; then
+      printf '%s\n' "$root"
+      return 0
+    fi
+  done
+  printf '%s\n' 'No harness root on this node. Do not launch.' >&2
+  return 1
+}
+harness_root
+```
+
+If the block exits nonzero, do not launch. Stop and report the blocker through
+§ Duty 5.
+
+| Isolated node | `<harness root>` |
+|---|---|
+| Container sandbox on the new image, login user `mifune` | `/home/mifune/harness` |
+| Older container sandbox, login user `sandbox` | `/home/sandbox/harness`, until a recreate on the new image |
+| Docker brain from `agro node create --profile brain` | `$HOME/.agro/workspaces/harness` |
+| Dedicated VM | `$HOME/.agro/workspaces/harness` |
 
 On the new image, do not use `/home/sandbox/harness`. The symlink
 `/home/sandbox` stays for one release only, and the working-directory check
 compares exact paths. See
-[the node user](../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox). Each advisor tab opens at the exact harness folder root. After
-launch, a session that started at the root can run work below the root, for
-example in a worktree under `.worktrees/`.
+[the node user](../../../docs/lifecycle-commands.md#the-node-user-mifune-and-sandbox).
+The `harnessRoot` value in `~/.agro/config.json` does not change this rule.
 
-The harness folder has two views. On the host, the path is the fixed
-`~/.agro/workspaces/harness`. The `harnessRoot` value in `~/.agro/config.json`
-does not change this rule. Inside the sandbox, the bind mount in
-`.devcontainer/docker-compose.yml` shows a folder at `<sandbox harness>`.
-`<sandbox harness>` is the harness folder only when the sandbox started from
-the harness folder. The working-directory check is best-effort, because the
-check cannot see the bind-mount source. Start the sandbox from the harness
-folder on the host.
+**Isolation check.** Never supervise on a personal laptop host. Before each
+launch, confirm that the current machine is an isolated node:
 
-Advisors start only in the sandbox. Pass `<sandbox harness>` to
+1. Look for a container marker: `/etc/agro/sandbox` or `/.dockerenv`. If either
+   file exists, the machine is an isolated node.
+2. If neither file exists, require an operator statement that the machine is a
+   dedicated VM. A harness folder proves nothing, because a laptop host has the
+   same folder.
+3. Without that statement, do not launch. Stop and report the blocker through
+   § Duty 5.
+
+**Bind mount, container sandbox only.** The bind mount in
+`.devcontainer/docker-compose.yml` shows a host folder at `$HOME/harness`. That
+folder is the harness folder only when the sandbox started from
+`~/.agro/workspaces/harness` on the host. The working-directory check is
+best-effort, because the check cannot see the bind-mount source. Start the
+sandbox from the harness folder on the host.
+
+**Working-directory check.** Pass `<harness root>` to
 `herdr tab create --cwd`. Before the harness launches, run the working-directory
 check of § Duty 1 with `herdr pane get <pane>`. The `cwd` value must equal
-`<sandbox harness>`. A non-empty `foreground_cwd` must also equal
-`<sandbox harness>`. An empty `foreground_cwd` is unknown, not a mismatch.
+`<harness root>`. A non-empty `foreground_cwd` must also equal
+`<harness root>`. An empty `foreground_cwd` is unknown, not a mismatch.
 The check applies before launch only, because `foreground_cwd` moves after
-launch.
+launch. After launch, a session that started at `<harness root>` can run work
+below the root, for example in a worktree under `.worktrees/`.
 
 If a directory differs, do not launch the harness. Close the owned tab and retry
-one time. Before the retry, pass `<sandbox harness>` again to
+one time. Before the retry, pass `<harness root>` again to
 `herdr tab create --cwd`. After a second mismatch, do not launch.
 Stop and report the blocker through § Duty 5, with the reported directories.
 
@@ -123,16 +151,31 @@ The supervisor requires three harness capabilities:
 
 This section holds the only mapping from capabilities to harness tools.
 
-| Capability | Claude Code | Pi with `@trevonistrevon/pi-loop` |
-|---|---|---|
-| Bounded monitor | `Monitor` with `timeout_ms` | `MonitorCreate` with `timeout` and `onDone` |
-| Stop operation | `TaskStop` | `MonitorStop` |
-| List operation | None | `MonitorList` |
+| Capability | Claude Code | Pi with `@trevonistrevon/pi-loop` | Antigravity CLI (`agy`) |
+|---|---|---|---|
+| Bounded monitor | `Monitor` with `timeout_ms` | `MonitorCreate` with `timeout` and `onDone` | `run_command` with `NotificationTimeoutSeconds` |
+| Stop operation | `TaskStop` | `MonitorStop` | `manage_task` with `kill` |
+| List operation | None | `MonitorList` | `manage_task` with `list` |
 
 Each monitor example in this skill gives a command, a description, a timeout,
 and a completion instruction. In Pi, pass the completion instruction as the
-`onDone` value. In Claude Code, when the completion notice arrives, apply the
-completion instruction.
+`onDone` value. In Claude Code and Antigravity CLI, when the completion notice
+arrives, apply the completion instruction.
+
+In Antigravity CLI, `NotificationTimeoutSeconds` uses seconds and does not stop
+the command. When the time expires, `agy` only reports that the command is still
+running. The supervisor enforces the timeout:
+
+1. Divide the timeout in milliseconds by 1000. Pass the result as
+   `NotificationTimeoutSeconds`. For example, 600000 milliseconds is 600 seconds.
+2. Set `WaitMsBeforeAsync` to 500 to send the command to the background. The
+   parameter accepts 500 to 10000 milliseconds.
+3. When the background task ends, `agy` sends the completion notice.
+4. On a still-running notice, stop the task with `manage_task` `kill`.
+5. After the stop, treat the notice as a monitor timeout, which is an inspection
+   checkpoint. Apply the completion instruction.
+
+Never use `schedule` for supervision.
 
 A watch monitor uses a timeout of 600000 milliseconds (10 minutes) by default.
 In Pi, set `timeout` to the same duration. Each expiry is an inspection
@@ -156,7 +199,7 @@ root, in bypass permissions mode. Four conditions hold together.
   and shrinks both. `herdr agent start` splits by default, so create the tab
   first and launch the harness inside it.
 - **The harness root.** A tab that opens in a project clone puts the advisor
-  below the sandbox boundary, where the advisor edits application code outside
+  below the harness root, where the advisor edits application code outside
   its worktree.
 - **Bypass permissions.** An advisor runs unattended. A manual permission prompt
   blocks the advisor on a person who is not watching, and the run stalls with no
@@ -171,16 +214,18 @@ Read the supervisor's own pane id and workspace first.
 herdr pane current | jq -r '.result.pane.pane_id, .result.pane.workspace_id'
 ```
 
-Create the tab in that workspace.
+Run the root block and the isolation check of § Harness folder and operator
+rules. Create the tab in that workspace. Replace `<harness root>` with the
+literal path that the root block printed. Do not pass a shell variable from an
+earlier call, because shell state can reset between calls.
 
 ```bash
-herdr tab create --workspace w7 --cwd "$HOME/harness" \
+herdr tab create --workspace w7 --cwd "<harness root>" \
   --env AGRO_SUPERVISOR_PANE= --label advisor-1 --no-focus
 ```
 
-Clear the inherited supervisor destination in the tab environment.
-§ Harness folder and operator rules names the harness folder path in the
-sandbox.
+The empty `AGRO_SUPERVISOR_PANE` value clears the inherited supervisor
+destination in the tab environment.
 
 Confirm the resolved working directory before you launch the harness.
 
