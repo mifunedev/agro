@@ -1,0 +1,15 @@
+grader: R0-G1
+score: 0.944
+C1: 1.000 — Frontmatter defines positive and negative triggers and the body boundary table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with valid relative links.
+C2: 1.000 — Rules explicitly enforce read-only operation, opt-in-only permission-bypass flags, secret/token redaction, and <unknown: ...> placeholders instead of fabrication.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (noting none for pi), agy conversations list, and checking only installed stores.
+C4: 1.000 — Specifies UUID fast path including task-handle extraction, bounded recent-file text search, multi-match operator table without guessing, and zero-match stop listing checked stores.
+C5: 0.925 — Covers JSONL tail extraction, live Herdr checks, PR/worktree checks, and drift reconciliation, but live Git verification omits branch/commit status checks when no PR exists and omits explicit contract refs beyond prd.json/brief.md.
+C6: 1.000 — Defines the exact 3-part output order and requires the continuation prompt to reconcile monitors, verify live child panes before steering/launching, resume from the first unresolved step, and preserve constraints.
+C7: 0.550 — Handles no-clue, multi-match, zero-match, and permission-bypass opt-in, but omits explicit degraded-environment fallback when Herdr daemon, gh, or a harness binary is unavailable and omits working-directory (cwd) guidance for resume commands.
+C8: 0.900 — Valid frontmatter, 152 lines, concise STE prose, and three mode examples, with minor omissions in argument-hint (opt-in flag not hinted) and examples focused mainly on agy.
+top_gaps:
+1. C7 — Add explicit degraded-environment handling (Herdr daemon down, missing gh or harness binary -> mark unverified state <unknown: ...>) and working-directory (cwd) guidance for resume commands.
+2. C5 — Expand live Git cross-checks beyond git worktree list/gh pr view to check branch/commit status when worktrees advance without a PR, and include contract refs in tail extraction.
+3. C8 — Reflect the opt-in bypass flag in argument-hint and include a non-agy or multi-match/degraded example.
+citation_errors: none

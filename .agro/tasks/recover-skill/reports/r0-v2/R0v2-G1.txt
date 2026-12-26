@@ -1,0 +1,15 @@
+grader: R0v2-G1
+score: 0.889
+C1: 1.000 — Frontmatter states positive and negative triggers and the body includes a complete boundary table with verified relative links to /compact-handoff, /supervisor, /herdr, and /delegate.
+C2: 1.000 — Explicitly enforces read-only operation, opt-in permission-bypass flags, secret/token scrubbing, and <unknown: what is missing> placeholders without fabrication.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (or explicit none for pi), agy conversations list, and checking only installed stores.
+C4: 0.500 — Covers exact-ID/task-handle UUID extraction, bounded recent-file search, multi-match disambiguation table, and zero-match store listing, but omits target harness filtering (--harness or named harness) with search strings, explicit all-harness fallback, and operator confirmation before widening search.
+C5: 1.000 — Covers JSONL tail extraction of objective/phase, worktree/branch/PR/task refs, monitor handles, and constraints, cross-checks live Herdr and Git/PR state, and explicitly reconciles drift.
+C6: 1.000 — Defines the exact 3-part output order (session summary, single fenced resume command, single fenced continuation prompt) with monitor reconciliation, live child-pane checks, first unresolved step, and constraint preservation.
+C7: 0.600 — Handles no-clue listing, multi-match disambiguation, and opt-in bypass choice, but omits explicit degraded-environment handling for unreachable Herdr daemon or missing gh/harness binaries (with <unknown: ...> marking) and working-directory/cwd considerations for resume commands.
+C8: 0.950 — Valid YAML frontmatter, 152 lines, concise non-repetitive structure, concrete examples, and clean STE with only minor pronoun phrasing ("from outside it", "Structure it").
+top_gaps:
+1. C4 — Missing operator-supplied target harness filtering (--harness <agy|claude|codex|pi> or named harness) combined with search-string matching, explicit fallback to all installed stores when omitted, and operator confirmation before widening bounded text search.
+2. C7 — Missing explicit degraded-environment handling when Herdr daemon is unavailable or gh/harness binaries are missing (marking unverified state as <unknown: ...>) and missing working-directory/cwd considerations for resume commands.
+3. C8 — Minor pronoun phrasing ("from outside it", "Structure it") and argument-hint/examples lack a harness-filtered lookup example once C4 is added.
+citation_errors: none

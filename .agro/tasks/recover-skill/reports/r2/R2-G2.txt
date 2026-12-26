@@ -1,0 +1,15 @@
+grader: R2-G2
+score: 0.989
+C1: 0.975 — Positive/negative triggers and full 4-skill boundary table with verified relative links; frontmatter Do NOT trigger omits /delegate.
+C2: 1.000 — Explicitly enforces read-only operation, opt-in permission-bypass flags, secret redaction, no duplicate launches, and `<unknown: ...>` placeholders.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in flags (plus pi note), `agy conversations list`, and installed-store filtering.
+C4: 0.975 — Covers harness filtering, search strings, all-harness fallback, UUID/task-handle fast path, bounded recent search, multi-match table, and zero-match store reporting; does not separate an absent target store from a zero-match window.
+C5: 1.000 — Covers JSONL tail/head/grep extraction, live Herdr (`agent list`, `pane list`, `pane read --source visible`), live Git/PR checks, and explicit drift reconciliation.
+C6: 1.000 — Defines exact 3-part output order (summary, fenced resume command with cwd handling, fenced continuation prompt) with monitor reconciliation, live-pane verification, unresolved-step resume, and constraint preservation.
+C7: 1.000 — Explicitly handles no-clue listing, multi-match disambiguation, unsupported harness, zero-match widening confirmation, degraded/missing tools with `<unknown: ...>`, missing cwd, and opt-in bypass choices.
+C8: 0.950 — Valid frontmatter, wired `$ARGUMENTS`, narrow `allowed-tools`, 185 lines, and 4 concrete examples; minor STE polish gaps (a few 27–29 word sentences and over-specific merge/deploy/housekeeping wording in Step 5.3).
+top_gaps:
+1. C8 — Tighten a few long procedure sentences (e.g., Step 4.2 at 29 words) for STE and generalize Step 5.3 beyond merge/deploy/housekeeping tasks.
+2. C4 — Explicitly distinguish an absent target harness store from a zero-match bounded window before offering to widen to older archives.
+3. C1 — Add `/delegate` to frontmatter `Do NOT trigger` so it matches the Boundaries table.
+citation_errors: none

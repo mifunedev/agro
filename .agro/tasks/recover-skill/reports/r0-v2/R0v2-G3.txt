@@ -1,0 +1,15 @@
+grader: R0v2-G3
+score: 0.891
+C1: 1.000 — Frontmatter has explicit positive and negative triggers, and the Boundaries table distinguishes /recover from /compact-handoff, /supervisor, /herdr, and /delegate with valid relative links.
+C2: 1.000 — Rules explicitly enforce read-only operation, opt-in permission-bypass flags, secret/token exclusion, and <unknown: ...> placeholders without inventing identifiers.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (noting Pi has none), agy conversations list, and checking only present stores.
+C4: 0.550 — Covers UUID extraction from task handles, bounded recent-file search, multi-match table, and zero-match store list, but omits target-harness filtering (--harness or named harness) with search-string matching, explicit all-harness fallback, and operator confirmation before widening search.
+C5: 1.000 — Specifies JSONL tail extraction of objective/phase, worktree/branch/PR/task refs, monitor handles, and constraints, cross-checks live Herdr and Git/PR state, and reconciles drift to the next unresolved step.
+C6: 1.000 — Defines the exact 3-part output order and requires monitor reconciliation, live child-pane verification before steering or re-launching, resuming from the first unresolved step, and preserving out-of-scope constraints.
+C7: 0.600 — Handles no-clue listing, ambiguous multi-match selection, and permission-bypass opt-in, but omits explicit degraded-environment fallbacks (Herdr daemon down, missing gh or harness binary) with <unknown: ...> marking and cwd considerations for resume commands.
+C8: 0.875 — Valid frontmatter, 152 lines, concise STE prose with no repeated sections, but examples omit harness-filtered search and non-agy harness modes.
+top_gaps:
+1. C4 — Missing operator-supplied target-harness filtering (--harness <agy|claude|codex|pi> or named harness) combined with search-string lookup, explicit all-harness fallback when omitted, and operator confirmation before widening search.
+2. C7 — Missing explicit degraded-environment handling when Herdr daemon is unreachable or gh/harness binaries are absent (marking unverified state <unknown: ...>) and cwd considerations for resume commands.
+3. C8 — Examples do not cover harness-filtered lookup or non-agy harnesses.
+citation_errors: none

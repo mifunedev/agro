@@ -1,0 +1,15 @@
+grader: R1-G3
+score: 0.988
+C1: 1.000 — Frontmatter states positive TRIGGER when and negative Do NOT trigger conditions; Boundaries table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with verified relative links.
+C2: 1.000 — Rules explicitly enforce strict read-only behavior, opt-in permission-bypass flags, secret/token redaction from transcripts, and anti-fabrication with <unknown: what is missing>.
+C3: 1.000 — Covers all four harnesses (agy, claude, codex, pi) with exact store paths, resume commands, opt-in bypass flags (including explicit None note for pi), agy conversations list, and present-store-only checking.
+C4: 0.975 — Covers --harness/named filtering plus search strings, all-harness fallback, UUID extraction from <uuid>/task-<n>, bounded recent-file search with widening confirmation, multi-match table, and zero-match store list; minor gap: grep -l omits -F -- for literal error strings or leading dashes.
+C5: 1.000 — Specifies JSONL tail inspection (with head/grep fallback) for objective, refs, monitor handles, and constraints, live Herdr/Git/PR cross-checks, and explicit drift reconciliation to skip completed phases or merged PRs.
+C6: 1.000 — Defines exact 3-part output order (session summary, single fenced resume command, single fenced continuation prompt) with monitor reconciliation, live child-pane verification, first unresolved step, and constraint preservation.
+C7: 0.950 — Handles no-clue listing, multi-match disambiguation, degraded Herdr/gh/harness-binary environments with <unknown: ...>, cwd prefixing, and opt-in bypass choice; minor gap: does not specify how --dangerously-skip-permissions maps to codex's flag or is handled for pi.
+C8: 0.950 — Valid frontmatter, 181 lines, clean STE prose, and 4 concrete mode examples; minor gap: argument-hint names --dangerously-skip-permissions specifically rather than wiring its cross-harness mapping in Step 1, and absent-binary fallback is stated twice.
+top_gaps:
+1. C7 — Does not specify how passing --dangerously-skip-permissions (from argument-hint) translates to codex's --dangerously-bypass-approvals-and-sandbox or is omitted/noted when matching pi.
+2. C8 — argument-hint uses the agy/claude-specific flag name without explicitly wiring its mapping in Step 1, and the absent harness binary fallback is slightly repeated between the store section and Step 4.4.
+3. C4 — Bounded search examples use grep -l without -F --, which can misparse error snippets containing regex metacharacters or leading dashes.
+citation_errors: none
