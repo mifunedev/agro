@@ -339,6 +339,30 @@ owns operator escalation.
 `/delegate` owns the worker count, the wave policy, and the model policy. Name
 none of those numbers in the brief.
 
+### Default advisor workflow
+
+When briefing an advisor for a standard feature or fix task, include this
+end-to-end advisor workflow:
+
+- **1. `spec`:** Create or update the spec page. If the spec creates a Kanban
+  and a Gantt, close both as the PR becomes ready. If a blocker holds a Kanban
+  item, notify the operator and point directly to that blocked item in the
+  Kanban.
+- **1a. `/grade` loop:** Run `/grade` rounds on the spec until the score
+  converges and satisfies the advisor. After each round, the advisor judges
+  whether a learned criterion or blind spot improves the end result. If yes,
+  refreeze a new rubric version and re-baseline cleanly per `/grade`. Do not
+  ignore the gap or drift rubric weights silently.
+- **2. `prd`:** Write a repository-grounded `prd.md` and `prd.json`.
+- **3. `delegate`:** Dispatch bounded workers per story in dependency waves.
+  The advisor keeps verification and acceptance.
+- **4. `simplify` and `secure`:** Simplify and security-check the diff before
+  code review.
+- **5. `code-review`:** Run an independent code review and retro.
+- **6. PR ready on green CI:** When CI is green, mark the PR ready. Maximize
+  reviewer understanding and alignment while minimizing the required reading to
+  grasp the proof.
+
 ### Send the brief in two steps
 
 `herdr agent send` writes literal text into the pane. `herdr agent send`
@@ -538,6 +562,32 @@ Durable state belongs outside the session. An advisor that writes `prd.json`
 `notes` at each acceptance and keeps the PR body current loses little to a
 compaction.
 
+### Two-step carry-forward compaction
+
+Coding harnesses such as Claude Code cannot invoke `/compact` themselves. Use
+this two-step `brief.md` carry-forward handoff to compact an advisor:
+
+- **Step A — Supervisor directs a clean-seam pause:** When context enters the
+  Duty 4 band (`28%` to `34%` on a 400k/1M Claude Code status line, or `70%` to
+  `85%` of the effective window), run the guarded prompt check. Above `34%` or
+  `85%`, run the guarded prompt check at the next safe stop. Confirm the
+  `Message @` count equals `0`. Direct the advisor to finish its current story
+  or check, write an untracked `.agro/tasks/<slug>/brief.md` with the six
+  carry-forward items above, and stop idle.
+- **Step B — Supervisor verifies and sends `/compact`:** When the advisor is
+  idle, confirm `.agro/tasks/<slug>/brief.md` exists and is non-empty on disk.
+  Confirm the `Message @` count equals `0` on
+  `herdr pane read <pane> --source visible`. Send `/compact`, then send
+  `Enter`. Wait through a short bounded monitor for compaction to finish
+  (`0% context`).
+- **Step C — Supervisor re-grounds from `brief.md`:** Confirm the `Message @`
+  count equals `0`. Send a short re-grounding prompt pointing at
+  `.agro/tasks/<slug>/brief.md`, `prd.md`, and `prd.json` to resume the next
+  wave.
+- **Step D — Cleanup:** Before final commit and push, the advisor deletes
+  untracked `.agro/tasks/<slug>/brief.md`. At acceptance, the supervisor checks
+  `git status -sb` for a clean working tree.
+
 ## Duty 5 — escalate
 
 Escalate on three triggers:
@@ -590,6 +640,29 @@ If multiple monitors complete, review their results in this priority order:
 5. The advisor whose evidence has waited longest for review.
 
 A supervisor supervises no supervisor. The chain ends at the operator.
+
+### Resource guard
+
+Keep child advisor sessions from overloading the brain or active hands.
+
+- **Event-driven threshold watcher:** Prefer a threshold watcher over
+  10-minute checks alone. Run one lightweight bounded background watcher with
+  zero LLM turns. Check brain `/proc/meminfo` (`MemAvailable`) and `/` free
+  disk every 15 seconds. If headroom drops below warning thresholds (for
+  example, below `800 MiB` RAM on a 0B-swap brain or below `2 GiB` free disk),
+  print a top RSS snapshot and exit with code `2`. Otherwise, exit with code
+  `0` at 10 minutes.
+- **10-minute check-in telemetry:** Include `free -h` and `df -h /` in the
+  10-minute advisor monitor snapshots. When offloading work, check active hand
+  resources too.
+- **Mitigation without disturbing Herdr:** Throttle new concurrent advisor
+  launches. Run safe Tier-1 reclaim (regenerable build caches and stale `/tmp`
+  caches older than 24 hours) without disturbing running Herdr tabs or
+  sessions. Route heavy builds and tests onto a hand or CI.
+- **Survivability priority:** Active advisors hold expensive in-flight state,
+  while the supervisor is cheap to restart and reconcile. Preserve advisor
+  survivability over the supervisor. Herdr isolates advisor tabs from
+  supervisor restarts, and OOM-priority tuning favors active advisors.
 
 ## Failure modes
 

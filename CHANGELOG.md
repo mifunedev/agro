@@ -8,6 +8,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+### Added
+
+- Codify the default advisor workflow, two-step `brief.md` carry-forward compaction, and supervisor resource guard in `/supervisor` ([#1852](https://github.com/mifunedev/agro/issues/1852)).
+
 ### Fixed
 
 - Accept a dedicated VM as an isolated node in `/supervisor`, resolve the harness root on each node, and map the Antigravity CLI monitor tools ([#1851](https://github.com/mifunedev/agro/pull/1851)).
