@@ -52,9 +52,7 @@ For `agy`, `agy conversations list` lists conversation IDs, sizes, last active
 timestamps, status (`idle` or active), and titles.
 
 Run `agy`, `claude`, and `pi` from the session's original working directory
-(`cd <cwd> && <resume-cmd>`), or pass `-C <cwd>` to `codex`. When a harness CLI
-binary is absent, inspect its store files directly and mark CLI-only fields
-`<unknown: what is missing>`.
+(`cd <cwd> && <resume-cmd>`), or pass `-C <cwd>` to `codex`.
 
 ## Procedure
 
@@ -64,7 +62,8 @@ Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
 
 - **Harness filter:** `--harness <agy|claude|codex|pi>` or a named harness
   (`agy`, `claude`, `codex`, `pi`). Without a filter, search all installed
-  harness stores.
+  harness stores. If `--harness` names an unsupported harness, list the
+  supported harnesses (`agy`, `claude`, `codex`, `pi`) and stop.
 - **Search clue:**
   - **Exact ID:** a UUID or task handle prefix (for example, `<uuid>/task-497`
     names conversation `<uuid>`).
@@ -73,8 +72,11 @@ Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
   - **No clue:** list the most recent sessions in the target store (or all
     installed stores without a filter) and ask the operator which session to
     recover.
-- **Permission-bypass flag:** check whether the operator explicitly requested a
-  permission-bypass flag.
+- **Permission-bypass flag:** check whether the operator passed
+  `--dangerously-skip-permissions` or explicitly requested a permission-bypass
+  flag. Map the request to `--dangerously-skip-permissions` for `agy` and
+  `claude`, or `--dangerously-bypass-approvals-and-sandbox` for `codex`. When
+  the matched harness is `pi`, omit the flag and add a one-line note.
 
 ### 2. Locate the session
 
@@ -84,13 +86,13 @@ Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
    before searching text.
 3. For a search string, bound the search to recent files first so large
    transcript trees do not stall:
-   - For `agy`, run `agy conversations list` when the `agy` binary exists, then
-     run `grep -l` over `.system_generated/logs/transcript.jsonl` in the 30
+   - For `agy`, when the `agy` binary exists, run `agy conversations list`. Then
+     run `grep -Fl --` over `.system_generated/logs/transcript.jsonl` in the 30
      newest brain directories
      (`ls -dt ~/.gemini/antigravity-cli/brain/*/ | head -n 30`).
    - For `claude`, `codex`, and `pi`, select recent `.jsonl` files first (for
      example, `find <store> -name '*.jsonl' -mtime -7` or the 30 newest files)
-     and run `grep -l` over that bounded list.
+     and run `grep -Fl --` over that bounded list.
 4. If multiple sessions match, print a short table (harness, ID, last modified
    time, one-line summary) and ask the operator to pick one. Stop without
    guessing.
@@ -127,10 +129,10 @@ commands:
    with `git worktree list` and `gh pr view <n> --json state,isDraft`. For an
    active worktree that advanced without a PR, run
    `git -C <worktree> status --short` and `git -C <worktree> log -1 --oneline`.
-4. Degrade cleanly when a tool is unavailable. If `herdr` is missing or its
-   daemon is down, if `gh` is missing or unauthenticated, or if a harness CLI
-   binary is absent, skip that check instead of failing and mark each
-   unverified field `<unknown: what is missing>`.
+4. Degrade cleanly when a tool is unavailable. If `herdr`, `gh`, or a harness
+   CLI is missing, stopped, or unauthenticated, skip its CLI check and inspect
+   store files directly where available. Mark every unverified field
+   `<unknown: what is missing>`.
 5. Reconcile drift. If a phase finished or a PR merged after the transcript
    stopped, advance the continuation prompt to the true next unresolved step.
 
@@ -141,10 +143,12 @@ Output three parts in this order:
 1. **Session summary:** harness, session ID, original working directory (`cwd`),
    transcript file path, last activity timestamp, and live Herdr status of any
    child panes.
-2. **Resume command:** one fenced shell command for the matched harness,
-   prefixed with `cd <cwd> &&` (or `-C <cwd>` for `codex`) when the original
-   `cwd` differs from the current directory. Omit the permission-bypass flag
-   unless the operator asked for it.
+2. **Resume command:** one fenced shell command for the matched harness. When
+   the original `cwd` exists and differs from the current directory, prefix the
+   command with `cd <cwd> &&` (or pass `-C <cwd>` to `codex`). When the
+   original `cwd` is `<unknown: ...>` or no longer exists on disk, omit the
+   `cd`/`-C` prefix and note `<unknown: original cwd>` in the summary. Omit the
+   permission-bypass flag unless the operator asked for it.
 3. **Continuation prompt:** one fenced plain-text prompt ready to paste after
    resuming. Write the prompt so the resumed session:
    - reconciles existing monitor handles (`manage_task list` or `MonitorList`)
@@ -152,7 +156,7 @@ Output three parts in this order:
    - checks the live state of any still-running child panes before steering or
      re-launching;
    - continues from the first unresolved step with the recorded verification,
-     merge, deploy, or housekeeping steps;
+     merge, deploy, and housekeeping tasks;
    - preserves all out-of-scope constraints from the original session.
 
 ## Boundaries
