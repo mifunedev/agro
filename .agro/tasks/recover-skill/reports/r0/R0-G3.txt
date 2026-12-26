@@ -1,0 +1,15 @@
+grader: R0-G3
+score: 0.933
+C1: 1.000 — Frontmatter states positive TRIGGER and negative Do NOT trigger rules; boundary table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with verified relative links.
+C2: 1.000 — Explicit read-only rules, opt-in permission-bypass guard, secret/credential scrubbing rule, and anti-fabrication `<unknown: ...>` placeholder rule are all clearly stated.
+C3: 1.000 — Covers all four harnesses (agy, claude, codex, pi) with exact store paths, resume commands, opt-in bypass flags (noting Pi has none), `agy conversations list`, and checking only existing stores.
+C4: 0.950 — Covers exact-ID fast path including `<uuid>/task-<n>`, bounded text search, multi-match table without guessing, and zero-match store list; minor ambiguity on whether "recent files first" widens on zero matches and how agy brain dirs are grepped.
+C5: 0.900 — Specifies JSONL tail extraction, live Herdr checks (`agent list`, `pane list`, `pane read --source visible`), `git worktree list`, `gh pr view`, and drift reconciliation; omits local worktree Git status/log checks and earlier-transcript fallback if constraints are outside the tail.
+C6: 1.000 — Defines exact 3-part output order and requires monitor reconciliation, live child-pane verification before steering/launching, resuming from the first unresolved step, and preserving out-of-scope constraints.
+C7: 0.550 — Handles no-clue listing, ambiguous multi-match, and permission-bypass opt-in, but omits explicit degraded-environment handling for unavailable Herdr daemon or missing `gh`/harness binaries and omits `cwd` considerations for resume commands.
+C8: 0.900 — Valid frontmatter, 152 lines, narrow `allowed-tools`, concise structure, and concrete examples; minor STE issues (two 30+ word sentences and vague pronoun "it" in "outside it" / "Structure it").
+top_gaps:
+1. C7 — Add explicit degraded-environment handling (Herdr daemon down, missing `gh` or harness CLI binaries, marking unverified fields `<unknown: ...>`) and working-directory (`cwd`) guidance for resume commands.
+2. C5 — Expand live Git verification beyond `git worktree list` (e.g., worktree branch/status/log) and note checking earlier transcript lines if objective or constraints are absent from the tail.
+3. C8 — Tighten two long sentences and replace vague "it" pronouns ("from outside it", "Structure it") to fully match STE style.
+citation_errors: none

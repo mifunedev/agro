@@ -1,0 +1,15 @@
+grader: R1-G2
+score: 0.992
+C1: 1.000 — Frontmatter defines positive and negative triggers and the body includes a complete boundary table with verified relative links to /compact-handoff, /supervisor, /herdr, and /delegate.
+C2: 1.000 — Explicitly enforces read-only operation, opt-in permission-bypass flags, transcript secret scrubbing, and <unknown: what is missing> anti-fabrication guards.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume syntax, opt-in bypass flags (noting Pi has none), agy conversations list, and checking only installed stores.
+C4: 1.000 — Supports --harness or named harness filtering with search strings, all-harness fallback, UUID extraction from <uuid>/task-<n>, bounded recent-file search with widening confirmation, multi-match disambiguation, and zero-match store reporting.
+C5: 1.000 — Specifies JSONL tail extraction (with head/grep fallback) for objective, refs, monitor handles, and constraints, cross-checks live Herdr and Git/PR state, and explicitly reconciles drift.
+C6: 1.000 — Defines the exact 3-part output order (summary, fenced resume command, fenced continuation prompt) requiring monitor reconciliation, live child-pane verification, first unresolved step, and constraint preservation.
+C7: 0.950 — Handles no-clue, multi-match, degraded Herdr/gh/harness environments, cwd handling, and bypass opt-in, but omits edge-case handling when bypass is requested for pi or when original cwd is unknown.
+C8: 0.950 — Valid frontmatter, 181 lines, concise with 4 mode-covering examples and clean STE overall, with minor polish needed on a 44-word conditional in Step 4.4 and codex flag parity in argument-hint.
+top_gaps:
+1. C7 — Does not specify behavior when the operator requests permission bypass for pi (which has no bypass flag) or when the original cwd is <unknown: ...> for the resume command prefix.
+2. C8 — Step 4.4 contains a 44-word multi-clause conditional sentence (long for STE), and argument-hint lists only --dangerously-skip-permissions while codex uses --dangerously-bypass-approvals-and-sandbox.
+3. C1 — Frontmatter Do NOT trigger omits /delegate even though the Boundaries table explicitly separates it.
+citation_errors: none

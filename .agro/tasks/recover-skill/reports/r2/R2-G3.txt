@@ -1,0 +1,15 @@
+grader: R2-G3
+score: 0.991
+C1: 1.000 — Frontmatter states positive and negative triggers; Boundaries table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with verified relative links.
+C2: 1.000 — Explicitly enforces read-only operation, opt-in permission-bypass flags, secret/token scrubbing, and <unknown: ...> placeholders without inventing identifiers.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (noting none for pi), agy conversations list, and checking only installed stores.
+C4: 1.000 — Supports --harness or named harness filtering with search strings, all-installed fallback, UUID/task-handle fast path, bounded recent-file search with widening confirmation, multi-match table, and zero-match store reporting.
+C5: 1.000 — Specifies JSONL tail (and head/grep fallback) extraction of objective, refs, monitor handles, and constraints, cross-checked against live herdr agent/pane list, pane read, git/gh state, and drift reconciliation.
+C6: 0.975 — Defines the exact 3-part output order and all required continuation prompt elements, with only a minor omission of live Git/PR status from the session summary list.
+C7: 0.975 — Explicitly handles no-clue listing, multi-match prompts, unsupported harness, zero-match widening, degraded Herdr/gh/CLI environments, missing cwd, and opt-in bypass; only lacks explicit handling for empty or malformed JSONL files.
+C8: 0.950 — Valid frontmatter, 185 lines, clean STE, and four mode examples; minor repetition of cwd and bypass flag mappings across sections and no codex/pi or task-handle example.
+top_gaps:
+1. C8 — Minor repetition of cwd prefix and permission-bypass flag mappings between the table and Procedure sections, and examples omit codex/pi and <uuid>/task-<n> handle forms.
+2. C6 — Session summary lists live Herdr pane status but does not explicitly include live Git/PR status verified in Step 4.
+3. C7 — Does not explicitly specify fallback behavior when a matched JSONL transcript file is empty, truncated, or unreadable.
+citation_errors: none

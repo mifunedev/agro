@@ -10,6 +10,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Added
 
+- Add the read-only `/recover` skill to locate dropped `agy`, `claude`, `codex`, and `pi` sessions, cross-check live Herdr panes, and output a resume command plus continuation prompt ([#1854](https://github.com/mifunedev/agro/issues/1854)).
 - Codify the default advisor workflow, two-step `brief.md` carry-forward compaction, and supervisor resource guard in `/supervisor` ([#1852](https://github.com/mifunedev/agro/issues/1852)).
 
 ### Fixed

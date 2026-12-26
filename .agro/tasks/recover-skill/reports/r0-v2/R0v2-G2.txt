@@ -1,0 +1,15 @@
+grader: R0v2-G2
+score: 0.891
+C1: 1.000 — Frontmatter defines positive and negative triggers, and the Boundaries table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with verified relative links.
+C2: 1.000 — Rules explicitly enforce read-only operation, opt-in permission-bypass flags, secret redaction, and <unknown: ...> placeholders without fabricating values.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (noting none for pi), agy conversations list, and checking only present stores.
+C4: 0.550 — Covers exact-ID UUID extraction, bounded recent-file search, multi-match disambiguation, and zero-match store listing, but omits operator-supplied harness filtering (--harness or named harness) with all-harness fallback and operator confirmation before widening search.
+C5: 1.000 — Specifies JSONL tail extraction of objective, refs, monitor handles, and constraints, cross-checks live herdr and Git/PR state, and reconciles drift to avoid re-running completed work.
+C6: 1.000 — Defines the exact 3-part output order and requires the continuation prompt to reconcile monitors, verify live child panes before steering/launching, resume from the first unresolved step, and preserve out-of-scope constraints.
+C7: 0.600 — Handles no-clue listing, multi-match disambiguation, and permission-bypass opt-in, but omits explicit degraded-environment handling for unavailable Herdr daemon or missing gh/harness binaries (marking <unknown: ...>) and cwd considerations for resume commands.
+C8: 0.875 — Valid frontmatter, 152 lines, concise structure, and mostly clean STE, with minor long/multi-clause sentences in Steps 4–5 and no example for harness-filtered search.
+top_gaps:
+1. C4 — Add operator-supplied target harness filtering (--harness <agy|claude|codex|pi> or named harness) combined with search-string matching, explicit fallback to all installed harnesses when omitted, and operator confirmation before widening a bounded recent-file search.
+2. C7 — Add explicit failure-path instructions for unavailable Herdr daemon or missing gh/harness binaries (degrading cleanly and marking unverified state <unknown: ...>) and note working-directory (cwd) requirements for resume commands.
+3. C8 — Tighten the long multi-clause sentences in Steps 4–5 for stricter STE compliance and add a concrete example showing harness-filtered search.
+citation_errors: none

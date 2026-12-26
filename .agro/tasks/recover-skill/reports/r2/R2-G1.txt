@@ -1,0 +1,15 @@
+grader: R2-G1
+score: 0.998
+C1: 1.000 — Frontmatter states positive TRIGGER when and negative Do NOT trigger conditions; Boundaries table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with verified relative links.
+C2: 1.000 — Rules explicitly enforce read-only operation, opt-in permission-bypass flags, secret redaction from transcripts, and `<unknown: what is missing>` anti-fabrication placeholders.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (noting none for pi), `agy conversations list`, and checking only existing stores.
+C4: 1.000 — Supports `--harness <agy|claude|codex|pi>` or named harness with search strings, all-installed fallback, UUID/task-handle fast path, bounded recent-file search with confirmation before widening, multi-match table without guessing, and zero-match store reporting.
+C5: 1.000 — Covers JSONL tail (and head/grep fallback) extraction of objective, refs, monitor handles, and constraints, live Herdr (`agent list`, `pane list`, `pane read --source visible`) and Git/PR checks, and explicit drift reconciliation.
+C6: 1.000 — Defines exact 3-part output order (session summary, single fenced resume command, single fenced continuation prompt) with monitor reconciliation, live child-pane verification, first-unresolved-step resumption, and constraint preservation.
+C7: 1.000 — Handles no clue, ambiguous multi-match, unsupported `--harness`, zero matches, unavailable Herdr/gh/harness binaries with `<unknown: ...>` degradation, missing original cwd, and opt-in bypass choice.
+C8: 0.975 — Valid frontmatter, 185 lines, concrete examples across all main modes, and clean STE, with minor repetition of `cd`/`-C` cwd guidance across two sections and slightly loose "where available" phrasing in Step 4.4.
+top_gaps:
+1. C8 — Minor repetition of `cd <cwd> &&` / `-C <cwd>` guidance across the store table section and Step 5.2, plus slightly soft "where available" wording in Step 4.4.
+2. C1 — Minor polish (0 missing score): frontmatter `Do NOT trigger` omits `/delegate`, though the Boundaries table covers it.
+3. C6 — Minor polish (0 missing score): Step 5 specifies all required bundle parts and prompt rules in prose without an illustrative fenced output template.
+citation_errors: none

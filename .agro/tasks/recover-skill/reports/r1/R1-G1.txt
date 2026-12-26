@@ -1,0 +1,15 @@
+grader: R1-G1
+score: 0.983
+C1: 1.000 — Frontmatter defines positive triggers and negative exclusions, and the Boundaries table separates /recover from /compact-handoff, /supervisor, /herdr, and /delegate with verified relative links.
+C2: 1.000 — Rules explicitly enforce read-only execution, opt-in permission-bypass flags, secret omission from transcripts, and `<unknown: what is missing>` anti-fabrication placeholders.
+C3: 1.000 — Covers agy, claude, codex, and pi with exact store paths, resume commands, opt-in bypass flags (noting none for pi), `agy conversations list`, and checking only existing stores.
+C4: 0.950 — Covers `--harness` filtering, all-harness fallback, UUID extraction from `<uuid>/task-<n>`, bounded recent-file search, multi-match table, and zero-match store reporting; lacks fixed-string matching (`-F`) for pasted snippets and invalid-harness handling.
+C5: 1.000 — Specifies JSONL tail (plus head/grep fallback) extraction of phase, refs, monitors, and constraints, cross-checks live Herdr panes/visible output and Git/PR state, and reconciles drift before prompting.
+C6: 1.000 — Enforces the exact 3-part output order (summary, fenced resume command, fenced continuation prompt) with monitor reconciliation, live pane checks, first unresolved step, and preserved constraints.
+C7: 0.925 — Handles no-clue, multi-match, zero-match, degraded Herdr/gh/CLI environments, opt-in bypass, and `cwd` handling; does not state behavior for bypass requests on `pi`/`codex` flag mismatch or a deleted original `cwd`.
+C8: 0.950 — Valid frontmatter, 181 lines, concise STE prose, and four examples covering main modes; `argument-hint` hardcodes `--dangerously-skip-permissions` despite `codex`/`pi` differences and line 154 repeats "step/steps".
+top_gaps:
+1. C4 — Bounded text search uses `grep -l` without fixed-string matching (`-F`) for pasted error text/snippets and omits handling for an unrecognized `--harness` value.
+2. C7 — Missing explicit handling when the operator requests a permission-bypass flag on `pi` (no flag) or via `--dangerously-skip-permissions` for `codex`, and when the recorded `cwd` no longer exists.
+3. C8 — `argument-hint` hardcodes `[--dangerously-skip-permissions]` rather than a harness-neutral opt-in hint matching `codex`/`pi`, and one bullet repeats "step ... steps".
+citation_errors: none

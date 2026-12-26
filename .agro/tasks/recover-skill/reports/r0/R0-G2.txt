@@ -1,0 +1,15 @@
+grader: R0-G2
+score: 0.923
+C1: 1.000 — Frontmatter states positive and negative triggers; body has a complete 4-skill boundary table with verified relative links.
+C2: 1.000 — Rules explicitly enforce read-only operation, opt-in permission-bypass flags, secret redaction, and `<unknown: ...>` placeholders.
+C3: 1.000 — Covers all four harnesses (`agy`, `claude`, `codex`, `pi`) with exact store paths, resume syntax, opt-in flags, `agy conversations list`, and existing-store filtering.
+C4: 0.950 — Covers exact-ID UUID extraction, bounded recent-file search, multi-match table, and zero-match store list, but omits what to do when the bounded recent window misses an older session.
+C5: 0.900 — Covers JSONL tail extraction, live Herdr/PR/worktree checks, and drift reconciliation, but lacks a fallback for earlier-session objective/constraints and in-worktree Git status/branch checks.
+C6: 0.950 — Specifies the exact 3-part output order and all four continuation-prompt requirements, but omits the session's original working directory (`cwd`) from the session summary.
+C7: 0.550 — Handles no-clue, multi-match, zero-match, and permission-bypass opt-in, but omits degraded-environment handling (Herdr daemon down, missing `gh`/harness binary) and working-directory (`cwd`) guidance for resume commands.
+C8: 0.850 — Valid frontmatter, 145 lines, concise with three mode examples, but has minor STE issues (30+ word sentences, vague pronouns like "Structure it" and "which one") and only `agy` in the exact-ID example.
+top_gaps:
+1. C7 — Omits degraded-environment handling (Herdr daemon unavailable, missing `gh` or harness binary with `<unknown: ...>` fallback) and working-directory (`cwd`) considerations for resume commands.
+2. C5 — Tail-only JSONL inspection (15–30 lines) lacks a fallback when objective or constraints appear earlier in the transcript, and live Git checks omit in-worktree branch/HEAD/dirty status.
+3. C8 — Minor STE blemishes (several 30+ word sentences and vague pronouns like "Structure it" and "which one") and examples do not illustrate non-`agy` harnesses.
+citation_errors: none
