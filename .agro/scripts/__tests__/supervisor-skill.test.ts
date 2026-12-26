@@ -101,3 +101,84 @@ describe("supervisor Antigravity CLI monitor mapping", () => {
     }
   });
 });
+
+function subsection(parentHeading: string, childHeading: string): string {
+  const escapedParent = parentHeading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const escapedChild = childHeading.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const parent = new RegExp(`^## ${escapedParent}\\n([\\s\\S]*?)(?=^## |$(?![\\s\\S]))`, "m").exec(skill)?.[1] ?? "";
+  return new RegExp(`^### ${escapedChild}\\n([\\s\\S]*?)(?=^### |$(?![\\s\\S]))`, "m").exec(parent)?.[1] ?? "";
+}
+
+describe("supervisor default advisor workflow", () => {
+  const section = subsection("Duty 2 — brief the advisor", "Default advisor workflow");
+
+  it("defines the ordered workflow steps under Duty 2", () => {
+    expect(section).not.toBe("");
+    for (const marker of [
+      "1. `spec`",
+      "Kanban",
+      "Gantt",
+      "1a. `/grade` loop",
+      "refreeze",
+      "re-baseline",
+      "2. `prd`",
+      "`prd.md`",
+      "`prd.json`",
+      "3. `delegate`",
+      "4. `simplify` and `secure`",
+      "5. `code-review`",
+      "6. PR ready on green CI",
+    ]) {
+      expect(section).toContain(marker);
+    }
+  });
+});
+
+describe("supervisor two-step carry-forward compaction", () => {
+  const section = subsection("Duty 4 — own the context budget", "Two-step carry-forward compaction");
+
+  it("documents Steps A through D with brief.md handoff and guarded sends", () => {
+    expect(section).not.toBe("");
+    for (const marker of [
+      "Step A",
+      "Step B",
+      "Step C",
+      "Step D",
+      ".agro/tasks/<slug>/brief.md",
+      "Message @",
+      "herdr pane read <pane> --source visible",
+      "/compact",
+      "`Enter`",
+      "0% context",
+      "`prd.md`",
+      "`prd.json`",
+      "git status -sb",
+    ]) {
+      expect(section).toContain(marker);
+    }
+  });
+});
+
+describe("supervisor resource guard", () => {
+  const section = subsection("Supervise more than one advisor", "Resource guard");
+
+  it("documents the event-driven watcher, telemetry, mitigation, and survivability priority", () => {
+    expect(section).not.toBe("");
+    for (const marker of [
+      "/proc/meminfo",
+      "MemAvailable",
+      "15 seconds",
+      "800 MiB",
+      "2 GiB",
+      "code `2`",
+      "free -h",
+      "df -h /",
+      "Tier-1 reclaim",
+      "Herdr",
+      "Survivability priority",
+      "OOM-priority",
+    ]) {
+      expect(section).toContain(marker);
+    }
+  });
+});
