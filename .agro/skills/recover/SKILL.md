@@ -12,15 +12,15 @@ description: |
   Do NOT trigger for compacting the current live session (use
   /compact-handoff), for post-restart reconciliation inside a running
   supervisor (use /supervisor), or for driving live panes directly (use /herdr).
-argument-hint: "[clue: snippet, session-id, pane-id, branch, or PR]"
+argument-hint: "[--harness <agy|claude|codex|pi>] [search-string or session-id] [--dangerously-skip-permissions]"
 allowed-tools: Read, Bash
 ---
 
 # Recover
 
-Locate one dropped coding-agent session from outside it, verify what is still
-running in Herdr, and output a resume command plus a grounded continuation
-prompt.
+Locate one dropped coding-agent session from another session, verify what is
+still running in Herdr, and output a resume command plus a grounded
+continuation prompt.
 
 Arguments received: `$ARGUMENTS`
 
@@ -51,45 +51,62 @@ Check only the stores that exist on the current machine.
 For `agy`, `agy conversations list` lists conversation IDs, sizes, last active
 timestamps, status (`idle` or active), and titles.
 
+Run `agy`, `claude`, and `pi` from the session's original working directory
+(`cd <cwd> && <resume-cmd>`), or pass `-C <cwd>` to `codex`. When a harness CLI
+binary is absent, inspect its store files directly and mark CLI-only fields
+`<unknown: what is missing>`.
+
 ## Procedure
 
-### 1. Parse the clue
+### 1. Parse inputs
 
-Read `$ARGUMENTS` and the operator's message. Identify the search clue:
+Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
 
-- **Exact ID:** a UUID or task handle prefix (for example, `<uuid>/task-497`
-  names conversation `<uuid>`).
-- **Text clue:** a pasted prompt, pane ID (`w9:pH`), branch name, PR number, or
-  task slug.
-- **No clue:** list the most recent sessions across installed stores and ask
-  the operator which session to recover.
-
-Check whether the operator requested a permission-bypass flag.
+- **Harness filter:** `--harness <agy|claude|codex|pi>` or a named harness
+  (`agy`, `claude`, `codex`, `pi`). Without a filter, search all installed
+  harness stores.
+- **Search clue:**
+  - **Exact ID:** a UUID or task handle prefix (for example, `<uuid>/task-497`
+    names conversation `<uuid>`).
+  - **Search string:** a pasted prompt, error text, phrase, pane ID (`w9:pH`),
+    branch name, PR number, or task slug.
+  - **No clue:** list the most recent sessions in the target store (or all
+    installed stores without a filter) and ask the operator which session to
+    recover.
+- **Permission-bypass flag:** check whether the operator explicitly requested a
+  permission-bypass flag.
 
 ### 2. Locate the session
 
-1. When the clue contains a UUID, check each harness store directly by path or
-   filename before searching text.
-2. When searching by text clue, bound the search to recent files first so large
+1. Search only the requested harness store when the operator names a harness.
+   Without a harness filter, search all installed harness stores.
+2. When the clue contains a UUID, check each target store by path or filename
+   before searching text.
+3. For a search string, bound the search to recent files first so large
    transcript trees do not stall:
-   - For `agy`, check `agy conversations list` first, then inspect recent brain
-     directories (`ls -dt ~/.gemini/antigravity-cli/brain/*/ | head -n 30`).
+   - For `agy`, run `agy conversations list` when the `agy` binary exists, then
+     run `grep -l` over `.system_generated/logs/transcript.jsonl` in the 30
+     newest brain directories
+     (`ls -dt ~/.gemini/antigravity-cli/brain/*/ | head -n 30`).
    - For `claude`, `codex`, and `pi`, select recent `.jsonl` files first (for
      example, `find <store> -name '*.jsonl' -mtime -7` or the 30 newest files)
      and run `grep -l` over that bounded list.
-3. If multiple sessions match, print a short table (harness, ID, last modified
+4. If multiple sessions match, print a short table (harness, ID, last modified
    time, one-line summary) and ask the operator to pick one. Stop without
    guessing.
-4. If no session matches, list every store checked and stop.
+5. If no session matches in the bounded window, list every checked store and
+   the search window, then ask the operator before widening to older archives.
 
 ### 3. Read the transcript tail
 
 Inspect the last 15 to 30 lines of the matched transcript (`tail -n 20` parsed
-as JSONL). Extract:
+as JSONL). When the objective, contract paths, or constraints are absent from
+the tail, inspect the transcript head (`head -n 20`) or run a targeted `grep`
+over the file. Extract:
 
 - **Objective and phase:** what the session completed and what remains open.
-- **Active references:** worktree paths, branches, PR numbers, issues, and task
-  files (`prd.json`, `brief.md`).
+- **Active references:** original working directory (`cwd`), worktree paths,
+  branches, PR numbers, issues, and task files (`prd.json`, `brief.md`).
 - **Monitor handles:** the latest background task or monitor IDs (for example,
   `manage_task` IDs or `Monitor` handles) and resource watchers.
 - **Constraints:** explicit exclusions and out-of-scope rules from the session.
@@ -99,28 +116,37 @@ as JSONL). Extract:
 Before writing the continuation prompt, check live state with read-only
 commands:
 
-1. Run `herdr agent list` and `herdr pane list` when `herdr` is available.
-   Match any child pane or advisor label referenced in the transcript (for
-   example, `w9:pH`). Record whether each pane is `working`, `idle`, `done`, or
-   absent.
-2. For a referenced pane that is still alive, run
-   `herdr pane read <pane> --source visible` when the transcript tail does not
-   show whether the current phase completed after the dropped session stopped.
+1. Run `herdr agent list` and `herdr pane list` when the `herdr` binary exists
+   and its daemon responds. Match any child pane or advisor label referenced in
+   the transcript (for example, `w9:pH`). Record whether each pane is `working`,
+   `idle`, `done`, or absent.
+2. Run `herdr pane read <pane> --source visible` for each live referenced pane
+   when the transcript tail does not show whether the current phase finished
+   after the dropped session stopped.
 3. When the transcript references an open PR or worktree, verify live status
-   with `git worktree list` or `gh pr view <n> --json state,isDraft`.
-4. Reconcile drift. If a phase finished or a PR merged after the transcript
+   with `git worktree list` and `gh pr view <n> --json state,isDraft`. For an
+   active worktree that advanced without a PR, run
+   `git -C <worktree> status --short` and `git -C <worktree> log -1 --oneline`.
+4. Degrade cleanly when a tool is unavailable. If `herdr` is missing or its
+   daemon is down, if `gh` is missing or unauthenticated, or if a harness CLI
+   binary is absent, skip that check instead of failing and mark each
+   unverified field `<unknown: what is missing>`.
+5. Reconcile drift. If a phase finished or a PR merged after the transcript
    stopped, advance the continuation prompt to the true next unresolved step.
 
 ### 5. Emit the recovery bundle
 
 Output three parts in this order:
 
-1. **Session summary:** harness, session ID, transcript file path, last
-   activity timestamp, and live Herdr status of any child panes.
-2. **Resume command:** one fenced shell command for the matched harness. Omit
-   the permission-bypass flag unless the operator asked for it.
+1. **Session summary:** harness, session ID, original working directory (`cwd`),
+   transcript file path, last activity timestamp, and live Herdr status of any
+   child panes.
+2. **Resume command:** one fenced shell command for the matched harness,
+   prefixed with `cd <cwd> &&` (or `-C <cwd>` for `codex`) when the original
+   `cwd` differs from the current directory. Omit the permission-bypass flag
+   unless the operator asked for it.
 3. **Continuation prompt:** one fenced plain-text prompt ready to paste after
-   resuming. Structure it so the resumed session:
+   resuming. Write the prompt so the resumed session:
    - reconciles existing monitor handles (`manage_task list` or `MonitorList`)
      and re-arms only missing watchers;
    - checks the live state of any still-running child panes before steering or
@@ -133,7 +159,7 @@ Output three parts in this order:
 
 | Skill | Responsibility |
 | --- | --- |
-| `/recover` | Read-only discovery of a dropped session from outside it; outputs the resume command and a live-grounded continuation prompt. |
+| `/recover` | Read-only discovery of a dropped session from another session; outputs the resume command and a live-grounded continuation prompt. |
 | [`/compact-handoff`](../compact-handoff/SKILL.md) | Generates `COMPACT_PROMPT` and `COMPACT_POST_PROMPT` from the *current* live conversation before compacting. |
 | [`/supervisor`](../supervisor/SKILL.md) | Owns post-restart handle reconciliation (`Reconcile handles and resume`) and ongoing supervision *inside* the resumed supervisor session. |
 | [`/herdr`](../herdr/SKILL.md) | Direct interactive control of Herdr workspaces, tabs, panes, and agents. |
@@ -142,11 +168,14 @@ Output three parts in this order:
 ## Examples
 
 - `/recover eb0ce69c-1994-417f-9002-6c4b9924f909 --dangerously-skip-permissions`
-  — locates the `agy` conversation, checks its live Herdr advisors, and prints
+  — locates the `agy` conversation, checks live Herdr advisors, and prints
   `agy --resume eb0ce69c-1994-417f-9002-6c4b9924f909 --dangerously-skip-permissions`
   plus a continuation prompt.
-- `/recover advisor-promo-expiry` — searches recent transcripts for the clue,
-  cross-checks `herdr agent list`, and prints the resume command and
-  continuation prompt.
+- `/recover --harness claude "PR #1109"` — searches recent `claude` JSONL
+  transcripts for `"PR #1109"`, checks live worktree and PR state, and prints
+  `cd <cwd> && claude --resume <id>` plus a continuation prompt.
+- `/recover advisor-promo-expiry` — searches recent transcripts across all
+  installed harnesses for the search string, cross-checks `herdr agent list`,
+  and prints the resume command and continuation prompt.
 - `/recover` — lists the most recent sessions across installed harnesses and
-  asks the operator which one to recover.
+  asks the operator which session to recover.
