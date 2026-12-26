@@ -12,7 +12,7 @@ description: |
   Do NOT trigger for compacting the current live session (use
   /compact-handoff), for post-restart reconciliation inside a running
   supervisor (use /supervisor), or for driving live panes directly (use /herdr).
-argument-hint: "[--harness <agy|claude|codex|pi>] [search-string or session-id] [--dangerously-skip-permissions]"
+argument-hint: "[--harness <agy|claude|codex|pi>] [search-string, session-id, or herdr-target] [--dangerously-skip-permissions]"
 allowed-tools: Read, Bash
 ---
 
@@ -25,6 +25,10 @@ continuation prompt.
 Arguments received: `$ARGUMENTS`
 
 ## Rules
+
+Rules 1 through 5 govern the default read-only mode. The optional Herdr
+execution section below applies only when the operator explicitly asks to
+execute recovery in Herdr.
 
 1. Stay read-only. Never launch a harness, send input to a pane, close a pane,
    mutate Git state, or dispatch workers.
@@ -48,8 +52,10 @@ Check only the stores that exist on the current machine.
 | `codex` | `~/.codex/sessions/YYYY/MM/DD/rollout-*-<id>.jsonl` | `codex resume <id>` | `--dangerously-bypass-approvals-and-sandbox` |
 | `pi` | `~/.pi/agent/sessions/<encoded-cwd>/*_<id>.jsonl` | `pi --session <id-or-path>` | None (Pi has no interactive approval prompt flag) |
 
-For `agy`, `agy conversations list` lists conversation IDs, sizes, last active
-timestamps, status (`idle` or active), and titles.
+For `agy`, `agy conversations list --limit 0` lists conversation IDs, sizes,
+last active timestamps, status (`idle` or active), and titles. Without
+`--limit 0`, `agy conversations list` sorts by size and truncates the output to
+20 rows.
 
 Run `agy`, `claude`, and `pi` from the session's original working directory
 (`cd <cwd> && <resume-cmd>`), or pass `-C <cwd>` to `codex`.
@@ -69,6 +75,13 @@ Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
     names conversation `<uuid>`).
   - **Search string:** a pasted prompt, error text, phrase, pane ID (`w9:pH`),
     branch name, PR number, or task slug.
+  - **Herdr target:** a dropped Herdr tab ID (`w1:t44`), pane ID (`w1:p4C`), or
+    workspace and tab label (for example, `"supervisor" tab in "yt-demos"`).
+    Resolve the workspace, tab, and pane with `herdr workspace list`,
+    `herdr tab list`, and `herdr pane list --workspace <ws>`. Read the dropped
+    pane's scrollback with `herdr pane read <pane> --source recent --lines 60`. Extract concrete clues
+    from the scrollback (task handle, advisor or pane ID, prompt text, branch,
+    or PR number). Pass those clues into step 2.
   - **No clue:** list the most recent sessions in the target store (or all
     installed stores without a filter) and ask the operator which session to
     recover.
@@ -86,10 +99,13 @@ Read `$ARGUMENTS` and the operator's message. Identify three optional inputs:
    before searching text.
 3. For a search string, bound the search to recent files first so large
    transcript trees do not stall:
-   - For `agy`, when the `agy` binary exists, run `agy conversations list`. Then
-     run `grep -Fl --` over `.system_generated/logs/transcript.jsonl` in the 30
-     newest brain directories
-     (`ls -dt ~/.gemini/antigravity-cli/brain/*/ | head -n 30`).
+   - For `agy`, when the `agy` binary exists, run `agy conversations list --limit 0`
+     (without `--limit 0`, the command sorts by size and truncates to 20 rows).
+     Then run `grep -Fl --` over the 30 newest `transcript.jsonl` files
+     (`ls -t ~/.gemini/antigravity-cli/brain/*/.system_generated/logs/transcript.jsonl | head -n 30`).
+     Sort by `transcript.jsonl` mtime rather than brain directory mtime, because
+     directory mtime misses long-running conversations whose `transcript.jsonl`
+     received recent appends.
    - For `claude`, `codex`, and `pi`, select recent `.jsonl` files first (for
      example, `find <store> -name '*.jsonl' -mtime -7` or the 30 newest files)
      and run `grep -Fl --` over that bounded list.
@@ -123,8 +139,10 @@ commands:
    the transcript (for example, `w9:pH`). Record whether each pane is `working`,
    `idle`, `done`, or absent.
 2. Run `herdr pane read <pane> --source visible` for each live referenced pane
-   when the transcript tail does not show whether the current phase finished
-   after the dropped session stopped.
+   before concluding that a child pane finished. For an `agy` child pane,
+   `herdr agent list` can report `agent_status: "done"` while subagents still
+   run. Also inspect the visible pane when the transcript tail does not show
+   whether the current phase finished.
 3. When the transcript references an open PR or worktree, verify live status
    with `git worktree list` and `gh pr view <n> --json state,isDraft`. For an
    active worktree that advanced without a PR, run
@@ -159,6 +177,31 @@ Output three parts in this order:
      merge, deploy, and housekeeping tasks;
    - preserves all out-of-scope constraints from the original session.
 
+## Optional: execute recovery in Herdr (operator-authorized only)
+
+Run these steps only when the operator explicitly asks to execute recovery in
+Herdr. Complete steps 1 through 5 of the read-only procedure first to verify
+the resume command, `cwd`, and continuation prompt.
+
+1. Create a replacement tab `<label>-2` at the original `cwd` with
+   `herdr tab create --workspace <ws> --cwd <cwd> --label <label>-2 --no-focus`.
+   Record `.result.root_pane.pane_id` as `<new-pane>` and the new tab ID as
+   `<new-tab>`.
+2. Start the resume command in `<new-pane>` with
+   `herdr pane run <new-pane> '<resume-cmd>'`.
+3. Wait for agent registration and `idle` status with
+   `herdr agent wait <new-pane> --status idle`.
+4. Read the visible screen with `herdr pane read <new-pane> --source visible`
+   and confirm the `Message @` count is `0`.
+5. Send the grounded continuation prompt with
+   `herdr agent send <new-pane> '<prompt>'`. Then submit the prompt with
+   `herdr pane send-keys <new-pane> Enter`.
+6. Confirm `<new-pane>` transitions to `working` with `herdr agent list` or
+   `herdr agent wait <new-pane> --status working`.
+7. Close the old dropped tab with `herdr tab close <old-tab>`.
+8. Rename the replacement tab back to `<label>` with
+   `herdr tab rename <new-tab> <label>`.
+
 ## Boundaries
 
 | Skill | Responsibility |
@@ -181,5 +224,8 @@ Output three parts in this order:
 - `/recover advisor-promo-expiry` — searches recent transcripts across all
   installed harnesses for the search string, cross-checks `herdr agent list`,
   and prints the resume command and continuation prompt.
+- `/recover w1:t44` or `/recover "supervisor" tab in "yt-demos"` — resolves the
+  Herdr tab and pane, reads recent scrollback for clues, locates the session,
+  and outputs the recovery bundle.
 - `/recover` — lists the most recent sessions across installed harnesses and
   asks the operator which session to recover.

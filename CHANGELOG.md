@@ -13,6 +13,10 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Add the read-only `/recover` skill to locate dropped `agy`, `claude`, `codex`, and `pi` sessions, cross-check live Herdr panes, and output a resume command plus continuation prompt ([#1854](https://github.com/mifunedev/agro/issues/1854)).
 - Codify the default advisor workflow, two-step `brief.md` carry-forward compaction, and supervisor resource guard in `/supervisor` ([#1852](https://github.com/mifunedev/agro/issues/1852)).
 
+### Changed
+
+- Add Herdr tab-target input, `transcript.jsonl` mtime sorting, `--limit 0` for `agy`, visible-pane `done` checks, and opt-in Herdr tab recovery to `/recover` ([#1856](https://github.com/mifunedev/agro/issues/1856)).
+
 ### Fixed
 
 - Accept a dedicated VM as an isolated node in `/supervisor`, resolve the harness root on each node, and map the Antigravity CLI monitor tools ([#1851](https://github.com/mifunedev/agro/pull/1851)).
