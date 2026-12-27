@@ -3654,10 +3654,14 @@ describe("agro hands update", () => {
   const NEEDS_IMAGE =
     "agro update: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; this node runs 1; nothing changed\n" +
     "next: agro node recreate keeps the image of the node; replace the node to get a new image\n" +
-    "next (brain, on the host): agro node destroy alpha --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
-    "next (hand, from its brain): agro node fetch alpha --project <owner>/<repo> for each project, then agro node destroy alpha, then agro node create\n";
+    "next (brain, on the host): agro update --version 0.50.0, then agro node destroy alpha --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
+    "next (hand, from its brain): agro update --version 0.50.0, then agro node fetch alpha --project <owner>/<repo> for each project; " +
+    "destroy deletes the hand home, so push or fetch any other work first; " +
+    "then agro node destroy alpha --provider <provider>, then agro node create --provider <provider> --name alpha --project <owner>/<repo>\n";
   const NEXT =
-    "agro node fetch alpha --project <owner>/<repo> for each project, then agro node destroy alpha, then agro node create; agro node recreate keeps the image of the node";
+    "agro node fetch alpha --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
+    "then agro node destroy alpha --provider docker, then agro node create --provider docker --name alpha --project <owner>/<repo>; " +
+    "agro node recreate keeps the image of the node";
 
   function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}) {
     const updates: string[][] = [];
@@ -3713,7 +3717,11 @@ describe("agro hands update", () => {
 
   it("names the hand route and says recreate keeps the image in the help", () => {
     const help = handsHelp("agro");
-    expect(help).toMatch(/`next: agro node fetch <hand> --project <owner>\/<repo> for each\s+project, then agro node destroy <hand>, then agro node create; agro node\s+recreate keeps the image of the node`/);
+    expect(help.replace(/\s+/g, " ")).toContain(
+      "`next: agro node fetch <hand> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
+        "then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; " +
+        "agro node recreate keeps the image of the node`",
+    );
     expect(help).not.toMatch(/next: agro node recreate <hand>/);
   });
 

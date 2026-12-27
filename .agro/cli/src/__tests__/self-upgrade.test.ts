@@ -680,10 +680,13 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.err()).toBe(
       `agro update: NEEDS-IMAGE: agro 0.51.0 needs baselayer contract 2; this node runs 1; nothing changed\n` +
         `next: agro node recreate keeps the image of the node; replace the node to get a new image\n` +
-        `next (brain, on the host): agro node destroy ${name} --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
-        `next (hand, from its brain): agro node fetch ${name} --project <owner>/<repo> for each project, then agro node destroy ${name}, then agro node create\n`,
+        `next (brain, on the host): agro update --version 0.51.0, then agro node destroy ${name} --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
+        `next (hand, from its brain): agro update --version 0.51.0, then agro node fetch ${name} --project <owner>/<repo> for each project; ` +
+        `destroy deletes the hand home, so push or fetch any other work first; ` +
+        `then agro node destroy ${name} --provider <provider>, then agro node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
     );
     expect(s.err()).not.toContain(`node recreate ${name}`);
+    expect(s.err()).not.toMatch(/agro node create\n/);
     expect(s.out()).toBe("");
     expect(s.npmCalls.some((c) => c.args[0] === "i")).toBe(false);
     expect(snapshot(n.root)).toEqual(before);

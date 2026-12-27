@@ -339,8 +339,10 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
     io.stderr(
       `${PREFIX}: NEEDS-IMAGE: ${bin} ${target} needs baselayer contract ${needed}; this node runs ${runs}; nothing changed\n` +
         `next: ${bin} node recreate keeps the image of the node; replace the node to get a new image\n` +
-        `next (brain, on the host): ${bin} node destroy ${name} --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
-        `next (hand, from its brain): ${bin} node fetch ${name} --project <owner>/<repo> for each project, then ${bin} node destroy ${name}, then ${bin} node create\n`,
+        `next (brain, on the host): ${bin} update --version ${target}, then ${bin} node destroy ${name} --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
+        `next (hand, from its brain): ${bin} update --version ${target}, then ${bin} node fetch ${name} --project <owner>/<repo> for each project; ` +
+        `destroy deletes the hand home, so push or fetch any other work first; ` +
+        `then ${bin} node destroy ${name} --provider <provider>, then ${bin} node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
     );
     return 1;
   }
