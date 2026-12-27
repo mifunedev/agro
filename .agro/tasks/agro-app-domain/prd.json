@@ -108,8 +108,8 @@
         "`pnpm exec vitest run .agro/cli/src/commands/__tests__/app.test.ts .agro/cli/src/lib/__tests__/console-apps.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: vitest app and console-apps exit 0 (102 tests, seen failing first); typecheck exit 0. Tests cover the request, the question, the 2 second and 20 second probe retry with an injected clock, the checks, each refusal text, the unknown result, the output, and the JSON keys. Reasoned: the retry is safe because a pending answer moves nothing and keeps the source revision.",
       "dependsOn": [
         "US-003"
       ],
@@ -119,7 +119,8 @@
         ".agro/cli/src/lib/__tests__/console-apps.test.ts",
         ".agro/cli/src/commands/__tests__/app.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "3df423cd"
     },
     {
       "id": "US-005",
