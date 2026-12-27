@@ -1,0 +1,157 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1861-agro-skill-other-verbs",
+  "description": "Point the /agro skill at the owner of each other verb and align the hashed docs",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Cut the app and domain verbs from /agro and add the Other verbs table",
+      "description": "As an agent, I want the `/agro` skill to name only real verbs and the owner of each other verb.",
+      "acceptanceCriteria": [
+        "The `description` of `.agro/skills/agro/SKILL.md` names no `agro app` and no `agro domain`, and names no proposed verb.",
+        "`.agro/skills/agro/SKILL.md` has no `## Proposed verbs` section.",
+        "`.agro/skills/agro/SKILL.md` has one `## Other verbs` table. Each live top-level verb outside `node` has one row: `auth`, `config`, `secret`, `langfuse`, `self-upgrade` (alias `update`), `vendor`, `restart`, `compose`, `egress`, `workspace`, `harness`, `tool`, `gateway`, `escalate`, and `clipboard`. Each row names one owner: a `docs/` page or a skill. One more row states that each retired verb refuses and names its replacement.",
+        "Each owner path in the table resolves in the repository.",
+        "The change adds no file under `.agro/skills/agro/references/` except the four files of US-003 (brief § 46).",
+        "`.agro/skills/validate-agro/references/providers.md` line 69 states that `console_exec` uses the SSH destination from `agro node create --json`. The line states that the console login user comes from the console `loginUser` field: `mifune` on console 1.30.0 with `features.mifuneLoginUser`. The line names no fixed `sandbox` user.",
+        "Each NEEDS-IMAGE next step in `docs/lifecycle-commands.md` shows the text that the CLI prints after #1860. `grep -n 'NEEDS-IMAGE\\|next.*node recreate' docs/lifecycle-commands.md` shows no next step that names `node recreate` as the remedy, and no \"change the baselayer\" row maps to `node recreate`.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Changed` that links this PR.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed: vitest agro-skill + validate-agro-skill + docs-reference + docs 49/49 exit 0; test -e on each owner path 0 (worker); references/ holds only node.md; providers.md:69 read; grep NEEDS-IMAGE/recreate on lifecycle-commands.md shows recreate only as keeps the image; CHANGELOG Changed entry links #1862 and stray merge marker removed. Reasoned: SKILL.md line cap raised 120->140 for the 17-row table; description and body name no app/domain/proposed verb (test asserts); verb rows match AGRO_COMMANDS minus node (new test). sandbox-routing.test.ts fails on stale sha until US-003, as planned. Round 1 2762fee7 (same-class re-review fix, brief § 48.3): the registry sandbox move for a new baselayer starts with agro update --version <target> on the host. Executed: docs-reference, agro-skill, retired-verbs vitest 90/90 exit 0. +89 hashed bytes.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/validate-agro/references/providers.md",
+        "docs/lifecycle-commands.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "2762fee7",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Stop the claim that node recreate gives a new image",
+      "description": "As an operator, I want each CLI message and doc to state that `agro node recreate` keeps the image. Then I replace the node to get a new image.",
+      "acceptanceCriteria": [
+        "`agro sandbox upgrade` prints that AGRO retired the verb and that `agro node recreate <name>` keeps the image of the node. The message names the brain route of #1860: `agro update --version <target>` on the host, then `agro node destroy <name> --keep-volume`, then `agro node create --provider docker --name <name> --profile brain --volume <volume>` (`.agro/cli/src/retired-verbs.ts:15`).",
+        "The retired-verbs table has no row that maps \"change the baselayer\" to `agro node recreate <name>` (`.agro/cli/src/retired-verbs.ts:21`).",
+        "The image-CLI hint at `.agro/cli/src/lib/execution/runner.ts:69` ends after the `node create` command and names no `node recreate`. The brain `node destroy` in that hint and in `agro config --help` (`.agro/cli/src/cli.ts:170`) carries `--provider docker --keep-volume`.",
+        "`agro config --help` (`.agro/cli/src/cli.ts:169`), `docs/configuration.md:53`, and `docs/quickstart.md:149` state that `agro node recreate <name>` applies a config or secret change and keeps the image of the node.",
+        "`.agro/scripts/provision-python.sh:79` names no `agro node recreate` as the way to change the baselayer.",
+        "`git grep -n -A1 'baselayer' -- .agro/cli/src .agro/scripts docs ':!*__tests__*'` prints no line that pairs the baselayer with `node recreate`.",
+        "`pnpm exec vitest run .agro/cli/src/__tests__/retired-verbs.test.ts .agro/cli/src/__tests__/execution-target.test.ts .agro/scripts/__tests__/provision-python.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0.",
+        "Round 3 (operator-approved, brief § 48.2): no hint in runner.ts, provision-python.sh, or the retired `agro sandbox` table says that `agro update` prints the replace route. Each hint names the replace route for a docker brain, a console brain, and a hand inline, or names the docs URL of NEEDS-IMAGE as the source of the routes."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed: red-first 8 failures; vitest retired-verbs + execution-target + provision-python + cli-first-help 151/151 exit 0; typecheck exit 0; git grep node recreate in cli/src and docs shows only keeps-the-image, applies-a-change, graduation, and docker-hand restore uses. Reasoned: sandbox upgrade door reuses dockerBrainImageRoute; runner.ts hint copies the route text because self-upgrade imports runner; brain destroy carries --provider docker --keep-volume in runner.ts, cli.ts, provision-python.sh. Repair 1 (review): registry sandbox move uses node destroy <name> --keep-volume without --provider (lifecycle.ts explicitHand skips registeredSandbox); runner.ts and provision-python.sh give both forms. Executed: red-first 3 failures; 4 files 151/151 exit 0; typecheck exit 0. Repair 2 (review): sandbox upgrade adds the registry-sandbox line (destroy --keep-volume, no --provider); runner.ts and provision-python.sh hints point to NEEDS-IMAGE instead of a partial route. Executed: red-first 4 failures; 5 files incl. sandbox-routing 184/184 exit 0; typecheck exit 0; bash -n exit 0. Round 3 (operator-approved over the cap, brief § 48.2) c8c34374: runner.ts names the docker and console brain routes inline and the docs URL; provision-python.sh and the retired sandbox row point to the NEEDS-IMAGE docs URL; executed: 4 vitest files 151/151 exit 0; typecheck exit 0; grep for the agro-update-prints claim printed nothing (exit 1). Failing-first: 5 tests failed before the change. Worker removed two execution-target assertions (no node destroy/create) that the required inline docker route contradicts; replaced with no agro update and no node recreate <name>. Pre-freeze re-review finding 6 (same class, fixed inside round 3 per brief § 48.3): docker brain and registry-sandbox routes must start with agro update on the host. 8df03350 (finding 6, inside round 3): runner.ts docker brain route and the sandbox upgrade registry move start with agro update --version <target> on the host. Executed: 4 vitest files 151/151 and typecheck exit 0; failing-first 3 failed.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/__tests__/retired-verbs.test.ts",
+        ".agro/cli/src/lib/execution/runner.ts",
+        ".agro/cli/src/__tests__/execution-target.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        "docs/configuration.md",
+        "docs/quickstart.md",
+        ".agro/scripts/provision-python.sh",
+        ".agro/scripts/__tests__/provision-python.test.ts"
+      ],
+      "commit": "8df03350",
+      "rounds": 3
+    },
+    {
+      "id": "US-003",
+      "title": "Cover tool, harness, gateway, and workspace in /agro",
+      "description": "As an agent, I want `/agro` to route the `tool`, `harness`, `gateway`, and `workspace` verbs. Then I choose each verb and where it runs from one skill.",
+      "acceptanceCriteria": [
+        "`.agro/skills/agro/references/tool.md`, `harness.md`, `gateway.md`, and `workspace.md` exist. Each file names the live subcommands of its verb, when to use the verb, and where the verb runs: host, sandbox, or both.",
+        "Each subcommand in each file matches the CLI source and `agro <verb> --help` at the branch head. The worker records each `--help` output in the commit report.",
+        "Each file links the owning `docs/` page for flag detail and copies no flag table from it.",
+        "`.agro/skills/agro/SKILL.md` routes each of the four files. The description and the TRIGGER text name the four verbs. The Do NOT text names no `agro tool` and no `agro harness`.",
+        "The § Other verbs rows of `tool`, `harness`, `gateway`, and `workspace` link the new files. Each other row keeps its pointer.",
+        "`instructionFiles` in `.agro/scripts/__tests__/helpers/sandbox-routing.ts` lists the four new files, so that the routing hash covers them.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0.",
+        "Round 1 (brief § 48.1): gateway.md states that `hermes` and `openclaw` start the session only with `--attach` and otherwise print setup steps and exit 0 (gateway.sh:532-536); tool.md states that `--host` installs on the host while a sandbox runs only for host-only tools (tool.ts:504); harness.md and tool.md state that a non-interactive install with no reachable sandbox refuses unless `--host` (or, for harness, `--workspace` or `--path`) is given, and an interactive install asks first (harness.ts:476-505, tool.ts:384-400)."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed: built CLI and ran agro tool/harness/gateway/workspace --help, exit 0 each (worker; outputs in report); vitest agro-skill + docs-reference + validate-agro-skill + docs 50/50 exit 0; wc -c new refs 2127/1881/2014/1348, SKILL.md 9817; instructionFiles lists the four files. Reasoned: subcommands match command-table.ts WORKSPACE/INSTALLER/TOOL_SUBCOMMANDS and printGatewayHelp; each file links its docs owner and copies no flag table (test asserts); description <=1024 chars names the four verbs; Do NOT keeps auth and config only. Round 1 a9a00a90 (brief § 48.1): gateway.md hermes/openclaw print setup without --attach (gateway.sh:533-538), pi needs pi on PATH (gateway.sh:168), session flags resume a Pi session; tool.md --host only for host-only tools (tool.ts:487,504); tool.md and harness.md non-interactive install refuses without --host (tool.ts:384-390, harness.ts:474-482), reachable sandbox takes a harness install even with --host (harness.ts:726). Executed: agro-skill + docs-reference vitest 31/31 exit 0; failing-first 1 failed before the doc edit. +380 hashed bytes. Round 2 e68f5eb4 (pre-freeze re-review findings 1-5): tool uninstall refuses root tools (tool.ts:568-575), gateway pi needs --headless for session flags (gateway.sh:520-524), on-demand harness needs no workspace (harness.ts:484-487), only t3-mobile enable joins the tailnet, workspace list omits --path workspaces. Executed: 31/31 exit 0; failing-first 1 failed. Hashed growth 581 bytes in total.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/skills/agro/references/tool.md",
+        ".agro/skills/agro/references/harness.md",
+        ".agro/skills/agro/references/gateway.md",
+        ".agro/skills/agro/references/workspace.md",
+        ".agro/skills/agro/SKILL.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        ".agro/scripts/__tests__/helpers/sandbox-routing.ts"
+      ],
+      "commit": "e68f5eb4",
+      "rounds": 2
+    },
+    {
+      "id": "US-004",
+      "title": "Routing replay",
+      "description": "As the advisor, I want one replay of the routing cases on the frozen text so that `decisions.json` matches the changed hashed files.",
+      "acceptanceCriteria": [
+        "If no hashed routing file changes, the story records that no replay ran.",
+        "Before the paid run, the advisor estimates the replay cost from the frozen instruction bytes and the cost of the last replay. If the estimate is more than 13 USD, the advisor sets `blocked` with the estimate and runs nothing.",
+        "Otherwise, the advisor runs one replay on `claude-opus-5-5` at 13 USD or less. All 17 cases match, and the driver rebuilds `fixtures/sandbox-routing/decisions.json`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 4,
+      "passes": true,
+      "notes": "Executed (advisor-run): cost estimate 12.4 USD before the run (evidence/replay.md); one replay on claude-opus-5-5, two batches, cap check 12.97 < 13 before batch 2; 17/17 match; total 12.5743 USD; driver build exit 0 wrote decisions.json; vitest sandbox-routing.test.ts 33/33 exit 0. Replay 2 needed after US-003 round 1 (brief § 48.3), 13 USD cap, cost check per batch. Replay 2 (brief § 48.3) 2010da63: estimate 12.62 USD from 194,275 frozen bytes; frozen at 2359ac24, instructionSha256 aa685507…; batch 1 R1-R8 5.7307, check before batch 2 5.7307 + 9 × 0.7766 = 12.72 < 13; total 12.1674 USD; 17/17 match; executed: sandbox-routing.test.ts 33/33 exit 0. Two-run total 24.7417 USD.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/agro-skill-other-verbs/evidence/replay.md",
+        ".agro/tasks/agro-skill-other-verbs/evidence/replay/",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/agro-skill-other-verbs/evidence/replay2/"
+      ],
+      "commit": "2010da63"
+    },
+    {
+      "id": "US-005",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the new skill sections and the routing test so that I can check the change.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/agro-skill-other-verbs/evidence/manual-review.md` holds the `## Other verbs` table, the new skill description, and the output of `sandbox-routing.test.ts` with exit status 0."
+      ],
+      "priority": 5,
+      "passes": true,
+      "notes": "Executed: transcript holds the Other verbs table and description (SKILL.md 3-17, 106-127), references list, built CLI sandbox upgrade (exit 1, door text), config help, workspace help, vitest 5 files 182/182 exit 0 incl. sandbox-routing.test.ts, NEEDS-IMAGE grep on lifecycle-commands.md. Round 1 81166527: transcript rerun at 416a88c4 with corrected reference lines, generic sandbox refusal, update-first registry move; executed: 7 vitest files 215/215 exit 0; ste-check exit 0.",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003",
+        "US-004"
+      ],
+      "files": [
+        ".agro/tasks/agro-skill-other-verbs/evidence/manual-review.md"
+      ],
+      "commit": "81166527",
+      "rounds": 1
+    }
+  ],
+  "pr": 1862,
+  "blocked": null,
+  "reviewed": "62f4307f7ffd86edb0176b7bcdb82f473140d013"
+}

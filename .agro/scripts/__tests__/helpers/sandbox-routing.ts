@@ -5,6 +5,10 @@ import { join } from "node:path";
 export const instructionFiles = [
   ".agro/skills/agro/SKILL.md",
   ".agro/skills/agro/references/node.md",
+  ".agro/skills/agro/references/gateway.md",
+  ".agro/skills/agro/references/harness.md",
+  ".agro/skills/agro/references/tool.md",
+  ".agro/skills/agro/references/workspace.md",
   ".agro/skills/validate-agro/SKILL.md",
   ".agro/skills/validate-agro/references/exedev.md",
   ".agro/skills/validate-agro/references/providers.md",

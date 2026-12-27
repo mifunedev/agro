@@ -165,8 +165,9 @@ Usage:
   ${bin} config <integration> --help
 
 ${stateNames(bin).configFile} holds every non-secret setting and is tracked by git. Credentials live
-in the gitignored root .env — write those with \`${bin} secret set <KEY>\`. Apply a
-change to a node with \`${bin} node recreate <name>\`. Move a registry sandbox first:
+in the gitignored root .env — write those with \`${bin} secret set <KEY>\`.
+\`${bin} node recreate <name>\` applies the change and keeps the image of the node.
+Move a registry sandbox first:
 run \`${bin} node destroy <name> --keep-volume\` on the host, then
 \`${bin} node create --provider docker --name <name> --profile brain --volume <volume>\`. Field
 reference:

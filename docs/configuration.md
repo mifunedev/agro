@@ -49,8 +49,8 @@ the `.env` of the project checkout at `/home/mifune/harness`. `agro langfuse app
 `LANGFUSE_PUBLIC_KEY` and `LANGFUSE_SECRET_KEY` from the same file. Write these
 keys with `agro secret set <KEY>` and no flag. No container process reads
 `META_API_KEY` from a `.env` file. `agro config set` refuses a secret key and `agro secret set` refuses a non-secret
-key, each pointing at the other command. Apply a change to a node with
-`agro node recreate <name>`. A registry sandbox moves to a node first; see
+key, each pointing at the other command. `agro node recreate <name>` applies a
+change to a node and keeps the image of the node. A registry sandbox moves to a node first; see
 [Removed verbs](lifecycle-commands.md#removed-verbs).
 
 ## How `agro.json` reaches the sandbox

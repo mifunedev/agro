@@ -1,13 +1,17 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NODE_VERBS } from "../../cli/src/command-table.js";
+import { AGRO_COMMANDS, NODE_VERBS } from "../../cli/src/command-table.js";
 import { localLinks, referenceSections, sectionHeadings, skillDescription } from "./helpers/skill-doc.js";
 
 const root = resolve(import.meta.dirname, "../../..");
 const skill = join(root, ".agro/skills/agro");
 const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const node = readFileSync(join(skill, "references/node.md"), "utf8");
+const routedVerbs = ["gateway", "harness", "tool", "workspace"] as const;
+const verbReferences = Object.fromEntries(
+  routedVerbs.map((verb) => [`references/${verb}.md`, readFileSync(join(skill, `references/${verb}.md`), "utf8")]),
+);
 const { frontmatter, name, description, flat: flatDescription } = skillDescription(entrypoint);
 const remedyRows = [
   "| `no console token` | Ask the operator to run `agro auth login`, then run the command again. |",
@@ -28,13 +32,17 @@ describe("agro skill", () => {
     expect(flatDescription).toMatch(/AGRO validation[^.]*\/validate-agro/);
     expect(flatDescription).toMatch(/interactive process[^.]*\/herdr/);
     expect(flatDescription).toMatch(/checkout isolation[^.]*\/worktrees/);
+    for (const verb of routedVerbs) expect(flatDescription, verb).toContain(`agro ${verb}`);
+    const doNot = flatDescription.slice(flatDescription.indexOf("Do NOT"));
+    expect(doNot).toMatch(/Do NOT trigger for agro auth or agro config/);
+    expect(doNot).not.toMatch(/agro tool|agro harness/);
     for (const moved of ["hosting matrix", "cgroup probe", "restart test", "Hermes home", "Docker egress", "validation adapter"]) {
       expect(flatDescription).not.toContain(moved);
     }
     expect(entrypoint).toMatch(/^# AGRO nodes$/m);
     expect(entrypoint).not.toMatch(/^# Sandbox$/m);
     expect(description).not.toMatch(/agro run|local\/docker|local\/msb/);
-    expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(120);
+    expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(140);
     expect(frontmatter).not.toMatch(/argument-hint:|context: fork/);
     for (const retired of ["sandbox", "remote-sandbox"]) {
       expect(existsSync(join(root, ".agro/skills", retired))).toBe(false);
@@ -52,10 +60,10 @@ describe("agro skill", () => {
     expect(host).toContain("worktree");
     expect(localLinks(host!)).toContain("../worktrees/SKILL.md");
     const references = readdirSync(join(skill, "references")).filter((name) => name.endsWith(".md"));
-    expect(references.sort()).toEqual(["node.md"]);
+    expect(references.sort()).toEqual(["gateway.md", "harness.md", "node.md", "tool.md", "workspace.md"]);
     expect(localLinks(entrypoint)).toContain("../validate-agro/SKILL.md");
     for (const name of references) expect(localLinks(entrypoint)).toContain(`references/${name}`);
-    for (const [file, text] of Object.entries({ "SKILL.md": entrypoint, "references/node.md": node })) {
+    for (const [file, text] of Object.entries({ "SKILL.md": entrypoint, "references/node.md": node, ...verbReferences })) {
       for (const target of localLinks(text)) {
         expect(existsSync(resolve(dirname(join(skill, file)), target)), `${file}: ${target}`).toBe(true);
       }
@@ -210,7 +218,8 @@ describe("agro skill", () => {
     expect.soft(profiles).not.toMatch(/profile `agro`|`sandbox`/);
     expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
     expect.soft(profiles).toContain("Create a base only on operator request.");
-    expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");
+    expect.soft(entrypoint).not.toContain("Proposed");
+    expect.soft(entrypoint).not.toMatch(/agro app|agro domain/);
     expect.soft(node).not.toContain("Proposed");
     expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.");
     expect.soft(node).toContain("On a docker base, the CLI uses `docker exec` from the host or a brain");
@@ -350,6 +359,60 @@ describe("agro skill", () => {
     expect.soft(before).toContain("use `--yes` only when `PROFILE` shows `base` or `hand`");
     expect.soft(before).toContain("If `PROFILE` shows `brain`, do not destroy the node. Ask the operator to run `agro node destroy <brain> --provider docker` on the host without `--yes`.");
     expect.soft(before).toMatch(/If `PROFILE` of a docker node shows `-`[^.]*, stop and ask the operator\./);
+  });
+
+  it("names one owner for each top-level verb outside node", () => {
+    const other = entrypoint.slice(entrypoint.indexOf("## Other verbs"), entrypoint.indexOf("## Boundaries"));
+    const rows = other.split("\n").filter((line) => line.startsWith("| `"));
+    const verbs = rows.flatMap((row) => [...row.split(" | ")[0].matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+    expect(verbs.sort()).toEqual(Object.keys(AGRO_COMMANDS).filter((verb) => verb !== "node").sort());
+    for (const row of rows) expect(localLinks(row), row).toHaveLength(1);
+    expect(other).toContain("| A retired verb |");
+    expect(other).toContain("(../../../docs/lifecycle-commands.md#removed-verbs)");
+    for (const verb of routedVerbs) {
+      const row = rows.find((line) => line.startsWith(`| \`${verb}\` |`));
+      expect(localLinks(row!), verb).toEqual([`references/${verb}.md`]);
+    }
+  });
+
+  it("names the live subcommands, the location, and one docs owner in each verb reference", () => {
+    for (const verb of routedVerbs) {
+      const text = verbReferences[`references/${verb}.md`];
+      expect(text.trimEnd().split("\n").length, verb).toBeLessThanOrEqual(60);
+      expect(sectionHeadings(text), verb).toEqual(["Choose when", "Where it runs", "Subcommands", "Safety", "Owner"]);
+      const subcommands = AGRO_COMMANDS[verb];
+      for (const sub of subcommands ?? []) expect(text, `${verb} ${sub}`).toContain(`agro ${verb} ${sub}`);
+      expect(text, verb).toContain(`agro ${verb} --help`);
+      expect(localLinks(text).some((target) => target.startsWith("../../../../docs/")), verb).toBe(true);
+      expect(text, verb).not.toMatch(/^\s*--[a-z]/m);
+    }
+  });
+
+  it("states the gateway attach, tool --host, and unreachable-sandbox rules that the source enforces", () => {
+    const gateway = verbReferences["references/gateway.md"];
+    const tool = verbReferences["references/tool.md"];
+    const harness = verbReferences["references/harness.md"];
+    expect(gateway).not.toContain("[--attach]` | Start the client session.");
+    expect(gateway).not.toContain("refuses to run on the host");
+    expect(gateway).toContain("| `agro gateway <hermes\\|openclaw>` | Print the setup steps. Start no session. |");
+    expect(tool).not.toContain("`--host` selects the host while a sandbox runs");
+    expect(tool).toContain("With a reachable sandbox, `--host` selects the host only for a host-only tool.");
+    expect(harness).not.toContain("`--host` selects the host.");
+    expect(harness).toContain("A reachable sandbox takes the install, even with `--host`, `--workspace`, or `--path`.");
+    expect(tool).not.toContain("`uninstall` removes them from the host.");
+    expect(tool).toContain("`uninstall` removes `gh` from the host and refuses `docker-engine` and `desktop`, which install as root.");
+    expect(tool).toContain("`setup t3-mobile enable` joins the tailnet and publishes T3 Code.");
+    expect(gateway).not.toMatch(/`agro gateway <pi\\\|hermes\\\|openclaw> --/);
+    expect(gateway).toContain("`agro gateway pi` refuses `--attach`, `--restart`, and `--stop` without `--headless`.");
+    expect(gateway).toContain("| `agro gateway pi --headless <--attach\\|--restart\\|--stop>` |");
+    expect(gateway).toContain("| `agro gateway <hermes\\|openclaw> <--attach\\|--restart\\|--stop>` |");
+    expect(harness).toContain("An on-demand harness, for example `t3code`, needs no install and no workspace.");
+    expect(verbReferences["references/workspace.md"]).toContain("`list` omits a workspace that `--path` created.");
+    for (const text of [tool, harness]) {
+      expect(text).not.toMatch(/they act on the host/);
+      expect(text).toContain("When no sandbox is reachable, `uninstall` acts on the host. Without `--host`");
+      expect(text).toContain("`install` asks before a host install, and a non-interactive `install` refuses.");
+    }
   });
 
   it("is the target of the /worktrees and /delegate pointers", () => {

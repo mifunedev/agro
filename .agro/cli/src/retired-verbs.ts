@@ -1,3 +1,6 @@
+import { dockerBrainImageRoute } from "./commands/self-upgrade.js";
+import { sourceDocsUrl } from "./lib/docs.js";
+
 export const RETIRED_VERBS = ["sandbox", "stop", "logs", "ps", "hands", "shell", "destroy"] as const;
 
 export type RetiredVerb = (typeof RETIRED_VERBS)[number];
@@ -12,13 +15,21 @@ function sandboxRefusal(bin: string, sub: string | undefined): string {
   }
   if (sub === "list") return `${bin} sandbox list: removed. List nodes with \`${bin} node list\`.\n`;
   if (sub === "upgrade") {
-    return `${bin} sandbox upgrade: removed. Change the baselayer with \`${bin} node recreate <name>\`.\n`;
+    return (
+      `${bin} sandbox upgrade: removed. \`${bin} node recreate <name>\` keeps the image of the node.\n` +
+      `${bin} sandbox upgrade: to move a registry sandbox to a docker brain with a new image, run on the host: ` +
+      `${bin} update --version <target>, then ${bin} node destroy <name> --keep-volume, ` +
+      `then ${bin} node create --provider docker --name <name> --profile brain --volume <volume>\n` +
+      `${bin} sandbox upgrade: to get a new image for a docker brain, run on the host: ${bin} update --version <target>, ` +
+      `then ${dockerBrainImageRoute(bin, "<name>")}\n`
+    );
   }
   return (
     `${bin} sandbox: removed. Use the node lifecycle doors:\n` +
     `  create a brain        ${bin} node create --provider docker --profile brain (on the host)\n` +
     `  list nodes            ${bin} node list\n` +
-    `  change the baselayer  ${bin} node recreate <name>\n`
+    `  get a new image       replace the node: ` +
+    `${sourceDocsUrl("docs/lifecycle-commands.md")}#needs-image-a-release-that-needs-a-new-image\n`
   );
 }
 
