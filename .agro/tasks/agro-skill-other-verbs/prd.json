@@ -44,10 +44,11 @@
         "`agro config --help` (`.agro/cli/src/cli.ts:169`), `docs/configuration.md:53`, and `docs/quickstart.md:149` state that `agro node recreate <name>` applies a config or secret change and keeps the image of the node.",
         "`.agro/scripts/provision-python.sh:79` names no `agro node recreate` as the way to change the baselayer.",
         "`git grep -n -A1 'baselayer' -- .agro/cli/src .agro/scripts docs ':!*__tests__*'` prints no line that pairs the baselayer with `node recreate`.",
-        "`pnpm exec vitest run .agro/cli/src/__tests__/retired-verbs.test.ts .agro/cli/src/__tests__/execution-target.test.ts .agro/scripts/__tests__/provision-python.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0."
+        "`pnpm exec vitest run .agro/cli/src/__tests__/retired-verbs.test.ts .agro/cli/src/__tests__/execution-target.test.ts .agro/scripts/__tests__/provision-python.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0.",
+        "Round 3 (operator-approved, brief § 48.2): no hint in runner.ts, provision-python.sh, or the retired `agro sandbox` table says that `agro update` prints the replace route. Each hint names the replace route for a docker brain, a console brain, and a hand inline, or names the docs URL of NEEDS-IMAGE as the source of the routes."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Executed: red-first 8 failures; vitest retired-verbs + execution-target + provision-python + cli-first-help 151/151 exit 0; typecheck exit 0; git grep node recreate in cli/src and docs shows only keeps-the-image, applies-a-change, graduation, and docker-hand restore uses. Reasoned: sandbox upgrade door reuses dockerBrainImageRoute; runner.ts hint copies the route text because self-upgrade imports runner; brain destroy carries --provider docker --keep-volume in runner.ts, cli.ts, provision-python.sh. Repair 1 (review): registry sandbox move uses node destroy <name> --keep-volume without --provider (lifecycle.ts explicitHand skips registeredSandbox); runner.ts and provision-python.sh give both forms. Executed: red-first 3 failures; 4 files 151/151 exit 0; typecheck exit 0. Repair 2 (review): sandbox upgrade adds the registry-sandbox line (destroy --keep-volume, no --provider); runner.ts and provision-python.sh hints point to NEEDS-IMAGE instead of a partial route. Executed: red-first 4 failures; 5 files incl. sandbox-routing 184/184 exit 0; typecheck exit 0; bash -n exit 0.",
       "dependsOn": [
         "US-001"
@@ -65,7 +66,7 @@
         ".agro/scripts/__tests__/provision-python.test.ts"
       ],
       "commit": "67118865",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-003",
@@ -78,10 +79,11 @@
         "`.agro/skills/agro/SKILL.md` routes each of the four files. The description and the TRIGGER text name the four verbs. The Do NOT text names no `agro tool` and no `agro harness`.",
         "The § Other verbs rows of `tool`, `harness`, `gateway`, and `workspace` link the new files. Each other row keeps its pointer.",
         "`instructionFiles` in `.agro/scripts/__tests__/helpers/sandbox-routing.ts` lists the four new files, so that the routing hash covers them.",
-        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0."
+        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0.",
+        "Round 1 (brief § 48.1): gateway.md states that `hermes` and `openclaw` start the session only with `--attach` and otherwise print setup steps and exit 0 (gateway.sh:532-536); tool.md states that `--host` installs on the host while a sandbox runs only for host-only tools (tool.ts:504); harness.md and tool.md state that a non-interactive install with no reachable sandbox refuses unless `--host` (or, for harness, `--workspace` or `--path`) is given, and an interactive install asks first (harness.ts:476-505, tool.ts:384-400)."
       ],
       "priority": 3,
-      "passes": true,
+      "passes": false,
       "notes": "Executed: built CLI and ran agro tool/harness/gateway/workspace --help, exit 0 each (worker; outputs in report); vitest agro-skill + docs-reference + validate-agro-skill + docs 50/50 exit 0; wc -c new refs 2127/1881/2014/1348, SKILL.md 9817; instructionFiles lists the four files. Reasoned: subcommands match command-table.ts WORKSPACE/INSTALLER/TOOL_SUBCOMMANDS and printGatewayHelp; each file links its docs owner and copies no flag table (test asserts); description <=1024 chars names the four verbs; Do NOT keeps auth and config only.",
       "dependsOn": [
         "US-001",
@@ -96,7 +98,8 @@
         ".agro/scripts/__tests__/agro-skill.test.ts",
         ".agro/scripts/__tests__/helpers/sandbox-routing.ts"
       ],
-      "commit": "84a38f31"
+      "commit": "84a38f31",
+      "rounds": 1
     },
     {
       "id": "US-004",
@@ -109,8 +112,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": true,
-      "notes": "Executed (advisor-run): cost estimate 12.4 USD before the run (evidence/replay.md); one replay on claude-opus-5-5, two batches, cap check 12.97 < 13 before batch 2; 17/17 match; total 12.5743 USD; driver build exit 0 wrote decisions.json; vitest sandbox-routing.test.ts 33/33 exit 0.",
+      "passes": false,
+      "notes": "Executed (advisor-run): cost estimate 12.4 USD before the run (evidence/replay.md); one replay on claude-opus-5-5, two batches, cap check 12.97 < 13 before batch 2; 17/17 match; total 12.5743 USD; driver build exit 0 wrote decisions.json; vitest sandbox-routing.test.ts 33/33 exit 0. Replay 2 needed after US-003 round 1 (brief § 48.3), 13 USD cap, cost check per batch.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -146,5 +149,5 @@
     }
   ],
   "pr": 1862,
-  "blocked": "Review pass 3 of #1862 (head 47a6ba60, CI green) found 4 required findings; fixing them needs a supervisor decision. Three are in hashed routing files frozen by the one approved replay (12.5743 USD spent): (1) references/gateway.md says `agro gateway <hermes|openclaw>` starts the session, but without --attach gateway.sh:532-536 only prints setup steps and exits 0; (2) references/tool.md says --host selects the host while a sandbox runs, but tool.ts:504 honors --host only for host-only tools; (3) references/harness.md and tool.md say install falls back to the host when no sandbox is reachable, but a non-interactive run without --host/--workspace/--path refuses (harness.ts:478,505; tool.ts:367). Any fix changes instructionSha256 and needs a second replay, estimated about 12.6 USD (same bytes model; the fix adds about 0.5 KB). The fourth is unhashed but would be US-002 round 3: (4) runner.ts:68, provision-python.sh:79-81, and the retired sandbox table (retired-verbs.ts:30) send the operator to agro update NEEDS-IMAGE, which prints no route when the node is already at the target contract; fix: inline the routes (registry sandbox, dockerBrainImageRoute, consoleBrainImageRoute, hand) and use a docs URL in provision-python.sh. Options: A) approve round 3 for (4) and one second replay at a 13 USD cap for (1)-(3) (recommended: the PR exists to make /agro routing true); B) approve (4) only, merge, and open an issue for the three reference inaccuracies; C) merge as is and open one issue for all four."
+  "blocked": null
 }
