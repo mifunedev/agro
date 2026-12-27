@@ -64,15 +64,16 @@
         "The transcript holds `bash -n .agro/skills/validate-agro/checks/agro-rows.sh` with exit status 0 and the new R05 lines."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by advisor (read transcript e1c179cf): vitest self-upgrade and hands 515/515 exit 0 with the pinned NEEDS-IMAGE lines quoted; build exit 0; node --help NEEDS-IMAGE lines exit 0; bash -n agro-rows.sh exit 0; R05 block lines 68-83 shown; remote-sandbox-suite 9/9 exit 0; no live node or VM ran.",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
         ".agro/tasks/needs-image-agro-ref/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "e1c179cf"
     }
   ],
   "pr": 1860
