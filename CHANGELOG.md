@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.58.0] - 2026-12-27
+
 ### Changed
 
 - Name each new docker node container and its host name `<name>` instead of `agro-hand-<name>` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
