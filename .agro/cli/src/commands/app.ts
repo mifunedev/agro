@@ -1,3 +1,4 @@
+import { APP_VERBS } from "../command-table.js";
 import { confirmDestroy, formatTable, type ConsoleIO, type ConsoleNode } from "../lib/console-api.js";
 import {
   appLabel,
@@ -25,7 +26,6 @@ import { normalizeHandRef } from "../lib/hands/console-provider.js";
 
 export interface AppDeps extends PromoteDeps, NounDeps {}
 
-const APP_VERBS = ["create", "list", "publish", "unpublish", "delete", "promote"] as const;
 type AppVerb = (typeof APP_VERBS)[number];
 
 const POSITIVE_INTEGER = /^[1-9]\d*$/;

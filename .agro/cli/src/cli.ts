@@ -37,7 +37,9 @@ import {
 } from "./commands/lifecycle.js";
 import { isRetiredVerb, retiredVerbRefusal } from "./retired-verbs.js";
 import { EGRESS_LOG_LINES, EGRESS_LOG_PATH, runEgress } from "./commands/egress.js";
+import { runApp } from "./commands/app.js";
 import { runAuth } from "./commands/auth.js";
+import { runDomain } from "./commands/domain.js";
 import { runHands, takeGlobalFlags } from "./commands/hands.js";
 import { PromptInterruptedError } from "./lib/prompt.js";
 import { InvalidSandboxEntryError } from "./lib/agro-config.js";
@@ -73,7 +75,9 @@ import {
 import { AGRO_VERSION as VERSION } from "./lib/version.js";
 import {
   AGRO_COMMANDS,
+  APP_VERBS,
   CONFIG_VERBS,
+  DOMAIN_VERBS,
   EGRESS_VERBS,
   INSTALLER_SUBCOMMANDS,
   LANGFUSE_VERBS,
@@ -141,6 +145,8 @@ Usage:
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
   ${bin} node <args...>         Manage nodes (list|create|fork|recreate|update|pause|resume|destroy|describe|exec|fetch|check|lifecycle|shell)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
+  ${bin} app <args...>          Manage the apps of a console node (${APP_VERBS.join("|")})
+  ${bin} domain <args...>       Manage the custom domains of a console app (${DOMAIN_VERBS.join("|")})
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling
   ${bin} gateway <args...>      Manage a messaging client session (pi [--headless]|hermes|openclaw|status)
@@ -1365,6 +1371,10 @@ async function main(argv: string[]): Promise<number> {
   }
 
   if (first === "node") return await runHands(argv.slice(1), stdio(), {}, bin);
+
+  if (first === "app") return await runApp(argv.slice(1), stdio(), {}, bin);
+
+  if (first === "domain") return await runDomain(argv.slice(1), stdio(), {}, bin);
 
   if (first === "workspace") {
     const a = parsedArgs(parseWorkspaceArgs(argv.slice(1), bin), () => printWorkspaceHelp(bin));

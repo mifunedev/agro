@@ -1,3 +1,4 @@
+import { DOMAIN_VERBS } from "../command-table.js";
 import { confirmDestroy, formatTable, type ConsoleIO, type ConsoleNode } from "../lib/console-api.js";
 import { appLabel } from "../lib/console-apps.js";
 import { addDomain, listDomains, removeDomain, verifyDomain, type ConsoleDomain, type DomainChecks } from "../lib/console-domains.js";
@@ -15,7 +16,6 @@ import { normalizeHandRef } from "../lib/hands/console-provider.js";
 
 export type DomainDeps = NounDeps;
 
-const DOMAIN_VERBS = ["add", "list", "verify", "remove"] as const;
 type DomainVerb = (typeof DOMAIN_VERBS)[number];
 
 function domainHelp(bin: string): string {

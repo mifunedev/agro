@@ -100,6 +100,8 @@ default.
 | `agro workspace create [<name>] [--path <dir>] [--ref <ref>] [--json]` · `agro workspace list [--json]` | create and list host AGRO workspaces under `~/.agro/workspaces/` — see below |
 | `agro auth login [--url <url>]` · `agro auth status` · `agro auth logout` · `agro auth token` | sign in to agro-console and manage the console token — see below |
 | `agro node list [--provider console\|exedev\|docker] [--all] [--json]` · `agro node create [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--docker] [--t3] [--code-server] [--disposable] [--desktop] [--ssh-key <uuid>]... [--count <N>] [--idle-timeout <minutes\|off\|default>] [--json] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"]` · `agro node create --provider docker [--name <name>] [--spec <spec>] [--profile base\|hand\|brain] [--cpus <n>] [--memory <size>] [--project <owner>/<repo> \| --clone <owner>/<repo>] [--desc "<text>"] [--volume <volume>] [--harness <id>]` · `agro node describe <hand> "<text>"` · `agro node exec <hand> [--project <owner>/<repo>] -- <command...>` · `agro node fetch <hand> --project <owner>/<repo>` · `agro node fork <hand> [--spec <spec>] [--name <name>]` · `agro node fork <hand> --provider docker [--spec <spec>] [--cpus <n>] [--memory <size>] [--name <name>]` · `agro node recreate <hand> [--discard-container-changes] [--profile brain]` · `agro node update <hand> [--json]` · `agro node pause\|resume <hand>` · `agro node check [--ssh-key <uuid>]...` · `agro node lifecycle <hand> [--idle-timeout <minutes\|off\|default>] [--json]` · `--provider console\|exedev\|docker` · `--operator` | create and manage docker nodes, hands, and console VMs, and move projects to them over SSH — see below |
+| `agro app create [<app>] --node <node> --port <port>` · `agro app list --node <node>` · `agro app publish\|unpublish\|delete [<app>] --node <node>` · `agro app promote [<app>] --node <node> --to <fork>` · `--operator` · `--json` | manage the apps of a console node — see below |
+| `agro domain add <domain> --node <node> [--app <app>]` · `agro domain list --node <node>` · `agro domain verify\|remove <domain> --node <node>` · `--operator` · `--json` | manage the custom domains of a console app — see below |
 | `agro --help` · `agro --version` | usage and version |
 
 `agro <verb> -- <args>` forwards extra arguments to `docker compose`, e.g.
@@ -1499,6 +1501,55 @@ agro node update web --json   # one JSON line
 - Docker hands have no disk or IO caps, no GPUs, no desktop, and no Docker
   inside the hand. The provider uses only the local Docker host, not a remote
   Docker host.
+
+## Apps and domains: `agro app` and `agro domain`
+
+`agro app` and `agro domain` manage the apps and the custom domains of a
+console node. Only console nodes have apps. Each verb needs `--node <node>`.
+`<node>` and `<fork>` accept an index, an alias, or a UUID. A display name does
+not resolve. Without `<app>`, a verb acts on the default app of the node.
+
+The console refuses a brain token for each app and domain route. On a brain,
+add `--operator` to use the credentials of `agro auth login`.
+
+| Verb | Console role | Console flags |
+|---|---|---|
+| `app create` | `operator` | `features.appAliases`; with `<app>`, also `features.multiApps` |
+| `app list` | `viewer` | `features.appAliases`, `features.multiApps` |
+| `app delete` | `admin` | `features.appAliases`, `features.multiApps` |
+| `app publish` | `admin` | `features.appAliases`, `features.multiApps`, `features.publicApps` |
+| `app unpublish` | `operator` | `features.appAliases`, `features.multiApps`, `features.publicApps` |
+| `app promote` | `admin` | `features.appAliases`, `features.multiApps`, `features.appPromotion` |
+| `domain list` | `viewer` | `features.appAliases`, `features.customDomains` |
+| `domain add`, `domain verify`, `domain remove` | `admin` | `features.appAliases`, `features.customDomains`; `add --app` also `features.multiApps` |
+
+Publish, unpublish, delete, and promote read the app list to get the app
+revision, so these verbs need `features.multiApps` also for the default app.
+A 404 after a successful node read names the flags of the route.
+
+Run the steps in this order. The app must exist before the fork, because
+`promote` needs the copy of the app that the fork made.
+
+```bash
+agro app create web --node 4 --port 3000 --operator
+agro domain add app.example.com --node 4 --app web --operator
+agro domain verify app.example.com --node 4 --operator
+agro app publish web --node 4 --operator
+agro node fork 4 --operator
+agro app promote web --node 4 --to 7 --operator
+```
+
+- `domain add` prints a CNAME record and a TXT record. Create both records at
+  the DNS provider, then run `domain verify`. `verify` exits 0 only when the
+  console finds both records.
+- The domain serves traffic only when its state is `active` and the app is
+  public.
+- `--to` takes the index that `agro node fork` prints. The console offers no
+  promotion back to the source, so `promote` asks for confirmation.
+- After a promotion, `agro app list` on the fork can show the wrong URL.
+  `promote` prints the URL that it read before the promotion.
+- If a write has a network failure, the result is unknown. Run the `list` verb
+  to read the state.
 
 ## Langfuse tracing: `agro config langfuse` and `agro langfuse`
 
