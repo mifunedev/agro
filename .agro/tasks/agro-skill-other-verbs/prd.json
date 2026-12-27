@@ -83,8 +83,8 @@
         "Round 1 (brief § 48.1): gateway.md states that `hermes` and `openclaw` start the session only with `--attach` and otherwise print setup steps and exit 0 (gateway.sh:532-536); tool.md states that `--host` installs on the host while a sandbox runs only for host-only tools (tool.ts:504); harness.md and tool.md state that a non-interactive install with no reachable sandbox refuses unless `--host` (or, for harness, `--workspace` or `--path`) is given, and an interactive install asks first (harness.ts:476-505, tool.ts:384-400)."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "Executed: built CLI and ran agro tool/harness/gateway/workspace --help, exit 0 each (worker; outputs in report); vitest agro-skill + docs-reference + validate-agro-skill + docs 50/50 exit 0; wc -c new refs 2127/1881/2014/1348, SKILL.md 9817; instructionFiles lists the four files. Reasoned: subcommands match command-table.ts WORKSPACE/INSTALLER/TOOL_SUBCOMMANDS and printGatewayHelp; each file links its docs owner and copies no flag table (test asserts); description <=1024 chars names the four verbs; Do NOT keeps auth and config only. Round 1 a9a00a90 (brief § 48.1): gateway.md hermes/openclaw print setup without --attach (gateway.sh:533-538), pi needs pi on PATH (gateway.sh:168), session flags resume a Pi session; tool.md --host only for host-only tools (tool.ts:487,504); tool.md and harness.md non-interactive install refuses without --host (tool.ts:384-390, harness.ts:474-482), reachable sandbox takes a harness install even with --host (harness.ts:726). Executed: agro-skill + docs-reference vitest 31/31 exit 0; failing-first 1 failed before the doc edit. +380 hashed bytes.",
+      "passes": true,
+      "notes": "Executed: built CLI and ran agro tool/harness/gateway/workspace --help, exit 0 each (worker; outputs in report); vitest agro-skill + docs-reference + validate-agro-skill + docs 50/50 exit 0; wc -c new refs 2127/1881/2014/1348, SKILL.md 9817; instructionFiles lists the four files. Reasoned: subcommands match command-table.ts WORKSPACE/INSTALLER/TOOL_SUBCOMMANDS and printGatewayHelp; each file links its docs owner and copies no flag table (test asserts); description <=1024 chars names the four verbs; Do NOT keeps auth and config only. Round 1 a9a00a90 (brief § 48.1): gateway.md hermes/openclaw print setup without --attach (gateway.sh:533-538), pi needs pi on PATH (gateway.sh:168), session flags resume a Pi session; tool.md --host only for host-only tools (tool.ts:487,504); tool.md and harness.md non-interactive install refuses without --host (tool.ts:384-390, harness.ts:474-482), reachable sandbox takes a harness install even with --host (harness.ts:726). Executed: agro-skill + docs-reference vitest 31/31 exit 0; failing-first 1 failed before the doc edit. +380 hashed bytes. Round 2 e68f5eb4 (pre-freeze re-review findings 1-5): tool uninstall refuses root tools (tool.ts:568-575), gateway pi needs --headless for session flags (gateway.sh:520-524), on-demand harness needs no workspace (harness.ts:484-487), only t3-mobile enable joins the tailnet, workspace list omits --path workspaces. Executed: 31/31 exit 0; failing-first 1 failed. Hashed growth 581 bytes in total.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -98,7 +98,7 @@
         ".agro/scripts/__tests__/agro-skill.test.ts",
         ".agro/scripts/__tests__/helpers/sandbox-routing.ts"
       ],
-      "commit": "a9a00a90",
+      "commit": "e68f5eb4",
       "rounds": 2
     },
     {
