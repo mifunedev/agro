@@ -18,8 +18,8 @@
         "`pnpm run typecheck` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: vitest console-session, hands, console-provider exit 0 (498 tests, no expected value edited); typecheck exit 0; grep finds no redactor or hiding in hands.ts; tests cover redaction, HTTP failure body, and absent body on a network failure.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/console-session.ts",
@@ -27,7 +27,8 @@
         ".agro/cli/src/commands/hands.ts",
         ".agro/cli/src/lib/__tests__/console-session.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "9272caa4"
     },
     {
       "id": "US-002",
@@ -254,5 +255,6 @@
       ],
       "external": false
     }
-  ]
+  ],
+  "pr": 1867
 }
