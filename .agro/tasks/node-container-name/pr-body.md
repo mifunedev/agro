@@ -1,0 +1,149 @@
+Closes #1870
+
+## Stories
+
+- [x] US-001: The docker provider uses the node name as the container name
+- [x] US-002: The default home volume is `<name>_workspace`
+- [ ] US-003: The docs, skills, and validation checks state the new name
+- [x] US-004: A live run proves the name on real containers
+
+## What the issue asked for
+
+`agro node create --name agro-sbx-local` started the container `agro-hand-agro-sbx-local`. The operator asked for one name: the container, the host name, and the node match. The operator then asked for the same consistency in the default home volume.
+
+## What was built
+
+- A new docker node `<name>` of each profile has the container name `<name>`, the host name `<name>`, and the default volume `<name>_workspace`.
+- Each verb still finds a legacy container `agro-hand-<name>` by `<name>`. `agro node recreate <name>` gives it the plain name. No existing volume gets a new name.
+- The label `agro.hand.name` owns the identity. No verb acts on an unlabeled container or on a container of another node. `create` and `fork` refuse a name or a volume that exists.
+- `destroy` of a hand keeps a volume that `--volume` mounted. A container label records the mount.
+- A brain identifies itself by the new and the legacy host name. In container mode, the SSH host is `<name>.agro-hands`.
+- `create --profile brain --volume` and the brain recreate paths print a `next:` line with `agro update`.
+- `recreate` and `fork` print the real CPU and memory limits.
+
+## Where it diverged
+
+- ADR #1710 also adds the label `agro.node.id` and one network for each brain. This PR changes only the names.
+- ADR #1710 removes derived volume names. This PR keeps a derived default, `<name>_workspace`, because the operator chose that form on 2026-12-27.
+- The fork image keeps the repository name `agro-hand-<name>`. The prefix separates a local fork image from other images.
+- A new node name needs 2 characters. Docker refuses a shorter container name. The old limit was 1 character.
+- The advisor, not a worker, ran US-004. The host mode needs the Docker host, and workers run only in the sandbox.
+
+## Manual review
+
+`agro-pr` is `node .agro/cli/dist/agro.js` after `pnpm run build` on this branch. Each step runs on the Docker host, local. The full output is in [live.log](https://github.com/mifunedev/agro/blob/HEADSHA/.agro/tasks/node-container-name/evidence/live.log?raw=true).
+
+**A. A new node**
+
+Prerequisites: Docker, and `~/.ssh/id_ed25519.pub` on the host.
+
+1. Create a node and read its names:
+
+   ```bash
+   agro-pr node create --provider docker --name ncn-new --cpus 1 --memory 1g
+   docker inspect ncn-new --format 'host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}}{{end}}'
+   ```
+
+   Expected output ends with `host=ncn-new volume=ncn-new_workspace`. Expected exit status: 0.
+
+2. Failure path. Use the same name again:
+
+   ```bash
+   agro-pr node create --provider docker --name ncn-new --cpus 1 --memory 1g
+   ```
+
+   Expected output: `agro node create: a container named ncn-new already exists`. Expected exit status: 1.
+
+**B. A legacy node**
+
+Prerequisites: the released CLI 0.57.0 as `agro`.
+
+1. Create a legacy node, then recreate it:
+
+   ```bash
+   agro node create --provider docker --name ncn-old --cpus 1 --memory 1g
+   docker exec -u mifune agro-hand-ncn-old sh -c 'echo kept-b > ~/marker'
+   agro-pr node recreate ncn-old --provider docker
+   docker inspect ncn-old --format 'host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}}{{end}}'
+   agro-pr node exec ncn-old --provider docker -- cat marker
+   ```
+
+   Expected output contains `host=ncn-old volume=agro-hand-ncn-old` and `kept-b`. Expected exit status: 0.
+
+**C. A container that is not a node**
+
+1. Failure path. Use a node verb on an unrelated container:
+
+   ```bash
+   docker run -d --name ncn-busy --entrypoint sleep ghcr.io/mifunedev/mifunetu:0.57.0 infinity
+   agro-pr node destroy ncn-busy --provider docker --yes
+   ```
+
+   Expected output: `agro node destroy: refusing to destroy ncn-busy: it is not labeled agro.hand=1`. Expected exit status: 1.
+
+**D. A kept volume**
+
+1. Mount the volume of step A again on a node of the same name, then destroy the node:
+
+   ```bash
+   docker rm -f ncn-new
+   agro-pr node create --provider docker --name ncn-new --volume ncn-new_workspace --cpus 1 --memory 1g
+   agro-pr node destroy ncn-new --provider docker --yes
+   docker volume ls -q --filter name=ncn-new_workspace
+   ```
+
+   Expected output ends with `ncn-new_workspace`. Expected exit status: 0.
+
+**E. Cleanup**
+
+1. Delete each resource:
+
+   ```bash
+   docker volume rm ncn-new_workspace
+   agro-pr node destroy ncn-old --provider docker --yes
+   docker rm -f ncn-busy
+   ```
+
+   Expected exit status: 0. `docker ps -a --filter name=ncn-` then prints no container.
+
+## What remains unverified
+
+- Podman. The network alias `<name>.agro-hands` has a unit test for the argument, and nobody ran a Podman brain.
+- A legacy hand that a brain in container mode created, then renamed. Unit tests cover its new SSH host, and the live run covers only a new hand in that mode.
+- A hand from CLI 0.57.0 or older with a `--volume` mount has no mount label. Its volume stays on `destroy`, unless the volume labels name that hand. Those CLI versions refused such a mount.
+
+## Next steps for the operator
+
+After the release, do these steps on the host for an existing brain such as `agro-sbx-local`:
+
+1. Run `agro update`.
+2. Run `agro node recreate <name> --provider docker`. The command ends each session in the brain. The command refuses when the container has changes outside the home volume. Save these files. Then add the flag `--discard-container-changes`.
+3. Run the `agro update` command from the `next:` line in the brain. CLI 0.57.0 or older rejects the new host name.
+
+No decision stays open.
+
+## Verification
+
+- `pnpm run typecheck`: exit 0.
+- `pnpm run build`: exit 0.
+- `pnpm test`: 5799 passed, 8 skipped, 1 failed. The failure is the routing record of `sandbox-routing.test.ts`. The approved replay runs after the grading.
+- `/code-review high`: pass 1 gave 4 findings, and this PR fixes each one. Pass 2 at `39ce6c6f` gave no finding.
+- Live run on Docker: each section passed, and the lists of containers, volumes, and images are equal before and after.
+
+## Lessons
+
+- Fixed in this PR: the 1-character name limit, the kept volume in `destroy`, the `next:` line for a graduated hand, the network alias, the printed size, and tests that pin the names of ADR #1710.
+- Dropped: the wrong remedy text in the shipped CLI 0.57.0, because a shipped version cannot change.
+- Dropped: processes that the Slack supervisor tests leave behind, because the defect is test tooling outside this change.
+- Dropped: the paid replay after an edit of a hashed file, because the rule is a decision of the operator.
+
+## Checklist
+
+- [x] Title is `FROM <source-branch> TO <target-branch>`
+- [x] Base branch is the repository's integration branch
+- [x] Closing keyword links every issue this PR completes
+- [ ] Every acceptance criterion in the linked issue is met
+- [x] Tests written **before** implementation (TDD)
+- [ ] The repository's lint, typecheck, test, and build commands pass
+- [x] No new dependencies, or each one is justified above
+- [x] Changelog and user-facing documentation updated, or this is a pure chore

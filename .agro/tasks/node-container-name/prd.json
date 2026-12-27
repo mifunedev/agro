@@ -31,8 +31,8 @@
         "`CHANGELOG.md` has an entry under `## [Unreleased]`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Executed by the advisor in the brain: pnpm run typecheck exit 0; pnpm test exit 0 (5764 passed, 8 skipped). Each behavior criterion has a unit test with a Docker fake. Reasoned: exit status 1 follows from the shared provider error path. US-004 proves the behavior on real containers.",
+      "passes": true,
+      "notes": "Executed by the advisor: typecheck exit 0; pnpm test has 5799 passed and 1 failed (sandbox-routing, owned by US-003). Live sections A to J of evidence/live.log. Reasoned: the Podman alias, tested only as an argument.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -44,7 +44,7 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "cf80c731",
+      "commit": "39ce6c6f",
       "rounds": 1
     },
     {
@@ -64,8 +64,8 @@
         "`CHANGELOG.md` has an entry under `## [Unreleased]`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Executed by the advisor in the brain: pnpm run typecheck exit 0; pnpm test exit 0 (5788 passed, 8 skipped). Each behavior criterion has a unit test with a Docker fake. Reasoned: the read-only fork source mount, because cp -a only reads the source.",
+      "passes": true,
+      "notes": "Executed by the advisor: unit tests as US-001, and live sections A, B, D, H, I and K of evidence/live.log.",
       "dependsOn": [
         "US-001"
       ],
@@ -79,7 +79,7 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "da49b4bc",
+      "commit": "39ce6c6f",
       "rounds": 1
     },
     {
@@ -109,7 +109,8 @@
         ".agro/scripts/__tests__/validate-agro-skill.test.ts",
         ".agro/cli/src/cli.ts",
         ".agro/cli/src/__tests__/cli.test.ts",
-        "CHANGELOG.md"
+        "CHANGELOG.md",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
       ]
     },
     {
@@ -126,15 +127,17 @@
         "The run deletes each container, volume, and image that it creates, and touches no other container."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor on the host at 39ce6c6f. evidence/manual-review.md and evidence/live.log. The before and after lists of containers, volumes, and images are equal.",
       "dependsOn": [
         "US-003"
       ],
       "files": [
-        ".agro/tasks/node-container-name/evidence/manual-review.md"
+        ".agro/tasks/node-container-name/evidence/manual-review.md",
+        ".agro/tasks/node-container-name/evidence/live.log"
       ]
     }
   ],
-  "pr": 1871
+  "pr": 1871,
+  "reviewed": "39ce6c6f0763100dc1cc0b7d0e5d5653d18a8a96"
 }

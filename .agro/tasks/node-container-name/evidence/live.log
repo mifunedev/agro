@@ -1,0 +1,325 @@
+
+$ agro-pr --version
+0.57.0
+exit=0
+
+$ agro --version
+0.57.0
+exit=0
+== A
+
+$ agro-pr node create --provider docker --name ncn-new --cpus 1 --memory 1g
+name: ncn-new
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 57657
+exit=0
+
+$ docker ps --filter name=ncn- --format {{.Names}}
+ncn-new
+exit=0
+
+$ docker inspect ncn-new --format host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}}{{end}}
+host=ncn-new volume=ncn-new_workspace
+exit=0
+
+$ agro-pr node exec ncn-new --provider docker -- hostname
+ncn-new
+exit=0
+
+$ docker exec -u mifune ncn-new sh -c echo kept-a > ~/marker
+exit=0
+== B legacy
+
+$ agro node create --provider docker --name ncn-old --cpus 1 --memory 1g
+name: ncn-old
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 57665
+exit=0
+
+$ docker exec -u mifune agro-hand-ncn-old sh -c echo kept-b > ~/marker
+exit=0
+
+$ docker ps --filter name=ncn-old --format {{.Names}}
+agro-hand-ncn-old
+exit=0
+
+$ agro-pr node list --provider docker
+NAME            PROVIDER  PROFILE  SIZE   STATUS
+ncn-old         docker    hand     1c/1g  running
+ncn-new         docker    hand     1c/1g  running
+agro-sbx-local  docker    brain    n4     running
+mifune          docker    hand     2c/4g  running
+exit=0
+
+$ agro-pr node recreate ncn-old --provider docker
+name: ncn-old
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 57674
+exit=0
+
+$ docker ps -a --filter name=ncn-old --format {{.Names}} {{.Status}}
+ncn-old Up Less than a second
+exit=0
+
+$ docker inspect ncn-old --format host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}}{{end}}
+host=ncn-old volume=agro-hand-ncn-old
+exit=0
+
+$ agro-pr node exec ncn-old --provider docker -- cat marker
+kept-b
+exit=0
+== C collision
+
+$ docker run -d --name ncn-busy --entrypoint sleep ghcr.io/mifunedev/mifunetu:0.57.0 infinity
+8ee25844cf6107ed1a9668804895bf0e64d3301da7603acb435dd569b7e08bbd
+exit=0
+
+$ agro-pr node create --provider docker --name ncn-busy --cpus 1 --memory 1g
+agro node create: a container named ncn-busy already exists
+exit=1
+
+$ agro-pr node destroy ncn-busy --provider docker --yes
+agro node destroy: refusing to destroy ncn-busy: it is not labeled agro.hand=1
+exit=1
+
+$ docker ps --filter name=ncn-busy --format {{.Names}} {{.Status}}
+ncn-busy Up Less than a second
+exit=0
+
+$ agro-pr node create --provider docker --name ncn-old --cpus 1 --memory 1g
+agro node create: a container named ncn-old already exists
+exit=1
+== D kept volume, same name
+
+$ docker rm -f ncn-new
+ncn-new
+exit=0
+
+$ agro-pr node create --provider docker --name ncn-new --cpus 1 --memory 1g
+agro node create: a volume named ncn-new_workspace already exists; it can hold kept data; mount it on a new node named ncn-new with --volume ncn-new_workspace, or delete it with docker volume rm ncn-new_workspace
+exit=1
+
+$ agro-pr node destroy ncn-new --provider docker --yes
+agro node destroy: no docker hand named ncn-new; volume ncn-new_workspace stays; it can hold kept data; mount it on a new node named ncn-new with --volume ncn-new_workspace, or delete it with docker volume rm ncn-new_workspace
+exit=1
+
+$ agro-pr node create --provider docker --name ncn-new --volume ncn-new_workspace --cpus 1 --memory 1g
+name: ncn-new
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 57677
+home volume: ncn-new_workspace
+exit=0
+
+$ agro-pr node exec ncn-new --provider docker -- cat marker
+kept-a
+exit=0
+
+$ docker inspect ncn-old --format cpus={{.HostConfig.NanoCpus}} memory={{.HostConfig.Memory}} spec={{index .Config.Labels "agro.hand.spec"}}
+cpus=1000000000 memory=1073741824 spec=n4
+exit=0
+== E brain on a kept volume
+
+$ agro-pr node create --provider docker --name ncn-brain --profile brain --cpus 2 --memory 2g
+name: ncn-brain
+status: running
+size: 2c/2g
+ssh host: 127.0.0.1
+ssh port: 58727
+docker socket: mounted
+harness: claude
+exit=0
+
+$ docker exec -u mifune ncn-brain sh -c echo kept-c > ~/marker
+exit=0
+
+$ docker rm -f ncn-brain
+ncn-brain
+exit=0
+
+$ agro-pr node create --provider docker --name ncn-brain --profile brain --volume ncn-brain_workspace --cpus 2 --memory 2g
+name: ncn-brain
+status: running
+size: 2c/2g
+ssh host: 127.0.0.1
+ssh port: 63713
+docker socket: mounted
+harness: claude
+home volume: ncn-brain_workspace
+next: run agro update --version 0.57.0 in the brain ncn-brain, because an older agro in its home volume rejects the new host name
+exit=0
+
+$ docker inspect ncn-brain --format name={{.Name}} host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}} {{end}}
+name=/ncn-brain host=ncn-brain volume=ncn-brain_workspace  
+exit=0
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc cat marker; agro --version
+kept-c
+0.57.0
+exit=0
+== F the released CLI in the brain rejects the new host name
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc agro node list --provider docker
+agro node list: this brain runs in a container that Docker does not know by its host name ncn-brain; run the brain container with its default host name on a user-defined network, not the host network
+exit=1
+== G the PR CLI in the brain
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc node /tmp/agro-pr.js node list --provider docker
+NAME            PROVIDER  PROFILE  SIZE   STATUS
+ncn-brain       docker    brain    2c/2g  running
+ncn-new         docker    hand     1c/1g  running
+ncn-old         docker    hand     1c/1g  running
+agro-sbx-local  docker    brain    n4     running
+mifune          docker    hand     2c/4g  running
+exit=0
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc test -f ~/.ssh/id_ed25519.pub || ssh-keygen -q -t ed25519 -N "" -f ~/.ssh/id_ed25519; echo key ready
+key ready
+exit=0
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc node /tmp/agro-pr.js node create --provider docker --name 123456 --cpus 1 --memory 1g
+name: 123456
+status: running
+size: 1c/1g
+ssh host: 123456.agro-hands
+exit=0
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc node /tmp/agro-pr.js node exec 123456 --provider docker -- hostname
+123456
+exit=0
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc node /tmp/agro-pr.js node destroy ncn-brain --provider docker
+agro node destroy: refusing to destroy brain ncn-brain inside a brain: only the host creates, recreates, or destroys a brain; run agro node destroy ncn-brain --provider docker on the host
+exit=1
+
+$ docker exec -u mifune -w /home/mifune ncn-brain bash -lc node /tmp/agro-pr.js node destroy 123456 --provider docker --yes
+destroyed 123456
+exit=0
+
+$ docker ps -a --filter name=123456 --format {{.Names}}
+exit=0
+
+$ docker volume ls -q --filter name=123456
+exit=0
+== H recreate of a legacy brain
+
+$ docker rm -f ncn-brain
+ncn-brain
+exit=0
+
+$ agro node create --provider docker --name ncn-brain --profile brain --volume ncn-brain_workspace --cpus 2 --memory 2g
+name: ncn-brain
+status: running
+size: 2c/2g
+ssh host: 127.0.0.1
+ssh port: 63724
+docker socket: mounted
+harness: claude
+home volume: ncn-brain_workspace
+exit=0
+
+$ docker ps --filter name=ncn-brain --format {{.Names}}
+agro-hand-ncn-brain
+exit=0
+
+$ agro-pr node recreate ncn-brain --provider docker
+name: ncn-brain
+status: running
+size: 2c/2g
+ssh host: 127.0.0.1
+ssh port: 63729
+docker socket: mounted
+next: run agro update --version 0.57.0 in the brain ncn-brain, because an older agro in its home volume rejects the new host name
+exit=0
+
+$ docker inspect ncn-brain --format name={{.Name}} host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}} {{end}}
+name=/ncn-brain host=ncn-brain volume=ncn-brain_workspace  
+exit=0
+
+$ docker exec -u mifune ncn-brain cat /home/mifune/marker
+kept-c
+exit=0
+== I fork
+
+$ agro-pr node pause ncn-old --provider docker
+paused ncn-old
+exit=0
+
+$ agro-pr node fork ncn-old --provider docker --name ncn-fork
+name: ncn-fork
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 63734
+exit=0
+
+$ docker inspect ncn-fork --format name={{.Name}} host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}}{{end}} image={{.Config.Image}}
+name=/ncn-fork host=ncn-fork volume=ncn-fork_workspace image=agro-hand-ncn-fork:fork-45d319
+exit=0
+
+$ agro-pr node exec ncn-fork --provider docker -- cat marker
+kept-b
+exit=0
+== J one-character name
+
+$ agro-pr node create --provider docker --name a
+agro node create: --name must have 2 to 40 characters and match ^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$
+exit=1
+== K destroy keeps a volume that --volume mounted
+
+$ docker volume inspect ncn-new_workspace --format {{json .Labels}}
+{"agro.hand":"1","agro.hand.name":"ncn-new","agro.hand.owner":"4d126e"}
+exit=0
+
+$ agro-pr node recreate ncn-new --provider docker
+name: ncn-new
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 63748
+exit=0
+
+$ agro-pr node destroy ncn-new --provider docker --yes
+destroyed ncn-new
+exit=0
+
+$ docker volume ls -q --filter name=ncn-new_workspace
+ncn-new_workspace
+exit=0
+== L cleanup
+
+$ docker volume rm ncn-new_workspace
+ncn-new_workspace
+exit=0
+
+$ agro-pr node destroy ncn-brain --provider docker --yes
+destroyed the brain ncn-brain: removed the container ncn-brain and the volume ncn-brain_workspace
+exit=0
+
+$ agro-pr node destroy ncn-fork --provider docker --yes
+destroyed ncn-fork
+exit=0
+
+$ agro-pr node destroy ncn-old --provider docker --yes
+destroyed ncn-old
+exit=0
+
+$ docker rm -f ncn-busy
+ncn-busy
+exit=0
+
+$ docker ps -a --filter name=ncn- --format {{.Names}}
+exit=0
+
+$ docker volume ls -q --filter name=ncn-
+exit=0
+
+$ docker image ls --filter reference=agro-hand-ncn-* -q
+exit=0
