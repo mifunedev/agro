@@ -142,7 +142,7 @@
       ],
       "priority": 5,
       "passes": true,
-      "notes": "Executed: vitest domain, console-domains, app, and console-apps exit 0 (163 tests, new files seen failing first, no app test edited); typecheck exit 0. Tests cover the paths and bodies, lookup, verify exit codes, stale proof, confirmation, 403 and 404 mapping, unknown result, and redaction. Diverged: a 404 names features.appAliases and features.customDomains, because the console needs both. The argument parser moved to console-noun-args.ts, which both nouns use.",
+      "notes": "Executed: vitest domain, console-domains, app, and console-apps exit 0; typecheck exit 0. Tests cover the paths and bodies, lookup, verify exit codes, stale proof, confirmation, 403 and 404 mapping, unknown result, and redaction. Diverged: a 404 names features.appAliases and features.customDomains, because the console needs both. The argument parser moved to console-noun-args.ts, which both nouns use. Follow-up bd3d0d1e refuses an empty argument. Repair round 1 (f36ea9d9, code review): a confirmed verb sends no request when stdout is not a terminal, or when --json has no --yes.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -154,7 +154,8 @@
         ".agro/cli/src/commands/__tests__/domain.test.ts"
       ],
       "external": false,
-      "commit": "b8475c3a"
+      "commit": "f36ea9d9",
+      "rounds": 1
     },
     {
       "id": "US-006",
