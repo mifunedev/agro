@@ -1,0 +1,258 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "feat/1866-agro-app-domain",
+  "description": "Add agro app and agro domain: two console-only nouns that manage a node app and its custom domains.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Share the console session and keep the failure body",
+      "description": "As a CLI maintainer, I want one shared console session so that each console noun handles credentials in the same way.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/console-session.ts` exports the console session function. The function returns the config, the authority, and an IO that redacts the token.",
+        "`openConsole` in `.agro/cli/src/commands/hands.ts` calls that function. `hands.ts` defines no `redactor` and no `hiding`.",
+        "A failed `ApiResult` from `callApi` holds the parsed response body in `body`. A network failure has no `body`.",
+        "A test proves that the wrapped stdout and stderr print `[redacted]` in place of the token.",
+        "Each existing test in `.agro/cli/src/commands/__tests__/hands.test.ts` and `.agro/cli/src/lib/hands/__tests__/console-provider.test.ts` passes with no edit to an expected value.",
+        "`pnpm run typecheck` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/console-session.ts",
+        ".agro/cli/src/lib/console-api.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/lib/__tests__/console-session.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-002",
+      "title": "Add the console app client",
+      "description": "As a CLI maintainer, I want one client for the app routes so that each app verb uses the same reads.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/lib/console-apps.ts` resolves a node reference with `GET /api/nodes/<ref>` and uses the returned UUID in each later path.",
+        "A create without a name sends `POST /api/nodes/<uuid>/app` with `{port}`. A create with a name sends `POST /api/nodes/<uuid>/apps` with `{name, port}`.",
+        "Publish, unpublish, and delete send the `revision` that `GET /api/nodes/<uuid>/apps` returns. The default app uses the `/app` paths. A named app uses the `/apps/<name>` paths.",
+        "A 403 with `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` gives `needs operator authority: rerun with --operator`.",
+        "A 403 with `FORBIDDEN` names the console role that the verb needs: `operator` for create and unpublish, `admin` for publish and delete.",
+        "A 404 from `GET /apps` after a successful node read names `features.appAliases` and `features.multiApps`. A 404 from publish or unpublish after a successful app read names `features.publicApps`.",
+        "If the list does not hold the app, the client sends no write. The error names the app and the node.",
+        "A 409 `REVISION_CONFLICT` gives an error that tells the user to run the command again. The client sends no second write.",
+        "Each other failure prints the HTTP status, the code, and the message of the console.",
+        "`pnpm exec vitest run .agro/cli/src/lib/__tests__/console-apps.test.ts` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/lib/console-apps.ts",
+        ".agro/cli/src/lib/__tests__/console-apps.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-003",
+      "title": "Add the app verbs create, list, publish, unpublish, and delete",
+      "description": "As an operator, I want to manage an app from the CLI so that I do not need the console web UI.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/commands/app.ts` exports `runApp`. Each verb accepts `--node`, `--operator`, and `--json`, in the forms `--flag value` and `--flag=value`.",
+        "`create` without `--port` exits 1, names `--port`, and sends no request. For a port value other than a positive integer, `create` does the same.",
+        "Each verb without `--node` exits 1, names `--node`, and sends no request.",
+        "`create` prints the app name, the port, the state, the visibility, and the URL. When the console gives no URL, the command prints `url: -`.",
+        "`create` states that the app is private and names `agro app publish`.",
+        "`list` prints the columns `APP`, `PORT`, `STATE`, `VISIBILITY`, and `URL`. The default app shows as `(default)`.",
+        "`list --json` prints one array. Each other verb with `--json` prints one object. Each object has the keys `node`, `name`, `port`, `state`, `unavailableReason`, `visibility`, `revision`, and `url`. The default app has the name `\"\"`.",
+        "`delete` asks for confirmation, and the default answer is no. A refusal exits 1 and sends no write. `--yes` and `-y` skip the question.",
+        "A missing credential exits 2. A usage error or a console refusal exits 1. A success exits 0.",
+        "`--help` prints the usage and exits 0. No verb prints the usage and exits 1. An unknown verb or flag exits 1 and names it.",
+        "`pnpm exec vitest run .agro/cli/src/commands/__tests__/app.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/commands/app.ts",
+        ".agro/cli/src/commands/__tests__/app.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-004",
+      "title": "Add agro app promote",
+      "description": "As an operator, I want to promote an app to a fork so that the app and its domains move with no DNS change.",
+      "acceptanceCriteria": [
+        "`agro app promote [<app>] --node <node> --to <fork>` resolves both references to UUIDs and sends `{revision, targetNodeId}` to the promote path of the app.",
+        "A command without `--to` exits 1, names `--to`, and sends no request.",
+        "The command asks for confirmation before the write. The question names the source, the fork, and the fact that the console offers no promotion back to the source. `--yes` and `-y` skip the question.",
+        "On 409 `PROMOTE_PROBE_PENDING`, the client waits 2 seconds and sends the request again, for up to 20 seconds. After the limit, the command exits 1 and prints the checks.",
+        "On 409 `PROMOTE_NOT_READY`, the command sends no second request, prints each check with its result, and exits 1.",
+        "`PROMOTE_NO_FORK_COPY` gives an error that states that the app must exist before the fork. `APP_DEFAULT_REQUIRED` gives an error that tells the user to promote the named apps first.",
+        "A network failure during the write exits 1. The error states that the result is unknown and names `agro app list` for both nodes.",
+        "A 404 from promote after a successful read of both nodes and the app names `features.appPromotion`.",
+        "A 403 with `FORBIDDEN` names the console role `admin`.",
+        "A success prints the app, the source, the fork, and the URL that the client read before the promotion.",
+        "`promote --json` prints one object with the keys `name`, `from`, `to`, `visibility`, `revision`, and `url`.",
+        "`pnpm exec vitest run .agro/cli/src/commands/__tests__/app.test.ts .agro/cli/src/lib/__tests__/console-apps.test.ts` exits 0."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-003"
+      ],
+      "files": [
+        ".agro/cli/src/lib/console-apps.ts",
+        ".agro/cli/src/commands/app.ts",
+        ".agro/cli/src/lib/__tests__/console-apps.test.ts",
+        ".agro/cli/src/commands/__tests__/app.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-005",
+      "title": "Add agro domain",
+      "description": "As an operator, I want to manage a custom domain from the CLI so that an app serves my own hostname.",
+      "acceptanceCriteria": [
+        "`.agro/cli/src/commands/domain.ts` exports `runDomain` with the verbs `add`, `list`, `verify`, and `remove`. Each verb needs `--node` and accepts `--operator` and `--json`.",
+        "`add <domain> [--app <app>]` sends `{hostname}` or `{hostname, app}` to `POST /api/nodes/<uuid>/app/hostnames`.",
+        "`add` prints the domain, the app, the state, and the CNAME and TXT records from the response. The output has no statement about an issued certificate.",
+        "`add` states that the domain serves traffic only when its state is `active` and the app is public.",
+        "`list` prints the columns `DOMAIN`, `APP`, `STATE`, and `ERROR`. `list --json` prints one array with the DNS records of each domain.",
+        "`verify` and `remove` find the hostname id with `GET /api/nodes/<uuid>/app/hostnames`. The match ignores case and one final dot. An absent domain exits 1 and sends no write.",
+        "`verify` exits 0 only when the TXT check and the CNAME check pass. Otherwise it exits 1 and prints each failed record with its expected value.",
+        "On 409 `CUSTOM_HOSTNAME_STALE_PROOF`, `verify` exits 1 and prints the new TXT record from the response body.",
+        "`remove` asks for confirmation, and the default answer is no. `--yes` and `-y` skip the question.",
+        "A 404 after a successful node read names `features.customDomains`. For `add --app`, it also names the app and `features.multiApps`.",
+        "A 403 maps to the operator authority line or to the console role `admin`, as in US-002.",
+        "`pnpm exec vitest run .agro/cli/src/commands/__tests__/domain.test.ts .agro/cli/src/lib/__tests__/console-domains.test.ts` exits 0."
+      ],
+      "priority": 5,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/cli/src/lib/console-domains.ts",
+        ".agro/cli/src/commands/domain.ts",
+        ".agro/cli/src/lib/__tests__/console-domains.test.ts",
+        ".agro/cli/src/commands/__tests__/domain.test.ts"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-006",
+      "title": "Register and document both nouns",
+      "description": "As an agent, I want both nouns in the help, the docs, and `/agro` so that I can find the commands and their limits.",
+      "acceptanceCriteria": [
+        "`AGRO_COMMANDS` has the keys `app` and `domain` with their verb lists. `main` in `.agro/cli/src/cli.ts` calls `runApp` and `runDomain`. `agro --help` has one line for each noun.",
+        "`docs/lifecycle-commands.md` has one row for each noun in \"The verbs\" and one section for both nouns.",
+        "The section states the console-only scope, the node reference forms, and `--operator`.",
+        "The section states the console role of each verb and the required console flags.",
+        "The section states the end-to-end order and the rule that the app must exist before the fork.",
+        "The section states that, after a promotion, `agro app list` on the fork can show the wrong URL.",
+        "`.agro/skills/agro/SKILL.md` \u00a7 Other verbs has one row for `app` and one row for `domain`. Each row links the new docs section. The file has 140 lines or fewer.",
+        "`.agro/cli/README.md` has one row for each noun.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Added` that links the pull request or the issue.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0.",
+        "In `pnpm test`, the only new failure against the baseline is the stale source failure of `.agro/scripts/__tests__/sandbox-routing.test.ts`. US-007 removes that failure."
+      ],
+      "priority": 6,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-004",
+        "US-005"
+      ],
+      "files": [
+        ".agro/cli/src/command-table.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        "docs/lifecycle-commands.md",
+        ".agro/skills/agro/SKILL.md",
+        ".agro/cli/README.md",
+        "CHANGELOG.md"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-007",
+      "title": "Run one routing replay",
+      "description": "As the advisor, I want one replay on the frozen text so that the routing fixture matches the hashed files.",
+      "acceptanceCriteria": [
+        "The review of US-006 is complete before the freeze, so that one replay covers each hashed edit.",
+        "The advisor runs at most one replay, at 13 USD or less. The operator approved this spend on 2026-12-26.",
+        "The advisor records a cost estimate before the run. If the estimate is more than 13 USD, the advisor sets `blocked` and runs nothing.",
+        "All 17 cases match, and the driver rebuilds `decisions.json`. `.agro/tasks/agro-app-domain/evidence/replay.md` records the cost.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 8,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-006"
+      ],
+      "files": [
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/agro-app-domain/evidence/replay.md",
+        ".agro/tasks/agro-app-domain/evidence/replay/"
+      ],
+      "external": false
+    },
+    {
+      "id": "US-008",
+      "title": "Run the flow on the live console",
+      "description": "As an operator, I want one live run so that the plan rests on the real console and the website gets a real transcript.",
+      "acceptanceCriteria": [
+        "`external`: the operator turns on `appAliases`, `multiApps`, `publicApps`, `customDomains`, and `appPromotion` on the target console, and approves the run and its cost.",
+        "`external`: before each write, `agro app list --node <node> --operator` exits 0. If the command fails, the run stops and creates nothing.",
+        "`external`: the run creates an app, adds and verifies a domain, publishes, forks the node, and promotes the app. The domain returns the app from the fork.",
+        "`external`: `.agro/tasks/agro-app-domain/evidence/live-run.md` holds the transcript with no token. It names each resource and confirms the removal of each one."
+      ],
+      "priority": 9,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/agro-app-domain/evidence/live-run.md"
+      ],
+      "external": true
+    },
+    {
+      "id": "US-009",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the built CLI so that I can check each verb without a console account.",
+      "acceptanceCriteria": [
+        "The run uses the built `agro` entry point against a fake console on a free loopback port. The run passes `AGRO_CONSOLE_URL` and a dummy `AGRO_CONSOLE_TOKEN` inline.",
+        "The run uses a new temp home and sends no request to another host.",
+        "`.agro/tasks/agro-app-domain/evidence/manual-review.md` shows each `app` verb and each `domain` verb with its output and exit status.",
+        "The transcript shows four refusals: a brain-token 403, a role 403, a disabled flag, and `PROMOTE_NOT_READY`.",
+        "The transcript states that the console is a fake and names the contract version, agro-console v1.31.0.",
+        "The run stops the fake console and deletes the temp home."
+      ],
+      "priority": 7,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-006"
+      ],
+      "files": [
+        ".agro/tasks/agro-app-domain/evidence/manual-review.md"
+      ],
+      "external": false
+    }
+  ]
+}
