@@ -322,11 +322,12 @@ Updates:
   keeps the image of the node\`, and exits 1. For a docker brain, next is
   \`on the host: ${bin} update --version <version>, then copy the flags of the
   brain (spec, cpus, memory, and desc) from ${bin} node list --json; then
-  ${bin} node destroy <brain> --provider docker --keep-volume, then ${bin} node create --provider docker --name
-  <brain> --profile brain --volume <volume>; ${bin} node recreate keeps the
-  image of the node\`. For a console brain, next is \`<brain> is a console
-  brain and keeps its image; a new image means moving the work off the brain
-  and replacing the brain, with operator approval\`.
+  ${bin} node destroy <brain> --provider docker --keep-volume, then
+  ${bin} node create --provider docker --name <brain> --profile brain
+  --volume <volume>; ${bin} node recreate keeps the image of the node\`. For
+  a console brain, next is \`<brain> is a console brain and keeps its image;
+  a new image means moving the work off the brain and replacing the brain,
+  with operator approval\`.
   With \`--operator\`, the fetch, the destroy, and the create of a console
   hand carry \`--operator\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
