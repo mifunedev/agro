@@ -131,8 +131,8 @@
         "`.agro/tasks/agro-skill-other-verbs/evidence/manual-review.md` holds the `## Other verbs` table, the new skill description, and the output of `sandbox-routing.test.ts` with exit status 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: transcript holds the Other verbs table and description (SKILL.md 3-17, 106-127), references list, built CLI sandbox upgrade (exit 1, door text), config help, workspace help, vitest 5 files 182/182 exit 0 incl. sandbox-routing.test.ts, NEEDS-IMAGE grep on lifecycle-commands.md.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -141,7 +141,8 @@
       ],
       "files": [
         ".agro/tasks/agro-skill-other-verbs/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "e66e6bf4"
     }
   ],
   "pr": 1862
