@@ -174,8 +174,8 @@
         "In `pnpm test`, the only new failure against the baseline is the stale source failure of `.agro/scripts/__tests__/sandbox-routing.test.ts`. US-007 removes that failure."
       ],
       "priority": 6,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: typecheck exit 0; pnpm test exit 1 with the stale source failure of sandbox-routing (US-007 removes it) and slack-lock US-009 signal flakes of the baseline group, which pass when the file runs alone. SKILL.md has 139 lines; the two hashed files grew by 3362 bytes. Reasoned: the docs section covers each listed fact, and the worker checked roles and flags against agro-console v1.31.0.",
       "dependsOn": [
         "US-004",
         "US-005"
@@ -189,7 +189,8 @@
         ".agro/cli/README.md",
         "CHANGELOG.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "11b17c3d"
     },
     {
       "id": "US-007",
