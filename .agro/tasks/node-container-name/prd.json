@@ -1,0 +1,95 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1870-node-container-name",
+  "description": "Docker node container name equals the node name. The container and the host name drop the generated agro-hand- prefix, and legacy nodes keep working.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "The docker provider uses the node name as the container name",
+      "description": "As an operator, I want `docker ps` to show the node name that I chose so that one name means one node.",
+      "acceptanceCriteria": [
+        "`create --name agro-sbx-local` starts a container with `--name agro-sbx-local` and `--hostname agro-sbx-local` for the profiles `base`, `hand`, and `brain`.",
+        "`create` and `fork` keep the default volume name `agro-hand-<name>` and the fork image name `agro-hand-<name>:fork-<owner value>`.",
+        "`list`, `resolve`, `pause`, `resume`, `recreate`, `fork`, and `destroy` find a legacy container `agro-hand-<name>` by the reference `<name>`.",
+        "A verb with the reference `foo` never acts on a container whose label `agro.hand.name` is not `foo`. A test covers a node named `agro-hand-foo` and an absent node `foo`.",
+        "A verb with the reference `postgres` refuses an unlabeled container `postgres` and changes nothing. If a labeled legacy container `agro-hand-postgres` also exists, the verb acts on the legacy container.",
+        "`create` and `fork` exit 1 before any change when a container has the name `<name>` or `agro-hand-<name>`. A container id that starts with `<name>` is not a collision.",
+        "`recreate` of a legacy container starts the new container as `<name>`, keeps the home volume, and removes the old container.",
+        "`recreate` of a legacy container exits 1 before it stops the node when another container has the name `<name>`.",
+        "`recreate` restores an interrupted backup of each form, `<name>-recreate-old` and `agro-hand-<name>-recreate-old`, to the original container name.",
+        "A brain container identifies itself by the host name `<name>` and by the legacy host name `agro-hand-<name>`. The identity check still needs the matching container name, the label `agro.hand=1`, and the Docker socket mount.",
+        "A brain container refuses each verb on itself by its node name, for the new form and for the legacy form.",
+        "In container mode, the SSH host of a new container is `<name>.agro-hands`. The SSH host of a legacy container stays `agro-hand-<name>`.",
+        "`create --profile brain --volume <volume>` and `recreate` of a legacy brain print one `next:` line that names `agro update --version <CLI version>` in the brain.",
+        "`pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]`."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/lib/hands/docker-provider.ts",
+        ".agro/cli/src/lib/hands/__tests__/docker-provider.test.ts",
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands-docker.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
+        ".agro/cli/src/__tests__/lifecycle.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "The docs, skills, and validation checks state the new name",
+      "description": "As an operator, I want the docs to match the containers so that each documented command works.",
+      "acceptanceCriteria": [
+        "`docs/lifecycle-commands.md` states the container name `<name>`, the volume name `agro-hand-<name>`, the legacy form, and the `recreate` rename.",
+        "`docs/lifecycle-commands.md` tells the operator to run `agro update` in a brain that keeps its home volume.",
+        "`.agro/skills/agro/references/node.md` states both brain host names and the SSH host `<name>.agro-hands`.",
+        "`.agro/skills/validate-agro/checks/agro-rows.sh` sets `CTR=\"$SBX\"`.",
+        "Each remaining `agro-hand-` match in `docs/` and `.agro/skills/` names a volume, a fork image, or a legacy container.",
+        "`pnpm test` exits 0, apart from baseline failures."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        "docs/lifecycle-commands.md",
+        ".agro/skills/agro/references/node.md",
+        ".agro/skills/validate-agro/checks/agro-rows.sh",
+        ".agro/skills/validate-agro/references/rationale.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        ".agro/scripts/__tests__/validate-agro-skill.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "A live run proves the name on real containers",
+      "description": "As a reviewer, I want a transcript of real containers so that I can trust the change.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/node-container-name/evidence/manual-review.md` records a created node whose `docker ps` name equals its node name.",
+        "The transcript records a legacy node, made by the released CLI 0.57.0, that `list` shows and that `recreate` renames.",
+        "The transcript records that a marker file in the home volume survives the rename.",
+        "The transcript records a name collision refusal and its exit status.",
+        "The transcript records a brain container that lists nodes and reaches a hand over SSH.",
+        "The run deletes each container, volume, and image that it creates, and touches no other container."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/node-container-name/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
