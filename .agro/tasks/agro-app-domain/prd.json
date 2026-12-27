@@ -205,8 +205,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 8,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: one replay of 17 cases, all match, 12.6189 USD against the 13 USD cap, estimate 12.84 USD recorded before the run; the driver rebuilt decisions.json; vitest sandbox-routing exit 0 (33 tests). The code review and its repair came before the freeze.",
       "dependsOn": [
         "US-006"
       ],
@@ -215,7 +215,8 @@
         ".agro/tasks/agro-app-domain/evidence/replay.md",
         ".agro/tasks/agro-app-domain/evidence/replay/"
       ],
-      "external": false
+      "external": false,
+      "commit": "6d793c98"
     },
     {
       "id": "US-008",
