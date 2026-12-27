@@ -118,7 +118,9 @@ def measure_volume(video_path: str) -> dict:
         "null",
         "-",
     ]
-    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    result = subprocess.run(cmd, capture_output=True, text=True)
+    if result.returncode != 0:
+        raise RuntimeError(f"ffmpeg volumedetect failed: {result.stderr.strip()}")
     mean_match = re.search(r"mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", result.stderr)
     max_match = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", result.stderr)
     if not mean_match or not max_match:
@@ -203,21 +205,41 @@ def main() -> int:
         if drift > args.max_sync_drift:
             failures.append(f"video/audio duration drift {drift:.3f}s exceeds {args.max_sync_drift:.3f}s")
 
-    diff_stats = measure_frame_diffs(args.video, args.sample_width, args.sample_height, args.max_frame_diff)
-    if diff_stats["frames"] < 2:
-        failures.append(f"decoded frame count too low: {diff_stats['frames']}")
-    if diff_stats["spike_count"] > 0:
-        failures.append(
-            f"detected {diff_stats['spike_count']} frame-diff spikes above {args.max_frame_diff} (max={diff_stats['max_diff']} at frame {diff_stats['max_frame']})"
-        )
+    diff_stats: dict[str, object] = {
+        "frames": 0,
+        "avg_diff": None,
+        "max_diff": None,
+        "max_frame": 0,
+        "spike_count": 0,
+        "spikes": [],
+    }
+    if video_stream:
+        try:
+            diff_stats = measure_frame_diffs(args.video, args.sample_width, args.sample_height, args.max_frame_diff)
+            if diff_stats["frames"] < 2:
+                failures.append(f"decoded frame count too low: {diff_stats['frames']}")
+            if diff_stats["spike_count"] > 0:
+                failures.append(
+                    f"detected {diff_stats['spike_count']} frame-diff spikes above {args.max_frame_diff} (max={diff_stats['max_diff']} at frame {diff_stats['max_frame']})"
+                )
+        except RuntimeError as exc:
+            failures.append(str(exc))
 
-    vol_stats = measure_volume(args.video)
-    if vol_stats["max_volume_db"] > args.max_peak_db:
-        failures.append(f"max_volume {vol_stats['max_volume_db']} dB exceeds headroom cap {args.max_peak_db} dB")
-    if vol_stats["mean_volume_db"] < args.min_mean_db or vol_stats["mean_volume_db"] > args.max_mean_db:
-        failures.append(
-            f"mean_volume {vol_stats['mean_volume_db']} dB outside [{args.min_mean_db}, {args.max_mean_db}] dB"
-        )
+    vol_stats: dict[str, object] = {
+        "mean_volume_db": None,
+        "max_volume_db": None,
+    }
+    if audio_stream:
+        try:
+            vol_stats = measure_volume(args.video)
+            if vol_stats["max_volume_db"] > args.max_peak_db:
+                failures.append(f"max_volume {vol_stats['max_volume_db']} dB exceeds headroom cap {args.max_peak_db} dB")
+            if vol_stats["mean_volume_db"] < args.min_mean_db or vol_stats["mean_volume_db"] > args.max_mean_db:
+                failures.append(
+                    f"mean_volume {vol_stats['mean_volume_db']} dB outside [{args.min_mean_db}, {args.max_mean_db}] dB"
+                )
+        except RuntimeError as exc:
+            failures.append(str(exc))
 
     report = {
         "video": args.video,

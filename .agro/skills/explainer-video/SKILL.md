@@ -37,9 +37,18 @@ Load or run each bundled file at the stage that uses it:
 ## Prerequisites
 
 Run the explainer-video workflow on an isolated node with `ffmpeg`, `ffprobe`,
-`python3`, Playwright Chromium, and `edge-tts` installed. Store intermediate scripts,
-cached fonts, and temporary frames under `/tmp/<slug>/`. Keep the Git
-repository free of temporary frame folders and scratch audio.
+`python3`, Playwright Chromium, and `edge-tts` installed. Create an isolated
+virtual environment under `/tmp/<slug>/venv` before rendering:
+
+```bash
+python3 -m venv "/tmp/${SLUG}/venv"
+VENV_PYTHON="/tmp/${SLUG}/venv/bin/python"
+"${VENV_PYTHON}" -m pip install --quiet playwright edge-tts
+```
+
+Store intermediate scripts, cached fonts, and temporary frames under
+`/tmp/<slug>/`. Keep the Git repository free of temporary frame folders and
+scratch audio.
 
 ## Stage 1: Ground and script
 
@@ -142,9 +151,19 @@ python3 .agro/skills/explainer-video/scripts/check-render.py \
 2. Require exit code `0` on both files. Exit `0` proves valid H.264 `yuv420p`
    video at exact dimensions and fps, valid `48000 Hz` stereo AAC audio, zero
    frame-to-frame pixel-diff spikes, and clean peak headroom without clipping.
-3. Extract representative still frames across all 3 acts and inspect them with
-   `read_file` to confirm caption alignment, contrast, font rendering, and zero
-   element overlap.
+3. Extract representative still frames across all 3 acts into
+   `/tmp/<slug>/verify/` and inspect them with `read_file` to confirm caption
+   alignment, contrast, font rendering, and zero element overlap:
+
+```bash
+mkdir -p "/tmp/${SLUG}/verify"
+for ts in 5.0 17.0 28.0; do
+  ffmpeg -y -v error -ss "${ts}" -i "${OUT_DIR}/${SLUG}-16x9.mp4" \
+    -frames:v 1 "/tmp/${SLUG}/verify/16x9_${ts}.png"
+  ffmpeg -y -v error -ss "${ts}" -i "${OUT_DIR}/${SLUG}-9x16.mp4" \
+    -frames:v 1 "/tmp/${SLUG}/verify/9x16_${ts}.png"
+done
+```
 4. Remove every temporary PNG inspection frame.
 5. Confirm zero scratch artifacts remain in the Git working tree.
 
@@ -154,7 +173,7 @@ python3 .agro/skills/explainer-video/scripts/check-render.py \
 - Never render from remote font URLs; always cache local `.woff2` files first.
 - Never render more than `50` frames per Chromium browser instance on a sandbox
   node.
-- Never re-synthesize TTS for the 9:16 variant when an approved 16:9 audio track
-  exists.
+- When an approved 16:9 audio track exists, never re-synthesize TTS for the
+  9:16 variant.
 - Never commit `/tmp/` scratch files, raw JPEG frame dumps, or unverified MP4
   files into the harness repository.

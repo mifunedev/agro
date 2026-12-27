@@ -59,7 +59,7 @@ const CX = SL + SW / 2;
 
 These constants guarantee equal `70 px` left and right margins, a `940 px` safe
 content width, and an exact centerline at `x=540`. Divide the `1920 px` height
-into six non-overlapping bands that clear social-platform chrome:
+into seven non-overlapping bands that clear social-platform chrome:
 
 | Band | Vertical span (`y`) | Purpose |
 | --- | --- | --- |
@@ -112,17 +112,62 @@ Headless Chromium batches open fresh browser contexts on every 50 frames. Remote
 Google Fonts requests fail intermittently or fall back to system fonts mid-run,
 causing visible frame flashes.
 
-1. Download the CSS with a modern Chrome user agent so the server returns
-   `.woff2` URLs.
-2. Save every `.woff2` file into `/tmp/<slug>/fonts/f_XX.woff2`.
-3. Rewrite `fonts.css` so every `src: url(...)` points to
-   `file:///tmp/<slug>/fonts/f_XX.woff2`.
-4. Link `<link href="file:///tmp/<slug>/fonts/fonts.css" rel="stylesheet" />`
+1. Fetch Google Fonts CSS with a modern Chrome user agent, save every `.woff2`
+   file into `/tmp/<slug>/fonts/f_XX.woff2`, and rewrite every `url(...)` entry
+   in `fonts.css` to `file:///tmp/<slug>/fonts/f_XX.woff2`:
+
+```bash
+FONT_DIR="/tmp/${SLUG}/fonts"
+mkdir -p "${FONT_DIR}"
+python3 - "${FONT_DIR}" <<'PY'
+import pathlib, re, sys, urllib.request
+
+out = pathlib.Path(sys.argv[1])
+ua = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131.0.0.0 Safari/537.36"}
+css_url = (
+    "https://fonts.googleapis.com/css2?"
+    "family=JetBrains+Mono:wght@500;600&"
+    "family=Montserrat:wght@500;600;700&"
+    "family=Space+Grotesk:wght@600;700&display=swap"
+)
+css = urllib.request.urlopen(urllib.request.Request(css_url, headers=ua)).read().decode()
+for idx, url in enumerate(sorted(set(re.findall(r"https://[^)]+\.woff2", css)))):
+    dst = out / f"f_{idx:02d}.woff2"
+    dst.write_bytes(urllib.request.urlopen(urllib.request.Request(url, headers=ua)).read())
+    css = css.replace(url, dst.as_uri())
+(out / "fonts.css").write_text(css)
+PY
+```
+
+2. Link `<link href="file:///tmp/<slug>/fonts/fonts.css" rel="stylesheet" />`
    in both HTML scenes.
-5. In `window.loadAllFonts()`, call `document.fonts.load(spec)` for every
-   family-weight-size pair, await `document.fonts.ready`, throw an `Error` if
-   any `document.fonts.check(spec)` returns `false`, and run `drawScene(0)` once
-   to warm up glyph rasterization before frame capture starts.
+3. In `window.loadAllFonts()`, call `document.fonts.load(spec)` for every
+   family-weight-size pair and await `document.fonts.ready`. If any
+   `document.fonts.check(spec)` returns `false`, throw an `Error`. Run
+   `drawScene(0)` once to warm up glyph rasterization before frame capture
+   starts, and expose `window.renderFrame(t)` to return base64 JPEG data:
+
+```javascript
+window.loadAllFonts = async () => {
+  const specs = [
+    '700 48px "Space Grotesk"',
+    '600 32px "Montserrat"',
+    '600 30px "JetBrains Mono"',
+  ];
+  await Promise.all(specs.map((s) => document.fonts.load(s)));
+  await document.fonts.ready;
+  for (const s of specs) {
+    if (!document.fonts.check(s)) throw new Error(`Font failed to load: ${s}`);
+  }
+  drawScene(0);
+  return specs.length;
+};
+
+window.renderFrame = (t) => {
+  drawScene(t);
+  return canvas.toDataURL("image/jpeg", 0.94).split(",")[1];
+};
+```
 
 ## Deterministic transitions and motion rules
 
@@ -132,8 +177,10 @@ Every frame must depend solely on the numeric timestamp `t = frame / fps`.
   `easeOutBack` for all motion and opacity curves.
 - Use `lerpColor(hexA, hexB, f)` to transition fills, borders, and highlights
   between states. Never flip colors or alphas on a single-frame boolean toggle.
-- Crossfade between acts over `0.42 s` (`a1` fades out as `a2` fades in) so
-  frame-to-frame pixel differences stay below `3.0` on a `0` to `255` scale.
+- Crossfade between acts over `0.42 s` (`a1` fades out as `a2` fades in).
+  Smooth eased transitions keep frame-to-frame grayscale pixel diffs below
+  `3.0` on a `0` to `255` scale, while `scripts/check-render.py` enforces a
+  default `--max-frame-diff 8.0` glitch-spike ceiling.
 - Drive continuous effects (dashed line offsets, glowing packet pulses) from `t`
   modulo a fixed period, never from `Date.now()` or `performance.now()`.
 - Never use CSS transitions, CSS `@keyframes`, or `requestAnimationFrame` in a

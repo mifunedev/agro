@@ -100,8 +100,17 @@ def render_batches(
                     browser = playwright.chromium.launch(**launch_kwargs)
                     try:
                         page = browser.new_page(viewport={"width": width, "height": height})
+                        if scene_url.startswith("file://"):
+                            page.route(
+                                "**/*",
+                                lambda route: route.abort()
+                                if route.request.url.startswith(("http://", "https://"))
+                                else route.continue_(),
+                            )
                         page.goto(scene_url, wait_until="load")
                         loaded_fonts = page.evaluate("() => window.loadAllFonts()")
+                        if isinstance(loaded_fonts, bool) or not isinstance(loaded_fonts, (int, float)) or loaded_fonts <= 0:
+                            raise RuntimeError("window.loadAllFonts() returned no loaded font faces")
                         page.evaluate("() => drawScene(0)")
                         if start == 0 or attempt > 1:
                             print(
@@ -177,8 +186,13 @@ def mux_mp4(
         "+faststart",
         str(tmp_out),
     ]
-    subprocess.run(cmd, check=True)
-    os.replace(tmp_out, out)
+    try:
+        subprocess.run(cmd, check=True)
+        os.replace(tmp_out, out)
+    except Exception:
+        if tmp_out.exists():
+            tmp_out.unlink()
+        raise
     if not keep_frames:
         shutil.rmtree(frames_dir, ignore_errors=True)
     print(f"Wrote {out}", flush=True)
@@ -217,12 +231,13 @@ def main() -> int:
         chrome_path=chrome_path,
         attempts=args.attempts,
     )
+    mux_duration = (total_frames / args.fps) if args.frames is not None else args.duration
     mux_mp4(
         frames_dir=frames_dir,
         audio_path=args.audio,
         output_path=str(out_path),
         fps=args.fps,
-        duration=args.duration,
+        duration=mux_duration,
         crf=args.crf,
         preset=args.preset,
         keep_frames=args.keep_frames,

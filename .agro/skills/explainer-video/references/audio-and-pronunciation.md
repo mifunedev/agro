@@ -37,8 +37,8 @@ term in isolation before synthesizing the full narration.
    the phonetic spelling in the TTS input string and keep the real spelling in
    the on-screen `CAPTIONS` array (for example, TTS speaks `Meh-foon` and
    `meh-foon dot app` while captions display `Mifune` and `mifune.app`).
-5. Re-run the listening check whenever you change the voice, speech rate, or
-   product terminology.
+5. Whenever you change the voice, speech rate, or product terminology, re-run
+   the listening check.
 
 ## Neural TTS synthesis and timing export
 
@@ -46,7 +46,30 @@ Synthesize the full narration with `edge-tts` and save both the audio file and
 every `WordBoundary` and `SentenceBoundary` event to JSON:
 
 ```python
-communicate = edge_tts.Communicate(TEXT, "en-US-AndrewMultilingualNeural", rate="+14%")
+import asyncio
+import json
+import edge_tts
+
+async def synthesize(text: str, mp3_path: str, json_path: str) -> None:
+    communicate = edge_tts.Communicate(
+        text, "en-US-AndrewMultilingualNeural", rate="+14%"
+    )
+    events = []
+    with open(mp3_path, "wb") as audio_out:
+        async for chunk in communicate.stream():
+            if chunk["type"] == "audio":
+                audio_out.write(chunk["data"])
+            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                events.append({
+                    "type": chunk["type"],
+                    "text": chunk["text"],
+                    "offset_s": round(chunk["offset"] / 1e7, 4),
+                    "duration_s": round(chunk["duration"] / 1e7, 4),
+                })
+    with open(json_path, "w") as meta_out:
+        json.dump(events, meta_out, indent=2)
+
+asyncio.run(synthesize(TEXT, RAW_MP3, TIMING_JSON))
 ```
 
 - Retry transient network errors up to 4 times with a `2 s` delay.
@@ -56,6 +79,16 @@ communicate = edge_tts.Communicate(TEXT, "en-US-AndrewMultilingualNeural", rate=
   caption `s`/`e` timestamps to exact spoken words.
 
 ## Silent-gap tail splicing and mastering
+
+For the initial full-track master, apply a `200 ms` leading pad, pad the tail
+to `${TARGET_DUR}`, apply the `-1 dB` peak limiter, resample to `48000 Hz`
+stereo, and encode AAC at `192k`:
+
+```bash
+ffmpeg -y -i "${RAW_MP3}" \
+  -af "adelay=200|200,apad=whole_dur=${TARGET_DUR},alimiter=limit=0.891:attack=5:release=50,aformat=sample_rates=48000:channel_layouts=stereo" \
+  -c:a aac -b:a 192k -t "${TARGET_DUR}" "${APPROVED_M4A}"
+```
 
 When one sentence or closing phrase needs a pronunciation fix or pacing
 adjustment after you approve the main narration, splice only the replacement
