@@ -77,8 +77,8 @@
         "`pnpm exec vitest run .agro/cli/src/commands/__tests__/app.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: vitest app and console-apps exit 0 (75 tests); typecheck exit 0. Tests cover both flag forms, refused arguments with no request, output, JSON keys, confirmation, exit codes, and redaction. Reasoned: a non-interactive delete without --yes refuses because the prompt cannot answer. Also fixed: a default-app write keeps the listed URL, and an absent revision has its own error.",
       "dependsOn": [
         "US-002"
       ],
@@ -86,7 +86,8 @@
         ".agro/cli/src/commands/app.ts",
         ".agro/cli/src/commands/__tests__/app.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "dcff6196"
     },
     {
       "id": "US-004",
