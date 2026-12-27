@@ -3,8 +3,12 @@ import argparse
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
+
+
+PNG_MAGIC = b"\x89PNG\r\n\x1a\n"
 
 
 def parse_args() -> argparse.Namespace:
@@ -24,6 +28,10 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-mean-db", type=float, default=-10.0, help="Maximum allowed mean volume in dB.")
     parser.add_argument("--sample-width", type=int, default=None, help="Downscaled grayscale width for pixel-diff scan (default: 160 landscape, 90 portrait).")
     parser.add_argument("--sample-height", type=int, default=None, help="Downscaled grayscale height for pixel-diff scan (default: 90 landscape, 160 portrait).")
+    parser.add_argument("--thumbnail", action="append", default=[], help="Repeatable PNG thumbnail path to verify for format, size, and dimensions.")
+    parser.add_argument("--thumb-width", type=int, default=None, help="Expected thumbnail width in pixels (default: 1280 landscape, 1080 portrait).")
+    parser.add_argument("--thumb-height", type=int, default=None, help="Expected thumbnail height in pixels (default: 720 landscape, 1920 portrait).")
+    parser.add_argument("--min-thumb-bytes", type=int, default=1024, help="Minimum byte size for each PNG thumbnail.")
     parser.add_argument("--json", action="store_true", help="Print JSON summary.")
     return parser.parse_args()
 
@@ -131,6 +139,32 @@ def measure_volume(video_path: str) -> dict:
     }
 
 
+def check_thumbnail(
+    path: str,
+    expected_width: int | None,
+    expected_height: int | None,
+    min_bytes: int,
+) -> tuple[dict[str, object], list[str]]:
+    errors: list[str] = []
+    if not os.path.isfile(path):
+        errors.append(f"thumbnail not found: {path}")
+        return {"path": path, "exists": False}, errors
+    size = os.path.getsize(path)
+    if size < min_bytes:
+        errors.append(f"thumbnail {os.path.basename(path)} size {size} bytes below minimum {min_bytes}")
+    with open(path, "rb") as handle:
+        header = handle.read(24)
+    if len(header) < 24 or header[:8] != PNG_MAGIC or header[12:16] != b"IHDR":
+        errors.append(f"thumbnail {os.path.basename(path)} is not a valid PNG file")
+        return {"path": path, "bytes": size, "valid_png": False}, errors
+    width, height = struct.unpack(">II", header[16:24])
+    if expected_width is not None and width != expected_width:
+        errors.append(f"thumbnail {os.path.basename(path)} width is {width}, expected {expected_width}")
+    if expected_height is not None and height != expected_height:
+        errors.append(f"thumbnail {os.path.basename(path)} height is {height}, expected {expected_height}")
+    return {"path": path, "bytes": size, "width": width, "height": height, "valid_png": True}, errors
+
+
 def main() -> int:
     args = parse_args()
     if not os.path.isfile(args.video):
@@ -142,6 +176,15 @@ def main() -> int:
         return 2
     if args.sample_height is not None and args.sample_height <= 0:
         print(f"Invalid --sample-height: {args.sample_height} (must be > 0)", file=sys.stderr)
+        return 2
+    if args.thumb_width is not None and args.thumb_width <= 0:
+        print(f"Invalid --thumb-width: {args.thumb_width} (must be > 0)", file=sys.stderr)
+        return 2
+    if args.thumb_height is not None and args.thumb_height <= 0:
+        print(f"Invalid --thumb-height: {args.thumb_height} (must be > 0)", file=sys.stderr)
+        return 2
+    if args.min_thumb_bytes <= 0:
+        print(f"Invalid --min-thumb-bytes: {args.min_thumb_bytes} (must be > 0)", file=sys.stderr)
         return 2
 
     failures: list[str] = []
@@ -260,6 +303,16 @@ def main() -> int:
         except RuntimeError as exc:
             failures.append(str(exc))
 
+    thumb_reports: list[dict[str, object]] = []
+    if args.thumbnail:
+        is_portrait_video = bool(video_stream) and int(video_info.get("height", 0)) > int(video_info.get("width", 0))
+        exp_tw = args.thumb_width if args.thumb_width is not None else (1080 if is_portrait_video else 1280)
+        exp_th = args.thumb_height if args.thumb_height is not None else (1920 if is_portrait_video else 720)
+        for thumb_path in args.thumbnail:
+            t_info, t_errs = check_thumbnail(thumb_path, exp_tw, exp_th, args.min_thumb_bytes)
+            thumb_reports.append(t_info)
+            failures.extend(t_errs)
+
     report = {
         "video": args.video,
         "status": "PASS" if not failures else "FAIL",
@@ -268,19 +321,21 @@ def main() -> int:
         "audio_stream": audio_info,
         "frame_diff": diff_stats,
         "volume": vol_stats,
+        "thumbnails": thumb_reports,
         "failures": failures,
     }
 
     if args.json:
         print(json.dumps(report, indent=2))
     else:
+        thumb_suffix = f" | thumbs={len(thumb_reports)}" if thumb_reports else ""
         print(
             f"[{report['status']}] {os.path.basename(args.video)} | "
             f"{video_info.get('width')}x{video_info.get('height')}@{video_info.get('fps')}fps {video_info.get('codec')}/{video_info.get('pix_fmt')} | "
             f"{audio_info.get('codec')} {audio_info.get('sample_rate')}Hz {audio_info.get('channels')}ch | "
             f"dur={report['duration']}s | "
             f"frames={diff_stats['frames']} avg_diff={diff_stats['avg_diff']} max_diff={diff_stats['max_diff']} spikes={diff_stats['spike_count']} | "
-            f"mean={vol_stats['mean_volume_db']}dB peak={vol_stats['max_volume_db']}dB"
+            f"mean={vol_stats['mean_volume_db']}dB peak={vol_stats['max_volume_db']}dB{thumb_suffix}"
         )
         for item in failures:
             print(f"  FAIL: {item}", file=sys.stderr)

@@ -3,11 +3,12 @@ name: explainer-video
 description: |
   Produce deterministic 16:9 landscape (1920x1080) and 9:16 Reels/Shorts
   (1080x1920) explainer videos with neural narration, burned-in captions,
-  RAM-safe batched rendering, and automated quality verification. TRIGGER when:
-  asked to create, render, update, or verify a 16:9 or 9:16 explainer video,
-  product architecture video, motion-graphics canvas video, or dual-format video
-  player. Do NOT trigger for browser screen recordings of live apps (use
-  /agent-browser), static HTML specs (use /spec), or general ffmpeg one-liners.
+  per-format thumbnail selections, RAM-safe batched rendering, and automated
+  quality verification. TRIGGER when: asked to create, render, update, or verify
+  a 16:9 or 9:16 explainer video, product architecture video, motion-graphics
+  canvas video, per-format video thumbnails, or dual-format video player. Do NOT
+  trigger for browser screen recordings of live apps (use /agent-browser),
+  static HTML specs (use /spec), or general ffmpeg one-liners.
 allowed-tools: Read, Write, Edit, Bash
 ---
 
@@ -30,9 +31,12 @@ Load or run each bundled file at the stage that uses it:
 - [`scripts/render-canvas.py`](scripts/render-canvas.py):
   Run in Stage 4 to render frames in 50-frame batches, mux atomically, and
   delete temporary frames.
+- [`scripts/render-thumbnails.py`](scripts/render-thumbnails.py):
+  Run in Stage 5 to render 3 distinct high-contrast PNG thumbnail options per
+  format with local `.woff2` font preload and atomic file writes.
 - [`scripts/check-render.py`](scripts/check-render.py):
-  Run in Stage 6 on every output MP4 to verify streams, frame-diff stability,
-  and audio headroom.
+  Run in Stage 6 on every output MP4 and thumbnail set to verify streams,
+  frame-diff stability, audio headroom, and PNG thumbnail dimensions.
 
 ## Prerequisites
 
@@ -134,32 +138,75 @@ ffmpeg -y -i "${MASTER_16X9}" -vn -c:a copy "${APPROVED_M4A}"
    writes to a temporary `.tmp.mp4` before atomic `os.replace`, and deletes the
    temporary frames directory immediately after muxing.
 
-## Stage 5: Dual-format player
+## Stage 5: Per-format thumbnails and dual-format player
 
-1. Create a self-contained `index.html` player beside the two MP4 outputs.
-2. Provide a `16:9 Landscape` and `9:16 Reels / Shorts` toggle button pair. On
-   toggle, swap `video.src`, update the resolution metadata badge and download
-   link, call `video.load()`, and restore `currentTime` and play/pause state
-   inside a `{ once: true }` `loadedmetadata` listener.
-3. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
+1. Author standalone thumbnail canvas files `thumbs_16x9.html` (`1280x720`) and
+   `thumbs_9x16.html` (`1080x1920`) linked to `/tmp/<slug>/fonts/fonts.css`.
+   Design 3 distinct high-contrast options per format with bold mobile-readable
+   copy (`<= 5` to `7` words). On 9:16 thumbnails, keep the headline and focal
+   visual inside the centered `1080x1080` square (`y=420..1500`) so Instagram
+   and Reels profile-grid crops stay clean.
+2. Expose `window.loadAllFonts()` and `window.renderThumbnail(index)` (returning
+   base64 PNG data without the data-URL prefix) in both thumbnail scenes.
+3. Render both thumbnail sets with
+   [`scripts/render-thumbnails.py`](scripts/render-thumbnails.py):
+
+```bash
+"${VENV_PYTHON}" .agro/skills/explainer-video/scripts/render-thumbnails.py \
+  --scene "/tmp/${SLUG}/thumbs_16x9.html" \
+  --out-dir "${OUT_DIR}" --prefix "${SLUG}-thumb-16x9" \
+  --count 3 --width 1280 --height 720
+
+"${VENV_PYTHON}" .agro/skills/explainer-video/scripts/render-thumbnails.py \
+  --scene "/tmp/${SLUG}/thumbs_9x16.html" \
+  --out-dir "${OUT_DIR}" --prefix "${SLUG}-thumb-9x16" \
+  --count 3 --width 1080 --height 1920
+```
+
+4. Inspect every generated thumbnail PNG directly with `read_file` to confirm
+   mobile legibility, font rendering, high contrast, and clean 9:16 square-crop
+   centering.
+5. Create a self-contained `index.html` player beside the two MP4 outputs and
+   six thumbnail PNGs.
+6. Provide a `16:9 Landscape` and `9:16 Reels / Shorts` toggle button pair. On
+   toggle, swap `video.src`, swap `video.poster` to the active format's default
+   thumbnail, swap the Thumbnail Selections gallery to the 3 matching options,
+   update the resolution metadata badge and download link, call `video.load()`,
+   and restore `currentTime` and play/pause state inside a `{ once: true }`
+   `loadedmetadata` listener.
+7. Include a format-aware Thumbnail Selections gallery under the player. Clicking
+   any thumbnail card applies that PNG live as `<video poster>`, and each card
+   provides a 1-click `Download PNG` link.
+8. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
    420px` so desktop reviewers see the full vertical frame without scrolling.
 
 ## Stage 6: Mandatory verification gate
 
 1. Run [`scripts/check-render.py`](scripts/check-render.py) against both the
-   16:9 MP4 and the 9:16 MP4:
+   16:9 MP4 and the 9:16 MP4 with their 3 per-format thumbnail PNGs:
 
 ```bash
 python3 .agro/skills/explainer-video/scripts/check-render.py \
-  --width 1920 --height 1080 --fps 30 "${OUT_DIR}/${SLUG}-16x9.mp4"
+  --width 1920 --height 1080 --fps 30 \
+  --thumb-width 1280 --thumb-height 720 \
+  --thumbnail "${OUT_DIR}/${SLUG}-thumb-16x9-1.png" \
+  --thumbnail "${OUT_DIR}/${SLUG}-thumb-16x9-2.png" \
+  --thumbnail "${OUT_DIR}/${SLUG}-thumb-16x9-3.png" \
+  "${OUT_DIR}/${SLUG}-16x9.mp4"
 
 python3 .agro/skills/explainer-video/scripts/check-render.py \
-  --width 1080 --height 1920 --fps 30 "${OUT_DIR}/${SLUG}-9x16.mp4"
+  --width 1080 --height 1920 --fps 30 \
+  --thumb-width 1080 --thumb-height 1920 \
+  --thumbnail "${OUT_DIR}/${SLUG}-thumb-9x16-1.png" \
+  --thumbnail "${OUT_DIR}/${SLUG}-thumb-9x16-2.png" \
+  --thumbnail "${OUT_DIR}/${SLUG}-thumb-9x16-3.png" \
+  "${OUT_DIR}/${SLUG}-9x16.mp4"
 ```
 
 2. Require exit code `0` on both files. Exit `0` proves valid H.264 `yuv420p`
    video at exact dimensions and fps, valid `48000 Hz` stereo AAC audio, zero
-   frame-to-frame pixel-diff spikes, and clean peak headroom without clipping.
+   frame-to-frame pixel-diff spikes, clean peak headroom without clipping, and
+   non-empty PNG thumbnails at exact per-format dimensions.
 3. Extract representative still frames across all 3 acts into
    `/tmp/<slug>/verify/` and inspect them with `read_file` to confirm caption
    alignment, contrast, font rendering, and zero element overlap. The values
@@ -181,7 +228,9 @@ done
 
 ## Guardrails
 
-- Never ship a video before `scripts/check-render.py` exits `0` on every format.
+- Never ship a video or thumbnail set before `scripts/check-render.py` exits
+  `0` on every format.
+- Never ship thumbnails before inspecting every generated PNG with `read_file`.
 - Never render from remote font URLs; always cache local `.woff2` files first.
 - Never render more than `50` frames per Chromium browser instance on a sandbox
   node.

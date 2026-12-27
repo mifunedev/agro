@@ -9,6 +9,7 @@
 5. [Typography floors](#typography-floors)
 6. [Local .woff2 font caching](#local-woff2-font-caching)
 7. [Deterministic transitions and motion rules](#deterministic-transitions-and-motion-rules)
+8. [Per-format thumbnail selections](#per-format-thumbnail-selections)
 
 ## Palette and visual tokens
 
@@ -189,3 +190,32 @@ Every frame must depend solely on the numeric timestamp `t = frame / fps`.
   modulo a fixed period, never from `Date.now()` or `performance.now()`.
 - Never use CSS transitions, CSS `@keyframes`, or `requestAnimationFrame` in a
   rendered scene file.
+
+## Per-format thumbnail selections
+
+Generate 3 distinct high-contrast PNG thumbnail options for each target aspect
+ratio so the operator chooses the strongest cover without re-rendering.
+
+| Format | Target platform | Dimensions | Safe focal zone | Copy ceiling |
+| --- | --- | --- | --- | --- |
+| 16:9 landscape | YouTube, docs, web | `1280x720` PNG | Full canvas minus `56 px` outer margin and lower-right `160x64` duration badge | `<= 5` to `7` words |
+| 9:16 vertical | Reels, Shorts, TikTok | `1080x1920` PNG | Centered `1080x1080` square (`y=420..1500`) inside `SL=70..SR=1010` | `<= 5` to `7` words |
+
+Follow these thumbnail craft rules:
+
+- Differentiate all 3 options per format by visual angle: option 1 highlights
+  the hero architecture focal, option 2 highlights the contrast or workflow
+  split, and option 3 highlights the final outcome or key proof point.
+- Keep the headline and primary focal visual of every 9:16 thumbnail strictly
+  inside `y=420..1500` so Instagram and Reels 1:1 profile-grid crops never clip
+  text or icons.
+- Size thumbnail headlines at `72 px` to `96 px` bold `Space Grotesk` (`700`)
+  on high-contrast `#000000` / `#0a0a0a` surfaces with `#4ade80` accent
+  keywords so mobile feed previews stay readable at small card widths.
+- Link `/tmp/<slug>/fonts/fonts.css` and expose `window.loadAllFonts()` plus
+  `window.renderThumbnail(index)` returning `canvas.toDataURL("image/png").split(",")[1]`.
+- Inspect every generated PNG with `read_file` before publishing.
+- In the dual-format `index.html` player, render a format-aware Thumbnail
+  Selections gallery that updates on `16:9` / `9:16` toggle, sets
+  `video.poster` when a user clicks a thumbnail card, and offers a 1-click
+  `Download PNG` link on each card.
