@@ -137,10 +137,10 @@ ffmpeg -y -i "${MASTER_16X9}" -vn -c:a copy "${APPROVED_M4A}"
 ## Stage 5: Dual-format player
 
 1. Create a self-contained `index.html` player beside the two MP4 outputs.
-2. Provide a `16:9 Landscape` and `9:16 Reels / Shorts` toggle button pair that
-   switches `video.src`, updates the resolution metadata badge, updates the
-   download link, and preserves both `currentTime` and play/pause state across
-   swaps.
+2. Provide a `16:9 Landscape` and `9:16 Reels / Shorts` toggle button pair. On
+   toggle, swap `video.src`, update the resolution metadata badge and download
+   link, call `video.load()`, and restore `currentTime` and play/pause state
+   inside a `{ once: true }` `loadedmetadata` listener.
 3. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
    420px` so desktop reviewers see the full vertical frame without scrolling.
 
@@ -162,7 +162,10 @@ python3 .agro/skills/explainer-video/scripts/check-render.py \
    frame-to-frame pixel-diff spikes, and clean peak headroom without clipping.
 3. Extract representative still frames across all 3 acts into
    `/tmp/<slug>/verify/` and inspect them with `read_file` to confirm caption
-   alignment, contrast, font rendering, and zero element overlap:
+   alignment, contrast, font rendering, and zero element overlap. The values
+   `5.0`, `17.0`, and `28.0` are example act midpoints for a 33-second video.
+   Replace `5.0`, `17.0`, and `28.0` with one timestamp inside each act of your
+   video:
 
 ```bash
 mkdir -p "/tmp/${SLUG}/verify"

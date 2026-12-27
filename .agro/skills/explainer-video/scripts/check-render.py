@@ -22,8 +22,8 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--max-peak-db", type=float, default=-0.5, help="Maximum allowed peak volume in dB.")
     parser.add_argument("--min-mean-db", type=float, default=-35.0, help="Minimum allowed mean volume in dB.")
     parser.add_argument("--max-mean-db", type=float, default=-10.0, help="Maximum allowed mean volume in dB.")
-    parser.add_argument("--sample-width", type=int, default=160, help="Downscaled grayscale width for pixel-diff scan.")
-    parser.add_argument("--sample-height", type=int, default=90, help="Downscaled grayscale height for pixel-diff scan.")
+    parser.add_argument("--sample-width", type=int, default=None, help="Downscaled grayscale width for pixel-diff scan (default: 160 landscape, 90 portrait).")
+    parser.add_argument("--sample-height", type=int, default=None, help="Downscaled grayscale height for pixel-diff scan (default: 90 landscape, 160 portrait).")
     parser.add_argument("--json", action="store_true", help="Print JSON summary.")
     return parser.parse_args()
 
@@ -137,21 +137,37 @@ def main() -> int:
         print(f"Video file not found: {args.video}", file=sys.stderr)
         return 2
 
+    if args.sample_width is not None and args.sample_width <= 0:
+        print(f"Invalid --sample-width: {args.sample_width} (must be > 0)", file=sys.stderr)
+        return 2
+    if args.sample_height is not None and args.sample_height <= 0:
+        print(f"Invalid --sample-height: {args.sample_height} (must be > 0)", file=sys.stderr)
+        return 2
+
     failures: list[str] = []
-    probe = probe_video(args.video)
+    probe: dict = {}
+    probe_ok = True
+    try:
+        probe = probe_video(args.video)
+    except (subprocess.CalledProcessError, json.JSONDecodeError) as exc:
+        detail = exc.stderr.strip() if isinstance(exc, subprocess.CalledProcessError) and exc.stderr else str(exc)
+        failures.append(f"ffprobe failed: {detail}")
+        probe_ok = False
+
     streams = probe.get("streams", [])
     fmt = probe.get("format", {})
 
     video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
     audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
 
-    if not video_stream:
-        failures.append("missing video stream")
-    if not audio_stream:
-        failures.append("missing audio stream")
+    if probe_ok:
+        if not video_stream:
+            failures.append("missing video stream")
+        if not audio_stream:
+            failures.append("missing audio stream")
 
     duration = float(fmt.get("duration", 0.0))
-    if duration < args.min_duration or duration > args.max_duration:
+    if probe_ok and (duration < args.min_duration or duration > args.max_duration):
         failures.append(f"container duration {duration:.3f}s outside [{args.min_duration}, {args.max_duration}]")
 
     video_info: dict[str, object] = {}
@@ -214,8 +230,11 @@ def main() -> int:
         "spikes": [],
     }
     if video_stream:
+        is_portrait = int(video_info.get("height", 0)) > int(video_info.get("width", 0))
+        sample_width = args.sample_width if args.sample_width is not None else (90 if is_portrait else 160)
+        sample_height = args.sample_height if args.sample_height is not None else (160 if is_portrait else 90)
         try:
-            diff_stats = measure_frame_diffs(args.video, args.sample_width, args.sample_height, args.max_frame_diff)
+            diff_stats = measure_frame_diffs(args.video, sample_width, sample_height, args.max_frame_diff)
             if diff_stats["frames"] < 2:
                 failures.append(f"decoded frame count too low: {diff_stats['frames']}")
             if diff_stats["spike_count"] > 0:

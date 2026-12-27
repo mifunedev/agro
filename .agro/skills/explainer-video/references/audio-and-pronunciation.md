@@ -51,21 +51,29 @@ import json
 import edge_tts
 
 async def synthesize(text: str, mp3_path: str, json_path: str) -> None:
-    communicate = edge_tts.Communicate(
-        text, "en-US-AndrewMultilingualNeural", rate="+14%"
-    )
     events = []
-    with open(mp3_path, "wb") as audio_out:
-        async for chunk in communicate.stream():
-            if chunk["type"] == "audio":
-                audio_out.write(chunk["data"])
-            elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
-                events.append({
-                    "type": chunk["type"],
-                    "text": chunk["text"],
-                    "offset_s": round(chunk["offset"] / 1e7, 4),
-                    "duration_s": round(chunk["duration"] / 1e7, 4),
-                })
+    for attempt in range(1, 5):
+        try:
+            communicate = edge_tts.Communicate(
+                text, "en-US-AndrewMultilingualNeural", rate="+14%"
+            )
+            events = []
+            with open(mp3_path, "wb") as audio_out:
+                async for chunk in communicate.stream():
+                    if chunk["type"] == "audio":
+                        audio_out.write(chunk["data"])
+                    elif chunk["type"] in ("WordBoundary", "SentenceBoundary"):
+                        events.append({
+                            "type": chunk["type"],
+                            "text": chunk["text"],
+                            "offset_s": round(chunk["offset"] / 1e7, 4),
+                            "duration_s": round(chunk["duration"] / 1e7, 4),
+                        })
+            break
+        except Exception:
+            if attempt == 4:
+                raise
+            await asyncio.sleep(2)
     with open(json_path, "w") as meta_out:
         json.dump(events, meta_out, indent=2)
 
