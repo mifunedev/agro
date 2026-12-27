@@ -40,14 +40,15 @@
         "The transcript holds the output of `git grep -n -- '--docker-socket' README.md` with exit status 1."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by advisor (read transcript 5a5a79a9): build exit 0; agro --help exit 0 with the node line listing 14 verbs; git grep --docker-socket README.md exit 1.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/cli-help-docs-truth/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "5a5a79a9"
     }
   ],
   "pr": 1859
