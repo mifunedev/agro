@@ -78,5 +78,6 @@
       "commit": "e1c179cf"
     }
   ],
-  "pr": 1860
+  "pr": 1860,
+  "blocked": "Review pass 3 of #1860 (head 28d97fc2): `agro node update <hand> --operator` adds --operator to the printed destroy and create for a docker or exedev hand, which the CLI rejects (hands.ts runUpdateAll, help at 321-322); fix is operator && provider === console. A repair would be round 3 of US-001 (cap is 2). Pass-3 findings dropped: abbreviated-SHA AGRO_REF (the --ref contract is a branch or tag) and a dirty-workspace checkout (speculative; R05 fails loudly). Needs supervisor direction: approve round 3 for the one-line fix, or another route."
 }
