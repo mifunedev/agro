@@ -11,7 +11,7 @@ Status: DRAFT
 **Acceptance Criteria:**
 
 - [ ] `create --name agro-sbx-local` starts a container with `--name agro-sbx-local` and `--hostname agro-sbx-local` for the profiles `base`, `hand`, and `brain`.
-- [ ] `create` and `fork` keep the default volume name `agro-hand-<name>` and the fork image name `agro-hand-<name>:fork-<owner value>`.
+- [ ] `create` and `fork` keep the fork image name `agro-hand-<name>:fork-<owner value>`.
 - [ ] `list`, `resolve`, `pause`, `resume`, `recreate`, `fork`, and `destroy` find a legacy container `agro-hand-<name>` by the reference `<name>`.
 - [ ] A verb with the reference `foo` never acts on a container whose label `agro.hand.name` is not `foo`. A test covers a node named `agro-hand-foo` and an absent node `foo`.
 - [ ] A verb with the reference `postgres` refuses an unlabeled container `postgres` and changes nothing. If a labeled legacy container `agro-hand-postgres` also exists, the verb acts on the legacy container.
@@ -26,20 +26,37 @@ Status: DRAFT
 - [ ] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
 - [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`.
 
-### US-002: The docs, skills, and validation checks state the new name
+### US-002: The default home volume is `<name>_workspace`
+
+**Description:** As an operator, I want one volume name form so that a node and its volume match, as they did for a sandbox.
+
+**Acceptance Criteria:**
+
+- [ ] `create` without `--volume`, and `fork`, create the volume `<name>_workspace` with the labels `agro.hand=1` and `agro.hand.name=<name>`.
+- [ ] `create --name <name> --volume <name>_workspace` mounts that volume and does not report a name collision.
+- [ ] `create` and `fork` without `--volume` exit 1 before any change when the volume `<name>_workspace` or `agro-hand-<name>` exists. The error names the volume that exists and a remedy that works.
+- [ ] `recreate` of a node keeps the volume that the old container mounts, for `<name>_workspace`, `agro-hand-<name>`, and a volume from `--volume`.
+- [ ] `fork` copies from the volume that the source container mounts.
+- [ ] `destroy` removes only a volume that the node mounts and whose labels name the node. A volume without these labels stays.
+- [ ] `destroy` of a brain removes the mounted volume, and `--keep-volume` keeps it, as before.
+- [ ] No verb renames, copies, or relabels an existing volume, except the copy that `fork` makes.
+- [ ] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
+- [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`.
+
+### US-003: The docs, skills, and validation checks state the new name
 
 **Description:** As an operator, I want the docs to match the containers so that each documented command works.
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` states the container name `<name>`, the volume name `agro-hand-<name>`, the legacy form, and the `recreate` rename.
+- [ ] `docs/lifecycle-commands.md` states the container name `<name>`, the volume name `<name>_workspace`, both legacy forms, and the `recreate` rename.
 - [ ] `docs/lifecycle-commands.md` tells the operator to run `agro update` in a brain that keeps its home volume.
 - [ ] `.agro/skills/agro/references/node.md` states both brain host names and the SSH host `<name>.agro-hands`.
 - [ ] `.agro/skills/validate-agro/checks/agro-rows.sh` sets `CTR="$SBX"`.
-- [ ] Each remaining `agro-hand-` match in `docs/` and `.agro/skills/` names a volume, a fork image, or a legacy container.
+- [ ] Each remaining `agro-hand-` match in `docs/` and `.agro/skills/` names a fork image, a legacy volume, or a legacy container.
 - [ ] `pnpm test` exits 0, apart from baseline failures.
 
-### US-003: A live run proves the name on real containers
+### US-004: A live run proves the name on real containers
 
 **Description:** As a reviewer, I want a transcript of real containers so that I can trust the change.
 
@@ -47,7 +64,8 @@ Status: DRAFT
 
 - [ ] `.agro/tasks/node-container-name/evidence/manual-review.md` records a created node whose `docker ps` name equals its node name.
 - [ ] The transcript records a legacy node, made by the released CLI 0.57.0, that `list` shows and that `recreate` renames.
-- [ ] The transcript records that a marker file in the home volume survives the rename.
+- [ ] The transcript records that a marker file in the home volume survives the rename, and that the legacy volume keeps its name.
+- [ ] The transcript records a new node with the volume `<name>_workspace`. The transcript also records a second node that mounts a kept volume of that form.
 - [ ] The transcript records a name collision refusal and its exit status.
 - [ ] The transcript records a brain container that lists nodes and reaches a hand over SSH.
 - [ ] The run deletes each container, volume, and image that it creates, and touches no other container.
@@ -59,7 +77,7 @@ Status: DRAFT
 ADR #1710 decided that the container name equals the node name and removed the prefix. The code never applied that decision.
 ADR #1766 states that no code generates the machine name prefix.
 
-The change splits one function into two. The container name becomes the node name. The volume name and the fork image name stay.
+The change splits one function into two. The container name becomes the node name, and the default volume name becomes `<name>_workspace`. The fork image name stays.
 The label `agro.hand.name` owns the node identity. The legacy container name stays valid until a recreate.
 
 ## Key Integration Points
@@ -83,12 +101,14 @@ The label `agro.hand.name` owns the node identity. The legacy container name sta
 
 ## Storage
 
-The home volume keeps the name `agro-hand-<name>`. Docker cannot rename a volume, and a copy of a home volume is slow and can lose data.
+A new home volume has the name `<name>_workspace`, the form that the earlier sandboxes use. An existing volume keeps its name. Docker cannot rename a volume, and a copy of a home volume is slow and can lose data.
 
 ## Architectural Decisions
 
 - The label `agro.hand.name` is the source of truth. A container name is valid when it equals `<name>` or `agro-hand-<name>`.
-- The volume keeps its prefix, because the prefix separates node volumes from other volumes. ADR #1710 also removes derived volume names, so this plan differs from that ADR.
+- The mounts of the container are the source of truth for the home volume of an existing node. The default name applies only at create time.
+- The volume labels name the owner node. The `destroy` verb removes a hand volume only when these labels name the hand. A sandbox volume has no node labels and stays.
+- The operator chose the `<name>_workspace` default on 2026-12-27.
 - The SSH host uses the Docker DNS form `<container>.<network>`. SSH reads a name of digits, for example `123456`, as an IP address. A generated name can have only digits.
 - A CLI at 0.57.0 or older in a kept home rejects the new host name of the brain. The `next:` line tells the operator to update the CLI in that home.
 - No verb renames a legacy container without a recreate, because Docker cannot change a host name in place.
@@ -98,9 +118,10 @@ The home volume keeps the name `agro-hand-<name>`. Docker cannot rename a volume
 | Test File | Case(s) | Validates |
 |---|---|---|
 | `.agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` | New name, legacy lookup, mislabeled name, unlabeled name, collision, recreate rename, backup restore, brain identity, SSH host | US-001 |
-| `.agro/cli/src/commands/__tests__/hands-docker.test.ts` | Command output, the `next:` line, and argument lists | US-001 |
-| `.agro/scripts/__tests__/agro-skill.test.ts` | Brain host name text | US-002 |
-| `.agro/scripts/__tests__/validate-agro-skill.test.ts` | `CTR` value | US-002 |
+| `.agro/cli/src/commands/__tests__/hands-docker.test.ts` | Command output, the `next:` line, and argument lists | US-001, US-002 |
+| `.agro/cli/src/lib/hands/__tests__/docker-provider.test.ts` | Default volume, kept volume of the same name, legacy volume, unlabeled volume | US-002 |
+| `.agro/scripts/__tests__/agro-skill.test.ts` | Brain host name text | US-003 |
+| `.agro/scripts/__tests__/validate-agro-skill.test.ts` | `CTR` value | US-003 |
 
 ## Design Principles
 
@@ -112,6 +133,7 @@ The home volume keeps the name `agro-hand-<name>`. Docker cannot rename a volume
 ## Out of Scope
 
 - A rename of existing volumes.
+- A rename of the fork image repository.
 - The per-brain network and the `agro.node.id` label of ADR #1710.
 - A rename of the exe.dev tag `agro-hand` or the git remote `hand-<name>`.
 - A change to the default `--spec` size.
