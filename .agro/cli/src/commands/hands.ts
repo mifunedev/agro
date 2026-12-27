@@ -499,8 +499,8 @@ spec name. Swap is off. \`create\` and \`fork\` exit 1 when the memory
 caps of all hands would pass 75% of the host memory.
 \`fork\` needs a stopped source; run \`${bin} node pause\`
 first. It runs \`docker commit\` and copies the volume that the source
-mounts. The fork keeps the CPU and memory limits of the source unless --spec, --cpus, or --memory
-is given. \`pause\` runs \`docker stop\`.
+mounts. The fork keeps the CPU and memory limits of the source unless
+--spec, --cpus, or --memory is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
 \`destroy\` runs \`docker rm -f\` and asks for confirmation unless --yes is
 given. It also removes the mounted home volume when the volume labels
@@ -531,8 +531,8 @@ has the name <name>.
 starts the new container, and waits for sshd. On success it removes the old
 container. On failure it removes the new container and restores the old one.
 After an interrupted recreate, \`recreate <name>\` renames that backup to its
-original name. It never removes the hand volume. It refuses a paused hand. \`recreate\` and
-\`--discard-container-changes\` apply only to docker hands.
+original name. It never removes the hand volume. It refuses a paused hand.
+\`recreate\` and \`--discard-container-changes\` apply only to docker hands.
 The host recreates a hand of either mode, and the new container keeps the
 mode of the old one. A brain in a container recreates only a hand of its
 own mode.
@@ -588,7 +588,8 @@ Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand at
 <name>.agro-hands on the agro-hands network, or at ${HAND_PREFIX}<name> for a
 legacy container. The provider connects the brain container to that network.
-Another brain reaches the hand on a port of 127.0.0.1 and needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
+Another brain reaches the hand on a port of 127.0.0.1 and
+needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
 the other mode created.
 A brain container needs one of two host names: the first 12 characters of the
 container id, or the container name, which \`create --profile brain\` and

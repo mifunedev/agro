@@ -438,8 +438,8 @@ function volumeRemoval(volume: string): string {
   return `docker volume rm ${volume}`;
 }
 
-function volumeRemedy(volume: string, node?: string): string {
-  const target = node === undefined ? "that has another name" : `named ${node}`;
+function volumeRemedy(volume: string, node: string, existing: NodeVolume[] = []): string {
+  const target = existing.length > 1 ? "that has another name" : `named ${node}`;
   return `it can hold kept data; mount it on a new node ${target} with --volume ${volume}, or delete it with ${volumeRemoval(volume)}`;
 }
 
@@ -496,12 +496,16 @@ function defaultVolume(name: string): string {
   return `${name}_workspace`;
 }
 
+function legacyName(name: string): string {
+  return `${HAND_PREFIX}${name}`;
+}
+
 function volumeNames(name: string): [current: string, legacy: string] {
-  return [defaultVolume(name), `${HAND_PREFIX}${name}`];
+  return [defaultVolume(name), legacyName(name)];
 }
 
 function containerNames(name: string): [current: string, legacy: string] {
-  return [name, `${HAND_PREFIX}${name}`];
+  return [name, legacyName(name)];
 }
 
 function namesNode(containerName: string, node: string): boolean {
@@ -993,8 +997,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const collision = existing.value.find(({ volume }) => volume !== request.volume);
     if (collision !== undefined) {
       const kind = collision.labeled ? "" : " and is not a hand volume";
-      const remedy = volumeRemedy(collision.volume, existing.value.length === 1 ? name : undefined);
-      return fail(`a volume named ${collision.volume} already exists${kind}; ${remedy}`);
+      return fail(`a volume named ${collision.volume} already exists${kind}; ${volumeRemedy(collision.volume, name, existing.value)}`);
     }
     const { memTotal } = facts.value;
     const admitted = admit(spec, memoryMiB * MIB + (verb === "fork" ? GIB : 0), memTotal);
@@ -1630,8 +1633,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!existing.ok) return existing;
     const kept = existing.value.find(({ labeled }) => labeled);
     if (kept !== undefined) {
-      const remedy = volumeRemedy(kept.volume, existing.value.length === 1 ? ref : undefined);
-      return fail(`${missing.error}; volume ${kept.volume} stays; ${remedy}`);
+      return fail(`${missing.error}; volume ${kept.volume} stays; ${volumeRemedy(kept.volume, ref, existing.value)}`);
     }
     const forks = forkTags(ref);
     if (!forks.ok) return forks;

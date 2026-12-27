@@ -74,11 +74,10 @@ function fakeRunner(script: Script) {
       ...(opts.timeoutMs === undefined ? {} : { timeoutMs: opts.timeoutMs }),
     });
     const reply = script[[cmd, ...args].join(" ")];
-    if (reply === undefined && args[1] === "inspect" && args[0] === "container" && args.at(-1)!.startsWith("agro-hand-")) {
-      return noSuch(args.at(-1)!);
-    }
-    if (reply === undefined && args[1] === "inspect" && args[0] === "volume" && args.at(-1)!.startsWith("agro-hand-")) {
-      return noVolume(args.at(-1)!);
+    const target = args.at(-1) ?? "";
+    if (reply === undefined && args[1] === "inspect" && target.startsWith("agro-hand-")) {
+      if (args[0] === "container") return noSuch(target);
+      if (args[0] === "volume") return noVolume(target);
     }
     if (reply === undefined) return { status: 1, stderr: `unscripted: ${[cmd, ...args].join(" ")}\n` };
     if (Array.isArray(reply)) return reply.length > 1 ? reply.shift()! : reply[0];
@@ -1528,7 +1527,7 @@ describe("docker provider lifecycle verbs", () => {
   it("destroy reads the mounts of the hand container before it removes anything", async () => {
     const { provider, calls } = setup({
       [inspect("alpha")]: SOURCE,
-      [mounts(ID)]: ok(`${JSON.stringify([homeMount("alpha_workspace")])}\n`),
+      [mounts(ID)]: homeMounts("alpha_workspace"),
       [key("rm", "-f", ID)]: ok(),
       [volumeLabels("alpha")]: ok("1\talpha\n"),
       [key("volume", "rm", "alpha_workspace")]: ok(),
@@ -1596,7 +1595,7 @@ describe("docker provider lifecycle verbs", () => {
   });
 
   it.each([
-    ["a hand without the socket mount", { [inspect("alpha")]: SOURCE, [mounts(ID)]: ok(`${JSON.stringify([homeMount("alpha_workspace")])}\n`) }],
+    ["a hand without the socket mount", { [inspect("alpha")]: SOURCE, [mounts(ID)]: homeMounts("alpha_workspace") }],
     ["no container", { [inspect("alpha")]: noSuch("alpha") }],
   ])("brain returns nothing for %s", async (_, script) => {
     const { provider, calls } = setup(script);
@@ -3631,7 +3630,7 @@ describe("docker provider graduation to a brain", () => {
   const diff = (lines: string[]) => ({ [key("diff", ID)]: ok(`${lines.join("\n")}\n`) });
   const brainArgv = (network: string[]) => runArgv("alpha", "n4", network, IMAGE, "brain");
   const graduatedArgv = brainArgv(["-p", "127.0.0.1::22"]);
-  const socketMounts = { [mounts(ID)]: ok(`${JSON.stringify([homeMount("alpha_workspace"), SOCKET_MOUNT])}\n`) };
+  const socketMounts = { [mounts(ID)]: homeMounts("alpha_workspace", SOCKET_MOUNT) };
 
   function graduationScript(extra: Script = {}): Script {
     return {
@@ -4511,7 +4510,7 @@ describe("docker provider profiles", () => {
         [brainProbe("alpha")]: ok(),
         [port("alpha")]: ok("127.0.0.1:49300\n"),
       }),
-      [mounts(ID)]: ok(`${JSON.stringify(profile === "brain" ? [homeMount("alpha_workspace"), SOCKET_MOUNT] : [homeMount("alpha_workspace")])}\n`),
+      [mounts(ID)]: homeMounts("alpha_workspace", ...(profile === "brain" ? [SOCKET_MOUNT] : [])),
     });
     const brain = setup(script("brain"));
     expect(await brain.provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", dockerSocket: true, hand: { profile: "brain" } } });
@@ -4792,7 +4791,7 @@ describe("docker provider container names", () => {
     const { provider, calls } = setup({
       [inspect("alpha")]: plain,
       [inspect(LEGACY)]: legacyLine({ state: "running" }),
-      [key("port", LEGACY, "22/tcp")]: ok("127.0.0.1:49200\n"),
+      [port(LEGACY)]: ok("127.0.0.1:49200\n"),
       [key("stop", ID)]: ok(),
       [key("start", ID)]: ok(),
       [probeId]: ok(),
@@ -4892,7 +4891,7 @@ describe("docker provider container names", () => {
       [exists("alpha")]: noSuch("alpha"),
       [inspect(LEGACY)]: legacyLine({ profile }),
       [inspect("alpha-recreate-old")]: noSuch("alpha-recreate-old"),
-      [mounts(ID)]: ok(`${JSON.stringify([homeMount(LEGACY), ...(profile === "brain" ? [SOCKET_MOUNT] : [])])}\n`),
+      [mounts(ID)]: homeMounts(LEGACY, ...(profile === "brain" ? [SOCKET_MOUNT] : [])),
       [volumeNamed(LEGACY)]: ok(`${LEGACY}\n`),
       [key("diff", ID)]: ok(""),
       [key("stop", ID)]: ok(),
