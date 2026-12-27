@@ -352,19 +352,20 @@ function bareRoot(): string {
 }
 
 describe("requireLifecycleScript diagnostics", () => {
-  it("routes an image installation to the brain move on the host, not to a self-upgrade verb", () => {
+  it("points an image installation to the NEEDS-IMAGE replace route, not to an enumerated route", () => {
     const message = diagnose("/opt/agro/dist/agro.js", makeRepo());
 
     expect(message).toContain("missing lifecycle script");
     expect(message).toContain(
-      "move the node on the host: `agro node destroy <name> --keep-volume` for a registry sandbox or " +
-        "`agro node destroy <name> --provider docker --keep-volume` for a docker brain, then " +
-        "`agro node create --provider docker --name <name> --profile brain --volume <volume>`",
+      "the sandbox image ships this CLI, so the node needs a new image; `agro node recreate` keeps the image; " +
+        "`agro update` prints the replace route for each kind of node (NEEDS-IMAGE): " +
+        "https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image",
     );
-    expect(message.trimEnd()).toMatch(/--volume <volume>`$/);
-    expect(message).not.toContain("node recreate");
+    expect(message.trimEnd()).toMatch(/#needs-image-a-release-that-needs-a-new-image$/);
+    expect(message).not.toContain("node destroy");
+    expect(message).not.toContain("node create");
+    expect(message).not.toContain("node recreate <name>");
     expect(message).not.toMatch(/agro (sandbox|stop)\b/);
-    expect(message).not.toContain("agro update");
     expect(message).not.toContain("agro vendor");
   });
 

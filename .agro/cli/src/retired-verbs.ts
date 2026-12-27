@@ -16,6 +16,9 @@ function sandboxRefusal(bin: string, sub: string | undefined): string {
   if (sub === "upgrade") {
     return (
       `${bin} sandbox upgrade: removed. \`${bin} node recreate <name>\` keeps the image of the node.\n` +
+      `${bin} sandbox upgrade: to move a registry sandbox to a docker brain with a new image, run on the host: ` +
+      `${bin} node destroy <name> --keep-volume, ` +
+      `then ${bin} node create --provider docker --name <name> --profile brain --volume <volume>\n` +
       `${bin} sandbox upgrade: to get a new image for a docker brain, run on the host: ${bin} update --version <target>, ` +
       `then ${dockerBrainImageRoute(bin, "<name>")}\n`
     );

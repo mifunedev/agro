@@ -76,10 +76,9 @@ fi
 
 command -v uv >/dev/null 2>&1 || die \
   "uv is not on PATH" \
-  "the image installs it to /usr/local/bin/uv; replace the node on the host to get the image:" \
-  "  agro node destroy <name> --keep-volume                      (registry sandbox)" \
-  "  agro node destroy <name> --provider docker --keep-volume    (docker brain)" \
-  "  agro node create --provider docker --name <name> --profile brain --volume <volume>"
+  "the image installs it to /usr/local/bin/uv, so the node needs a new image; 'agro node recreate' keeps the image." \
+  "'agro update' prints the replace route for each kind of node (NEEDS-IMAGE):" \
+  "  docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image"
 
 check_writable() {
   local dir="$1"

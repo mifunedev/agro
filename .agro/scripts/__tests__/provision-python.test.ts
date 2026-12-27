@@ -59,12 +59,16 @@ describe("provision-python.sh", () => {
     expect(text).toContain("chown -R $SANDBOX_USER:$SANDBOX_USER");
   });
 
-  it("names the node replace route when uv is missing", () => {
+  it("points to the NEEDS-IMAGE replace route when uv is missing", () => {
     const text = script();
-    expect(text).toContain('"  agro node destroy <name> --keep-volume                      (registry sandbox)"');
-    expect(text).toContain('"  agro node destroy <name> --provider docker --keep-volume    (docker brain)"');
-    expect(text).toContain('"  agro node create --provider docker --name <name> --profile brain --volume <volume>"');
-    expect(text).not.toContain("node recreate");
+    expect(text).toContain(
+      '"the image installs it to /usr/local/bin/uv, so the node needs a new image; \'agro node recreate\' keeps the image."',
+    );
+    expect(text).toContain('"\'agro update\' prints the replace route for each kind of node (NEEDS-IMAGE):"');
+    expect(text).toContain('"  docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image"');
+    expect(text).not.toContain("node destroy");
+    expect(text).not.toContain("node create");
+    expect(text).not.toContain("node recreate <name>");
     expect(text).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
   });
 

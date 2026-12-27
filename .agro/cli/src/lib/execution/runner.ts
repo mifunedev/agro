@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+import { sourceDocsUrl } from "../docs.js";
 import { resolveProjectLayout } from "../layout.js";
 import { invokedFromImage } from "../install-kind.js";
 import { activeBin, AGRO_PRODUCT } from "../product.js";
@@ -64,9 +65,9 @@ function recoveryRoute(): string {
   const bin = activeBin();
   if (invokedFromImage()) {
     return (
-      `the sandbox image ships this CLI; move the node on the host: \`${bin} node destroy <name> --keep-volume\` for a registry sandbox or ` +
-      `\`${bin} node destroy <name> --provider docker --keep-volume\` for a docker brain, then ` +
-      `\`${bin} node create --provider docker --name <name> --profile brain --volume <volume>\``
+      `the sandbox image ships this CLI, so the node needs a new image; \`${bin} node recreate\` keeps the image; ` +
+      `\`${bin} update\` prints the replace route for each kind of node (NEEDS-IMAGE): ` +
+      `${sourceDocsUrl("docs/lifecycle-commands.md")}#needs-image-a-release-that-needs-a-new-image`
     );
   }
   return `run \`${AGRO_PRODUCT.bin} vendor\` to re-vendor the control-plane payload`;
