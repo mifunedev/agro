@@ -99,12 +99,21 @@ describe("checks/agro-rows.sh", () => {
     expect(block).toContain('[ -n "${AGRO_REF:-}" ]');
     expect(block).toContain(`ref_q=$(printf '%q' "$AGRO_REF")`);
     expect(block).toContain(
-      'in_sbx "git -C $bws fetch --quiet origin $ref_q && git -C $bws checkout --quiet --detach FETCH_HEAD && git -C $bws rev-parse FETCH_HEAD"',
+      `in_sbx "git -C $bws fetch --quiet origin $ref_q && git -C $bws checkout --quiet --detach FETCH_HEAD && git -C $bws rev-parse 'FETCH_HEAD^{commit}'"`,
     );
     expect(block).not.toContain("'$AGRO_REF'");
-    expect(block).toContain('in_sbx "git -C $bws rev-parse HEAD"');
     expect(block).toContain('[ "$head" = "$want" ]');
     expect(block).toContain('ref=$AGRO_REF@${head:0:7}');
+  });
+
+  it("checks the R05 brain workspace HEAD on every run and names its ref when AGRO_REF is unset", () => {
+    const text = source();
+    const start = text.indexOf('echo "== R05"');
+    const block = text.slice(start, text.indexOf('echo "== R02 R03 R01"', start));
+    expect(block).toContain('\n    head=$(in_sbx "git -C $bws rev-parse HEAD" 2>>/tmp/r05.log)\n');
+    expect(block).toContain('[[ "$head" =~ ^[0-9a-f]{40,64}$ ]]');
+    expect(block).toContain('ref=$(in_sbx "git -C $bws rev-parse --abbrev-ref HEAD" 2>>/tmp/r05.log)@${head:0:7}');
+    expect(block).toContain("if [ $ref_ok = 1 ]; then");
     expect(block).toContain('bws="$NODE_HOME/.agro/workspaces/harness"');
   });
 });
