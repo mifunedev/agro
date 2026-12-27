@@ -168,7 +168,7 @@
         "The section states the console role of each verb and the required console flags.",
         "The section states the end-to-end order and the rule that the app must exist before the fork.",
         "The section states that, after a promotion, `agro app list` on the fork can show the wrong URL.",
-        "`.agro/skills/agro/SKILL.md` \u00a7 Other verbs has one row for `app` and one row for `domain`. Each row links the new docs section. The file has 140 lines or fewer.",
+        "`.agro/skills/agro/SKILL.md` § Other verbs has one row for `app` and one row for `domain`. Each row links the new docs section. The file has 140 lines or fewer.",
         "`.agro/cli/README.md` has one row for each noun.",
         "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Added` that links the pull request or the issue.",
         "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0.",
@@ -264,5 +264,6 @@
       "commit": "8a9342ca"
     }
   ],
-  "pr": 1867
+  "pr": 1867,
+  "reviewed": "6d793c9870a9090aebbffc6d4b70a67d1bbba275"
 }

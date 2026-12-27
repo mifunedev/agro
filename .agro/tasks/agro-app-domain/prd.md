@@ -276,3 +276,11 @@ The operator answered questions 1 to 3 on 2026-12-26. `## Architectural Decision
 - [ ] No output, log, or evidence file holds a console token.
 
 ## Lessons
+
+- A confirmation prompt wrote to stdout, so `agro app delete web --json | jq` hid the question and broke the JSON. Evidence: the code review of #1867. Outcome: fixed in this PR (`f36ea9d9`).
+- An empty argument, for example an unset `"$APP"`, selected the default app. `agro app delete "" --yes` then deleted the default app. Evidence: the acceptance review of US-005. Outcome: fixed in this PR (`bd3d0d1e`).
+- Review finding: a delete or a remove whose success response has no record reports a failure. Outcome: dropped. agro-console v1.31.0 returns the record for each of these writes.
+- Review finding: `domain verify` exits 1 when the response has no `checks`. Outcome: dropped. agro-console v1.31.0 returns `checks` in each verify response.
+- Review finding: `promote` sends the revision that it read before the question. Outcome: dropped. The conflict protects the state that the operator confirmed, and the console keeps the source revision while a probe is pending.
+- A 4,000 byte limit on the hashed text kept the replay below its cap. Evidence: 3,362 bytes of growth and a cost of 12.6189 USD. Outcome: dropped, because the limit belongs to this task.
+- The signal tests of `slack-lock.test.ts` US-009 fail at times in a full run and pass alone. Evidence: `evidence/baseline.md`. Outcome: dropped as a known flake outside the change.
