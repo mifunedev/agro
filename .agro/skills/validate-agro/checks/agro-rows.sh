@@ -5,7 +5,7 @@ fails=0
 result() { echo "RESULT $1 $2 ${3:-}"; [ "$2" = FAIL ] && fails=$((fails+1)); return 0; }
 SUDO=""; [ "$(id -u)" = 0 ] || SUDO=sudo
 SBX=oh-hermes-mx
-CTR="agro-hand-$SBX"
+CTR="$SBX"
 if [ -d /opt/agro-seed ] && [ "$(ps -p 1 -o comm=)" = systemd ] && systemctl cat agro-bootstrap >/dev/null 2>&1; then MODE=image; else MODE=host; fi
 NODE_USER=""; NODE_HOME=""; HC=""
 resolve_node_user() {

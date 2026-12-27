@@ -15,7 +15,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Use the mounted home volume in `agro node recreate`, `fork`, and `destroy`. `destroy` of a docker hand removes that volume only when its labels name the hand ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Find a legacy `agro-hand-<name>` container by `<name>` in each `agro node` verb, and rename it to `<name>` on `agro node recreate` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Use the SSH host `<name>.agro-hands` for a new docker node from a brain container ([#1871](https://github.com/mifunedev/agro/pull/1871)).
-- Print a `next:` line with `agro update --version <version>` for a docker brain that gets a new host name on a kept home volume ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+- Print a `next:` line with `agro update --version <version>` for a docker brain with a new host name on a kept home volume ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 
 ## [0.57.0] - 2026-12-26
 

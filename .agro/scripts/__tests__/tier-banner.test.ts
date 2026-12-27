@@ -90,7 +90,7 @@ function lines(name: string, profile: string, volume: string, next: string): str
 
 const kept = (volume: string) => `volume: ${volume} → <home> (persists across recreate)`;
 const AGRO = ["node", "agro"];
-const HAND = { commands: AGRO, sshd: true, network: "agro-hands", name: "alpha", volume: "agro-hand-alpha" };
+const HAND = { commands: AGRO, sshd: true, network: "agro-hands", name: "alpha", volume: "alpha_workspace" };
 const BRAIN = { commands: AGRO, workspace: true, harness: true, socket: true, name: "main", volume: "main" };
 
 describe("tier banner", () => {
@@ -120,31 +120,31 @@ describe("tier banner", () => {
     ["on another network", "bridge"],
   ])("prints the hand profile and the next step of a hand %s", (_, network) => {
     const hand = { ...HAND, network };
-    expect(banner(hand)).toBe(lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"));
+    expect(banner(hand)).toBe(lines("alpha", "hand", kept("alpha_workspace"), "agro workspace create"));
     expect(banner({ ...hand, workspace: true, harness: true })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --provider docker --profile brain (on the host)"),
+      lines("alpha", "hand", kept("alpha_workspace"), "agro node recreate alpha --provider docker --profile brain (on the host)"),
     );
   });
 
   it("prints the hand profile on a fork of a brain with a regular file at the Docker socket path", () => {
     expect(banner({ ...HAND, socket: "regular file" })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"),
+      lines("alpha", "hand", kept("alpha_workspace"), "agro workspace create"),
     );
   });
 
   it("prints the hand profile and the workspace step on a hand with no workspace", () => {
-    expect(banner(HAND)).toBe(lines("alpha", "hand", kept("agro-hand-alpha"), "agro workspace create"));
+    expect(banner(HAND)).toBe(lines("alpha", "hand", kept("alpha_workspace"), "agro workspace create"));
   });
 
   it("prints the harness step on a hand with a workspace and no harness", () => {
     expect(banner({ ...HAND, workspace: true })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro harness install <harness>"),
+      lines("alpha", "hand", kept("alpha_workspace"), "agro harness install <harness>"),
     );
   });
 
   it("prints the graduation step on a hand with a workspace and a harness", () => {
     expect(banner({ ...HAND, workspace: true, harness: true })).toBe(
-      lines("alpha", "hand", kept("agro-hand-alpha"), "agro node recreate alpha --provider docker --profile brain (on the host)"),
+      lines("alpha", "hand", kept("alpha_workspace"), "agro node recreate alpha --provider docker --profile brain (on the host)"),
     );
   });
 
@@ -186,8 +186,8 @@ describe("tier banner", () => {
   });
 
   it("names the node from the hostname when SANDBOX_NAME is unset", () => {
-    expect(banner({ hostname: "agro-hand-beta", volume: "agro-hand-beta" })).toBe(
-      lines("agro-hand-beta", "base", kept("agro-hand-beta"), "npm i -g @mifune/agro"),
+    expect(banner({ hostname: "beta", volume: "beta_workspace" })).toBe(
+      lines("beta", "base", kept("beta_workspace"), "npm i -g @mifune/agro"),
     );
   });
 

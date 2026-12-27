@@ -341,9 +341,12 @@ describe("agro skill", () => {
   it("states the accepted brain host names, the bridge rule, and the hand SSH key", () => {
     const prerequisites = node.slice(node.indexOf("## Prerequisites"), node.indexOf("## Execute"));
     expect.soft(prerequisites).toContain("the first 12 characters of the container id");
-    expect.soft(prerequisites).toContain("`agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --profile brain` set.");
-    expect.soft(prerequisites).toContain("the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount");
-    expect.soft(prerequisites).toContain("Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network, or `agro-hands` as its only network.");
+    expect.soft(prerequisites).toContain("The container name, which `agro node create --profile brain` and `agro node recreate <hand> --profile brain` set.");
+    expect.soft(prerequisites).toContain("The container name is `<name>`, or `agro-hand-<name>` for a legacy brain.");
+    expect.soft(prerequisites).toContain("the container name, the configured host name, the labels `agro.hand=1` and `agro.hand.name=<name>`, and the Docker socket mount");
+    expect.soft(prerequisites).toContain("`agro` 0.57.0 or older rejects the host name `<name>`. Run the `agro update` command");
+    expect.soft(node).toContain("`<user>@<name>.agro-hands`, `<user>@agro-hand-<name>` for a legacy container, or `<user>@127.0.0.1`");
+    expect.soft(prerequisites).toContain("Only a brain container whose host name is its container name can use the default `bridge` network, or `agro-hands` as its only network.");
     expect.soft(prerequisites).toContain("Each other brain container needs a user-defined Docker network other than `agro-hands`, without `internal: true`.");
     expect.soft(prerequisites).toContain("The provider refuses `host`, `none`, and a brain with only internal networks (egress mode) for each host name.");
     expect.soft(prerequisites).toContain("the CLI exits 1 and prints the `ssh-keygen` command");

@@ -365,6 +365,9 @@ describe("destroy help", () => {
     expect(text).not.toMatch(/\bmake\b/);
     expect(text).toContain("--keep-volume");
     expect(text).toContain("keeps the volumes");
+    expect(text.replace(/\s+/g, " ")).toContain(
+      "--profile brain --volume <volume>`. <volume> is the kept home volume: <name>_workspace, or agro-hand-<name> for a brain from an older CLI.",
+    );
   });
 
   it("describes only agro node destroy, with --yes and -y, and names no alias", () => {
