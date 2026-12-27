@@ -23,6 +23,10 @@ Status: DRAFT
 - [ ] A brain container refuses each verb on itself by its node name, for the new form and for the legacy form.
 - [ ] In container mode, the SSH host of a new container is `<name>.agro-hands`. The SSH host of a legacy container stays `agro-hand-<name>`.
 - [ ] `create --profile brain --volume <volume>` and `recreate` of a legacy brain print one `next:` line that names `agro update --version <CLI version>` in the brain.
+- [ ] A new docker node name has 2 characters or more. `recreate` of a legacy node with a name of 1 character exits 1 before it stops the node.
+- [ ] `recreate --profile brain` prints the `next:` line also when the container already has the plain name.
+- [ ] `recreate` prints the size of the measured limits.
+- [ ] In container mode, `docker run` sets the network alias `<name>.agro-hands`.
 - [ ] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
 - [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`.
 
@@ -37,7 +41,7 @@ Status: DRAFT
 - [ ] `create` and `fork` without `--volume` exit 1 before any change when the volume `<name>_workspace` or `agro-hand-<name>` exists. The error names the volume that exists and a remedy that works.
 - [ ] `recreate` of a node keeps the volume that the old container mounts, for `<name>_workspace`, `agro-hand-<name>`, and a volume from `--volume`.
 - [ ] `fork` copies from the volume that the source container mounts.
-- [ ] `destroy` removes only a volume that the node mounts and whose labels name the node. A volume without these labels stays.
+- [ ] `destroy` of a hand removes only a volume that `create` or `fork` made for that hand. A volume that `--volume` mounted stays, also after a recreate and with matching labels.
 - [ ] `destroy` of a brain removes the mounted volume, and `--keep-volume` keeps it, as before.
 - [ ] No verb renames, copies, or relabels an existing volume, except the copy that `fork` makes.
 - [ ] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
@@ -107,7 +111,7 @@ A new home volume has the name `<name>_workspace`, the form that the earlier san
 
 - The label `agro.hand.name` is the source of truth. A container name is valid when it equals `<name>` or `agro-hand-<name>`.
 - The mounts of the container are the source of truth for the home volume of an existing node. The default name applies only at create time.
-- The volume labels name the owner node. The `destroy` verb removes a hand volume only when these labels name the hand. A sandbox volume has no node labels and stays.
+- The volume labels name the owner node. A container label records that `--volume` mounted the home. The `destroy` verb of a hand removes the volume only when the volume labels name the hand and the container label is absent.
 - The operator chose the `<name>_workspace` default on 2026-12-27.
 - The SSH host uses the Docker DNS form `<container>.<network>`. SSH reads a name of digits, for example `123456`, as an IP address. A generated name can have only digits.
 - A CLI at 0.57.0 or older in a kept home rejects the new host name of the brain. The `next:` line tells the operator to update the CLI in that home.

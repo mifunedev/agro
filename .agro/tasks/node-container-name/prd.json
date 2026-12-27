@@ -23,11 +23,15 @@
         "A brain container refuses each verb on itself by its node name, for the new form and for the legacy form.",
         "In container mode, the SSH host of a new container is `<name>.agro-hands`. The SSH host of a legacy container stays `agro-hand-<name>`.",
         "`create --profile brain --volume <volume>` and `recreate` of a legacy brain print one `next:` line that names `agro update --version <CLI version>` in the brain.",
+        "A new docker node name has 2 characters or more. `recreate` of a legacy node with a name of 1 character exits 1 before it stops the node.",
+        "`recreate --profile brain` prints the `next:` line also when the container already has the plain name.",
+        "`recreate` prints the size of the measured limits.",
+        "In container mode, `docker run` sets the network alias `<name>.agro-hands`.",
         "`pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.",
         "`CHANGELOG.md` has an entry under `## [Unreleased]`."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Executed by the advisor in the brain: pnpm run typecheck exit 0; pnpm test exit 0 (5764 passed, 8 skipped). Each behavior criterion has a unit test with a Docker fake. Reasoned: exit status 1 follows from the shared provider error path. US-004 proves the behavior on real containers.",
       "dependsOn": [],
       "files": [
@@ -40,7 +44,8 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "cf80c731"
+      "commit": "cf80c731",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -52,14 +57,14 @@
         "`create` and `fork` without `--volume` exit 1 before any change when the volume `<name>_workspace` or `agro-hand-<name>` exists. The error names the volume that exists and a remedy that works.",
         "`recreate` of a node keeps the volume that the old container mounts, for `<name>_workspace`, `agro-hand-<name>`, and a volume from `--volume`.",
         "`fork` copies from the volume that the source container mounts.",
-        "`destroy` removes only a volume that the node mounts and whose labels name the node. A volume without these labels stays.",
+        "`destroy` of a hand removes only a volume that `create` or `fork` made for that hand. A volume that `--volume` mounted stays, also after a recreate and with matching labels.",
         "`destroy` of a brain removes the mounted volume, and `--keep-volume` keeps it, as before.",
         "No verb renames, copies, or relabels an existing volume, except the copy that `fork` makes.",
         "`pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.",
         "`CHANGELOG.md` has an entry under `## [Unreleased]`."
       ],
       "priority": 2,
-      "passes": true,
+      "passes": false,
       "notes": "Executed by the advisor in the brain: pnpm run typecheck exit 0; pnpm test exit 0 (5788 passed, 8 skipped). Each behavior criterion has a unit test with a Docker fake. Reasoned: the read-only fork source mount, because cp -a only reads the source.",
       "dependsOn": [
         "US-001"
@@ -74,7 +79,8 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "da49b4bc"
+      "commit": "da49b4bc",
+      "rounds": 1
     },
     {
       "id": "US-003",
