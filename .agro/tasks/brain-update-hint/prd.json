@@ -19,8 +19,8 @@
         "`pnpm exec vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "2a3757e9: imageRoute takes target; docker brain route starts with on the host: agro update --version <target>; help text and docs:829 show <version>; console and hand routes unchanged (reasoned from the diff); CHANGELOG Fixed entry. Executed: hands.test.ts + docs-reference vitest 437/437 exit 0; failing-first 2 failed; grep for on the host: copy the flags printed nothing; typecheck exit 0. docs +38 bytes.",
+      "passes": true,
+      "notes": "2a3757e9: imageRoute takes target; docker brain route starts with on the host: agro update --version <target>; help text and docs:829 show <version>; console and hand routes unchanged (reasoned from the diff); CHANGELOG Fixed entry. Executed: hands.test.ts + docs-reference vitest 437/437 exit 0; failing-first 2 failed; grep for on the host: copy the flags printed nothing; typecheck exit 0. docs +38 bytes. Round 1 4f43c53c (review nit): Updates help rewrapped to at most 79 characters, no word changed; executed: 437/437 and typecheck exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/hands.ts",
@@ -28,7 +28,7 @@
         "docs/lifecycle-commands.md",
         "CHANGELOG.md"
       ],
-      "commit": "2a3757e9",
+      "commit": "4f43c53c",
       "rounds": 1
     },
     {
