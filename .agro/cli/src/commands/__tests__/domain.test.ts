@@ -108,6 +108,7 @@ describe("runDomain usage", () => {
     for (const verb of ["add", "list", "verify", "remove"]) expect(stdout).toContain(`domain ${verb}`);
     expect(stdout.toLowerCase()).not.toContain("certificate");
     expect(stdout).toContain("The verbs need operator authority.");
+    expect(stdout).toContain("or with `--json`, it needs `--yes`");
     expect(stdout).not.toContain("the brain token, or");
   });
 
@@ -375,9 +376,19 @@ describe("runDomain remove", () => {
     expect(result.stdout).toBe("removed domain shop.example.com from node otter\n");
   });
 
-  it("removes after a yes answer and prints one JSON object", async () => {
-    const { run } = harness([...reads, removed], { confirm: async () => true });
+  it("refuses remove --json without --yes before any request", async () => {
+    const { run, sent, questions } = harness([], { confirm: async () => true });
     const result = await run("remove", "shop.example.com", "--node", "otter", "--json");
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe("agro domain remove: remove --json needs --yes or -y, because stdout carries only JSON\n");
+    expect(sent).toEqual([]);
+    expect(questions).toEqual([]);
+  });
+
+  it("removes with --yes and prints one JSON object", async () => {
+    const { run } = harness([...reads, removed], { confirm: async () => true });
+    const result = await run("remove", "shop.example.com", "--node", "otter", "--json", "--yes");
     expect(result.code).toBe(0);
     expect(JSON.parse(result.stdout)).toMatchObject({ node: NODE_ID, domain: "shop.example.com", state: "detached" });
   });

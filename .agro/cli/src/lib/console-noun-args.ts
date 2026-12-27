@@ -51,7 +51,7 @@ export function nounDeps(): NounDeps {
     fetch: (input, init) => globalThis.fetch(input, init),
     ...consoleSessionDeps(),
     confirm: (question) => prompt.confirm(question, false),
-    interactive: () => process.stdin.isTTY === true,
+    interactive: () => process.stdin.isTTY === true && process.stdout.isTTY === true,
   };
 }
 
@@ -148,8 +148,9 @@ export function startNoun<V extends string>(
   const { args } = parsed;
   const refused = noun.check(verb, args);
   if (refused !== undefined) return { ok: false, code: failed(io, prefix, refused) };
-  if (noun.confirmed.includes(verb) && !args.yes && !deps.interactive()) {
-    return { ok: false, code: failed(io, prefix, `${verb} needs --yes or -y in a non-interactive run`) };
+  if (noun.confirmed.includes(verb) && !args.yes) {
+    if (args.json) return { ok: false, code: failed(io, prefix, `${verb} --json needs --yes or -y, because stdout carries only JSON`) };
+    if (!deps.interactive()) return { ok: false, code: failed(io, prefix, `${verb} needs --yes or -y in a non-interactive run`) };
   }
   const session = openConsoleSession(io, deps, args.operator);
   if (!session.ok) {

@@ -106,6 +106,7 @@ describe("runApp usage", () => {
     const { run } = harness([]);
     const { stdout } = await run("--help");
     expect(stdout).toContain("The verbs need operator authority.");
+    expect(stdout).toContain("or with `--json`, they need `--yes`");
     expect(stdout).not.toContain("the brain token, or");
   });
 
@@ -301,7 +302,20 @@ describe("runApp delete", () => {
     expect(result.stdout).toBe("deleted app web on node otter\n");
   });
 
-  it("deletes after a yes answer", async () => {
+  it.each([
+    ["delete", "web", "--node", "otter", "--json"],
+    ["promote", "web", "--node", "otter", "--to", "otter-2", "--json"],
+  ])("refuses %s --json without --yes before any request", async (...args) => {
+    const { run, sent, questions } = harness([], { confirm: async () => true });
+    const result = await run(...args);
+    expect(result.code).toBe(1);
+    expect(result.stdout).toBe("");
+    expect(result.stderr).toBe(`agro app ${args[0]}: ${args[0]} --json needs --yes or -y, because stdout carries only JSON\n`);
+    expect(sent).toEqual([]);
+    expect(questions).toEqual([]);
+  });
+
+  it("deletes with --yes and prints one JSON object", async () => {
     const { run, sent } = harness(
       [
         { status: 200, body: NODE },
@@ -310,7 +324,7 @@ describe("runApp delete", () => {
       ],
       { confirm: async () => true },
     );
-    const result = await run("delete", "--node", "otter", "--json");
+    const result = await run("delete", "--node", "otter", "--json", "--yes");
     expect(result.code).toBe(0);
     expect(sent[2]).toEqual({ method: "DELETE", path: `/api/nodes/${NODE_ID}/app`, body: { revision: 3 } });
     expect(JSON.parse(result.stdout)).toMatchObject({ node: NODE_ID, name: "", url: "https://otter.apps.example" });

@@ -31,6 +31,7 @@ CNAME record and a TXT record: create both at your DNS provider, then run
 \`verify\`. \`verify\` exits 0 only when the console finds both records. The
 domain serves traffic only when its state is active and the app is public.
 \`remove\` asks for confirmation; \`--yes\` or \`-y\` skips the question.
+Without a terminal on stdin and stdout, or with \`--json\`, it needs \`--yes\`.
 
 ${operatorAuthorityHelp(bin)}`;
 }

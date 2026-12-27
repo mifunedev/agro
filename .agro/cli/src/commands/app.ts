@@ -44,7 +44,8 @@ each verb acts on the default app of the node. \`create\` makes a private app.
 \`publish\` makes it public and \`unpublish\` makes it private again.
 \`promote\` moves the app and its domains to a fork of the node; the console
 offers no promotion back. \`delete\` and \`promote\` ask for confirmation;
-\`--yes\` or \`-y\` skips the question.
+\`--yes\` or \`-y\` skips the question. Without a terminal on stdin and stdout,
+or with \`--json\`, they need \`--yes\`.
 
 Each verb reads the app revision before a write. Only \`promote\` sends its
 write again, every 2 seconds for up to 20 seconds while the console reports a
