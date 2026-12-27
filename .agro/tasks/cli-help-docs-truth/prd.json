@@ -1,0 +1,56 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1858-cli-help-docs-truth",
+  "description": "Make the README, the node help summary, and the console adapter prose match the CLI",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Correct the README, the node help summary, and the console user prose",
+      "description": "As an operator, I want the docs and the help to match the CLI so that each copied command works.",
+      "acceptanceCriteria": [
+        "`README.md` has no `--docker-socket`. Lines 71 and 78 name `agro node create --provider docker --profile brain` (line 78 keeps `--name <name>`).",
+        "The `node` line of the top-level help in `.agro/cli/src/cli.ts` lists each verb of `NODE_VERBS` in `.agro/cli/src/command-table.ts`, including `recreate`, `describe`, and `lifecycle`.",
+        "A new case in `.agro/cli/src/__tests__/cli-first-help.test.ts` fails when a verb of `NODE_VERBS` is absent from the `node` line of the top-level help. The case fails on the parent commit and passes after the change.",
+        "`.agro/skills/validate-agro/references/providers.md` and every other hashed routing file stay unchanged. The `/agro` skill PR changes the line 69 prose, because that PR carries the replay (amended 2026-12-26).",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that links this PR.",
+        "`pnpm run typecheck` exits 0, and `pnpm exec vitest run .agro/cli/src/__tests__/cli-first-help.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Round 1: providers.md edit reverted (hashed routing file; sandbox-routing.test.ts failed \"stale source: instructionSha256\"); moved to the /agro skill PR. Executed by advisor: README grep --docker-socket exit 1; cli.ts node line lists 14 NODE_VERBS; new cli-first-help case (worker: exit 1 before cli.ts fix, exit 0 after); providers.md and hashed files unchanged (git diff empty); CHANGELOG Fixed entry links #1859; pnpm run typecheck exit 0; vitest cli-first-help, validate-agro-skill, docs-reference, docs, sandbox-routing: 85/85 exit 0.",
+      "dependsOn": [],
+      "files": [
+        "README.md",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/skills/validate-agro/references/providers.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "e8b08844",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the changed help so that I can see the new summary without a build.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/cli-help-docs-truth/evidence/manual-review.md` holds the output of `pnpm --dir .agro/cli run build` and `node .agro/cli/dist/agro.js --help`, run in the task worktree, with the `node` line that lists 14 verbs.",
+        "The transcript holds the output of `git grep -n -- '--docker-socket' README.md` with exit status 1."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by advisor (read transcript 5a5a79a9): build exit 0; agro --help exit 0 with the node line listing 14 verbs; git grep --docker-socket README.md exit 1.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/cli-help-docs-truth/evidence/manual-review.md"
+      ],
+      "commit": "5a5a79a9"
+    }
+  ],
+  "pr": 1859,
+  "reviewed": "f397114a"
+}

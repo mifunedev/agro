@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { AGRO_PRODUCT, resolveProduct } from "../lib/product.js";
+import { NODE_VERBS } from "../command-table.js";
 
 vi.mock("../cli.js", async (importOriginal) => {
   const original = process.exit;
@@ -45,6 +46,13 @@ describe("cli-first help — the single agro identity", () => {
   it("top-level help lists the node noun", () => {
     const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
     expect(text).toMatch(/^ {2}agro node <args\.\.\.> +\S/m);
+  });
+
+  it("top-level help lists every node verb on the node line", () => {
+    const text = captureStdout(() => printAgroHelp(AGRO_PRODUCT));
+    const nodeLine = text.split("\n").find((line) => /^ {2}agro node <args\.\.\.> /.test(line)) ?? "";
+    const listed = nodeLine.match(/\(([^)]*)\)\s*$/)?.[1].split("|") ?? [];
+    expect([...listed].sort()).toEqual([...NODE_VERBS].sort());
   });
 
   it("top-level help lists clipboard without advertising the private server", () => {
