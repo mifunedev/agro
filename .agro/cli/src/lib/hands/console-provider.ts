@@ -127,7 +127,7 @@ function outOfRangeLine(minutes: IdleTimeoutSetting, scope: string, hand: string
   return `--idle-timeout ${idleTimeoutLabel(minutes)} is outside the allowed range for ${scope}; run agro node lifecycle ${hand} --operator to see the range`;
 }
 
-function isOperatorRefusal(result: { status?: number; code?: string }): boolean {
+export function isOperatorRefusal(result: { status?: number; code?: string }): boolean {
   return result.status === 403 && result.code !== undefined && BRAIN_AUTHORITY_REFUSALS.includes(result.code);
 }
 
