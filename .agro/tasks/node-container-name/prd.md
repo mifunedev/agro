@@ -10,25 +10,25 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `create --name agro-sbx-local` starts a container with `--name agro-sbx-local` and `--hostname agro-sbx-local` for the profiles `base`, `hand`, and `brain`.
-- [ ] `create` and `fork` keep the fork image name `agro-hand-<name>:fork-<owner value>`.
-- [ ] `list`, `resolve`, `pause`, `resume`, `recreate`, `fork`, and `destroy` find a legacy container `agro-hand-<name>` by the reference `<name>`.
-- [ ] A verb with the reference `foo` never acts on a container whose label `agro.hand.name` is not `foo`. A test covers a node named `agro-hand-foo` and an absent node `foo`.
-- [ ] A verb with the reference `postgres` refuses an unlabeled container `postgres` and changes nothing. If a labeled legacy container `agro-hand-postgres` also exists, the verb acts on the legacy container.
-- [ ] `create` and `fork` exit 1 before any change when a container has the name `<name>` or `agro-hand-<name>`. A container id that starts with `<name>` is not a collision.
-- [ ] `recreate` of a legacy container starts the new container as `<name>`, keeps the home volume, and removes the old container.
-- [ ] `recreate` of a legacy container exits 1 before it stops the node when another container has the name `<name>`.
-- [ ] `recreate` restores an interrupted backup of each form, `<name>-recreate-old` and `agro-hand-<name>-recreate-old`, to the original container name.
-- [ ] A brain container identifies itself by the host name `<name>` and by the legacy host name `agro-hand-<name>`. The identity check still needs the matching container name, the label `agro.hand=1`, and the Docker socket mount.
-- [ ] A brain container refuses each verb on itself by its node name, for the new form and for the legacy form.
-- [ ] In container mode, the SSH host of a new container is `<name>.agro-hands`. The SSH host of a legacy container stays `agro-hand-<name>`.
-- [ ] `create --profile brain --volume <volume>` and `recreate` of a legacy brain print one `next:` line that names `agro update --version <CLI version>` in the brain.
-- [ ] A new docker node name has 2 characters or more. `recreate` of a legacy node with a name of 1 character exits 1 before it stops the node.
-- [ ] `recreate --profile brain` prints the `next:` line also when the container already has the plain name.
-- [ ] `recreate` prints the size of the measured limits.
-- [ ] In container mode, `docker run` sets the network alias `<name>.agro-hands`.
-- [ ] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
-- [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`.
+- [x] `create --name agro-sbx-local` starts a container with `--name agro-sbx-local` and `--hostname agro-sbx-local` for the profiles `base`, `hand`, and `brain`.
+- [x] `create` and `fork` keep the fork image name `agro-hand-<name>:fork-<owner value>`.
+- [x] `list`, `resolve`, `pause`, `resume`, `recreate`, `fork`, and `destroy` find a legacy container `agro-hand-<name>` by the reference `<name>`.
+- [x] A verb with the reference `foo` never acts on a container whose label `agro.hand.name` is not `foo`. A test covers a node named `agro-hand-foo` and an absent node `foo`.
+- [x] A verb with the reference `postgres` refuses an unlabeled container `postgres` and changes nothing. If a labeled legacy container `agro-hand-postgres` also exists, the verb acts on the legacy container.
+- [x] `create` and `fork` exit 1 before any change when a container has the name `<name>` or `agro-hand-<name>`. A container id that starts with `<name>` is not a collision.
+- [x] `recreate` of a legacy container starts the new container as `<name>`, keeps the home volume, and removes the old container.
+- [x] `recreate` of a legacy container exits 1 before it stops the node when another container has the name `<name>`.
+- [x] `recreate` restores an interrupted backup of each form, `<name>-recreate-old` and `agro-hand-<name>-recreate-old`, to the original container name.
+- [x] A brain container identifies itself by the host name `<name>` and by the legacy host name `agro-hand-<name>`. The identity check still needs the matching container name, the label `agro.hand=1`, and the Docker socket mount.
+- [x] A brain container refuses each verb on itself by its node name, for the new form and for the legacy form.
+- [x] In container mode, the SSH host of a new container is `<name>.agro-hands`. The SSH host of a legacy container stays `agro-hand-<name>`.
+- [x] `create --profile brain --volume <volume>` and `recreate` of a legacy brain print one `next:` line that names `agro update --version <CLI version>` in the brain.
+- [x] A new docker node name has 2 characters or more. `recreate` of a legacy node with a name of 1 character exits 1 before it stops the node.
+- [x] `recreate --profile brain` prints the `next:` line also when the container already has the plain name.
+- [x] `recreate` prints the size of the measured limits.
+- [x] In container mode, `docker run` sets the network alias `<name>.agro-hands`.
+- [x] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
+- [x] `CHANGELOG.md` has an entry under `## [Unreleased]`.
 
 ### US-002: The default home volume is `<name>_workspace`
 
@@ -36,16 +36,16 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `create` without `--volume`, and `fork`, create the volume `<name>_workspace` with the labels `agro.hand=1` and `agro.hand.name=<name>`.
-- [ ] `create --name <name> --volume <name>_workspace` mounts that volume and does not report a name collision.
-- [ ] `create` and `fork` without `--volume` exit 1 before any change when the volume `<name>_workspace` or `agro-hand-<name>` exists. The error names the volume that exists and a remedy that works.
-- [ ] `recreate` of a node keeps the volume that the old container mounts, for `<name>_workspace`, `agro-hand-<name>`, and a volume from `--volume`.
-- [ ] `fork` copies from the volume that the source container mounts.
-- [ ] `destroy` of a hand removes only a volume that `create` or `fork` made for that hand. A volume that `--volume` mounted stays, also after a recreate and with matching labels.
-- [ ] `destroy` of a brain removes the mounted volume, and `--keep-volume` keeps it, as before.
-- [ ] No verb renames, copies, or relabels an existing volume, except the copy that `fork` makes.
-- [ ] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
-- [ ] `CHANGELOG.md` has an entry under `## [Unreleased]`.
+- [x] `create` without `--volume`, and `fork`, create the volume `<name>_workspace` with the labels `agro.hand=1` and `agro.hand.name=<name>`.
+- [x] `create --name <name> --volume <name>_workspace` mounts that volume and does not report a name collision.
+- [x] `create` and `fork` without `--volume` exit 1 before any change when the volume `<name>_workspace` or `agro-hand-<name>` exists. The error names the volume that exists and a remedy that works.
+- [x] `recreate` of a node keeps the volume that the old container mounts, for `<name>_workspace`, `agro-hand-<name>`, and a volume from `--volume`.
+- [x] `fork` copies from the volume that the source container mounts.
+- [x] `destroy` of a hand removes only a volume that `create` or `fork` made for that hand. A volume that `--volume` mounted stays, also after a recreate and with matching labels.
+- [x] `destroy` of a brain removes the mounted volume, and `--keep-volume` keeps it, as before.
+- [x] No verb renames, copies, or relabels an existing volume, except the copy that `fork` makes.
+- [x] `pnpm run typecheck` and `pnpm test` exit 0, apart from baseline failures.
+- [x] `CHANGELOG.md` has an entry under `## [Unreleased]`.
 
 ### US-003: The docs, skills, and validation checks state the new name
 
@@ -53,12 +53,12 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `docs/lifecycle-commands.md` states the container name `<name>`, the volume name `<name>_workspace`, both legacy forms, and the `recreate` rename.
-- [ ] `docs/lifecycle-commands.md` tells the operator to run `agro update` in a brain that keeps its home volume.
-- [ ] `.agro/skills/agro/references/node.md` states both brain host names and the SSH host `<name>.agro-hands`.
-- [ ] `.agro/skills/validate-agro/checks/agro-rows.sh` sets `CTR="$SBX"`.
-- [ ] Each remaining `agro-hand-` match in `docs/` and `.agro/skills/` names a fork image, a legacy volume, or a legacy container.
-- [ ] `pnpm test` exits 0, apart from baseline failures.
+- [x] `docs/lifecycle-commands.md` states the container name `<name>`, the volume name `<name>_workspace`, both legacy forms, and the `recreate` rename.
+- [x] `docs/lifecycle-commands.md` tells the operator to run `agro update` in a brain that keeps its home volume.
+- [x] `.agro/skills/agro/references/node.md` states both brain host names and the SSH host `<name>.agro-hands`.
+- [x] `.agro/skills/validate-agro/checks/agro-rows.sh` sets `CTR="$SBX"`.
+- [x] Each remaining `agro-hand-` match in `docs/` and `.agro/skills/` names a fork image, a legacy volume, or a legacy container.
+- [x] `pnpm test` exits 0, apart from baseline failures.
 
 ### US-004: A live run proves the name on real containers
 
@@ -66,13 +66,13 @@ Status: APPROVED
 
 **Acceptance Criteria:**
 
-- [ ] `.agro/tasks/node-container-name/evidence/manual-review.md` records a created node whose `docker ps` name equals its node name.
-- [ ] The transcript records a legacy node, made by the released CLI 0.57.0, that `list` shows and that `recreate` renames.
-- [ ] The transcript records that a marker file in the home volume survives the rename, and that the legacy volume keeps its name.
-- [ ] The transcript records a new node with the volume `<name>_workspace`. The transcript also records a second node that mounts a kept volume of that form.
-- [ ] The transcript records a name collision refusal and its exit status.
-- [ ] The transcript records a brain container that lists nodes and reaches a hand over SSH.
-- [ ] The run deletes each container, volume, and image that it creates, and touches no other container.
+- [x] `.agro/tasks/node-container-name/evidence/manual-review.md` records a created node whose `docker ps` name equals its node name.
+- [x] The transcript records a legacy node, made by the released CLI 0.57.0, that `list` shows and that `recreate` renames.
+- [x] The transcript records that a marker file in the home volume survives the rename, and that the legacy volume keeps its name.
+- [x] The transcript records a new node with the volume `<name>_workspace`. The transcript also records a second node that mounts a kept volume of that form.
+- [x] The transcript records a name collision refusal and its exit status.
+- [x] The transcript records a brain container that lists nodes and reaches a hand over SSH.
+- [x] The run deletes each container, volume, and image that it creates, and touches no other container.
 
 ## Summary
 
@@ -149,9 +149,9 @@ None
 
 ## Acceptance Criteria
 
-- [ ] A new docker node has a container name and a host name that equal its node name.
-- [ ] A legacy node works with each verb before a recreate and has the plain name after a recreate.
-- [ ] Each verb leaves every container other than the named node unchanged.
+- [x] A new docker node has a container name and a host name that equal its node name.
+- [x] A legacy node works with each verb before a recreate and has the plain name after a recreate.
+- [x] Each verb leaves every container other than the named node unchanged.
 - [ ] CI is green on the pull request.
 
 ## Lessons

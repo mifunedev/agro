@@ -32,7 +32,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Executed by the advisor: typecheck exit 0; pnpm test has 5799 passed and 1 failed (sandbox-routing, owned by US-003). Live sections A to J of evidence/live.log. Reasoned: the Podman alias, tested only as an argument.",
+      "notes": "Executed by the advisor at 7979db15: typecheck exit 0; pnpm test exit 0 with 5808 passed. Live sections A to J, N and O of evidence/live.log. Reasoned: the Podman alias, tested only as an argument.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/lib/hands/docker-provider.ts",
@@ -44,7 +44,7 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "39ce6c6f",
+      "commit": "a803e6ba",
       "rounds": 1
     },
     {
@@ -65,7 +65,7 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Executed by the advisor: unit tests as US-001, and live sections A, B, D, H, I and K of evidence/live.log.",
+      "notes": "Executed by the advisor at 7979db15: unit tests as US-001. Live sections A, B, D, H, I, K and Q of evidence/live.log.",
       "dependsOn": [
         "US-001"
       ],
@@ -79,8 +79,8 @@
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "39ce6c6f",
-      "rounds": 1
+      "commit": "a803e6ba",
+      "rounds": 2
     },
     {
       "id": "US-003",
@@ -95,8 +95,8 @@
         "`pnpm test` exits 0, apart from baseline failures."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor: pnpm test exit 0 at 7979db15, with the routing record of evidence/replay.md. Three grading rounds compared the docs, the help, and the skills with the code.",
       "dependsOn": [
         "US-002"
       ],
@@ -111,7 +111,8 @@
         ".agro/cli/src/__tests__/cli.test.ts",
         "CHANGELOG.md",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
-      ]
+      ],
+      "commit": "7979db15"
     },
     {
       "id": "US-004",
@@ -128,7 +129,7 @@
       ],
       "priority": 4,
       "passes": true,
-      "notes": "Executed by the advisor on the host at 39ce6c6f. evidence/manual-review.md and evidence/live.log. The before and after lists of containers, volumes, and images are equal.",
+      "notes": "Executed by the advisor on the host with the build of a803e6ba. evidence/manual-review.md and evidence/live.log. The before and after lists of containers, volumes, and images are equal.",
       "dependsOn": [
         "US-003"
       ],
@@ -139,5 +140,5 @@
     }
   ],
   "pr": 1871,
-  "reviewed": "39ce6c6f0763100dc1cc0b7d0e5d5653d18a8a96"
+  "reviewed": "7979db155bb28124c8276321a827841db7c0c7d3"
 }

@@ -4,10 +4,8 @@ Closes #1870
 
 - [x] US-001: The docker provider uses the node name as the container name
 - [x] US-002: The default home volume is `<name>_workspace`
-- [ ] US-003: The docs, skills, and validation checks state the new name
+- [x] US-003: The docs, skills, and validation checks state the new name
 - [x] US-004: A live run proves the name on real containers
-
-US-003 stays unchecked, because its routing record needs the replay that the operator approved. The replay runs after the grading.
 
 ## What the issue asked for
 
@@ -157,9 +155,11 @@ No decision stays open.
 - `pnpm run lint`: exit 0. The root script prints `No root lint configured`.
 - `pnpm run typecheck`: exit 0.
 - `pnpm run build`: exit 0.
-- `pnpm test`: 5807 passed, 8 skipped, 1 failed. The failure is the routing record of `sandbox-routing.test.ts`. The approved replay runs after the grading.
+- `pnpm test`: exit 0, with 5808 passed and 8 skipped.
+- Sandbox-routing replay: all 17 cases match, for 13.01 USD of the approved 14 USD.
+- Grading with 3 independent graders in each round: mean 0.926, 0.955, and 0.950. The last round is inside the grader spread.
 - Unit tests, without a live run: a renamed legacy hand in container mode, with its new SSH host and the `fetch` remedy. Also `destroy` of a hand from CLI 0.57.0, which has no mount label.
-- `/code-review high`: pass 1 gave 4 findings, and this PR fixes each one. Pass 2 at `39ce6c6f` gave no finding. The grading then found one path that deleted a kept volume, and `a803e6ba` fixes it. PASS3
+- `/code-review high`: pass 1 gave 4 findings, and this PR fixes each one. Pass 2 at `39ce6c6f` gave no finding. The grading then found one path that deleted a kept volume, and `a803e6ba` fixes it. Pass 3 on the commits after `39ce6c6f` gave no finding.
 - Live run on Docker: each section passed, and the lists of containers, volumes, and images are equal before and after.
 
 ## Lessons
@@ -174,8 +174,8 @@ No decision stays open.
 - [x] Title is `FROM <source-branch> TO <target-branch>`
 - [x] Base branch is the repository's integration branch
 - [x] Closing keyword links every issue this PR completes
-- [ ] Every acceptance criterion in the linked issue is met
+- [x] Every acceptance criterion in the linked issue is met
 - [x] Tests written **before** implementation (TDD)
-- [ ] The repository's lint, typecheck, test, and build commands pass
+- [x] The repository's lint, typecheck, test, and build commands pass
 - [x] No new dependencies, or each one is justified above
 - [x] Changelog and user-facing documentation updated, or this is a pure chore
