@@ -120,8 +120,11 @@ def render_batches(
                         for frame in missing:
                             timestamp = frame / fps
                             encoded = page.evaluate(f"window.renderFrame({timestamp:.6f})")
-                            with open(frame_path(frames_dir, frame), "wb") as handle:
+                            dest = frame_path(frames_dir, frame)
+                            tmp_frame = f"{dest}.tmp"
+                            with open(tmp_frame, "wb") as handle:
                                 handle.write(base64.b64decode(encoded))
+                            os.replace(tmp_frame, dest)
                             if frame % batch_size == 0 or frame == missing[-1]:
                                 elapsed = time.time() - t0
                                 print(
@@ -216,7 +219,7 @@ def main() -> int:
         return 2
 
     out_path = Path(args.output).resolve()
-    frames_dir = args.frames_dir or f"/tmp/explainer-frames-{out_path.stem}-{os.getpid()}"
+    frames_dir = args.frames_dir or f"/tmp/explainer-frames-{out_path.stem}"
     scene_url = resolve_scene_url(args.scene)
     chrome_path = resolve_chrome_path(args.chrome_path)
 

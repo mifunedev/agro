@@ -103,6 +103,7 @@ segment at a verified silent gap instead of re-rolling the entire track.
    `48000 Hz` stereo, and pad to the exact target duration (`33.00 s` baseline):
 
 ```bash
+FADE_OUT_S=$(awk "BEGIN {printf \"%.3f\", ${CUT_S} - 0.020}")
 ffmpeg -y -i "${PREFIX_M4A}" -i "${TAIL_MP3}" \
   -filter_complex "\
 [0:a]atrim=0:${CUT_S},asetpts=PTS-STARTPTS,afade=t=out:st=${FADE_OUT_S}:d=0.020[a0];\

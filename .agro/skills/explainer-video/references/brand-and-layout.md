@@ -150,8 +150,12 @@ PY
 ```javascript
 window.loadAllFonts = async () => {
   const specs = [
+    '600 24px "Space Grotesk"',
     '700 48px "Space Grotesk"',
+    '500 18px "Montserrat"',
     '600 32px "Montserrat"',
+    '700 32px "Montserrat"',
+    '500 16px "JetBrains Mono"',
     '600 30px "JetBrains Mono"',
   ];
   await Promise.all(specs.map((s) => document.fonts.load(s)));

@@ -46,6 +46,10 @@ VENV_PYTHON="/tmp/${SLUG}/venv/bin/python"
 "${VENV_PYTHON}" -m pip install --quiet playwright edge-tts
 ```
 
+On a fresh node without a local Chromium binary, run
+`"/tmp/${SLUG}/venv/bin/playwright" install chromium` or pass `--chrome-path` /
+`CHROME_PATH`.
+
 Store intermediate scripts, cached fonts, and temporary frames under
 `/tmp/<slug>/`. Keep the Git repository free of temporary frame folders and
 scratch audio.
@@ -66,7 +70,11 @@ scratch audio.
 ## Stage 2: Neural TTS and pronunciation gate
 
 1. Synthesize a short phonetic test clip for every brand name, acronym, and
-   domain in the script.
+   domain in the script:
+
+```bash
+"/tmp/${SLUG}/venv/bin/edge-tts" --voice en-US-AndrewMultilingualNeural --rate=+14% --text "${PHONETIC_TEST}" --write-media "/tmp/${SLUG}/pron_test.mp3"
+```
 2. Inspect the test clip directly with `read_file` audio playback before
    generating the full narration. Never skip this listening check.
 3. If any term sounds wrong, adjust the phonetic spelling in the TTS script and
@@ -131,7 +139,8 @@ ffmpeg -y -i "${MASTER_16X9}" -vn -c:a copy "${APPROVED_M4A}"
 1. Create a self-contained `index.html` player beside the two MP4 outputs.
 2. Provide a `16:9 Landscape` and `9:16 Reels / Shorts` toggle button pair that
    switches `video.src`, updates the resolution metadata badge, updates the
-   download link, and preserves playback position (`currentTime`) across swaps.
+   download link, and preserves both `currentTime` and play/pause state across
+   swaps.
 3. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
    420px` so desktop reviewers see the full vertical frame without scrolling.
 
