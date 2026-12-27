@@ -320,9 +320,9 @@ Updates:
   destroy <hand> --provider <provider>, then ${bin} node create --provider
   <provider> --name <hand> --project <owner>/<repo>; ${bin} node recreate
   keeps the image of the node\`, and exits 1. For a docker brain, next is
-  \`on the host: copy the flags of the brain (spec, cpus, memory, and desc)
-  from ${bin} node list --json; then ${bin} node destroy <brain> --provider
-  docker --keep-volume, then ${bin} node create --provider docker --name
+  \`on the host: ${bin} update --version <version>, then copy the flags of the
+  brain (spec, cpus, memory, and desc) from ${bin} node list --json; then
+  ${bin} node destroy <brain> --provider docker --keep-volume, then ${bin} node create --provider docker --name
   <brain> --profile brain --volume <volume>; ${bin} node recreate keeps the
   image of the node\`. For a console brain, next is \`<brain> is a console
   brain and keeps its image; a new image means moving the work off the brain
@@ -1915,11 +1915,13 @@ interface HandRoute {
   operator: boolean;
 }
 
-function imageRoute(bin: string, hand: Hand, route: HandRoute): string {
+function imageRoute(bin: string, hand: Hand, route: HandRoute, target: string): string {
   const name = handName(hand);
   const keepsImage = `${bin} node recreate keeps the image of the node`;
   if (hand.profile === "brain" && route.providerId === "console") return consoleBrainImageRoute(name);
-  if (hand.profile === "brain" && route.providerId === "docker") return `on the host: ${dockerBrainImageRoute(bin, name)}; ${keepsImage}`;
+  if (hand.profile === "brain" && route.providerId === "docker") {
+    return `on the host: ${bin} update --version ${target}, then ${dockerBrainImageRoute(bin, name)}; ${keepsImage}`;
+  }
   const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
   return (
     `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
@@ -1953,7 +1955,7 @@ function updateReport(
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: imageRoute(bin, hand, route),
+      next: imageRoute(bin, hand, route, target),
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;

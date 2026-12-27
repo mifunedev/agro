@@ -3736,7 +3736,7 @@ describe("agro hands update", () => {
     expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
     expect(f.stderr()).toBe(
       "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
-        "next: on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+        "next: on the host: agro update --version 0.50.0, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
         "then agro node destroy alpha --provider docker --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>; " +
         "agro node recreate keeps the image of the node\n",
     );
@@ -3779,7 +3779,7 @@ describe("agro hands update", () => {
         "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
         "then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; " +
         "agro node recreate keeps the image of the node`, and exits 1. For a docker brain, next is " +
-        "`on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+        "`on the host: agro update --version <version>, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
         "then agro node destroy <brain> --provider docker --keep-volume, then agro node create --provider docker --name <brain> --profile brain --volume <volume>; " +
         "agro node recreate keeps the image of the node`. For a console brain, next is " +
         "`<brain> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval`. With `--operator`, the fetch, the destroy, and the create of a console hand carry `--operator`.",
