@@ -15,7 +15,7 @@ Status: DRAFT
 - [ ] For a brain, the `agro update` next step names `agro node destroy <name> --keep-volume`, then `agro node create --provider docker --name <name> --profile brain --volume <volume>`. The docs name the same commands at `docs/lifecycle-commands.md:158-159` and `runner.ts:66-68`.
 - [ ] For a hand, each next step names `agro node fetch` for the projects, then `agro node destroy <hand>` and `agro node create`.
 - [ ] `--json` of `agro node update` puts the new next step in the field `next`.
-- [ ] `docs/lifecycle-commands.md` lines 428-434 and 818-820 show the new next step.
+- [ ] `docs/lifecycle-commands.md` stays unchanged, because the file is a hashed routing file. The `/agro` skill PR copies the new next step into lines 428-434 and 818-820 with the replay (amended 2026-12-26).
 - [ ] Updated cases in `.agro/cli/src/__tests__/self-upgrade.test.ts` and `.agro/cli/src/commands/__tests__/hands.test.ts` (lines 3656, 3706, 3735) fail on the parent commit and pass after the change.
 - [ ] `CHANGELOG.md` has an entry under `## [Unreleased]` `### Fixed` that links #1814.
 
