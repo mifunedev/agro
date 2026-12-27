@@ -352,18 +352,23 @@ function bareRoot(): string {
 }
 
 describe("requireLifecycleScript diagnostics", () => {
-  it("points an image installation to the NEEDS-IMAGE replace route, not to an enumerated route", () => {
+  it("names the brain replace routes inline and sends the other kinds of node to the NEEDS-IMAGE docs", () => {
     const message = diagnose("/opt/agro/dist/agro.js", makeRepo());
 
     expect(message).toContain("missing lifecycle script");
     expect(message).toContain(
       "the sandbox image ships this CLI, so the node needs a new image; `agro node recreate` keeps the image; " +
-        "`agro update` prints the replace route for each kind of node (NEEDS-IMAGE): " +
+        "for a docker brain, on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+        "then agro node destroy <name> --provider docker --keep-volume, " +
+        "then agro node create --provider docker --name <name> --profile brain --volume <volume>; " +
+        "for a console brain: <name> is a console brain and keeps its image; " +
+        "a new image means moving the work off the brain and replacing the brain, with operator approval; " +
+        "the routes for each kind of node are in " +
         "https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image",
     );
     expect(message.trimEnd()).toMatch(/#needs-image-a-release-that-needs-a-new-image$/);
-    expect(message).not.toContain("node destroy");
-    expect(message).not.toContain("node create");
+    expect(message).not.toContain("update` prints");
+    expect(message).not.toMatch(/agro update/);
     expect(message).not.toContain("node recreate <name>");
     expect(message).not.toMatch(/agro (sandbox|stop)\b/);
     expect(message).not.toContain("agro vendor");

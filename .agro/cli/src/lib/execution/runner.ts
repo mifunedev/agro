@@ -1,6 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { basename, join } from "node:path";
+import { consoleBrainImageRoute, dockerBrainImageRoute } from "../../commands/self-upgrade.js";
 import { sourceDocsUrl } from "../docs.js";
 import { resolveProjectLayout } from "../layout.js";
 import { invokedFromImage } from "../install-kind.js";
@@ -66,8 +67,9 @@ function recoveryRoute(): string {
   if (invokedFromImage()) {
     return (
       `the sandbox image ships this CLI, so the node needs a new image; \`${bin} node recreate\` keeps the image; ` +
-      `\`${bin} update\` prints the replace route for each kind of node (NEEDS-IMAGE): ` +
-      `${sourceDocsUrl("docs/lifecycle-commands.md")}#needs-image-a-release-that-needs-a-new-image`
+      `for a docker brain, on the host: ${dockerBrainImageRoute(bin, "<name>")}; ` +
+      `for a console brain: ${consoleBrainImageRoute("<name>")}; ` +
+      `the routes for each kind of node are in ${sourceDocsUrl("docs/lifecycle-commands.md")}#needs-image-a-release-that-needs-a-new-image`
     );
   }
   return `run \`${AGRO_PRODUCT.bin} vendor\` to re-vendor the control-plane payload`;

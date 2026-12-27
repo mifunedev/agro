@@ -107,7 +107,8 @@ const SANDBOX_DOORS =
   "agro sandbox: removed. Use the node lifecycle doors:\n" +
   "  create a brain        agro node create --provider docker --profile brain (on the host)\n" +
   "  list nodes            agro node list\n" +
-  "  get a new image       replace the node (see agro update NEEDS-IMAGE)\n";
+  "  get a new image       replace the node: " +
+  "https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image\n";
 const INSTALL_DOOR =
   "agro sandbox install: removed. Create a brain on the host with " +
   "`agro node create --provider docker --profile brain`.\n";

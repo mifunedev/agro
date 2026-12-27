@@ -1,4 +1,5 @@
 import { dockerBrainImageRoute } from "./commands/self-upgrade.js";
+import { sourceDocsUrl } from "./lib/docs.js";
 
 export const RETIRED_VERBS = ["sandbox", "stop", "logs", "ps", "hands", "shell", "destroy"] as const;
 
@@ -27,7 +28,8 @@ function sandboxRefusal(bin: string, sub: string | undefined): string {
     `${bin} sandbox: removed. Use the node lifecycle doors:\n` +
     `  create a brain        ${bin} node create --provider docker --profile brain (on the host)\n` +
     `  list nodes            ${bin} node list\n` +
-    `  get a new image       replace the node (see ${bin} update NEEDS-IMAGE)\n`
+    `  get a new image       replace the node: ` +
+    `${sourceDocsUrl("docs/lifecycle-commands.md")}#needs-image-a-release-that-needs-a-new-image\n`
   );
 }
 

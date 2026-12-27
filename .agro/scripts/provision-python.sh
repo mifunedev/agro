@@ -77,8 +77,8 @@ fi
 command -v uv >/dev/null 2>&1 || die \
   "uv is not on PATH" \
   "the image installs it to /usr/local/bin/uv, so the node needs a new image; 'agro node recreate' keeps the image." \
-  "'agro update' prints the replace route for each kind of node (NEEDS-IMAGE):" \
-  "  docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image"
+  "the replace routes for each kind of node are in:" \
+  "  https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image"
 
 check_writable() {
   local dir="$1"

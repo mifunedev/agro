@@ -64,8 +64,12 @@ describe("provision-python.sh", () => {
     expect(text).toContain(
       '"the image installs it to /usr/local/bin/uv, so the node needs a new image; \'agro node recreate\' keeps the image."',
     );
-    expect(text).toContain('"\'agro update\' prints the replace route for each kind of node (NEEDS-IMAGE):"');
-    expect(text).toContain('"  docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image"');
+    expect(text).toContain('"the replace routes for each kind of node are in:"');
+    expect(text).toContain(
+      '"  https://github.com/mifunedev/agro/blob/main/docs/lifecycle-commands.md#needs-image-a-release-that-needs-a-new-image"',
+    );
+    expect(text).not.toContain("'agro update' prints");
+    expect(text).not.toContain("agro update");
     expect(text).not.toContain("node destroy");
     expect(text).not.toContain("node create");
     expect(text).not.toContain("node recreate <name>");
