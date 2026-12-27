@@ -1,7 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { NODE_VERBS } from "../../cli/src/command-table.js";
+import { AGRO_COMMANDS, NODE_VERBS } from "../../cli/src/command-table.js";
 import { localLinks, referenceSections, sectionHeadings, skillDescription } from "./helpers/skill-doc.js";
 
 const root = resolve(import.meta.dirname, "../../..");
@@ -34,7 +34,7 @@ describe("agro skill", () => {
     expect(entrypoint).toMatch(/^# AGRO nodes$/m);
     expect(entrypoint).not.toMatch(/^# Sandbox$/m);
     expect(description).not.toMatch(/agro run|local\/docker|local\/msb/);
-    expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(120);
+    expect(entrypoint.trimEnd().split("\n").length).toBeLessThanOrEqual(140);
     expect(frontmatter).not.toMatch(/argument-hint:|context: fork/);
     for (const retired of ["sandbox", "remote-sandbox"]) {
       expect(existsSync(join(root, ".agro/skills", retired))).toBe(false);
@@ -210,7 +210,8 @@ describe("agro skill", () => {
     expect.soft(profiles).not.toMatch(/profile `agro`|`sandbox`/);
     expect.soft(profiles).toContain("Use a profile, a column, or a size only when installed help shows it.");
     expect.soft(profiles).toContain("Create a base only on operator request.");
-    expect.soft(entrypoint.slice(0, entrypoint.indexOf("## Proposed verbs"))).not.toContain("Proposed");
+    expect.soft(entrypoint).not.toContain("Proposed");
+    expect.soft(entrypoint).not.toMatch(/agro app|agro domain/);
     expect.soft(node).not.toContain("Proposed");
     expect.soft(entrypoint).toContain("`fetch`, `update`, `create --project`, and `create --clone` refuse a docker base. A console base takes SSH like a hand, and `update` refuses it.");
     expect.soft(node).toContain("On a docker base, the CLI uses `docker exec` from the host or a brain");
@@ -350,6 +351,16 @@ describe("agro skill", () => {
     expect.soft(before).toContain("use `--yes` only when `PROFILE` shows `base` or `hand`");
     expect.soft(before).toContain("If `PROFILE` shows `brain`, do not destroy the node. Ask the operator to run `agro node destroy <brain> --provider docker` on the host without `--yes`.");
     expect.soft(before).toMatch(/If `PROFILE` of a docker node shows `-`[^.]*, stop and ask the operator\./);
+  });
+
+  it("names one owner for each top-level verb outside node", () => {
+    const other = entrypoint.slice(entrypoint.indexOf("## Other verbs"), entrypoint.indexOf("## Boundaries"));
+    const rows = other.split("\n").filter((line) => line.startsWith("| `"));
+    const verbs = rows.flatMap((row) => [...row.split(" | ")[0].matchAll(/`([^`]+)`/g)].map((match) => match[1]));
+    expect(verbs.sort()).toEqual(Object.keys(AGRO_COMMANDS).filter((verb) => verb !== "node").sort());
+    for (const row of rows) expect(localLinks(row), row).toHaveLength(1);
+    expect(other).toContain("| A retired verb |");
+    expect(other).toContain("(../../../docs/lifecycle-commands.md#removed-verbs)");
   });
 
   it("is the target of the /worktrees and /delegate pointers", () => {

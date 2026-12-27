@@ -50,7 +50,8 @@ Each step has one door:
 | graduate a hand to a brain | on the host, `agro node recreate <hand> --profile brain` |
 | equip a graduated brain | in the brain, `agro workspace create`, then `agro harness install <harness>` |
 | upgrade the CLI | in the node, `agro update`; for a hand, `agro node update <hand>` |
-| replace the container | `agro node recreate <name>`; for a brain, on the host |
+| replace the container and keep the image | `agro node recreate <name>`; for a brain, on the host |
+| get a new image | replace the node: see [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image) |
 | remove a node | `agro node destroy <name>`; for a brain, on the host |
 
 Without `--provider`, `agro node recreate` and `agro node destroy` use
@@ -134,7 +135,7 @@ its door. Each lifecycle step keeps a door:
 | list nodes | `sandbox list`, `ps` | `agro node list` |
 | stop and start | `stop` | `agro node pause <name>`, then `agro node resume <name>` |
 | upgrade the CLI | none | `agro update` in the node, `agro node update <hand>` for a hand |
-| change the baselayer | `sandbox upgrade` | for a registry sandbox, the move to a brain below; `agro node recreate <name>` keeps the image of a node |
+| change the baselayer | `sandbox upgrade` | for a registry sandbox, the move to a brain below; for a node, replace the node as [NEEDS-IMAGE](#needs-image-a-release-that-needs-a-new-image) states, because a recreate keeps the image |
 | enter | none | `agro node shell <name>` |
 | tear down | none | `agro node destroy <name>`; for a docker brain, `agro node destroy <name> --provider docker` on the host |
 | read logs | `logs` | no door: Herdr panes and named tmux sessions hold the process output |
@@ -425,7 +426,10 @@ the command downloads no package, changes nothing, and exits 1:
 
 ```text
 agro update: NEEDS-IMAGE: agro <version> needs baselayer contract <N>; this node runs <M>; nothing changed
-next (on the host): agro node recreate <name>
+next: agro node recreate keeps the image of the node; replace the node to get a new image
+next (docker brain, on the host): agro update --version <version>, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy <name> --provider docker --keep-volume, then agro node create --provider docker --name <name> --profile brain --volume <volume>
+next (console brain): <name> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval
+next (hand, from its brain): agro update --version <version>, then agro node fetch <name> --provider <provider> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <name> --provider <provider>, then agro node create --provider <provider> --name <name> --project <owner>/<repo>
 ```
 
 `<name>` is `SANDBOX_NAME` of the node, else the literal `<name>`. A
@@ -817,7 +821,13 @@ agro node update web --json   # one JSON line
   `<hand>: already at <version>`, and exits 0.
 - When the hand needs a new image, the command prints
   `<hand>: NEEDS-IMAGE: agro <version> needs baselayer contract <N>; <hand> runs <M>; nothing changed`
-  and `next: agro node recreate <hand>`, and exits 1.
+  and a `next:` line, and exits 1. For a hand, the line is
+  `next: agro node fetch <hand> --provider <provider> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; agro node recreate keeps the image of the node`.
+  With `--operator`, each `--provider <provider>` in the line is followed by
+  `--operator`. For a docker brain, the line is
+  `next: on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy <brain> --provider docker --keep-volume, then agro node create --provider docker --name <brain> --profile brain --volume <volume>; agro node recreate keeps the image of the node`.
+  For a console brain, the line is
+  `next: <brain> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval`.
 - When the update on the hand fails, the command prints the error of the hand
   with the prefix `<hand>: ` and exits 1. The hand keeps its old version.
 - `--json` prints one JSON line with the keys `hand`, `from`, `to`, `status`,
