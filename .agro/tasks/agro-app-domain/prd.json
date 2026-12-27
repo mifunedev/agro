@@ -141,8 +141,8 @@
         "`pnpm exec vitest run .agro/cli/src/commands/__tests__/domain.test.ts .agro/cli/src/lib/__tests__/console-domains.test.ts` exits 0."
       ],
       "priority": 5,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: vitest domain, console-domains, app, and console-apps exit 0 (163 tests, new files seen failing first, no app test edited); typecheck exit 0. Tests cover the paths and bodies, lookup, verify exit codes, stale proof, confirmation, 403 and 404 mapping, unknown result, and redaction. Diverged: a 404 names features.appAliases and features.customDomains, because the console needs both. The argument parser moved to console-noun-args.ts, which both nouns use.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -153,7 +153,8 @@
         ".agro/cli/src/lib/__tests__/console-domains.test.ts",
         ".agro/cli/src/commands/__tests__/domain.test.ts"
       ],
-      "external": false
+      "external": false,
+      "commit": "b8475c3a"
     },
     {
       "id": "US-006",
