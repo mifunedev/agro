@@ -491,6 +491,11 @@ describe("agro node destroy <name> as a plain alias", () => {
     const host = dockerHost({
       [dockerKey("version", "--format", "{{.Server.Version}}")]: { status: 0, stdout: "27.0.0\n", stderr: "" },
       [dockerKey("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")]: { status: 0, stdout: "", stderr: "" },
+      [dockerKey("container", "inspect", "--format", INSPECT_FORMAT, "alpha")]: {
+        status: 1,
+        stdout: "",
+        stderr: "Error: No such container: alpha\n",
+      },
       [dockerKey("container", "inspect", "--format", INSPECT_FORMAT, volume)]: {
         status: 1,
         stdout: "",

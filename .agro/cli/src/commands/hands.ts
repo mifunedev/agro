@@ -473,10 +473,13 @@ container, \`fork\`, \`pause\`, \`resume\`, and \`destroy\` exit 1 when the host
 name matches no VM; run them from the brain host.
 
 docker hands:
-<hand> is a hand name. A hand is the container ${HAND_PREFIX}<name> with the
-label ${HAND_LABEL} on the Docker host of the brain. \`list\` shows only labeled
-containers. The verbs need no console token. They exit 2 when
-\`docker version\` fails.
+<hand> is a hand name. A hand is the container <name> with the labels
+${HAND_LABEL} and agro.hand.name=<name> on the Docker host of the brain. The
+container name and the host name equal the hand name. The volume is
+${HAND_PREFIX}<name>. An older CLI named the container ${HAND_PREFIX}<name>. The
+verbs find that legacy container by <name>, and \`recreate\` renames it to
+<name>. \`list\` shows only labeled containers. The verbs need no console
+token. They exit 2 when \`docker version\` fails.
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
@@ -517,11 +520,13 @@ container and lists each changed path outside /home/<user>, except the paths
 that the start script, the --init mount point, and SSH login records write.
 With such paths, \`recreate\` exits 1 and changes nothing.
 \`--discard-container-changes\` lists the paths and then recreates the hand.
-\`recreate\` renames the old container to ${HAND_PREFIX}<name>-recreate-old,
+\`recreate\` exits 1 before it stops a legacy container when another container
+has the name <name>.
+\`recreate\` adds -recreate-old to the name of the old container,
 starts the new container, and waits for sshd. On success it removes the old
 container. On failure it removes the new container and restores the old one.
-After an interrupted recreate, \`recreate <name>\` renames that backup back.
-It never removes the hand volume. It refuses a paused hand. \`recreate\` and
+After an interrupted recreate, \`recreate <name>\` renames that backup to its
+original name. It never removes the hand volume. It refuses a paused hand. \`recreate\` and
 \`--discard-container-changes\` apply only to docker hands.
 The host recreates a hand of either mode, and the new container keeps the
 mode of the old one. A brain in a container recreates only a hand of its
@@ -564,24 +569,28 @@ volume that any container uses, running or stopped. When the home has no
 files stay. To move an agro-sbx brain to mifunetu, run on the host:
 \`${bin} node destroy <old> --keep-volume\`, then
 \`${bin} node create --provider docker --name <old> --profile brain --volume <old>_workspace\`,
-then \`${bin} node shell <old>\`. The container is ${HAND_PREFIX}<old>.
+then \`${bin} node shell <old>\`. The container is <old>.
+For a brain on an existing volume and for a brain that \`recreate\` renamed,
+the command prints a \`next:\` line. Run its \`agro update\` command in the
+brain, because an older agro in the home volume rejects the new host name.
 \`${bin} node destroy\` of a hand on such a
 volume removes the container and keeps the volume. \`${bin} node destroy\` of a
 brain removes its mounted home volume, <old>_workspace included, unless
 --keep-volume is given. --volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
-brain container. A brain in a container reaches the hand by its container
-name on the agro-hands network. The provider connects the brain container
-to that network. Another brain reaches the hand on a port of 127.0.0.1 and
-needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
+brain container. A brain in a container reaches the hand at
+<name>.agro-hands on the agro-hands network, or at ${HAND_PREFIX}<name> for a
+legacy container. The provider connects the brain container to that network.
+Another brain reaches the hand on a port of 127.0.0.1 and needs a local Docker endpoint. \`exec\` and \`fetch\` refuse a hand that a brain in
 the other mode created.
 A brain container needs one of two host names: the first 12 characters of the
-container id, or ${HAND_PREFIX}<name>, which \`create --profile brain\` and
-\`recreate --profile brain\` set. For ${HAND_PREFIX}<name>, the provider checks
-the container name, the configured host name, the label ${HAND_LABEL}, and the
-Docker socket mount. The verbs refuse each other host name.
-Only a brain container with the host name ${HAND_PREFIX}<name> can use the
+container id, or the container name, which \`create --profile brain\` and
+\`recreate --profile brain\` set. The container name is <name>, or
+${HAND_PREFIX}<name> for a legacy brain. For a container name, the provider checks
+the container name, the configured host name, the labels ${HAND_LABEL} and
+agro.hand.name, and the Docker socket mount. The verbs refuse each other host
+name. Only a brain container whose host name is its container name can use the
 default bridge network, or agro-hands as its only network, for example after
 \`recreate --profile brain\` of a hand. Each other brain container needs a
 user-defined network other than agro-hands that is not internal. The provider
@@ -615,8 +624,9 @@ hand. If the hand has no alias, SSH connects to <user>@<sshHost>, the console
 SSH host. The brain must be in the same tailnet as the hand. The first
 connection can ask for a one-time Tailscale SSH check in a browser. SSH waits
 until the check completes. For exe.dev hands, SSH connects to <vm>.exe.xyz in a login shell.
-For docker hands, it connects to <user>@<container name> or <user>@127.0.0.1
-on the published port in a login shell. The user is the agro.node.user label
+For docker hands, it connects to <user>@<name>.agro-hands, to
+<user>@${HAND_PREFIX}<name> for a legacy container, or to <user>@127.0.0.1 on the
+published port in a login shell. The user is the agro.node.user label
 of the container, or sandbox for an older node without the label. SSH uses the
 default brain key. The brain pins a console hand host key under
 <uuid>.tailscale over Tailscale and under <uuid> at the console SSH host. It
@@ -1200,6 +1210,10 @@ function pushProject(
   return 0;
 }
 
+function brainUpdateStep(name: string, version: string): string {
+  return `next: run ${REMOTE_BIN} update --version ${version} in the brain ${name}, because an older ${REMOTE_BIN} in its home volume rejects the new host name\n`;
+}
+
 async function runCreate(
   args: CreateArgs,
   io: HandsIO,
@@ -1270,6 +1284,7 @@ async function runCreate(
   if (dockerSocket) io.stdout("docker socket: mounted\n");
   if (harness !== undefined) io.stdout(`harness: ${harness}\n`);
   if (volume !== undefined) io.stdout(`home volume: ${volume}\n`);
+  if (dockerSocket && volume !== undefined) io.stdout(brainUpdateStep(handName(running), deps.version));
   const described = await describeCreated([running]);
   const placed = placeProject(io, deps, provider, prefix, running, project ?? clone, local, providerId, bin);
   const desktopState = await waitForDesktop();
@@ -1748,6 +1763,7 @@ async function runRecreate(
   provider: DockerHandProvider,
   prefix: string,
   inBrain: boolean,
+  version: string,
 ): Promise<number> {
   if (inBrain) {
     const brain = await provider.brain(ref, "recreate");
@@ -1771,6 +1787,7 @@ async function runRecreate(
   }
   printRunning(io, outcome.hand, "docker");
   if (outcome.dockerSocket) io.stdout("docker socket: mounted\n");
+  if (outcome.dockerSocket && outcome.renamed) io.stdout(brainUpdateStep(handName(outcome.hand), version));
   return 0;
 }
 
@@ -2309,7 +2326,7 @@ export async function runHands(
   }
   if (verb === "recreate") {
     if (recreate?.ok !== true) return 1;
-    return runRecreate(recreate.args, io, createDockerProvider(dockerDeps(deps)), prefix, insideBrain(deps));
+    return runRecreate(recreate.args, io, createDockerProvider(dockerDeps(deps)), prefix, insideBrain(deps), deps.version);
   }
   const open = (): { io: HandsIO; provider: HandProvider; awaitDesktop?: AwaitDesktop } | undefined => {
     if (providerId !== "console") {
