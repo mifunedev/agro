@@ -8,6 +8,8 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ## [Unreleased]
 
+## [0.57.0] - 2026-12-26
+
 ### Added
 
 - Add the `agro app` and `agro domain` commands for console apps and their custom domains ([#1867](https://github.com/mifunedev/agro/pull/1867)).
@@ -26,6 +28,12 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Name a new-image route in the NEEDS-IMAGE next step of `agro update` and `agro node update`, because `agro node recreate` keeps the image of the node ([#1814](https://github.com/mifunedev/agro/issues/1814)).
 - Fix the README quickstart brain create to use `--profile brain` and list every `agro node` verb in `agro --help` ([#1859](https://github.com/mifunedev/agro/pull/1859)).
 - Accept a dedicated VM as an isolated node in `/supervisor`, resolve the harness root on each node, and map the Antigravity CLI monitor tools ([#1851](https://github.com/mifunedev/agro/pull/1851)).
+
+### Known issues
+
+- `agro app` and `agro domain` work only with console nodes and need operator authority through `--operator` ([#1867](https://github.com/mifunedev/agro/pull/1867)).
+- `agro app` and `agro domain` need the matching app flags on in the console; a refusal names the flags ([#1867](https://github.com/mifunedev/agro/pull/1867)).
+- `agro app` and `agro domain` have passed tests against a fake console only; no run against a live console has happened yet ([#1867](https://github.com/mifunedev/agro/pull/1867)).
 
 ## [0.56.0] - 2026-12-25
 
