@@ -48,8 +48,8 @@
         "Round 3 (operator-approved, brief § 48.2): no hint in runner.ts, provision-python.sh, or the retired `agro sandbox` table says that `agro update` prints the replace route. Each hint names the replace route for a docker brain, a console brain, and a hand inline, or names the docs URL of NEEDS-IMAGE as the source of the routes."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "Executed: red-first 8 failures; vitest retired-verbs + execution-target + provision-python + cli-first-help 151/151 exit 0; typecheck exit 0; git grep node recreate in cli/src and docs shows only keeps-the-image, applies-a-change, graduation, and docker-hand restore uses. Reasoned: sandbox upgrade door reuses dockerBrainImageRoute; runner.ts hint copies the route text because self-upgrade imports runner; brain destroy carries --provider docker --keep-volume in runner.ts, cli.ts, provision-python.sh. Repair 1 (review): registry sandbox move uses node destroy <name> --keep-volume without --provider (lifecycle.ts explicitHand skips registeredSandbox); runner.ts and provision-python.sh give both forms. Executed: red-first 3 failures; 4 files 151/151 exit 0; typecheck exit 0. Repair 2 (review): sandbox upgrade adds the registry-sandbox line (destroy --keep-volume, no --provider); runner.ts and provision-python.sh hints point to NEEDS-IMAGE instead of a partial route. Executed: red-first 4 failures; 5 files incl. sandbox-routing 184/184 exit 0; typecheck exit 0; bash -n exit 0.",
+      "passes": true,
+      "notes": "Executed: red-first 8 failures; vitest retired-verbs + execution-target + provision-python + cli-first-help 151/151 exit 0; typecheck exit 0; git grep node recreate in cli/src and docs shows only keeps-the-image, applies-a-change, graduation, and docker-hand restore uses. Reasoned: sandbox upgrade door reuses dockerBrainImageRoute; runner.ts hint copies the route text because self-upgrade imports runner; brain destroy carries --provider docker --keep-volume in runner.ts, cli.ts, provision-python.sh. Repair 1 (review): registry sandbox move uses node destroy <name> --keep-volume without --provider (lifecycle.ts explicitHand skips registeredSandbox); runner.ts and provision-python.sh give both forms. Executed: red-first 3 failures; 4 files 151/151 exit 0; typecheck exit 0. Repair 2 (review): sandbox upgrade adds the registry-sandbox line (destroy --keep-volume, no --provider); runner.ts and provision-python.sh hints point to NEEDS-IMAGE instead of a partial route. Executed: red-first 4 failures; 5 files incl. sandbox-routing 184/184 exit 0; typecheck exit 0; bash -n exit 0. Round 3 (operator-approved over the cap, brief § 48.2) c8c34374: runner.ts names the docker and console brain routes inline and the docs URL; provision-python.sh and the retired sandbox row point to the NEEDS-IMAGE docs URL; executed: 4 vitest files 151/151 exit 0; typecheck exit 0; grep for the agro-update-prints claim printed nothing (exit 1). Failing-first: 5 tests failed before the change. Worker removed two execution-target assertions (no node destroy/create) that the required inline docker route contradicts; replaced with no agro update and no node recreate <name>.",
       "dependsOn": [
         "US-001"
       ],
@@ -65,7 +65,7 @@
         ".agro/scripts/provision-python.sh",
         ".agro/scripts/__tests__/provision-python.test.ts"
       ],
-      "commit": "67118865",
+      "commit": "c8c34374",
       "rounds": 3
     },
     {
