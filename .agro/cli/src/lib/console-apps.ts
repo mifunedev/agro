@@ -41,6 +41,11 @@ export interface NodeApps {
   apps: ConsoleApp[];
 }
 
+export interface NodeApp {
+  node: ConsoleNode;
+  app: ConsoleApp;
+}
+
 const APP_FLAGS = ["features.appAliases", "features.multiApps"] as const;
 const DEFAULT_APP_FLAGS = ["features.appAliases"] as const;
 const PUBLIC_APP_FLAGS = ["features.publicApps"] as const;
@@ -111,12 +116,16 @@ function toAppList(body: unknown): ConsoleApp[] {
   return Array.isArray(items) ? items.flatMap((item) => toApp(item) ?? []) : [];
 }
 
-function appOf(body: unknown): ConsoleOutcome<ConsoleApp> {
+function appOf(node: ConsoleNode, body: unknown, listed?: ConsoleApp): ConsoleOutcome<NodeApp> {
   const app = toApp(body);
-  return app === undefined ? { ok: false, error: "the console response has no app" } : { ok: true, value: app };
+  if (app === undefined) return { ok: false, error: "the console response has no app" };
+  return {
+    ok: true,
+    value: { node, app: { ...app, hostname: app.hostname ?? listed?.hostname ?? null, url: app.url ?? listed?.url ?? null } },
+  };
 }
 
-function appLabel(name: string): string {
+export function appLabel(name: string): string {
   return name === "" ? "(default)" : name;
 }
 
@@ -142,7 +151,7 @@ export async function createApp(
   config: ConsoleConfig,
   ref: string,
   request: { name?: string; port: number },
-): Promise<ConsoleOutcome<ConsoleApp>> {
+): Promise<ConsoleOutcome<NodeApp>> {
   const node = await resolveConsoleNode(deps, config, ref);
   if (!node.ok) return node;
   const named = request.name !== undefined && request.name !== "";
@@ -153,7 +162,7 @@ export async function createApp(
     const flags = named ? APP_FLAGS : DEFAULT_APP_FLAGS;
     return { ok: false, error: consoleRefusal(created, { role: "operator", flags, listHint: appListHint(ref) }) };
   }
-  return appOf(created.body);
+  return appOf(node.value, created.body);
 }
 
 async function changeApp(
@@ -162,32 +171,33 @@ async function changeApp(
   ref: string,
   name: string,
   write: { method: string; suffix: string[]; role: ConsoleRole; flags?: readonly string[] },
-): Promise<ConsoleOutcome<ConsoleApp>> {
+): Promise<ConsoleOutcome<NodeApp>> {
   const node = await resolveConsoleNode(deps, config, ref);
   if (!node.ok) return node;
   const apps = await readApps(deps, config, node.value);
   if (!apps.ok) return apps;
   const app = apps.value.find((candidate) => candidate.name === name);
-  if (app === undefined || app.revision === null) {
-    return { ok: false, error: `app ${appLabel(name)} not found on node ${normalizeHandRef(ref)}` };
-  }
+  const label = appLabel(name);
+  const plain = normalizeHandRef(ref);
+  if (app === undefined) return { ok: false, error: `app ${label} not found on node ${plain}` };
+  if (app.revision === null) return { ok: false, error: `the console response has no revision for app ${label} on node ${plain}` };
   const changed = await callApi(deps, config, write.method, appPath(node.value, name, ...write.suffix), {
     revision: app.revision,
   });
   if (!changed.ok) {
     return { ok: false, error: consoleRefusal(changed, { role: write.role, flags: write.flags, listHint: appListHint(ref) }) };
   }
-  return appOf(changed.body);
+  return appOf(node.value, changed.body, app);
 }
 
-export function publishApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<ConsoleApp>> {
+export function publishApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<NodeApp>> {
   return changeApp(deps, config, ref, name, { method: "POST", suffix: ["publish"], role: "admin", flags: PUBLIC_APP_FLAGS });
 }
 
-export function unpublishApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<ConsoleApp>> {
+export function unpublishApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<NodeApp>> {
   return changeApp(deps, config, ref, name, { method: "POST", suffix: ["unpublish"], role: "operator", flags: PUBLIC_APP_FLAGS });
 }
 
-export function deleteApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<ConsoleApp>> {
+export function deleteApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<NodeApp>> {
   return changeApp(deps, config, ref, name, { method: "DELETE", suffix: [], role: "admin" });
 }

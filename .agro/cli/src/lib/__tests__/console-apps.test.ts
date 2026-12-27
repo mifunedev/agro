@@ -54,6 +54,11 @@ function view(name: string, revision: number, visibility = "private") {
   };
 }
 
+function endpoint(name: string, revision: number) {
+  const { hostname: _host, url: _url, ...rest } = view(name, revision);
+  return { ...rest, orgId: "33333333-3333-4333-8333-333333333333", nodeId: NODE_ID, acknowledgedPort: null };
+}
+
 const APPS = { apps: [view("", 3), view("web", 7)] };
 const nodeRead = (path = `/api/nodes/otter`): Sent => ({ method: "GET", path, body: undefined });
 const appsRead: Sent = { method: "GET", path: `/api/nodes/${NODE_ID}/apps`, body: undefined };
@@ -107,10 +112,12 @@ describe("listApps", () => {
 
 describe("createApp", () => {
   it("sends {port} to the default app path", async () => {
-    const created = { ...view("", 1), orgId: "o", nodeId: NODE_ID };
-    const { sent, deps } = fakeConsole([{ status: 200, body: NODE }, { status: 201, body: created }]);
+    const { sent, deps } = fakeConsole([{ status: 200, body: NODE }, { status: 201, body: endpoint("", 1) }]);
     const result = await createApp(deps, CONFIG, "otter", { port: 3000 });
-    expect(result).toMatchObject({ ok: true, value: { name: "", port: 3000, revision: 1 } });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { node: { id: NODE_ID }, app: { name: "", port: 3000, revision: 1, url: null } },
+    });
     expect(sent).toEqual([nodeRead(), { method: "POST", path: `/api/nodes/${NODE_ID}/app`, body: { port: 3000 } }]);
   });
 
@@ -120,7 +127,7 @@ describe("createApp", () => {
       { status: 201, body: { app: view("web", 1), apps: [view("web", 1)] } },
     ]);
     const result = await createApp(deps, CONFIG, "otter", { name: "web", port: 4000 });
-    expect(result).toMatchObject({ ok: true, value: { name: "web", url: "https://otter-web.apps.example" } });
+    expect(result).toMatchObject({ ok: true, value: { app: { name: "web", url: "https://otter-web.apps.example" } } });
     expect(sent).toEqual([
       nodeRead(),
       { method: "POST", path: `/api/nodes/${NODE_ID}/apps`, body: { name: "web", port: 4000 } },
@@ -169,10 +176,13 @@ describe.each([
     const { sent, deps } = fakeConsole([
       { status: 200, body: NODE },
       { status: 200, body: APPS },
-      { status: 200, body: view("", 4) },
+      { status: 200, body: endpoint("", 4) },
     ]);
     const result = await run(deps, CONFIG, "otter");
-    expect(result).toMatchObject({ ok: true, value: { name: "", revision: 4 } });
+    expect(result).toMatchObject({
+      ok: true,
+      value: { node: { id: NODE_ID }, app: { name: "", revision: 4, hostname: "otter", url: "https://otter.apps.example" } },
+    });
     expect(sent).toEqual([nodeRead(), appsRead, { method, path: `/api/nodes/${NODE_ID}/app${suffix}`, body: { revision: 3 } }]);
   });
 
@@ -183,7 +193,7 @@ describe.each([
       { status: 200, body: { app: view("my app", 10), apps: [] } },
     ]);
     const result = await run(deps, CONFIG, "otter", "my app");
-    expect(result).toMatchObject({ ok: true, value: { name: "my app", revision: 10 } });
+    expect(result).toMatchObject({ ok: true, value: { node: { id: NODE_ID }, app: { name: "my app", revision: 10 } } });
     expect(sent).toEqual([
       nodeRead(),
       appsRead,
@@ -200,6 +210,16 @@ describe.each([
   it("names the default app when the list does not hold it", async () => {
     const { deps } = fakeConsole([{ status: 200, body: NODE }, { status: 200, body: { apps: [view("web", 7)] } }]);
     expect(await run(deps, CONFIG, "otter")).toEqual({ ok: false, error: "app (default) not found on node otter" });
+  });
+
+  it("names a missing revision and sends no write", async () => {
+    const { revision: _, ...unrevised } = view("web", 7);
+    const { sent, deps } = fakeConsole([{ status: 200, body: NODE }, { status: 200, body: { apps: [unrevised] } }]);
+    expect(await run(deps, CONFIG, "otter", "web")).toEqual({
+      ok: false,
+      error: "the console response has no revision for app web on node otter",
+    });
+    expect(sent).toHaveLength(2);
   });
 
   it("tells the user to run the command again on a revision conflict and sends one write", async () => {
