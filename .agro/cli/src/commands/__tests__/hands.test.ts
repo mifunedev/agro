@@ -3655,12 +3655,12 @@ describe("agro hands update", () => {
     "agro update: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; this node runs 1; nothing changed\n" +
     "next: agro node recreate keeps the image of the node; replace the node to get a new image\n" +
     "next (brain, on the host): agro update --version 0.50.0, then agro node destroy alpha --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
-    "next (hand, from its brain): agro update --version 0.50.0, then agro node fetch alpha --project <owner>/<repo> for each project; " +
+    "next (hand, from its brain): agro update --version 0.50.0, then agro node fetch alpha --provider <provider> --project <owner>/<repo> for each project; " +
     "destroy deletes the hand home, so push or fetch any other work first; " +
     "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
     "then agro node destroy alpha --provider <provider>, then agro node create --provider <provider> --name alpha --project <owner>/<repo>\n";
   const handNext = (hand: string, flags: string) =>
-    `agro node fetch ${hand} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
+    `agro node fetch ${hand} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
     "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
     `then agro node destroy ${hand} ${flags}, then agro node create ${flags} --name ${hand} --project <owner>/<repo>; ` +
     "agro node recreate keeps the image of the node";
@@ -3718,6 +3718,29 @@ describe("agro hands update", () => {
     expect(f.stderr()).not.toContain("node recreate alpha");
   });
 
+  it("puts the provider flag on the fetch of a docker hand", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE });
+    expect(await runHands(["update", "alpha", "--json"], f.io, f.deps)).toBe(1);
+    expect(JSON.parse(f.stdout()).next).toContain("agro node fetch alpha --provider docker --project <owner>/<repo>");
+  });
+
+  it("prints the brain route and no fetch when the node is a docker brain", async () => {
+    const runner = fleetRunner();
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "ssh" && !args.includes("exe.dev")) return { status: 1, stdout: "", stderr: NEEDS_IMAGE };
+      if (cmd === "docker" && args[0] === "ps") return { status: 0, stdout: `${DOCKER_ID}\tagro-hand-alpha\trunning\talpha\tn2\thost\tbrain\tmifune\n`, stderr: "" };
+      return runner.run(cmd, args, opts);
+    };
+    const f = fleet([{ status: 200, body: HANDS }], {}, { run, version: BRAIN_VERSION });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(
+      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
+        "next: agro node destroy alpha --provider docker --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>; " +
+        "agro node recreate keeps the image of the node\n",
+    );
+    expect(f.stderr()).not.toContain("node fetch");
+  });
+
   it("carries --operator into the destroy and the create of a console hand updated with --operator", async () => {
     const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE }, {}, { readCredentials: credentials("agro_operator_secret") });
     expect(await runHands(["update", "quiet-otter", "--operator", "--json"], f.io, f.deps)).toBe(1);
@@ -3737,10 +3760,12 @@ describe("agro hands update", () => {
   it("names the hand route and says recreate keeps the image in the help", () => {
     const help = handsHelp("agro");
     expect(help.replace(/\s+/g, " ")).toContain(
-      "`next: agro node fetch <hand> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
+      "`next: agro node fetch <hand> --provider <provider> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
         "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
         "then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; " +
-        "agro node recreate keeps the image of the node`, and exits 1. With `--operator`, the destroy and the create of a console hand carry `--operator`.",
+        "agro node recreate keeps the image of the node`, and exits 1. For a docker brain, next is " +
+        "`agro node destroy <brain> --provider docker --keep-volume, then agro node create --provider docker --name <brain> --profile brain --volume <volume>; " +
+        "agro node recreate keeps the image of the node`. With `--operator`, the fetch, the destroy, and the create of a console hand carry `--operator`.",
     );
     expect(help).not.toMatch(/next: agro node recreate <hand>/);
   });

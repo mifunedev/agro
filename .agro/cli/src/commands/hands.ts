@@ -312,14 +312,18 @@ Updates:
   \`agro update --version <brain version>\` on it over SSH. It prints
   \`<hand>: <old> -> <new>\`, or \`<hand>: already at <version>\`, and exits 0.
   When the hand needs a new image, it prints the NEEDS-IMAGE line and
-  \`next: ${bin} node fetch <hand> --project <owner>/<repo> for each
-  project; destroy deletes the hand home, so push or fetch any other work
-  first; copy the flags of the hand (spec, profile, desc, and app options)
-  from ${bin} node list --json; then ${bin} node destroy <hand> --provider
-  <provider>, then ${bin} node create --provider <provider> --name <hand>
-  --project <owner>/<repo>; ${bin} node recreate keeps the image of the
-  node\`, and exits 1. With \`--operator\`, the destroy and the create of a
-  console hand carry \`--operator\`. When the update on the
+  \`next: ${bin} node fetch <hand> --provider <provider> --project
+  <owner>/<repo> for each project; destroy deletes the hand home, so push
+  or fetch any other work first; copy the flags of the hand (spec, profile,
+  desc, and app options) from ${bin} node list --json; then ${bin} node
+  destroy <hand> --provider <provider>, then ${bin} node create --provider
+  <provider> --name <hand> --project <owner>/<repo>; ${bin} node recreate
+  keeps the image of the node\`, and exits 1. For a docker brain, next is
+  \`${bin} node destroy <brain> --provider docker --keep-volume, then
+  ${bin} node create --provider docker --name <brain> --profile brain
+  --volume <volume>; ${bin} node recreate keeps the image of the node\`.
+  With \`--operator\`, the fetch, the destroy, and the create of a console
+  hand carry \`--operator\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -1906,23 +1910,28 @@ interface HandRoute {
   operator: boolean;
 }
 
-function handImageRoute(bin: string, name: string, route: HandRoute): string {
+function imageRoute(bin: string, hand: Hand, route: HandRoute): string {
+  const name = handName(hand);
+  if (route.providerId === "docker" && hand.profile === "brain") {
+    return `${bin} node destroy ${name} --provider docker --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume <volume>`;
+  }
   const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
   return (
-    `${bin} node fetch ${name} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
+    `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
     `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
     `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>`
   );
 }
 
 function updateReport(
-  name: string,
+  hand: Hand,
   route: HandRoute,
   target: string,
   command: string,
   result: RunResult,
   bin: string,
 ): UpdateReport {
+  const name = handName(hand);
   const stdout = result.stdout ?? "";
   const stderr = result.stderr ?? "";
   if (result.status === 0) {
@@ -1939,7 +1948,7 @@ function updateReport(
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: `${handImageRoute(bin, name, route)}; ${bin} node recreate keeps the image of the node`,
+      next: `${imageRoute(bin, hand, route)}; ${bin} node recreate keeps the image of the node`,
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
@@ -1973,7 +1982,7 @@ function updateHand(
   const command = `${REMOTE_BIN} update --version ${deps.version}`;
   const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));
   const result = deps.run("ssh", [...sshOptions(hand), "--", target.sshDest, remote], { stdio: "capture" });
-  const report = updateReport(handName(hand), route, deps.version, command, result, bin);
+  const report = updateReport(hand, route, deps.version, command, result, bin);
   if (json) io.stdout(`${JSON.stringify(report)}\n`);
   else {
     const lines = updateLines(report);
