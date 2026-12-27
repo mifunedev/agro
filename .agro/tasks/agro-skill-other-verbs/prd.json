@@ -47,8 +47,8 @@
         "`pnpm exec vitest run .agro/cli/src/__tests__/retired-verbs.test.ts .agro/cli/src/__tests__/execution-target.test.ts .agro/scripts/__tests__/provision-python.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: red-first 8 failures; vitest retired-verbs + execution-target + provision-python + cli-first-help 151/151 exit 0; typecheck exit 0; git grep node recreate in cli/src and docs shows only keeps-the-image, applies-a-change, graduation, and docker-hand restore uses. Reasoned: sandbox upgrade door reuses dockerBrainImageRoute; runner.ts hint copies the route text because self-upgrade imports runner; brain destroy carries --provider docker --keep-volume in runner.ts, cli.ts, provision-python.sh.",
       "dependsOn": [
         "US-001"
       ],
@@ -63,7 +63,8 @@
         "docs/quickstart.md",
         ".agro/scripts/provision-python.sh",
         ".agro/scripts/__tests__/provision-python.test.ts"
-      ]
+      ],
+      "commit": "38985cc2"
     },
     {
       "id": "US-003",
