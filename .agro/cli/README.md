@@ -90,6 +90,8 @@ with `AGRO_EXECUTION_TARGET=local` or `AGRO_EXECUTION_TARGET=docker-compose`.
 | `agro tool <list\|install\|status>` | Install and inspect non-agent sandbox tools. Optional tools include `herdr`, `cloudflared`, `agent-browser`, `tailscale`, `code-server`, `ffmpeg`, `aws`, and `gws`. The image includes `gh` and the Docker CLI; `agro tool install` refuses both tools. Nothing installs at boot. The installer asks before a large download; `--yes` accepts the prompt. |
 | `agro clipboard start [--port <port>]` · `agro clipboard stop` | Manage the detached file upload service inside the sandbox; default port 3500. |
 | `agro gateway <args…>` | Launch Pi Slack in foreground (`slack`) or opt-in tmux (`slack --headless`), print native setup guidance for bare `hermes`/`openclaw`, or inspect `status` (`pi`/`msg-bridge` deprecated aliases). |
+| `agro app <create\|list\|publish\|unpublish\|delete\|promote>` | Manage the apps of a console node. Each verb needs `--node <node>` and operator authority. |
+| `agro domain <add\|list\|verify\|remove>` | Manage the custom domains of a console app. Each verb needs `--node <node>` and operator authority. |
 | `agro --version` | Print the CLI version. |
 | `agro --help` | Show help; every subcommand also accepts `--help`. |
 

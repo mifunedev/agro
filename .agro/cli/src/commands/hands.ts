@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { homedir, hostname, tmpdir, userInfo } from "node:os";
+import { existsSync, mkdtempSync, rmSync } from "node:fs";
+import { homedir, hostname, tmpdir } from "node:os";
 import { join } from "node:path";
 import { HANDS_VERBS, NODE_VERBS, isOneOf } from "../command-table.js";
 import {
@@ -11,14 +11,18 @@ import {
   formatTable,
   NODE_READY_TIMEOUT_MS,
   nodePollDelayMs,
-  resolveHandsConsoleConfig,
   type ConsoleAuthority,
   type ConsoleConfig,
   type ConsoleIO,
   type ConsolePollDeps,
 } from "../lib/console-api.js";
-import { readConsoleCredentials, type ConsoleCredentials } from "../lib/console-auth.js";
-import { nodeHome, nodeHomeOf, readPasswd, type PasswdReader } from "../lib/node-user.js";
+import {
+  consoleSessionDeps,
+  openConsoleSession,
+  type ConsoleSession as SharedConsoleSession,
+  type ConsoleSessionDeps,
+} from "../lib/console-session.js";
+import { nodeHome } from "../lib/node-user.js";
 import { consoleCheckLines, parseCheck } from "../lib/hands/console-check.js";
 import {
   createConsoleProvider,
@@ -80,15 +84,7 @@ import type { HandProviderId } from "../lib/host-config.js";
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
 export { resolveHandsConsoleConfig } from "../lib/console-api.js";
 export { shellQuote } from "../lib/hands/provider.js";
-
-export function brainHome(
-  read: PasswdReader = readPasswd,
-  home: () => string = homedir,
-  uid: () => number = () => userInfo().uid,
-  env: NodeJS.ProcessEnv = process.env,
-): string {
-  return nodeHomeOf(uid(), home(), read, env);
-}
+export { brainHome } from "../lib/console-session.js";
 
 export function consoleTokenMissing(home: string): string {
   return `no console token: ${brainTokenPath(home)} not found and no agro auth login credentials; run agro auth login`;
@@ -131,12 +127,8 @@ const IDLE_TIMEOUT_ERROR = "--idle-timeout must be a whole number of minutes, of
 
 type AwaitDesktop = (id: string, wait: DesktopWait) => Promise<DesktopState>;
 
-export interface HandsDeps extends ConsolePollDeps {
-  env: Record<string, string | undefined>;
-  homeDir: () => string;
+export interface HandsDeps extends ConsolePollDeps, ConsoleSessionDeps {
   userHome: () => string;
-  readFile: (path: string) => string | undefined;
-  readCredentials: () => ConsoleCredentials | undefined;
   confirm: (question: string) => Promise<boolean>;
   ask: (question: string) => Promise<string>;
   interactive: () => boolean;
@@ -220,17 +212,8 @@ function runSsh(deps: HandsDeps, provider: HandProvider, hand: Hand, sshDest: st
 function defaultDeps(): HandsDeps {
   return {
     fetch: (input, init) => globalThis.fetch(input, init),
-    env: process.env,
-    homeDir: () => brainHome(),
+    ...consoleSessionDeps(),
     userHome: homedir,
-    readFile: (path) => {
-      try {
-        return readFileSync(path, "utf8");
-      } catch {
-        return undefined;
-      }
-    },
-    readCredentials: () => readConsoleCredentials(),
     sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
     now: () => Date.now(),
     pollDelayMs: nodePollDelayMs,
@@ -641,15 +624,6 @@ pins an exe.dev hand host key by its VM name and a docker hand host key by
 its container id. \`fetch\` refuses a remote that points at another host or
 another user and prints the \`git remote set-url\` command that fixes it.
 `;
-}
-
-function redactor(token: string): (s: string) => string {
-  return (s) => s.split(token).join("[redacted]");
-}
-
-function hiding(io: HandsIO, token: string): HandsIO {
-  const hide = redactor(token);
-  return { stdout: (s) => io.stdout(hide(s)), stderr: (s) => io.stderr(hide(s)) };
 }
 
 function failed(io: HandsIO, prefix: string, error: string): number {
@@ -2205,28 +2179,22 @@ export function takeGlobalFlags(args: string[]): GlobalFlags {
 
 type ConsoleSession =
   | { ok: false; error: string }
-  | {
-      ok: true;
-      io: HandsIO;
-      redact: (s: string) => string;
-      config: ConsoleConfig;
-      authority: ConsoleAuthority;
+  | (Extract<SharedConsoleSession, { ok: true }> & {
       keyPath: string;
       provider: ConsoleHandProvider;
-    };
+    });
 
 function openConsole(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
-  const resolved = resolveHandsConsoleConfig(deps.env, deps.homeDir, deps.readFile, deps.readCredentials, operator);
-  if (!resolved.ok) return { ok: false, error: resolved.error };
-  const { config, authority } = resolved;
-  const hidden = hiding(io, config.token);
+  const session = openConsoleSession(io, deps, operator);
+  if (!session.ok) return session;
+  const { io: hidden, config, authority } = session;
   const keyPath = join(deps.userHome(), ".ssh", "id_ed25519.pub");
   const localKey: LocalSshKey | undefined =
     authority === "operator"
       ? { read: () => deps.readFile(keyPath), name: `agro-cli@${deps.hostname()}` }
       : undefined;
   const provider = createConsoleProvider(deps, config, authority, (notice) => hidden.stderr(`${prefix}: ${notice}\n`), localKey);
-  return { ok: true, io: hidden, redact: redactor(config.token), config, authority, keyPath, provider };
+  return { ...session, keyPath, provider };
 }
 
 function openConsoleOrReport(io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string): ConsoleSession {
