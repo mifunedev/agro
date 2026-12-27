@@ -32,6 +32,8 @@ import { nodeHome, nodeUserOf, NODE_USER_LABEL } from "../node-user.js";
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
+const VOLUME_LABEL = "agro.hand.volume";
+const MOUNTED_VOLUME = "mounted";
 const vscodeAttachLabel = (user: string) => `devcontainer.metadata=[{"remoteUser":"${user}"}]`;
 export const NODE_USER_FORMAT =`{{ index .Config.Labels "${NODE_USER_LABEL}" }}`;
 const DEFAULT_SPEC = "n4";
@@ -59,12 +61,14 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.profile"}}',
   "{{range .Mounts}}{{.Destination}},{{end}}",
   `{{index .Config.Labels "${NODE_USER_LABEL}"}}`,
+  `{{index .Config.Labels "${VOLUME_LABEL}"}}`,
 ].join("\t");
-export const NETWORKS_FORMAT = "{{.Id}}{{range $k,$v := .NetworkSettings.Networks}} {{$k}}{{end}}";
-export const NODE_BRAIN_FORMAT = [
+export const BRAIN_FORMAT = [
+  "{{.Id}}",
   "{{.Name}}",
   "{{.Config.Hostname}}",
   '{{index .Config.Labels "agro.hand"}}',
+  '{{index .Config.Labels "agro.hand.name"}}',
   "{{range .Mounts}}{{.Destination}},{{end}}",
   "{{range $k,$v := .NetworkSettings.Networks}}{{$k}} {{end}}",
 ].join("\t");
@@ -189,6 +193,7 @@ const sshdProbeScript = (seconds: number) =>
   `i=0; while [ $i -lt ${seconds * 4} ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1`;
 
 const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+const NEW_HAND_NAME = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const UNROUTABLE_NETWORKS = ["bridge", "host", "none"];
@@ -196,7 +201,6 @@ const HANDS_NETWORK = "agro-hands";
 const HANDS_NETWORK_LABEL = "agro.hand.network=1";
 const NETWORK_LABEL_FORMAT = '{{index .Labels "agro.hand.network"}}';
 const LIST_INSPECT_TIMEOUT_MS = 5_000;
-const FULL_ID = /^[0-9a-f]{64}$/;
 const VOLUME_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]+$/;
 const SHORT_ID = /^[0-9a-f]{12}$/;
 const STOPPED_STATES = ["exited", "created"];
@@ -259,7 +263,7 @@ export interface ContainerChange {
 
 export type Recreated =
   | { kind: "refused"; changes: ContainerChange[]; home: string }
-  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[]; home: string; dockerSocket: boolean }
+  | { kind: "recreated"; hand: Hand; discarded: ContainerChange[]; home: string; dockerSocket: boolean; renamed: boolean }
   | { kind: "restored" };
 
 export interface BrainNode {
@@ -304,6 +308,7 @@ interface HandContainer {
   profile: DockerProfile | null;
   socket: boolean;
   user: string;
+  mountedVolume?: boolean;
 }
 
 interface NodeSize {
@@ -401,17 +406,29 @@ interface StartPlan extends NodeSize {
   profile: DockerProfile;
   user: string;
   volume?: string;
+  mountedVolume?: boolean;
 }
 
 interface Plan extends StartPlan {
   memTotal: number;
 }
 
-type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "unlabeled" | "self"; error: string };
+type Found = { kind: "hand"; container: HandContainer } | { kind: "none" } | { kind: "refused" | "self"; error: string };
+
+interface Brain {
+  id: string;
+  node: string | null;
+  networks: string[];
+}
+
+interface NodeVolume {
+  volume: string;
+  labeled: boolean;
+}
 
 interface Created {
   containerId?: string;
-  volume: boolean;
+  volume?: string;
   image?: string;
 }
 
@@ -423,12 +440,13 @@ function fail(error: string): Failure {
   return { ok: false, error };
 }
 
-function volumeRemoval(name: string): string {
-  return `docker volume rm ${containerName(name)}`;
+function volumeRemoval(volume: string): string {
+  return `docker volume rm ${volume}`;
 }
 
-function volumeRemedy(name: string): string {
-  return `it can hold kept data; mount it on a new node that has another name with --volume ${containerName(name)}, or delete it with ${volumeRemoval(name)}`;
+function volumeRemedy(volume: string, node: string, existing: NodeVolume[] = []): string {
+  const target = existing.length > 1 ? "that has another name" : `named ${node}`;
+  return `it can hold kept data; mount it on a new node ${target} with --volume ${volume}, or delete it with ${volumeRemoval(volume)}`;
 }
 
 function destroyCommand({ name, profile, volume }: StartPlan): string {
@@ -463,6 +481,10 @@ function notFound(result: RunResult): boolean {
   );
 }
 
+function noSuchContainerName(result: RunResult): boolean {
+  return notFound(result) || (result.error === undefined && /multiple IDs found with provided prefix/i.test(result.stderr ?? ""));
+}
+
 function alreadyExists(result: RunResult): boolean {
   return result.error === undefined && /already exists/.test(result.stderr ?? "");
 }
@@ -471,18 +493,46 @@ function gib(bytes: number): string {
   return (bytes / GIB).toFixed(1);
 }
 
-function containerName(name: string): string {
+function forkRepository(name: string): string {
   return `${HAND_PREFIX}${name}`;
 }
 
-function isNodeContainerName(name: string): boolean {
-  return name.startsWith(HAND_PREFIX) && HAND_NAME.test(name.slice(HAND_PREFIX.length));
+function defaultVolume(name: string): string {
+  return `${name}_workspace`;
 }
 
-function nodeBrainNetworks(host: string, facts: string): string[] | undefined {
-  const [name, hostname, label, mounts = "", networks = ""] = facts.split("\t");
-  const identified = name === `/${host}` && hostname === host && label === "1" && mountsSocket(mounts);
-  return identified ? networks.split(/\s+/).filter((network) => network !== "") : undefined;
+function legacyName(name: string): string {
+  return `${HAND_PREFIX}${name}`;
+}
+
+function volumeNames(name: string): [current: string, legacy: string] {
+  return [defaultVolume(name), legacyName(name)];
+}
+
+function containerNames(name: string): [current: string, legacy: string] {
+  return [name, legacyName(name)];
+}
+
+function namesNode(containerName: string, node: string): boolean {
+  return HAND_NAME.test(node) && containerNames(node).includes(containerName);
+}
+
+function hasMountedVolume({ name, handName, mountedVolume }: HandContainer, home: string): boolean {
+  const legacy = legacyName(handName);
+  return mountedVolume === true || (name === legacy && home !== legacy);
+}
+
+function isNodeContainerName(name: string): boolean {
+  return HAND_NAME.test(name) || (name.startsWith(HAND_PREFIX) && HAND_NAME.test(name.slice(HAND_PREFIX.length)));
+}
+
+function parseBrain(host: string, facts: string): Brain | undefined {
+  const [id, name, hostname, label, node = "", mounts = "", networks = ""] = facts.trim().split("\t");
+  const brain = { id, networks: networks.split(/\s+/).filter((network) => network !== "") };
+  if (name === `/${host}` && hostname === host && label === "1" && namesNode(host, node) && mountsSocket(mounts)) {
+    return { ...brain, node };
+  }
+  return SHORT_ID.test(host) && id.startsWith(host) ? { ...brain, node: null } : undefined;
 }
 
 function modeOf(value: string): HandMode | null {
@@ -509,7 +559,7 @@ function parsePsLine(line: string): HandContainer | undefined {
   const fields = line.split("\t");
   if (fields.length < 6 || fields.length > 8) return undefined;
   const [id, name, state, handName, spec, mode, profile = "", user = ""] = fields.map((field) => field.trim());
-  if (!CONTAINER_ID.test(id) || !HAND_NAME.test(handName) || name !== containerName(handName) || state === "") {
+  if (!CONTAINER_ID.test(id) || !namesNode(name, handName) || state === "") {
     return undefined;
   }
   return {
@@ -528,8 +578,8 @@ function parsePsLine(line: string): HandContainer | undefined {
 
 function parseInspect(stdout: string | undefined): (HandContainer & { labeled: boolean }) | undefined {
   const fields = (stdout ?? "").replace(/\r?\n$/, "").split("\t");
-  if (fields.length < 8 || fields.length > 11) return undefined;
-  const [id, rawName, state, image, label, handName, spec, mode, profile = "", mounts = "", user = ""] = fields.map((field) =>
+  if (fields.length < 8 || fields.length > 12) return undefined;
+  const [id, rawName, state, image, label, handName, spec, mode, profile = "", mounts = "", user = "", volume = ""] = fields.map((field) =>
     field.trim(),
   );
   if (!CONTAINER_ID.test(id) || rawName === "") return undefined;
@@ -544,6 +594,7 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
     profile: profileLabelOf(profile),
     socket: mountsSocket(mounts),
     user: nodeUserOf(user),
+    mountedVolume: volume === MOUNTED_VOLUME,
     labeled: label === "1",
   };
 }
@@ -620,49 +671,37 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return deps.hostname().trim();
   }
 
-  function isBrainName(name: string): boolean {
-    const host = brainHost();
-    return deps.inContainer() && host !== "" && name === host;
-  }
-
-  function isBrain(container: { id: string; name: string }): boolean {
-    const host = brainHost();
-    return isBrainName(container.name) || (deps.inContainer() && CONTAINER_ID.test(host) && container.id.startsWith(host));
-  }
-
   function brainRefusal(verb: string, ref: string): Failure {
     return fail(`refusing to ${verb} ${ref}: it is this brain`);
   }
 
-  let brainNetworksMemo: HandOutcome<string[] | null> | undefined;
+  let brainMemo: HandOutcome<Brain | null> | undefined;
 
-  function brainNetworks(): HandOutcome<string[] | null> {
-    brainNetworksMemo ??= readBrainNetworks();
-    return brainNetworksMemo;
+  function thisBrain(): HandOutcome<Brain | null> {
+    brainMemo ??= readBrain();
+    return brainMemo;
   }
 
-  function readBrainNetworks(): HandOutcome<string[] | null> {
+  function readBrain(): HandOutcome<Brain | null> {
     if (!deps.inContainer()) return { ok: true, value: null };
     const host = brainHost();
     const unknownBrain = fail(
       `this brain runs in a container that Docker does not know by its host name ${host}; run the brain container with its default host name on a user-defined network, not the host network`,
     );
-    const node = isNodeContainerName(host);
-    if (!node && !SHORT_ID.test(host)) return unknownBrain;
-    const result = docker(run, ["container", "inspect", "--format", node ? NODE_BRAIN_FORMAT : NETWORKS_FORMAT, host]);
-    if (!succeeded(result)) return notFound(result) ? unknownBrain : fail(failure("container inspect", result));
-    if (node) {
-      const value = nodeBrainNetworks(host, result.stdout ?? "");
-      return value === undefined ? unknownBrain : { ok: true, value };
-    }
-    const [id = "", ...networks] = (result.stdout ?? "").split(/\s+/).filter((field) => field !== "");
-    if (!id.startsWith(host)) return unknownBrain;
-    return { ok: true, value: networks };
+    if (!isNodeContainerName(host)) return unknownBrain;
+    const result = docker(run, ["container", "inspect", "--format", BRAIN_FORMAT, host]);
+    if (!succeeded(result)) return noSuchContainerName(result) ? unknownBrain : fail(failure("container inspect", result));
+    const value = parseBrain(host, result.stdout ?? "");
+    return value === undefined ? unknownBrain : { ok: true, value };
+  }
+
+  function namesBrain(brain: Brain | null, ref: string): boolean {
+    return brain !== null && (ref === brainHost() || ref === brain.node);
   }
 
   function containerMode(): boolean {
-    const networks = brainNetworks();
-    return networks.ok && networks.value !== null;
+    const brain = thisBrain();
+    return brain.ok && brain.value !== null;
   }
 
   let endpointMemo: HandOutcome<string> | undefined;
@@ -697,8 +736,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     );
   }
 
-  function requireUsableBrainNetwork(networks: string[]): HandOutcome<void> {
-    const identifiedNode = isNodeContainerName(brainHost());
+  function requireUsableBrainNetwork({ node, networks }: Brain): HandOutcome<void> {
+    const identifiedNode = node !== null;
     const onlyHands = identifiedNode && networks.every((network) => network === HANDS_NETWORK);
     const own = onlyHands ? networks : networks.filter((network) => network !== HANDS_NETWORK);
     for (const network of own) {
@@ -731,13 +770,13 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   let handsNetworkJoined = false;
 
-  function joinHandsNetwork(networks: string[]): HandOutcome<void> {
+  function joinHandsNetwork(brain: Brain): HandOutcome<void> {
     if (handsNetworkJoined) return OK;
-    const usable = requireUsableBrainNetwork(networks);
+    const usable = requireUsableBrainNetwork(brain);
     if (!usable.ok) return usable;
     const ensured = ensureHandsNetwork();
     if (!ensured.ok) return ensured;
-    if (!networks.includes(HANDS_NETWORK)) {
+    if (!brain.networks.includes(HANDS_NETWORK)) {
       const connected = docker(run, ["network", "connect", HANDS_NETWORK, brainHost()]);
       if (!succeeded(connected) && !alreadyExists(connected)) return fail(failure("network connect", connected));
     }
@@ -746,13 +785,13 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function ready(join: boolean): HandOutcome<HandMode> {
-    const networks = brainNetworks();
-    if (!networks.ok) return networks;
-    if (networks.value === null) {
+    const brain = thisBrain();
+    if (!brain.ok) return brain;
+    if (brain.value === null) {
       const local = requireLocalEndpoint();
       return local.ok ? { ok: true, value: "host" } : local;
     }
-    const joined = join ? joinHandsNetwork(networks.value) : OK;
+    const joined = join ? joinHandsNetwork(brain.value) : OK;
     return joined.ok ? { ok: true, value: "container" } : joined;
   }
 
@@ -775,11 +814,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return fail(`hand ${handName} was created by a brain in ${mode} mode; run this verb from a brain in ${mode} mode${alternative}`);
   }
 
+  function networkHost({ name, handName }: HandContainer): string {
+    return name === handName ? `${name}.${HANDS_NETWORK}` : name;
+  }
+
   function describe(container: HandContainer): Hand {
     const profile = profileOf(container);
     const reachable = profile !== "base" && container.state === "running" && !mismatched(container);
     const port = reachable ? publishedPort(container) : undefined;
-    const host = !reachable ? null : containerMode() ? container.name : port === undefined ? null : "127.0.0.1";
+    const host = !reachable ? null : containerMode() ? networkHost(container) : port === undefined ? null : "127.0.0.1";
     return {
       id: container.id,
       label: container.handName,
@@ -812,36 +855,67 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function findContainer(verb: string, ref: string): HandOutcome<Found> {
-    if (isBrainName(ref)) return itself(verb, ref);
-    const byName = containerName(ref);
-    for (const target of FULL_ID.test(ref) ? [byName, ref] : [byName]) {
+    const brain = thisBrain();
+    if (!brain.ok) return brain;
+    if (namesBrain(brain.value, ref)) return itself(verb, ref);
+    let refusal: string | undefined;
+    for (const target of containerNames(ref)) {
       const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
       if (!succeeded(result)) {
-        if (notFound(result)) continue;
+        if (noSuchContainerName(result)) continue;
         return fail(failure("container inspect", result));
       }
       const container = parseInspect(result.stdout);
       if (container === undefined) return fail(`docker container inspect returned malformed output for ${target}`);
-      if (target === byName ? container.name !== target : container.id !== ref) continue;
-      if (isBrain(container)) return itself(verb, ref);
+      const byId = container.id === ref;
+      if (container.name !== target && !byId) continue;
       const { labeled, ...hand } = container;
-      if (!labeled) {
-        const error = `refusing to ${verb} ${container.name}: it is not labeled ${HAND_LABEL}`;
-        return target === byName ? fail(error) : { ok: true, value: { kind: "unlabeled", error } };
-      }
-      if (!HAND_NAME.test(hand.handName) || hand.name !== containerName(hand.handName)) {
-        return fail(`refusing to ${verb} ${hand.name}: its agro.hand.name label does not match the container name`);
-      }
-      return { ok: true, value: { kind: "hand", container: hand } };
+      const identified = labeled && namesNode(hand.name, hand.handName);
+      if (identified && hand.handName !== ref && !byId) continue;
+      if (hand.id === brain.value?.id) return itself(verb, ref);
+      if (identified) return { ok: true, value: { kind: "hand", container: hand } };
+      refusal ??= labeled
+        ? `refusing to ${verb} ${hand.name}: its agro.hand.name label does not match the container name`
+        : `refusing to ${verb} ${hand.name}: it is not labeled ${HAND_LABEL}`;
     }
-    return { ok: true, value: { kind: "none" } };
+    return { ok: true, value: refusal === undefined ? { kind: "none" } : { kind: "refused", error: refusal } };
   }
 
-  function handVolume(name: string): HandOutcome<boolean> {
-    const labels = docker(run, ["volume", "inspect", "--format", VOLUME_LABELS_FORMAT, containerName(name)]);
-    if (succeeded(labels)) return { ok: true, value: (labels.stdout ?? "").replace(/\r?\n$/, "") === `1\t${name}` };
-    if (notFound(labels)) return { ok: true, value: false };
-    return fail(failure("volume inspect", labels));
+  function containerNameTaken(name: string): HandOutcome<boolean> {
+    const found = docker(run, ["container", "inspect", "--format", "{{.Name}}", name]);
+    if (succeeded(found)) return { ok: true, value: (found.stdout ?? "").trim() === `/${name}` };
+    return noSuchContainerName(found) ? { ok: true, value: false } : fail(failure("container inspect", found));
+  }
+
+  function volumeExists(volume: string): HandOutcome<boolean> {
+    const found = docker(run, ["volume", "inspect", "--format", "{{.Name}}", volume]);
+    if (succeeded(found)) return { ok: true, value: true };
+    return notFound(found) ? { ok: true, value: false } : fail(failure("volume inspect", found));
+  }
+
+  function readVolume(volume: string, node: string): HandOutcome<NodeVolume | undefined> {
+    const labels = docker(run, ["volume", "inspect", "--format", VOLUME_LABELS_FORMAT, volume]);
+    if (succeeded(labels)) {
+      return { ok: true, value: { volume, labeled: (labels.stdout ?? "").replace(/\r?\n$/, "") === `1\t${node}` } };
+    }
+    return notFound(labels) ? { ok: true, value: undefined } : fail(failure("volume inspect", labels));
+  }
+
+  function volumesNamedFor(node: string): HandOutcome<NodeVolume[]> {
+    const existing: NodeVolume[] = [];
+    for (const volume of volumeNames(node)) {
+      const read = readVolume(volume, node);
+      if (!read.ok) return read;
+      if (read.value !== undefined) existing.push(read.value);
+    }
+    return { ok: true, value: existing };
+  }
+
+  function requireHome({ handName, user }: HandContainer, { home }: NodeMounts): HandOutcome<string> {
+    if (home === undefined) return fail(`hand ${handName} mounts no volume at ${nodeHome(user)}`);
+    const exists = volumeExists(home);
+    if (!exists.ok) return exists;
+    return exists.value ? { ok: true, value: home } : fail(`the home volume ${home} of hand ${handName} is missing`);
   }
 
   function hostFacts(): HandOutcome<{ memTotal: number; cpus: number }> {
@@ -904,8 +978,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     profile: DockerProfile,
   ): HandOutcome<Omit<Plan, "user">> {
     const name = request.name ?? deps.randomHex();
-    if (!HAND_NAME.test(name)) return fail(`--name must match ${HAND_NAME.source}`);
-    if (isBrainName(name) || isBrainName(containerName(name))) return brainRefusal(verb, name);
+    if (!NEW_HAND_NAME.test(name)) return fail(`--name must have 2 to 40 characters and match ${NEW_HAND_NAME.source}`);
+    const brain = thisBrain();
+    if (!brain.ok) return brain;
+    if (namesBrain(brain.value, name)) return brainRefusal(verb, name);
     const owner = deps.randomHex();
     const spec = request.spec ?? fallback.spec;
     const size = request.spec === undefined ? fallback : sizeOf(spec);
@@ -922,15 +998,17 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     }
     const cpus = request.cpus === undefined ? size.cpus : cpusOf(request.cpus, host);
     if (cpus === undefined) return fail(`${cpusRule(host)} (got "${request.cpus}")`);
-    const named = containerName(name);
-    const existing = docker(run, ["container", "inspect", "--format", "{{.Id}}", named]);
-    if (succeeded(existing)) return fail(`a container named ${named} already exists`);
-    if (!notFound(existing)) return fail(failure("container inspect", existing));
-    if (succeeded(docker(run, ["volume", "inspect", "--format", "{{.Name}}", named]))) {
-      const labeled = handVolume(name);
-      if (!labeled.ok) return labeled;
-      const kind = labeled.value ? "" : " and is not a hand volume";
-      return fail(`a volume named ${named} already exists${kind}; ${volumeRemedy(name)}`);
+    for (const containerName of containerNames(name)) {
+      const taken = containerNameTaken(containerName);
+      if (!taken.ok) return taken;
+      if (taken.value) return fail(`a container named ${containerName} already exists`);
+    }
+    const existing = volumesNamedFor(name);
+    if (!existing.ok) return existing;
+    const collision = existing.value.find(({ volume }) => volume !== request.volume);
+    if (collision !== undefined) {
+      const kind = collision.labeled ? "" : " and is not a hand volume";
+      return fail(`a volume named ${collision.volume} already exists${kind}; ${volumeRemedy(collision.volume, name, existing.value)}`);
     }
     const { memTotal } = facts.value;
     const admitted = admit(spec, memoryMiB * MIB + (verb === "fork" ? GIB : 0), memTotal);
@@ -976,7 +1054,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function claimVolume(planned: Plan, created: Created): HandOutcome<void> {
     const { name, owner: nonce } = planned;
-    const volume = containerName(name);
+    const volume = defaultVolume(name);
     const made = call([
       "volume",
       "create",
@@ -992,19 +1070,19 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     const owner = docker(run, ["volume", "inspect", "--format", VOLUME_OWNER_FORMAT, volume]);
     if (!succeeded(owner)) {
       return fail(
-        `could not verify the owner of volume ${volume}: ${failure("volume inspect", owner)}; the volume stays; ${volumeRemedy(name)}`,
+        `could not verify the owner of volume ${volume}: ${failure("volume inspect", owner)}; the volume stays; ${volumeRemedy(volume, name)}`,
       );
     }
     if ((owner.stdout ?? "").trim() !== nonce) return fail(`a volume named ${volume} already exists`);
-    created.volume = true;
+    created.volume = volume;
     return OK;
   }
 
-  function cleanup(name: string, created: Created): { failures: string[]; left: Set<string> } {
+  function cleanup(created: Created): { failures: string[]; left: Set<string> } {
     const steps: [string, string[]][] = [];
     if (created.containerId !== undefined) steps.push(["rm", ["rm", "-f", created.containerId]]);
     if (created.image !== undefined) steps.push(["image rm", ["image", "rm", created.image]]);
-    if (created.volume) steps.push(["volume rm", ["volume", "rm", containerName(name)]]);
+    if (created.volume !== undefined) steps.push(["volume rm", ["volume", "rm", created.volume]]);
     const failures: string[] = [];
     const left = new Set(steps.map(([step]) => step));
     for (const [step, args] of steps) {
@@ -1017,15 +1095,15 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function abandon(planned: StartPlan, created: Created, error: string): Failure {
-    const { failures, left } = cleanup(planned.name, created);
+    const { failures, left } = cleanup(created);
     if (failures.length === 0) return fail(error);
     return fail(`${error}; cleanup failed: ${failures.join("; ")}; run ${cleanupRemedy(planned, created, left)}`);
   }
 
   function cleanupRemedy(planned: StartPlan, created: Created, left: Set<string>): string {
     if (left.has("rm")) return destroyCommand(planned);
-    if (!left.has("volume rm")) return `docker image rm ${created.image}`;
-    const removal = volumeRemoval(planned.name);
+    if (created.volume === undefined || !left.has("volume rm")) return `docker image rm ${created.image}`;
+    const removal = volumeRemoval(created.volume);
     return left.has("image rm") ? `${removal}, then ${destroyCommand(planned)}` : removal;
   }
 
@@ -1036,9 +1114,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return fail(firstLine(probed.stderr) === "" && probed.error === undefined ? base : `${base}: ${failure("exec", probed)}`);
   }
 
-  function sshdReady(profile: DockerProfile, target: string, name: string): HandOutcome<void> {
+  function sshdReady(profile: DockerProfile, name: string): HandOutcome<void> {
     if (profile === "base") return OK;
-    return waitForSshd(target, name, profile === "brain" ? BRAIN_SSHD_WAIT_S : HAND_SSHD_WAIT_S);
+    return waitForSshd(name, name, profile === "brain" ? BRAIN_SSHD_WAIT_S : HAND_SSHD_WAIT_S);
   }
 
   function startAdmitted(planned: Plan, image: string, created: Created): HandOutcome<HandContainer> {
@@ -1056,31 +1134,30 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!started.ok) return started;
     const checked = admitted();
     if (!checked.ok) return checked;
-    const sshd = sshdReady(planned.profile, containerName(planned.name), planned.name);
+    const sshd = sshdReady(planned.profile, planned.name);
     if (!sshd.ok) return sshd;
     const seeded = seedZshrc(planned);
     return seeded.ok ? started : seeded;
   }
 
   function seedZshrc({ name, user }: StartPlan): HandOutcome<void> {
-    const args = ["exec", "--user", user, "-e", `AGRO_ZSHRC=${agroZshrc}`, containerName(name), "sh", "-c", zshrcSeedScript(user)];
+    const args = ["exec", "--user", user, "-e", `AGRO_ZSHRC=${agroZshrc}`, name, "sh", "-c", zshrcSeedScript(user)];
     const result = docker(run, args);
     return succeeded(result) ? OK : fail(`zshrc seed on hand ${name} failed: ${failure("exec", result)}`);
   }
 
   function start(planned: StartPlan, image: string, created: Created): HandOutcome<HandContainer> {
-    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile, user } = planned;
+    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile, user, mountedVolume } = planned;
     const socket = profile === "brain";
-    const container = containerName(name);
-    const home = planned.volume ?? container;
+    const home = planned.volume ?? defaultVolume(name);
     const memory = dockerMemory(memoryMiB);
     const started = call([
       "run",
       "-d",
       "--name",
-      container,
+      name,
       "--hostname",
-      container,
+      name,
       "--label",
       HAND_LABEL,
       "--label",
@@ -1093,6 +1170,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       `agro.hand.mode=${mode}`,
       "--label",
       `agro.hand.profile=${profile}`,
+      "--label",
+      `${VOLUME_LABEL}=${mountedVolume ? MOUNTED_VOLUME : ""}`,
       "--label",
       vscodeAttachLabel(user),
       "--label",
@@ -1121,7 +1200,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "-e",
       `SANDBOX_VOLUME=${home}`,
       ...(mode === "container"
-        ? ["-e", `SANDBOX_NETWORK=${HANDS_NETWORK}`, "--network", HANDS_NETWORK]
+        ? ["-e", `SANDBOX_NETWORK=${HANDS_NETWORK}`, "--network", HANDS_NETWORK, "--network-alias", `${name}.${HANDS_NETWORK}`]
         : profile === "base"
           ? []
           : ["-p", "127.0.0.1::22"]),
@@ -1133,12 +1212,12 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     ]);
     const id = started.ok ? started.value.trim() : "";
     if (!started.ok || !CONTAINER_ID.test(id)) {
-      const labeled = docker(run, ["container", "inspect", "--format", CONTAINER_OWNER_FORMAT, container]);
-      if (succeeded(labeled) && (labeled.stdout ?? "").trim() === owner) created.containerId = container;
-      return started.ok ? fail(`docker run returned no container id for ${container}`) : started;
+      const labeled = docker(run, ["container", "inspect", "--format", CONTAINER_OWNER_FORMAT, name]);
+      if (succeeded(labeled) && (labeled.stdout ?? "").trim() === owner) created.containerId = name;
+      return started.ok ? fail(`docker run returned no container id for ${name}`) : started;
     }
     created.containerId = id;
-    return { ok: true, value: { id, name: container, state: "running", image, handName: name, spec, mode, profile, socket, user } };
+    return { ok: true, value: { id, name, state: "running", image, handName: name, spec, mode, profile, socket, user } };
   }
 
   function installAgro(planned: StartPlan): HandOutcome<void> {
@@ -1146,7 +1225,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     for (const { step, script } of installSteps(deps.version)) {
       const stepFailure = (detail: string) =>
         fail(`agro install on hand ${name} failed at step ${step}: ${detail}; the hand container stays; run ${destroyCommand(planned)}`);
-      const result = docker(run, ["exec", "--user", user, containerName(name), "bash", "-lc", script]);
+      const result = docker(run, ["exec", "--user", user, name, "bash", "-lc", script]);
       if (!succeeded(result)) return stepFailure(failure("exec", result));
       const printed = (result.stdout ?? "").replace(/\r?\n$/, "").split(/\r?\n/).at(-1) ?? "";
       if (step === "verify" && printed !== deps.version) {
@@ -1163,7 +1242,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       { step: "harness", script: `cd ${harnessFolder(user)} && ${shellQuote([agro, "harness", "install", harness])}` },
     ];
     for (const { step, script } of steps) {
-      const result = docker(run, ["exec", "--user", user, containerName(name), "bash", "-lc", script]);
+      const result = docker(run, ["exec", "--user", user, name, "bash", "-lc", script]);
       if (!succeeded(result)) {
         return fail(
           `brain setup on ${name} failed at step ${step}: ${failure("exec", result)}; the brain container stays; ` +
@@ -1176,7 +1255,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function installMissingAgro(planned: StartPlan): HandOutcome<void> {
     const { name, user } = planned;
-    const probed = docker(run, ["exec", "--user", user, containerName(name), "test", "-x", `${nodeHome(user)}/${BIN_LINK}`]);
+    const probed = docker(run, ["exec", "--user", user, name, "test", "-x", `${nodeHome(user)}/${BIN_LINK}`]);
     if (succeeded(probed)) return OK;
     if (probed.status !== 1 || probed.error !== undefined) {
       return fail(`agro probe on hand ${name} failed: ${failure("exec", probed)}; the hand container stays; run ${destroyCommand(planned)}`);
@@ -1185,10 +1264,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function freeVolume(volume: string): HandOutcome<void> {
-    const found = docker(run, ["volume", "inspect", "--format", "{{.Name}}", volume]);
-    if (!succeeded(found)) {
-      return fail(notFound(found) ? `no volume named ${volume}; list the volumes with docker volume ls` : failure("volume inspect", found));
-    }
+    const exists = volumeExists(volume);
+    if (!exists.ok) return exists;
+    if (!exists.value) return fail(`no volume named ${volume}; list the volumes with docker volume ls`);
     const users = call(["ps", "-a", "--filter", `volume=${volume}`, "--format", "{{.Names}}"]);
     if (!users.ok) return users;
     const names = users.value.split(/\s+/).filter((user) => user !== "");
@@ -1222,9 +1300,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!pulled.ok) return pulled;
     const user = imageUser(image);
     if (!user.ok) return user;
-    const startPlan: Plan = { ...planned.value, user: user.value, ...(volume === undefined ? {} : { volume }) };
+    const startPlan: Plan = { ...planned.value, user: user.value, ...(volume === undefined ? {} : { volume, mountedVolume: true }) };
     const { name } = startPlan;
-    const created: Created = { volume: false };
+    const created: Created = {};
     if (volume === undefined) {
       const claimed = claimVolume(startPlan, created);
       if (!claimed.ok) return claimed;
@@ -1247,11 +1325,10 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!source.ok) return source;
     const { id, handName, state, spec } = source.value;
     if (!STOPPED_STATES.includes(state)) return fail(`fork needs a stopped source; run agro node pause ${handName} --provider docker first`);
-    const sourceVolume = handVolume(handName);
-    if (!sourceVolume.ok) return sourceVolume;
-    if (!sourceVolume.value) {
-      return fail(`the volume ${containerName(handName)} of hand ${handName} is missing or is not a hand volume`);
-    }
+    const mounted = mountsOf(source.value);
+    if (!mounted.ok) return mounted;
+    const sourceHome = requireHome(source.value, mounted.value);
+    if (!sourceHome.ok) return sourceHome;
     const profile = profileOf(source.value) === "base" ? "base" : "hand";
     const measured = request.spec === undefined ? measuredSize(source.value) : { ok: true as const, value: DEFAULT_SIZE };
     if (!measured.ok) return measured;
@@ -1259,8 +1336,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!planned.ok) return planned;
     const forkPlan: Plan = { ...planned.value, user: source.value.user };
     const { name, owner } = forkPlan;
-    const image = `${containerName(name)}:fork-${owner}`;
-    const created: Created = { volume: false };
+    const image = `${forkRepository(name)}:fork-${owner}`;
+    const created: Created = {};
     const committed = call(["commit", id, image]);
     if (!committed.ok) return committed;
     created.image = image;
@@ -1290,9 +1367,9 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "--pids-limit",
       "256",
       "-v",
-      `${containerName(handName)}:/from`,
+      `${sourceHome.value}:/from:ro`,
       "-v",
-      `${containerName(name)}:/to`,
+      `${defaultVolume(name)}:/to`,
       "--entrypoint",
       "sh",
       image,
@@ -1302,7 +1379,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!copied.ok) return abandon(forkPlan, created, copied.error);
     const started = startAdmitted(forkPlan, image, created);
     if (!started.ok) return started;
-    return { ok: true, value: { hand: describe(started.value), job: null } };
+    const hand = { ...describe(started.value), size: sizeLabel(forkPlan.spec, forkPlan) };
+    return { ok: true, value: { hand, job: null } };
   }
 
   async function recreate(
@@ -1321,21 +1399,27 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (found.value.kind !== "hand") return absent(found.value, ref);
     const old = found.value.container;
     const { handName: name, spec, image } = old;
+    if (!NEW_HAND_NAME.test(name)) return shortNameRefusal(name, toBrain || profileOf(old) === "brain");
     if (old.state === "paused") {
       return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} --provider docker to stop it first`);
     }
     const fromHost = mode.value === "host";
     if (!fromHost && mismatched(old)) return modeRefusal(old, " or run it from the host");
     if (spec === null || image === null) return fail(`refusing to recreate ${name}: its spec label or its image is missing`);
+    const renamed = old.name !== name;
+    if (renamed) {
+      const taken = containerNameTaken(name);
+      if (!taken.ok) return taken;
+      if (taken.value) {
+        return fail(
+          `refusing to recreate ${name}: the new container needs the name ${name}, and another container has it; rename or remove that container, then run the command again`,
+        );
+      }
+    }
     const mounted = mountsOf(old);
     if (!mounted.ok) return mounted;
-    const { home } = mounted.value;
-    const moved = home !== undefined && home !== containerName(name);
-    if (!moved) {
-      const volume = handVolume(name);
-      if (!volume.ok) return volume;
-      if (!volume.value) return fail(`the volume ${containerName(name)} of hand ${name} is missing or is not a hand volume`);
-    }
+    const home = requireHome(old, mounted.value);
+    if (!home.ok) return home;
     const source = profileOf({ profile: old.profile, socket: mounted.value.socket });
     if (toBrain && source === "base") return fail("recreate of a base cannot change its profile");
     const profile = toBrain ? "brain" : source;
@@ -1368,24 +1452,40 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       mode: fromHost ? (old.mode ?? mode.value) : mode.value,
       profile,
       user: user.value,
-      ...(moved ? { volume: home } : {}),
+      volume: home.value,
+      mountedVolume: hasMountedVolume(old, home.value),
     };
     const swapped = swap(old, planned, image);
     if (!swapped.ok) return swapped;
+    const hand = { ...describe(swapped.value), size: sizeLabel(spec, size.value) };
     return {
       ok: true,
-      value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value, home: nodeHome(old.user), dockerSocket },
+      value: { kind: "recreated", hand, discarded: changes.value, home: nodeHome(old.user), dockerSocket, renamed },
     };
   }
 
+  function shortNameRefusal(name: string, brain: boolean): Failure {
+    const graduate = brain ? ", then agro node recreate <new name> --provider docker --profile brain on the host" : "";
+    return fail(
+      `refusing to recreate ${name}: a Docker container name needs 2 characters or more; copy the node to a longer name: ` +
+        `run agro node pause ${name} --provider docker, then agro node fork ${name} --provider docker --name <new name>${graduate}`,
+    );
+  }
+
   function findBackup(name: string): HandOutcome<HandContainer | undefined> {
-    const target = `${containerName(name)}${RECREATE_SUFFIX}`;
-    const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
-    if (!succeeded(result)) return notFound(result) ? { ok: true, value: undefined } : fail(failure("container inspect", result));
-    const container = parseInspect(result.stdout);
-    if (container === undefined) return fail(`docker container inspect returned malformed output for ${target}`);
-    const { labeled, ...backup } = container;
-    return { ok: true, value: labeled && backup.handName === name && backup.name === target ? backup : undefined };
+    for (const containerName of containerNames(name)) {
+      const target = `${containerName}${RECREATE_SUFFIX}`;
+      const result = docker(run, ["container", "inspect", "--format", INSPECT_FORMAT, target]);
+      if (!succeeded(result)) {
+        if (notFound(result)) continue;
+        return fail(failure("container inspect", result));
+      }
+      const container = parseInspect(result.stdout);
+      if (container === undefined) return fail(`docker container inspect returned malformed output for ${target}`);
+      const { labeled, ...backup } = container;
+      if (labeled && backup.handName === name && backup.name === target) return { ok: true, value: backup };
+    }
+    return { ok: true, value: undefined };
   }
 
   function restoreBackup(name: string, backup: HandContainer, found: Found): HandOutcome<Recreated> {
@@ -1395,7 +1495,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
         `hand ${name} has an interrupted recreate: ${container.name} (${container.id}) and ${backup.name} (${backup.id}) both exist; check ${container.name}, then run docker rm ${backup.name}`,
       );
     }
-    const renamed = call(["rename", backup.id, containerName(name)]);
+    const renamed = call(["rename", backup.id, backup.name.slice(0, -RECREATE_SUFFIX.length)]);
     return renamed.ok ? { ok: true, value: { kind: "restored" } } : renamed;
   }
 
@@ -1406,7 +1506,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       const stopped = call(["stop", old.id]);
       if (!stopped.ok) return stopped;
     }
-    const created: Created = { volume: false };
+    const created: Created = {};
     const renamed = call(["rename", old.id, backup]);
     if (!renamed.ok) return rollback(old, backup, { running, renamed: false, created }, renamed.error);
     const launched = launch(planned, image, created);
@@ -1471,18 +1571,21 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       return forks.ok ? removeForkImages(ref, forks.value) : forks;
     }
     const { container } = found.value;
-    const brain = brainOf(container);
+    const mounted = mountsOf(container);
+    if (!mounted.ok) return mounted;
+    const brain = brainOf(container, mounted);
     if (!brain.ok) return brain;
     if (brain.value !== undefined) return fail(brainDestroyRefusal(brain.value));
+    const { home } = mounted.value;
+    const homeVolume = home === undefined || hasMountedVolume(container, home) ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
+    if (!homeVolume.ok) return homeVolume;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
-    if (container.image?.startsWith(`${container.name}:fork`)) {
+    if (container.image?.startsWith(`${forkRepository(container.handName)}:fork`)) {
       const image = removeImage(container.image);
       if (!image.ok) return image;
     }
-    const volume = handVolume(container.handName);
-    if (!volume.ok) return volume;
-    return volume.value ? removeVolume(container.handName) : OK;
+    return homeVolume.value?.labeled ? removeVolume(homeVolume.value.volume) : OK;
   }
 
   function mountsOf(container: HandContainer): HandOutcome<NodeMounts> {
@@ -1515,12 +1618,16 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     };
   }
 
-  function brainOf(container: HandContainer): HandOutcome<BrainNode | undefined> {
-    const mounted = mountsOf(container);
+  function brainOf(container: HandContainer, mounted = mountsOf(container)): HandOutcome<BrainNode | undefined> {
     if (!mounted.ok) return mounted;
     if (!mounted.value.socket) return { ok: true, value: undefined };
-    const volume = mounted.value.home ?? containerName(container.handName);
-    return { ok: true, value: { name: container.handName, id: container.id, container: container.name, volume } };
+    const { home } = mounted.value;
+    if (home === undefined) {
+      return fail(
+        `brain ${container.handName} mounts no volume at ${nodeHome(container.user)}; inspect it, then remove the container on the host with docker rm -f ${container.name}`,
+      );
+    }
+    return { ok: true, value: { name: container.handName, id: container.id, container: container.name, volume: home } };
   }
 
   async function brain(ref: string, verb = "destroy"): Promise<HandOutcome<BrainNode | undefined>> {
@@ -1535,21 +1642,24 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   async function destroyBrain(node: BrainNode, keepVolume = false): Promise<HandOutcome<void>> {
     const removed = call(["rm", "-f", node.id]);
     if (!removed.ok) return removed;
-    return keepVolume ? OK : voided(call(["volume", "rm", node.volume]));
+    return keepVolume ? OK : removeVolume(node.volume);
   }
 
   function forkTags(name: string): HandOutcome<string[]> {
-    const tags = call(["image", "ls", "--format", "{{.Tag}}", containerName(name)]);
+    const tags = call(["image", "ls", "--format", "{{.Tag}}", forkRepository(name)]);
     if (!tags.ok) return tags;
     return { ok: true, value: tags.value.split(/\s+/).filter((value) => value.startsWith("fork")) };
   }
 
   function leftForks(found: Exclude<Found, { kind: "hand" }>, ref: string): HandOutcome<string[]> {
     const missing = absent(found, ref);
-    if (found.kind === "self" || !HAND_NAME.test(ref)) return missing;
-    const leftover = handVolume(ref);
-    if (!leftover.ok) return leftover;
-    if (leftover.value) return fail(`${missing.error}; volume ${containerName(ref)} stays; ${volumeRemedy(ref)}`);
+    if (found.kind !== "none" || !HAND_NAME.test(ref)) return missing;
+    const existing = volumesNamedFor(ref);
+    if (!existing.ok) return existing;
+    const kept = existing.value.find(({ labeled }) => labeled);
+    if (kept !== undefined) {
+      return fail(`${missing.error}; volume ${kept.volume} stays; ${volumeRemedy(kept.volume, ref, existing.value)}`);
+    }
     const forks = forkTags(ref);
     if (!forks.ok) return forks;
     return forks.value.length > 0 ? forks : missing;
@@ -1557,7 +1667,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
 
   function removeForkImages(name: string, tags: string[]): HandOutcome<void> {
     for (const tag of tags) {
-      const removed = removeImage(`${containerName(name)}:${tag}`);
+      const removed = removeImage(`${forkRepository(name)}:${tag}`);
       if (!removed.ok) return removed;
     }
     return OK;
@@ -1584,8 +1694,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     return fail(failure("image rm", removed));
   }
 
-  function removeVolume(name: string): HandOutcome<void> {
-    return voided(call(["volume", "rm", containerName(name)]));
+  function removeVolume(volume: string): HandOutcome<void> {
+    return voided(call(["volume", "rm", volume]));
   }
 
   return {

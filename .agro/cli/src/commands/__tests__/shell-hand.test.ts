@@ -487,23 +487,34 @@ describe("agro node destroy <name> as a plain alias", () => {
     registry();
     const home = process.env.AGRO_HOME!;
     writeFileSync(join(home, "config.json"), `${JSON.stringify({ hands: { provider: "docker" } })}\n`);
-    const volume = "agro-hand-alpha";
+    const volume = "alpha_workspace";
+    const legacy = "agro-hand-alpha";
     const host = dockerHost({
       [dockerKey("version", "--format", "{{.Server.Version}}")]: { status: 0, stdout: "27.0.0\n", stderr: "" },
       [dockerKey("context", "inspect", "--format", "{{.Endpoints.docker.Host}}")]: { status: 0, stdout: "", stderr: "" },
-      [dockerKey("container", "inspect", "--format", INSPECT_FORMAT, volume)]: {
+      [dockerKey("container", "inspect", "--format", INSPECT_FORMAT, "alpha")]: {
         status: 1,
         stdout: "",
-        stderr: `Error: No such container: ${volume}\n`,
+        stderr: "Error: No such container: alpha\n",
+      },
+      [dockerKey("container", "inspect", "--format", INSPECT_FORMAT, legacy)]: {
+        status: 1,
+        stdout: "",
+        stderr: `Error: No such container: ${legacy}\n`,
       },
       [dockerKey("volume", "inspect", "--format", '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}', volume)]: {
         status: 0,
         stdout: "1\talpha\n",
         stderr: "",
       },
+      [dockerKey("volume", "inspect", "--format", '{{index .Labels "agro.hand"}}\t{{index .Labels "agro.hand.name"}}', legacy)]: {
+        status: 1,
+        stdout: "",
+        stderr: `Error response from daemon: get ${legacy}: no such volume\n`,
+      },
       [dockerKey("volume", "inspect", "--format", "{{.CreatedAt}}", volume)]: { status: 0, stdout: "2020-01-01T00:00:00Z\n", stderr: "" },
       [dockerKey("ps", "-a", "-q", "--filter", `volume=${volume}`)]: { status: 0, stdout: "", stderr: "" },
-      [dockerKey("image", "ls", "--format", "{{.Tag}}", volume)]: { status: 0, stdout: "", stderr: "" },
+      [dockerKey("image", "ls", "--format", "{{.Tag}}", legacy)]: { status: 0, stdout: "", stderr: "" },
       [dockerKey("volume", "rm", volume)]: { status: 0, stdout: "", stderr: "" },
     });
     const out = capture();

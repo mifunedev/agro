@@ -516,7 +516,9 @@ Flags:
                  registry entry and keeps the volumes. For a mifunetu brain, it
                  removes the container and keeps the home volume. To move the
                  brain to mifunetu, then run \`${bin} node create --provider docker
-                 --name <name> --profile brain --volume <name>_workspace\`.
+                 --name <name> --profile brain --volume <volume>\`. <volume> is
+                 the kept home volume: <name>_workspace, or agro-hand-<name>
+                 for a brain from an older CLI.
   --yes, -y      Skip the prompt. Required when stdin is not a terminal — without a
                  terminal and without --yes, \`${bin} node destroy\` refuses rather than guess.
 

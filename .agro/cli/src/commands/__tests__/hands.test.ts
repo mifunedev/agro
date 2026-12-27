@@ -685,7 +685,7 @@ function fleetRunner(down: { exedev?: boolean; docker?: boolean } = {}) {
       if (down.docker) return { status: 1, stderr: "Cannot connect to the Docker daemon\n" };
       if (args[0] === "version") return ok("27.3.1\n");
       if (args[0] === "context") return ok("unix:///var/run/docker.sock\n");
-      if (args[0] === "ps") return ok(`${DOCKER_ID}\tagro-hand-alpha\trunning\talpha\tn2\thost\n`);
+      if (args[0] === "ps") return ok(`${DOCKER_ID}\talpha\trunning\talpha\tn2\thost\n`);
       if (args[0] === "port") return ok("127.0.0.1:49153\n");
       return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
     }
@@ -3484,10 +3484,10 @@ describe("agro hands create --desc", () => {
       if (first === "context") return ok("unix:///var/run/docker.sock\n");
       if (first === "ps") return ok("");
       if (first === "container" && second === "inspect") return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
-      if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
+      if (first === "volume" && second === "inspect" && args[3]?.includes("agro.hand.owner")) return ok("c0ffee\n");
+      if (first === "volume" && second === "inspect") {
         return { status: 1, stdout: "", stderr: "Error response from daemon: get x: no such volume\n" };
       }
-      if (first === "volume" && second === "inspect") return ok("c0ffee\n");
       if (first === "run") return ok(`${DOCKER_ID}\n`);
       if (first === "exec") return ok(`added 1 package\n${version}\n`);
       if (first === "port") return ok("127.0.0.1:49153\n");
@@ -3729,7 +3729,7 @@ describe("agro hands update", () => {
     const runner = fleetRunner();
     const run: LifecycleRunner = (cmd, args, opts) => {
       if (cmd === "ssh" && !args.includes("exe.dev")) return { status: 1, stdout: "", stderr: NEEDS_IMAGE };
-      if (cmd === "docker" && args[0] === "ps") return { status: 0, stdout: `${DOCKER_ID}\tagro-hand-alpha\trunning\talpha\tn2\thost\tbrain\tmifune\n`, stderr: "" };
+      if (cmd === "docker" && args[0] === "ps") return { status: 0, stdout: `${DOCKER_ID}\talpha\trunning\talpha\tn2\thost\tbrain\tmifune\n`, stderr: "" };
       return runner.run(cmd, args, opts);
     };
     const f = fleet([{ status: 200, body: HANDS }], {}, { run, version: BRAIN_VERSION });

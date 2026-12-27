@@ -36,7 +36,7 @@ One brain uses one provider. `hands.provider` in the host config `${AGRO_HOME:-~
 | Credential | brain token | brain SSH key on the exe.dev account | Docker socket of the brain |
 | Enrollment | `create` only | `create`, or the tag `agro-hand` on an existing VM | `create` only |
 | Brain remote | `hand-<index>` | `hand-<vm>` | `hand-<name>` |
-| SSH destination | `<user>@<alias>` over Tailscale; `<user>` is `loginUser` from the console, then `sshUser`, then `sandbox` | `<vm>.exe.xyz`, login shell | `<user>@agro-hand-<name>` or `<user>@127.0.0.1` on the recorded port, login shell; `<user>` is the label `agro.node.user`: `mifune`, or `sandbox` on an older node |
+| SSH destination | `<user>@<alias>` over Tailscale; `<user>` is `loginUser` from the console, then `sshUser`, then `sandbox` | `<vm>.exe.xyz`, login shell | `<user>@<name>.agro-hands`, `<user>@agro-hand-<name>` for a legacy container, or `<user>@127.0.0.1` on the recorded port, login shell; `<user>` is the label `agro.node.user`: `mifune`, or `sandbox` on an older node |
 | Authority fence | console token scope | tag guard and brain guard in the CLI | label guard `agro.hand=1` and brain guard in the CLI |
 
 `<harness-root>` is the brain harness root. The help of the node verbs states how the CLI resolves it.
@@ -80,11 +80,13 @@ A console node from `agro node create --operator` is not a hand unless a brain m
   A create or fork of a docker hand needs `~/.ssh/id_ed25519.pub` on the brain. If the file is missing, the CLI exits 1 and prints the `ssh-keygen` command.
   The docker provider accepts two host names for a brain container:
   - The default host name, which is the first 12 characters of the container id.
-  - `agro-hand-<name>`, which `agro node create --profile brain` and `agro node recreate <hand> --profile brain` set.
-    For this host name, the provider checks the container name, the configured host name, the label `agro.hand=1`, and the Docker socket mount.
+  - The container name, which `agro node create --profile brain` and `agro node recreate <hand> --profile brain` set.
+    The container name is `<name>`, or `agro-hand-<name>` for a legacy brain.
+    For this host name, the provider checks the container name, the configured host name, the labels `agro.hand=1` and `agro.hand.name=<name>`, and the Docker socket mount.
 
   The provider refuses each other host name.
-  Only a brain container with the host name `agro-hand-<name>` can use the default `bridge` network, or `agro-hands` as its only network.
+  In a brain that keeps its home volume, `agro` 0.57.0 or older rejects the host name `<name>`. Run the `agro update` command from the `next:` line of `create` or `recreate` in that brain.
+  Only a brain container whose host name is its container name can use the default `bridge` network, or `agro-hands` as its only network.
   For example, a brain that the host graduated from a hand can have only `agro-hands`.
   Each other brain container needs a user-defined Docker network other than `agro-hands`, without `internal: true`.
   The provider refuses `host`, `none`, and a brain with only internal networks (egress mode) for each host name.
@@ -341,6 +343,7 @@ Never destroy an unrelated node or a borrowed VM. A base under the exception is 
 | The console returns HTTP 403 | If the console returns HTTP 403, stop. Do not retry. Report `BRAIN_TOKEN_FORBIDDEN` or `BRAIN_TOKEN_TARGET_FORBIDDEN` to the operator. Do not inspect the token or switch credentials to bypass the refusal. |
 | A provider guard refuses a write | The `exedev` provider refuses a write to a VM without the tag `agro-hand` and to the brain itself. The `docker` provider refuses a write to a container without the label `agro.hand=1` and to the brain container. If a guard refuses, stop and report the refusal. Do not tag a VM or rename a target to pass the guard. |
 | A docker node needs the brain container on `agro-hands` | The operator allows two brain container changes: `docker network connect agro-hands <brain>` and `docker network disconnect agro-hands <brain>`. The provider runs only `docker network connect agro-hands <brain>`. `agro-hands` stays after the last node is gone. |
+| `agro node fetch` reports that the remote `hand-<name>` points at `agro-hand-<name>` | A recreate renamed the legacy container. Run the `git remote set-url` command that the error prints, then run the fetch again. |
 | `ssh exe.dev whoami` fails | If `ssh exe.dev whoami` fails, the CLI exits 2. Ask the operator to register the brain SSH key with the exe.dev account. |
 | Installed help lacks the requested command | If installed help lacks the requested command, report the capability gap. |
 | The node lacks a tool | If the node lacks a tool that the command needs, stop and report the capability gap. Do not silently move isolated work to the host or use a raw provider fallback. |
