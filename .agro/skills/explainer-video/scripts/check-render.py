@@ -1,0 +1,251 @@
+#!/usr/bin/env python3
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+
+
+def parse_args() -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Verify rendered explainer MP4 streams, frame-to-frame stability, and audio headroom."
+    )
+    parser.add_argument("video", help="Path to the MP4 file to verify.")
+    parser.add_argument("--width", type=int, default=None, help="Expected video width in pixels.")
+    parser.add_argument("--height", type=int, default=None, help="Expected video height in pixels.")
+    parser.add_argument("--fps", type=float, default=30.0, help="Expected video frame rate.")
+    parser.add_argument("--min-duration", type=float, default=1.0, help="Minimum container duration in seconds.")
+    parser.add_argument("--max-duration", type=float, default=600.0, help="Maximum container duration in seconds.")
+    parser.add_argument("--max-sync-drift", type=float, default=0.15, help="Maximum video/audio duration drift in seconds.")
+    parser.add_argument("--max-frame-diff", type=float, default=8.0, help="Maximum allowed mean grayscale pixel diff between adjacent frames (0-255).")
+    parser.add_argument("--max-peak-db", type=float, default=-0.5, help="Maximum allowed peak volume in dB.")
+    parser.add_argument("--min-mean-db", type=float, default=-35.0, help="Minimum allowed mean volume in dB.")
+    parser.add_argument("--max-mean-db", type=float, default=-10.0, help="Maximum allowed mean volume in dB.")
+    parser.add_argument("--sample-width", type=int, default=160, help="Downscaled grayscale width for pixel-diff scan.")
+    parser.add_argument("--sample-height", type=int, default=90, help="Downscaled grayscale height for pixel-diff scan.")
+    parser.add_argument("--json", action="store_true", help="Print JSON summary.")
+    return parser.parse_args()
+
+
+def parse_rate(rate_str: str) -> float:
+    if "/" in rate_str:
+        num, den = rate_str.split("/", 1)
+        den_val = float(den)
+        return float(num) / den_val if den_val != 0 else 0.0
+    return float(rate_str)
+
+
+def probe_video(video_path: str) -> dict:
+    cmd = [
+        "ffprobe",
+        "-v",
+        "error",
+        "-show_format",
+        "-show_streams",
+        "-of",
+        "json",
+        video_path,
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    return json.loads(result.stdout)
+
+
+def measure_frame_diffs(video_path: str, width: int, height: int, threshold: float) -> dict:
+    frame_size = width * height
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "error",
+        "-i",
+        video_path,
+        "-vf",
+        f"scale={width}:{height},format=gray",
+        "-f",
+        "rawvideo",
+        "pipe:1",
+    ]
+    proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    assert proc.stdout is not None
+    prev: bytes | None = None
+    frame_count = 0
+    diff_sum = 0.0
+    max_diff = 0.0
+    max_frame = 0
+    spikes: list[dict[str, float | int]] = []
+
+    while True:
+        buf = proc.stdout.read(frame_size)
+        if len(buf) < frame_size:
+            break
+        if prev is not None:
+            diff = sum(abs(a - b) for a, b in zip(buf, prev)) / frame_size
+            diff_sum += diff
+            if diff > max_diff:
+                max_diff = diff
+                max_frame = frame_count
+            if diff > threshold:
+                spikes.append({"frame": frame_count, "diff": round(diff, 3)})
+        prev = buf
+        frame_count += 1
+
+    stderr_text = proc.stderr.read().decode("utf-8", errors="replace") if proc.stderr else ""
+    exit_code = proc.wait()
+    if exit_code != 0:
+        raise RuntimeError(f"ffmpeg frame scan failed: {stderr_text.strip()}")
+
+    pair_count = max(1, frame_count - 1)
+    return {
+        "frames": frame_count,
+        "avg_diff": round(diff_sum / pair_count, 3),
+        "max_diff": round(max_diff, 3),
+        "max_frame": max_frame,
+        "spike_count": len(spikes),
+        "spikes": spikes[:10],
+    }
+
+
+def measure_volume(video_path: str) -> dict:
+    cmd = [
+        "ffmpeg",
+        "-v",
+        "info",
+        "-i",
+        video_path,
+        "-af",
+        "volumedetect",
+        "-f",
+        "null",
+        "-",
+    ]
+    result = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    mean_match = re.search(r"mean_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", result.stderr)
+    max_match = re.search(r"max_volume:\s*(-?\d+(?:\.\d+)?)\s*dB", result.stderr)
+    if not mean_match or not max_match:
+        raise RuntimeError("volumedetect output missing mean_volume or max_volume")
+    return {
+        "mean_volume_db": float(mean_match.group(1)),
+        "max_volume_db": float(max_match.group(1)),
+    }
+
+
+def main() -> int:
+    args = parse_args()
+    if not os.path.isfile(args.video):
+        print(f"Video file not found: {args.video}", file=sys.stderr)
+        return 2
+
+    failures: list[str] = []
+    probe = probe_video(args.video)
+    streams = probe.get("streams", [])
+    fmt = probe.get("format", {})
+
+    video_stream = next((s for s in streams if s.get("codec_type") == "video"), None)
+    audio_stream = next((s for s in streams if s.get("codec_type") == "audio"), None)
+
+    if not video_stream:
+        failures.append("missing video stream")
+    if not audio_stream:
+        failures.append("missing audio stream")
+
+    duration = float(fmt.get("duration", 0.0))
+    if duration < args.min_duration or duration > args.max_duration:
+        failures.append(f"container duration {duration:.3f}s outside [{args.min_duration}, {args.max_duration}]")
+
+    video_info: dict[str, object] = {}
+    if video_stream:
+        codec = video_stream.get("codec_name")
+        pix_fmt = video_stream.get("pix_fmt")
+        width = int(video_stream.get("width", 0))
+        height = int(video_stream.get("height", 0))
+        avg_fps = parse_rate(video_stream.get("avg_frame_rate", "0/1"))
+        v_dur = float(video_stream.get("duration", duration))
+        video_info = {
+            "codec": codec,
+            "pix_fmt": pix_fmt,
+            "width": width,
+            "height": height,
+            "fps": round(avg_fps, 3),
+            "duration": round(v_dur, 3),
+        }
+        if codec != "h264":
+            failures.append(f"video codec is {codec}, expected h264")
+        if pix_fmt != "yuv420p":
+            failures.append(f"video pix_fmt is {pix_fmt}, expected yuv420p")
+        if args.width is not None and width != args.width:
+            failures.append(f"video width is {width}, expected {args.width}")
+        if args.height is not None and height != args.height:
+            failures.append(f"video height is {height}, expected {args.height}")
+        if abs(avg_fps - args.fps) > 0.05:
+            failures.append(f"video fps is {avg_fps:.3f}, expected {args.fps:.3f}")
+
+    audio_info: dict[str, object] = {}
+    if audio_stream:
+        a_codec = audio_stream.get("codec_name")
+        sample_rate = int(audio_stream.get("sample_rate", 0))
+        channels = int(audio_stream.get("channels", 0))
+        a_dur = float(audio_stream.get("duration", duration))
+        audio_info = {
+            "codec": a_codec,
+            "sample_rate": sample_rate,
+            "channels": channels,
+            "duration": round(a_dur, 3),
+        }
+        if a_codec != "aac":
+            failures.append(f"audio codec is {a_codec}, expected aac")
+        if sample_rate != 48000:
+            failures.append(f"audio sample_rate is {sample_rate}, expected 48000")
+        if channels != 2:
+            failures.append(f"audio channels is {channels}, expected 2")
+
+    if video_stream and audio_stream:
+        drift = abs(float(video_stream.get("duration", duration)) - float(audio_stream.get("duration", duration)))
+        if drift > args.max_sync_drift:
+            failures.append(f"video/audio duration drift {drift:.3f}s exceeds {args.max_sync_drift:.3f}s")
+
+    diff_stats = measure_frame_diffs(args.video, args.sample_width, args.sample_height, args.max_frame_diff)
+    if diff_stats["frames"] < 2:
+        failures.append(f"decoded frame count too low: {diff_stats['frames']}")
+    if diff_stats["spike_count"] > 0:
+        failures.append(
+            f"detected {diff_stats['spike_count']} frame-diff spikes above {args.max_frame_diff} (max={diff_stats['max_diff']} at frame {diff_stats['max_frame']})"
+        )
+
+    vol_stats = measure_volume(args.video)
+    if vol_stats["max_volume_db"] > args.max_peak_db:
+        failures.append(f"max_volume {vol_stats['max_volume_db']} dB exceeds headroom cap {args.max_peak_db} dB")
+    if vol_stats["mean_volume_db"] < args.min_mean_db or vol_stats["mean_volume_db"] > args.max_mean_db:
+        failures.append(
+            f"mean_volume {vol_stats['mean_volume_db']} dB outside [{args.min_mean_db}, {args.max_mean_db}] dB"
+        )
+
+    report = {
+        "video": args.video,
+        "status": "PASS" if not failures else "FAIL",
+        "duration": round(duration, 3),
+        "video_stream": video_info,
+        "audio_stream": audio_info,
+        "frame_diff": diff_stats,
+        "volume": vol_stats,
+        "failures": failures,
+    }
+
+    if args.json:
+        print(json.dumps(report, indent=2))
+    else:
+        print(
+            f"[{report['status']}] {os.path.basename(args.video)} | "
+            f"{video_info.get('width')}x{video_info.get('height')}@{video_info.get('fps')}fps {video_info.get('codec')}/{video_info.get('pix_fmt')} | "
+            f"{audio_info.get('codec')} {audio_info.get('sample_rate')}Hz {audio_info.get('channels')}ch | "
+            f"dur={report['duration']}s | "
+            f"frames={diff_stats['frames']} avg_diff={diff_stats['avg_diff']} max_diff={diff_stats['max_diff']} spikes={diff_stats['spike_count']} | "
+            f"mean={vol_stats['mean_volume_db']}dB peak={vol_stats['max_volume_db']}dB"
+        )
+        for item in failures:
+            print(f"  FAIL: {item}", file=sys.stderr)
+
+    return 0 if not failures else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

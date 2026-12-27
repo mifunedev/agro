@@ -1,0 +1,160 @@
+---
+name: explainer-video
+description: |
+  Produce deterministic 16:9 landscape (1920x1080) and 9:16 Reels/Shorts
+  (1080x1920) explainer videos with neural narration, burned-in captions,
+  RAM-safe batched rendering, and automated quality verification. TRIGGER when:
+  asked to create, render, update, or verify a 16:9 or 9:16 explainer video,
+  product architecture video, motion-graphics canvas video, or dual-format video
+  player. Do NOT trigger for browser screen recordings of live apps (use
+  /agent-browser), static HTML specs (use /spec), or general ffmpeg one-liners.
+allowed-tools: Read, Write, Edit, Bash
+---
+
+# Explainer Video
+
+Produce synchronized 16:9 and 9:16 explainer videos on an isolated node. Every
+frame renders deterministically from a pure HTML5 Canvas function `drawScene(t)`
+without CSS animations or wall-clock timers.
+
+## Bundled resources
+
+Load or run each bundled file at the stage that uses it:
+
+- [`references/audio-and-pronunciation.md`](references/audio-and-pronunciation.md):
+  Load in Stage 1 and Stage 2 for pacing targets, phonetic tests, tail splicing,
+  and audio stream reuse.
+- [`references/brand-and-layout.md`](references/brand-and-layout.md):
+  Load in Stage 3 for 16:9 and 9:16 geometry, caption pills, typography floors,
+  local `.woff2` caching, and smooth transition rules.
+- [`scripts/render-canvas.py`](scripts/render-canvas.py):
+  Run in Stage 4 to render frames in 50-frame batches, mux atomically, and
+  delete temporary frames.
+- [`scripts/check-render.py`](scripts/check-render.py):
+  Run in Stage 6 on every output MP4 to verify streams, frame-diff stability,
+  and audio headroom.
+
+## Prerequisites
+
+Run the explainer-video workflow on an isolated node with `ffmpeg`, `ffprobe`,
+`python3`, Playwright Chromium, and `edge-tts` installed. Store intermediate scripts,
+cached fonts, and temporary frames under `/tmp/<slug>/`. Keep the Git
+repository free of temporary frame folders and scratch audio.
+
+## Stage 1: Ground and script
+
+1. Read the source repository or product specification before drafting copy.
+   Verify every product name, domain, port, and architectural flow against
+   tracked code.
+2. Load [`references/audio-and-pronunciation.md`](references/audio-and-pronunciation.md).
+3. Write a concise narration script in friend-style spoken prose at `2.6` to `2.9`
+   words per second. For a 33-second video, target `75` to `92` spoken words.
+4. Split the script into 3 acts with explicit time windows. Keep one visual
+   concept per beat.
+5. Prepare two parallel text forms: a phonetic TTS script for neural synthesis
+   and a display caption array with exact brand spelling.
+
+## Stage 2: Neural TTS and pronunciation gate
+
+1. Synthesize a short phonetic test clip for every brand name, acronym, and
+   domain in the script.
+2. Inspect the test clip directly with `read_file` audio playback before
+   generating the full narration. Never skip this listening check.
+3. If any term sounds wrong, adjust the phonetic spelling in the TTS script and
+   repeat steps 1 and 2 until the clip sounds clear.
+4. Generate the full narration track with word and sentence timing JSON using
+   `edge-tts`.
+5. Pad or splice the narration track to the exact target duration with `20 ms`
+   fades and a `-1 dB` limiter. Export `48000 Hz` stereo AAC `.m4a`.
+6. When creating a 9:16 variant after an approved 16:9 master, extract the exact
+   approved audio stream instead of re-synthesizing:
+
+```bash
+ffmpeg -y -i "${MASTER_16X9}" -vn -c:a copy "${APPROVED_M4A}"
+```
+
+## Stage 3: Deterministic canvas 16:9 and 9:16
+
+1. Load [`references/brand-and-layout.md`](references/brand-and-layout.md).
+2. Download every required font weight to `/tmp/<slug>/fonts/` as local `.woff2`
+   files with a local `fonts.css` using `file://` URLs. Never depend on live
+   network font fetches during headless rendering.
+3. Author `scene_16x9.html` (`1920x1080`) and `scene_9x16.html` (`1080x1920`)
+   as standalone HTML5 Canvas documents.
+4. Expose three globals on `window` in each scene file:
+   - `window.loadAllFonts()`: awaits `document.fonts.load(...)` for every face,
+     checks every face with `document.fonts.check(...)`, calls `drawScene(0)`,
+     and returns the loaded face count.
+   - `drawScene(t)`: renders the exact frame at timestamp `t` in seconds using
+     pure math (`easeOut`, `easeInOut`, `lerpColor`).
+   - `window.renderFrame(t)`: calls `drawScene(t)` and returns base64 JPEG data
+     without the data-URL prefix.
+5. Forbid CSS animations, `setInterval`, `setTimeout`, `requestAnimationFrame`,
+   and binary color or opacity snaps. Every state change transitions over at
+   least `0.18 s`.
+6. Keep 9:16 geometry strictly symmetric (`SL=70`, `SR=1010`, `SW=940`,
+   `CX=540`) and keep captions plus footer above the `340 px` bottom social-UI
+   safe margin.
+
+## Stage 4: RAM-safe 50-frame batched render and atomic mux
+
+1. Render each scene with [`scripts/render-canvas.py`](scripts/render-canvas.py)
+   using the default `50`-frame batch size:
+
+```bash
+"${VENV_PYTHON}" .agro/skills/explainer-video/scripts/render-canvas.py \
+  --scene "/tmp/${SLUG}/scene_16x9.html" \
+  --audio "/tmp/${SLUG}/narration_approved.m4a" \
+  --output "${OUT_DIR}/${SLUG}-16x9.mp4" \
+  --width 1920 --height 1080 --fps 30 --duration 33.0 \
+  --batch-size 50 --frames-dir "/tmp/${SLUG}/frames_16x9"
+```
+
+2. Run the same command for the 9:16 scene with `--width 1080 --height 1920`
+   and `--frames-dir "/tmp/${SLUG}/frames_9x16"`.
+3. Confirm that the script closes Chromium and runs `gc.collect()` after every
+   50-frame batch, resumes any existing non-empty frames after interruption,
+   writes to a temporary `.tmp.mp4` before atomic `os.replace`, and deletes the
+   temporary frames directory immediately after muxing.
+
+## Stage 5: Dual-format player
+
+1. Create a self-contained `index.html` player beside the two MP4 outputs.
+2. Provide a `16:9 Landscape` and `9:16 Reels / Shorts` toggle button pair that
+   switches `video.src`, updates the resolution metadata badge, updates the
+   download link, and preserves playback position (`currentTime`) across swaps.
+3. Constrain the vertical frame with `aspect-ratio: 9 / 16` and `max-width:
+   420px` so desktop reviewers see the full vertical frame without scrolling.
+
+## Stage 6: Mandatory verification gate
+
+1. Run [`scripts/check-render.py`](scripts/check-render.py) against both the
+   16:9 MP4 and the 9:16 MP4:
+
+```bash
+python3 .agro/skills/explainer-video/scripts/check-render.py \
+  --width 1920 --height 1080 --fps 30 "${OUT_DIR}/${SLUG}-16x9.mp4"
+
+python3 .agro/skills/explainer-video/scripts/check-render.py \
+  --width 1080 --height 1920 --fps 30 "${OUT_DIR}/${SLUG}-9x16.mp4"
+```
+
+2. Require exit code `0` on both files. Exit `0` proves valid H.264 `yuv420p`
+   video at exact dimensions and fps, valid `48000 Hz` stereo AAC audio, zero
+   frame-to-frame pixel-diff spikes, and clean peak headroom without clipping.
+3. Extract representative still frames across all 3 acts and inspect them with
+   `read_file` to confirm caption alignment, contrast, font rendering, and zero
+   element overlap.
+4. Remove every temporary PNG inspection frame.
+5. Confirm zero scratch artifacts remain in the Git working tree.
+
+## Guardrails
+
+- Never ship a video before `scripts/check-render.py` exits `0` on every format.
+- Never render from remote font URLs; always cache local `.woff2` files first.
+- Never render more than `50` frames per Chromium browser instance on a sandbox
+  node.
+- Never re-synthesize TTS for the 9:16 variant when an approved 16:9 audio track
+  exists.
+- Never commit `/tmp/` scratch files, raw JPEG frame dumps, or unverified MP4
+  files into the harness repository.
