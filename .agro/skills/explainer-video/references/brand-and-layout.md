@@ -221,8 +221,10 @@ Follow these thumbnail craft rules:
 - Write `"zero"` instead of bare `"0"` on its own in headlines, captions, and
   thumbnails (for example, `"Zero public IPs"` instead of `"0 public IPs"`).
   Keep `"$0"` for currency.
-- When writing social or publish captions with emojis, blend two or three
-  tasteful emojis with clean typographic separators (`•`, `—`, `→`, `·`).
+- When writing social or publish captions with emojis, never mix emojis and `•`
+  bullets inside the same list. Keep list markers uniform (all `•` or all `—`),
+  and restrict tasteful emojis to standalone hooks, section headers, or closing
+  CTA lines alongside clean typographic separators (`—`, `→`, `·`).
 - Link `/tmp/<slug>/fonts/fonts.css` and expose `window.loadAllFonts()` plus
   `window.renderThumbnail(index)` returning `canvas.toDataURL("image/png").split(",")[1]`.
 - Inspect every generated PNG with `read_file` before publishing.
