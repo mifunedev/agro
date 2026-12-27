@@ -20,7 +20,7 @@
         "`CHANGELOG.md` has an entry under `## [Unreleased]` `### Fixed` that links #1814."
       ],
       "priority": 1,
-      "passes": true,
+      "passes": false,
       "notes": "Executed by advisor: self-upgrade.ts next lines state recreate keeps the image and name the brain move (destroy --keep-volume, create --profile brain --volume) and the hand route (fetch, destroy, create); hands.ts updateReport next and help carry the hand route; --json next pinned by hands.test.ts; docs/lifecycle-commands.md unchanged (hashed routing file, amended criterion; the /agro skill PR copies the text); tests fail-first reported by worker (5 failed on old source); CHANGELOG Fixed links #1814; typecheck exit 0; vitest self-upgrade, hands, docs-reference, docs, sandbox-routing 562/562 exit 0. Guard event: the hook blocked git restore of the worker uncommitted docs edits; the worker reverted them with Edit (disclosed; advisor instruction caused it). Round 1 (review of #1860): the hand route names the full create (--provider, --name, --project) and destroy --provider, and warns that destroy deletes the hand home; the agro update next steps add agro update --version <target> first; review finding \"R05 does not rebuild\" dropped (agro workspace create --ref only clones; R06 and R07 check systemd and restart). Advisor executed at fe76a809: typecheck 0; vitest 8 files 591/591 exit 0. Round 2 (review pass 2): the hand route tells the operator to copy the hand flags from node list --json before destroy, and carries --operator for console hands updated with --operator (new test); --yes dropped (the prompt is deliberate; /agro forbids --yes for a brain). Advisor executed at 5c0c4f7a: typecheck 0; vitest 8 files 593/593.",
       "dependsOn": [],
       "files": [
@@ -32,7 +32,7 @@
         "CHANGELOG.md"
       ],
       "commit": "5c0c4f7a",
-      "rounds": 2
+      "rounds": 3
     },
     {
       "id": "US-002",
@@ -79,5 +79,5 @@
     }
   ],
   "pr": 1860,
-  "blocked": "Review pass 3 of #1860 (head 28d97fc2): `agro node update <hand> --operator` adds --operator to the printed destroy and create for a docker or exedev hand, which the CLI rejects (hands.ts runUpdateAll, help at 321-322); fix is operator && provider === console. A repair would be round 3 of US-001 (cap is 2). Pass-3 findings dropped: abbreviated-SHA AGRO_REF (the --ref contract is a branch or tag) and a dirty-workspace checkout (speculative; R05 fails loudly). Needs supervisor direction: approve round 3 for the one-line fix, or another route."
+  "blocked": ""
 }
