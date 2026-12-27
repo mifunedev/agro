@@ -32,6 +32,8 @@ import { nodeHome, nodeUserOf, NODE_USER_LABEL } from "../node-user.js";
 
 export const HAND_LABEL = "agro.hand=1";
 export const HAND_PREFIX = "agro-hand-";
+const VOLUME_LABEL = "agro.hand.volume";
+const MOUNTED_VOLUME = "mounted";
 const vscodeAttachLabel = (user: string) => `devcontainer.metadata=[{"remoteUser":"${user}"}]`;
 export const NODE_USER_FORMAT =`{{ index .Config.Labels "${NODE_USER_LABEL}" }}`;
 const DEFAULT_SPEC = "n4";
@@ -59,6 +61,7 @@ export const INSPECT_FORMAT = [
   '{{index .Config.Labels "agro.hand.profile"}}',
   "{{range .Mounts}}{{.Destination}},{{end}}",
   `{{index .Config.Labels "${NODE_USER_LABEL}"}}`,
+  `{{index .Config.Labels "${VOLUME_LABEL}"}}`,
 ].join("\t");
 export const BRAIN_FORMAT = [
   "{{.Id}}",
@@ -190,6 +193,7 @@ const sshdProbeScript = (seconds: number) =>
   `i=0; while [ $i -lt ${seconds * 4} ]; do grep -Eqi ":0016 [0-9A-F]+:0000 0A" /proc/net/tcp /proc/net/tcp6 2>/dev/null && exit 0; i=$((i+1)); sleep 0.25; done; exit 1`;
 
 const HAND_NAME = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
+const NEW_HAND_NAME = /^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$/;
 const SPEC = /^n([1-9][0-9]*)$/;
 const CONTAINER_ID = /^[0-9a-f]{12,64}$/;
 const UNROUTABLE_NETWORKS = ["bridge", "host", "none"];
@@ -304,6 +308,7 @@ interface HandContainer {
   profile: DockerProfile | null;
   socket: boolean;
   user: string;
+  mountedVolume?: boolean;
 }
 
 interface NodeSize {
@@ -401,6 +406,7 @@ interface StartPlan extends NodeSize {
   profile: DockerProfile;
   user: string;
   volume?: string;
+  mountedVolume?: boolean;
 }
 
 interface Plan extends StartPlan {
@@ -444,8 +450,7 @@ function volumeRemedy(volume: string, node: string, existing: NodeVolume[] = [])
 }
 
 function destroyCommand({ name, profile, volume }: StartPlan): string {
-  if (volume === undefined) return `agro node destroy ${name} --provider docker`;
-  return profile === "brain" ? `agro node destroy ${name} --provider docker --keep-volume` : `docker rm -f ${name}`;
+  return `agro node destroy ${name} --provider docker${profile === "brain" && volume !== undefined ? " --keep-volume" : ""}`;
 }
 
 function voided<T>(outcome: HandOutcome<T>): HandOutcome<void> {
@@ -568,8 +573,8 @@ function parsePsLine(line: string): HandContainer | undefined {
 
 function parseInspect(stdout: string | undefined): (HandContainer & { labeled: boolean }) | undefined {
   const fields = (stdout ?? "").replace(/\r?\n$/, "").split("\t");
-  if (fields.length < 8 || fields.length > 11) return undefined;
-  const [id, rawName, state, image, label, handName, spec, mode, profile = "", mounts = "", user = ""] = fields.map((field) =>
+  if (fields.length < 8 || fields.length > 12) return undefined;
+  const [id, rawName, state, image, label, handName, spec, mode, profile = "", mounts = "", user = "", volume = ""] = fields.map((field) =>
     field.trim(),
   );
   if (!CONTAINER_ID.test(id) || rawName === "") return undefined;
@@ -584,6 +589,7 @@ function parseInspect(stdout: string | undefined): (HandContainer & { labeled: b
     profile: profileLabelOf(profile),
     socket: mountsSocket(mounts),
     user: nodeUserOf(user),
+    mountedVolume: volume === MOUNTED_VOLUME,
     labeled: label === "1",
   };
 }
@@ -967,7 +973,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     profile: DockerProfile,
   ): HandOutcome<Omit<Plan, "user">> {
     const name = request.name ?? deps.randomHex();
-    if (!HAND_NAME.test(name)) return fail(`--name must match ${HAND_NAME.source}`);
+    if (!NEW_HAND_NAME.test(name)) return fail(`--name must have 2 to 40 characters and match ${NEW_HAND_NAME.source}`);
     const brain = thisBrain();
     if (!brain.ok) return brain;
     if (namesBrain(brain.value, name)) return brainRefusal(verb, name);
@@ -1136,7 +1142,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
   }
 
   function start(planned: StartPlan, image: string, created: Created): HandOutcome<HandContainer> {
-    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile, user } = planned;
+    const { name, spec, cpus, memoryMiB, publicKey, owner, mode, profile, user, mountedVolume } = planned;
     const socket = profile === "brain";
     const home = planned.volume ?? defaultVolume(name);
     const memory = dockerMemory(memoryMiB);
@@ -1159,6 +1165,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       `agro.hand.mode=${mode}`,
       "--label",
       `agro.hand.profile=${profile}`,
+      "--label",
+      `${VOLUME_LABEL}=${mountedVolume ? MOUNTED_VOLUME : ""}`,
       "--label",
       vscodeAttachLabel(user),
       "--label",
@@ -1187,7 +1195,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       "-e",
       `SANDBOX_VOLUME=${home}`,
       ...(mode === "container"
-        ? ["-e", `SANDBOX_NETWORK=${HANDS_NETWORK}`, "--network", HANDS_NETWORK]
+        ? ["-e", `SANDBOX_NETWORK=${HANDS_NETWORK}`, "--network", HANDS_NETWORK, "--network-alias", `${name}.${HANDS_NETWORK}`]
         : profile === "base"
           ? []
           : ["-p", "127.0.0.1::22"]),
@@ -1287,7 +1295,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!pulled.ok) return pulled;
     const user = imageUser(image);
     if (!user.ok) return user;
-    const startPlan: Plan = { ...planned.value, user: user.value, ...(volume === undefined ? {} : { volume }) };
+    const startPlan: Plan = { ...planned.value, user: user.value, ...(volume === undefined ? {} : { volume, mountedVolume: true }) };
     const { name } = startPlan;
     const created: Created = {};
     if (volume === undefined) {
@@ -1385,6 +1393,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (found.value.kind !== "hand") return absent(found.value, ref);
     const old = found.value.container;
     const { handName: name, spec, image } = old;
+    if (!NEW_HAND_NAME.test(name)) return shortNameRefusal(name, toBrain || profileOf(old) === "brain");
     if (old.state === "paused") {
       return fail(`refusing to recreate ${name}: it is paused; run agro node pause ${name} --provider docker to stop it first`);
     }
@@ -1438,13 +1447,23 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       profile,
       user: user.value,
       volume: home.value,
+      mountedVolume: old.mountedVolume,
     };
     const swapped = swap(old, planned, image);
     if (!swapped.ok) return swapped;
+    const hand = { ...describe(swapped.value), size: sizeLabel(spec, size.value) };
     return {
       ok: true,
-      value: { kind: "recreated", hand: describe(swapped.value), discarded: changes.value, home: nodeHome(old.user), dockerSocket, renamed },
+      value: { kind: "recreated", hand, discarded: changes.value, home: nodeHome(old.user), dockerSocket, renamed },
     };
+  }
+
+  function shortNameRefusal(name: string, brain: boolean): Failure {
+    const graduate = brain ? ", then agro node recreate <new name> --provider docker --profile brain on the host" : "";
+    return fail(
+      `refusing to recreate ${name}: a Docker container name needs 2 characters or more; copy the node to a longer name: ` +
+        `run agro node pause ${name} --provider docker, then agro node fork ${name} --provider docker --name <new name>${graduate}`,
+    );
   }
 
   function findBackup(name: string): HandOutcome<HandContainer | undefined> {
@@ -1552,7 +1571,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!brain.ok) return brain;
     if (brain.value !== undefined) return fail(brainDestroyRefusal(brain.value));
     const { home } = mounted.value;
-    const homeVolume = home === undefined ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
+    const homeVolume = home === undefined || container.mountedVolume ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
     if (!homeVolume.ok) return homeVolume;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;

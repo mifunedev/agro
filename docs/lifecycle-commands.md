@@ -462,8 +462,8 @@ A kept home volume keeps its installed `agro`. In a brain container, `agro`
 These two commands print a `next:` line with the remedy:
 
 - `agro node create --provider docker --profile brain --volume <volume>`
-- `agro node recreate <hand>`, when it renames a legacy brain or graduates a
-  legacy hand to a brain
+- `agro node recreate <brain>`, when it renames a legacy brain
+- `agro node recreate <hand> --profile brain`, for each hand
 
 ```text
 next: run agro update --version <version> in the brain <name>, because an older agro in its home volume rejects the new host name
@@ -1101,9 +1101,10 @@ agro node update web --json   # one JSON line
   check fails, the verb exits 2 and prints the remedy:
   `start Docker or mount the Docker socket into this brain`.
 - `<hand>` is the hand name. `create --name <name>` sets the name. The name
-  must match `^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$`: 1 to 40 characters,
-  with no dash at the start or the end. Without `--name`, the name is 6
-  lowercase hex characters, and the brain remote is `hand-<hex>`.
+  must match `^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$`: 2 to 40 characters,
+  with no dash at the start or the end. `fork --name` has the same rule. Each
+  verb except `recreate` accepts a legacy hand with a name of 1 character.
+  Without `--name`, the name is 6 lowercase hex characters, and the brain remote is `hand-<hex>`.
 - A hand reference is the hand name or the full 64-character container id.
   The container name is not a reference: `agro-hand-foo` names a hand called
   `agro-hand-foo`. A short id prefix never matches a hand. After the label
@@ -1114,7 +1115,10 @@ agro node update web --json   # one JSON line
   `agro.hand.profile=<profile>`, and `agro.node.user=<user>`. `<user>` is the
   [node user](#the-node-user-mifune-and-sandbox): `mifune` on a new image,
   `sandbox` on an older node. The named volume `<name>_workspace` holds
-  `/home/<user>`, unless `--volume` names another volume. The brain remote is
+  `/home/<user>`, unless `--volume` names another volume. For a volume that
+  `--volume` mounted, the container has the label `agro.hand.volume=mounted`.
+  `recreate` keeps this label. For each other node, `create`, `fork`, and
+  `recreate` set the label to an empty value. The brain remote is
   `hand-<name>`. The brain pins the host key by the full container id.
 - Legacy names: `agro` 0.57.0 or older named the container and the volume
   `agro-hand-<name>`. Each verb finds a legacy container by `<name>`.
@@ -1156,8 +1160,8 @@ agro node update web --json   # one JSON line
     `agro node destroy <name> --provider docker`. For a brain on a volume that
     `--volume` mounted, the remedy is
     `agro node destroy <name> --provider docker --keep-volume`, which keeps
-    that volume. For a hand or a base on such a volume, the remedy is
-    `docker rm -f <name>`.
+    that volume. For a hand or a base, `destroy` keeps such a volume without
+    the flag.
   - Only the volume: `docker volume rm <name>_workspace`.
   - The fork image and the volume: `docker volume rm <name>_workspace`, then
     `agro node destroy <name> --provider docker`.
@@ -1218,6 +1222,14 @@ agro node update web --json   # one JSON line
 - `recreate` of a legacy container exits 1 before it stops the hand when
   another container has the name `<name>`. Rename or remove the other
   container, then run `recreate` again.
+- `recreate` of a legacy hand with a name of 1 character exits 1 before it stops
+  the hand. Docker needs a container name of 2 characters or more. Copy the hand
+  to a longer name:
+  1. Run `agro node pause <name> --provider docker`.
+  2. Run `agro node fork <name> --provider docker --name <new name>`.
+  3. For a brain, run
+     `agro node recreate <new name> --provider docker --profile brain` on the
+     host.
 - When `recreate` renames a legacy hand of container mode, the SSH host of the
   hand changes. The git remote `hand-<name>` in a brain project then points at
   the old host `agro-hand-<name>`. `agro node fetch` runs no `git fetch`, exits
@@ -1296,8 +1308,8 @@ agro node update web --json   # one JSON line
   with
   `the hand container stays; run agro node destroy <name> --provider docker`.
   For a brain on a volume that `--volume` mounted, the command in the error
-  also has `--keep-volume`, which keeps that volume. For a hand on such a
-  volume, the command in the error is `docker rm -f <name>`.
+  also has `--keep-volume`, which keeps that volume. For a hand, `destroy`
+  keeps such a volume without the flag.
 - A brain is a docker node with the host Docker socket mounted at
   `/var/run/docker.sock`. Two doors make a brain:
 
@@ -1357,9 +1369,11 @@ agro node update web --json   # one JSON line
   volume. `create` also refuses a volume in use by a container, running or
   stopped. When the home of a hand or a brain has no `~/.local/bin/agro`,
   `create` runs the pinned `agro` install. Other home files stay.
-  `agro node destroy` of a hand removes the mounted volume only when the volume
-  has the labels `agro.hand=1` and `agro.hand.name=<name>`. A volume without
-  these labels stays. A sandbox volume has no such labels. `agro node destroy`
+  `agro node destroy` of a hand keeps a volume that `--volume` mounted, also
+  after a recreate and with volume labels that name the hand. For
+  another volume, `destroy` checks the volume labels. It removes the volume only
+  when the labels are `agro.hand=1` and `agro.hand.name=<name>`.
+  `agro node destroy`
   of a brain without `--keep-volume` removes the mounted volume with any label.
 - On the host, `agro node destroy <brain> --provider docker` asks for the typed
   brain name. Then it removes the brain container and the mounted home volume.
@@ -1444,7 +1458,8 @@ agro node update web --json   # one JSON line
   network when the network is missing. The provider refuses a network named
   `agro-hands` without that label. SSH connects to `<user>@<name>.agro-hands`
   on port 22. For a legacy container, SSH connects to
-  `<user>@agro-hand-<name>`.
+  `<user>@agro-hand-<name>`. Each new container also gets the network alias
+  `<name>.agro-hands`, so the name resolves with Podman DNS.
 - Before `create`, `fork`, `recreate`, and each verb that resolves a hand, the
   provider connects the brain container to `agro-hands` when the brain is not on the
   network. The verbs that resolve a hand include `exec`, `fetch`, and
@@ -1527,7 +1542,7 @@ agro node update web --json   # one JSON line
   | `fork` | `docker commit` of the stopped source to `agro-hand-<new>:fork-<owner value>`, a volume copy, then `docker run` |
   | `pause` | `docker stop`; for a paused hand, `docker unpause`, then `docker stop` |
   | `resume` | `docker start`; for a paused hand, `docker unpause` |
-  | `destroy` | `docker rm -f`, then `docker image rm` of the fork image, then `docker volume rm` of a home volume whose labels name the hand; for a brain, `docker rm -f`, then `docker volume rm` of the home volume |
+  | `destroy` | `docker rm -f`, then `docker image rm` of the fork image, then `docker volume rm` of a volume that `create` or `fork` made; for a brain, `docker rm -f`, then `docker volume rm` of the home volume |
 
 - Without a container, `destroy` never deletes a volume. The labels of a kept
   volume `<name>_workspace` or `agro-hand-<name>` can name the hand. In that

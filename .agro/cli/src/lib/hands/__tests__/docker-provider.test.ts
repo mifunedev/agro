@@ -182,6 +182,7 @@ const volumeRemedy = (volume: string, node?: string) =>
   `it can hold kept data; mount it on a new node ${node === undefined ? "that has another name" : `named ${node}`} with --volume ${volume}, or delete it with docker volume rm ${volume}`;
 const onVolume = (argv: string[], from: string, to: string) =>
   argv.map((arg) => (arg.startsWith(`${from}:`) || arg === `SANDBOX_VOLUME=${from}` ? arg.replace(from, to) : arg));
+const withMountedLabel = (argv: string[]) => argv.map((arg) => (arg === "agro.hand.volume=" ? "agro.hand.volume=mounted" : arg));
 const CLEANUP_OK: Script = {
   [key("rm", "-f", ID)]: ok(),
   [key("rm", "-f", ID2)]: ok(),
@@ -224,6 +225,7 @@ function inspectLine(fields: {
   profile?: string;
   mounts?: string;
   user?: string;
+  volume?: string;
 }): RunResult {
   return ok(
     [
@@ -237,7 +239,8 @@ function inspectLine(fields: {
       fields.mode ?? "",
       fields.profile ?? "",
       fields.mounts ?? "",
-      ...(fields.user === undefined ? [] : [fields.user]),
+      ...(fields.user === undefined && fields.volume === undefined ? [] : [fields.user ?? ""]),
+      ...(fields.volume === undefined ? [] : [fields.volume]),
     ].join("\t") + "\n",
   );
 }
@@ -286,6 +289,8 @@ function runArgv(
     "--label",
     `agro.hand.profile=${profile}`,
     "--label",
+    "agro.hand.volume=",
+    "--label",
     `devcontainer.metadata=[{"remoteUser":"${user}"}]`,
     "--label",
     `agro.node.user=${user}`,
@@ -314,6 +319,7 @@ function runArgv(
     `SANDBOX_VOLUME=${name}_workspace`,
     ...(host ? [] : ["-e", "SANDBOX_NETWORK=agro-hands"]),
     ...(host && profile === "base" ? [] : network),
+    ...(host ? [] : ["--network-alias", `${name}.agro-hands`]),
     "--entrypoint",
     "sh",
     image,
@@ -2459,11 +2465,21 @@ describe("docker provider exact-name references and brain guard", () => {
         ? await provider.create({ name: "foo-" }, silent)
         : await provider.fork("alpha", { name: "foo-" }, silent);
     expect(result.ok).toBe(false);
-    if (!result.ok) expect(result.error).toMatch(/^--name must match /);
+    if (!result.ok) expect(result.error).toMatch(/^--name must have 2 to 40 characters and match /);
     expect(mutations(calls)).toEqual([]);
   });
 
-  it.each(["a", `a${"b".repeat(38)}c`])("accepts the name %s", async (name) => {
+  it.each(["create", "fork"])("%s refuses a name of one character before any change", async (verb) => {
+    const { provider, calls } = setup(verb === "create" ? createScript("a") : forkScript());
+    const result = verb === "create" ? await provider.create({ name: "a" }, silent) : await provider.fork("alpha", { name: "a" }, silent);
+    expect(result).toEqual({
+      ok: false,
+      error: "--name must have 2 to 40 characters and match ^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$",
+    });
+    expect(mutations(calls)).toEqual([]);
+  });
+
+  it.each(["ab", `a${"b".repeat(38)}c`])("accepts the name %s", async (name) => {
     const { provider, calls } = setup(createScript(name, { [hostRun(name)]: ok(`${ID}\n`) }));
     expect((await provider.create({ name }, silent)).ok).toBe(true);
     expect(dockerRuns(calls)).toHaveLength(1);
@@ -3334,7 +3350,7 @@ describe("docker provider recreate", () => {
         [key(...kept)]: ok(`${ID2}\n`),
       }),
     );
-    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated" } });
+    expect(await provider.recreate("alpha", false)).toMatchObject({ ok: true, value: { kind: "recreated", hand: { size: "1.5c/1536m" } } });
     expect(dockerRuns(calls)).toEqual([kept]);
   });
 
@@ -4002,7 +4018,7 @@ describe("docker provider create on an existing home volume", () => {
   const VOLUME_USERS = key("ps", "-a", "--filter", `volume=${VOLUME}`, "--format", "{{.Names}}");
   const cliProbe = (name: string) => key("exec", "--user", "sandbox", name, "test", "-x", "/home/sandbox/.local/bin/agro");
   const movedArgv = (name: string, socket: boolean) =>
-    onVolume(runArgv(name, "n4", ["-p", "127.0.0.1::22"], IMAGE, socket ? "brain" : "hand"), `${name}_workspace`, VOLUME);
+    withMountedLabel(onVolume(runArgv(name, "n4", ["-p", "127.0.0.1::22"], IMAGE, socket ? "brain" : "hand"), `${name}_workspace`, VOLUME));
   const movedScript = (extra: Script = {}): Script =>
     createScript(NAME, {
       [VOLUME_INSPECT]: ok(`${VOLUME}\n`),
@@ -4082,7 +4098,7 @@ describe("docker provider create on an existing home volume", () => {
 
   it.each([
     ["a brain", true, `agro node destroy ${NAME} --provider docker --keep-volume`],
-    ["a hand", false, `docker rm -f ${NAME}`],
+    ["a hand", false, `agro node destroy ${NAME} --provider docker`],
   ])("names a removal that keeps the mounted volume when the container of %s stays", async (_, socket, removal) => {
     const { provider } = setup(
       movedScript({
@@ -4139,12 +4155,56 @@ describe("docker provider create on an existing home volume", () => {
     expect(mutations(calls)).toEqual([]);
   });
 
-  it("names a container removal that keeps the mounted volume of a hand when the install fails", async () => {
+  it("names agro node destroy for a hand on a mounted volume when the install fails", async () => {
     const { provider } = setup(
       movedScript({ [key(...movedArgv(NAME, false))]: ok(`${ID}\n`), [install(NAME)]: { status: 1, stderr: "npm ERR! boom\n" } }),
     );
     const result = await provider.create({ name: NAME, volume: VOLUME }, silent);
-    expect(!result.ok && result.error).toMatch(new RegExp(`; the hand container stays; run docker rm -f ${NAME}$`));
+    expect(!result.ok && result.error).toMatch(new RegExp(`; the hand container stays; run agro node destroy ${NAME} --provider docker$`));
+  });
+
+  it.each([VOLUME, "alpha_workspace", "agro-hand-alpha"])("destroy of a hand keeps the volume %s that --volume mounted, even with labels that name the hand", async (volume) => {
+    const { provider, calls } = setup({
+      [inspect("alpha")]: inspectLine({ name: "alpha", volume: "mounted" }),
+      [mounts(ID)]: homeMounts(volume),
+      [key("rm", "-f", ID)]: ok(),
+      [labelsOf(volume)]: ok("1\talpha\n"),
+      [key("volume", "rm", volume)]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
+  });
+
+  it.each([
+    ["a hand", false],
+    ["a graduated hand", true],
+  ])("recreate of %s carries the mounted volume label on", async (_, toBrain) => {
+    const backup = "alpha-recreate-old";
+    const argv = movedArgv("alpha", toBrain);
+    const { provider, calls } = setup({
+      [inspect("alpha")]: inspectLine({ name: "alpha", mode: "host", volume: "mounted" }),
+      [inspect(backup)]: noSuch(backup),
+      [mounts(ID)]: homeMounts(VOLUME),
+      [VOLUME_INSPECT]: ok(`${VOLUME}\n`),
+      [key("diff", ID)]: ok(""),
+      [key("stop", ID)]: ok(),
+      [key("rename", ID, backup)]: ok(),
+      [key(...argv)]: ok(`${ID2}\n`),
+      [probe("alpha")]: ok(),
+      [brainProbe("alpha")]: ok(),
+      [seed("alpha")]: ok(),
+      [key("rm", ID)]: ok(),
+    });
+    expect((await provider.recreate("alpha", false, toBrain)).ok).toBe(true);
+    expect(argv).toContain("agro.hand.volume=mounted");
+    expect(dockerRuns(calls)).toEqual([argv]);
+  });
+
+  it("fork of a node on that volume clears the label that the fork image inherits", async () => {
+    const { provider, calls } = setup(forkScript({ [inspect("alpha")]: inspectLine({ name: "alpha", state: "exited", volume: "mounted" }) }));
+    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
+    expect(dockerRuns(calls).at(-1)).toContain("agro.hand.volume=");
+    expect(dockerRuns(calls).at(-1)).not.toContain("agro.hand.volume=mounted");
   });
 
   it("destroy of a hand on that volume removes the container and keeps the volume", async () => {
@@ -4163,7 +4223,7 @@ describe("docker provider create on an existing home volume", () => {
     const BACKUP = "alpha-recreate-old";
     const argv = movedArgv("alpha", true);
     const { provider, calls } = setup({
-      [inspect("alpha")]: inspectLine({ name: "alpha", mode: "host" }),
+      [inspect("alpha")]: inspectLine({ name: "alpha", mode: "host", volume: "mounted" }),
       [inspect(BACKUP)]: noSuch(BACKUP),
       [mounts(ID)]: homeMounts(VOLUME, SOCKET_MOUNT),
       [VOLUME_INSPECT]: ok(`${VOLUME}\n`),
@@ -4911,6 +4971,28 @@ describe("docker provider container names", () => {
       const argv = legacyArgv(profile);
       expect(argv).toContain(`${LEGACY}:/home/sandbox`);
       expect(mutations(calls)).toEqual([`stop ${ID}`, `rename ${ID} ${BACKUP}`, argv.join(" "), `rm ${ID}`]);
+    });
+
+    it.each<[Profile, boolean, string]>([
+      ["hand", false, ""],
+      ["hand", true, ", then agro node recreate <new name> --provider docker --profile brain on the host"],
+      ["brain", false, ", then agro node recreate <new name> --provider docker --profile brain on the host"],
+    ])("refuses a legacy %s with a name of one character before it stops the node (to brain: %s)", async (profile, toBrain, graduate) => {
+      const { provider, calls } = setup({
+        [inspect("a")]: noSuch("a"),
+        [inspect("agro-hand-a")]: inspectLine({
+          name: "agro-hand-a",
+          mode: "host",
+          profile,
+          mounts: profile === "brain" ? "/home/sandbox,/var/run/docker.sock," : "/home/sandbox,",
+        }),
+        [inspect("a-recreate-old")]: noSuch("a-recreate-old"),
+      });
+      expect(await provider.recreate("a", true, toBrain)).toEqual({
+        ok: false,
+        error: `refusing to recreate a: a Docker container name needs 2 characters or more; copy the node to a longer name: run agro node pause a --provider docker, then agro node fork a --provider docker --name <new name>${graduate}`,
+      });
+      expect(mutations(calls)).toEqual([]);
     });
 
     it("refuses before it stops the node when another container has the node name", async () => {

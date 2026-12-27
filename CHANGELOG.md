@@ -12,10 +12,15 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 - Name each new docker node container and its host name `<name>` instead of `agro-hand-<name>` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Name the default home volume of a new docker node `<name>_workspace` instead of `agro-hand-<name>`. An existing volume keeps its name ([#1871](https://github.com/mifunedev/agro/pull/1871)).
-- Use the mounted home volume in `agro node recreate`, `fork`, and `destroy`. `destroy` of a docker hand removes that volume only when its labels name the hand ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+- Use the mounted home volume in `agro node recreate`, `fork`, and `destroy`. `destroy` of a docker hand removes only a volume that `create` or `fork` made for that hand, and keeps a volume that `--volume` mounted ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Find a legacy `agro-hand-<name>` container by `<name>` in each `agro node` verb, and rename it to `<name>` on `agro node recreate` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Use the SSH host `<name>.agro-hands` for a new docker node from a brain container ([#1871](https://github.com/mifunedev/agro/pull/1871)).
-- Print a `next:` line with `agro update --version <version>` for a docker brain with a new host name on a kept home volume ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+- Print a `next:` line with `agro update --version <version>` for a docker brain on a kept home volume and for each `agro node recreate --profile brain` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+- Require 2 characters or more in the name of a new docker node, because Docker refuses a shorter container name ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+
+### Fixed
+
+- Print the size of the kept CPU and memory limits in `agro node recreate` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 
 ## [0.57.0] - 2026-12-26
 

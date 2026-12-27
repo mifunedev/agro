@@ -559,31 +559,31 @@ describe("agro hands with hands.provider docker", () => {
 
   it("repoints a marked host-mode remote in a container-mode create and reports it", async () => {
     const r = fakeDocker({
-      remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" },
-      marks: { "hand-w": "docker" },
+      remotes: { "hand-w1": "sandbox@127.0.0.1:projects/acme/widget" },
+      marks: { "hand-w1": "docker" },
     });
     const h = harness(r.run, {}, ["/.dockerenv"]);
-    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["create", "--name", "w1", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
     const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
     expect(remoteCalls).toEqual([
-      ["add", "hand-w", "sandbox@w.agro-hands:projects/acme/widget"],
-      ["get-url", "hand-w"],
-      ["set-url", "hand-w", "sandbox@w.agro-hands:projects/acme/widget"],
+      ["add", "hand-w1", "sandbox@w1.agro-hands:projects/acme/widget"],
+      ["get-url", "hand-w1"],
+      ["set-url", "hand-w1", "sandbox@w1.agro-hands:projects/acme/widget"],
     ]);
-    expect(r.remotes["hand-w"]).toBe("sandbox@w.agro-hands:projects/acme/widget");
-    expect(r.marks["hand-w"]).toBe("docker");
+    expect(r.remotes["hand-w1"]).toBe("sandbox@w1.agro-hands:projects/acme/widget");
+    expect(r.marks["hand-w1"]).toBe("docker");
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
-    expect(h.stdout()).toContain("remote: hand-w\n");
+    expect(h.stdout()).toContain("remote: hand-w1\n");
     expect(h.stderr()).toBe(
-      "agro node create: remote hand-w pointed sandbox@127.0.0.1:projects/acme/widget -> sandbox@w.agro-hands:projects/acme/widget\n",
+      "agro node create: remote hand-w1 pointed sandbox@127.0.0.1:projects/acme/widget -> sandbox@w1.agro-hands:projects/acme/widget\n",
     );
   });
 
   it.each([
-    ["x", "sandbox@x.agro-hands:projects/acme/widget"],
+    ["x1", "sandbox@x1.agro-hands:projects/acme/widget"],
     ["dev", "sandbox@127.0.0.1:projects/other/repo"],
     ["foo", "foo.exe.xyz:projects/acme/widget"],
-    ["w", "sandbox@127.0.0.1:projects/acme/widget"],
+    ["w1", "sandbox@127.0.0.1:projects/acme/widget"],
   ])("refuses to retarget the unmarked remote hand-%s at %s", async (name, url) => {
     const remote = `hand-${name}`;
     const r = fakeDocker({ remotes: { [remote]: url } });
@@ -598,19 +598,19 @@ describe("agro hands with hands.provider docker", () => {
   });
 
   it("keeps a marked docker hand remote with the same URL without set-url or a notice", async () => {
-    const r = fakeDocker({ remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" }, marks: { "hand-w": "docker" } });
+    const r = fakeDocker({ remotes: { "hand-w1": "sandbox@127.0.0.1:projects/acme/widget" }, marks: { "hand-w1": "docker" } });
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["create", "--name", "w1", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
     const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
     expect(remoteCalls).toEqual([
-      ["add", "hand-w", "sandbox@127.0.0.1:projects/acme/widget"],
-      ["get-url", "hand-w"],
+      ["add", "hand-w1", "sandbox@127.0.0.1:projects/acme/widget"],
+      ["get-url", "hand-w1"],
     ]);
     const markAt = r.calls.findIndex((c) => c.cmd === "git" && c.args[2] === "config" && c.args[3] !== "--get");
     const pushAt = r.calls.findIndex((c) => c.cmd === "git" && c.args.includes("push"));
-    expect(r.calls[markAt].args.slice(2)).toEqual(["config", "remote.hand-w.agroHand", "docker"]);
+    expect(r.calls[markAt].args.slice(2)).toEqual(["config", "remote.hand-w1.agroHand", "docker"]);
     expect(markAt).toBeLessThan(pushAt);
-    expect(r.marks["hand-w"]).toBe("docker");
+    expect(r.marks["hand-w1"]).toBe("docker");
     expect(h.stderr()).toBe("");
   });
 
@@ -718,36 +718,36 @@ describe("agro hands with hands.provider docker", () => {
   it("repoints a stored sandbox@ remote to the mifune user of a new node and reports the previous URL", async () => {
     const r = fakeDocker({
       imageUser: "mifune",
-      remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" },
-      marks: { "hand-w": "docker" },
+      remotes: { "hand-w1": "sandbox@127.0.0.1:projects/acme/widget" },
+      marks: { "hand-w1": "docker" },
     });
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["create", "--name", "w1", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
     const remoteCalls = r.calls.filter((c) => c.cmd === "git" && c.args[2] === "remote").map((c) => c.args.slice(3));
     expect(remoteCalls).toEqual([
-      ["add", "hand-w", "mifune@127.0.0.1:projects/acme/widget"],
-      ["get-url", "hand-w"],
-      ["set-url", "hand-w", "mifune@127.0.0.1:projects/acme/widget"],
+      ["add", "hand-w1", "mifune@127.0.0.1:projects/acme/widget"],
+      ["get-url", "hand-w1"],
+      ["set-url", "hand-w1", "mifune@127.0.0.1:projects/acme/widget"],
     ]);
-    expect(r.remotes["hand-w"]).toBe("mifune@127.0.0.1:projects/acme/widget");
+    expect(r.remotes["hand-w1"]).toBe("mifune@127.0.0.1:projects/acme/widget");
     expect(r.calls.find((c) => c.cmd === "ssh")?.args.slice(6, 8)).toEqual(["--", "mifune@127.0.0.1"]);
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(true);
     expect(h.stderr()).toBe(
-      "agro node create: remote hand-w pointed sandbox@127.0.0.1:projects/acme/widget -> mifune@127.0.0.1:projects/acme/widget\n",
+      "agro node create: remote hand-w1 pointed sandbox@127.0.0.1:projects/acme/widget -> mifune@127.0.0.1:projects/acme/widget\n",
     );
     const run = dockerCalls(r.calls).find((args) => args[0] === "run" && args[1] === "-d")!;
-    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "-v", "w_workspace:/home/mifune"]));
+    expect(run).toEqual(expect.arrayContaining(["--label", "agro.node.user=mifune", "-v", "w1_workspace:/home/mifune"]));
   });
 
   it("refuses an unmarked stored sandbox@ remote of a new mifune node and names the destroy step", async () => {
-    const r = fakeDocker({ imageUser: "mifune", remotes: { "hand-w": "sandbox@127.0.0.1:projects/acme/widget" } });
+    const r = fakeDocker({ imageUser: "mifune", remotes: { "hand-w1": "sandbox@127.0.0.1:projects/acme/widget" } });
     const h = harness(r.run);
-    expect(await runHands(["create", "--name", "w", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    expect(await runHands(["create", "--name", "w1", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
     const path = join(h.home, ".agro", "workspaces", "harness", ...PROJECT_SUFFIX);
     expect(h.stderr()).toBe(
-      `agro node create: remote hand-w points at sandbox@127.0.0.1:projects/acme/widget, not mifune@127.0.0.1; run: git -C ${path} remote set-url hand-w mifune@127.0.0.1:projects/acme/widget; the hand exists: delete it with agro node destroy w --provider docker\n`,
+      `agro node create: remote hand-w1 points at sandbox@127.0.0.1:projects/acme/widget, not mifune@127.0.0.1; run: git -C ${path} remote set-url hand-w1 mifune@127.0.0.1:projects/acme/widget; the hand exists: delete it with agro node destroy w1 --provider docker\n`,
     );
-    expect(r.remotes["hand-w"]).toBe("sandbox@127.0.0.1:projects/acme/widget");
+    expect(r.remotes["hand-w1"]).toBe("sandbox@127.0.0.1:projects/acme/widget");
     expect(r.marks).toEqual({});
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("push"))).toBe(false);
   });
@@ -1344,7 +1344,7 @@ describe("agro hands recreate with docker", () => {
     expect(run[run.indexOf("--user") + 1]).toBe("root");
     expect(dockerCalls(r.calls).some((args) => args[0] === "exec" && args[4]?.startsWith("AGRO_ZSHRC="))).toBe(true);
     expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
-    expect(h.stdout()).toBe("name: alpha\nstatus: running\nsize: n4\nssh host: 127.0.0.1\nssh port: 49153\n");
+    expect(h.stdout()).toBe("name: alpha\nstatus: running\nsize: 4c/8g\nssh host: 127.0.0.1\nssh port: 49153\n");
 
     const registry = tempDir();
     vi.stubEnv("AGRO_HOME", registry);
@@ -1437,6 +1437,7 @@ describe("agro hands recreate with docker", () => {
     { from: "agro-hand-alpha", socket: false, flags: ["--profile", "brain"], next: nextUpdate("alpha") },
     { from: "agro-hand-alpha", socket: false, flags: [], next: "" },
     { from: "alpha", socket: true, flags: [], next: "" },
+    { from: "alpha", socket: false, flags: ["--profile", "brain"], next: nextUpdate("alpha") },
   ])("recreates $from with socket $socket and $flags as alpha and ends with the next line $next", async ({ from, socket, flags, next }) => {
     const r = fakeDocker({ hands: [{ ...ALPHA, name: from, socket }], live: true });
     const h = harness(r.run);
@@ -1459,7 +1460,7 @@ describe("agro hands recreate with docker", () => {
       );
       expect(labelValues(run)).toContain("agro.hand.profile=brain");
       expect(dockerCalls(r.calls).some((args) => args[0] === "volume" && args[1] === "rm")).toBe(false);
-      expect(h.stdout()).toBe("name: alpha\nstatus: running\nsize: n2\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n");
+      expect(h.stdout()).toBe(`name: alpha\nstatus: running\nsize: 2c/4g\nssh host: 127.0.0.1\nssh port: 49153\ndocker socket: mounted\n${nextUpdate("alpha")}`);
     },
   );
 
@@ -2128,7 +2129,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toContain("agro node destroy <old> --keep-volume");
     expect(help).not.toContain("agro destroy <old>");
     expect(help).toContain(
-      "`agro node destroy` of a hand removes its\nmounted volume only when the volume labels name the hand. A volume without\nthese labels stays. `agro node destroy` of a brain removes its mounted home\nvolume, <old>_workspace included, unless --keep-volume is given.",
+      "`agro node destroy` of a hand keeps a\nvolume that --volume mounted, also after a recreate and with matching volume\nlabels. `agro node destroy` of a brain removes its mounted home volume,\n<old>_workspace included, unless --keep-volume is given.",
     );
   });
 
