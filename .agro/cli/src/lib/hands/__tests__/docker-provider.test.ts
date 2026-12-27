@@ -4884,6 +4884,19 @@ describe("docker provider container names", () => {
     expect(mutations(calls)).toEqual([`stop ${ID}`, `start ${ID}`, `rm -f ${ID}`, `volume rm ${LEGACY}`]);
   });
 
+  it("destroy of a legacy container keeps alpha_workspace that an older CLI mounted, even with labels that name the hand", async () => {
+    const { provider, calls } = setup({
+      [inspect("alpha")]: noSuch("alpha"),
+      [inspect(LEGACY)]: legacyLine({ volume: "" }),
+      [mounts(ID)]: homeMounts("alpha_workspace"),
+      [key("rm", "-f", ID)]: ok(),
+      [volumeLabels("alpha")]: ok("1\talpha\n"),
+      [key("volume", "rm", "alpha_workspace")]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`]);
+  });
+
   it("lists a plain and a legacy container and skips a container whose name matches neither form", async () => {
     const { provider } = setup({
       [LIST]: ok(
@@ -4979,6 +4992,26 @@ describe("docker provider container names", () => {
       [key("rm", ID)]: ok(),
       [port("alpha")]: ok("127.0.0.1:49300\n"),
       ...extra,
+    });
+
+    it.each<[Profile, boolean]>([
+      ["base", false],
+      ["hand", false],
+      ["hand", true],
+      ["brain", false],
+    ])("labels alpha_workspace that an older CLI mounted in a legacy %s as mounted (to brain: %s)", async (profile, toBrain) => {
+      const argv = withMountedLabel(runArgv("alpha", "n4", HOST, IMAGE, toBrain ? "brain" : profile));
+      const { provider, calls } = setup(
+        recreateScript(
+          {
+            [mounts(ID)]: homeMounts("alpha_workspace", ...(profile === "brain" ? [SOCKET_MOUNT] : [])),
+            [key(...argv)]: ok(`${ID2}\n`),
+          },
+          profile,
+        ),
+      );
+      await provider.recreate("alpha", false, toBrain);
+      expect(dockerRuns(calls)).toEqual([argv]);
     });
 
     it.each<Profile>(["hand", "brain"])("renames a legacy %s to the node name and keeps its volume", async (profile) => {

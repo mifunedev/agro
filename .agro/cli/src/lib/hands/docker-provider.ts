@@ -517,6 +517,11 @@ function namesNode(containerName: string, node: string): boolean {
   return HAND_NAME.test(node) && containerNames(node).includes(containerName);
 }
 
+function hasMountedVolume({ name, handName, mountedVolume }: HandContainer, home: string): boolean {
+  const legacy = legacyName(handName);
+  return mountedVolume === true || (name === legacy && home !== legacy);
+}
+
 function isNodeContainerName(name: string): boolean {
   return HAND_NAME.test(name) || (name.startsWith(HAND_PREFIX) && HAND_NAME.test(name.slice(HAND_PREFIX.length)));
 }
@@ -1448,7 +1453,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
       profile,
       user: user.value,
       volume: home.value,
-      mountedVolume: old.mountedVolume,
+      mountedVolume: hasMountedVolume(old, home.value),
     };
     const swapped = swap(old, planned, image);
     if (!swapped.ok) return swapped;
@@ -1572,7 +1577,7 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!brain.ok) return brain;
     if (brain.value !== undefined) return fail(brainDestroyRefusal(brain.value));
     const { home } = mounted.value;
-    const homeVolume = home === undefined || container.mountedVolume ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
+    const homeVolume = home === undefined || hasMountedVolume(container, home) ? { ok: true as const, value: undefined } : readVolume(home, container.handName);
     if (!homeVolume.ok) return homeVolume;
     const removed = call(["rm", "-f", container.id]);
     if (!removed.ok) return removed;
