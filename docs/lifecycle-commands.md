@@ -826,7 +826,7 @@ agro node update web --json   # one JSON line
   `next: agro node fetch <hand> --provider <provider> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; agro node recreate keeps the image of the node`.
   With `--operator`, each `--provider <provider>` in the line is followed by
   `--operator`. For a docker brain, the line is
-  `next: on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy <brain> --provider docker --keep-volume, then agro node create --provider docker --name <brain> --profile brain --volume <volume>; agro node recreate keeps the image of the node`.
+  `next: on the host: agro update --version <version>, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy <brain> --provider docker --keep-volume, then agro node create --provider docker --name <brain> --profile brain --volume <volume>; agro node recreate keeps the image of the node`.
   For a console brain, the line is
   `next: <brain> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval`.
 - When the update on the hand fails, the command prints the error of the hand

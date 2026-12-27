@@ -1,0 +1,79 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1863-brain-update-hint",
+  "description": "Update the host CLI first in the node update brain route (issue #1863).",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Add the host CLI update to the node update brain route",
+      "description": "As an operator, I want the `agro node update <docker brain>` NEEDS-IMAGE route to start with `agro update --version <target>` on the host, so that the recreated brain gets the new image.",
+      "acceptanceCriteria": [
+        "For a docker brain, the `next` value that `imageRoute` returns (`.agro/cli/src/commands/hands.ts:1918-1922`) reads `on the host: agro update --version <target>, then <dockerBrainImageRoute>; agro node recreate keeps the image of the node`. `<target>` is the target version that `updateReport` receives.",
+        "The `Updates:` help text (`.agro/cli/src/commands/hands.ts:323-327`) and `docs/lifecycle-commands.md:829` show the same route with `<version>` in place of the target.",
+        "The console brain route and the hand route do not change.",
+        "A test in `.agro/cli/src/commands/__tests__/hands.test.ts` fails before the fix and passes after the fix.",
+        "`CHANGELOG.md` has one `### Fixed` entry under `## [Unreleased]` that links the PR.",
+        "`git grep -n \"on the host: copy the flags\" -- .agro/cli/src docs` prints no line.",
+        "`pnpm exec vitest run .agro/cli/src/commands/__tests__/hands.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "2a3757e9: imageRoute takes target; docker brain route starts with on the host: agro update --version <target>; help text and docs:829 show <version>; console and hand routes unchanged (reasoned from the diff); CHANGELOG Fixed entry. Executed: hands.test.ts + docs-reference vitest 437/437 exit 0; failing-first 2 failed; grep for on the host: copy the flags printed nothing; typecheck exit 0. docs +38 bytes. Round 1 4f43c53c (review nit): Updates help rewrapped to at most 79 characters, no word changed; executed: 437/437 and typecheck exit 0.",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/hands.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "docs/lifecycle-commands.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "4f43c53c",
+      "rounds": 1
+    },
+    {
+      "id": "US-002",
+      "title": "Routing replay",
+      "description": "As the advisor, I want one routing replay after the change to `docs/lifecycle-commands.md`, so that `sandbox-routing.test.ts` passes on the new hash.",
+      "acceptanceCriteria": [
+        "Before the paid run, the advisor estimates the cost from the frozen bytes and the last replay. If the estimate is more than 13 USD, the advisor sets `blocked` and runs nothing.",
+        "Otherwise, one replay on `claude-opus-5-5` runs at 13 USD or less. All 17 cases match, and the driver rebuilds `fixtures/sandbox-routing/decisions.json`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "839b261d: estimate 12.62 USD from 194,313 frozen bytes before the run; frozen at 1d90a24e, instructionSha256 5d0ad873…; batch 1 5.8215, check before batch 2 5.8215 + 9 × 0.7767 = 12.81 < 13; total 12.3828 USD; 17/17 match; executed: sandbox-routing.test.ts 33/33 exit 0.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/brain-update-hint/evidence/replay.md",
+        ".agro/tasks/brain-update-hint/evidence/replay/",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ],
+      "commit": "839b261d"
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a command transcript, so that I can confirm the new route without a live brain.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/brain-update-hint/evidence/manual-review.md` shows the help text from the built CLI and the guarding test run.",
+        "The transcript creates, changes, and destroys no node."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "868dd5f8: transcript at 38231d54: built CLI help shows the update-first docker brain route; docs lines 431 and 829; executed: 3 vitest files 470/470 exit 0; old-hint grep exit 1; no node command ran (reasoned from the command list).",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/brain-update-hint/evidence/manual-review.md"
+      ],
+      "commit": "868dd5f8"
+    }
+  ],
+  "pr": 1864,
+  "reviewed": "8112308e5847a590f72e1f08eeadbd410162fb77"
+}

@@ -20,6 +20,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
+- Print `agro update --version <version>` on the host first in the docker brain new-image route of `agro node update`, so the host CLI matches the target ([#1864](https://github.com/mifunedev/agro/pull/1864)).
 - Check out `AGRO_REF` in the brain workspace at R05 of `agro-rows.sh` and pass only when `HEAD` equals the fetched commit, instead of a second `agro workspace create` ([#1810](https://github.com/mifunedev/agro/issues/1810)).
 - Name a new-image route in the NEEDS-IMAGE next step of `agro update` and `agro node update`, because `agro node recreate` keeps the image of the node ([#1814](https://github.com/mifunedev/agro/issues/1814)).
 - Fix the README quickstart brain create to use `--profile brain` and list every `agro node` verb in `agro --help` ([#1859](https://github.com/mifunedev/agro/pull/1859)).
