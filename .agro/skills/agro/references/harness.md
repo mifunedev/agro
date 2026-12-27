@@ -8,11 +8,11 @@ For the usage of a harness after the install, use the skill or the docs page tha
 
 ## Where it runs
 
-Both. `install` and `uninstall` act on the running sandbox. When no sandbox is reachable, they act on the host.
+Both. `install` and `uninstall` act on the running sandbox. When no sandbox is reachable, `uninstall` acts on the host. Without `--host`, `--workspace`, or `--path`, `install` asks before a host install, and a non-interactive `install` refuses.
 
 - In the sandbox, the CLI installs the harness into `~/.local` in the persistent home volume. The install never rebuilds or restarts the sandbox.
 - A host install needs an existing AGRO workspace and creates none. Run [workspace](workspace.md) `create` first.
-- `--host` selects the host. `--workspace <name>` and `--path <dir>` select the host root, and each implies `--host`.
+- A reachable sandbox takes the install, even with `--host`, `--workspace`, or `--path`. `--workspace <name>` and `--path <dir>` select the host root.
 - A host install records the root as `harnessRoot` in `~/.agro/config.json`. The node verbs on a brain read `harnessRoot`.
 
 ## Subcommands

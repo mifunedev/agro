@@ -388,6 +388,24 @@ describe("agro skill", () => {
     }
   });
 
+  it("states the gateway attach, tool --host, and unreachable-sandbox rules that the source enforces", () => {
+    const gateway = verbReferences["references/gateway.md"];
+    const tool = verbReferences["references/tool.md"];
+    const harness = verbReferences["references/harness.md"];
+    expect(gateway).not.toContain("[--attach]` | Start the client session.");
+    expect(gateway).not.toContain("refuses to run on the host");
+    expect(gateway).toContain("| `agro gateway <hermes\\|openclaw>` | Print the setup steps. Start no session. |");
+    expect(tool).not.toContain("`--host` selects the host while a sandbox runs");
+    expect(tool).toContain("With a reachable sandbox, `--host` selects the host only for a host-only tool.");
+    expect(harness).not.toContain("`--host` selects the host.");
+    expect(harness).toContain("A reachable sandbox takes the install, even with `--host`, `--workspace`, or `--path`.");
+    for (const text of [tool, harness]) {
+      expect(text).not.toMatch(/they act on the host/);
+      expect(text).toContain("When no sandbox is reachable, `uninstall` acts on the host. Without `--host`");
+      expect(text).toContain("`install` asks before a host install, and a non-interactive `install` refuses.");
+    }
+  });
+
   it("is the target of the /worktrees and /delegate pointers", () => {
     const worktrees = readFileSync(join(root, ".agro/skills/worktrees/SKILL.md"), "utf8");
     const delegate = readFileSync(join(root, ".agro/skills/delegate/SKILL.md"), "utf8");

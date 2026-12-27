@@ -9,12 +9,12 @@ For the usage of an installed tool, use its skill, for example `/agent-browser`,
 
 ## Where it runs
 
-Both. On the host, `install` and `uninstall` act on the running sandbox. When no sandbox is reachable, they act on the host.
+Both. On the host, `install` and `uninstall` act on the running sandbox. When no sandbox is reachable, `uninstall` acts on the host. Without `--host`, `install` asks before a host install, and a non-interactive `install` refuses.
 
 - In the sandbox, the CLI installs each tool into `~/.local` in the persistent home volume. The install never rebuilds or restarts the sandbox.
 - The sandbox image ships `gh` and `docker-cli`. In the sandbox, `install` refuses both tools.
-- A host install needs Linux. `--host` selects the host while a sandbox runs.
-- `gh`, `docker-engine`, and `desktop` install only on the host.
+- A host install needs Linux. With a reachable sandbox, `--host` selects the host only for a host-only tool.
+- `gh`, `docker-engine`, and `desktop` are host-only tools. `uninstall` removes them from the host.
 
 ## Subcommands
 

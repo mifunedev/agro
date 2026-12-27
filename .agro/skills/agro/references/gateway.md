@@ -7,7 +7,7 @@ For a message to the operator from an unattended session, use `/escalate`, not a
 
 ## Where it runs
 
-Sandbox. `agro gateway pi` needs `pi` on `PATH` and refuses to run on the host.
+Sandbox. Without `pi` on `PATH`, `agro gateway pi` exits nonzero.
 The CLI passes each argument after the verb to `.agro/scripts/gateway.sh` and exits with its exit status.
 
 - A foreground Pi session runs in the current Herdr terminal.
@@ -18,8 +18,9 @@ The CLI passes each argument after the verb to `.agro/scripts/gateway.sh` and ex
 
 | Subcommand | Use |
 |---|---|
-| `agro gateway pi [--headless]` | Start the Pi Slack agent. Session flags reattach to an existing session. |
-| `agro gateway <pi\|hermes\|openclaw> [--attach]` | Start the client session. `--attach` attaches after the start. |
+| `agro gateway pi [--headless]` | Start the Pi Slack agent. Session flags resume a Pi session. |
+| `agro gateway <hermes\|openclaw>` | Print the setup steps. Start no session. |
+| `agro gateway <pi\|hermes\|openclaw> --attach` | Start the session if it is not running, then attach. |
 | `agro gateway <pi\|hermes\|openclaw> --restart` | Restart the session, for example after a token or a config change. |
 | `agro gateway <pi\|hermes\|openclaw> --stop` | Stop the session. |
 | `agro gateway status` | Show all sessions. |
