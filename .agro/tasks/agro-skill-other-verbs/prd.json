@@ -109,8 +109,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed (advisor-run): cost estimate 12.4 USD before the run (evidence/replay.md); one replay on claude-opus-5-5, two batches, cap check 12.97 < 13 before batch 2; 17/17 match; total 12.5743 USD; driver build exit 0 wrote decisions.json; vitest sandbox-routing.test.ts 33/33 exit 0.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -120,7 +120,8 @@
         ".agro/tasks/agro-skill-other-verbs/evidence/replay.md",
         ".agro/tasks/agro-skill-other-verbs/evidence/replay/",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
-      ]
+      ],
+      "commit": "bd30f99f"
     },
     {
       "id": "US-005",
