@@ -682,12 +682,18 @@ describe("self-upgrade — staged user-space install", () => {
     expect(s.err()).toBe(
       `agro update: NEEDS-IMAGE: agro 0.51.0 needs baselayer contract 2; this node runs 1; nothing changed\n` +
         `next: agro node recreate keeps the image of the node; replace the node to get a new image\n` +
-        `next (brain, on the host): agro update --version 0.51.0, then agro node destroy ${name} --provider docker --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
+        `next (docker brain, on the host): agro update --version 0.51.0, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; ` +
+        `then agro node destroy ${name} --provider docker --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
+        `next (console brain): ${name} is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval\n` +
         `next (hand, from its brain): agro update --version 0.51.0, then agro node fetch ${name} --provider <provider> --project <owner>/<repo> for each project; ` +
         `destroy deletes the hand home, so push or fetch any other work first; ` +
         `copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; ` +
         `then agro node destroy ${name} --provider <provider>, then agro node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
     );
+    const consoleBrain = s.err().split("\n").find((line) => line.startsWith("next (console brain): "));
+    expect(consoleBrain).toContain("keeps its image");
+    expect(consoleBrain).toContain("operator approval");
+    expect(consoleBrain).not.toMatch(/node (destroy|create|fetch)/);
     expect(s.err()).not.toContain(`node recreate ${name}`);
     expect(s.err()).not.toMatch(/agro node create\n/);
     expect(s.out()).toBe("");

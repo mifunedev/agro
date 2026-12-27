@@ -74,6 +74,7 @@ import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
+import { consoleBrainImageRoute, dockerBrainImageRoute } from "./self-upgrade.js";
 import type { HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
@@ -319,9 +320,13 @@ Updates:
   destroy <hand> --provider <provider>, then ${bin} node create --provider
   <provider> --name <hand> --project <owner>/<repo>; ${bin} node recreate
   keeps the image of the node\`, and exits 1. For a docker brain, next is
-  \`${bin} node destroy <brain> --provider docker --keep-volume, then
-  ${bin} node create --provider docker --name <brain> --profile brain
-  --volume <volume>; ${bin} node recreate keeps the image of the node\`.
+  \`on the host: copy the flags of the brain (spec, cpus, memory, and desc)
+  from ${bin} node list --json; then ${bin} node destroy <brain> --provider
+  docker --keep-volume, then ${bin} node create --provider docker --name
+  <brain> --profile brain --volume <volume>; ${bin} node recreate keeps the
+  image of the node\`. For a console brain, next is \`<brain> is a console
+  brain and keeps its image; a new image means moving the work off the brain
+  and replacing the brain, with operator approval\`.
   With \`--operator\`, the fetch, the destroy, and the create of a console
   hand carry \`--operator\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
@@ -1912,14 +1917,14 @@ interface HandRoute {
 
 function imageRoute(bin: string, hand: Hand, route: HandRoute): string {
   const name = handName(hand);
-  if (route.providerId === "docker" && hand.profile === "brain") {
-    return `${bin} node destroy ${name} --provider docker --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume <volume>`;
-  }
+  const keepsImage = `${bin} node recreate keeps the image of the node`;
+  if (hand.profile === "brain" && route.providerId === "console") return consoleBrainImageRoute(name);
+  if (hand.profile === "brain" && route.providerId === "docker") return `on the host: ${dockerBrainImageRoute(bin, name)}; ${keepsImage}`;
   const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
   return (
     `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
     `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
-    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>`
+    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>; ${keepsImage}`
   );
 }
 
@@ -1948,7 +1953,7 @@ function updateReport(
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: `${imageRoute(bin, hand, route)}; ${bin} node recreate keeps the image of the node`,
+      next: imageRoute(bin, hand, route),
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
