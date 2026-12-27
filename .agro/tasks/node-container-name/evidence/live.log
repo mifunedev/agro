@@ -171,6 +171,8 @@ agro node list: this brain runs in a container that Docker does not know by its 
 exit=1
 == G the PR CLI in the brain
 
+$ docker cp .agro/cli/dist/agro.js ncn-brain:/tmp/agro-pr.js
+
 $ docker exec -u mifune -w /home/mifune ncn-brain bash -lc node /tmp/agro-pr.js node list --provider docker
 NAME            PROVIDER  PROFILE  SIZE   STATUS
 ncn-brain       docker    brain    2c/2g  running
@@ -323,3 +325,12 @@ exit=0
 
 $ docker image ls --filter reference=agro-hand-ncn-* -q
 exit=0
+== M inventory before the run and after the cleanup
+$ docker ps -a, docker volume ls, docker image ls: entry count and sha256 of the list
+before c: 5 174d5beb3ed43881
+after c: 5 174d5beb3ed43881
+before v: 103 9775602d664e61f4
+after v: 103 9775602d664e61f4
+before i: 15 6594c79e84c17aa8
+after i: 15 6594c79e84c17aa8
+c is containers, v is volumes, i is images

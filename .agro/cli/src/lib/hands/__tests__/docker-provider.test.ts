@@ -1506,6 +1506,22 @@ describe("docker provider lifecycle verbs", () => {
     expect(mutations(calls)).toEqual([`rm -f ${ID}`, `volume rm ${mounted}`]);
   });
 
+  it.each([
+    ["removes the volume that create made", "agro-hand-alpha", "1\talpha\n", ["volume rm agro-hand-alpha"]],
+    ["keeps a volume whose labels do not name the hand", "agro-sbx-old_workspace", "\t\n", []],
+  ])("destroy of a hand from CLI 0.57.0 with an empty agro.hand.volume field %s", async (_, volume, labels, removals) => {
+    const { provider, calls } = setup({
+      [inspect("alpha")]: noSuch("alpha"),
+      [inspect("agro-hand-alpha")]: inspectLine({ name: "agro-hand-alpha", volume: "" }),
+      [mounts(ID)]: homeMounts(volume),
+      [key("rm", "-f", ID)]: ok(),
+      [labelsOf(volume)]: ok(labels),
+      [key("volume", "rm", volume)]: ok(),
+    });
+    expect(await provider.destroy("alpha")).toEqual({ ok: true, value: undefined });
+    expect(mutations(calls)).toEqual([`rm -f ${ID}`, ...removals]);
+  });
+
   it("destroy of a hand without a home volume mount removes no volume", async () => {
     const { provider, calls } = setup({
       [inspect("alpha")]: SOURCE,

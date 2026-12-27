@@ -459,7 +459,7 @@ states.
 
 A kept home volume keeps its installed `agro`. In a brain container, `agro`
 0.57.0 or older rejects the host name `<name>`, so its docker node verbs exit 1.
-These two commands print a `next:` line with the remedy:
+Each of these commands prints a `next:` line with the remedy:
 
 - `agro node create --provider docker --profile brain --volume <volume>`
 - `agro node recreate <brain>`, when it renames a legacy brain
@@ -1559,9 +1559,10 @@ agro node update web --json   # one JSON line
   delete the data in the volume, run `docker volume rm <volume>` with the home
   volume that the container mounted. If a fork image also stays,
   then run `agro node destroy <name> --provider docker`.
-- The volume stays by design after a destroy with `--keep-volume`, and after a
-  destroy of a hand on a volume whose labels do not name the hand. In these two
-  cases, delete the volume only when you no longer need its data.
+- The volume stays by design after a destroy with `--keep-volume`. It also stays
+  after a destroy of a hand when `--volume` mounted the volume, or when the
+  volume labels do not name the hand. In these cases, delete the volume only when
+  you no longer need its data.
 - Guards: no verb changes a container without the label `agro.hand=1`. A
   refused verb exits 1 without a change.
 - Operator exception: the operator allows two changes to the brain container:

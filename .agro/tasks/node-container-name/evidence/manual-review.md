@@ -18,7 +18,7 @@ The file `live.log` in this directory holds the full output. Each section letter
 | K | `destroy ncn-new` keeps the volume that `--volume` mounted, after a recreate and with labels that name the node | 0 |
 | L | The cleanup removes each test container, volume, and fork image | 0 |
 
-The advisor compared the lists of containers, volumes, and images before and after the run. The lists are equal.
+Section M records the entry count and the hash of the lists of containers, volumes, and images before the run and after the cleanup. Each pair is equal.
 The operator approved the creation and the deletion of the test brain `ncn-brain` on 2026-12-27.
 
 The run does not cover Podman.

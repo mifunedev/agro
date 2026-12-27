@@ -224,7 +224,8 @@ function fakeDocker(options: FakeOptions = {}) {
     }
     if (first === "diff") return ok(options.diff ?? "");
     if (first === "run" && second === "-d") {
-      if (options.live) hands.push({ id: ID2, name: args[args.indexOf("--name") + 1] });
+      const mode = args.includes("agro.hand.mode=container") ? "container" : "host";
+      if (options.live) hands.push({ id: ID2, name: args[args.indexOf("--name") + 1], mode });
       return ok(`${ID2}\n`);
     }
     if (options.live && first === "rename") {
@@ -761,6 +762,24 @@ describe("agro hands with hands.provider docker", () => {
       `agro node fetch: remote hand-alpha points at sandbox@127.0.0.1:projects/acme/widget, not mifune@127.0.0.1; run: git -C ${path} remote set-url hand-alpha mifune@127.0.0.1:projects/acme/widget\n`,
     );
     expect(r.calls.some((c) => c.cmd === "git" && c.args.includes("fetch"))).toBe(false);
+  });
+
+  it("refuses fetch from the legacy SSH host after recreate renames a container-mode hand and prints the set-url command", async () => {
+    const r = fakeDocker({
+      hands: [{ ...ALPHA, name: "agro-hand-alpha", mode: "container" }],
+      remotes: { "hand-alpha": "sandbox@agro-hand-alpha:projects/acme/widget" },
+      live: true,
+    });
+    const h = harness(r.run, {}, ["/.dockerenv"]);
+    expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(0);
+    expect(await runHands(["recreate", "alpha"], h.io, h.deps)).toBe(0);
+    const before = r.calls.length;
+    expect(await runHands(["fetch", "alpha", "--project", "acme/widget"], h.io, h.deps)).toBe(1);
+    const path = join(h.home, ".agro", "workspaces", "harness", ...PROJECT_SUFFIX);
+    expect(h.stderr()).toBe(
+      `agro node fetch: remote hand-alpha points at sandbox@agro-hand-alpha:projects/acme/widget, not sandbox@alpha.agro-hands; run: git -C ${path} remote set-url hand-alpha sandbox@alpha.agro-hands:projects/acme/widget\n`,
+    );
+    expect(r.calls.slice(before).some((c) => c.cmd === "git" && c.args.includes("fetch"))).toBe(false);
   });
 
   it("fetches through a stored remote that names the node user", async () => {

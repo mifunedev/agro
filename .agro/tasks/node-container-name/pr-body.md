@@ -7,6 +7,8 @@ Closes #1870
 - [ ] US-003: The docs, skills, and validation checks state the new name
 - [x] US-004: A live run proves the name on real containers
 
+US-003 stays unchecked, because its routing record needs the replay that the operator approved. The replay runs after the grading.
+
 ## What the issue asked for
 
 `agro node create --name agro-sbx-local` started the container `agro-hand-agro-sbx-local`. The operator asked for one name: the container, the host name, and the node match. The operator then asked for the same consistency in the default home volume.
@@ -32,6 +34,8 @@ Closes #1870
 ## Manual review
 
 `agro-pr` is `node .agro/cli/dist/agro.js` after `pnpm run build` on this branch. Each step runs on the Docker host, local. The full output is in [live.log](https://github.com/mifunedev/agro/blob/HEADSHA/.agro/tasks/node-container-name/evidence/live.log?raw=true).
+
+Steps A to D match sections A to D of `live.log`. Section C shows the refusal of step A2 with other names. Section K shows the `destroy` of step D. Step E matches section E, and its cleanup and step F match section L.
 
 **A. A new node**
 
@@ -94,7 +98,33 @@ Prerequisites: the released CLI 0.57.0 as `agro`.
 
    Expected output ends with `ncn-new_workspace`. Expected exit status: 0.
 
-**E. Cleanup**
+**E. A brain on a kept volume**
+
+1. Mount the home volume of a removed brain on a new brain:
+
+   ```bash
+   agro-pr node create --provider docker --name ncn-brain --profile brain --cpus 2 --memory 2g
+   docker rm -f ncn-brain
+   agro-pr node create --provider docker --name ncn-brain --profile brain --volume ncn-brain_workspace --cpus 2 --memory 2g
+   docker inspect ncn-brain --format 'name={{.Name}} host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}} {{end}}'
+   ```
+
+   Expected output contains these lines. Expected exit status: 0.
+
+   ```text
+   next: run agro update --version 0.57.0 in the brain ncn-brain, because an older agro in its home volume rejects the new host name
+   name=/ncn-brain host=ncn-brain volume=ncn-brain_workspace
+   ```
+
+2. Delete the brain and its volume:
+
+   ```bash
+   agro-pr node destroy ncn-brain --provider docker
+   ```
+
+   At the prompt, type `ncn-brain`. The live run used `--yes` instead. Expected output ends with `destroyed the brain ncn-brain: removed the container ncn-brain and the volume ncn-brain_workspace`. Expected exit status: 0.
+
+**F. Cleanup**
 
 1. Delete each resource:
 
@@ -109,8 +139,6 @@ Prerequisites: the released CLI 0.57.0 as `agro`.
 ## What remains unverified
 
 - Podman. The network alias `<name>.agro-hands` has a unit test for the argument, and nobody ran a Podman brain.
-- A legacy hand that a brain in container mode created, then renamed. Unit tests cover its new SSH host, and the live run covers only a new hand in that mode.
-- A hand from CLI 0.57.0 or older with a `--volume` mount has no mount label. Its volume stays on `destroy`, unless the volume labels name that hand. Those CLI versions refused such a mount.
 
 ## Next steps for the operator
 
@@ -124,9 +152,11 @@ No decision stays open.
 
 ## Verification
 
+- `pnpm run lint`: exit 0. The root script prints `No root lint configured`.
 - `pnpm run typecheck`: exit 0.
 - `pnpm run build`: exit 0.
-- `pnpm test`: 5799 passed, 8 skipped, 1 failed. The failure is the routing record of `sandbox-routing.test.ts`. The approved replay runs after the grading.
+- `pnpm test`: 5802 passed, 8 skipped, 1 failed. The failure is the routing record of `sandbox-routing.test.ts`. The approved replay runs after the grading.
+- Unit tests, without a live run: a renamed legacy hand in container mode, with its new SSH host and the `fetch` remedy. Also `destroy` of a hand from CLI 0.57.0, which has no mount label.
 - `/code-review high`: pass 1 gave 4 findings, and this PR fixes each one. Pass 2 at `39ce6c6f` gave no finding.
 - Live run on Docker: each section passed, and the lists of containers, volumes, and images are equal before and after.
 
@@ -135,7 +165,7 @@ No decision stays open.
 - Fixed in this PR: the 1-character name limit, the kept volume in `destroy`, the `next:` line for a graduated hand, the network alias, the printed size, and tests that pin the names of ADR #1710.
 - Dropped: the wrong remedy text in the shipped CLI 0.57.0, because a shipped version cannot change.
 - Dropped: processes that the Slack supervisor tests leave behind, because the defect is test tooling outside this change.
-- Dropped: the paid replay after an edit of a hashed file, because the rule is a decision of the operator.
+- Dropped: the paid replay after an edit of a hashed file, because `sandbox-routing.test.ts` requires a current record. That repository rule is not an open decision.
 
 ## Checklist
 
