@@ -212,6 +212,12 @@ Follow these thumbnail craft rules:
 - Size thumbnail headlines at `72 px` to `96 px` bold `Space Grotesk` (`700`)
   on high-contrast `#000000` / `#0a0a0a` surfaces with `#4ade80` accent
   keywords so mobile feed previews stay readable at small card widths.
+- Size the brand lockup to at least `18%` to `24%` of thumbnail width and at
+  least `48 px` to `64 px` height on both formats. On 9:16 thumbnails, place
+  the brand lockup inside the centered `1080x1080` safe square (`y=420..1500`)
+  so brand identity stays unmistakable in small mobile feeds.
+- Use concrete developer-owned phrasing (for example, `"for your coding
+  agents"`) instead of generic `"AI"` phrasing.
 - Link `/tmp/<slug>/fonts/fonts.css` and expose `window.loadAllFonts()` plus
   `window.renderThumbnail(index)` returning `canvas.toDataURL("image/png").split(",")[1]`.
 - Inspect every generated PNG with `read_file` before publishing.
