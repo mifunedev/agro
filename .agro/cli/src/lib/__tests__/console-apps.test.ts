@@ -5,6 +5,8 @@ import {
   deleteApp,
   listApps,
   OPERATOR_AUTHORITY_LINE,
+  planPromotion,
+  promoteApp,
   publishApp,
   resolveConsoleNode,
   unpublishApp,
@@ -269,4 +271,191 @@ describe.each([
       expect(result.error).toContain("HTTP 404 NOT_FOUND");
     });
   }
+});
+
+const FORK_ID = "44444444-4444-4444-8444-444444444444";
+const FORK = { node: { id: FORK_ID, name: "otter-2", status: "running" } };
+const CHECKS = [
+  { check: "node_running", result: "passed" },
+  { check: "node_key", result: "passed" },
+  { check: "port", result: "passed" },
+  { check: "acknowledged_port", result: "passed" },
+  { check: "probe", result: "pending" },
+];
+const promoted = (name: string) => ({
+  endpoint: { ...endpoint(name, 8), visibility: "public" },
+  fromNodeId: NODE_ID,
+  toNodeId: FORK_ID,
+  retiredEndpointId: "55555555-5555-4555-8555-555555555555",
+});
+
+function clock() {
+  let at = 1_000_000;
+  const sleeps: number[] = [];
+  return {
+    sleeps,
+    deps: {
+      now: () => at,
+      sleep: async (ms: number) => {
+        sleeps.push(ms);
+        at += ms;
+      },
+    },
+  };
+}
+
+async function planned(name = "web") {
+  const { deps } = fakeConsole([{ status: 200, body: NODE }, { status: 200, body: FORK }, { status: 200, body: APPS }]);
+  const plan = await planPromotion(deps, CONFIG, "otter", "otter-2", name);
+  if (!plan.ok) throw new Error(plan.error);
+  return plan.value;
+}
+
+describe("planPromotion", () => {
+  it("reads the source, the fork and the app list", async () => {
+    const { sent, deps } = fakeConsole([{ status: 200, body: NODE }, { status: 200, body: FORK }, { status: 200, body: APPS }]);
+    const plan = await planPromotion(deps, CONFIG, "#otter", "otter-2", "web");
+    expect(plan).toMatchObject({
+      ok: true,
+      value: { source: { id: NODE_ID }, target: { id: FORK_ID }, app: { name: "web", revision: 7 } },
+    });
+    expect(sent).toEqual([nodeRead(), nodeRead("/api/nodes/otter-2"), appsRead]);
+  });
+
+  it("refuses a fork that resolves to the source node before any write", async () => {
+    const { sent, deps } = fakeConsole([{ status: 200, body: NODE }, { status: 200, body: NODE }]);
+    expect(await planPromotion(deps, CONFIG, "otter", "7", "web")).toEqual({
+      ok: false,
+      error: "--to 7 is the same node as --node otter",
+    });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("refuses an app that the list does not hold", async () => {
+    const { deps } = fakeConsole([{ status: 200, body: NODE }, { status: 200, body: FORK }, { status: 200, body: APPS }]);
+    expect(await planPromotion(deps, CONFIG, "otter", "otter-2", "api")).toEqual({
+      ok: false,
+      error: "app api not found on node otter",
+    });
+  });
+});
+
+describe("promoteApp", () => {
+  const refs = { node: "otter", to: "otter-2" };
+  const promoteWrite = (path: string, revision: number): Sent => ({
+    method: "POST",
+    path,
+    body: { revision, targetNodeId: FORK_ID },
+  });
+
+  it("sends {revision, targetNodeId} to the promote path of a named app", async () => {
+    const plan = await planned();
+    const { sent, deps } = fakeConsole([{ status: 200, body: promoted("web") }]);
+    const result = await promoteApp({ ...deps, ...clock().deps }, CONFIG, plan, refs);
+    expect(result).toMatchObject({ ok: true, value: { app: { name: "web", revision: 8, visibility: "public" } } });
+    expect(sent).toEqual([promoteWrite(`/api/nodes/${NODE_ID}/apps/web/promote`, 7)]);
+  });
+
+  it("uses the /app/promote path for the default app", async () => {
+    const plan = await planned("");
+    const { sent, deps } = fakeConsole([{ status: 200, body: promoted("") }]);
+    await promoteApp({ ...deps, ...clock().deps }, CONFIG, plan, refs);
+    expect(sent).toEqual([promoteWrite(`/api/nodes/${NODE_ID}/app/promote`, 3)]);
+  });
+
+  it("waits 2 seconds after PROMOTE_PROBE_PENDING and sends the same request again", async () => {
+    const plan = await planned();
+    const pending = { status: 409, body: { error: "checking", code: "PROMOTE_PROBE_PENDING", checks: CHECKS } };
+    const { sent, deps } = fakeConsole([pending, pending, { status: 200, body: promoted("web") }]);
+    const time = clock();
+    const result = await promoteApp({ ...deps, ...time.deps }, CONFIG, plan, refs);
+    expect(result.ok).toBe(true);
+    expect(time.sleeps).toEqual([2000, 2000]);
+    expect(sent).toHaveLength(3);
+    expect(new Set(sent.map((request) => JSON.stringify(request))).size).toBe(1);
+  });
+
+  it("stops after 20 seconds of PROMOTE_PROBE_PENDING and returns the checks", async () => {
+    const plan = await planned();
+    const pending = { status: 409, body: { error: "checking", code: "PROMOTE_PROBE_PENDING", checks: CHECKS } };
+    const { sent, deps } = fakeConsole(Array.from({ length: 11 }, () => pending));
+    const time = clock();
+    const result = await promoteApp({ ...deps, ...time.deps }, CONFIG, plan, refs);
+    expect(result).toEqual({
+      ok: false,
+      error: "the probe of app web on fork otter-2 did not pass within 20 seconds; run the command again",
+      checks: CHECKS,
+    });
+    expect(time.sleeps.reduce((sum, ms) => sum + ms, 0)).toBe(20000);
+    expect(sent).toHaveLength(11);
+  });
+
+  it("stops on a revision conflict after a pending answer with no further write", async () => {
+    const plan = await planned();
+    const { sent, deps } = fakeConsole([
+      { status: 409, body: { error: "checking", code: "PROMOTE_PROBE_PENDING", checks: CHECKS } },
+      { status: 409, body: { error: "The app changed. Reload and try again", code: "REVISION_CONFLICT" } },
+    ]);
+    const result = await promoteApp({ ...deps, ...clock().deps }, CONFIG, plan, refs);
+    expect(result).toMatchObject({ ok: false, error: expect.stringContaining("run the command again") });
+    expect(sent).toHaveLength(2);
+  });
+
+  it("returns the checks of PROMOTE_NOT_READY with one request", async () => {
+    const plan = await planned();
+    const failing = CHECKS.map((item) => (item.check === "node_key" ? { ...item, result: "failed" } : item));
+    const { sent, deps } = fakeConsole([
+      { status: 409, body: { error: "not ready", code: "PROMOTE_NOT_READY", checks: failing } },
+    ]);
+    const time = clock();
+    expect(await promoteApp({ ...deps, ...time.deps }, CONFIG, plan, refs)).toEqual({
+      ok: false,
+      error: "fork otter-2 is not ready to serve app web (HTTP 409 PROMOTE_NOT_READY: not ready)",
+      checks: failing,
+    });
+    expect(sent).toHaveLength(1);
+    expect(time.sleeps).toEqual([]);
+  });
+
+  it.each([
+    ["PROMOTE_NO_FORK_COPY", "app web must exist on node otter before the fork; fork node otter again"],
+    ["APP_DEFAULT_REQUIRED", "promote the named apps of node otter first, then the default app"],
+  ])("explains %s", async (code, message) => {
+    const plan = await planned();
+    const { deps } = fakeConsole([{ status: 409, body: { error: "refused", code } }]);
+    const result = await promoteApp({ ...deps, ...clock().deps }, CONFIG, plan, refs);
+    expect(result).toEqual({ ok: false, error: `${message} (HTTP 409 ${code}: refused)` });
+  });
+
+  it("states that a network failure has an unknown result for both nodes and sends one request", async () => {
+    const plan = await planned();
+    const { sent, deps } = fakeConsole([new Error("reset")]);
+    const time = clock();
+    expect(await promoteApp({ ...deps, ...time.deps }, CONFIG, plan, { node: "#otter", to: "#9" })).toEqual({
+      ok: false,
+      error:
+        "the result is unknown (request failed: reset); run agro app list --node otter and agro app list --node 9 to check",
+    });
+    expect(sent).toHaveLength(1);
+    expect(time.sleeps).toEqual([]);
+  });
+
+  it("names features.appPromotion on a 404", async () => {
+    const plan = await planned();
+    const { deps } = fakeConsole([{ status: 404, body: { error: "Not found", code: "NOT_FOUND" } }]);
+    const result = await promoteApp({ ...deps, ...clock().deps }, CONFIG, plan, refs);
+    expect(result).toEqual({
+      ok: false,
+      error: "HTTP 404 NOT_FOUND: Not found: check that the console turns on features.appPromotion",
+    });
+  });
+
+  it("names the console role admin on a 403 FORBIDDEN", async () => {
+    const plan = await planned();
+    const { deps } = fakeConsole([{ status: 403, body: { error: "Forbidden", code: "FORBIDDEN" } }]);
+    expect(await promoteApp({ ...deps, ...clock().deps }, CONFIG, plan, refs)).toEqual({
+      ok: false,
+      error: "needs the console role admin: HTTP 403 FORBIDDEN: Forbidden",
+    });
+  });
 });

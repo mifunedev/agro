@@ -174,20 +174,31 @@ async function changeApp(
 ): Promise<ConsoleOutcome<NodeApp>> {
   const node = await resolveConsoleNode(deps, config, ref);
   if (!node.ok) return node;
-  const apps = await readApps(deps, config, node.value);
+  const listed = await readRevisedApp(deps, config, node.value, ref, name);
+  if (!listed.ok) return listed;
+  const { app, revision } = listed.value;
+  const changed = await callApi(deps, config, write.method, appPath(node.value, name, ...write.suffix), { revision });
+  if (!changed.ok) {
+    return { ok: false, error: consoleRefusal(changed, { role: write.role, flags: write.flags, listHint: appListHint(ref) }) };
+  }
+  return appOf(node.value, changed.body, app);
+}
+
+async function readRevisedApp(
+  deps: ConsoleFetchDeps,
+  config: ConsoleConfig,
+  node: ConsoleNode,
+  ref: string,
+  name: string,
+): Promise<ConsoleOutcome<{ app: ConsoleApp; revision: number }>> {
+  const apps = await readApps(deps, config, node);
   if (!apps.ok) return apps;
   const app = apps.value.find((candidate) => candidate.name === name);
   const label = appLabel(name);
   const plain = normalizeHandRef(ref);
   if (app === undefined) return { ok: false, error: `app ${label} not found on node ${plain}` };
   if (app.revision === null) return { ok: false, error: `the console response has no revision for app ${label} on node ${plain}` };
-  const changed = await callApi(deps, config, write.method, appPath(node.value, name, ...write.suffix), {
-    revision: app.revision,
-  });
-  if (!changed.ok) {
-    return { ok: false, error: consoleRefusal(changed, { role: write.role, flags: write.flags, listHint: appListHint(ref) }) };
-  }
-  return appOf(node.value, changed.body, app);
+  return { ok: true, value: { app, revision: app.revision } };
 }
 
 export function publishApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<NodeApp>> {
@@ -200,4 +211,105 @@ export function unpublishApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref:
 
 export function deleteApp(deps: ConsoleFetchDeps, config: ConsoleConfig, ref: string, name = ""): Promise<ConsoleOutcome<NodeApp>> {
   return changeApp(deps, config, ref, name, { method: "DELETE", suffix: [], role: "admin" });
+}
+
+export const PROMOTE_PROBE_INTERVAL_MS = 2000;
+export const PROMOTE_PROBE_LIMIT_MS = 20_000;
+const PROMOTION_FLAGS = ["features.appPromotion"] as const;
+
+export interface PromoteDeps extends ConsoleFetchDeps {
+  sleep: (ms: number) => Promise<void>;
+  now: () => number;
+}
+
+export interface PromotionPlan {
+  source: ConsoleNode;
+  target: ConsoleNode;
+  app: ConsoleApp;
+  revision: number;
+}
+
+export interface PromoteCheck {
+  check: string;
+  result: string;
+}
+
+export type PromoteOutcome =
+  | { ok: true; value: { app: ConsoleApp } }
+  | { ok: false; error: string; checks?: PromoteCheck[] };
+
+export async function planPromotion(
+  deps: ConsoleFetchDeps,
+  config: ConsoleConfig,
+  ref: string,
+  toRef: string,
+  name: string,
+): Promise<ConsoleOutcome<PromotionPlan>> {
+  const source = await resolveConsoleNode(deps, config, ref);
+  if (!source.ok) return source;
+  const target = await resolveConsoleNode(deps, config, toRef);
+  if (!target.ok) return target;
+  if (target.value.id === source.value.id) {
+    return { ok: false, error: `--to ${normalizeHandRef(toRef)} is the same node as --node ${normalizeHandRef(ref)}` };
+  }
+  const listed = await readRevisedApp(deps, config, source.value, ref, name);
+  if (!listed.ok) return listed;
+  return { ok: true, value: { source: source.value, target: target.value, ...listed.value } };
+}
+
+function checksOf(body: unknown): PromoteCheck[] {
+  const items = asRecord(body)?.checks;
+  if (!Array.isArray(items)) return [];
+  return items.flatMap((item: unknown): PromoteCheck[] => {
+    const record = asRecord(item);
+    const check = asText(record?.check);
+    const result = asText(record?.result);
+    return check === null || result === null ? [] : [{ check, result }];
+  });
+}
+
+function promoteRefusal(failed: ApiFailure, plan: PromotionPlan, refs: { node: string; to: string }): PromoteOutcome {
+  const label = appLabel(plan.app.name);
+  const from = normalizeHandRef(refs.node);
+  const to = normalizeHandRef(refs.to);
+  if (failed.status === 409 && failed.code === "PROMOTE_NOT_READY") {
+    return { ok: false, error: `fork ${to} is not ready to serve app ${label} (${failed.message})`, checks: checksOf(failed.body) };
+  }
+  if (failed.status === 409 && failed.code === "PROMOTE_NO_FORK_COPY") {
+    return { ok: false, error: `app ${label} must exist on node ${from} before the fork; fork node ${from} again (${failed.message})` };
+  }
+  if (failed.status === 409 && failed.code === "APP_DEFAULT_REQUIRED") {
+    return { ok: false, error: `promote the named apps of node ${from} first, then the default app (${failed.message})` };
+  }
+  const listHint = `${appListHint(refs.node)} and ${appListHint(refs.to)}`;
+  return { ok: false, error: consoleRefusal(failed, { role: "admin", flags: PROMOTION_FLAGS, listHint }) };
+}
+
+export async function promoteApp(
+  deps: PromoteDeps,
+  config: ConsoleConfig,
+  plan: PromotionPlan,
+  refs: { node: string; to: string },
+): Promise<PromoteOutcome> {
+  const path = appPath(plan.source, plan.app.name, "promote");
+  const payload = { revision: plan.revision, targetNodeId: plan.target.id };
+  const started = deps.now();
+  for (;;) {
+    const promoted = await callApi(deps, config, "POST", path, payload);
+    if (promoted.ok) {
+      const app = toApp(promoted.body);
+      if (app === undefined) return { ok: false, error: "the console response has no app" };
+      return { ok: true, value: { app: { ...app, hostname: plan.app.hostname, url: plan.app.url } } };
+    }
+    if (promoted.status !== 409 || promoted.code !== "PROMOTE_PROBE_PENDING") return promoteRefusal(promoted, plan, refs);
+    if (deps.now() - started >= PROMOTE_PROBE_LIMIT_MS) {
+      const subject = `app ${appLabel(plan.app.name)} on fork ${normalizeHandRef(refs.to)}`;
+      return {
+        ok: false,
+        error: `the probe of ${subject} did not pass within ${PROMOTE_PROBE_LIMIT_MS / 1000} seconds; run the command again`,
+        checks: checksOf(promoted.body),
+      };
+    }
+    await deps.sleep(PROMOTE_PROBE_INTERVAL_MS);
+  }
 }

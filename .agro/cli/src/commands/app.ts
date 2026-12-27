@@ -5,20 +5,23 @@ import {
   createApp,
   deleteApp,
   listApps,
+  planPromotion,
+  promoteApp,
   publishApp,
   unpublishApp,
   type ConsoleApp,
+  type PromoteDeps,
 } from "../lib/console-apps.js";
 import { consoleSessionDeps, openConsoleSession, type ConsoleSessionDeps } from "../lib/console-session.js";
 import { normalizeHandRef } from "../lib/hands/console-provider.js";
 import * as prompt from "../lib/prompt.js";
 
-export interface AppDeps extends ConsoleFetchDeps, ConsoleSessionDeps {
+export interface AppDeps extends PromoteDeps, ConsoleSessionDeps {
   confirm: (question: string) => Promise<boolean>;
   interactive: () => boolean;
 }
 
-const APP_VERBS = ["create", "list", "publish", "unpublish", "delete"] as const;
+const APP_VERBS = ["create", "list", "publish", "unpublish", "delete", "promote"] as const;
 type AppVerb = (typeof APP_VERBS)[number];
 
 interface VerbSpec {
@@ -36,6 +39,7 @@ const VERB_SPECS: Readonly<Record<AppVerb, VerbSpec>> = {
   publish: { app: true, values: [], switches: [] },
   unpublish: { app: true, values: [], switches: [] },
   delete: { app: true, values: [], switches: ["--yes", "-y"] },
+  promote: { app: true, values: ["--to"], switches: ["--yes", "-y"] },
 };
 
 const KNOWN_VALUES = new Set<string>([...COMMON_VALUES, ...Object.values(VERB_SPECS).flatMap((spec) => spec.values)]);
@@ -47,6 +51,7 @@ interface AppArgs {
   app: string;
   node: string;
   port?: number;
+  to?: string;
   operator: boolean;
   json: boolean;
   yes: boolean;
@@ -61,11 +66,14 @@ function appHelp(bin: string): string {
   ${bin} app publish [<app>] --node <node> [--operator] [--json]
   ${bin} app unpublish [<app>] --node <node> [--operator] [--json]
   ${bin} app delete [<app>] --node <node> [--yes] [--operator] [--json]
+  ${bin} app promote [<app>] --node <node> --to <fork> [--yes] [--operator] [--json]
 
 An app is a port of a console node behind an HTTPS hostname. Without <app>,
 each verb acts on the default app of the node. \`create\` makes a private app.
-\`publish\` makes it public and \`unpublish\` makes it private again. \`delete\`
-asks for confirmation; \`--yes\` or \`-y\` skips the question.
+\`publish\` makes it public and \`unpublish\` makes it private again.
+\`promote\` moves the app and its domains to a fork of the node; the console
+offers no promotion back. \`delete\` and \`promote\` ask for confirmation;
+\`--yes\` or \`-y\` skips the question.
 
 Each verb reads the app revision before a write and sends each write once.
 A conflict asks you to run the command again. The verbs use the credentials
@@ -111,6 +119,10 @@ function parseAppArgs(verb: AppVerb, tokens: string[], bin: string): Parsed {
     json: switches.has("--json"),
     yes: switches.has("--yes"),
   };
+  if (verb === "promote") {
+    const to = values.get("--to");
+    return to === undefined ? { ok: false, error: "--to <fork> is required" } : { ok: true, args: { ...args, to } };
+  }
   if (verb !== "create") return { ok: true, args };
   const port = values.get("--port");
   if (port === undefined) return { ok: false, error: "--port <port> is required" };
@@ -124,8 +136,12 @@ function defaultDeps(): AppDeps {
     ...consoleSessionDeps(),
     confirm: (question) => prompt.confirm(question, false),
     interactive: () => process.stdin.isTTY === true,
+    sleep: (ms) => new Promise((done) => setTimeout(done, ms)),
+    now: () => Date.now(),
   };
 }
+
+const CONFIRMED_VERBS: readonly AppVerb[] = ["delete", "promote"];
 
 const PROCESS_IO: ConsoleIO = {
   stdout: (s) => process.stdout.write(s),
@@ -188,8 +204,8 @@ export async function runApp(
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const app = parsed.args;
   const deps = { ...defaultDeps(), ...overrides };
-  if (verb === "delete" && !app.yes && !deps.interactive()) {
-    return failed(io, prefix, "delete needs --yes or -y in a non-interactive run");
+  if (CONFIRMED_VERBS.includes(verb) && !app.yes && !deps.interactive()) {
+    return failed(io, prefix, `${verb} needs --yes or -y in a non-interactive run`);
   }
   const session = openConsoleSession(io, deps, app.operator);
   if (!session.ok) {
@@ -224,6 +240,30 @@ export async function runApp(
       return 0;
     }
     safe.stdout(`created ${subject(app)}\n${appDetail(created.value.app)}${notice}`);
+    return 0;
+  }
+
+  if (verb === "promote") {
+    const plan = await planPromotion(deps, config, app.node, app.to!, app.app);
+    if (!plan.ok) return failed(safe, prefix, plan.error);
+    const fork = normalizeHandRef(app.to!);
+    const route = `app ${appLabel(app.app)} from node ${nodeRef} to fork ${fork}`;
+    const question = `Promote ${route}? The console offers no promotion back to node ${nodeRef}.`;
+    if (!(await confirmDestroy(safe, deps.confirm, { prefix, yes: app.yes, question, subject: subject(app) }))) return 1;
+    const promoted = await promoteApp(deps, config, plan.value, { node: app.node, to: app.to! });
+    if (!promoted.ok) {
+      const checks = (promoted.checks ?? []).map(({ check, result }) => `  ${check}: ${result}\n`).join("");
+      safe.stderr(`${prefix}: ${promoted.error}\n${checks}`);
+      return 1;
+    }
+    const moved = promoted.value.app;
+    if (app.json) {
+      const { source, target } = plan.value;
+      const json = { name: moved.name, from: source.id, to: target.id, visibility: moved.visibility, revision: moved.revision, url: moved.url };
+      safe.stdout(`${JSON.stringify(json)}\n`);
+      return 0;
+    }
+    safe.stdout(`promoted ${route}\n  url: ${dash(moved.url)}\n`);
     return 0;
   }
 
