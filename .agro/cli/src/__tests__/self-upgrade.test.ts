@@ -678,10 +678,11 @@ describe("self-upgrade — staged user-space install", () => {
     const s = staged(n, { latest: "0.51.0", contracts: { "0.51.0": "2" }, env });
     expect(await runSelfUpgrade({ dryRun: false, argv1: n.imageAgro }, s.deps, s.io)).toBe(1);
     expect(s.err()).toContain(`agro node fetch ${name} --provider <provider> --project <owner>/<repo>`);
+    expect(s.err()).toContain(`agro node destroy ${name} --provider docker --keep-volume`);
     expect(s.err()).toBe(
       `agro update: NEEDS-IMAGE: agro 0.51.0 needs baselayer contract 2; this node runs 1; nothing changed\n` +
         `next: agro node recreate keeps the image of the node; replace the node to get a new image\n` +
-        `next (brain, on the host): agro update --version 0.51.0, then agro node destroy ${name} --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
+        `next (brain, on the host): agro update --version 0.51.0, then agro node destroy ${name} --provider docker --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
         `next (hand, from its brain): agro update --version 0.51.0, then agro node fetch ${name} --provider <provider> --project <owner>/<repo> for each project; ` +
         `destroy deletes the hand home, so push or fetch any other work first; ` +
         `copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; ` +
