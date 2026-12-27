@@ -1,7 +1,16 @@
 import { confirmDestroy, formatTable, type ConsoleIO, type ConsoleNode } from "../lib/console-api.js";
 import { appLabel } from "../lib/console-apps.js";
 import { addDomain, listDomains, removeDomain, verifyDomain, type ConsoleDomain, type DomainChecks } from "../lib/console-domains.js";
-import { dash, failed, nounDeps, PROCESS_IO, startNoun, type ConsoleNoun, type NounDeps } from "../lib/console-noun-args.js";
+import {
+  dash,
+  failed,
+  nounDeps,
+  operatorAuthorityHelp,
+  PROCESS_IO,
+  startNoun,
+  type ConsoleNoun,
+  type NounDeps,
+} from "../lib/console-noun-args.js";
 import { normalizeHandRef } from "../lib/hands/console-provider.js";
 
 export type DomainDeps = NounDeps;
@@ -23,13 +32,12 @@ CNAME record and a TXT record: create both at your DNS provider, then run
 domain serves traffic only when its state is active and the app is public.
 \`remove\` asks for confirmation; \`--yes\` or \`-y\` skips the question.
 
-The verbs use the credentials of \`${bin} node\`: the brain token, or
-\`${bin} auth login\` with \`--operator\`.
-`;
+${operatorAuthorityHelp(bin)}`;
 }
 
 const DOMAIN_NOUN: ConsoleNoun<DomainVerb> = {
   name: "domain",
+  operand: "<domain>",
   verbs: DOMAIN_VERBS,
   specs: {
     add: { positional: true, values: ["--app"], switches: [] },

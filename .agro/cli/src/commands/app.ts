@@ -11,7 +11,16 @@ import {
   type ConsoleApp,
   type PromoteDeps,
 } from "../lib/console-apps.js";
-import { dash, failed, nounDeps, PROCESS_IO, startNoun, type ConsoleNoun, type NounDeps } from "../lib/console-noun-args.js";
+import {
+  dash,
+  failed,
+  nounDeps,
+  operatorAuthorityHelp,
+  PROCESS_IO,
+  startNoun,
+  type ConsoleNoun,
+  type NounDeps,
+} from "../lib/console-noun-args.js";
 import { normalizeHandRef } from "../lib/hands/console-provider.js";
 
 export interface AppDeps extends PromoteDeps, NounDeps {}
@@ -39,14 +48,14 @@ offers no promotion back. \`delete\` and \`promote\` ask for confirmation;
 
 Each verb reads the app revision before a write. Only \`promote\` sends its
 write again, every 2 seconds for up to 20 seconds while the console reports a
-pending probe. A conflict asks you to run the command again. The verbs use the
-credentials of \`${bin} node\`: the brain token, or \`${bin} auth login\` with
-\`--operator\`.
-`;
+pending probe. A conflict asks you to run the command again.
+
+${operatorAuthorityHelp(bin)}`;
 }
 
 const APP_NOUN: ConsoleNoun<AppVerb> = {
   name: "app",
+  operand: "<app>",
   verbs: APP_VERBS,
   specs: {
     create: { positional: true, values: ["--port"], switches: [] },

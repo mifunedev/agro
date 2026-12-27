@@ -107,6 +107,8 @@ describe("runDomain usage", () => {
     const { stdout } = await run("--help");
     for (const verb of ["add", "list", "verify", "remove"]) expect(stdout).toContain(`domain ${verb}`);
     expect(stdout.toLowerCase()).not.toContain("certificate");
+    expect(stdout).toContain("The verbs need operator authority.");
+    expect(stdout).not.toContain("the brain token, or");
   });
 
   it.each([
@@ -124,6 +126,8 @@ describe("runDomain usage", () => {
     [["add", "shop.example.com", "--node", "a", "--port", "3000"], "unknown flag --port"],
     [["remove", "shop.example.com", "--node", "a", "-y", "--yes"], "--yes given twice"],
     [["list", "--node", "a", "--json=1"], "--json takes no value"],
+    [["add", "", "--node", "a"], "<domain> is empty"],
+    [["remove", "", "--node", "a", "--yes"], "<domain> is empty"],
   ])("refuses %j with exit 1, names the offender and sends no request", async (args, message) => {
     const { run, sent, questions } = harness([]);
     const result = await run(...args);

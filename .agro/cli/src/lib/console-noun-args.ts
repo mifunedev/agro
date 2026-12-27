@@ -25,6 +25,7 @@ export interface NounArgs {
 
 export interface ConsoleNoun<V extends string> {
   name: string;
+  operand: string;
   verbs: readonly V[];
   specs: Readonly<Record<V, NounVerbSpec>>;
   confirmed: readonly V[];
@@ -54,6 +55,14 @@ export function nounDeps(): NounDeps {
   };
 }
 
+export function operatorAuthorityHelp(bin: string): string {
+  return `The verbs need operator authority. They use AGRO_CONSOLE_TOKEN when it is
+set. Otherwise they use the brain token of the node, which the console refuses
+for these verbs, or else the credentials of \`${bin} auth login\`. On a node with
+a brain token, add \`--operator\` to skip the brain token.
+`;
+}
+
 export function failed(io: ConsoleIO, prefix: string, error: string): number {
   io.stderr(`${prefix}: ${error}\n`);
   return 1;
@@ -65,8 +74,9 @@ export function dash(value: string | number | null): string {
 
 type Parsed = { ok: true; args: NounArgs } | { ok: false; error: string };
 
-function parseNounArgs(specs: Readonly<Record<string, NounVerbSpec>>, spec: NounVerbSpec, tokens: string[], command: string): Parsed {
-  const all = Object.values(specs);
+function parseNounArgs<V extends string>(noun: ConsoleNoun<V>, verb: V, tokens: string[], command: string): Parsed {
+  const spec = noun.specs[verb];
+  const all: NounVerbSpec[] = Object.values(noun.specs);
   const knownValues = new Set<string>([...COMMON_VALUES, ...all.flatMap((each) => each.values)]);
   const knownSwitches = new Set<string>([...COMMON_SWITCHES, ...all.flatMap((each) => each.switches)]);
   const allowed = [...COMMON_VALUES, ...COMMON_SWITCHES, ...spec.values, ...spec.switches];
@@ -75,6 +85,7 @@ function parseNounArgs(specs: Readonly<Record<string, NounVerbSpec>>, spec: Noun
   const positionals: string[] = [];
   for (let index = 0; index < tokens.length; index++) {
     const token = tokens[index];
+    if (token === "") return { ok: false, error: `${noun.operand} is empty` };
     if (!token.startsWith("-")) {
       positionals.push(token);
       continue;
@@ -132,7 +143,7 @@ export function startNoun<V extends string>(
     return { ok: false, code: 0 };
   }
   const prefix = `${bin} ${noun.name} ${verb}`;
-  const parsed = parseNounArgs(noun.specs, noun.specs[verb], rest, prefix);
+  const parsed = parseNounArgs(noun, verb, rest, prefix);
   if (!parsed.ok) return { ok: false, code: failed(io, prefix, parsed.error) };
   const { args } = parsed;
   const refused = noun.check(verb, args);

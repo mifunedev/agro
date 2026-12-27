@@ -102,6 +102,13 @@ describe("runApp usage", () => {
     expect(stdout).toContain("app promote [<app>] --node <node> --to <fork>");
   });
 
+  it("states that the verbs need operator authority", async () => {
+    const { run } = harness([]);
+    const { stdout } = await run("--help");
+    expect(stdout).toContain("The verbs need operator authority.");
+    expect(stdout).not.toContain("the brain token, or");
+  });
+
   it.each([
     [["deploy"], 'unknown subcommand "deploy"'],
     [["list"], "--node"],
@@ -115,6 +122,8 @@ describe("runApp usage", () => {
     [["list", "--node", "a", "--port", "3000"], "--port does not apply to agro app list"],
     [["publish", "--node", "a", "--yes"], "--yes does not apply to agro app publish"],
     [["list", "--node", "a", "--json=1"], "--json takes no value"],
+    [["delete", "", "--node", "a", "--yes"], "<app> is empty"],
+    [["publish", "--node", "a", ""], "<app> is empty"],
     [["create", "--node", "a"], "--port"],
     [["create", "--node", "a", "--port", "0"], "--port must be a positive integer"],
     [["create", "--node", "a", "--port", "3.5"], "--port must be a positive integer"],
