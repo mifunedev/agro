@@ -79,5 +79,5 @@
     }
   ],
   "pr": 1860,
-  "blocked": ""
+  "blocked": "Re-review after round 4 (head 7a9bb8de) found 1 required finding introduced by this PR; brief § 43 sends it back to the supervisor. self-upgrade.ts:342 brain line prints `agro node destroy <name> --keep-volume` with no `--provider docker`. Without --provider, runHands resolves hands.provider, default console, which refuses --keep-volume (hands.ts: providerId !== docker && destroy && --keep-volume fails), so the brain remedy fails at its first step. Fix: print `--provider docker` on that destroy, the form the hands.ts brain route already prints; one test assertion in self-upgrade.test.ts. This would be US-001 round 5."
 }
