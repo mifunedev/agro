@@ -113,8 +113,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 4,
-      "passes": false,
-      "notes": "Executed (advisor-run): cost estimate 12.4 USD before the run (evidence/replay.md); one replay on claude-opus-5-5, two batches, cap check 12.97 < 13 before batch 2; 17/17 match; total 12.5743 USD; driver build exit 0 wrote decisions.json; vitest sandbox-routing.test.ts 33/33 exit 0. Replay 2 needed after US-003 round 1 (brief § 48.3), 13 USD cap, cost check per batch.",
+      "passes": true,
+      "notes": "Executed (advisor-run): cost estimate 12.4 USD before the run (evidence/replay.md); one replay on claude-opus-5-5, two batches, cap check 12.97 < 13 before batch 2; 17/17 match; total 12.5743 USD; driver build exit 0 wrote decisions.json; vitest sandbox-routing.test.ts 33/33 exit 0. Replay 2 needed after US-003 round 1 (brief § 48.3), 13 USD cap, cost check per batch. Replay 2 (brief § 48.3) 2010da63: estimate 12.62 USD from 194,275 frozen bytes; frozen at 2359ac24, instructionSha256 aa685507…; batch 1 R1-R8 5.7307, check before batch 2 5.7307 + 9 × 0.7766 = 12.72 < 13; total 12.1674 USD; 17/17 match; executed: sandbox-routing.test.ts 33/33 exit 0. Two-run total 24.7417 USD.",
       "dependsOn": [
         "US-001",
         "US-002",
@@ -126,7 +126,7 @@
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
         ".agro/tasks/agro-skill-other-verbs/evidence/replay2/"
       ],
-      "commit": "bd30f99f"
+      "commit": "2010da63"
     },
     {
       "id": "US-005",
@@ -136,7 +136,7 @@
         "`.agro/tasks/agro-skill-other-verbs/evidence/manual-review.md` holds the `## Other verbs` table, the new skill description, and the output of `sandbox-routing.test.ts` with exit status 0."
       ],
       "priority": 5,
-      "passes": true,
+      "passes": false,
       "notes": "Executed: transcript holds the Other verbs table and description (SKILL.md 3-17, 106-127), references list, built CLI sandbox upgrade (exit 1, door text), config help, workspace help, vitest 5 files 182/182 exit 0 incl. sandbox-routing.test.ts, NEEDS-IMAGE grep on lifecycle-commands.md.",
       "dependsOn": [
         "US-001",
@@ -147,7 +147,8 @@
       "files": [
         ".agro/tasks/agro-skill-other-verbs/evidence/manual-review.md"
       ],
-      "commit": "e66e6bf4"
+      "commit": "e66e6bf4",
+      "rounds": 1
     }
   ],
   "pr": 1862,
