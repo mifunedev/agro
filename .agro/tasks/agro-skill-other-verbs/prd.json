@@ -1,0 +1,109 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1861-agro-skill-other-verbs",
+  "description": "Point the /agro skill at the owner of each other verb and align the hashed docs",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Cut the app and domain verbs from /agro and add the Other verbs table",
+      "description": "As an agent, I want the `/agro` skill to name only real verbs and the owner of each other verb.",
+      "acceptanceCriteria": [
+        "The `description` of `.agro/skills/agro/SKILL.md` names no `agro app` and no `agro domain`, and names no proposed verb.",
+        "`.agro/skills/agro/SKILL.md` has no `## Proposed verbs` section.",
+        "`.agro/skills/agro/SKILL.md` has one `## Other verbs` table. Each live top-level verb outside `node` has one row: `auth`, `config`, `secret`, `langfuse`, `self-upgrade` (alias `update`), `vendor`, `restart`, `compose`, `egress`, `workspace`, `harness`, `tool`, `gateway`, `escalate`, and `clipboard`. Each row names one owner: a `docs/` page or a skill. One more row states that each retired verb refuses and names its replacement.",
+        "Each owner path in the table resolves in the repository.",
+        "The change adds no file under `.agro/skills/agro/references/`.",
+        "`.agro/skills/validate-agro/references/providers.md` line 69 states that `console_exec` uses the SSH destination from `agro node create --json`. The line states that the console login user comes from the console `loginUser` field: `mifune` on console 1.30.0 with `features.mifuneLoginUser`. The line names no fixed `sandbox` user.",
+        "Each NEEDS-IMAGE next step in `docs/lifecycle-commands.md` shows the text that the CLI prints after #1860. `grep -n 'NEEDS-IMAGE\\|next.*node recreate' docs/lifecycle-commands.md` shows no next step that names `node recreate` as the remedy, and no \"change the baselayer\" row maps to `node recreate`.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Changed` that links this PR.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/agro/SKILL.md",
+        ".agro/skills/validate-agro/references/providers.md",
+        "docs/lifecycle-commands.md",
+        ".agro/scripts/__tests__/agro-skill.test.ts",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Stop the claim that node recreate gives a new image",
+      "description": "As an operator, I want each CLI message and doc to state that `agro node recreate` keeps the image. Then I replace the node to get a new image.",
+      "acceptanceCriteria": [
+        "`agro sandbox upgrade` prints that AGRO retired the verb and that `agro node recreate <name>` keeps the image of the node. The message names the brain route of #1860: `agro update --version <target>` on the host, then `agro node destroy <name> --keep-volume`, then `agro node create --provider docker --name <name> --profile brain --volume <volume>` (`.agro/cli/src/retired-verbs.ts:15`).",
+        "The retired-verbs table has no row that maps \"change the baselayer\" to `agro node recreate <name>` (`.agro/cli/src/retired-verbs.ts:21`).",
+        "The image-CLI hint at `.agro/cli/src/lib/execution/runner.ts:69` ends after the `node create` command and names no `node recreate`. The brain `node destroy` in that hint and in `agro config --help` (`.agro/cli/src/cli.ts:170`) carries `--provider docker --keep-volume`.",
+        "`agro config --help` (`.agro/cli/src/cli.ts:169`), `docs/configuration.md:53`, and `docs/quickstart.md:149` state that `agro node recreate <name>` applies a config or secret change and keeps the image of the node.",
+        "`.agro/scripts/provision-python.sh:79` names no `agro node recreate` as the way to change the baselayer.",
+        "`git grep -n -A1 'baselayer' -- .agro/cli/src .agro/scripts docs ':!*__tests__*'` prints no line that pairs the baselayer with `node recreate`.",
+        "`pnpm exec vitest run .agro/cli/src/__tests__/retired-verbs.test.ts .agro/cli/src/__tests__/execution-target.test.ts .agro/scripts/__tests__/provision-python.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/cli/src/retired-verbs.ts",
+        ".agro/cli/src/__tests__/retired-verbs.test.ts",
+        ".agro/cli/src/lib/execution/runner.ts",
+        ".agro/cli/src/__tests__/execution-target.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        "docs/configuration.md",
+        "docs/quickstart.md",
+        ".agro/scripts/provision-python.sh",
+        ".agro/scripts/__tests__/provision-python.test.ts"
+      ]
+    },
+    {
+      "id": "US-003",
+      "title": "Routing replay",
+      "description": "As the advisor, I want one replay of the routing cases on the frozen text so that `decisions.json` matches the changed hashed files.",
+      "acceptanceCriteria": [
+        "If no hashed routing file changes, the story records that no replay ran.",
+        "Otherwise, the advisor runs one replay on `claude-opus-5-5` at 13 USD or less. All 17 cases match, and the driver rebuilds `fixtures/sandbox-routing/decisions.json`.",
+        "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
+      ],
+      "priority": 3,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/agro-skill-other-verbs/evidence/replay.md",
+        ".agro/tasks/agro-skill-other-verbs/evidence/replay/",
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+      ]
+    },
+    {
+      "id": "US-004",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the new skill sections and the routing test so that I can check the change.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/agro-skill-other-verbs/evidence/manual-review.md` holds the `## Other verbs` table, the new skill description, and the output of `sandbox-routing.test.ts` with exit status 0."
+      ],
+      "priority": 4,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001",
+        "US-002",
+        "US-003"
+      ],
+      "files": [
+        ".agro/tasks/agro-skill-other-verbs/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
