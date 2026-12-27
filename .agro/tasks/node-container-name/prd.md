@@ -164,4 +164,4 @@ None
 6. **An ADR without a test did not hold.** ADR #1710 removed the prefix, and later work kept the prefix. Outcome: fixed in this PR, because tests now pin the name for each profile.
 7. **CLI 0.57.0 names a wrong remedy in a renamed brain.** A shipped version cannot change. Outcome: dropped, because the `next:` line and the docs name the correct remedy.
 8. **The Slack supervisor tests leave processes behind.** About 48 processes stay after each full run. Outcome: dropped, because the defect is test tooling outside this change.
-9. **An edit of a hashed instruction file needs a paid replay.** Outcome: dropped, because the rule is a decision of the operator. The replay runs one time, after the last text edit.
+9. **An edit of a hashed instruction file needs a paid replay.** Outcome: dropped, because `sandbox-routing.test.ts` requires a current record. The replay runs one time, after the last text edit.
