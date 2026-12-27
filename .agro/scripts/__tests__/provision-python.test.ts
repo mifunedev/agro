@@ -61,7 +61,8 @@ describe("provision-python.sh", () => {
 
   it("names the node replace route when uv is missing", () => {
     const text = script();
-    expect(text).toContain('"  agro node destroy <name> --provider docker --keep-volume"');
+    expect(text).toContain('"  agro node destroy <name> --keep-volume                      (registry sandbox)"');
+    expect(text).toContain('"  agro node destroy <name> --provider docker --keep-volume    (docker brain)"');
     expect(text).toContain('"  agro node create --provider docker --name <name> --profile brain --volume <volume>"');
     expect(text).not.toContain("node recreate");
     expect(text).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);

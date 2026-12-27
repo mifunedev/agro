@@ -76,8 +76,9 @@ fi
 
 command -v uv >/dev/null 2>&1 || die \
   "uv is not on PATH" \
-  "the image installs it to /usr/local/bin/uv; replace the brain on the host to get the image:" \
-  "  agro node destroy <name> --provider docker --keep-volume" \
+  "the image installs it to /usr/local/bin/uv; replace the node on the host to get the image:" \
+  "  agro node destroy <name> --keep-volume                      (registry sandbox)" \
+  "  agro node destroy <name> --provider docker --keep-volume    (docker brain)" \
   "  agro node create --provider docker --name <name> --profile brain --volume <volume>"
 
 check_writable() {

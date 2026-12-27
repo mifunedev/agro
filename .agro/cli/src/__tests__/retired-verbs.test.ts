@@ -321,7 +321,8 @@ describe("help that names a registry target", () => {
 
     const text = flat(io.out());
     expect(text).toContain("`agro node recreate <name>` applies the change and keeps the image of the node");
-    expect(text).toContain("`agro node destroy <name> --provider docker --keep-volume`");
+    expect(text).toContain("Move a registry sandbox first: run `agro node destroy <name> --keep-volume` on the host");
+    expect(text).not.toContain("--provider docker --keep-volume");
     expect(text).toContain("`agro node create --provider docker --name <name> --profile brain --volume <volume>`");
     expectNothingRan();
   });
