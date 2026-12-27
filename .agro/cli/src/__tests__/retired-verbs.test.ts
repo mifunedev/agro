@@ -107,12 +107,17 @@ const SANDBOX_DOORS =
   "agro sandbox: removed. Use the node lifecycle doors:\n" +
   "  create a brain        agro node create --provider docker --profile brain (on the host)\n" +
   "  list nodes            agro node list\n" +
-  "  change the baselayer  agro node recreate <name>\n";
+  "  get a new image       replace the node (see agro update NEEDS-IMAGE)\n";
 const INSTALL_DOOR =
   "agro sandbox install: removed. Create a brain on the host with " +
   "`agro node create --provider docker --profile brain`.\n";
 const LIST_DOOR = "agro sandbox list: removed. List nodes with `agro node list`.\n";
-const UPGRADE_DOOR = "agro sandbox upgrade: removed. Change the baselayer with `agro node recreate <name>`.\n";
+const UPGRADE_DOOR =
+  "agro sandbox upgrade: removed. `agro node recreate <name>` keeps the image of the node.\n" +
+  "agro sandbox upgrade: to get a new image for a docker brain, run on the host: agro update --version <target>, then " +
+  "copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+  "then agro node destroy <name> --provider docker --keep-volume, " +
+  "then agro node create --provider docker --name <name> --profile brain --volume <volume>\n";
 const STOP_DOOR =
   "agro stop: removed. Stop and start a node with `agro node pause <name>` and `agro node resume <name>`.\n" +
   "agro stop: for a registry sandbox, run `docker stop <name>` and `docker start <name>` on the host, " +
@@ -315,8 +320,8 @@ describe("help that names a registry target", () => {
     await runCli(["config", "--help"]);
 
     const text = flat(io.out());
-    expect(text).toContain("`agro node recreate <name>`");
-    expect(text).toContain("`agro node destroy <name> --keep-volume`");
+    expect(text).toContain("`agro node recreate <name>` applies the change and keeps the image of the node");
+    expect(text).toContain("`agro node destroy <name> --provider docker --keep-volume`");
     expect(text).toContain("`agro node create --provider docker --name <name> --profile brain --volume <volume>`");
     expectNothingRan();
   });

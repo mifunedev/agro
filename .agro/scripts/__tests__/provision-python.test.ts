@@ -59,9 +59,11 @@ describe("provision-python.sh", () => {
     expect(text).toContain("chown -R $SANDBOX_USER:$SANDBOX_USER");
   });
 
-  it("names the baselayer door when uv is missing", () => {
+  it("names the node replace route when uv is missing", () => {
     const text = script();
-    expect(text).toContain('"  agro node recreate <name>"');
+    expect(text).toContain('"  agro node destroy <name> --provider docker --keep-volume"');
+    expect(text).toContain('"  agro node create --provider docker --name <name> --profile brain --volume <volume>"');
+    expect(text).not.toContain("node recreate");
     expect(text).not.toMatch(/agro (sandbox|stop|logs|ps)\b/);
   });
 

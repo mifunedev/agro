@@ -357,10 +357,11 @@ describe("requireLifecycleScript diagnostics", () => {
 
     expect(message).toContain("missing lifecycle script");
     expect(message).toContain(
-      "move the brain on the host (`agro node destroy <name> --keep-volume`, then " +
-        "`agro node create --provider docker --name <name> --profile brain --volume <volume>`), " +
-        "then `agro node recreate <name>`",
+      "move the brain on the host: `agro node destroy <name> --provider docker --keep-volume`, then " +
+        "`agro node create --provider docker --name <name> --profile brain --volume <volume>`",
     );
+    expect(message.trimEnd()).toMatch(/--volume <volume>`$/);
+    expect(message).not.toContain("node recreate");
     expect(message).not.toMatch(/agro (sandbox|stop)\b/);
     expect(message).not.toContain("agro update");
     expect(message).not.toContain("agro vendor");

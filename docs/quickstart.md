@@ -149,7 +149,8 @@ agro secret set --sandbox <name> <KEY>
 agro node recreate <name>
 ```
 
-A registry sandbox moves to a node before `agro node recreate`; see
+`agro node recreate <name>` applies the config or secret change and keeps the
+image of the node. A registry sandbox moves to a node before `agro node recreate`; see
 [Removed verbs](./lifecycle-commands.md#removed-verbs).
 
 The field reference and the secret allow-list are in
