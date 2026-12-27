@@ -155,7 +155,8 @@ sandbox, for example `agro-sbx-local`, uses these paths on the host:
 - To read the container log, run `docker logs <name>`. `docker logs` is a
   recovery path.
 - To change the baselayer or apply a configuration change, move the sandbox
-  to a `mifunetu` brain:
+  to a `mifunetu` brain. To change the baselayer, first run
+  `agro update --version <target>` on the host. Then:
   1. Run `agro node destroy <name> --keep-volume`.
   2. Run `agro node create --provider docker --name <name> --profile brain --volume <volume>`.
      `<volume>` is the home volume of the sandbox, `<name>_workspace`.
