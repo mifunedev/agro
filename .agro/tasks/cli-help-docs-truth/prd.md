@@ -88,3 +88,8 @@ None
 - [ ] No hashed routing file changes, so no replay runs.
 
 ## Lessons
+
+- Claim: `.agro/skills/validate-agro/references/providers.md` is a hashed routing file, so the planned prose edit made `sandbox-routing.test.ts` fail with `stale source: instructionSha256`. Evidence: the advisor ran the test on 24c250a0 (1 failed); `decisions.json` lists the file in `provenance.instructionFiles`. The § 40 report claimed "no replay" for this PR without that check. Outcome: fixed in this PR; e8b08844 restores the file, and the `/agro` skill PR carries the prose change with its replay.
+- Claim: the medium code review of #1859 found no important findings. Evidence: `/code-review medium 1859` returned an empty list. Outcome: dropped, nothing to fix.
+- Claim: the full suite failed 3 tests, all in the two baseline files. Evidence: bundle-identity (port 3500 is busy) and slack-lock US-009 (SIGHUP and SIGINT); `slack-lock.test.ts` alone passed 28 of 28. Outcome: dropped, a baseline flake under load.
+- Claim: the advisor ran one test command with `cd` into the task worktree, against the working rule. CC Safety Net also blocked two advisor commands that held paths in shell variables (`analysis.dynamic-shell-source`). Evidence: this session. Outcome: dropped, a process observation; the advisor returned to the harness root at once and used literal paths, the remedy that the guard names.
