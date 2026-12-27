@@ -90,3 +90,12 @@ None.
 - [ ] At most one replay runs, at 13 USD or less.
 
 ## Lessons
+
+- Claim: the review found an overlong line in the `Updates:` help text. Evidence: `hands.ts:325` was 111 characters wide. Outcome: fixed in this PR (US-001 repair 1, 4f43c53c).
+- Claim: the review found no other finding. Evidence: the review traced `target` from `deps.version` to the text and `--json` output, and found no other docker brain route without the host update. Outcome: dropped, because nothing needs a fix.
+- Claim: the review ran before the freeze, so the one replay hashed the reviewed text. Evidence: the only later change outside `.agro/tasks` is the generated `decisions.json`, and `sandbox-routing.test.ts` passes 33 of 33. Outcome: dropped, because the order needs no change.
+- Claim: on the host, the new first step `agro update --version <target>` does nothing, because the host CLI already runs the target version. Evidence: `updateHand` sets the target from `deps.version`. Outcome: dropped, because the step is harmless on the host and needed when the command runs on a brain.
+- Claim: `agro config --help` and the `create --volume` help move a registry sandbox without the host update. Evidence: `cli.ts:170-172` and `hands.ts:580-583`. Outcome: dropped, because those moves apply a configuration change and need no new image.
+- Claim: the guard blocked commands that used shell-variable paths. Evidence: two blocks, one each in the US-002 and US-003 workers. Outcome: dropped, because each command was rerun with literal paths as the guard names.
+- Claim: the replay cost 12.3828 USD. Evidence: `evidence/replay.md`. Outcome: dropped, because the cost is below the approved 13 USD cap.
+- Claim: the full suite failed one slack-lock US-009 signal test. Evidence: `evidence/baseline.md` lists the test as a known flake. Outcome: dropped, because the failure is a baseline flake.
