@@ -399,6 +399,15 @@ describe("agro skill", () => {
     expect(tool).toContain("With a reachable sandbox, `--host` selects the host only for a host-only tool.");
     expect(harness).not.toContain("`--host` selects the host.");
     expect(harness).toContain("A reachable sandbox takes the install, even with `--host`, `--workspace`, or `--path`.");
+    expect(tool).not.toContain("`uninstall` removes them from the host.");
+    expect(tool).toContain("`uninstall` removes `gh` from the host and refuses `docker-engine` and `desktop`, which install as root.");
+    expect(tool).toContain("`setup t3-mobile enable` joins the tailnet and publishes T3 Code.");
+    expect(gateway).not.toMatch(/`agro gateway <pi\\\|hermes\\\|openclaw> --/);
+    expect(gateway).toContain("`agro gateway pi` refuses `--attach`, `--restart`, and `--stop` without `--headless`.");
+    expect(gateway).toContain("| `agro gateway pi --headless <--attach\\|--restart\\|--stop>` |");
+    expect(gateway).toContain("| `agro gateway <hermes\\|openclaw> <--attach\\|--restart\\|--stop>` |");
+    expect(harness).toContain("An on-demand harness, for example `t3code`, needs no install and no workspace.");
+    expect(verbReferences["references/workspace.md"]).toContain("`list` omits a workspace that `--path` created.");
     for (const text of [tool, harness]) {
       expect(text).not.toMatch(/they act on the host/);
       expect(text).toContain("When no sandbox is reachable, `uninstall` acts on the host. Without `--host`");

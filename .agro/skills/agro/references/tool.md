@@ -14,7 +14,7 @@ Both. On the host, `install` and `uninstall` act on the running sandbox. When no
 - In the sandbox, the CLI installs each tool into `~/.local` in the persistent home volume. The install never rebuilds or restarts the sandbox.
 - The sandbox image ships `gh` and `docker-cli`. In the sandbox, `install` refuses both tools.
 - A host install needs Linux. With a reachable sandbox, `--host` selects the host only for a host-only tool.
-- `gh`, `docker-engine`, and `desktop` are host-only tools. `uninstall` removes them from the host.
+- `gh`, `docker-engine`, and `desktop` are host-only tools. `uninstall` removes `gh` from the host and refuses `docker-engine` and `desktop`, which install as root.
 
 ## Subcommands
 
@@ -31,7 +31,7 @@ Both. On the host, `install` and `uninstall` act on the running sandbox. When no
 - A large download asks first. Pass `--yes` only when the operator accepts the download.
 - On the host, `uninstall` removes only what `install` recorded. Do not pass `--force` without operator authority.
 - `uninstall` refuses a root-level tool. Report the manual removal steps that the refusal links.
-- For `setup t3-mobile`, use `/t3`. The verb joins the tailnet and publishes T3 Code.
+- For `setup t3-mobile`, use `/t3`. `setup t3-mobile enable` joins the tailnet and publishes T3 Code.
 
 ## Owner
 

@@ -12,7 +12,7 @@ The CLI passes each argument after the verb to `.agro/scripts/gateway.sh` and ex
 
 - A foreground Pi session runs in the current Herdr terminal.
 - `--headless` starts the Pi session in the named tmux session `client-slack-pi`. Hermes and OpenClaw always run in a named tmux session. A headless gateway survives a terminal disconnect.
-- A foreground session refuses `--attach`, `--restart`, and `--stop`. Pass those flags only with `--headless`.
+- `agro gateway pi` refuses `--attach`, `--restart`, and `--stop` without `--headless`.
 
 ## Subcommands
 
@@ -20,9 +20,8 @@ The CLI passes each argument after the verb to `.agro/scripts/gateway.sh` and ex
 |---|---|
 | `agro gateway pi [--headless]` | Start the Pi Slack agent. Session flags resume a Pi session. |
 | `agro gateway <hermes\|openclaw>` | Print the setup steps. Start no session. |
-| `agro gateway <pi\|hermes\|openclaw> --attach` | Start the session if it is not running, then attach. |
-| `agro gateway <pi\|hermes\|openclaw> --restart` | Restart the session, for example after a token or a config change. |
-| `agro gateway <pi\|hermes\|openclaw> --stop` | Stop the session. |
+| `agro gateway pi --headless <--attach\|--restart\|--stop>` | Manage the headless Pi session. |
+| `agro gateway <hermes\|openclaw> <--attach\|--restart\|--stop>` | `--attach` starts the session if it is not running, then attaches. `--restart` restarts it, for example after a token change. `--stop` stops it. |
 | `agro gateway status` | Show all sessions. |
 
 AGRO deprecates the aliases `slack` and `msg-bridge`. Both aliases route to `pi`. Use `pi`.

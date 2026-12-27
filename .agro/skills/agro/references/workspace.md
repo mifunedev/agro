@@ -18,7 +18,7 @@ Host. The verb clones from GitHub and needs no sandbox.
 | `agro workspace create [<name>] [--ref <ref>]` | Clone the AGRO repository into a registry entry. |
 | `agro workspace list` | List every host workspace. The list marks the recorded root. |
 
-- The implicit name is `harness`. `--path <dir>` creates the workspace outside the registry.
+- The implicit name is `harness`. `--path <dir>` creates the workspace outside the registry. `list` omits a workspace that `--path` created.
 - `create` reuses an existing checkout and does not change its ref.
 - `create` records no default. Only `agro harness install` on the host records the root as `harnessRoot`.
 
