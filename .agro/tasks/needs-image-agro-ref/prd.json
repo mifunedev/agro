@@ -1,0 +1,85 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1814-needs-image-agro-ref",
+  "description": "Name a working remedy for NEEDS-IMAGE and check AGRO_REF in validate-agro R05",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Make the NEEDS-IMAGE next step give the node a new image (#1814)",
+      "description": "As an operator, I want the NEEDS-IMAGE next step to give the node a new image so that the next update succeeds.",
+      "acceptanceCriteria": [
+        "The NEEDS-IMAGE next step of `agro update` (`self-upgrade.ts:340`) and of `agro node update` (`hands.ts:1914`, the help at `hands.ts:314-315`) no longer names `node recreate` as the remedy.",
+        "Each next step states that `agro node recreate` keeps the image of the node.",
+        "For a brain, the `agro update` next step names `agro node destroy <name> --keep-volume`, then `agro node create --provider docker --name <name> --profile brain --volume <volume>`. The docs name the same commands at `docs/lifecycle-commands.md:158-159` and `runner.ts:66-68`.",
+        "For a hand, each next step names `agro node fetch` for the projects, then `agro node destroy <hand>` and `agro node create`.",
+        "`--json` of `agro node update` puts the new next step in the field `next`.",
+        "`docs/lifecycle-commands.md` stays unchanged, because the file is a hashed routing file. The `/agro` skill PR copies the new next step into lines 428-434 and 818-820 with the replay (amended 2026-12-26).",
+        "Updated cases in `.agro/cli/src/__tests__/self-upgrade.test.ts` and `.agro/cli/src/commands/__tests__/hands.test.ts` (lines 3656, 3706, 3735) fail on the parent commit and pass after the change.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]` `### Fixed` that links #1814."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by advisor: self-upgrade.ts next lines state recreate keeps the image and name the brain move (destroy --keep-volume, create --profile brain --volume) and the hand route (fetch, destroy, create); hands.ts updateReport next and help carry the hand route; --json next pinned by hands.test.ts; docs/lifecycle-commands.md unchanged (hashed routing file, amended criterion; the /agro skill PR copies the text); tests fail-first reported by worker (5 failed on old source); CHANGELOG Fixed links #1814; typecheck exit 0; vitest self-upgrade, hands, docs-reference, docs, sandbox-routing 562/562 exit 0. Guard event: the hook blocked git restore of the worker uncommitted docs edits; the worker reverted them with Edit (disclosed; advisor instruction caused it). Round 1 (review of #1860): the hand route names the full create (--provider, --name, --project) and destroy --provider, and warns that destroy deletes the hand home; the agro update next steps add agro update --version <target> first; review finding \"R05 does not rebuild\" dropped (agro workspace create --ref only clones; R06 and R07 check systemd and restart). Advisor executed at fe76a809: typecheck 0; vitest 8 files 591/591 exit 0. Round 2 (review pass 2): the hand route tells the operator to copy the hand flags from node list --json before destroy, and carries --operator for console hands updated with --operator (new test); --yes dropped (the prompt is deliberate; /agro forbids --yes for a brain). Advisor executed at 5c0c4f7a: typecheck 0; vitest 8 files 593/593. Round 3 (operator-approved, brief § 42.1): runUpdateAll carries --operator only when found.provider is console; help 321-322 updated. Executed: vitest hands.test.ts + self-upgrade.test.ts 517/517 exit 0; typecheck exit 0; new test red first per worker. Round 4 (operator-approved, brief § 43): docker brain NEEDS-IMAGE next prints destroy --keep-volume then create --profile brain --volume <volume> (no fetch, no plain destroy); fetch carries --provider (and --operator for console); self-upgrade hand line fetch carries --provider <provider>. Executed: red-first 4 failures per worker; vitest hands.test.ts + self-upgrade.test.ts + hands-docker.test.ts 737/737 exit 0; typecheck exit 0. Reasoned: list rows carry profile via docker-provider profileOf (line 1513). Round 5 (operator-approved, brief § 44): self-upgrade brain destroy carries --provider docker --keep-volume. Executed: red-first 2 failures; vitest self-upgrade + hands 519/519 exit 0; typecheck exit 0. Round 6 (operator-approved, brief § 45): console brain gets no destroy/create (keeps its image; replacement needs operator approval) in node update and agro update; docker brain node update route says on the host and carries copy-the-flags; agro update prints labeled docker-brain/console-brain/hand lines because no in-node signal tells the kinds apart. Executed: red-first 5 failures; vitest hands + self-upgrade + hands-docker 738/738 exit 0; typecheck exit 0. Guard: worker had a python heredoc blocked and then made edits with Edit (disclosed).",
+      "dependsOn": [],
+      "files": [
+        ".agro/cli/src/commands/self-upgrade.ts",
+        ".agro/cli/src/commands/hands.ts",
+        "docs/lifecycle-commands.md",
+        ".agro/cli/src/__tests__/self-upgrade.test.ts",
+        ".agro/cli/src/commands/__tests__/hands.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "99a4b755",
+      "rounds": 6
+    },
+    {
+      "id": "US-002",
+      "title": "Put the R05 brain workspace at AGRO_REF (#1810)",
+      "description": "As a release validator, I want R05 to check the brain workspace at `AGRO_REF` so that rows R05 to R07 test the requested ref.",
+      "acceptanceCriteria": [
+        "In host mode, with `AGRO_REF` set, R05 of `.agro/skills/validate-agro/checks/agro-rows.sh` puts the workspace of the new brain at `AGRO_REF`. R05 does not run a second `agro workspace create`.",
+        "R05 passes only when the brain workspace `HEAD` equals the commit of `AGRO_REF`. The PASS detail names the ref and the short SHA.",
+        "With `AGRO_REF` unset, R05 keeps the workspace that the brain create made. R05 runs no git command on that workspace.",
+        "A new case in `.agro/scripts/__tests__/remote-sandbox-suite.test.ts` fails on the parent commit and passes after the change. The case checks the R05 text for the `AGRO_REF` checkout and the `HEAD` check.",
+        "`CHANGELOG.md` has an entry under `## [Unreleased]` `### Fixed` that links #1810."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by advisor: R05 block has no agro workspace create; with AGRO_REF set it fetches the ref inside in_sbx, checks out FETCH_HEAD detached, and passes only when HEAD equals the fetched commit, with ref=<AGRO_REF>@<sha7> in the detail; with AGRO_REF unset no git command runs; new remote-sandbox-suite case (worker: 1 failed before, passes after); bash -n exit 0; vitest remote-sandbox-suite, remote-sandbox, validate-agro-skill, node-user-resolution, sandbox-routing 70/70 exit 0; CHANGELOG Fixed links #1810. Reasoned: no live VM run (out of scope). Round 1: AGRO_REF quoted with printf %q (review nit); advisor executed at 716fb6df: bash -n exit 0; vitest suite in the 591/591 run. Round 2: compare HEAD with FETCH_HEAD^{commit} (annotated tags); always check the brain workspace HEAD inside the brain; bootstrap-order finding dropped (the old R05 had the same order; the brain boots from its image). Advisor executed at b7bf69f9: bash -n 0; vitest suite in the 593/593 run.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/validate-agro/checks/agro-rows.sh",
+        ".agro/scripts/__tests__/remote-sandbox-suite.test.ts",
+        "CHANGELOG.md"
+      ],
+      "commit": "b7bf69f9",
+      "rounds": 2
+    },
+    {
+      "id": "US-003",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the NEEDS-IMAGE text and the R05 text so that I can check both fixes.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/needs-image-agro-ref/evidence/manual-review.md` holds the output of the two updated vitest files with exit status 0, and the printed NEEDS-IMAGE lines from those tests.",
+        "The transcript holds `bash -n .agro/skills/validate-agro/checks/agro-rows.sh` with exit status 0 and the new R05 lines."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed by advisor (read transcript e1c179cf): vitest self-upgrade and hands 515/515 exit 0 with the pinned NEEDS-IMAGE lines quoted; build exit 0; node --help NEEDS-IMAGE lines exit 0; bash -n agro-rows.sh exit 0; R05 block lines 68-83 shown; remote-sandbox-suite 9/9 exit 0; no live node or VM ran. Repair: transcript refreshed to dc398c2f text. Executed: vitest self-upgrade + hands 520/520 exit 0; bash -n agro-rows.sh exit 0; R05 lines 68-89 quoted.",
+      "dependsOn": [
+        "US-001",
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/needs-image-agro-ref/evidence/manual-review.md"
+      ],
+      "commit": "345a9d99",
+      "rounds": 1
+    }
+  ],
+  "pr": 1860,
+  "blocked": "",
+  "reviewed": "dc398c2fa1c4e4a17ff2994281c4f4abc8be0148"
+}

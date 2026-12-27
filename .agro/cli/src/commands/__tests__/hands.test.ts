@@ -3653,9 +3653,21 @@ describe("agro hands update", () => {
   const BRAIN_VERSION = "0.50.0";
   const NEEDS_IMAGE =
     "agro update: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; this node runs 1; nothing changed\n" +
-    "next (on the host): agro node recreate alpha\n";
+    "next: agro node recreate keeps the image of the node; replace the node to get a new image\n" +
+    "next (docker brain, on the host): agro update --version 0.50.0, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; then agro node destroy alpha --provider docker --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
+    "next (console brain): alpha is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval\n" +
+    "next (hand, from its brain): agro update --version 0.50.0, then agro node fetch alpha --provider <provider> --project <owner>/<repo> for each project; " +
+    "destroy deletes the hand home, so push or fetch any other work first; " +
+    "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
+    "then agro node destroy alpha --provider <provider>, then agro node create --provider <provider> --name alpha --project <owner>/<repo>\n";
+  const handNext = (hand: string, flags: string) =>
+    `agro node fetch ${hand} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
+    "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
+    `then agro node destroy ${hand} ${flags}, then agro node create ${flags} --name ${hand} --project <owner>/<repo>; ` +
+    "agro node recreate keeps the image of the node";
+  const NEXT = handNext("alpha", "--provider docker");
 
-  function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}) {
+  function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}, extra: Partial<HandsDeps> = {}) {
     const updates: string[][] = [];
     const runner = fleetRunner(down);
     const run: LifecycleRunner = (cmd, args, opts) => {
@@ -3666,7 +3678,7 @@ describe("agro hands update", () => {
       }
       return runner.run(cmd, args, opts);
     };
-    return { ...fleet([{ status: 200, body: HANDS }], down, { run, version: BRAIN_VERSION }), runner, updates };
+    return { ...fleet([{ status: 200, body: HANDS }], down, { run, version: BRAIN_VERSION, ...extra }), runner, updates };
   }
 
   it("is a hands verb listed in the help", () => {
@@ -3697,14 +3709,82 @@ describe("agro hands update", () => {
     expect(f.stdout()).toBe("alpha: updated to 0.50.0\n");
   });
 
-  it("prints the NEEDS-IMAGE line for the hand and agro hands recreate as the next step, and exits 1", async () => {
+  it("prints the NEEDS-IMAGE line for the hand and the fetch, destroy, and create route as the next step, and exits 1", async () => {
     const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE });
     expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
     expect(f.stdout()).toBe("");
     expect(f.stderr()).toBe(
-      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
-        "next: agro node recreate alpha\n",
+      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" + `next: ${NEXT}\n`,
     );
+    expect(f.stderr()).not.toContain("node recreate alpha");
+  });
+
+  it("puts the provider flag on the fetch of a docker hand", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE });
+    expect(await runHands(["update", "alpha", "--json"], f.io, f.deps)).toBe(1);
+    expect(JSON.parse(f.stdout()).next).toContain("agro node fetch alpha --provider docker --project <owner>/<repo>");
+  });
+
+  it("prints the brain route and no fetch when the node is a docker brain", async () => {
+    const runner = fleetRunner();
+    const run: LifecycleRunner = (cmd, args, opts) => {
+      if (cmd === "ssh" && !args.includes("exe.dev")) return { status: 1, stdout: "", stderr: NEEDS_IMAGE };
+      if (cmd === "docker" && args[0] === "ps") return { status: 0, stdout: `${DOCKER_ID}\tagro-hand-alpha\trunning\talpha\tn2\thost\tbrain\tmifune\n`, stderr: "" };
+      return runner.run(cmd, args, opts);
+    };
+    const f = fleet([{ status: 200, body: HANDS }], {}, { run, version: BRAIN_VERSION });
+    expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(
+      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
+        "next: on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+        "then agro node destroy alpha --provider docker --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>; " +
+        "agro node recreate keeps the image of the node\n",
+    );
+    expect(f.stderr()).not.toContain("node fetch");
+  });
+
+  it("prints no destroy and no create for a console brain and says the brain keeps its image", async () => {
+    const runner = fleetRunner();
+    const run: LifecycleRunner = (cmd, args, opts) =>
+      cmd === "ssh" && !args.includes("exe.dev") ? { status: 1, stdout: "", stderr: NEEDS_IMAGE } : runner.run(cmd, args, opts);
+    const f = fleet([{ status: 200, body: [{ ...HANDS[0], profileName: "brain" }] }], {}, { run, version: BRAIN_VERSION });
+    expect(await runHands(["update", "quiet-otter"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe(
+      "quiet-otter: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; quiet-otter runs 1; nothing changed\n" +
+        "next: quiet-otter is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval\n",
+    );
+    expect(f.stderr()).not.toMatch(/node (destroy|create|fetch)/);
+  });
+
+  it("carries --operator into the destroy and the create of a console hand updated with --operator", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE }, {}, { readCredentials: credentials("agro_operator_secret") });
+    expect(await runHands(["update", "quiet-otter", "--operator", "--json"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("");
+    expect(f.updates).toHaveLength(1);
+    expect(JSON.parse(f.stdout()).next).toBe(handNext("quiet-otter", "--provider console --operator"));
+  });
+
+  it("leaves --operator out of the destroy and the create of a docker hand updated with --operator", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE }, {}, { readCredentials: credentials("agro_operator_secret") });
+    expect(await runHands(["update", "alpha", "--operator", "--json"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("");
+    expect(f.updates).toHaveLength(1);
+    expect(JSON.parse(f.stdout()).next).toBe(NEXT);
+  });
+
+  it("names the hand route and says recreate keeps the image in the help", () => {
+    const help = handsHelp("agro");
+    expect(help.replace(/\s+/g, " ")).toContain(
+      "`next: agro node fetch <hand> --provider <provider> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
+        "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
+        "then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; " +
+        "agro node recreate keeps the image of the node`, and exits 1. For a docker brain, next is " +
+        "`on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+        "then agro node destroy <brain> --provider docker --keep-volume, then agro node create --provider docker --name <brain> --profile brain --volume <volume>; " +
+        "agro node recreate keeps the image of the node`. For a console brain, next is " +
+        "`<brain> is a console brain and keeps its image; a new image means moving the work off the brain and replacing the brain, with operator approval`. With `--operator`, the fetch, the destroy, and the create of a console hand carry `--operator`.",
+    );
+    expect(help).not.toMatch(/next: agro node recreate <hand>/);
   });
 
   it("exits 1 and prints the hand error when the update on the hand fails", async () => {
@@ -3732,7 +3812,7 @@ describe("agro hands update", () => {
         to: "0.50.0",
         status: "needs-image",
         error: "NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed",
-        next: "agro node recreate alpha",
+        next: NEXT,
       },
     ],
     [{ status: 1, stdout: "", stderr: "agro update: no release\n" }, 1, { hand: "alpha", to: "0.50.0", status: "failed", error: "no release" }],

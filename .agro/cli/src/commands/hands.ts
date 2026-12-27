@@ -74,6 +74,7 @@ import { DOCKERENV_FILE, MIFUNETU_CONTRACT_FILE, SANDBOX_MARKER_FILE } from "../
 import { messageOf, spawnRunner, type LifecycleRunner, type RunResult } from "../lib/execution/runner.js";
 import * as prompt from "../lib/prompt.js";
 import { AGRO_VERSION } from "../lib/version.js";
+import { consoleBrainImageRoute, dockerBrainImageRoute } from "./self-upgrade.js";
 import type { HandProviderId } from "../lib/host-config.js";
 
 export { normalizeHandRef } from "../lib/hands/console-provider.js";
@@ -312,7 +313,22 @@ Updates:
   \`agro update --version <brain version>\` on it over SSH. It prints
   \`<hand>: <old> -> <new>\`, or \`<hand>: already at <version>\`, and exits 0.
   When the hand needs a new image, it prints the NEEDS-IMAGE line and
-  \`next: ${bin} node recreate <hand>\`, and exits 1. When the update on the
+  \`next: ${bin} node fetch <hand> --provider <provider> --project
+  <owner>/<repo> for each project; destroy deletes the hand home, so push
+  or fetch any other work first; copy the flags of the hand (spec, profile,
+  desc, and app options) from ${bin} node list --json; then ${bin} node
+  destroy <hand> --provider <provider>, then ${bin} node create --provider
+  <provider> --name <hand> --project <owner>/<repo>; ${bin} node recreate
+  keeps the image of the node\`, and exits 1. For a docker brain, next is
+  \`on the host: copy the flags of the brain (spec, cpus, memory, and desc)
+  from ${bin} node list --json; then ${bin} node destroy <brain> --provider
+  docker --keep-volume, then ${bin} node create --provider docker --name
+  <brain> --profile brain --volume <volume>; ${bin} node recreate keeps the
+  image of the node\`. For a console brain, next is \`<brain> is a console
+  brain and keeps its image; a new image means moving the work off the brain
+  and replacing the brain, with operator approval\`.
+  With \`--operator\`, the fetch, the destroy, and the create of a console
+  hand carry \`--operator\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -1894,7 +1910,33 @@ function remoteError(text: string): string {
     .join("\n");
 }
 
-function updateReport(name: string, target: string, command: string, result: RunResult, bin: string): UpdateReport {
+interface HandRoute {
+  providerId: HandProviderId;
+  operator: boolean;
+}
+
+function imageRoute(bin: string, hand: Hand, route: HandRoute): string {
+  const name = handName(hand);
+  const keepsImage = `${bin} node recreate keeps the image of the node`;
+  if (hand.profile === "brain" && route.providerId === "console") return consoleBrainImageRoute(name);
+  if (hand.profile === "brain" && route.providerId === "docker") return `on the host: ${dockerBrainImageRoute(bin, name)}; ${keepsImage}`;
+  const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
+  return (
+    `${bin} node fetch ${name} ${flags} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
+    `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
+    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>; ${keepsImage}`
+  );
+}
+
+function updateReport(
+  hand: Hand,
+  route: HandRoute,
+  target: string,
+  command: string,
+  result: RunResult,
+  bin: string,
+): UpdateReport {
+  const name = handName(hand);
   const stdout = result.stdout ?? "";
   const stderr = result.stderr ?? "";
   if (result.status === 0) {
@@ -1911,7 +1953,7 @@ function updateReport(name: string, target: string, command: string, result: Run
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: `${bin} node recreate ${name}`,
+      next: imageRoute(bin, hand, route),
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
@@ -1930,6 +1972,7 @@ function updateLines(report: UpdateReport): { stdout: string } | { stderr: strin
 function updateHand(
   io: HandsIO,
   deps: HandsDeps,
+  route: HandRoute,
   provider: HandProvider,
   hand: Hand,
   json: boolean,
@@ -1944,7 +1987,7 @@ function updateHand(
   const command = `${REMOTE_BIN} update --version ${deps.version}`;
   const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));
   const result = deps.run("ssh", [...sshOptions(hand), "--", target.sshDest, remote], { stdio: "capture" });
-  const report = updateReport(handName(hand), deps.version, command, result, bin);
+  const report = updateReport(hand, route, deps.version, command, result, bin);
   if (json) io.stdout(`${JSON.stringify(report)}\n`);
   else {
     const lines = updateLines(report);
@@ -1954,12 +1997,20 @@ function updateHand(
   return report.status === "updated" || report.status === "current" ? 0 : 1;
 }
 
-async function runUpdate(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string, bin: string) {
+async function runUpdate(
+  tokens: string[],
+  io: HandsIO,
+  deps: HandsDeps,
+  route: HandRoute,
+  provider: HandProvider,
+  prefix: string,
+  bin: string,
+) {
   const parsed = oneHand(tokens, ["--json"]);
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const resolved = await provider.resolve(parsed.ref);
   if (!resolved.ok) return failed(io, prefix, resolved.error);
-  return updateHand(io, deps, provider, resolved.value, tokens.includes("--json"), prefix, bin);
+  return updateHand(io, deps, route, provider, resolved.value, tokens.includes("--json"), prefix, bin);
 }
 
 async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string, bin: string) {
@@ -1967,12 +2018,13 @@ async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, oper
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const found = await findOnAnyProvider(parsed.ref, io, deps, operator, prefix);
   if (found === undefined) return 1;
+  const route = { providerId: found.provider, operator: operator && found.provider === "console" };
   if (found.provider !== "console") {
-    return updateHand(io, deps, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
+    return updateHand(io, deps, route, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
   }
   const session = openConsoleOrReport(io, deps, operator, prefix);
   if (!session.ok) return 2;
-  return updateHand(session.io, deps, session.provider, found.hand, tokens.includes("--json"), prefix, bin);
+  return updateHand(session.io, deps, route, session.provider, found.hand, tokens.includes("--json"), prefix, bin);
 }
 
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -2311,6 +2363,6 @@ export async function runHands(
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix, bin);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);
-  if (verb === "update") return runUpdate(rest, safe, deps, provider, prefix, bin);
+  if (verb === "update") return runUpdate(rest, safe, deps, { providerId, operator: flag.operator }, provider, prefix, bin);
   return runAction(verb, rest, safe, provider, prefix);
 }
