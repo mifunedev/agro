@@ -1,0 +1,51 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "bug/1858-cli-help-docs-truth",
+  "description": "Make the README, the node help summary, and the console adapter prose match the CLI",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Correct the README, the node help summary, and the console user prose",
+      "description": "As an operator, I want the docs and the help to match the CLI so that each copied command works.",
+      "acceptanceCriteria": [
+        "`README.md` has no `--docker-socket`. Lines 71 and 78 name `agro node create --provider docker --profile brain` (line 78 keeps `--name <name>`).",
+        "The `node` line of the top-level help in `.agro/cli/src/cli.ts` lists each verb of `NODE_VERBS` in `.agro/cli/src/command-table.ts`, including `recreate`, `describe`, and `lifecycle`.",
+        "A new case in `.agro/cli/src/__tests__/cli-first-help.test.ts` fails when a verb of `NODE_VERBS` is absent from the `node` line of the top-level help. The case fails on the parent commit and passes after the change.",
+        "`.agro/skills/validate-agro/references/providers.md` line 69 states that `console_exec` uses the SSH destination from `agro node create --json`. It states that the console login user comes from the console `loginUser` field: `mifune` on console 1.30.0 with `features.mifuneLoginUser`. The line names no fixed `sandbox` user.",
+        "`CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that links this PR.",
+        "`pnpm run typecheck` exits 0, and `pnpm exec vitest run .agro/cli/src/__tests__/cli-first-help.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
+      ],
+      "priority": 1,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [],
+      "files": [
+        "README.md",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli-first-help.test.ts",
+        ".agro/skills/validate-agro/references/providers.md",
+        "CHANGELOG.md"
+      ]
+    },
+    {
+      "id": "US-002",
+      "title": "Capture the manual review transcript",
+      "description": "As a reviewer, I want a transcript of the changed help so that I can see the new summary without a build.",
+      "acceptanceCriteria": [
+        "`.agro/tasks/cli-help-docs-truth/evidence/manual-review.md` holds the output of `pnpm --dir .agro/cli run build` and `node .agro/cli/dist/agro.js --help`, run in the task worktree, with the `node` line that lists 14 verbs.",
+        "The transcript holds the output of `git grep -n -- '--docker-socket' README.md` with exit status 1."
+      ],
+      "priority": 2,
+      "passes": false,
+      "notes": "",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/cli-help-docs-truth/evidence/manual-review.md"
+      ]
+    }
+  ]
+}
