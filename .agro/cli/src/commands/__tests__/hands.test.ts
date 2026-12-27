@@ -3653,7 +3653,11 @@ describe("agro hands update", () => {
   const BRAIN_VERSION = "0.50.0";
   const NEEDS_IMAGE =
     "agro update: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; this node runs 1; nothing changed\n" +
-    "next (on the host): agro node recreate alpha\n";
+    "next: agro node recreate keeps the image of the node; replace the node to get a new image\n" +
+    "next (brain, on the host): agro node destroy alpha --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
+    "next (hand, from its brain): agro node fetch alpha --project <owner>/<repo> for each project, then agro node destroy alpha, then agro node create\n";
+  const NEXT =
+    "agro node fetch alpha --project <owner>/<repo> for each project, then agro node destroy alpha, then agro node create; agro node recreate keeps the image of the node";
 
   function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}) {
     const updates: string[][] = [];
@@ -3697,14 +3701,20 @@ describe("agro hands update", () => {
     expect(f.stdout()).toBe("alpha: updated to 0.50.0\n");
   });
 
-  it("prints the NEEDS-IMAGE line for the hand and agro hands recreate as the next step, and exits 1", async () => {
+  it("prints the NEEDS-IMAGE line for the hand and the fetch, destroy, and create route as the next step, and exits 1", async () => {
     const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE });
     expect(await runHands(["update", "alpha"], f.io, f.deps)).toBe(1);
     expect(f.stdout()).toBe("");
     expect(f.stderr()).toBe(
-      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" +
-        "next: agro node recreate alpha\n",
+      "alpha: NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed\n" + `next: ${NEXT}\n`,
     );
+    expect(f.stderr()).not.toContain("node recreate alpha");
+  });
+
+  it("names the hand route and says recreate keeps the image in the help", () => {
+    const help = handsHelp("agro");
+    expect(help).toMatch(/`next: agro node fetch <hand> --project <owner>\/<repo> for each\s+project, then agro node destroy <hand>, then agro node create; agro node\s+recreate keeps the image of the node`/);
+    expect(help).not.toMatch(/next: agro node recreate <hand>/);
   });
 
   it("exits 1 and prints the hand error when the update on the hand fails", async () => {
@@ -3732,7 +3742,7 @@ describe("agro hands update", () => {
         to: "0.50.0",
         status: "needs-image",
         error: "NEEDS-IMAGE: agro 0.50.0 needs baselayer contract 2; alpha runs 1; nothing changed",
-        next: "agro node recreate alpha",
+        next: NEXT,
       },
     ],
     [{ status: 1, stdout: "", stderr: "agro update: no release\n" }, 1, { hand: "alpha", to: "0.50.0", status: "failed", error: "no release" }],

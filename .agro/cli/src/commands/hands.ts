@@ -312,7 +312,9 @@ Updates:
   \`agro update --version <brain version>\` on it over SSH. It prints
   \`<hand>: <old> -> <new>\`, or \`<hand>: already at <version>\`, and exits 0.
   When the hand needs a new image, it prints the NEEDS-IMAGE line and
-  \`next: ${bin} node recreate <hand>\`, and exits 1. When the update on the
+  \`next: ${bin} node fetch <hand> --project <owner>/<repo> for each
+  project, then ${bin} node destroy <hand>, then ${bin} node create; ${bin} node
+  recreate keeps the image of the node\`, and exits 1. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -1911,7 +1913,7 @@ function updateReport(name: string, target: string, command: string, result: Run
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: `${bin} node recreate ${name}`,
+      next: `${bin} node fetch ${name} --project <owner>/<repo> for each project, then ${bin} node destroy ${name}, then ${bin} node create; ${bin} node recreate keeps the image of the node`,
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;

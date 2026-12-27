@@ -335,9 +335,12 @@ function stagedUpdate(opts: SelfUpgradeOptions, deps: SelfUpgradeDeps, io: SelfU
   const runs = nodeContract(deps.contractFile);
   if (needed > runs) {
     const name = deps.env.SANDBOX_NAME || "<name>";
+    const bin = AGRO_PRODUCT.bin;
     io.stderr(
-      `${PREFIX}: NEEDS-IMAGE: ${AGRO_PRODUCT.bin} ${target} needs baselayer contract ${needed}; this node runs ${runs}; nothing changed\n` +
-        `next (on the host): ${AGRO_PRODUCT.bin} node recreate ${name}\n`,
+      `${PREFIX}: NEEDS-IMAGE: ${bin} ${target} needs baselayer contract ${needed}; this node runs ${runs}; nothing changed\n` +
+        `next: ${bin} node recreate keeps the image of the node; replace the node to get a new image\n` +
+        `next (brain, on the host): ${bin} node destroy ${name} --keep-volume, then ${bin} node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
+        `next (hand, from its brain): ${bin} node fetch ${name} --project <owner>/<repo> for each project, then ${bin} node destroy ${name}, then ${bin} node create\n`,
     );
     return 1;
   }

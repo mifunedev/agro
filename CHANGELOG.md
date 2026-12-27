@@ -19,6 +19,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
+- Name a new-image route in the NEEDS-IMAGE next step of `agro update` and `agro node update`, because `agro node recreate` keeps the image of the node ([#1814](https://github.com/mifunedev/agro/issues/1814)).
 - Accept a dedicated VM as an isolated node in `/supervisor`, resolve the harness root on each node, and map the Antigravity CLI monitor tools ([#1851](https://github.com/mifunedev/agro/pull/1851)).
 
 ## [0.56.0] - 2026-12-25
