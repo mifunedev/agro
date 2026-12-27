@@ -59,8 +59,8 @@
         "`CHANGELOG.md` has an entry under `## [Unreleased]`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by the advisor in the brain: pnpm run typecheck exit 0; pnpm test exit 0 (5788 passed, 8 skipped). Each behavior criterion has a unit test with a Docker fake. Reasoned: the read-only fork source mount, because cp -a only reads the source.",
       "dependsOn": [
         "US-001"
       ],
@@ -73,7 +73,8 @@
         ".agro/cli/src/commands/__tests__/shell-hand.test.ts",
         ".agro/cli/src/__tests__/lifecycle.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "da49b4bc"
     },
     {
       "id": "US-003",
@@ -99,7 +100,10 @@
         ".agro/skills/validate-agro/checks/agro-rows.sh",
         ".agro/skills/validate-agro/references/rationale.md",
         ".agro/scripts/__tests__/agro-skill.test.ts",
-        ".agro/scripts/__tests__/validate-agro-skill.test.ts"
+        ".agro/scripts/__tests__/validate-agro-skill.test.ts",
+        ".agro/cli/src/cli.ts",
+        ".agro/cli/src/__tests__/cli.test.ts",
+        "CHANGELOG.md"
       ]
     },
     {
