@@ -66,7 +66,7 @@ export interface ConsoleNode {
 
 export type ApiResult =
   | { ok: true; status: number; body: unknown }
-  | { ok: false; status?: number; code?: string; message: string };
+  | { ok: false; status?: number; code?: string; message: string; body?: unknown };
 
 type CreatedNodeResult =
   | { ok: true; status: number; body: unknown; spec: string | undefined }
@@ -250,6 +250,7 @@ export async function callApi(
       status: response.status,
       ...(code === null ? {} : { code }),
       message: errorDetail(response.status, body),
+      body,
     };
   }
   return { ok: true, status: response.status, body };
