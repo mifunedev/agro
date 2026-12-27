@@ -62,15 +62,16 @@
         "The transcript creates, changes, and destroys no node."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "868dd5f8: transcript at 38231d54: built CLI help shows the update-first docker brain route; docs lines 431 and 829; executed: 3 vitest files 470/470 exit 0; old-hint grep exit 1; no node command ran (reasoned from the command list).",
       "dependsOn": [
         "US-001",
         "US-002"
       ],
       "files": [
         ".agro/tasks/brain-update-hint/evidence/manual-review.md"
-      ]
+      ],
+      "commit": "868dd5f8"
     }
   ],
   "pr": 1864
