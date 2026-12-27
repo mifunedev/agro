@@ -15,6 +15,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 - Use the mounted home volume in `agro node recreate`, `fork`, and `destroy`. `destroy` of a docker hand removes only a volume that `create` or `fork` made for that hand, and keeps a volume that `--volume` mounted ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Find a legacy `agro-hand-<name>` container by `<name>` in each `agro node` verb, and rename it to `<name>` on `agro node recreate` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Use the SSH host `<name>.agro-hands` for a new docker node from a brain container ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+- Run the `git remote set-url` command that `agro node fetch` prints when it exits 1 after `agro node recreate` renames a legacy hand of a brain container ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Print a `next:` line with `agro update --version <version>` for a docker brain on a `--volume` home, a renamed legacy brain, and each `agro node recreate --profile brain` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 - Require 2 characters or more in the name of a new docker node, because Docker refuses a shorter container name ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 
