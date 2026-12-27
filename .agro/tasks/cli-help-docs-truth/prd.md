@@ -13,7 +13,7 @@ Status: DRAFT
 - [ ] `README.md` has no `--docker-socket`. Lines 71 and 78 name `agro node create --provider docker --profile brain` (line 78 keeps `--name <name>`).
 - [ ] The `node` line of the top-level help in `.agro/cli/src/cli.ts` lists each verb of `NODE_VERBS` in `.agro/cli/src/command-table.ts`, including `recreate`, `describe`, and `lifecycle`.
 - [ ] A new case in `.agro/cli/src/__tests__/cli-first-help.test.ts` fails when a verb of `NODE_VERBS` is absent from the `node` line of the top-level help. The case fails on the parent commit and passes after the change.
-- [ ] `.agro/skills/validate-agro/references/providers.md` line 69 states that `console_exec` uses the SSH destination from `agro node create --json`. It states that the console login user comes from the console `loginUser` field: `mifune` on console 1.30.0 with `features.mifuneLoginUser`. The line names no fixed `sandbox` user.
+- [ ] `.agro/skills/validate-agro/references/providers.md` and every other hashed routing file stay unchanged. The `/agro` skill PR changes the line 69 prose, because that PR carries the replay (amended 2026-12-26).
 - [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` `### Fixed` that links this PR.
 - [ ] `pnpm run typecheck` exits 0, and `pnpm exec vitest run .agro/cli/src/__tests__/cli-first-help.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0.
 
@@ -44,7 +44,7 @@ The approach edits the three texts. The help test derives the expected verbs fro
 | `.agro/cli/src/cli.ts` | top-level help, line 142 | `node` summary |
 | `.agro/cli/src/command-table.ts` | `NODE_VERBS` | Source of the verb list (read only) |
 | `.agro/cli/src/__tests__/cli-first-help.test.ts` | new case | Pins the summary to `NODE_VERBS` |
-| `.agro/skills/validate-agro/references/providers.md` | line 69 | Console adapter prose |
+| `.agro/skills/validate-agro/references/providers.md` | line 69 | Unchanged here: a hashed routing file. The `/agro` skill PR changes it with the replay |
 | `CHANGELOG.md` | `## [Unreleased]` | Fixed entry |
 
 ## Interface Integration Points
