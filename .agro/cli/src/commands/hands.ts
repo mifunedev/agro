@@ -475,11 +475,14 @@ name matches no VM; run them from the brain host.
 docker hands:
 <hand> is a hand name. A hand is the container <name> with the labels
 ${HAND_LABEL} and agro.hand.name=<name> on the Docker host of the brain. The
-container name and the host name equal the hand name. The volume is
-${HAND_PREFIX}<name>. An older CLI named the container ${HAND_PREFIX}<name>. The
-verbs find that legacy container by <name>, and \`recreate\` renames it to
-<name>. \`list\` shows only labeled containers. The verbs need no console
-token. They exit 2 when \`docker version\` fails.
+container name and the host name equal the hand name. The default home
+volume is <name>_workspace. An older CLI named the container and the volume
+${HAND_PREFIX}<name>. The verbs find that legacy container by <name>, and
+\`recreate\` renames it to <name>. The volume keeps its name. \`list\` shows
+only labeled containers. The verbs need no console token. They exit 2 when
+\`docker version\` fails. Without --volume, \`create\` and \`fork\` exit 1 when
+the volume <name>_workspace or ${HAND_PREFIX}<name> exists. \`create --volume\`
+exits 1 when one of these volumes exists and --volume does not name it.
 
 \`create\` runs the mifunetu image of this CLI version, installs agro in the
 hand, and prints its name, status, spec, and SSH host. The brain public key
@@ -495,12 +498,14 @@ at least 512m. Each flag replaces the value of the spec. The label keeps the
 spec name. Swap is off. \`create\` and \`fork\` exit 1 when the memory
 caps of all hands would pass 75% of the host memory.
 \`fork\` needs a stopped source; run \`${bin} node pause\`
-first. It runs \`docker commit\` and copies the hand volume. The fork keeps
-the CPU and memory limits of the source unless --spec, --cpus, or --memory
+first. It runs \`docker commit\` and copies the volume that the source
+mounts. The fork keeps the CPU and memory limits of the source unless --spec, --cpus, or --memory
 is given. \`pause\` runs \`docker stop\`.
 \`resume\` runs \`docker start\`, or \`docker unpause\` for a paused container.
-\`destroy\` runs \`docker rm -f\`, also removes the hand volume, and asks for
-confirmation unless --yes is given. Without a container, \`destroy\` keeps the
+\`destroy\` runs \`docker rm -f\` and asks for confirmation unless --yes is
+given. It also removes the mounted home volume when the volume labels
+${HAND_LABEL} and agro.hand.name=<name> name the hand.
+Without a container, \`destroy\` keeps the
 hand volume and exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
 \`docker volume rm\` removes its home volume. Without a terminal, it exits 1
@@ -573,10 +578,11 @@ then \`${bin} node shell <old>\`. The container is <old>.
 For a brain on an existing volume and for a brain that \`recreate\` renamed,
 the command prints a \`next:\` line. Run its \`agro update\` command in the
 brain, because an older agro in the home volume rejects the new host name.
-\`${bin} node destroy\` of a hand on such a
-volume removes the container and keeps the volume. \`${bin} node destroy\` of a
-brain removes its mounted home volume, <old>_workspace included, unless
---keep-volume is given. --volume applies only to docker hands.
+\`${bin} node destroy\` of a hand removes its
+mounted volume only when the volume labels name the hand. A volume without
+these labels stays. \`${bin} node destroy\` of a brain removes its mounted home
+volume, <old>_workspace included, unless --keep-volume is given.
+--volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
 brain container. A brain in a container reaches the hand at

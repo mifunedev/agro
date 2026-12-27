@@ -3484,10 +3484,10 @@ describe("agro hands create --desc", () => {
       if (first === "context") return ok("unix:///var/run/docker.sock\n");
       if (first === "ps") return ok("");
       if (first === "container" && second === "inspect") return { status: 1, stdout: "", stderr: "Error: No such container: x\n" };
-      if (first === "volume" && second === "inspect" && args[3] === "{{.Name}}") {
+      if (first === "volume" && second === "inspect" && args[3]?.includes("agro.hand.owner")) return ok("c0ffee\n");
+      if (first === "volume" && second === "inspect") {
         return { status: 1, stdout: "", stderr: "Error response from daemon: get x: no such volume\n" };
       }
-      if (first === "volume" && second === "inspect") return ok("c0ffee\n");
       if (first === "run") return ok(`${DOCKER_ID}\n`);
       if (first === "exec") return ok(`added 1 package\n${version}\n`);
       if (first === "port") return ok("127.0.0.1:49153\n");

@@ -798,7 +798,7 @@ describe("agro node destroy routes a registry name to the registry teardown and 
     hostProvider("console");
     const brain = vi.fn(async (ref: string) => ({
       ok: true as const,
-      value: { name: ref, id: "b1", container: ref, volume: `agro-hand-${ref}` },
+      value: { name: ref, id: "b1", container: ref, volume: `${ref}_workspace` },
     }));
     vi.mocked(hands.dockerHandProvider).mockImplementation(() => ({ brain }) as never);
     capturedStreams();
