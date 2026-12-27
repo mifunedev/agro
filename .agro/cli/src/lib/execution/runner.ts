@@ -67,7 +67,7 @@ function recoveryRoute(): string {
   if (invokedFromImage()) {
     return (
       `the sandbox image ships this CLI, so the node needs a new image; \`${bin} node recreate\` keeps the image; ` +
-      `for a docker brain, on the host: ${dockerBrainImageRoute(bin, "<name>")}; ` +
+      `for a docker brain, on the host: ${bin} update --version <target>, then ${dockerBrainImageRoute(bin, "<name>")}; ` +
       `for a console brain: ${consoleBrainImageRoute("<name>")}; ` +
       `the routes for each kind of node are in ${sourceDocsUrl("docs/lifecycle-commands.md")}#needs-image-a-release-that-needs-a-new-image`
     );

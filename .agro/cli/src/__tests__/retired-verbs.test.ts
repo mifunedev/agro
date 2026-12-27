@@ -116,7 +116,7 @@ const LIST_DOOR = "agro sandbox list: removed. List nodes with `agro node list`.
 const UPGRADE_DOOR =
   "agro sandbox upgrade: removed. `agro node recreate <name>` keeps the image of the node.\n" +
   "agro sandbox upgrade: to move a registry sandbox to a docker brain with a new image, run on the host: " +
-  "agro node destroy <name> --keep-volume, " +
+  "agro update --version <target>, then agro node destroy <name> --keep-volume, " +
   "then agro node create --provider docker --name <name> --profile brain --volume <volume>\n" +
   "agro sandbox upgrade: to get a new image for a docker brain, run on the host: agro update --version <target>, then " +
   "copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +

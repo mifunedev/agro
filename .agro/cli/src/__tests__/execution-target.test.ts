@@ -358,7 +358,7 @@ describe("requireLifecycleScript diagnostics", () => {
     expect(message).toContain("missing lifecycle script");
     expect(message).toContain(
       "the sandbox image ships this CLI, so the node needs a new image; `agro node recreate` keeps the image; " +
-        "for a docker brain, on the host: copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
+        "for a docker brain, on the host: agro update --version <target>, then copy the flags of the brain (spec, cpus, memory, and desc) from agro node list --json; " +
         "then agro node destroy <name> --provider docker --keep-volume, " +
         "then agro node create --provider docker --name <name> --profile brain --volume <volume>; " +
         "for a console brain: <name> is a console brain and keeps its image; " +
@@ -368,7 +368,8 @@ describe("requireLifecycleScript diagnostics", () => {
     );
     expect(message.trimEnd()).toMatch(/#needs-image-a-release-that-needs-a-new-image$/);
     expect(message).not.toContain("update` prints");
-    expect(message).not.toMatch(/agro update/);
+    expect(message.match(/agro update/g)).toEqual(["agro update"]);
+    expect(message.indexOf("agro update --version <target>")).toBeLessThan(message.indexOf("node destroy"));
     expect(message).not.toContain("node recreate <name>");
     expect(message).not.toMatch(/agro (sandbox|stop)\b/);
     expect(message).not.toContain("agro vendor");
