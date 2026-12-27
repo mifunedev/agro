@@ -68,14 +68,14 @@ agro --help
 
 ### 2. Create the sandbox
 
-`agro node create --provider docker --docker-socket` runs on the host and needs
+`agro node create --provider docker --profile brain` runs on the host and needs
 no project checkout.
 
 Create the brain, then enter it. See [Create the sandbox](docs/installation.md#create-the-sandbox).
 
 ```bash
 # Create a brain; replace <name> with your sandbox name
-agro node create --provider docker --name <name> --docker-socket
+agro node create --provider docker --name <name> --profile brain
 
 # Enter the sandbox
 agro node shell <name>

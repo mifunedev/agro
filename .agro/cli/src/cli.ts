@@ -139,7 +139,7 @@ Usage:
   ${bin} compose config         Print the resolved docker compose configuration
   ${bin} egress <args...>       Read the egress proxy log or reload its allowlist (log|reload)
   ${bin} workspace <args...>    Create and list host AGRO workspaces (create|list)
-  ${bin} node <args...>         Manage nodes (list|create|check|exec|fetch|fork|pause|resume|update|destroy|shell)
+  ${bin} node <args...>         Manage nodes (list|create|fork|recreate|update|pause|resume|destroy|describe|exec|fetch|check|lifecycle|shell)
   ${bin} auth <args...>         Sign in to agro-console (login|status|logout|token)
   ${bin} harness <args...>      Install and inspect agent CLI harnesses
   ${bin} tool <args...>         Install and inspect sandbox tooling

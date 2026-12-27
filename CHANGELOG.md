@@ -19,6 +19,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
+- Fix the README quickstart brain create to use `--profile brain` and list every `agro node` verb in `agro --help` ([#1859](https://github.com/mifunedev/agro/pull/1859)).
 - Accept a dedicated VM as an isolated node in `/supervisor`, resolve the harness root on each node, and map the Antigravity CLI monitor tools ([#1851](https://github.com/mifunedev/agro/pull/1851)).
 
 ## [0.56.0] - 2026-12-25
