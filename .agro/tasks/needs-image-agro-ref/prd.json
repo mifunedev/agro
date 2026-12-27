@@ -45,14 +45,15 @@
         "`CHANGELOG.md` has an entry under `## [Unreleased]` `### Fixed` that links #1810."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed by advisor: R05 block has no agro workspace create; with AGRO_REF set it fetches the ref inside in_sbx, checks out FETCH_HEAD detached, and passes only when HEAD equals the fetched commit, with ref=<AGRO_REF>@<sha7> in the detail; with AGRO_REF unset no git command runs; new remote-sandbox-suite case (worker: 1 failed before, passes after); bash -n exit 0; vitest remote-sandbox-suite, remote-sandbox, validate-agro-skill, node-user-resolution, sandbox-routing 70/70 exit 0; CHANGELOG Fixed links #1810. Reasoned: no live VM run (out of scope).",
       "dependsOn": [],
       "files": [
         ".agro/skills/validate-agro/checks/agro-rows.sh",
         ".agro/scripts/__tests__/remote-sandbox-suite.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "c746d2a0"
     },
     {
       "id": "US-003",
