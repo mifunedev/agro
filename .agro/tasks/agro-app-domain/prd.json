@@ -251,15 +251,16 @@
         "The run stops the fake console and deletes the temp home."
       ],
       "priority": 7,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: the built CLI ran each app and domain verb against a loopback fake console with a new temp home; the transcript records output and exit status, the four refusals, one pending probe, and the cleanup; the dummy token is absent from each captured output; ste-check exit 0. The transcript was rerun after the review repair. Reasoned: the CLI sends requests only to AGRO_CONSOLE_URL, because no socket trace ran.",
       "dependsOn": [
         "US-006"
       ],
       "files": [
         ".agro/tasks/agro-app-domain/evidence/manual-review.md"
       ],
-      "external": false
+      "external": false,
+      "commit": "8a9342ca"
     }
   ],
   "pr": 1867
