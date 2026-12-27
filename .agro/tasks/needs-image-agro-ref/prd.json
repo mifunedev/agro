@@ -21,7 +21,7 @@
       ],
       "priority": 1,
       "passes": true,
-      "notes": "Executed by advisor: self-upgrade.ts next lines state recreate keeps the image and name the brain move (destroy --keep-volume, create --profile brain --volume) and the hand route (fetch, destroy, create); hands.ts updateReport next and help carry the hand route; --json next pinned by hands.test.ts; docs/lifecycle-commands.md unchanged (hashed routing file, amended criterion; the /agro skill PR copies the text); tests fail-first reported by worker (5 failed on old source); CHANGELOG Fixed links #1814; typecheck exit 0; vitest self-upgrade, hands, docs-reference, docs, sandbox-routing 562/562 exit 0. Guard event: the hook blocked git restore of the worker uncommitted docs edits; the worker reverted them with Edit (disclosed; advisor instruction caused it).",
+      "notes": "Executed by advisor: self-upgrade.ts next lines state recreate keeps the image and name the brain move (destroy --keep-volume, create --profile brain --volume) and the hand route (fetch, destroy, create); hands.ts updateReport next and help carry the hand route; --json next pinned by hands.test.ts; docs/lifecycle-commands.md unchanged (hashed routing file, amended criterion; the /agro skill PR copies the text); tests fail-first reported by worker (5 failed on old source); CHANGELOG Fixed links #1814; typecheck exit 0; vitest self-upgrade, hands, docs-reference, docs, sandbox-routing 562/562 exit 0. Guard event: the hook blocked git restore of the worker uncommitted docs edits; the worker reverted them with Edit (disclosed; advisor instruction caused it). Round 1 (review of #1860): the hand route names the full create (--provider, --name, --project) and destroy --provider, and warns that destroy deletes the hand home; the agro update next steps add agro update --version <target> first; review finding \"R05 does not rebuild\" dropped (agro workspace create --ref only clones; R06 and R07 check systemd and restart). Advisor executed at fe76a809: typecheck 0; vitest 8 files 591/591 exit 0.",
       "dependsOn": [],
       "files": [
         ".agro/cli/src/commands/self-upgrade.ts",
@@ -31,7 +31,8 @@
         ".agro/cli/src/commands/__tests__/hands.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "41591600"
+      "commit": "fe76a809",
+      "rounds": 1
     },
     {
       "id": "US-002",
@@ -46,14 +47,15 @@
       ],
       "priority": 2,
       "passes": true,
-      "notes": "Executed by advisor: R05 block has no agro workspace create; with AGRO_REF set it fetches the ref inside in_sbx, checks out FETCH_HEAD detached, and passes only when HEAD equals the fetched commit, with ref=<AGRO_REF>@<sha7> in the detail; with AGRO_REF unset no git command runs; new remote-sandbox-suite case (worker: 1 failed before, passes after); bash -n exit 0; vitest remote-sandbox-suite, remote-sandbox, validate-agro-skill, node-user-resolution, sandbox-routing 70/70 exit 0; CHANGELOG Fixed links #1810. Reasoned: no live VM run (out of scope).",
+      "notes": "Executed by advisor: R05 block has no agro workspace create; with AGRO_REF set it fetches the ref inside in_sbx, checks out FETCH_HEAD detached, and passes only when HEAD equals the fetched commit, with ref=<AGRO_REF>@<sha7> in the detail; with AGRO_REF unset no git command runs; new remote-sandbox-suite case (worker: 1 failed before, passes after); bash -n exit 0; vitest remote-sandbox-suite, remote-sandbox, validate-agro-skill, node-user-resolution, sandbox-routing 70/70 exit 0; CHANGELOG Fixed links #1810. Reasoned: no live VM run (out of scope). Round 1: AGRO_REF quoted with printf %q (review nit); advisor executed at 716fb6df: bash -n exit 0; vitest suite in the 591/591 run.",
       "dependsOn": [],
       "files": [
         ".agro/skills/validate-agro/checks/agro-rows.sh",
         ".agro/scripts/__tests__/remote-sandbox-suite.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "c746d2a0"
+      "commit": "716fb6df",
+      "rounds": 1
     },
     {
       "id": "US-003",
