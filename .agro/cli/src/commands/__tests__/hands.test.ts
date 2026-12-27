@@ -3657,13 +3657,16 @@ describe("agro hands update", () => {
     "next (brain, on the host): agro update --version 0.50.0, then agro node destroy alpha --keep-volume, then agro node create --provider docker --name alpha --profile brain --volume <volume>\n" +
     "next (hand, from its brain): agro update --version 0.50.0, then agro node fetch alpha --project <owner>/<repo> for each project; " +
     "destroy deletes the hand home, so push or fetch any other work first; " +
+    "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
     "then agro node destroy alpha --provider <provider>, then agro node create --provider <provider> --name alpha --project <owner>/<repo>\n";
-  const NEXT =
-    "agro node fetch alpha --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
-    "then agro node destroy alpha --provider docker, then agro node create --provider docker --name alpha --project <owner>/<repo>; " +
+  const handNext = (hand: string, flags: string) =>
+    `agro node fetch ${hand} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
+    "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
+    `then agro node destroy ${hand} ${flags}, then agro node create ${flags} --name ${hand} --project <owner>/<repo>; ` +
     "agro node recreate keeps the image of the node";
+  const NEXT = handNext("alpha", "--provider docker");
 
-  function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}) {
+  function updating(reply: RunResult, down: { exedev?: boolean; docker?: boolean } = {}, extra: Partial<HandsDeps> = {}) {
     const updates: string[][] = [];
     const runner = fleetRunner(down);
     const run: LifecycleRunner = (cmd, args, opts) => {
@@ -3674,7 +3677,7 @@ describe("agro hands update", () => {
       }
       return runner.run(cmd, args, opts);
     };
-    return { ...fleet([{ status: 200, body: HANDS }], down, { run, version: BRAIN_VERSION }), runner, updates };
+    return { ...fleet([{ status: 200, body: HANDS }], down, { run, version: BRAIN_VERSION, ...extra }), runner, updates };
   }
 
   it("is a hands verb listed in the help", () => {
@@ -3715,12 +3718,21 @@ describe("agro hands update", () => {
     expect(f.stderr()).not.toContain("node recreate alpha");
   });
 
+  it("carries --operator into the destroy and the create of a console hand updated with --operator", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE }, {}, { readCredentials: credentials("agro_operator_secret") });
+    expect(await runHands(["update", "quiet-otter", "--operator", "--json"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("");
+    expect(f.updates).toHaveLength(1);
+    expect(JSON.parse(f.stdout()).next).toBe(handNext("quiet-otter", "--provider console --operator"));
+  });
+
   it("names the hand route and says recreate keeps the image in the help", () => {
     const help = handsHelp("agro");
     expect(help.replace(/\s+/g, " ")).toContain(
       "`next: agro node fetch <hand> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
+        "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
         "then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; " +
-        "agro node recreate keeps the image of the node`",
+        "agro node recreate keeps the image of the node`, and exits 1. With `--operator`, the destroy and the create carry `--operator`.",
     );
     expect(help).not.toMatch(/next: agro node recreate <hand>/);
   });

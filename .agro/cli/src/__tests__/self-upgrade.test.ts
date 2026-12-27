@@ -683,6 +683,7 @@ describe("self-upgrade — staged user-space install", () => {
         `next (brain, on the host): agro update --version 0.51.0, then agro node destroy ${name} --keep-volume, then agro node create --provider docker --name ${name} --profile brain --volume <volume>\n` +
         `next (hand, from its brain): agro update --version 0.51.0, then agro node fetch ${name} --project <owner>/<repo> for each project; ` +
         `destroy deletes the hand home, so push or fetch any other work first; ` +
+        `copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; ` +
         `then agro node destroy ${name} --provider <provider>, then agro node create --provider <provider> --name ${name} --project <owner>/<repo>\n`,
     );
     expect(s.err()).not.toContain(`node recreate ${name}`);

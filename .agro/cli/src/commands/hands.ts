@@ -314,9 +314,12 @@ Updates:
   When the hand needs a new image, it prints the NEEDS-IMAGE line and
   \`next: ${bin} node fetch <hand> --project <owner>/<repo> for each
   project; destroy deletes the hand home, so push or fetch any other work
-  first; then ${bin} node destroy <hand> --provider <provider>, then ${bin} node
-  create --provider <provider> --name <hand> --project <owner>/<repo>; ${bin}
-  node recreate keeps the image of the node\`, and exits 1. When the update on the
+  first; copy the flags of the hand (spec, profile, desc, and app options)
+  from ${bin} node list --json; then ${bin} node destroy <hand> --provider
+  <provider>, then ${bin} node create --provider <provider> --name <hand>
+  --project <owner>/<repo>; ${bin} node recreate keeps the image of the
+  node\`, and exits 1. With \`--operator\`, the destroy and the create carry
+  \`--operator\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -1898,16 +1901,23 @@ function remoteError(text: string): string {
     .join("\n");
 }
 
-function handImageRoute(bin: string, name: string, providerId: string): string {
+interface HandRoute {
+  providerId: HandProviderId;
+  operator: boolean;
+}
+
+function handImageRoute(bin: string, name: string, route: HandRoute): string {
+  const flags = `--provider ${route.providerId}${route.operator ? " --operator" : ""}`;
   return (
     `${bin} node fetch ${name} --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; ` +
-    `then ${bin} node destroy ${name} --provider ${providerId}, then ${bin} node create --provider ${providerId} --name ${name} --project <owner>/<repo>`
+    `copy the flags of the hand (spec, profile, desc, and app options) from ${bin} node list --json; ` +
+    `then ${bin} node destroy ${name} ${flags}, then ${bin} node create ${flags} --name ${name} --project <owner>/<repo>`
   );
 }
 
 function updateReport(
   name: string,
-  providerId: HandProviderId,
+  route: HandRoute,
   target: string,
   command: string,
   result: RunResult,
@@ -1929,7 +1939,7 @@ function updateReport(
       to: target,
       status: "needs-image",
       error: `NEEDS-IMAGE: ${refused[1]}; ${name} runs ${refused[2]}; nothing changed`,
-      next: `${handImageRoute(bin, name, providerId)}; ${bin} node recreate keeps the image of the node`,
+      next: `${handImageRoute(bin, name, route)}; ${bin} node recreate keeps the image of the node`,
     };
   }
   const error = remoteError(stderr) || remoteError(stdout) || `${command} exited ${result.status ?? result.error?.code ?? "without a status"}`;
@@ -1948,7 +1958,7 @@ function updateLines(report: UpdateReport): { stdout: string } | { stderr: strin
 function updateHand(
   io: HandsIO,
   deps: HandsDeps,
-  providerId: HandProviderId,
+  route: HandRoute,
   provider: HandProvider,
   hand: Hand,
   json: boolean,
@@ -1963,7 +1973,7 @@ function updateHand(
   const command = `${REMOTE_BIN} update --version ${deps.version}`;
   const remote = provider.remoteCommand(shellQuote([REMOTE_BIN, "update", "--version", deps.version]));
   const result = deps.run("ssh", [...sshOptions(hand), "--", target.sshDest, remote], { stdio: "capture" });
-  const report = updateReport(handName(hand), providerId, deps.version, command, result, bin);
+  const report = updateReport(handName(hand), route, deps.version, command, result, bin);
   if (json) io.stdout(`${JSON.stringify(report)}\n`);
   else {
     const lines = updateLines(report);
@@ -1977,7 +1987,7 @@ async function runUpdate(
   tokens: string[],
   io: HandsIO,
   deps: HandsDeps,
-  providerId: HandProviderId,
+  route: HandRoute,
   provider: HandProvider,
   prefix: string,
   bin: string,
@@ -1986,7 +1996,7 @@ async function runUpdate(
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const resolved = await provider.resolve(parsed.ref);
   if (!resolved.ok) return failed(io, prefix, resolved.error);
-  return updateHand(io, deps, providerId, provider, resolved.value, tokens.includes("--json"), prefix, bin);
+  return updateHand(io, deps, route, provider, resolved.value, tokens.includes("--json"), prefix, bin);
 }
 
 async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, operator: boolean, prefix: string, bin: string) {
@@ -1994,12 +2004,13 @@ async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, oper
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const found = await findOnAnyProvider(parsed.ref, io, deps, operator, prefix);
   if (found === undefined) return 1;
+  const route = { providerId: found.provider, operator };
   if (found.provider !== "console") {
-    return updateHand(io, deps, found.provider, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
+    return updateHand(io, deps, route, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
   }
   const session = openConsoleOrReport(io, deps, operator, prefix);
   if (!session.ok) return 2;
-  return updateHand(session.io, deps, found.provider, session.provider, found.hand, tokens.includes("--json"), prefix, bin);
+  return updateHand(session.io, deps, route, session.provider, found.hand, tokens.includes("--json"), prefix, bin);
 }
 
 async function runDestroy(tokens: string[], io: HandsIO, deps: HandsDeps, provider: HandProvider, prefix: string) {
@@ -2338,6 +2349,6 @@ export async function runHands(
   if (verb === "fork") return runFork(rest, safe, providerId, provider, prefix);
   if (verb === "exec") return runExec(rest, safe, deps, provider, prefix, bin);
   if (verb === "fetch") return runFetch(rest, safe, deps, provider, prefix);
-  if (verb === "update") return runUpdate(rest, safe, deps, providerId, provider, prefix, bin);
+  if (verb === "update") return runUpdate(rest, safe, deps, { providerId, operator: flag.operator }, provider, prefix, bin);
   return runAction(verb, rest, safe, provider, prefix);
 }
