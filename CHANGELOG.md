@@ -20,7 +20,7 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 
 ### Fixed
 
-- Print the size of the kept CPU and memory limits in `agro node recreate` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
+- Print the size of the kept CPU and memory limits in `agro node recreate` and `agro node fork` ([#1871](https://github.com/mifunedev/agro/pull/1871)).
 
 ## [0.57.0] - 2026-12-26
 

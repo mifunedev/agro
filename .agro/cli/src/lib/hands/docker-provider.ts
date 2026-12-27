@@ -1374,7 +1374,8 @@ export function createDockerProvider(deps: DockerDeps): DockerHandProvider {
     if (!copied.ok) return abandon(forkPlan, created, copied.error);
     const started = startAdmitted(forkPlan, image, created);
     if (!started.ok) return started;
-    return { ok: true, value: { hand: describe(started.value), job: null } };
+    const hand = { ...describe(started.value), size: sizeLabel(forkPlan.spec, forkPlan) };
+    return { ok: true, value: { hand, job: null } };
   }
 
   async function recreate(

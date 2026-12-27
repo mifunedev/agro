@@ -1681,7 +1681,7 @@ describe("docker provider lifecycle verbs", () => {
   it("fork without size flags gives the fork the measured limits of the source", async () => {
     const argv = withLimits(runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE), "3", "6g");
     const { provider, calls } = setup(sourceN8({ [limits(ID)]: measured(3, 6), [key(...argv)]: ok(`${ID2}\n`) }));
-    expect((await provider.fork("alpha", { name: "copy" }, silent)).ok).toBe(true);
+    expect(await provider.fork("alpha", { name: "copy" }, silent)).toMatchObject({ ok: true, value: { hand: { size: "3c/6g" } } });
     expect(dockerRuns(calls).at(-1)).toEqual(argv);
     expect(limitsOf(argv)).toEqual(["--memory", "6g", "--memory-swap", "6g", "--cpus", "3"]);
     expect(argv).toContain("agro.hand.spec=n8");
@@ -1690,7 +1690,7 @@ describe("docker provider lifecycle verbs", () => {
   it("fork --spec n8 gives the fork the n8 table values and reads no source limits", async () => {
     const argv = runArgv("copy", "n8", ["-p", "127.0.0.1::22"], FORK_IMAGE);
     const { provider, calls } = setup(forkScript({ [limits(ID)]: measured(1, 2), [key(...argv)]: ok(`${ID2}\n`) }));
-    expect((await provider.fork("alpha", { name: "copy", spec: "n8" }, silent)).ok).toBe(true);
+    expect(await provider.fork("alpha", { name: "copy", spec: "n8" }, silent)).toMatchObject({ ok: true, value: { hand: { size: "n8" } } });
     expect(dockerRuns(calls).at(-1)).toEqual(argv);
     expect(limitsOf(argv)).toEqual(["--memory", "8g", "--memory-swap", "8g", "--cpus", "4"]);
     expect(calls.some((c) => c.args.join(" ") === limits(ID).slice(7))).toBe(false);

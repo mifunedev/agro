@@ -2129,7 +2129,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
     expect(help).toContain("agro node destroy <old> --keep-volume");
     expect(help).not.toContain("agro destroy <old>");
     expect(help).toContain(
-      "`agro node destroy` of a hand keeps a\nvolume that --volume mounted, also after a recreate and with matching volume\nlabels. `agro node destroy` of a brain removes its mounted home volume,\n<old>_workspace included, unless --keep-volume is given.",
+      "`agro node destroy` of a hand keeps a volume that --volume mounted, also\nafter a recreate and with matching volume labels. `agro node destroy` of a\nbrain removes its mounted home volume, <old>_workspace included, unless\n--keep-volume is given.",
     );
   });
 
@@ -2148,7 +2148,7 @@ describe("agro hands create --volume: move an agro-sbx brain", () => {
   });
 
   it("documents that a destroy without a container keeps the volume in the help", () => {
-    expect(handsHelp("agro")).toContain("Without a container, `destroy` keeps the\nhand volume and exits 1.");
+    expect(handsHelp("agro")).toContain("Without a container, `destroy` keeps the hand volume and\nexits 1.");
   });
 });
 

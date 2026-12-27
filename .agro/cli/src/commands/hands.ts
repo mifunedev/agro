@@ -474,10 +474,10 @@ name matches no VM; run them from the brain host.
 
 docker hands:
 <hand> is a hand name. A new name has 2 to 40 characters.
-A hand is the container <name> with the labels
-${HAND_LABEL} and agro.hand.name=<name> on the Docker host of the brain. The
-container name and the host name equal the hand name. The default home
-volume is <name>_workspace. An older CLI named the container and the volume
+A hand is the container <name> with the labels ${HAND_LABEL} and
+agro.hand.name=<name> on the Docker host of the brain. The container name and
+the host name equal the hand name. The default home volume is
+<name>_workspace. An older CLI named the container and the volume
 ${HAND_PREFIX}<name>. The verbs find that legacy container by <name>, and
 \`recreate\` renames it to <name>. The volume keeps its name. \`list\` shows
 only labeled containers. The verbs need no console token. They exit 2 when
@@ -506,8 +506,8 @@ mounts. The fork keeps the CPU and memory limits of the source unless
 \`destroy\` runs \`docker rm -f\` and asks for confirmation unless --yes is
 given. It also removes the mounted home volume when the volume labels
 ${HAND_LABEL} and agro.hand.name=<name> name the hand and --volume did
-not mount it. Without a container, \`destroy\` keeps the
-hand volume and exits 1.
+not mount it. Without a container, \`destroy\` keeps the hand volume and
+exits 1.
 For a brain, \`destroy\` asks for the typed brain name instead, and
 \`docker volume rm\` removes its home volume. Without a terminal, it exits 1
 unless --yes is given. --keep-volume keeps the home volume of a brain and
@@ -579,12 +579,12 @@ files stay. To move an agro-sbx brain to mifunetu, run on the host:
 then \`${bin} node shell <old>\`. The container is <old>.
 For a brain on an existing volume, for a brain that \`recreate\` renamed, and
 for each \`recreate --profile brain\`, the command prints a \`next:\` line.
-Run its \`agro update\` command in the
-brain, because an older agro in the home volume rejects the new host name.
-\`${bin} node destroy\` of a hand keeps a
-volume that --volume mounted, also after a recreate and with matching volume
-labels. \`${bin} node destroy\` of a brain removes its mounted home volume,
-<old>_workspace included, unless --keep-volume is given.
+Run its \`agro update\` command in the brain, because an older agro in the
+home volume rejects the new host name.
+\`${bin} node destroy\` of a hand keeps a volume that --volume mounted, also
+after a recreate and with matching volume labels. \`${bin} node destroy\` of a
+brain removes its mounted home volume, <old>_workspace included, unless
+--keep-volume is given.
 --volume applies only to docker hands.
 
 Guards: no verb touches a container without the ${HAND_LABEL} label or the
