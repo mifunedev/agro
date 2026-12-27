@@ -158,10 +158,11 @@ None
 
 1. **The prefix hid a Docker limit.** Docker refuses a container name of 1 character. Evidence: code review 1. Outcome: fixed in this PR.
 2. **A same-name mount changed the meaning of `destroy`.** The labels alone let `destroy` of a hand delete a volume that the operator kept. Evidence: code review 1 and section K of `evidence/live.log`. Outcome: fixed in this PR.
-3. **A graduated hand can hold an old CLI under a plain name.** The first `next:` rule covered only a rename. Evidence: code review 1. Outcome: fixed in this PR.
-4. **The name `<container>.<network>` is a Docker feature.** Podman can lack it. Evidence: code review 1. Outcome: fixed in this PR with an explicit network alias. Nobody tested Podman.
-5. **`recreate` and `fork` printed the spec name for custom limits.** The limits stayed. Evidence: the first live run. Outcome: fixed in this PR.
-6. **An ADR without a test did not hold.** ADR #1710 removed the prefix, and later work kept the prefix. Outcome: fixed in this PR, because tests now pin the name for each profile.
-7. **CLI 0.57.0 names a wrong remedy in a renamed brain.** A shipped version cannot change. Outcome: dropped, because the `next:` line and the docs name the correct remedy.
-8. **The Slack supervisor tests leave processes behind.** About 48 processes stay after each full run. Outcome: dropped, because the defect is test tooling outside this change.
-9. **An edit of a hashed instruction file needs a paid replay.** Outcome: dropped, because `sandbox-routing.test.ts` requires a current record. The replay runs one time, after the last text edit.
+3. **An older CLI can mount a volume of the new form.** That CLI writes no mount label, so `destroy` deleted a kept volume. Evidence: grading round 2, a reproduction on real containers, and section Q of `evidence/live.log`. Outcome: fixed in this PR.
+4. **A graduated hand can hold an old CLI under a plain name.** The first `next:` rule covered only a rename. Evidence: code review 1. Outcome: fixed in this PR.
+5. **The name `<container>.<network>` is a Docker feature.** Podman can lack it. Evidence: code review 1. Outcome: fixed in this PR with an explicit network alias. Nobody tested Podman.
+6. **`recreate` and `fork` printed the spec name for custom limits.** The limits stayed. Evidence: the first live run. Outcome: fixed in this PR.
+7. **An ADR without a test did not hold.** ADR #1710 removed the prefix, and later work kept the prefix. Outcome: fixed in this PR, because tests now pin the name for each profile.
+8. **CLI 0.57.0 names a wrong remedy in a renamed brain.** A shipped version cannot change. Outcome: dropped, because the `next:` line and the docs name the correct remedy.
+9. **The Slack supervisor tests leave processes behind.** About 48 processes stay after each full run. Outcome: dropped, because the defect is test tooling outside this change.
+10. **An edit of a hashed instruction file needs a paid replay.** Outcome: dropped, because `sandbox-routing.test.ts` requires a current record. The replay runs one time, after the last text edit.

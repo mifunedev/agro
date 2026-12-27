@@ -35,3 +35,21 @@ Rejected gaps:
 - A restore refuses with the Docker error when an unrelated container has the original name. The error names that container, and nothing changes.
 - A kept volume with labels of the same hand on a container of CLI 0.57.0. That CLI refused such a mount.
 - A brain with a host name that differs from its container name. The operator must set that name by hand, and the pattern is older than this PR.
+
+## Round 2
+
+Revision: `90213f8e`.
+
+| Grader | Score | C1 | C2 | C3 | C4 | C5 | C6 | C7 |
+|---|---|---|---|---|---|---|---|---|
+| G1 | 0.957 | 1.000 | 0.980 | 0.900 | 0.950 | 0.950 | 0.950 | 1.000 |
+| G2 | 0.949 | 0.970 | 0.950 | 0.960 | 0.920 | 0.930 | 0.930 | 0.970 |
+| G3 | 0.945 | 0.970 | 0.930 | 0.950 | 0.920 | 0.930 | 0.940 | 1.000 |
+
+Mean: 0.950. Spread: 0.012. Delta: -0.005. Outcome: `STOP-CONVERGED`.
+
+## Post-final edit (ungraded)
+
+Revision: `a803e6ba`. Defect: `destroy` deleted a kept `<name>_workspace` volume that CLI 0.57.0 mounted (`docker-provider.ts:1575` at `90213f8e`). The advisor reproduced the defect on real containers, and section Q of `evidence/live.log` shows the fix.
+The same commit rewrites one changelog entry that credited this PR with an older remedy.
+Reason for no graded round: a code review of the fix replaces the round.

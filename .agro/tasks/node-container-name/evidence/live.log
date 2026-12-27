@@ -13,7 +13,7 @@ name: ncn-new
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 57657
+ssh port: 62018
 exit=0
 
 $ docker ps --filter name=ncn- --format {{.Names}}
@@ -37,7 +37,7 @@ name: ncn-old
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 57665
+ssh port: 62028
 exit=0
 
 $ docker exec -u mifune agro-hand-ncn-old sh -c echo kept-b > ~/marker
@@ -60,7 +60,7 @@ name: ncn-old
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 57674
+ssh port: 62040
 exit=0
 
 $ docker ps -a --filter name=ncn-old --format {{.Names}} {{.Status}}
@@ -77,7 +77,7 @@ exit=0
 == C collision
 
 $ docker run -d --name ncn-busy --entrypoint sleep ghcr.io/mifunedev/mifunetu:0.57.0 infinity
-8ee25844cf6107ed1a9668804895bf0e64d3301da7603acb435dd569b7e08bbd
+8efe23b7515a2df000e0060ce9f81573108c9d439336daa0e3901a965e50444d
 exit=0
 
 $ agro-pr node create --provider docker --name ncn-busy --cpus 1 --memory 1g
@@ -114,7 +114,7 @@ name: ncn-new
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 57677
+ssh port: 62042
 home volume: ncn-new_workspace
 exit=0
 
@@ -132,7 +132,7 @@ name: ncn-brain
 status: running
 size: 2c/2g
 ssh host: 127.0.0.1
-ssh port: 58727
+ssh port: 62043
 docker socket: mounted
 harness: claude
 exit=0
@@ -149,7 +149,7 @@ name: ncn-brain
 status: running
 size: 2c/2g
 ssh host: 127.0.0.1
-ssh port: 63713
+ssh port: 59422
 docker socket: mounted
 harness: claude
 home volume: ncn-brain_workspace
@@ -221,7 +221,7 @@ name: ncn-brain
 status: running
 size: 2c/2g
 ssh host: 127.0.0.1
-ssh port: 63724
+ssh port: 59435
 docker socket: mounted
 harness: claude
 home volume: ncn-brain_workspace
@@ -236,7 +236,7 @@ name: ncn-brain
 status: running
 size: 2c/2g
 ssh host: 127.0.0.1
-ssh port: 63729
+ssh port: 59439
 docker socket: mounted
 next: run agro update --version 0.57.0 in the brain ncn-brain, because an older agro in its home volume rejects the new host name
 exit=0
@@ -259,11 +259,11 @@ name: ncn-fork
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 63734
+ssh port: 59444
 exit=0
 
 $ docker inspect ncn-fork --format name={{.Name}} host={{.Config.Hostname}} volume={{range .Mounts}}{{.Name}}{{end}} image={{.Config.Image}}
-name=/ncn-fork host=ncn-fork volume=ncn-fork_workspace image=agro-hand-ncn-fork:fork-45d319
+name=/ncn-fork host=ncn-fork volume=ncn-fork_workspace image=agro-hand-ncn-fork:fork-11e3ad
 exit=0
 
 $ agro-pr node exec ncn-fork --provider docker -- cat marker
@@ -277,7 +277,7 @@ exit=1
 == K destroy keeps a volume that --volume mounted
 
 $ docker volume inspect ncn-new_workspace --format {{json .Labels}}
-{"agro.hand":"1","agro.hand.name":"ncn-new","agro.hand.owner":"4d126e"}
+{"agro.hand":"1","agro.hand.name":"ncn-new","agro.hand.owner":"831f51"}
 exit=0
 
 $ agro-pr node recreate ncn-new --provider docker
@@ -285,7 +285,7 @@ name: ncn-new
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 63748
+ssh port: 59455
 exit=0
 
 $ agro-pr node destroy ncn-new --provider docker --yes
@@ -325,15 +325,6 @@ exit=0
 
 $ docker image ls --filter reference=agro-hand-ncn-* -q
 exit=0
-== M inventory before the run and after the cleanup
-$ docker ps -a, docker volume ls, docker image ls: entry count and sha256 of the list
-before c: 5 174d5beb3ed43881
-after c: 5 174d5beb3ed43881
-before v: 103 9775602d664e61f4
-after v: 103 9775602d664e61f4
-before i: 15 6594c79e84c17aa8
-after i: 15 6594c79e84c17aa8
-c is containers, v is volumes, i is images
 == N restore of an interrupted recreate
 
 $ agro node create --provider docker --name ncn-int --cpus 1 --memory 1g
@@ -341,7 +332,7 @@ name: ncn-int
 status: running
 size: 1c/1g
 ssh host: 127.0.0.1
-ssh port: 59628
+ssh port: 59459
 exit=0
 
 $ docker exec -u mifune agro-hand-ncn-int sh -c echo kept-n > ~/marker
@@ -364,7 +355,7 @@ exit=0
 == O recreate refuses a taken name
 
 $ docker run -d --name ncn-int --entrypoint sleep ghcr.io/mifunedev/mifunetu:0.57.0 infinity
-fd941c0ed42f750a9e35b65576576593b07ba5956ef649e2ce79374ba3efae82
+2a8f7c17fccd5120b4416f22b2dc30f2e2d75ed2feb5c46c76642302e48fbb29
 exit=0
 
 $ agro-pr node recreate ncn-int --provider docker
@@ -402,10 +393,70 @@ exit=0
 $ agro-pr node destroy ncn-int --provider docker --yes
 destroyed ncn-int
 exit=0
-== P inventory before and after sections N and O
+== Q CLI 0.57.0 mounts a volume of the new CLI
+
+$ agro-pr node create --provider docker --name ncn-mix --cpus 1 --memory 1g
+name: ncn-mix
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 59473
+exit=0
+
+$ docker rm -f ncn-mix
+ncn-mix
+exit=0
+
+$ agro node create --provider docker --name ncn-mix --volume ncn-mix_workspace --cpus 1 --memory 1g
+name: ncn-mix
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 59483
+home volume: ncn-mix_workspace
+exit=0
+
+$ agro-pr node destroy ncn-mix --provider docker --yes
+destroyed ncn-mix
+exit=0
+
+$ docker volume ls -q --filter name=ncn-mix
+ncn-mix_workspace
+exit=0
+
+$ agro node create --provider docker --name ncn-mix --volume ncn-mix_workspace --cpus 1 --memory 1g
+name: ncn-mix
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 59485
+home volume: ncn-mix_workspace
+exit=0
+
+$ agro-pr node recreate ncn-mix --provider docker
+name: ncn-mix
+status: running
+size: 1c/1g
+ssh host: 127.0.0.1
+ssh port: 59487
+exit=0
+
+$ agro-pr node destroy ncn-mix --provider docker --yes
+destroyed ncn-mix
+exit=0
+
+$ docker volume ls -q --filter name=ncn-mix
+ncn-mix_workspace
+exit=0
+
+$ docker volume rm ncn-mix_workspace
+ncn-mix_workspace
+exit=0
+== R inventory before the run and after the cleanup
 before c: 5 174d5beb3ed43881
 after c: 5 174d5beb3ed43881
 before v: 103 9775602d664e61f4
 after v: 103 9775602d664e61f4
 before i: 15 6594c79e84c17aa8
 after i: 15 6594c79e84c17aa8
+c is containers, v is volumes, i is images

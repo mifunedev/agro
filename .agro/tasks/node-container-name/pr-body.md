@@ -36,7 +36,7 @@ US-003 stays unchecked, because its routing record needs the replay that the ope
 
 `agro-pr` is `node .agro/cli/dist/agro.js` after `pnpm run build` on this branch. Each step runs on the Docker host, local. The full output is in [live.log](https://github.com/mifunedev/agro/blob/HEADSHA/.agro/tasks/node-container-name/evidence/live.log?raw=true).
 
-Steps A to D match sections A to D of `live.log`. Section C shows the refusal of step A2 with other names. Section K shows the `destroy` of step D, after an extra `recreate`. Sections N and O show an interrupted recreate and a taken name. The live run used the build of `39ce6c6f`. No later commit changes product code. Step E matches section E, and its cleanup and step F match section L.
+Steps A to D match sections A to D of `live.log`. Section C shows the refusal of step A2 with other names. Section K shows the `destroy` of step D, after an extra `recreate`. Sections N and O show an interrupted recreate and a taken name. Section Q shows a volume that CLI 0.57.0 mounted. The live run used the build of `a803e6ba`. Step E matches section E, and its cleanup and step F match section L.
 
 **A. A new node**
 
@@ -157,14 +157,14 @@ No decision stays open.
 - `pnpm run lint`: exit 0. The root script prints `No root lint configured`.
 - `pnpm run typecheck`: exit 0.
 - `pnpm run build`: exit 0.
-- `pnpm test`: 5802 passed, 8 skipped, 1 failed. The failure is the routing record of `sandbox-routing.test.ts`. The approved replay runs after the grading.
+- `pnpm test`: 5807 passed, 8 skipped, 1 failed. The failure is the routing record of `sandbox-routing.test.ts`. The approved replay runs after the grading.
 - Unit tests, without a live run: a renamed legacy hand in container mode, with its new SSH host and the `fetch` remedy. Also `destroy` of a hand from CLI 0.57.0, which has no mount label.
-- `/code-review high`: pass 1 gave 4 findings, and this PR fixes each one. Pass 2 at `39ce6c6f` gave no finding.
+- `/code-review high`: pass 1 gave 4 findings, and this PR fixes each one. Pass 2 at `39ce6c6f` gave no finding. The grading then found one path that deleted a kept volume, and `a803e6ba` fixes it. PASS3
 - Live run on Docker: each section passed, and the lists of containers, volumes, and images are equal before and after.
 
 ## Lessons
 
-- Fixed in this PR: the 1-character name limit, the kept volume in `destroy`, the `next:` line for a graduated hand, the network alias, the printed size, and tests that pin the names of ADR #1710.
+- Fixed in this PR: the 1-character name limit, the kept volume in `destroy`, the kept volume that CLI 0.57.0 mounted, the `next:` line for a graduated hand, the network alias, the printed size, and tests that pin the names of ADR #1710.
 - Dropped: the wrong remedy text in the shipped CLI 0.57.0, because a shipped version cannot change.
 - Dropped: processes that the Slack supervisor tests leave behind, because the defect is test tooling outside this change.
 - Dropped: the paid replay after an edit of a hashed file, because `sandbox-routing.test.ts` requires a current record. That repository rule is not an open decision.

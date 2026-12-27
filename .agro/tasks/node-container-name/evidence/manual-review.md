@@ -1,6 +1,6 @@
 # Manual review of the docker node name change
 
-The advisor ran each command on the host against real Docker containers. `agro-pr` is the CLI built from commit `39ce6c6f`. `agro` is the released CLI 0.57.0.
+The advisor ran each command on the host against real Docker containers. `agro-pr` is the CLI built from commit `a803e6ba`. `agro` is the released CLI 0.57.0.
 The file `live.log` in this directory holds the full output. Each section letter below names the same section of that file.
 
 | Section | Observed result | Exit status |
@@ -19,8 +19,9 @@ The file `live.log` in this directory holds the full output. Each section letter
 | L | The cleanup removes each test container, volume, and fork image | 0 |
 | N | `recreate` restores `agro-hand-ncn-int` from the backup `agro-hand-ncn-int-recreate-old` | 0 |
 | O | `recreate ncn-int` refuses while an unrelated container has that name, and both containers stay. After the removal of that container, `recreate` gives `ncn-int` on the same volume with the marker file | 1, then 0 |
+| Q | CLI 0.57.0 mounts the kept volume `ncn-mix_workspace`. `destroy` keeps that volume, also after a `recreate` | 0 |
 
-Section M records the entry count and the hash of the lists of containers, volumes, and images before the run and after the cleanup. Each pair is equal. Section P records the same lists for sections N and O.
+Section R records the entry count and the hash of the lists of containers, volumes, and images before the run and after the cleanup. Each pair is equal.
 The operator approved the creation and the deletion of the test brain `ncn-brain` on 2026-12-27.
 
 The run does not cover Podman.
