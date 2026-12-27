@@ -218,6 +218,11 @@ Follow these thumbnail craft rules:
   so brand identity stays unmistakable in small mobile feeds.
 - Use concrete developer-owned phrasing (for example, `"for your coding
   agents"`) instead of generic `"AI"` phrasing.
+- Write `"zero"` instead of bare `"0"` on its own in headlines, captions, and
+  thumbnails (for example, `"Zero public IPs"` instead of `"0 public IPs"`).
+  Keep `"$0"` for currency.
+- When writing social or publish captions with emojis, blend two or three
+  tasteful emojis with clean typographic separators (`•`, `—`, `→`, `·`).
 - Link `/tmp/<slug>/fonts/fonts.css` and expose `window.loadAllFonts()` plus
   `window.renderThumbnail(index)` returning `canvas.toDataURL("image/png").split(",")[1]`.
 - Inspect every generated PNG with `read_file` before publishing.
