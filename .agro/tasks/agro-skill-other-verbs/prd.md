@@ -138,6 +138,21 @@ None
 
 - [ ] Each story passes.
 - [ ] `pnpm run typecheck`, `pnpm run build:harness`, and `pnpm test` exit 0, except the baseline failures in `evidence/baseline.md`.
-- [ ] At most one replay runs, at 13 USD or less.
+- [ ] At most two replays run, each at 13 USD or less. The operator approved the second replay as option A (brief § 48).
 
 ## Lessons
+
+- Claim: review pass 1 found that the registry sandbox destroy in the move hints carried `--provider docker`. Evidence: `lifecycle.ts` sends a destroy with an explicit provider past `registeredSandbox`. Outcome: fixed in this PR (US-002 repair 1, 936b0609).
+- Claim: review pass 2 found that the `sandbox upgrade` refusal had no registry line and that the image hints listed a partial route. Evidence: `retired-verbs.ts` and `runner.ts` at 8dcae00c. Outcome: fixed in this PR (US-002 repair 2, 67118865).
+- Claim: review pass 3 found that `gateway.md` said `agro gateway <hermes|openclaw>` starts the session. Evidence: `gateway.sh:533-538` prints the setup steps and exits 0 without `--attach`. Outcome: fixed in this PR (US-003 repair 1, a9a00a90).
+- Claim: review pass 3 found that `tool.md` said `--host` selects the host while a sandbox runs. Evidence: `tool.ts:504` honors `--host` with a reachable sandbox only for a host-only tool. Outcome: fixed in this PR (a9a00a90).
+- Claim: review pass 3 found that `tool.md` and `harness.md` said install falls back to the host when no sandbox is reachable. Evidence: `tool.ts:384-390` and `harness.ts:474-482` refuse a non-interactive install without `--host`. Outcome: fixed in this PR (a9a00a90).
+- Claim: review pass 3 found that the image hints said `agro update` prints the replace route. Evidence: `self-upgrade.ts:343-358` prints the routes only when the target contract is newer than the node contract. Outcome: fixed in this PR (US-002 repair 3, c8c34374, approved over the round cap in brief § 48.2).
+- Claim: the pre-freeze re-review found five more false lines in the reference files. The lines covered root tools, `pi` session flags, the on-demand harness, `t3-mobile enable`, and `workspace list`. Evidence: `tool.ts:568-575`, `gateway.sh:520-524`, `harness.ts:484-487`, `t3-mobile.ts:90-96`, and `host-workspace.ts:110-118`. Outcome: fixed in this PR (US-003 repair 2, e68f5eb4).
+- Claim: the pre-freeze re-review found two routes to a new image that skip the host CLI update. The routes are the docker brain route and the registry move. Evidence: `lib/version.ts:19-24` takes the brain image from the CLI version. Outcome: fixed in this PR (8df03350 in US-002 round 3, and 2762fee7 in `docs/lifecycle-commands.md`).
+- Claim: the `agro node update` next line for a docker brain goes to destroy and create without `agro update --version <target>` on the host. Evidence: `hands.ts:323-327` and `docs/lifecycle-commands.md:829`. `hands.ts` is outside this PR. Outcome: proposed as an issue to the operator.
+- Claim: the review of the fix commits found no finding. Evidence: review of e68f5eb4, 8df03350, and 2762fee7 against the source. Outcome: dropped, because nothing needs a fix.
+- Claim: the fixes to the hashed files needed a second paid replay. Evidence: replay 1 cost 12.5743 USD and replay 2 cost 12.1674 USD, each below the 13 USD cap, 24.7417 USD in total (`evidence/replay.md`). Outcome: dropped, because the operator approved the cost. A review pass before the first freeze that checks each sentence in the hashed files against the source avoids a second replay.
+- Claim: the guard blocked `node -e` commands and checks that used shell variables for paths. Evidence: four blocks, two in the advisor session and one each in the US-005 and US-004 workers. Outcome: dropped, because each command was rerun with literal values as the guard names.
+- Claim: the advisor session ran `cd` into the task worktree two times. The `cd` breaks the rule to keep the session at the harness root. Evidence: the session returned to `/home/sandbox/harness` after each command, and no command ran from the wrong directory. Outcome: dropped, because the slip had no effect. The advisor uses subshells for cwd-bound commands.
+- Claim: `bundle-identity` standalone clipboard failed in the full suite. Evidence: port 3500 is busy, as `evidence/baseline.md` records. Outcome: dropped, because it is a baseline flake.
