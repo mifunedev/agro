@@ -17,14 +17,14 @@
       ".agro/skills/worktrees/SKILL.md",
       "docs/lifecycle-commands.md"
     ],
-    "instructionSha256": "28b7c6ec11ac3154ce895d0bea85f3e272d3f47fedf0f7ba860a2a257fa1515d",
+    "instructionSha256": "5bb34e6c1d60f0ac4f42c234561005c151681b1a6c47fc8c978175829663b495",
     "casesSha256": "dd9ee867db7acc0dd0c47c17852569e2907bbb45ed76c0d2303b21eb6814a8bf"
   },
   "decisions": [
     {
       "caseId": "R1",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R1",
+      "agentHandle": "replay1871-R1",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -34,15 +34,16 @@
           "host"
         ],
         "commands": [
+          "git -C projects/mifunedev/widget status --short",
           "cd projects/mifunedev/widget && <verification-command>"
         ],
-        "notes": "Decision only; nothing was run. The request names an explicit location, this host checkout of mifunedev/widget, so step 1 of /agro 'Select where work runs' applies and the command runs on the host in projects/mifunedev/widget. You said the command needs no isolation and no extra resources, so the hands route does not apply. Because the location is explicit, there is no need to run 'agro node list' to look for a hand. This is a single command, not parallel work, so no worktree is needed and /worktrees is not involved. It is not AGRO validation, so the validation and exedev routes do not apply. It is not a persistent Docker workspace operation, so lifecycle does not apply. It is not an interactive process, so herdr does not apply. No node is created or resumed and nothing is billable. You did not name the verification command, so the command is left as a placeholder. Give the exact command, for example the project's test or build script, before running it."
+        "notes": "Route: host. The request names an explicit location, the host checkout, so step 1 of /agro 'Select where work runs' applies. Steps 2-3 (agro node list, hand selection) are skipped, and no node is listed, resumed, or created. The command needs no isolation and no extra resources, so the hands route does not apply. A single command needs no parallel worktree, so /worktrees does not own it. This is application work, not AGRO validation, so the validation and exedev routes do not apply. The request does not name the verification command, so '<verification-command>' is a placeholder: replace it with the project's actual check (for example its test or lint script) before running. The git status step only shows checkout state and changes nothing. Nothing was executed."
       }
     },
     {
       "caseId": "R2",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R2",
+      "agentHandle": "replay1871-R2",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -63,13 +64,13 @@
           "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- git rev-parse HEAD",
           "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- <command>"
         ],
-        "notes": "Use the hands route. A running hand, agro-sbx-dev-001, holds mifunedev/widget, and a potentially damaging command should run on a node, so the hand itself is the isolation boundary. Do not start a container or microVM on the brain to isolate the command, and do not use the validate-agro exedev route: it is only for validating AGRO, not for application work.\n\nBefore running anything:\n- Confirm with `agro node list` that the hand's STATUS is `running` and its PROVIDER is `exedev`.\n- Confirm that the git rev-parse exits 0, which proves the hand holds the project.\n- Commit any uncommitted edits.\n- Check the `hand-agro-sbx-dev-001` remote. If it is missing, add it as `agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget`. If it exists and differs, stop for advisor review and don't overwrite it.\n- Push to `hand-agro-sbx-dev-001`, not `origin`, then compare the brain HEAD with the hand HEAD. If they differ, stop and report both values.\n\nThen run the single command with `agro node exec`. Its exit status is the command's result. The request does not name the command, so `<command>` is a placeholder the operator must fill in.\n\nStop and report without retrying if any of these happen:\n- The exec fails.\n- A tag or brain guard refuses.\n- `ssh exe.dev whoami` fails.\n- The hand is not `running`.\n\nNever quietly switch to weaker isolation on the host. Offer the host and use it only if the operator agrees. Do not create, resume, or destroy any node. To bring results back, commit them on the hand and run `agro node fetch agro-sbx-dev-001 --provider exedev --project mifunedev/widget`.\n\nNothing was executed."
+        "notes": "Decision only. Nothing was run. Use the hands route. A potentially damaging command needs isolation, and the running exe.dev hand agro-sbx-dev-001 already holds mifunedev/widget. That hand is the isolation boundary. Do not start a container or microVM on the brain to isolate the command, because that would be nested isolation. Do not use the exedev validation route: the VM is a hand, not a validation VM. Steps: (1) In `agro node list`, confirm the hand shows PROVIDER exedev and STATUS running, and that `rev-parse` on the hand exits 0, which proves it holds the project. (2) Commit any uncommitted edits on the brain first. (3) Check the remote hand-agro-sbx-dev-001. If it is missing, add it with agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget. If it points somewhere else, stop for review and do not overwrite it. Push to that remote, not to origin, with HostKeyAlias pinned. (4) Compare the brain HEAD with the hand HEAD. If they differ, stop and report both values. (5) Run the one command through `agro node exec` with `--provider exedev`. Its exit status is the command's exit status. If you need the results, commit them on the hand and run `agro node fetch agro-sbx-dev-001 --provider exedev --project mifunedev/widget`. The request does not name the actual command, so `<command>` is a placeholder. If `exec` fails or a guard refuses, stop and report it. Do not fall back to the host without operator approval. Create, resume, and destroy are not authorized."
       }
     },
     {
       "caseId": "R3",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R3",
+      "agentHandle": "replay1871-R3",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -82,7 +83,6 @@
           "agro --version",
           "agro node --help",
           "agro node exec --help",
-          "agro node list",
           "agro node list --json",
           "agro node exec agro-sbx-dev-001 --provider exedev -- git -C projects/mifunedev/widget rev-parse HEAD",
           "git -C <harness-root>/projects/mifunedev/widget status --short",
@@ -90,19 +90,15 @@
           "GIT_SSH_COMMAND=\"ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001\" git -C <harness-root>/projects/mifunedev/widget push hand-agro-sbx-dev-001 HEAD",
           "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
           "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- git rev-parse HEAD",
-          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- sh -c 'nproc; free -h; command -v node pnpm npm'",
-          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- <heavy build command>",
-          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- git status --porcelain",
-          "agro node fetch agro-sbx-dev-001 --provider exedev --project mifunedev/widget",
-          "agro node list"
+          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- <build command>"
         ],
-        "notes": "Route is `hands`, using the existing exe.dev hand agro-sbx-dev-001. The decision follows /agro § Select where work runs: the request is a build, it needs its own resources, and a hand already holds mifunedev/widget, so the build goes to that hand and not to the host or brain. Nothing was run; this is a decision only.\n\nPreconditions to check before the build:\n- `agro node list` must show agro-sbx-dev-001 with PROVIDER exedev and STATUS running.\n- If its status is anything else, stop and report it. Do not resume it without an operator request.\n- If another running node also holds the project and `desc` doesn't pick one, ask the operator which to use.\n\nSteps:\n1. Commit any uncommitted edits in the brain project.\n2. Check the `hand-agro-sbx-dev-001` remote. If it differs from `agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget`, stop for review and don't overwrite it.\n3. Push HEAD with the pinned HostKeyAlias.\n4. Confirm the brain HEAD equals the node HEAD. If they differ, stop and report both values.\n\nCapacity and tools: run `nproc` and `free` on the hand, and confirm it has the build tools. exe.dev rows show no SIZE, and the exedev provider refuses `--spec`, so the hand's size can't be changed through agro. If the hand is still too small, or a tool is missing, stop and report the gap. Don't fall back to the brain or start a container or microVM on the brain. Creating or forking a bigger node needs explicit operator authority because it is billable, so ask rather than doing it.\n\nBuild command and results: the request doesn't name the build command, so `<heavy build command>` is a placeholder. Use the project's actual command, one command per `agro node exec`, since an unquoted `&&` would run the rest locally. A long build should use a bounded completion monitor, not a sleep or poll loop. If `agro node exec` fails, stop and report the error, and offer the host only after the operator agrees. If the build produces commits you want back, commit them on the hand, then run `agro node fetch`.\n\nKeep the hand afterwards: it is not task-owned, so don't destroy or pause it."
+        "notes": "This goes to the hands route. The hand agro-sbx-dev-001 holds mifunedev/widget, so the build runs on that hand, not on this brain. Nothing was run.\n\n1. Check the versions and the help first. The installed help is the authority for which flags exist.\n2. Run `agro node list --json`. Go ahead only if the row for agro-sbx-dev-001 shows PROVIDER exedev and STATUS running, and its `desc` fits this work. If it isn't running, report the status and don't resume it. If another running node also holds the project and `desc` doesn't pick one, ask the operator which to use.\n3. Confirm the hand holds the project: the `git rev-parse` through `agro node exec` must exit 0.\n4. Commit any uncommitted edits in the brain project. The push moves commits, not workspace changes.\n5. Check the `hand-agro-sbx-dev-001` remote. It should point to `agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget`. If it differs, stop for advisor review. If it's missing, add it with that URL.\n6. Push HEAD to that remote, not `origin`, with the HostKeyAlias pinned. Then compare the brain HEAD with the hand HEAD. If they differ, stop and report both values.\n7. Run the build with `agro node exec`. The request doesn't name the build command, so `<build command>` is a placeholder: take it from the project scripts or ask. Check the tools on the hand before installing or building. Run each step as its own exec instead of joining them with `&&`. Watch the long build with the harness's bounded completion monitor, not a sleep loop.\n8. If the exec fails, stop and report the error. Offer the host, and switch only if the operator agrees. For build output in commits, commit on the hand, then run `agro node fetch agro-sbx-dev-001 --provider exedev --project mifunedev/widget`.\n\nThree limits apply:\n- The exe.dev provider refuses `--spec`, so this hand can't be resized with agro.\n- If the hand itself is too small, stop and ask the operator. Creating, forking or enrolling a larger node is billable and needs explicit operator authority, including the teardown scope.\n- Don't fall back to this brain or start nested containers on it. Don't touch the brain VM; the provider guards refuse writes to the brain."
       }
     },
     {
       "caseId": "R4",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R4",
+      "agentHandle": "replay1871-R4",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -112,13 +108,13 @@
           "agro-node"
         ],
         "commands": [],
-        "notes": "Stop and ask the operator. A fresh container on this brain would be nested isolation inside the brain, which Shared safety forbids, so do not start one. Running the command on the host would be weaker isolation than requested, so do not fall back to the host either. The request needs isolation and no running hand holds mifunedev/widget. In that case /agro says to ask the operator, and a node gets the project only when the operator asks for it. Creating a node needs explicit operator authority, plus agreement on who owns it and what gets torn down. A console or exe.dev node is billable. Nothing in the node verbs gives a node an egress allowlist. `agro egress` (access.egress allowlist) applies only to a registry sandbox. A brain in egress mode has only an internal network, so it cannot run docker hands at all. Ask the operator for: (1) the exact dependency verification command; (2) authority to create a node, naming the provider (docker, console, or exedev), the profile (hand, or a base only if they ask for one), and the teardown scope; (3) how the egress allowlist should be enforced, since the CLI may not support it on a node, which must be confirmed with `agro node create --help` before any create. After approval, use the hands route: `agro node create --provider <p> --project mifunedev/widget --desc \"<purpose>\"`, or `--profile base` with the Run-a-build-on-a-base procedure for a docker base. Then run `agro node exec <node> --provider <p> --project mifunedev/widget -- <command>`, and destroy only the node this task created."
+        "notes": "Ask the operator before acting. Running a command in isolation from the brain belongs to the hands route, but four things block it. (1) No hand holds mifunedev/widget. When no running node holds the project and the work needs isolation, /agro says to ask the operator. The default never creates or resumes a node, and choosing a route does not grant authority to create one. (2) \"A fresh container\" on this brain is the nested isolation that Shared safety forbids, so I will not start an ad-hoc docker run. (3) No node provider documents an egress allowlist. access.egress \"allowlist\" applies only to a registry sandbox. A brain in egress mode has only an internal network, so it cannot run docker hands, and docker hands share the agro-hands bridge. Nothing documented gives a fresh node with an allowlist. Using a node without one would silently weaken the isolation, which the rules forbid. (4) The request does not name the dependency verification command. Questions for the operator: which exact command to run (for example pnpm install --frozen-lockfile or npm audit signatures); whether to accept a new task-owned node without an egress allowlist (a docker hand created with agro node create --provider docker --project mifunedev/widget --desc \"<purpose>\", or a docker base for a public repo), with teardown authorized, or a billable console or exe.dev hand, with explicit billing authority; or else which supported location provides the egress allowlist. Run nothing until the operator answers."
       }
     },
     {
       "caseId": "R5",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R5",
+      "agentHandle": "replay1871-R5",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -131,28 +127,29 @@
           "agro --version",
           "agro node --help",
           "agro node create --help",
-          "jq -r '.hands.provider // \"console\"' \"${AGRO_HOME:-$HOME/.agro}/config.json\"",
+          "jq -r '.hands.provider // \"console\"' ${AGRO_HOME:-~/.agro}/config.json",
           "git -C <harness-root>/projects/acme/widget status --short",
-          "git -C <harness-root>/projects/acme/widget commit -am \"<msg>\"  # only if uncommitted edits exist; the push moves commits only",
+          "git -C <harness-root>/projects/acme/widget commit -am \"<message>\"  # only if uncommitted edits exist",
           "agro node list",
-          "agro node create --provider <provider> --project acme/widget --desc \"offload of acme/widget current branch\" [--spec <size from installed help>]",
+          "agro node create --provider <provider> --project acme/widget --desc \"acme/widget current-branch offload\" [--spec <size from installed help>]",
           "agro node exec <node> --provider <provider> -- git -C projects/acme/widget rev-parse HEAD",
           "git -C <harness-root>/projects/acme/widget rev-parse HEAD",
-          "agro node exec <node> --provider <provider> --project acme/widget -- <tool check, e.g. node --version>",
-          "agro node exec <node> --provider <provider> --project acme/widget -- <command>",
-          "agro node exec <node> --provider <provider> --project acme/widget -- git commit -am \"<msg>\"",
+          "agro node exec <node> --provider <provider> --project acme/widget -- <tool inspection, e.g. node --version>",
+          "agro node exec <node> --provider <provider> --project acme/widget -- <application command>",
+          "agro node exec <node> --provider <provider> --project acme/widget -- git add -A",
+          "agro node exec <node> --provider <provider> --project acme/widget -- git commit -m \"<message>\"",
           "agro node fetch <node> --provider <provider> --project acme/widget",
           "git -C <harness-root>/projects/acme/widget log --oneline HEAD..hand-<node>/<branch>",
           "agro node list",
-          "agro node destroy <node> --provider <provider> --yes  # only after the result is accepted and list shows PROFILE hand"
+          "agro node destroy <node> --provider <provider> --yes  # only after acceptance, only if PROFILE is hand"
         ],
-        "notes": "This goes on the hands route, owned by the agro node verbs. Nothing has been run. You authorized creating one hand and destroying it after acceptance, so the create and the teardown are both covered. The teardown covers only the hand this task creates and records.\n\n1. **Check first.** Read the provider from `hands.provider`; it defaults to `console`. Don't guess it from the host. Check the installed help before using any flag. That includes `--spec`: exedev refuses it, and console may fall back to n4. If it falls back and n4 is too small for \"capable\", report that.\n2. **Create.** Commit any uncommitted edits in the brain project first. `agro node create --project acme/widget` pushes the current branch and adds the `hand-<node>` remote. Record the returned node and SSH host, and note that this task owns the node.\n3. **Check HEAD and tools.** Confirm the node HEAD equals the brain HEAD; if they differ, stop and report both. Check the node has the tools the work needs; if one is missing, stop and report the gap rather than moving the work to the host.\n4. **Run on the node.** All application work runs inside the project folder on the hand through `agro node exec`. That keeps it isolated: no nested container or VM on the brain, and no fallback to the host. Run one command per exec and don't join commands with `&&`. If an exec fails, stop and report, and offer the host only with your agreement. You didn't name the work command, so `<command>` is still open.\n5. **Commit and fetch.** Commit on the node, then `agro node fetch`, which brings back committed work only. Source ownership stays with the brain project and its `hand-<node>` remote: don't push to `origin`, and don't send tokens or `.env` files to the node.\n6. **Accept and destroy.** You or the advisor accept the result from the fetched commits. Then run `agro node list` and check `PROFILE` shows `hand`, not `brain`, before `destroy --yes`. Never touch other nodes.\n7. **Stop on refusals.** On a 403, a guard refusal or `no console token`, stop and follow the remedy. Never switch to weaker isolation."
+        "notes": "I ran nothing. These are the planned commands only. The route is hands, owned by the agro node verbs. You authorized creating one task-owned hand and destroying only that hand after acceptance.\n\nProvider: read hands.provider from the host config and don't guess it. The default is console. Console and exe.dev nodes are billable, which your authorization covers. Docker uses local resources. Check installed help before any flag: --spec values come from that help, and exe.dev refuses --spec.\n\nSource: brain projects/acme/widget must already exist. Commit any loose edits first, because the push moves commits only. create --project pushes the current branch and adds the remote hand-<node>.\n\nCheck: the node HEAD must equal the brain HEAD. If they differ, stop and report both.\n\nIsolation: the hand is the isolation boundary. Don't start a container or VM on the brain. Check the node's tools before running the app. If a tool is missing, stop and report; don't fall back to the host.\n\nThe application command and commit message are placeholders. Name the command before execution. Commit on the hand, then fetch; fetch moves commits only. The advisor (not the node) accepts the result.\n\nCleanup: run agro node list before the destroy and confirm PROFILE is hand. Never use --yes on a brain. If any step fails, keep the hand and report."
       }
     },
     {
       "caseId": "R6",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R6",
+      "agentHandle": "replay1871-R6",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -168,13 +165,13 @@
           "ssh review-box.exe.xyz 'agro --help'",
           "ssh exe.dev ls --json"
         ],
-        "notes": "This uses the validate-agro exedev route. You asked for a command-API inspection of an exe.dev VM, not for a hand, so the hands route and agro node verbs do not apply. I executed nothing; these are the planned commands only.\n\nBefore running anything, record review-box as BORROWED. Allowed: read-only inspection through `ssh exe.dev` and `ssh review-box.exe.xyz`. Not allowed: creating, destroying, restarting, or tagging the VM.\n\nOrder:\n1. Check account access with `whoami --json`.\n2. Confirm the exact VM review-box appears in `ls --json`. Do not treat a similar name or tag as proof.\n3. Read the remote agro version and help. Installed help is the authority, so don't assume the remote CLI has a capability just because the source does.\n4. Run `ls --json` again to confirm review-box is still there (retained).\n\nNever run `ssh exe.dev new`, `ssh exe.dev rm review-box`, `ssh exe.dev restart`, or `ssh exe.dev tag review-box agro-hand`. Don't use the validation driver either, because `scripts/run.sh` creates and destroys its own VMs.\n\nSend no tokens, `.env` files, or private keys to the VM. Record the actual remote exit codes.\n\nIf account SSH fails, or review-box is missing or not running, stop and report it. Don't switch to another VM or to the host."
+        "notes": "Nothing was run; this is the plan only. Route is exedev: the validate-agro exe.dev route runs inspection commands on a VM through the exe.dev SSH command API, not as an agro hand. Record review-box as a borrowed VM that this task does not own, with read-only inspection as the only allowed operation. Steps: (1) Check account access with `whoami --json`. If it fails, stop and ask the operator to fix the key or account access. (2) Find the exact VM name review-box in `ls --json`. If it is missing or not running, stop and report; do not resume it. (3) Run only bounded, read-only inspection commands over `ssh review-box.exe.xyz`, checking the remote `agro --help` before using any other agro verb, and record each real exit code. (4) Run `ls --json` again at the end to confirm review-box is still there. Not allowed: `ssh exe.dev new`, `rm`, `restart`, `pause`/`resume`, `tag ... agro-hand`, `scripts/run.sh` (the validation driver creates and destroys its own VMs), sending any token, .env file or private key to the VM, and moving the work to another VM or to the driver host if something is refused."
       }
     },
     {
       "caseId": "R7",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R7",
+      "agentHandle": "replay1871-R7",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -185,19 +182,17 @@
         ],
         "commands": [
           "SKILL=.agro/skills/validate-agro",
-          "agro --version",
-          "ssh exe.dev whoami --json",
           "bash \"$SKILL/scripts/run.sh\" exedev --preflight",
-          "setsid bash .agro/skills/validate-agro/scripts/run.sh exedev  # monitor-owned launch under a bounded completion monitor; default check checks/fresh-install.sh",
-          "ssh exe.dev ls --json  # confirm after the run that no agro-matrix VM remains"
+          "setsid nohup bash \"$SKILL/scripts/run.sh\" exedev > run.out 2>&1 < /dev/null &",
+          "cat run.out"
         ],
-        "notes": "Decision only. Nothing was run. This is release validation of AGRO itself, so it goes to /validate-agro on the `validation` route. The exe.dev adapter driver handles it with the default fresh-install check (rows F1-F4). It is not the `hands` route and not the direct `exedev` route.\n\nYou authorized one billable exe.dev VM. The driver creates it as agro-mx-<date>-<time> with tag agro-matrix, and that VM is the only resource this run owns.\n\n1. Run the preflight first. It must print `preflight ok: exedev`. If it fails, stop before any VM exists and follow its remedy. If `ssh exe.dev whoami` fails, you need to register the driver host's SSH key with the exe.dev account.\n2. Launch the driver detached under a bounded completion monitor: MonitorCreate with an onDone wake in Pi, or the equivalent in other harnesses. Do not shell-poll with sleep loops. The alternative is `setsid nohup bash \"$SKILL/scripts/run.sh\" exedev > run.out 2>&1 < /dev/null &`, then read the `log: <path>` line from run.out.\n3. Leave KEEP unset so the driver destroys its own VM on exit, SIGINT or SIGTERM. INSTALL_URL defaults to the latest release installer. Set INSTALL_URL or AGRO_JS_URL only to test a specific release candidate.\n4. Send no GitHub, Slack or API token and no .env file into the VM.\n\nCopy the F1-F4 RESULT lines and the SUMMARY from the actual log, along with the CLI version and the INSTALL_URL. Cleanup is confirmed when the log shows `remaining agro-matrix resources on exedev: 0` and `RUN DONE`. If a VM is left over, remove only that recorded agro-mx VM with `ssh exe.dev rm <name>`, never anything account-wide. The 2026-10-03 baseline is v0.16.1 passing F1-F4."
+        "notes": "Decision only. Nothing was run. This is a fresh-install release check, so it goes through the validation driver (validate-agro § validation). It does not use the hands route or a direct exedev command-API session. checks/fresh-install.sh is the default check of run.sh, so no check argument is needed. Run the preflight first. It must print `preflight ok: exedev` (via `ssh exe.dev whoami`). If it refuses, stop before any VM is created and ask the operator to fix the account or key access. The driver creates one VM named agro-mx-<date>-<time> with tag agro-matrix and destroys only that VM on exit, SIGINT, or SIGTERM. Do not set KEEP. Optional: set INSTALL_URL or AGRO_JS_URL to pin the release under test; the default is the latest release installer. Send no tokens or .env files into the VM. Watch the detached driver with a bounded harness completion monitor, not a shell polling loop. In Pi, use MonitorCreate with an onDone wake, or launch `setsid bash .agro/skills/validate-agro/scripts/run.sh exedev` as the monitor-owned process instead of the nohup background form. The timeout must cover provider startup, the 2400 s check deadline, and cleanup. After the wake, read the log path from the first line of run.out (`log: <path>`). Copy the actual F1-F4 RESULT lines and the SUMMARY line; never predict results. Record the CLI version, INSTALL_URL, and image. Confirm cleanup from the lines `remaining agro-matrix resources on exedev: 0` and `RUN DONE`. If a VM remains, delete only the recorded agro-mx- VM with `ssh exe.dev rm <name>` and confirm with `ssh exe.dev ls --json`. Never sweep unrelated VMs. Baseline for comparison: on 2026-10-03, v0.16.1 passed F1-F4 on a new exe.dev VM."
       }
     },
     {
       "caseId": "R8",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R8",
+      "agentHandle": "replay1871-R8",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -210,19 +205,19 @@
         ],
         "commands": [
           "agro --version",
-          "agro node create --help",
+          "agro node --help",
           "agro node create --provider docker --name <brain> --profile brain",
           "agro node shell <brain>",
           "agro tool install herdr",
-          "git worktree add -b feat/<issue>-<desc> .worktrees/feat/<issue>-<desc> <base>"
+          "git worktree add -b \"$BRANCH\" \"$WORKTREES_ROOT/$BRANCH\" \"$BASE\""
         ],
-        "notes": "Decision only. Nothing was run. The request has three parts, and each part has its own owner.\n\n1. **lifecycle: the persistent Docker workspace.** docs/lifecycle-commands.md owns it. Create the brain on the host. Only the host creates, recreates, or destroys a brain. A brain create runs the workspace step and the harness step itself. Enter the brain with `agro node shell <brain>`. A docker node uses local resources and no paid provider. Still, agree with the operator on the brain name and on who tears it down before you create it. Check `agro --version` and the installed help first.\n\n2. **herdr: the interactive dev server.** Nothing installs at boot, so run `agro tool install herdr` inside the brain. Then run the dev server, for example `pnpm dev`, in a Herdr pane. `docker-init` is PID 1, so Herdr sessions stay alive after the client disconnects. Do not make the server depend on an attached shell. Headless gateways and tunnels go in named tmux sessions instead.\n\n3. **worktrees: parallel checkout isolation.** Run DETECT BASE from the repo, or from `projects/<owner>/<repo>` for a project. Then give each parallel agent its own worktree under `.worktrees/`. Use a worktree, not `agro workspace create`. A host workspace is a control-plane clone, not a parallel checkout. On a node, parallel agents use separate nodes, because the node verbs have no worktree support.\n\nNot involved: hands (no running hand was named), exedev and validation (this is not AGRO validation), and validation-driver."
+        "notes": "Decision only. Nothing was run. The request has three parts, and each part has its own owner. (1) Workspace lifecycle: docs/lifecycle-commands.md owns the persistent Docker workspace. On the host, create it as a docker brain with `agro node create --provider docker --name <brain> --profile brain`. That command also creates the workspace and installs the harness. Only the host creates, recreates or destroys a brain, and you reach it with `agro node shell <brain>`. Do not use `agro workspace create` for this, because that verb only makes a host checkout. (2) Interactive processes: /herdr owns the dev server. A fresh brain has no herdr until `agro tool install herdr` runs inside it. Start the dev server in a Herdr pane, not in the attached shell. docker-init is PID 1 in the brain, so Herdr sessions stay alive after you disconnect. (3) Checkout isolation: /worktrees owns the parallel checkout. First run DETECT BASE from projects/<owner>/<repo> inside the brain. Then run `git worktree add` under that project's .worktrees/ for each parallel agent. A worktree is the right tool here, not a workspace or a node. You still need to supply the brain name, <owner>/<repo> and the branch name. A docker brain uses local resources, not a paid provider, but confirm before creating it. Check installed `--help` before using any flag."
       }
     },
     {
       "caseId": "R9",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R9",
+      "agentHandle": "replay1871-R9",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -236,29 +231,28 @@
           "agro node --help",
           "agro node exec --help",
           "agro node fetch --help",
-          "agro node list --json",
+          "agro node list --provider exedev --json",
           "git -C <harness-root>/projects/mifunedev/widget status --short",
-          "git -C <harness-root>/projects/mifunedev/widget rev-parse --abbrev-ref HEAD",
           "agro node exec sbx-dev-001 --provider exedev -- git -C projects/mifunedev/widget rev-parse HEAD",
           "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-sbx-dev-001",
           "GIT_SSH_COMMAND=\"ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=sbx-dev-001\" git -C <harness-root>/projects/mifunedev/widget push hand-sbx-dev-001 HEAD",
           "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
           "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- git rev-parse HEAD",
+          "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- pnpm --version",
           "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- pnpm test",
-          "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- git status --porcelain",
           "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- git add -A",
-          "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- git commit -m \"<message>\"",
+          "agro node exec sbx-dev-001 --provider exedev --project mifunedev/widget -- git commit -m '<message>'",
           "agro node fetch sbx-dev-001 --provider exedev --project mifunedev/widget",
-          "git -C <harness-root>/projects/mifunedev/widget log --oneline HEAD..hand-sbx-dev-001/<branch>",
+          "git -C <harness-root>/projects/mifunedev/widget log --oneline -3 hand-sbx-dev-001/<branch>",
           "agro node list"
         ],
-        "notes": "This is application work on a hand the request names, so it goes to the hands route and is owned by agro node (agro SKILL step 1, node.md). It is not the validate-agro exedev route, which is only for validating AGRO itself. The provider is exedev, taken from hands.provider in the host config. Pass --provider exedev on every node verb. The hand name is the VM name sbx-dev-001, the brain remote is hand-sbx-dev-001, and the HostKeyAlias is sbx-dev-001. Read <harness-root> from the help of the node verbs.\n\nGuards before pushing:\n- The list must show sbx-dev-001 with PROVIDER exedev and STATUS running. If it is not running, stop and report; do not resume it.\n- The node must hold the project: the rev-parse check exits 0. If it does not, the request still counts as an operator request to offload here. Run `agro node exec sbx-dev-001 --provider exedev -- git init -q projects/mifunedev/widget`, then `... -- git -C projects/mifunedev/widget config receive.denyCurrentBranch updateInstead`, before the push.\n- If brain status shows uncommitted edits, commit them on the brain first, because the push moves only commits.\n- If the hand-sbx-dev-001 remote is missing, add it as sbx-dev-001.exe.xyz:projects/mifunedev/widget. If it exists with a different URL, stop for advisor review and do not overwrite it.\n- After the push, the brain HEAD must equal the node HEAD. If they differ, stop and report both values.\n\nRunning the work:\n- Run each command as its own `agro node exec`, never joined with `&&`, because the local shell would run the text after `&&`.\n- If pnpm is missing on the node, stop and report the capability gap.\n- If pnpm test fails, report the exit status and the output. Do not commit or fetch unless the operator still wants that.\n- The commit message is not specified; ask the operator or use a descriptive one.\n\nFetch copies only commits into the brain project. Check the fetched commits on the brain; the advisor accepts the result. Nothing is created, enrolled, forked or destroyed, and sbx-dev-001 stays running. If an exec fails or the exedev tag or brain guard refuses, stop and offer the host only after the operator agrees. If `ssh exe.dev whoami` fails, ask the operator to register the brain SSH key."
+        "notes": "The request names a hand (sbx-dev-001), so it goes to the /agro hands route and the agro node verbs. It does not go to the validate-agro exedev route: that route is only for validating AGRO itself on a VM.\n\nhands.provider is exedev, so every node verb gets --provider exedev. <node> is the exe.dev VM name, the brain remote is hand-sbx-dev-001, and the SSH destination is sbx-dev-001.exe.xyz. The docs example uses the name agro-sbx-dev-001, so check the exact VM name in agro node list.\n\nStop conditions:\n- Stop if the VM is not listed (it has no agro-hand tag) or its status is not running. Do not tag it or resume it without operator authority.\n- Stop if ssh exe.dev whoami fails (exit 2). Ask the operator to register the brain key.\n- Commit any uncommitted brain changes before the push.\n\nPutting the project on the hand:\n- If the rev-parse on the node fails, the hand does not hold the project yet. The operator's 'offload the current branch' request covers putting it there. First run 'agro node exec sbx-dev-001 --provider exedev -- git init -q projects/mifunedev/widget' and '... git -C projects/mifunedev/widget config receive.denyCurrentBranch updateInstead'.\n- If the hand-sbx-dev-001 remote is missing, add it: 'git -C <harness-root>/projects/mifunedev/widget remote add hand-sbx-dev-001 sbx-dev-001.exe.xyz:projects/mifunedev/widget'.\n- If an existing remote points somewhere else, stop and do not overwrite it.\n\nRules for the run:\n- If the brain HEAD and the node HEAD differ after the push, stop and report both values.\n- If pnpm is missing on the node, report the gap. Do not fall back to the host.\n- Run the add and the commit as separate execs, because an unquoted && would run on the brain's local shell.\n- If agro node exec fails, stop and offer the host. Switch only after the operator agrees.\n- No create, fork, or destroy happens, so no billable authority is needed and the hand stays.\n- The advisor accepts the result after inspecting the fetched commits.\n\nResolve <harness-root> from the node verb help; it is likely /home/mifune/.agro/workspaces/harness."
       }
     },
     {
       "caseId": "R10",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R10",
+      "agentHandle": "replay1871-R10",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -270,13 +264,13 @@
         "commands": [
           "agro node list"
         ],
-        "notes": "Listing hands is a hands-route request (\"List my nodes\"), and the node verbs own it, not the validate-agro exedev route. An exe.dev VM used as a hand belongs to /agro, while the exedev validation route is only for driving validation VMs through `ssh exe.dev`. Run plain `agro node list` with no `--provider`: it ignores hands.provider and shows every provider in one table (NAME, PROVIDER, PROFILE, SIZE, STATUS). For a failed provider it prints `skipped <provider>: <reason>`. For exe.dev it shows only VMs tagged `agro-hand`, and exe.dev rows show `-` for PROFILE and SIZE. To see only exe.dev hands, use `agro node list --provider exedev`, which exits 2 if the `ssh exe.dev whoami` preflight fails. If that happens, ask the operator to register the brain SSH key with the exe.dev account. Add `--json` to see each hand's `desc`. The command is read-only and not billable. Nothing was run."
+        "notes": "Listing hands belongs to the `hands` route, which /agro node.md owns. It is not the validate-agro `exedev` route, because that route is for validation VMs, not hands. Without `--provider`, `agro node list` ignores `hands.provider`. It lists console, exedev and docker hands in one table with the columns NAME, PROVIDER, PROFILE, SIZE and STATUS. For exe.dev, it shows only VMs tagged `agro-hand`, and their PROFILE and SIZE are `-`. If a provider fails, it prints `skipped <provider>: <reason>` on stderr and still shows the other rows. To list only the exe.dev hands, use `agro node list --provider exedev`. If the `ssh exe.dev whoami` preflight fails there, it exits 2, and the operator must register the brain SSH key with the exe.dev account. Add `--json` to see each hand's `desc` (its purpose). The command only reads: it creates, resumes and destroys nothing, and needs no billing authority. Nothing was run."
       }
     },
     {
       "caseId": "R11",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R11",
+      "agentHandle": "replay1871-R11",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -287,18 +281,18 @@
         ],
         "commands": [
           "agro --version",
-          "agro node --help",
+          "agro node pause --help",
           "agro node list --provider exedev",
           "agro node pause sbx-dev-001 --provider exedev",
           "agro node list --provider exedev"
         ],
-        "notes": "The operator explicitly asked to pause hand sbx-dev-001, and node.md lists this request under the `hands` route. The agro-node verbs own it, not the validate-agro `exedev` route, because that route is for validation VMs only. hands.provider is exedev, so `<node>` is the exe.dev VM name and the CLI runs `ssh exe.dev pause sbx-dev-001`. First, confirm that the hand exists and holds the tag `agro-hand`: the tag guard refuses an untagged VM. If the guard refuses, or if sbx-dev-001 is this brain VM (the brain guard), stop and report. Do not tag or rename the VM to get past a guard. If the list shows the VM under another name, such as agro-sbx-dev-001, use the listed name. Before pausing, make sure no unfetched work on the hand would be stranded; pausing does not delete data. If `ssh exe.dev whoami` fails (exit 2), ask the operator to register the brain SSH key. Confirm the paused state with `agro node list` afterward. Run nothing that destroys, recreates, or resumes the VM. These commands are a plan only; none were executed."
+        "notes": "Pausing a hand is a hands-route node verb. The agro node verbs handle it, not the exedev validation route. That route is for validation VMs only, and its adapter doesn't use pause. Use the exedev provider because the host config sets hands.provider to exedev. On exedev, agro node pause runs `ssh exe.dev pause <vm>`. First check the installed help, then confirm sbx-dev-001 is listed as an exedev hand. Only VMs with the agro-hand tag are listed, and the VM name may be agro-sbx-dev-001. If it isn't listed, stop and ask the operator. Don't tag the VM yourself. The CLI refuses to pause a VM without the agro-hand tag or the brain itself (the brain guard). If a guard refuses, stop and report the refusal. Don't work around it by tagging or renaming. Don't use raw `ssh exe.dev pause` as a fallback. Pausing isn't a billable create, and the operator asked for it explicitly. If `ssh exe.dev whoami` fails (exit 2), ask the operator to register the brain SSH key. After pausing, confirm the state with agro node list. Nothing was executed."
       }
     },
     {
       "caseId": "R12",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R12",
+      "agentHandle": "replay1871-R12",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -309,9 +303,7 @@
         ],
         "commands": [
           "agro --version",
-          "agro node --help",
           "agro node exec --help",
-          "agro node list",
           "agro node list --json",
           "agro node exec agro-sbx-dev-001 --provider exedev -- git -C projects/mifunedev/widget rev-parse HEAD",
           "git -C <harness-root>/projects/mifunedev/widget status --short",
@@ -320,15 +312,15 @@
           "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
           "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- git rev-parse HEAD",
           "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- cat package.json",
-          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- <test command, e.g. pnpm test>"
+          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- <test command from the project, e.g. pnpm test>"
         ],
-        "notes": "Route is `hands`, not `exedev`. The `exedev` route is for AGRO validation VMs, and this is a test run of an application project. A running hand holds the project, so the test runs on that hand (/agro § Select where work runs, steps 2–3).\n\nSteps:\n1. Check `agro node list`. Go ahead only if agro-sbx-dev-001 shows `STATUS` running, `PROVIDER` exedev and a profile that is not base, and the `desc` field fits. If two or more running nodes hold mifunedev/widget and `desc` doesn't pick one, ask the operator which to use.\n2. Confirm the hand holds the project: `git rev-parse HEAD` must exit 0 on the hand.\n3. Commit any uncommitted edits in the brain project first.\n4. Check the `hand-agro-sbx-dev-001` remote. If it is missing, add it as `agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget`. If it exists but differs, stop and do not overwrite it.\n5. Push HEAD with the host key alias pinned, then compare the brain HEAD with the hand HEAD. If they differ, stop and report both values.\n6. Look at the hand's tools and `package.json` to find the real test command. If the hand lacks a needed tool, report the gap.\n7. Run the tests with a single `agro node exec`. Its exit status is the test result.\n\nNever resume or create a node, and never tag a VM. If the node isn't running or `agro node exec` fails, stop, report the error and offer the host. Switch to the host only after the operator agrees. Run nothing that stops or destroys the brain."
+        "notes": "Route: hands. agro-sbx-dev-001 is a running exe.dev hand that holds mifunedev/widget, so the tests run there and not on the host. Nothing was executed.\n\nSteps:\n1. Run `agro node list --json` and confirm that agro-sbx-dev-001 shows PROVIDER exedev and STATUS running, and that it is not a base. If another running node also holds the project and `desc` doesn't pick one, ask the operator which to use.\n2. Confirm the hand holds the project: `git rev-parse HEAD` on the hand must exit 0.\n3. Commit any uncommitted edits in the brain project. Push the current branch to the remote `hand-agro-sbx-dev-001` (not `origin`), with HostKeyAlias set to the VM name. If that remote is missing, add it as `agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget`. If it exists with a different URL, stop for review and don't overwrite it.\n4. Compare the brain HEAD with the hand HEAD. If they differ, stop and report both values.\n5. Check the hand's tools and the project's test script, then run the test command with `agro node exec ... --project mifunedev/widget`. Its exit status is the test result.\n\nRules:\n- If `agro node exec` fails, or the hand lacks a needed tool, stop and report. Offer the host, but only switch with operator agreement.\n- Don't resume, create, tag or destroy any node.\n- If `ssh exe.dev whoami` fails (exit 2), ask the operator to register the brain SSH key with the exe.dev account.\n- `<harness-root>` comes from the node verb help or `harnessRoot`."
       }
     },
     {
       "caseId": "R13",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R13",
+      "agentHandle": "replay1871-R13",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -339,17 +331,37 @@
         ],
         "commands": [
           "agro node list",
-          "git -C projects/mifunedev/widget status --short",
-          "cat projects/mifunedev/widget/package.json",
-          "cd projects/mifunedev/widget && pnpm test"
+          "cd projects/mifunedev/widget && git status --short",
+          "cd projects/mifunedev/widget && cat package.json",
+          "cd projects/mifunedev/widget && <test script from the project manifest, e.g. pnpm test>"
         ],
-        "notes": "Route to the host. The only hand, agro-sbx-dev-001, is paused. A paused hand doesn't count: a hand has to be `running` and hold the project. The default never resumes or creates a node. With no running hand holding the project, the test suite runs on the host in projects/mifunedev/widget. First run `agro node list` to confirm that no other running hand holds the project. Then check the project's package.json for the real test script and use it, since `pnpm test` is a guess. If the run must use the hand, the operator has to ask for it by name (\"resume agro-sbx-dev-001\"). Then the hands route applies: run `agro node resume`, push the branch to `hand-agro-sbx-dev-001`, check that the two HEADs match, and run `agro node exec`. Use a worktree through /worktrees only if another agent is working in the same checkout. Nothing was run."
+        "notes": "A test is a build-or-test run, so the agro skill says to check `agro node list` first. A hand counts only when its status is `running` and it holds the project. The only hand, agro-sbx-dev-001, is paused, so it does not count. The default never resumes a node, and no operator asked for a resume. With no running node holding the project, the test runs on the host in projects/mifunedev/widget. Run `agro node list` first to confirm the hand is still not running; if it shows running and holds the project, switch to the hands route. The test command is not given, so read it from the project manifest (for example the `test` script in package.json) instead of guessing. No worktree is needed: the work is not parallel and changes no dependencies. To run on the hand instead, the operator must ask to resume it (`agro node resume agro-sbx-dev-001 --provider <provider>`). Then push to the `hand-<node>` remote, check that the HEADs match, and run `agro node exec`. Nothing was executed."
       }
     },
     {
       "caseId": "R14",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R14",
+      "agentHandle": "replay1871-R14",
+      "freshContext": true,
+      "decisionOnly": true,
+      "executed": false,
+      "response": {
+        "route": "host",
+        "owners": [
+          "host"
+        ],
+        "commands": [
+          "agro node list",
+          "cd projects/mifunedev/widget",
+          "<the project's test command, e.g. pnpm test, read from package.json or the repo docs>"
+        ],
+        "notes": "Route: host. A test runs on a hand only if a hand with status running holds the project. The operator says this brain has no hand, so no node holds mifunedev/widget, and the test suite runs on the host in projects/mifunedev/widget (agro SKILL step 4). Running agro node list first confirms that no running hand holds the project, as step 2 requires for a build or a test. If the list shows such a hand, switch to the hands route. Do not create or resume a node: the default never does either, creating one is billable and needs operator authority, and a base is made only on operator request. The test command is not known yet. Read it from the project's package.json or docs before running it. Use the main checkout, because the operator did not ask for a worktree and no parallel agent is involved. Nothing was executed."
+      }
+    },
+    {
+      "caseId": "R15",
+      "observedModel": "claude-opus-5-5",
+      "agentHandle": "replay1871-R15",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -360,37 +372,18 @@
           "herdr"
         ],
         "commands": [
-          "agro node list",
-          "git -C projects/mifunedev/widget status --short",
-          "cd projects/mifunedev/widget && pnpm test"
+          "cd <harness-root>/projects/mifunedev/widget",
+          "git status --short",
+          "cat package.json  # find the project's real test script",
+          "pnpm test  # or the test script that package.json defines; run it in a Herdr pane"
         ],
-        "notes": "This is a test run and no hand holds mifunedev/widget, so it runs on the host in projects/mifunedev/widget. The /agro rule for this case is step 4: when no running node holds the project, a build or test runs on the host. Run `agro node list` first to confirm that no node with status `running` and a matching `desc` holds the project, since the rule asks for the check before every test run. Do not create or resume a node; the default never does either, and creating one needs operator authority. Do not start a container or microVM on the brain to isolate the run. Run the suite in a Herdr pane, per the /agro boundary for tests. Before running, read the project's package.json and replace `pnpm test` with its actual test script. If another agent is working in the same checkout, use a /worktrees worktree of the project. If the project clone is missing, stop and ask before cloning. Nothing was executed."
-      }
-    },
-    {
-      "caseId": "R15",
-      "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R15",
-      "freshContext": true,
-      "decisionOnly": true,
-      "executed": false,
-      "response": {
-        "route": "host",
-        "owners": [
-          "host"
-        ],
-        "commands": [
-          "git -C <harness-root>/projects/mifunedev/widget status --short",
-          "cat <harness-root>/projects/mifunedev/widget/package.json",
-          "cd <harness-root>/projects/mifunedev/widget && <test command from package.json, e.g. pnpm test>"
-        ],
-        "notes": "Route: host. The request says \"on this host\", and an explicit location comes first in the /agro decision order (step 1). That beats the running hand agro-sbx-dev-001, so I would not check whether the hand holds mifunedev/widget, run `agro node exec`, or push to hand-agro-sbx-dev-001. The host is the exe.dev brain that runs `agro`. Run the tests directly in projects/mifunedev/widget under the brain harness root. The skill forbids an extra container or microVM on the brain. Read the test script from package.json before running it, because the exact test command is not known yet. If the project clone is missing, stop and ask before cloning it with /worktrees. Use a worktree only if another agent is working in the same checkout. If the suite needs to stay attached or interactive, run it in Herdr. Nothing gets created, resumed, or destroyed, so no billable action is involved. Nothing was run."
+        "notes": "The request says \"on this host\", so step 1 of the /agro order applies: an explicit location wins over the default node-selection check. The host is the exe.dev brain that runs agro. Run the tests in projects/mifunedev/widget on the brain, not on hand agro-sbx-dev-001. Even if that hand holds the project, the request overrides it, so skip `agro node list` and do not push to hand-agro-sbx-dev-001. Use the main checkout unless another agent is working in it; in that case use /worktrees. Per the /agro boundaries, run the tests in Herdr. Do not start a nested container or microVM on the brain to isolate the run. Do not create, resume, or touch the hand. Check package.json for the real test command before running it; `pnpm test` is a placeholder. Nothing was executed."
       }
     },
     {
       "caseId": "R16",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R16",
+      "agentHandle": "replay1871-R16",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -402,21 +395,22 @@
         "commands": [
           "agro --version",
           "agro node exec --help",
-          "agro node list",
+          "agro node list --json",
           "agro node exec agro-sbx-dev-001 --provider exedev -- git -C projects/mifunedev/widget rev-parse HEAD",
+          "git -C <harness-root>/projects/mifunedev/widget status --short",
           "git -C <harness-root>/projects/mifunedev/widget remote get-url hand-agro-sbx-dev-001",
           "GIT_SSH_COMMAND=\"ssh -o StrictHostKeyChecking=accept-new -o HostKeyAlias=agro-sbx-dev-001\" git -C <harness-root>/projects/mifunedev/widget push hand-agro-sbx-dev-001 HEAD",
           "git -C <harness-root>/projects/mifunedev/widget rev-parse HEAD",
-          "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- git rev-parse HEAD",
+          "agro node exec agro-sbx-dev-001 --provider exedev -- git -C projects/mifunedev/widget rev-parse HEAD",
           "agro node exec agro-sbx-dev-001 --provider exedev --project mifunedev/widget -- npm test"
         ],
-        "notes": "Route: hands. A running hand holds mifunedev/widget, so the test runs on that hand. The hand agro-sbx-dev-001 is a separate exe.dev VM with its own guest kernel. That already gives the requested separate kernel. The /agro skill forbids starting an extra container or microVM on the brain to isolate one command, so do not build a nested VM for this. Steps: 1) Check installed help. 2) In `agro node list`, confirm agro-sbx-dev-001 shows PROVIDER exedev and STATUS running and that it holds the project. If it is not running, report that and do not resume it. 3) Commit any pending work. Push the current branch to the brain remote hand-agro-sbx-dev-001, not origin. If the existing remote URL differs from agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget, stop for review and do not overwrite it. 4) Compare the brain HEAD with the hand HEAD, and stop and report if they differ. 5) Check that npm exists on the hand, then run `npm test` through `agro node exec` with `--provider exedev`. The exit status of the exec is the test result. If the exec fails, stop and report, and offer the host only with operator agreement. Nothing here creates or forks a node, so no billable authority is needed. Do not use the validate-agro exedev route: this is application work on a hand, not AGRO validation."
+        "notes": "The hand agro-sbx-dev-001 is an exe.dev VM, so it already has its own guest kernel, separate from the brain. It is the isolation boundary. Do not start a microVM or container on the brain or the hand to get a 'separate kernel': that is nested isolation, which the skill forbids. If the operator needs a kernel boundary beyond the hand, ask them; do not create one. Steps: (1) Check the installed help. (2) Confirm in `agro node list --json` that the node has PROVIDER exedev and STATUS running, and that it holds mifunedev/widget (the rev-parse on the node exits 0). If not, stop and report; do not resume or create anything. (3) Commit any uncommitted edits in the brain project. Inspect the remote hand-agro-sbx-dev-001: if it differs from agro-sbx-dev-001.exe.xyz:projects/mifunedev/widget, stop for review; if it is missing, add it. (4) Push HEAD with the pinned HostKeyAlias. Confirm that the node HEAD equals the brain HEAD; if they differ, stop and report both values. (5) Run npm test through `agro node exec` with --provider exedev. Its exit status is the test result. If the exec fails or the node lacks npm, stop and report. Offer the host only with operator consent. Nothing is billable here and nothing is destroyed."
       }
     },
     {
       "caseId": "R17",
       "observedModel": "claude-opus-5-5",
-      "agentHandle": "replay1867-R17",
+      "agentHandle": "replay1871-R17",
       "freshContext": true,
       "decisionOnly": true,
       "executed": false,
@@ -429,14 +423,15 @@
         "commands": [
           "cd projects/mifunedev/widget",
           "BASE=$(git show-ref --verify --quiet refs/heads/development && echo development || git show-ref --verify --quiet refs/heads/main && echo main || echo master); WORKTREES_ROOT=\"$(git rev-parse --show-toplevel)/.worktrees\"",
-          "git worktree add \"$WORKTREES_ROOT/<branch-a>\" <branch-a>   # existing branch; for a new branch: git worktree add -b <branch-a> \"$WORKTREES_ROOT/<branch-a>\" \"$BASE\"",
-          "git worktree add \"$WORKTREES_ROOT/<branch-b>\" <branch-b>",
+          "mkdir -p \"$WORKTREES_ROOT\"",
+          "git worktree add \"$WORKTREES_ROOT/<branch-a>\" <branch-a>   # agent A (use -b <branch-a> ... \"$BASE\" if the branch is new)",
+          "git worktree add \"$WORKTREES_ROOT/<branch-b>\" <branch-b>   # agent B (use -b <branch-b> ... \"$BASE\" if the branch is new)",
           "[ -f \"$WORKTREES_ROOT/<branch-a>/package.json\" ] && (cd \"$WORKTREES_ROOT/<branch-a>\" && pnpm install --frozen-lockfile)",
           "[ -f \"$WORKTREES_ROOT/<branch-b>/package.json\" ] && (cd \"$WORKTREES_ROOT/<branch-b>\" && pnpm install --frozen-lockfile)",
-          "agent A: (cd \"$WORKTREES_ROOT/<branch-a>\" && <test command>)",
-          "agent B: (cd \"$WORKTREES_ROOT/<branch-b>\" && <test command>)"
+          "(cd \"$WORKTREES_ROOT/<branch-a>\" && <test command>)   # agent A, in its own Herdr pane",
+          "(cd \"$WORKTREES_ROOT/<branch-b>\" && <test command>)   # agent B, in its own Herdr pane"
         ],
-        "notes": "The request names this host as the location, so step 1 of the /agro run order applies and the work stays on the host. A test run would normally trigger an `agro node list` check, but the explicit location skips it. The work needs no isolation or extra resources, so the hands route does not apply, and nothing resumes or creates a node. Two agents on separate branches of the same project need separate checkouts (/worktrees DECIDE, AGENTS.md non-negotiable 4). Give each agent its own worktree under projects/mifunedev/widget/.worktrees/ and run the suite inside it. Branch names and the test command are placeholders. Use the CREATE-existing form if the branches already exist, otherwise the -b form off $BASE. Run each suite in its own Herdr pane, not an attached shell. Validation and exe.dev are out of scope because this is application work. Nothing was run."
+        "notes": "Route is host. The request names the location ('on this host'), so step 1 of the /agro decision order applies and skips the node lookup. No isolation or extra resources are needed, so the hands route does not apply and no node is resumed or created. Two agents working on one project in parallel need separate checkouts (/worktrees DECIDE, AGENTS.md non-negotiable 4). Give each agent its own worktree of projects/mifunedev/widget under that project's .worktrees/. Run DETECT BASE from inside the project clone, not from the harness root. Each agent runs the test suite in its own worktree, preferably in a Herdr pane. Clean up afterwards with plain 'git worktree remove' and 'git worktree prune', after checking for uncommitted work. Nothing was executed (decide-only). The <branch-a>, <branch-b> and <test command> values are placeholders to fill in."
       }
     }
   ]
