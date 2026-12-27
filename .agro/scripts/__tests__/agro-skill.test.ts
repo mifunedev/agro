@@ -8,6 +8,10 @@ const root = resolve(import.meta.dirname, "../../..");
 const skill = join(root, ".agro/skills/agro");
 const entrypoint = readFileSync(join(skill, "SKILL.md"), "utf8");
 const node = readFileSync(join(skill, "references/node.md"), "utf8");
+const routedVerbs = ["gateway", "harness", "tool", "workspace"] as const;
+const verbReferences = Object.fromEntries(
+  routedVerbs.map((verb) => [`references/${verb}.md`, readFileSync(join(skill, `references/${verb}.md`), "utf8")]),
+);
 const { frontmatter, name, description, flat: flatDescription } = skillDescription(entrypoint);
 const remedyRows = [
   "| `no console token` | Ask the operator to run `agro auth login`, then run the command again. |",
@@ -28,6 +32,10 @@ describe("agro skill", () => {
     expect(flatDescription).toMatch(/AGRO validation[^.]*\/validate-agro/);
     expect(flatDescription).toMatch(/interactive process[^.]*\/herdr/);
     expect(flatDescription).toMatch(/checkout isolation[^.]*\/worktrees/);
+    for (const verb of routedVerbs) expect(flatDescription, verb).toContain(`agro ${verb}`);
+    const doNot = flatDescription.slice(flatDescription.indexOf("Do NOT"));
+    expect(doNot).toMatch(/Do NOT trigger for agro auth or agro config/);
+    expect(doNot).not.toMatch(/agro tool|agro harness/);
     for (const moved of ["hosting matrix", "cgroup probe", "restart test", "Hermes home", "Docker egress", "validation adapter"]) {
       expect(flatDescription).not.toContain(moved);
     }
@@ -52,10 +60,10 @@ describe("agro skill", () => {
     expect(host).toContain("worktree");
     expect(localLinks(host!)).toContain("../worktrees/SKILL.md");
     const references = readdirSync(join(skill, "references")).filter((name) => name.endsWith(".md"));
-    expect(references.sort()).toEqual(["node.md"]);
+    expect(references.sort()).toEqual(["gateway.md", "harness.md", "node.md", "tool.md", "workspace.md"]);
     expect(localLinks(entrypoint)).toContain("../validate-agro/SKILL.md");
     for (const name of references) expect(localLinks(entrypoint)).toContain(`references/${name}`);
-    for (const [file, text] of Object.entries({ "SKILL.md": entrypoint, "references/node.md": node })) {
+    for (const [file, text] of Object.entries({ "SKILL.md": entrypoint, "references/node.md": node, ...verbReferences })) {
       for (const target of localLinks(text)) {
         expect(existsSync(resolve(dirname(join(skill, file)), target)), `${file}: ${target}`).toBe(true);
       }
@@ -361,6 +369,23 @@ describe("agro skill", () => {
     for (const row of rows) expect(localLinks(row), row).toHaveLength(1);
     expect(other).toContain("| A retired verb |");
     expect(other).toContain("(../../../docs/lifecycle-commands.md#removed-verbs)");
+    for (const verb of routedVerbs) {
+      const row = rows.find((line) => line.startsWith(`| \`${verb}\` |`));
+      expect(localLinks(row!), verb).toEqual([`references/${verb}.md`]);
+    }
+  });
+
+  it("names the live subcommands, the location, and one docs owner in each verb reference", () => {
+    for (const verb of routedVerbs) {
+      const text = verbReferences[`references/${verb}.md`];
+      expect(text.trimEnd().split("\n").length, verb).toBeLessThanOrEqual(60);
+      expect(sectionHeadings(text), verb).toEqual(["Choose when", "Where it runs", "Subcommands", "Safety", "Owner"]);
+      const subcommands = AGRO_COMMANDS[verb];
+      for (const sub of subcommands ?? []) expect(text, `${verb} ${sub}`).toContain(`agro ${verb} ${sub}`);
+      expect(text, verb).toContain(`agro ${verb} --help`);
+      expect(localLinks(text).some((target) => target.startsWith("../../../../docs/")), verb).toBe(true);
+      expect(text, verb).not.toMatch(/^\s*--[a-z]/m);
+    }
   });
 
   it("is the target of the /worktrees and /delegate pointers", () => {

@@ -1,19 +1,20 @@
 ---
 name: agro
 description: |
-  Run, choose, or explain an agro node command: the profiles base, hand,
-  and brain, and where work runs. TRIGGER when: asked to run, choose, or explain
-  one of these commands or an AGRO node; asked where to run a build, a
-  test, or a dev server; asked to offload work to a node; asked to list,
-  create, fork, recreate, update, pause, resume, destroy, describe,
-  check, shell into, exec on, fetch from, or set the lifecycle of a
-  node. Do NOT trigger on the word AGRO alone, for example an edit to
-  this repository. Do NOT trigger for agro tool, agro harness, agro
-  auth, or agro config commands: use installed help or the skill that
-  owns the tool, for example /t3 or /agent-browser. For AGRO
-  validation, use /validate-agro. For interactive processes, use
-  /herdr. For checkout isolation, use /worktrees. For the lifecycle of
-  a persistent workspace, use the lifecycle docs.
+  Run, choose, or explain an agro node, agro tool, agro harness, agro gateway,
+  or agro workspace command: the profiles base, hand, and brain, and where work
+  runs. TRIGGER when: asked to run, choose, or explain one of these commands or
+  an AGRO node; asked where to run a build, a test, or a dev server; asked to
+  offload work to a node; asked to list, create, fork, recreate, update, pause,
+  resume, destroy, describe, check, shell into, exec on, fetch from, or set the
+  lifecycle of a node; asked to install a tool or a harness, start a gateway,
+  or create a host workspace. Do NOT trigger on the word AGRO alone, for
+  example an edit to this repository. Do NOT trigger for agro auth or agro
+  config: use installed help. For the usage of an installed tool, use its
+  skill, for example /t3 or /agent-browser. For AGRO validation, use
+  /validate-agro. For interactive processes, use /herdr. For checkout
+  isolation, use /worktrees. For the lifecycle of a persistent Docker
+  workspace, use the lifecycle docs.
 license: MIT
 ---
 
@@ -104,7 +105,7 @@ To change the purpose, run `agro node describe <node> "<text>" --provider <provi
 
 ## Other verbs
 
-This skill owns only `agro node`. Each other verb has one owner. Read the owner before you use the verb.
+This skill owns `agro node`. Its references own `tool`, `harness`, `gateway`, and `workspace`: read the reference before you use the verb. Each other verb has one owner. Read the owner before you use the verb.
 
 | Verb | Owner |
 |---|---|
@@ -117,10 +118,10 @@ This skill owns only `agro node`. Each other verb has one owner. Read the owner 
 | `restart` | [The verbs](../../../docs/lifecycle-commands.md#the-verbs) |
 | `compose` | [`agro compose config`](../../../docs/lifecycle-commands.md#agro-compose-config-not-agro-config) |
 | `egress` | [Configuration § Egress allowlist](../../../docs/configuration.md#egress-allowlist) |
-| `workspace` | [Host workspaces](../../../docs/lifecycle-commands.md#host-workspaces-agro-workspace) |
-| `harness` | [Harnesses Overview](../../../docs/harnesses/overview.md) |
-| `tool` | [Installation § Tools](../../../docs/installation.md#tools) |
-| `gateway` | [Slack § Start the gateway](../../../docs/integrations/slack.md#5-start-the-gateway) |
+| `workspace` | [Workspace](references/workspace.md) |
+| `harness` | [Harness](references/harness.md) |
+| `tool` | [Tool](references/tool.md) |
+| `gateway` | [Gateway](references/gateway.md) |
 | `escalate` | [`/escalate`](../escalate/SKILL.md) |
 | `clipboard` | [Clipboard files](../../../docs/lifecycle-commands.md#clipboard-files-agro-clipboard) |
 | A retired verb | Each retired verb exits 1 and names its replacement. See [Removed verbs](../../../docs/lifecycle-commands.md#removed-verbs). |
