@@ -21,8 +21,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "Executed: vitest agro-skill + validate-agro-skill + docs-reference + docs 49/49 exit 0; test -e on each owner path 0 (worker); references/ holds only node.md; providers.md:69 read; grep NEEDS-IMAGE/recreate on lifecycle-commands.md shows recreate only as keeps the image; CHANGELOG Changed entry links #1862 and stray merge marker removed. Reasoned: SKILL.md line cap raised 120->140 for the 17-row table; description and body name no app/domain/proposed verb (test asserts); verb rows match AGRO_COMMANDS minus node (new test). sandbox-routing.test.ts fails on stale sha until US-003, as planned.",
+      "passes": true,
+      "notes": "Executed: vitest agro-skill + validate-agro-skill + docs-reference + docs 49/49 exit 0; test -e on each owner path 0 (worker); references/ holds only node.md; providers.md:69 read; grep NEEDS-IMAGE/recreate on lifecycle-commands.md shows recreate only as keeps the image; CHANGELOG Changed entry links #1862 and stray merge marker removed. Reasoned: SKILL.md line cap raised 120->140 for the 17-row table; description and body name no app/domain/proposed verb (test asserts); verb rows match AGRO_COMMANDS minus node (new test). sandbox-routing.test.ts fails on stale sha until US-003, as planned. Round 1 2762fee7 (same-class re-review fix, brief § 48.3): the registry sandbox move for a new baselayer starts with agro update --version <target> on the host. Executed: docs-reference, agro-skill, retired-verbs vitest 90/90 exit 0. +89 hashed bytes.",
       "dependsOn": [],
       "files": [
         ".agro/skills/agro/SKILL.md",
@@ -31,7 +31,7 @@
         ".agro/scripts/__tests__/agro-skill.test.ts",
         "CHANGELOG.md"
       ],
-      "commit": "952aa8ea",
+      "commit": "2762fee7",
       "rounds": 1
     },
     {
@@ -123,7 +123,8 @@
       "files": [
         ".agro/tasks/agro-skill-other-verbs/evidence/replay.md",
         ".agro/tasks/agro-skill-other-verbs/evidence/replay/",
-        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
+        ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json",
+        ".agro/tasks/agro-skill-other-verbs/evidence/replay2/"
       ],
       "commit": "bd30f99f"
     },
