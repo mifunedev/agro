@@ -52,13 +52,13 @@ command in the sandbox, local, from the repository root.
    node .agro/tasks/agro-app-domain/evidence/fake-console.mjs
    ```
 
-   Observed output: `fake console listening on http://127.0.0.1:45007 pid 1679241`.
+   Observed output: `fake console listening on http://127.0.0.1:43185 pid 1688130`.
    The port and the PID change on each run.
 
 4. In the first pane, set `PORT` to the printed port:
 
    ```bash
-   PORT=45007
+   PORT=43185
    ```
 
 Each step after this passes `HOME`, `AGRO_CONSOLE_URL`, and the dummy
@@ -91,7 +91,8 @@ Prerequisites: the setup. Runs in the sandbox, local.
    `publish` makes it public and `unpublish` makes it private again.
    `promote` moves the app and its domains to a fork of the node; the console
    offers no promotion back. `delete` and `promote` ask for confirmation;
-   `--yes` or `-y` skips the question.
+   `--yes` or `-y` skips the question. Without a terminal on stdin and stdout,
+   or with `--json`, they need `--yes`.
 
    Each verb reads the app revision before a write. Only `promote` sends its
    write again, every 2 seconds for up to 20 seconds while the console reports a
@@ -126,6 +127,7 @@ Prerequisites: the setup. Runs in the sandbox, local.
    `verify`. `verify` exits 0 only when the console finds both records. The
    domain serves traffic only when its state is active and the app is public.
    `remove` asks for confirmation; `--yes` or `-y` skips the question.
+   Without a terminal on stdin and stdout, or with `--json`, it needs `--yes`.
 
    The verbs need operator authority. They use AGRO_CONSOLE_TOKEN when it is
    set. Otherwise they use the brain token of the node, which the console refuses
@@ -267,6 +269,15 @@ Prerequisites: the setup. Runs in the sandbox, local.
    ```
 
    Output (stderr): `agro app delete: delete needs --yes or -y in a non-interactive run`.
+   Stdout is empty. Exit status: 1. The app stays.
+
+8. Failure path. Delete the named app with `--json` and no `--yes`:
+
+   ```bash
+   HOME=$T AGRO_CONSOLE_URL=http://127.0.0.1:$PORT AGRO_CONSOLE_TOKEN=fake-console-dummy-token node .agro/cli/dist/agro.js app delete web --node otter --json </dev/null
+   ```
+
+   Output (stderr): `agro app delete: delete --json needs --yes or -y, because stdout carries only JSON`.
    Stdout is empty. Exit status: 1. The app stays.
 
 ## C. Domain verbs
@@ -478,8 +489,8 @@ Prerequisites: sections B to E. Runs in the sandbox, local.
 4. Stop the fake console. Use the PID that the fake printed at start:
 
    ```bash
-   kill 1679241
-   ps -p 1679241
+   kill 1688130
+   ps -p 1688130
    ```
 
    Observed: `kill` exits 0. `ps -p` prints no process line and exits 1.
@@ -500,5 +511,4 @@ Prerequisites: sections B to E. Runs in the sandbox, local.
 - The CLI sends each console request to `AGRO_CONSOLE_URL`. The fake console
   log holds each request of the run. When `AGRO_CONSOLE_TOKEN` has a value,
   the CLI reads no brain token and no `agro auth login` credentials.
-- The observed run took about 4 seconds. The 2-second promote wait is part of
-  that time.
+- The 2-second promote wait is the longest step of the run.
