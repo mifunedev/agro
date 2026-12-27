@@ -80,8 +80,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: built CLI and ran agro tool/harness/gateway/workspace --help, exit 0 each (worker; outputs in report); vitest agro-skill + docs-reference + validate-agro-skill + docs 50/50 exit 0; wc -c new refs 2127/1881/2014/1348, SKILL.md 9817; instructionFiles lists the four files. Reasoned: subcommands match command-table.ts WORKSPACE/INSTALLER/TOOL_SUBCOMMANDS and printGatewayHelp; each file links its docs owner and copies no flag table (test asserts); description <=1024 chars names the four verbs; Do NOT keeps auth and config only.",
       "dependsOn": [
         "US-001",
         "US-002"
@@ -94,7 +94,8 @@
         ".agro/skills/agro/SKILL.md",
         ".agro/scripts/__tests__/agro-skill.test.ts",
         ".agro/scripts/__tests__/helpers/sandbox-routing.ts"
-      ]
+      ],
+      "commit": "84a38f31"
     },
     {
       "id": "US-004",
