@@ -90,6 +90,21 @@ describe("checks/agro-rows.sh", () => {
       .find((text) => text.includes("agro workspace create"));
     expect(line).toContain('${AGRO_REF:+--ref "$AGRO_REF"}');
   });
+
+  it("moves the R05 brain workspace to AGRO_REF and passes only when HEAD equals the fetched commit", () => {
+    const text = source();
+    const start = text.indexOf('echo "== R05"');
+    const block = text.slice(start, text.indexOf('echo "== R02 R03 R01"', start));
+    expect(block).not.toContain("agro workspace create");
+    expect(block).toContain('[ -n "${AGRO_REF:-}" ]');
+    expect(block).toMatch(
+      /in_sbx "git -C \$bws fetch --quiet origin '\$AGRO_REF' && git -C \$bws checkout --quiet --detach FETCH_HEAD && git -C \$bws rev-parse FETCH_HEAD"/,
+    );
+    expect(block).toContain('in_sbx "git -C $bws rev-parse HEAD"');
+    expect(block).toContain('[ "$head" = "$want" ]');
+    expect(block).toContain('ref=$AGRO_REF@${head:0:7}');
+    expect(block).toContain('bws="$NODE_HOME/.agro/workspaces/harness"');
+  });
 });
 
 describe("scripts/restart-test.sh", () => {

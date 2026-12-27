@@ -69,8 +69,15 @@ if [ $MODE = host ]; then
   t0=$(date +%s); agro node create --provider docker --name "$SBX" --profile brain >/tmp/r05.log 2>&1; rc=$?
   st=$(docker inspect --format '{{.State.Status}}' "$CTR" 2>/dev/null || echo missing)
   resolve_node_user
-  if [ $rc = 0 ] && [ "$st" = running ] && in_sbx "agro workspace create ${AGRO_REF:+--ref $AGRO_REF}" >>/tmp/r05.log 2>&1; then
-    result R05-sandbox-boot PASS "$(( $(date +%s)-t0 ))s"
+  bws="$NODE_HOME/.agro/workspaces/harness"; ref_ok=1; ref_detail=""
+  if [ $rc = 0 ] && [ "$st" = running ] && [ -n "${AGRO_REF:-}" ]; then
+    want=$(in_sbx "git -C $bws fetch --quiet origin '$AGRO_REF' && git -C $bws checkout --quiet --detach FETCH_HEAD && git -C $bws rev-parse FETCH_HEAD" 2>>/tmp/r05.log)
+    head=$(in_sbx "git -C $bws rev-parse HEAD" 2>>/tmp/r05.log)
+    if [ -n "$want" ] && [ "$head" = "$want" ]; then ref_detail=" ref=$AGRO_REF@${head:0:7}"
+    else ref_ok=0; echo "AGRO_REF=$AGRO_REF fetched=${want:-none} head=${head:-none}" >>/tmp/r05.log; fi
+  fi
+  if [ $rc = 0 ] && [ "$st" = running ] && [ $ref_ok = 1 ]; then
+    result R05-sandbox-boot PASS "$(( $(date +%s)-t0 ))s$ref_detail"
   else
     docker logs --tail 15 "$CTR" 2>&1 | tail -15; result R05-sandbox-boot FAIL "exit=$rc state=$st after $(( $(date +%s)-t0 ))s $(tail -2 /tmp/r05.log | tr '\n' ' ')"
   fi
