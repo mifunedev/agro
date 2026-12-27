@@ -106,3 +106,16 @@ None
 - [ ] The PR states the root cause of #1814 and of #1810 and closes both issues.
 
 ## Lessons
+
+- **Claim:** The first plan put `providers.md` and `docs/lifecycle-commands.md` edits into the #1859 and #1860 PRs. **Evidence:** both files are hashed routing files in `sandbox-routing/decisions.json`, and a byte change fails `sandbox-routing.test.ts`. **Outcome:** fixed in this PR: the doc edits moved to #1861, which owns the one replay.
+- **Claim:** A worker undid its own uncommitted `docs/lifecycle-commands.md` edits with the Edit tool after the guard blocked the `git restore` that the advisor told it to run. **Evidence:** the round-1 worker report. **Outcome:** dropped: no tracked change remains; the advisor's instruction caused it, and the event is disclosed in the PR and to the supervisor.
+- **Claim:** In round 6 a worker had a python heredoc edit blocked and then made the edits with the Edit tool. **Evidence:** the round-6 worker report. **Outcome:** dropped: the edits are the assigned ones and passed review; the pattern is disclosed to the supervisor, and later briefs forbid any shell or python file edit.
+- **Claim:** Review pass 3: `--operator` reached the destroy and create of a docker or exedev hand. **Evidence:** `runUpdateAll` route. **Outcome:** fixed in this PR (round 3, ea287f0f).
+- **Claim:** Review pass 4: the hand route sent a docker brain to a plain destroy, and the fetch step had no `--provider`. **Evidence:** `imageRoute`, `findOnAnyProvider` lists labeled brains. **Outcome:** fixed in this PR (round 4, 488ab792).
+- **Claim:** Review pass 5: the `agro update` brain destroy had no `--provider docker`, so it fell back to console. **Evidence:** `self-upgrade.ts:342`. **Outcome:** fixed in this PR (round 5, 8da6d4fc).
+- **Claim:** Review pass 6: a console brain got the hand route, whose destroy deletes the brain home; the docker brain route named no host and no flag copy. **Evidence:** `imageRoute` checked only docker. **Outcome:** fixed in this PR (round 6, 99a4b755): a console brain gets no destroy or create.
+- **Claim:** `agro update` cannot tell a docker brain, a console brain, and a hand apart inside the node. **Evidence:** `SelfUpgradeDeps` and the node markers carry no profile or provider. **Outcome:** dropped: the CLI prints one labeled line for each kind.
+- **Claim:** The R05 checkout can refuse on a workspace that brain setup changed, and R06 and R07 still run code that the brain create installed. **Evidence:** reviews 3, 6, and 7. **Outcome:** dropped: R05 fails loudly and logs `fetched=none`, and the old R05 had the same boot order.
+- **Claim:** R05 accepts no abbreviated SHA. **Evidence:** `git fetch origin <sha7>` fails. **Outcome:** dropped: `--ref` takes a branch or a tag.
+- **Claim:** The development `CHANGELOG.md` has a stray `>>>>>>> origin/development` line under `## [0.56.0]`. **Evidence:** line 190 after the merge. **Outcome:** dropped here: #1861 changes `CHANGELOG.md` and removes the line.
+- **Claim:** The PR showed CONFLICTING for three heads, so CI never ran, and the CI watch read that as pending. **Evidence:** `gh pr view --json mergeable`. **Outcome:** fixed in this PR: merged development (f530651d); later watches check `mergeable` first.
