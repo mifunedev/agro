@@ -29,13 +29,14 @@ US-003 stays unchecked, because its routing record needs the replay that the ope
 - ADR #1710 removes derived volume names. This PR keeps a derived default, `<name>_workspace`, because the operator chose that form on 2026-12-27.
 - The fork image keeps the repository name `agro-hand-<name>`. The prefix separates a local fork image from other images.
 - A new node name needs 2 characters. Docker refuses a shorter container name. The old limit was 1 character.
+- `create --volume <other>` also refuses when the default volume of that node name exists. The plan named this refusal only for `create` without `--volume`. The wider rule stops two home volumes for one node name.
 - The advisor, not a worker, ran US-004. The host mode needs the Docker host, and workers run only in the sandbox.
 
 ## Manual review
 
 `agro-pr` is `node .agro/cli/dist/agro.js` after `pnpm run build` on this branch. Each step runs on the Docker host, local. The full output is in [live.log](https://github.com/mifunedev/agro/blob/HEADSHA/.agro/tasks/node-container-name/evidence/live.log?raw=true).
 
-Steps A to D match sections A to D of `live.log`. Section C shows the refusal of step A2 with other names. Section K shows the `destroy` of step D. Step E matches section E, and its cleanup and step F match section L.
+Steps A to D match sections A to D of `live.log`. Section C shows the refusal of step A2 with other names. Section K shows the `destroy` of step D, after an extra `recreate`. Sections N and O show an interrupted recreate and a taken name. The live run used the build of `39ce6c6f`. No later commit changes product code. Step E matches section E, and its cleanup and step F match section L.
 
 **A. A new node**
 
@@ -147,6 +148,7 @@ After the release, do these steps on the host for an existing brain such as `agr
 1. Run `agro update`.
 2. Run `agro node recreate <name> --provider docker`. The command ends each session in the brain. The command refuses when the container has changes outside the home volume. Save these files. Then add the flag `--discard-container-changes`.
 3. Run the `agro update` command from the `next:` line in the brain. CLI 0.57.0 or older rejects the new host name.
+4. When the brain recreates a legacy hand, run the `git remote set-url` command that `agro node fetch` prints.
 
 No decision stays open.
 

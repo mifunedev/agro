@@ -16,3 +16,22 @@ Mean: 0.926. Spread: 0.012.
 
 Verified gaps, fixed in `241592bf`: a wrong command count in the docs, an incomplete rule for a kept volume, an incomplete changelog entry, no test for the `fetch` remedy after a rename, no recorded resource lists, and missing parts of the PR body.
 Rejected gap: the names of a fork had a test before the round. That test compares the full `docker run` argument list.
+
+## Round 1
+
+Revision: `b8862e05`.
+
+| Grader | Score | C1 | C2 | C3 | C4 | C5 | C6 | C7 |
+|---|---|---|---|---|---|---|---|---|
+| G1 | 0.955 | 0.980 | 0.970 | 0.950 | 0.930 | 0.930 | 0.950 | 0.970 |
+| G2 | 0.948 | 1.000 | 0.960 | 0.900 | 0.930 | 0.950 | 0.920 | 1.000 |
+| G3 | 0.963 | 0.980 | 0.980 | 0.960 | 0.930 | 0.960 | 0.920 | 1.000 |
+
+Mean: 0.955. Spread: 0.015. Delta: 0.029.
+
+Closed gaps: live runs of an interrupted recreate and of a taken name, the changelog note for the changed remote, the wider volume refusal in the PR body, and the build commit of the live run.
+Rejected gaps:
+
+- A restore refuses with the Docker error when an unrelated container has the original name. The error names that container, and nothing changes.
+- A kept volume with labels of the same hand on a container of CLI 0.57.0. That CLI refused such a mount.
+- A brain with a host name that differs from its container name. The operator must set that name by hand, and the pattern is older than this PR.

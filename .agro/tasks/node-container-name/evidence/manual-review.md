@@ -17,8 +17,10 @@ The file `live.log` in this directory holds the full output. Each section letter
 | J | `create --name a` refuses a name of 1 character | 1 |
 | K | `destroy ncn-new` keeps the volume that `--volume` mounted, after a recreate and with labels that name the node | 0 |
 | L | The cleanup removes each test container, volume, and fork image | 0 |
+| N | `recreate` restores `agro-hand-ncn-int` from the backup `agro-hand-ncn-int-recreate-old` | 0 |
+| O | `recreate ncn-int` refuses while an unrelated container has that name, and both containers stay. After the removal of that container, `recreate` gives `ncn-int` on the same volume with the marker file | 1, then 0 |
 
-Section M records the entry count and the hash of the lists of containers, volumes, and images before the run and after the cleanup. Each pair is equal.
+Section M records the entry count and the hash of the lists of containers, volumes, and images before the run and after the cleanup. Each pair is equal. Section P records the same lists for sections N and O.
 The operator approved the creation and the deletion of the test brain `ncn-brain` on 2026-12-27.
 
 The run does not cover Podman.
