@@ -41,8 +41,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "839b261d: estimate 12.62 USD from 194,313 frozen bytes before the run; frozen at 1d90a24e, instructionSha256 5d0ad873…; batch 1 5.8215, check before batch 2 5.8215 + 9 × 0.7767 = 12.81 < 13; total 12.3828 USD; 17/17 match; executed: sandbox-routing.test.ts 33/33 exit 0.",
       "dependsOn": [
         "US-001"
       ],
@@ -50,7 +50,8 @@
         ".agro/tasks/brain-update-hint/evidence/replay.md",
         ".agro/tasks/brain-update-hint/evidence/replay/",
         ".agro/scripts/__tests__/fixtures/sandbox-routing/decisions.json"
-      ]
+      ],
+      "commit": "839b261d"
     },
     {
       "id": "US-003",
