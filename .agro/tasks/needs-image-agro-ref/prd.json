@@ -79,5 +79,5 @@
     }
   ],
   "pr": 1860,
-  "blocked": ""
+  "blocked": "Re-review after round 3 (head 04d3c794) found 2 required findings introduced by this PR; brief § 42.1 sends them back to the supervisor. (1) agro node update <brain>: docker brains carry the agro.hand=1 label, so findOnAnyProvider resolves a brain and updateReport prints the hand route, whose plain node destroy deletes the brain volume. Fix: when the node profile is brain, print the brain route (destroy --keep-volume, create --profile brain --volume <volume>). (2) The hand route fetch step has no --provider, so it defaults to console and fails for docker/exedev hands before the destroy step (hands.ts handImageRoute; self-upgrade.ts hand line). Fix: add the provider flags to fetch. Dropped: R05 login-shell stdout (the tier banner prints only in interactive shells), R05 workspace timing (dropped in pass 2; same boot order as before), brain route flag copy (judgment; can fold into fix 1)."
 }
