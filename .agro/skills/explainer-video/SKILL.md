@@ -98,8 +98,12 @@ ffmpeg -y -i "${MASTER_16X9}" -vn -c:a copy "${APPROVED_M4A}"
 
 1. Load [`references/brand-and-layout.md`](references/brand-and-layout.md).
 2. Download every required font weight to `/tmp/<slug>/fonts/` as local `.woff2`
-   files with a local `fonts.css` using `file://` URLs. Never depend on live
-   network font fetches during headless rendering.
+   files with a local `fonts.css` using `file://` URLs. When naming partner
+   harnesses or tools (for example, Claude Code, Codex, Pi, Antigravity, or
+   T3 Code), copy their official icon assets (for example, from
+   `website/public/brand/agents/`) into `/tmp/<slug>/assets/` and preload them
+   in `window.loadAllAssets()` before `drawScene(0)` instead of drawing plain
+   text pills. Never depend on live network fetches during headless rendering.
 3. Author `scene_16x9.html` (`1920x1080`) and `scene_9x16.html` (`1080x1920`)
    as standalone HTML5 Canvas documents.
 4. Expose three globals on `window` in each scene file:
@@ -223,8 +227,12 @@ for ts in 5.0 17.0 28.0; do
     -frames:v 1 "/tmp/${SLUG}/verify/9x16_${ts}.png"
 done
 ```
-4. Remove every temporary PNG inspection frame.
-5. Confirm zero scratch artifacts remain in the Git working tree.
+4. Optional visual-craft benchmark: capture reference screenshots of a target
+   product site (for example, `https://t3.codes`) into `/tmp/<slug>/benchmark/`
+   with `/agent-browser` and grade extracted keyframes against those
+   screenshots in `/grade`.
+5. Remove every temporary PNG inspection frame and benchmark capture.
+6. Confirm zero scratch artifacts remain in the Git working tree.
 
 ## Guardrails
 

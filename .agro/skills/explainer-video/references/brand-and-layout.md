@@ -10,6 +10,7 @@
 6. [Local .woff2 font caching](#local-woff2-font-caching)
 7. [Deterministic transitions and motion rules](#deterministic-transitions-and-motion-rules)
 8. [Per-format thumbnail selections](#per-format-thumbnail-selections)
+9. [Partner icons and visual-craft benchmarking](#partner-icons-and-visual-craft-benchmarking)
 
 ## Palette and visual tokens
 
@@ -232,3 +233,30 @@ Follow these thumbnail craft rules:
   Selections gallery that updates on `16:9` / `9:16` toggle, sets
   `video.poster` when a user clicks a thumbnail card, and offers a 1-click
   `Download PNG` link on each card.
+
+## Partner icons and visual-craft benchmarking
+
+### Official partner and harness brand icons
+
+When a scene or thumbnail names partner or ecosystem harnesses or tools (for
+example, Claude Code, Codex, Pi, Antigravity, or T3 Code), draw their real
+official brand icon assets instead of plain text pills so viewers recognize
+each tool immediately.
+
+1. Copy official SVG or PNG icon files from the repository (for example,
+   `website/public/brand/agents/`) into `/tmp/<slug>/assets/` so headless
+   Chromium loads every icon from `file://` with zero network fetches.
+2. Preload every icon inside `window.loadAllAssets()` (called from
+   `window.loadAllFonts()` before `drawScene(0)`) using `Image` plus
+   `await img.decode()`. Reject the promise if any icon fails to load.
+
+### Optional visual-craft baseline benchmarking
+
+When raising visual polish on a flagship explainer, benchmark rendered frames
+directly against a high-craft product site (for example, `https://t3.codes`):
+
+1. Capture reference desktop and mobile screenshots of the target site into
+   `/tmp/<slug>/benchmark/` with `/agent-browser`.
+2. Grade extracted keyframes from `/tmp/<slug>/verify/` and rendered thumbnails
+   directly against those reference screenshots in `/grade` for typography
+   hierarchy, spacing rhythm, icon crispness, and contrast.
