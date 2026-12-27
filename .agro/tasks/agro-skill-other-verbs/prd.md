@@ -14,7 +14,7 @@ Status: DRAFT
 - [ ] `.agro/skills/agro/SKILL.md` has no `## Proposed verbs` section.
 - [ ] `.agro/skills/agro/SKILL.md` has one `## Other verbs` table. Each live top-level verb outside `node` has one row: `auth`, `config`, `secret`, `langfuse`, `self-upgrade` (alias `update`), `vendor`, `restart`, `compose`, `egress`, `workspace`, `harness`, `tool`, `gateway`, `escalate`, and `clipboard`. Each row names one owner: a `docs/` page or a skill. One more row states that each retired verb refuses and names its replacement.
 - [ ] Each owner path in the table resolves in the repository.
-- [ ] The change adds no file under `.agro/skills/agro/references/`.
+- [ ] The change adds no file under `.agro/skills/agro/references/` except the four files of US-003 (brief § 46).
 - [ ] `.agro/skills/validate-agro/references/providers.md` line 69 states that `console_exec` uses the SSH destination from `agro node create --json`. The line states that the console login user comes from the console `loginUser` field: `mifune` on console 1.30.0 with `features.mifuneLoginUser`. The line names no fixed `sandbox` user.
 - [ ] Each NEEDS-IMAGE next step in `docs/lifecycle-commands.md` shows the text that the CLI prints after #1860. `grep -n 'NEEDS-IMAGE\|next.*node recreate' docs/lifecycle-commands.md` shows no next step that names `node recreate` as the remedy, and no "change the baselayer" row maps to `node recreate`.
 - [ ] `CHANGELOG.md` has one entry under `## [Unreleased]` `### Changed` that links this PR.
@@ -34,17 +34,32 @@ Status: DRAFT
 - [ ] `git grep -n -A1 'baselayer' -- .agro/cli/src .agro/scripts docs ':!*__tests__*'` prints no line that pairs the baselayer with `node recreate`.
 - [ ] `pnpm exec vitest run .agro/cli/src/__tests__/retired-verbs.test.ts .agro/cli/src/__tests__/execution-target.test.ts .agro/scripts/__tests__/provision-python.test.ts .agro/cli/src/__tests__/cli-first-help.test.ts` exits 0.
 
-### US-003: Routing replay
+### US-003: Cover tool, harness, gateway, and workspace in /agro
+
+**Description:** As an agent, I want `/agro` to route the `tool`, `harness`, `gateway`, and `workspace` verbs. Then I choose each verb and where it runs from one skill.
+
+**Acceptance Criteria:**
+
+- [ ] `.agro/skills/agro/references/tool.md`, `harness.md`, `gateway.md`, and `workspace.md` exist. Each file names the live subcommands of its verb, when to use the verb, and where the verb runs: host, sandbox, or both.
+- [ ] Each subcommand in each file matches the CLI source and `agro <verb> --help` at the branch head. The worker records each `--help` output in the commit report.
+- [ ] Each file links the owning `docs/` page for flag detail and copies no flag table from it.
+- [ ] `.agro/skills/agro/SKILL.md` routes each of the four files. The description and the TRIGGER text name the four verbs. The Do NOT text names no `agro tool` and no `agro harness`.
+- [ ] The § Other verbs rows of `tool`, `harness`, `gateway`, and `workspace` link the new files. Each other row keeps its pointer.
+- [ ] `instructionFiles` in `.agro/scripts/__tests__/helpers/sandbox-routing.ts` lists the four new files, so that the routing hash covers them.
+- [ ] `pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts` exits 0.
+
+### US-004: Routing replay
 
 **Description:** As the advisor, I want one replay of the routing cases on the frozen text so that `decisions.json` matches the changed hashed files.
 
 **Acceptance Criteria:**
 
 - [ ] If no hashed routing file changes, the story records that no replay ran.
+- [ ] Before the paid run, the advisor estimates the replay cost from the frozen instruction bytes and the cost of the last replay. If the estimate is more than 13 USD, the advisor sets `blocked` with the estimate and runs nothing.
 - [ ] Otherwise, the advisor runs one replay on `claude-opus-5-5` at 13 USD or less. All 17 cases match, and the driver rebuilds `fixtures/sandbox-routing/decisions.json`.
 - [ ] `pnpm exec vitest run .agro/scripts/__tests__/sandbox-routing.test.ts` exits 0.
 
-### US-004: Capture the manual review transcript
+### US-005: Capture the manual review transcript
 
 **Description:** As a reviewer, I want a transcript of the new skill sections and the routing test so that I can check the change.
 
@@ -113,7 +128,7 @@ The task keeps one source of truth for each verb and adds no reference file.
 
 ## Out of Scope
 
-New `agro app` or `agro domain` verbs, other docs pages, and changes to the routing cases.
+New `agro app` or `agro domain` verbs, reference files for verbs other than `tool`, `harness`, `gateway`, and `workspace`, and changes to the routing cases.
 
 ## Open Questions
 
