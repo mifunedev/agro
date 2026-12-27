@@ -21,8 +21,8 @@
         "`pnpm exec vitest run .agro/scripts/__tests__/agro-skill.test.ts .agro/scripts/__tests__/validate-agro-skill.test.ts .agro/cli/src/__tests__/docs-reference.test.ts .agro/cli/src/__tests__/docs.test.ts` exits 0."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: vitest agro-skill + validate-agro-skill + docs-reference + docs 49/49 exit 0; test -e on each owner path 0 (worker); references/ holds only node.md; providers.md:69 read; grep NEEDS-IMAGE/recreate on lifecycle-commands.md shows recreate only as keeps the image; CHANGELOG Changed entry links #1862 and stray merge marker removed. Reasoned: SKILL.md line cap raised 120->140 for the 17-row table; description and body name no app/domain/proposed verb (test asserts); verb rows match AGRO_COMMANDS minus node (new test). sandbox-routing.test.ts fails on stale sha until US-003, as planned.",
       "dependsOn": [],
       "files": [
         ".agro/skills/agro/SKILL.md",
@@ -30,7 +30,8 @@
         "docs/lifecycle-commands.md",
         ".agro/scripts/__tests__/agro-skill.test.ts",
         "CHANGELOG.md"
-      ]
+      ],
+      "commit": "952aa8ea"
     },
     {
       "id": "US-002",
