@@ -318,8 +318,8 @@ Updates:
   from ${bin} node list --json; then ${bin} node destroy <hand> --provider
   <provider>, then ${bin} node create --provider <provider> --name <hand>
   --project <owner>/<repo>; ${bin} node recreate keeps the image of the
-  node\`, and exits 1. With \`--operator\`, the destroy and the create carry
-  \`--operator\`. When the update on the
+  node\`, and exits 1. With \`--operator\`, the destroy and the create of a
+  console hand carry \`--operator\`. When the update on the
   hand fails, it prints the hand error and exits 1; the hand keeps its old
   version. \`--json\` prints one JSON line with hand, from, to, status
   (updated, current, needs-image, or failed), error, and next.
@@ -2004,7 +2004,7 @@ async function runUpdateAll(tokens: string[], io: HandsIO, deps: HandsDeps, oper
   if (!parsed.ok) return failed(io, prefix, parsed.error);
   const found = await findOnAnyProvider(parsed.ref, io, deps, operator, prefix);
   if (found === undefined) return 1;
-  const route = { providerId: found.provider, operator };
+  const route = { providerId: found.provider, operator: operator && found.provider === "console" };
   if (found.provider !== "console") {
     return updateHand(io, deps, route, commandProvider(found.provider, deps), found.hand, tokens.includes("--json"), prefix, bin);
   }

@@ -3726,13 +3726,21 @@ describe("agro hands update", () => {
     expect(JSON.parse(f.stdout()).next).toBe(handNext("quiet-otter", "--provider console --operator"));
   });
 
+  it("leaves --operator out of the destroy and the create of a docker hand updated with --operator", async () => {
+    const f = updating({ status: 1, stdout: "", stderr: NEEDS_IMAGE }, {}, { readCredentials: credentials("agro_operator_secret") });
+    expect(await runHands(["update", "alpha", "--operator", "--json"], f.io, f.deps)).toBe(1);
+    expect(f.stderr()).toBe("");
+    expect(f.updates).toHaveLength(1);
+    expect(JSON.parse(f.stdout()).next).toBe(NEXT);
+  });
+
   it("names the hand route and says recreate keeps the image in the help", () => {
     const help = handsHelp("agro");
     expect(help.replace(/\s+/g, " ")).toContain(
       "`next: agro node fetch <hand> --project <owner>/<repo> for each project; destroy deletes the hand home, so push or fetch any other work first; " +
         "copy the flags of the hand (spec, profile, desc, and app options) from agro node list --json; " +
         "then agro node destroy <hand> --provider <provider>, then agro node create --provider <provider> --name <hand> --project <owner>/<repo>; " +
-        "agro node recreate keeps the image of the node`, and exits 1. With `--operator`, the destroy and the create carry `--operator`.",
+        "agro node recreate keeps the image of the node`, and exits 1. With `--operator`, the destroy and the create of a console hand carry `--operator`.",
     );
     expect(help).not.toMatch(/next: agro node recreate <hand>/);
   });
