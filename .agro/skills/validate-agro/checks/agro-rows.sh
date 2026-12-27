@@ -71,7 +71,8 @@ if [ $MODE = host ]; then
   resolve_node_user
   bws="$NODE_HOME/.agro/workspaces/harness"; ref_ok=1; ref_detail=""
   if [ $rc = 0 ] && [ "$st" = running ] && [ -n "${AGRO_REF:-}" ]; then
-    want=$(in_sbx "git -C $bws fetch --quiet origin '$AGRO_REF' && git -C $bws checkout --quiet --detach FETCH_HEAD && git -C $bws rev-parse FETCH_HEAD" 2>>/tmp/r05.log)
+    ref_q=$(printf '%q' "$AGRO_REF")
+    want=$(in_sbx "git -C $bws fetch --quiet origin $ref_q && git -C $bws checkout --quiet --detach FETCH_HEAD && git -C $bws rev-parse FETCH_HEAD" 2>>/tmp/r05.log)
     head=$(in_sbx "git -C $bws rev-parse HEAD" 2>>/tmp/r05.log)
     if [ -n "$want" ] && [ "$head" = "$want" ]; then ref_detail=" ref=$AGRO_REF@${head:0:7}"
     else ref_ok=0; echo "AGRO_REF=$AGRO_REF fetched=${want:-none} head=${head:-none}" >>/tmp/r05.log; fi

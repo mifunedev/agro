@@ -97,9 +97,11 @@ describe("checks/agro-rows.sh", () => {
     const block = text.slice(start, text.indexOf('echo "== R02 R03 R01"', start));
     expect(block).not.toContain("agro workspace create");
     expect(block).toContain('[ -n "${AGRO_REF:-}" ]');
-    expect(block).toMatch(
-      /in_sbx "git -C \$bws fetch --quiet origin '\$AGRO_REF' && git -C \$bws checkout --quiet --detach FETCH_HEAD && git -C \$bws rev-parse FETCH_HEAD"/,
+    expect(block).toContain(`ref_q=$(printf '%q' "$AGRO_REF")`);
+    expect(block).toContain(
+      'in_sbx "git -C $bws fetch --quiet origin $ref_q && git -C $bws checkout --quiet --detach FETCH_HEAD && git -C $bws rev-parse FETCH_HEAD"',
     );
+    expect(block).not.toContain("'$AGRO_REF'");
     expect(block).toContain('in_sbx "git -C $bws rev-parse HEAD"');
     expect(block).toContain('[ "$head" = "$want" ]');
     expect(block).toContain('ref=$AGRO_REF@${head:0:7}');
