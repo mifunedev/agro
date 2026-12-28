@@ -1,0 +1,21 @@
+grader: R2-G9
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; frontmatter is first, name `builder` matches the directory, description is about 774 characters, allowed-tools is one space-separated string (SKILL.md:1-16)
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when", the need-only context "stop repeating a mistake", and /audit, /prd, /grade exclusions are present (SKILL.md:4-13)
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 277 lines, 15014 bytes / 4 = 3754 tokens, three references loaded by type (SKILL.md:33-37); SKILL.md:206 only routes the rule-file check, and its detail is in rule.md:138
+C4: 1.000 — a1 b1 c1 d1 e1.0; ordered procedures per type, no exception found for (b) or (c), and 10 of the first 10 prohibitions have a reason (SKILL.md:21, 72, 110, 117, 173, 199, 233, 253, 262; skill.md:27)
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the shared table states every rule (SKILL.md:122-130), and no reference contradicts it
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; writing rules at SKILL.md:134-140, trigger test with near misses, three runs, rate, and held-out set at SKILL.md:221-237
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope and economy at SKILL.md:103-108, size, depth, load condition, and relative paths at SKILL.md:144-152
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; pattern table with conditions at SKILL.md:158-164, procedure, default, and fragility rules at SKILL.md:109-113
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; the shared script rules state each item (SKILL.md:168-186)
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; test cases, edge case, baseline, clean context, assertions, evidence, trace-based revision, and rerun (SKILL.md:243-260)
+C12: 1.000 — a1 b1 c1 d1 e1; pinned validator command (SKILL.md:193), fix and rerun until pass, or report as failed (SKILL.md:212-214); the external package was not run
+C13: 1.000 — a1 b1 c1 d1; canonical directory (SKILL.md:68-70), no provider-path edits (SKILL.md:117), local AGENTS.md wins (SKILL.md:66-67), link check (SKILL.md:209-210)
+C14: 1.000 — 0 errors; checked provider symlinks, link-providers.sh and its --check flag, registry-portability.sh and .md, record.sh, and the /audit skills, /prd, /grade, and /delegate names
+C15: 1.000 — a1 b1 c1 d1 e1; type table (SKILL.md:33-37), usage and stop (SKILL.md:39-45), question condition (SKILL.md:95-97), a report template per type, and open decisions (SKILL.md:277)
+top_gaps:
+1. none — no criterion scores below 1
+2. none — no criterion scores below 1
+3. none — no criterion scores below 1
+citation_errors: none

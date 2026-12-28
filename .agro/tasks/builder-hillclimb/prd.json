@@ -15,12 +15,13 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`."
       ],
       "priority": 1,
-      "passes": false,
-      "notes": "In progress. Round 1 executed: 10/10 reports accepted, reports.mjs exit 0, mean 0.997, sd 0.004, delta 0.479, decision continue. Builder at 02cf66da. link-providers.sh --check exit 0 after each builder commit. Next: fix brief of round 2 with the three C4 (c) findings in grades.md.",
+      "passes": true,
+      "notes": "Executed: rounds 1, 2, and 3 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. stats.mjs prints `decision: stop` for round 2 (mean 0.997, delta 0.000, spread 0.004) and for round 3 (mean 0.998). Round 3 grades a correctness fix after STOP-CONVERGED. link-providers.sh --check exits 0 after 37158fb9, 02cf66da, fec507d7, and 9c77db18.",
       "dependsOn": [],
       "files": [
         ".agro/skills/builder/"
-      ]
+      ],
+      "commit": "9c77db18"
     },
     {
       "id": "US-003",
@@ -32,14 +33,15 @@
         "`evidence/real-task.md` records the task, the result, and the issues. No sample skill is in `.agro/skills/`."
       ],
       "priority": 2,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: a fresh worker with no rubric access wrote the sample skill api-docs-sync outside the repository with builder at fec507d7. agentskills validate exits 1 on 12 broken copies and 0 on the sample. The sample script finds the 3 known drift items and no false item. A control sample with the baseline builder is also valid. Record: evidence/real-task.md. Not run: the trigger queries and output cases of the sample.",
       "dependsOn": [
         "US-001"
       ],
       "files": [
         ".agro/tasks/builder-hillclimb/evidence/"
-      ]
+      ],
+      "commit": "9c77db18"
     },
     {
       "id": "US-002",
@@ -52,8 +54,8 @@
         "The repository lint, test, typecheck, build, and link check commands exit 0, or each failure also occurs on `task/1873-builder-rubric` without the edits of this task."
       ],
       "priority": 3,
-      "passes": false,
-      "notes": "",
+      "passes": true,
+      "notes": "Executed: grades.md compares 14 criteria with the baseline, mean 0.518 to 0.998. C3 is 0.993 against 1.000, with the reason in grades.md. CHANGELOG.md has the entry. lint, typecheck, build, and link check exit 0. test exits 1 with one failure that also occurs on task/1873-builder-rubric. Record: evidence/gates.md.",
       "dependsOn": [
         "US-001",
         "US-003"
@@ -61,7 +63,9 @@
       "files": [
         "CHANGELOG.md",
         ".agro/tasks/builder-hillclimb/grades.md"
-      ]
+      ],
+      "commit": "75f461fa"
     }
-  ]
+  ],
+  "pr": 1876
 }

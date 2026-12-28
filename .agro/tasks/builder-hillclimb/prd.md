@@ -28,9 +28,9 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 
 **Acceptance Criteria:**
 
-- [ ] Each improvement round has a fix brief, 10 accepted grader reports, and a section in `grades.md`.
-- [ ] `stats.mjs` prints `decision: stop` for the last improvement round.
-- [ ] `bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`.
+- [x] Each improvement round has a fix brief, 10 accepted grader reports, and a section in `grades.md`.
+- [x] `stats.mjs` prints `decision: stop` for the last improvement round.
+- [x] `bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`.
 
 ### US-003: Check the `builder` on a real task
 
@@ -38,9 +38,9 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 
 **Acceptance Criteria:**
 
-- [ ] A fresh worker with no rubric access writes one sample skill with the revised `builder`, in a scratch directory outside the repository.
-- [ ] The validation against the agentskills.io specification fails on a broken copy and is recorded for the sample skill: frontmatter fields, name and description limits, and directory layout.
-- [ ] `evidence/real-task.md` records the task, the result, and the issues. No sample skill is in `.agro/skills/`.
+- [x] A fresh worker with no rubric access writes one sample skill with the revised `builder`, in a scratch directory outside the repository.
+- [x] The validation against the agentskills.io specification fails on a broken copy and is recorded for the sample skill: frontmatter fields, name and description limits, and directory layout.
+- [x] `evidence/real-task.md` records the task, the result, and the issues. No sample skill is in `.agro/skills/`.
 
 ### US-002: Compare the result with the baseline
 
@@ -48,7 +48,7 @@ The task improves `.agro/skills/builder/` in measured `/grade` rounds. The rubri
 
 **Acceptance Criteria:**
 
-- [ ] `grades.md` compares the final mean with the baseline for each criterion.
-- [ ] No criterion mean is below its baseline, or `grades.md` records the reason.
-- [ ] `CHANGELOG.md` has an entry for the change.
-- [ ] The repository lint, test, typecheck, build, and link check commands exit 0, or each failure also occurs on `task/1873-builder-rubric` without the edits of this task.
+- [x] `grades.md` compares the final mean with the baseline for each criterion.
+- [x] No criterion mean is below its baseline, or `grades.md` records the reason.
+- [x] `CHANGELOG.md` has an entry for the change.
+- [x] The repository lint, test, typecheck, build, and link check commands exit 0, or each failure also occurs on `task/1873-builder-rubric` without the edits of this task.

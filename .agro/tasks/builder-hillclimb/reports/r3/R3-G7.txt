@@ -1,0 +1,21 @@
+grader: R3-G7
+score: 0.995
+C1: 1.000 — a1 b1 c1 d1 e1 f1; `name: builder` matches the directory, the parsed description has 774 characters, and `allowed-tools: Read Write Edit Glob Grep Bash` is one space-separated string (SKILL.md:1-16).
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when", a need-only context ("stop repeating a mistake"), and named adjacent tasks with owners (/audit skills, /prd, /grade) in one short paragraph (SKILL.md:4-13).
+C3: 0.929 — a1 b1 c1 d1 e1 f0.5 g1; 278 lines and about 3777 tokens, but SKILL.md:206 "For a Claude rule file, check the frontmatter delimiters and the fields by hand" is rule-only detail in SKILL.md, and references/rule.md:138 repeats it.
+C4: 1.000 — a1 b1 c1 d1 e1.0 (10/10); the first 10 prohibitions (SKILL.md:21, 72, 110, 117, 173, 199, 234, 254, 263; references/skill.md:27) each have a reason, and no exception for b, c, or d is quotable.
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the frontmatter table states each rule (SKILL.md:122-130), with no contradiction in the references.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules (SKILL.md:134-140) and trigger tests with near misses, three runs, a trigger rate, and a held-out set (SKILL.md:222-238).
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope and economy (SKILL.md:103-108), and size, file depth, load conditions, and relative paths (SKILL.md:144-152).
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table gives a condition for each pattern (SKILL.md:158-164), and SKILL.md:109-113 states procedure, default, and fragility.
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; the script rules state all items (SKILL.md:168-186).
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the output test covers cases, an edge case, a baseline, clean context, assertions, evidence, revision, and rerun (SKILL.md:244-261).
+C12: 1.000 — a1 b1 c1 d1 e1; pinned `agentskills validate` command (SKILL.md:193), then fix, rerun until pass, or report as failed (SKILL.md:213-215).
+C13: 1.000 — a1 b1 c1 d1; `.agro/skills/` is canonical, provider paths are not edited, local AGENTS.md wins, and the link check runs (SKILL.md:66-70, 117, 209-210).
+C14: 1.000 — 0 errors; the named paths, skills, provider links, link-check command, and registry gate claims match eae6f0bf.
+C15: 1.000 — a1 b1 c1 d1 e1; type table, usage and stop, question condition (SKILL.md:33-45, 95-97), and a report template with "Open decisions" for each type.
+top_gaps:
+1. C3 — item (f): SKILL.md:206 holds a rule-only check that belongs in references/rule.md (weight x missing = 0.005).
+2. none — no other criterion is below 1.
+3. none — no other criterion is below 1.
+citation_errors: none

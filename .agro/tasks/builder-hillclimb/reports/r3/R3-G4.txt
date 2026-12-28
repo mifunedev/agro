@@ -1,0 +1,21 @@
+grader: R3-G4
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name `builder` equals the directory, the parsed description has 774 characters, and `allowed-tools` is one string with only spaces (SKILL.md:1-16).
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; TRIGGER clause with keywords for each type (SKILL.md:6-7), need with no artifact type ("stop repeating a mistake", SKILL.md:8-10), adjacent tasks with their owners (SKILL.md:10-12), one short paragraph.
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 278 lines, 15107/4 = 3777 tokens, load table by type (SKILL.md:33-37), references one level deep. The one-line rule-file check at SKILL.md:206 is a routing line in the shared validation, not detail that belongs only in rule.md.
+C4: 1.000 — a1 b1 c1 d1 e1.0; no exception quoted for b, c, or d. For e, 10 of 10 prohibitions have a reason: SKILL.md:21, 72, 110, 117, 173, 199, 234, 254, 263, and references/skill.md:27.
+C5: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1; all rules are in the shared table (SKILL.md:122-130), with no contradiction in the three references.
+C6: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1 i1; writing rules at SKILL.md:134-140, trigger test with three runs, trigger rate, and held-out set at SKILL.md:222-238.
+C8: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; SKILL.md:103-108 and SKILL.md:144-152.
+C9: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; pattern table with a condition for each pattern (SKILL.md:156-164), and default, reusable procedure, and fragility rules (SKILL.md:109-113).
+C10: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1; SKILL.md:168-186, with exit codes documented in `--help` (SKILL.md:174, 181).
+C11: 1.000 — both routes a1 b1 c1 d1 e1 f1 g1 h1; SKILL.md:244-261.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned `agentskills validate` command (SKILL.md:193), fix, rerun until pass, and report as failed (SKILL.md:213-215).
+C13: 1.000 — a1 b1 c1 d1; SKILL.md:66-70, SKILL.md:117-118, SKILL.md:209-210.
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh, record.sh, registry-portability.sh and .md, and the named skills exist at eae6f0bf, and the claims about them match.
+C15: 1.000 — a1 b1 c1 d1 e1; dispatch and usage stop (SKILL.md:29-45), question condition (SKILL.md:95-97), report template with "Open decisions" for each type (SKILL.md:278, skill.md:137, command.md:153, rule.md:155 and 168).
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

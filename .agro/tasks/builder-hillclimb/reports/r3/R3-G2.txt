@@ -1,0 +1,21 @@
+grader: R3-G2
+score: 0.993
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name equals the directory name, the parsed description has 774 characters, allowed-tools is one space-separated string (SKILL.md:2-15)
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; TRIGGER clause, needs with no artifact type ("stop repeating a mistake"), and named adjacent skills /audit, /prd, /grade (SKILL.md:4-13)
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 278 lines, 15107 bytes / 4 = 3777 tokens, three one-level references loaded by TYPE (SKILL.md:33-37, 51-53)
+C4: 0.900 — a1 b1 c0.5 d1 e1 (10 of 10 prohibitions have a reason); one choice has no default or selection rule in the skill route: "`$0`, `$1`, and named variables from the `arguments` list expose positional values" (references/skill.md:93-95)
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; the shared frontmatter table states each rule, and no contradiction was found (SKILL.md:122-130)
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules and a trigger test with three runs, a rate, and a held-out set (SKILL.md:134-140, 222-238)
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; scope, economy, size, and file loading rules are shared (SKILL.md:103-108, 144-152)
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; the pattern table gives a condition for each pattern, and the shared list states defaults, reusable procedure, and fragility (SKILL.md:109-113, 156-164)
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; the shared script list states each interface rule (SKILL.md:168-186)
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; test cases, edge case, baseline, clean context, assertions, evidence, revision, and rerun (SKILL.md:244-261)
+C12: 1.000 — a1 b1 c1 d1 e1; pinned skills-ref validator command, fix and rerun until pass, or report as failed (SKILL.md:190-215); the validator package is outside the repository, so its run was not checked
+C13: 1.000 — a1 b1 c1 d1; canonical .agro/skills, no edits to provider paths, local AGENTS.md wins, link check runs (SKILL.md:66-70, 117-118, 209-210)
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh, registry-portability.sh and .md, record.sh, and the named skills agree with eae6f0bf
+C15: 1.000 — a1 b1 c1 d1 e1; type table, usage and stop, question condition, one report template per type, and an Open decisions line (SKILL.md:31-45, 95-97, 273-278)
+top_gaps:
+1. C4 — references/skill.md:93-95 offers $ARGUMENTS, $0/$1, and named variables with no default or selection rule (weighted loss 0.007)
+2. none — no other criterion is below 1
+3. none — no other criterion is below 1
+citation_errors: none

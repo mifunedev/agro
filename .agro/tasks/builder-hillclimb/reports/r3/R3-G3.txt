@@ -1,0 +1,21 @@
+grader: R3-G3
+score: 1.000
+C1: 1.000 — a1 b1 c1 d1 e1 f1; name "builder" equals its directory, parsed description is 773 characters, allowed-tools is one space-separated string (SKILL.md:15), argument-hint is a client extension.
+C2: 1.000 — a1 b1 c1 d1 e1 f1 g1; "TRIGGER when:" clause, need-only contexts "stop repeating a mistake ... even if the operator names no artifact" (SKILL.md:8-10), adjacent tasks routed to /audit skills, /prd, /grade (SKILL.md:10-12).
+C3: 1.000 — a1 b1 c1 d1 e1 f1 g1; 278 lines, 15107 bytes / 4 = 3777 tokens, the type table maps each type to one existing reference (SKILL.md:33-37), references are one level deep and need only the shared protocol.
+C4: 1.000 — a1 b1 c1 d1 e1.0; no quotable exception for b, c, or d; 10 of the first 10 prohibitions carry a reason (SKILL.md:21, 72, 110, 117, 173, 199, 234, 254, 263; references/skill.md:27).
+C5: 1.000 — a1 b1 c1 d1 e1 f1 g1 in both routes; all rules are in the shared frontmatter table (SKILL.md:122-130); no contradiction in the four files.
+C6: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 in both routes; description rules at SKILL.md:134-140, trigger queries, three runs, trigger rate, and held-out check at SKILL.md:222-238.
+C8: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; SKILL.md:103-108 and SKILL.md:144-152.
+C9: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; pattern table with a condition for each pattern (SKILL.md:158-164), procedure, default, and fragility rules (SKILL.md:109-113).
+C10: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 i1 j1 k1 in both routes; shared script rules at SKILL.md:168-186.
+C11: 1.000 — a1 b1 c1 d1 e1 f1 g1 h1 in both routes; test cases, edge case, baseline, clean context, assertions, evidence, trace-based revision, and rerun at SKILL.md:244-261.
+C12: 1.000 — a1 b1 c1 d1 e1; pinned skills-ref validator command (SKILL.md:193), fix, rerun until pass, or report as failed (SKILL.md:213-215), before the report step.
+C13: 1.000 — a1 b1 c1 d1; SKILL.md:66-70, SKILL.md:117, SKILL.md:209-210; no reference contradicts an item.
+C14: 1.000 — 0 errors; provider symlinks, link-providers.sh --check, registry-portability.sh and .md, record.sh, and the named skills exist at eae6f0bf, and link-providers.sh links only skills and hooks as claimed.
+C15: 1.000 — a1 b1 c1 d1 e1; type table and usage stop (SKILL.md:31-45), question condition (SKILL.md:95-97), a report template for each type, and open decisions (SKILL.md:278).
+top_gaps:
+1. none — no item scored below 1
+2. none — no item scored below 1
+3. none — no item scored below 1
+citation_errors: none

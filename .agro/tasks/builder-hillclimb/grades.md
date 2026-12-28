@@ -152,3 +152,78 @@ Verified findings, at `fec507d7`:
 
 Owned write path: `.agro/skills/builder/`.
 Growth allowed: finding 1 needs a few words. None for findings 2 and 3.
+Result: the 3 findings hold at the source and are fixed. The worker found defect 2 also in `references/command.md:128`, `references/command.md:146`, and `references/rule.md:149`, and fixed it there.
+Words: 5410 → 5426. ste-check exit: 0 for the four files. The pinned validator names only `argument-hint`.
+Fix commit: `9c77db18`. `link-providers.sh --check` exits 0.
+
+## Round 3 (rubric v1, scores only)
+
+`/grade` § Correctness channel grades a correctness fix in one more round. The run keeps `STOP-CONVERGED` from Round 2.
+
+Artifact: `.agro/skills/builder@9c77db185f0bfcead30089f9ba63a2f0ad45ce95`. Rubric: v1 at `d611b9506b27baac1a8f1eca8cb13954fc6cddca`.
+Personas: none
+Edits since the previous round: the correctness fix above.
+Graders so far: 40 (10 of the baseline in `builder-rubric`, 30 of this task)
+
+| Grader | Batch | Total |
+| --- | --- | ---: |
+| R3-G1 | 1 | 1.000 |
+| R3-G2 | 1 | 0.993 |
+| R3-G3 | 1 | 1.000 |
+| R3-G4 | 1 | 1.000 |
+| R3-G5 | 1 | 1.000 |
+| R3-G6 | 2 | 1.000 |
+| R3-G7 | 2 | 0.995 |
+| R3-G8 | 2 | 1.000 |
+| R3-G9 | 2 | 1.000 |
+| R3-G10 | 2 | 0.993 |
+
+Output of `stats.mjs`:
+
+```text
+n: 10
+mean: 0.998
+min: 0.993
+max: 1.000
+sd: 0.003
+mean_prev: 0.997
+sd_prev: 0.004
+spread: 0.004
+delta: 0.001
+decision: stop
+```
+
+Arithmetic check: all ok. `reports.mjs` exits 0.
+Outliers: none. The median total is 1.000. The largest distance is 0.007, and the limit is 0.050.
+First-gap counts: C4 2/10 (G2, G10), C3 1/10 (G7). The other 7 graders name no gap.
+Verified findings, at `9c77db18`, not fixed:
+
+1. `references/skill.md:93-95` describes positional and named arguments with no default (G2, G10). Round 2 has the same finding.
+2. `SKILL.md:206` is a line for rule files only, and `references/rule.md:138` repeats it (G7).
+
+Rejected findings: none. Citation errors: none.
+Isolation: the scan of the tool calls found no read of another report, of `grades.md`, or of a web page.
+
+## Comparison with the baseline
+
+| Criterion | Weight | Baseline | Round 1 | Round 2 | Round 3, final | Change |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| C1 frontmatter of `builder` | 0.09 | 0.833 | 1.000 | 1.000 | 1.000 | +0.167 |
+| C2 description of `builder` | 0.09 | 0.843 | 1.000 | 1.000 | 1.000 | +0.157 |
+| C3 progressive disclosure | 0.07 | 1.000 | 1.000 | 1.000 | 0.993 | −0.007 |
+| C4 instruction quality | 0.07 | 0.700 | 0.960 | 0.950 | 0.980 | +0.280 |
+| C5 teaches valid frontmatter | 0.11 | 0.364 | 1.000 | 1.000 | 1.000 | +0.636 |
+| C6 teaches trigger tests | 0.09 | 0.256 | 1.000 | 1.000 | 1.000 | +0.744 |
+| C8 teaches context economy | 0.07 | 0.628 | 1.000 | 1.000 | 1.000 | +0.372 |
+| C9 teaches instruction patterns | 0.08 | 0.259 | 1.000 | 1.000 | 1.000 | +0.741 |
+| C10 teaches scripts | 0.07 | 0.275 | 1.000 | 1.000 | 1.000 | +0.725 |
+| C11 teaches output evals | 0.10 | 0.000 | 1.000 | 1.000 | 1.000 | +1.000 |
+| C12 validator and fix loop | 0.06 | 0.400 | 1.000 | 1.000 | 1.000 | +0.600 |
+| C13 canonical source | 0.04 | 1.000 | 1.000 | 1.000 | 1.000 | 0.000 |
+| C14 accurate claims | 0.03 | 0.750 | 1.000 | 1.000 | 1.000 | +0.250 |
+| C15 dispatch and open decisions | 0.03 | 0.500 | 1.000 | 1.000 | 1.000 | +0.500 |
+| **Mean total** | 1.00 | **0.518** | **0.997** | **0.997** | **0.998** | **+0.480** |
+
+Reason for C3 below its baseline: one grader of 10 scored 0.929 for `SKILL.md:206`. The line did not change between Round 1 and Round 3, and the 20 graders of Rounds 1 and 2 scored C3 at 1.000. The difference is grader noise on a duplicated line, not an effect of the correctness fix.
+
+The score measures the text against the rubric. `evidence/real-task.md` has the check on a real task, and its result is more modest.
