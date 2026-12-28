@@ -20,9 +20,6 @@ Update policy and release automation live in [`/git`](.claude/skills/git/SKILL.m
 ### Fixed
 
 - Set `disable-model-invocation: true` in each new `/skill-builder` skill with a side effect; a client that does not read the field can still load the skill ([#1878](https://github.com/mifunedev/agro/pull/1878)).
-
-### Fixed
-
 - State the retarget step for stacked PRs in `/git`, and point the `/delegate` worker brief to the guard rule in `AGENTS.md` ([#1880](https://github.com/mifunedev/agro/pull/1880)).
 
 ## [0.58.0] - 2026-12-27

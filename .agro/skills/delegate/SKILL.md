@@ -204,9 +204,8 @@ these rules:
   other sessions.
 - Do not route around a guard. Obey
   [`AGENTS.md` § Ways to hurt yourself](../../../AGENTS.md#ways-to-hurt-yourself).
-  Use only the remedy that the guard names, or report the action as `BLOCKED`.
-  You may use a heredoc or file that only carries prose when the guard names it
-  as the remedy.
+  Use only the remedy that the guard names, for example a heredoc or file that
+  only carries prose, or report the action as `BLOCKED`.
 - Choose sample and scratch tasks that touch no secret, environment, or
   recursive-delete cleanup path. The advisor obeys this rule when it chooses a
   task for a worker.

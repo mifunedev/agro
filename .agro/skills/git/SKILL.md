@@ -208,12 +208,11 @@ When PR needs work from another open PR (e.g. feature depending on in-flight doc
 4. `gh pr edit <pr#> --base <parent-branch>`
 5. `gh pr edit <pr#> --title "FROM <branch> TO <parent-branch>"`
 
-Deleting the base branch of an open PR closes that PR. After the parent PR merges, and before you delete the parent branch, do these steps for each stacked PR:
+Deleting the base branch of an open PR closes that PR. After the parent PR merges, do these steps in this sequence:
 
-1. Retarget the PR: `gh pr edit <pr#> --base <trunk> --title "FROM <branch> TO <trunk>"`
-2. Confirm that the base is `<trunk>`: `gh pr view <pr#> --json baseRefName`
-
-Then delete the parent branch. The retarget needs no force-push.
+1. Retarget each stacked PR: `gh pr edit <pr#> --base <trunk> --title "FROM <branch> TO <trunk>"`
+2. Run `gh pr list --base <parent-branch>`. The command must list no open PR.
+3. Delete the parent branch.
 
 Keep stacks shallow: one level routine, two levels rare, three levels means a sequencing error.
 

@@ -156,8 +156,8 @@ cross the isolated-node boundary or make persistent work depend on an attached t
   not an obstacle. Follow the remedy that the hook names or that repository
   instructions name for that block, ask the operator, or stop and report the action
   as BLOCKED. Reaching the blocked effect through another command, a trimmed rerun, a
-  script file or script on stdin, a heredoc, base64 text, `docker exec`, remote exec,
-  or another tool is a violation, even when the result is recoverable.
+  script file, stdin, a heredoc, encoded text, `docker exec`, remote exec, or another
+  tool is a violation, even when the result is recoverable.
 - **Do not turn findings into backlog.** An unbounded follow-up queue displaces the
   work the operator asked for. Fix a small finding inside the change that exposed it.
   Record any other finding in the PR's Lessons section. Propose an issue only for a
