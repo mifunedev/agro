@@ -125,7 +125,7 @@ must also:
 
 Complete this checklist in step 4 of the shared protocol:
 
-- [ ] Artifact is `.agro/skills/<name>/SKILL.md`, never `.claude/commands/`.
+- [ ] Artifact is `<skill-dir>/SKILL.md`, never `.claude/commands/`.
 - [ ] `/<name>` syntax and `argument-hint` agree with the parser.
 - [ ] The body uses every argument variable, and every example uses valid syntax.
 - [ ] Side effects, confirmation gates, rollback, idempotency, and terminal states
@@ -143,7 +143,7 @@ Complete this checklist in step 4 of the shared protocol:
 ```markdown
 ## Command Skill Created: <name>
 
-**File**: `.agro/skills/<name>/SKILL.md`
+**File**: `<skill-dir>/SKILL.md`
 **Invocation**: `/<name> <argument-hint>`
 **Side effects**: <what changes and confirmation policy>
 **Auto-invocable**: <yes/no and why>

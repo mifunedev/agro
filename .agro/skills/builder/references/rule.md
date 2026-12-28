@@ -146,7 +146,7 @@ For the default portable form:
 ```markdown
 ## Path-Scoped Skill Created: <name>
 
-**File**: `.agro/skills/<name>/SKILL.md`
+**File**: `<skill-dir>/SKILL.md`
 **Scope**: <paths globs>
 **Loads through**: <provider exposure>
 **Canonical owner**: portable skill

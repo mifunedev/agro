@@ -208,7 +208,8 @@ Each bundled script must:
    non-destructive state.
 5. When `.agro/scripts/link-providers.sh` exists and canonical `.agro/` primitives were
    changed, run `bash .agro/scripts/link-providers.sh --check`.
-6. Run `git diff --check` when inside a Git worktree.
+6. Inside a Git worktree, run `git add -N <new-file>` for each untracked file, then
+   `git diff --check`. Undo with `git reset -q -- <new-file>`.
 7. Fix each issue that a check finds. Run the failed check again until it passes.
    Go to the next section only when all checks pass. If you cannot fix an issue, stop
    and report the artifact as failed, with the check and its output.

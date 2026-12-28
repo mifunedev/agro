@@ -115,7 +115,7 @@ Keep each reference usable without a second reference.
 Complete this checklist in step 4 of the shared protocol:
 
 - [ ] Canonical file exists at `.agro/skills/<name>/SKILL.md` in AGRO.
-- [ ] The validator passes, and the description front-loads its triggers.
+- [ ] The validator passes, and the description puts purpose before triggers.
 - [ ] `paths:` globs are narrow and match real files when present.
 - [ ] The skill uses every declared argument, tool, script, reference, and asset.
 - [ ] SKILL.md is within the size limits; references over 100 lines have a contents list.
@@ -128,7 +128,7 @@ Complete this checklist in step 4 of the shared protocol:
 ```markdown
 ## Skill Created: <name>
 
-**File**: `.agro/skills/<name>/SKILL.md`
+**File**: `<skill-dir>/SKILL.md`
 **Loads when**: <description and optional paths>
 **Resources**: <references/scripts/assets or none>
 **Invocation**: `/<name> <arguments, if any>`
