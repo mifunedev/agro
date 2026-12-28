@@ -37,6 +37,21 @@ const ALLOWED = [
   "Bash(ls)",
   "Bash(mktemp)",
 ];
+const DISALLOWED = [
+  "Agent",
+  "WebFetch",
+  "WebSearch",
+  "Workflow",
+  "SendMessage",
+  "SendToProject",
+  "PushNotification",
+  "RemoteTrigger",
+  "CronCreate",
+  "CronDelete",
+  "CronList",
+  "ScheduleWakeup",
+  "ListAgents",
+];
 const PARENT_SESSION = /^(CLAUDECODE|CLAUDE_CODE_ENTRYPOINT|CLAUDE_CODE_SESSION_ID|CLAUDE_CODE_CHILD_SESSION|CLAUDE_PROJECT_DIR|HERDR_.*)$/;
 
 const { values } = parseArgs({
@@ -91,7 +106,7 @@ function start(entry) {
     "--allowedTools",
     ALLOWED.join(","),
     "--disallowedTools",
-    "Agent,WebFetch,WebSearch",
+    DISALLOWED.join(","),
     "--no-session-persistence",
     "--output-format",
     "stream-json",
