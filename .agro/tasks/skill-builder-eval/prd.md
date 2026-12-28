@@ -96,6 +96,7 @@ The advisor fixed these decisions before the first grader ran.
 8. **Basis of the side-effect criterion.** The approved task brief names the section "Side-effect rule" of `.agro/skills/skill-builder/SKILL.md` as the basis. The operator decision in `.agro/tasks/builder-manual-only/prd.md` covers new skills only. The items on a definition, an edit, and callers come from the section, so they favor a subject that has the section.
 9. **Three gaps.** `grades.md` reports the gap with the side-effect criterion, without it, and with only its three items on new skills. The gate rule of decision 2 does not change. If the gate passes only with the full criterion, the PR says so and does not claim general discrimination.
 10. **Both criteria fail in round 3.** The supervisor gave this direction before the round 3 votes. If C17 and C18 both keep a majority objection, they become one binary criterion with weight 0.22. Five reviewers vote one more time, on that criterion only. If it keeps a majority objection, the task is blocked. If only one of the two fails, item 7 applies.
+11. **C17 is gone.** In round 3, only C17 kept a majority objection, so the supervisor direction and item 7 removed it. US-001 asks for at least one criterion for the defect classes. C18 covers broken own rules, and C19 covers test isolation. No criterion scores a contradiction between two passages, and the PR states this gap. The gate on `08aa84c1` does not measure that class.
 
 ## Test Plan (TDD)
 
