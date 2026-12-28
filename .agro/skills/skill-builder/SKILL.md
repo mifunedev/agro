@@ -1,123 +1,124 @@
 ---
-name: builder
+name: skill-builder
 description: |
-  Create, convert, review, or refine the reusable instructions that a coding agent
-  loads: reference skills, task-style command skills, and path-scoped rules.
+  Create, convert, review, or refine a skill: the reusable instructions that a coding
+  agent loads to follow a convention or to do a recurring job.
   TRIGGER when: asked to create, build, scaffold, convert, review, or update a skill,
-  SKILL.md, slash command, workflow, rule, coding standard, or contextual instruction;
-  or when the operator wants agents to stop repeating a mistake, follow a project
-  convention without a reminder, or do a recurring job the same way each time, even
-  if the operator names no artifact. Do NOT trigger to audit existing skills for stale
-  or broken content (use /audit skills), to plan a feature (use /prd), or to score an
-  artifact against a rubric (use /grade). A reusable specialist role is a skill; no
-  project-agent artifact type exists.
-argument-hint: "skill|command|rule <name-or-request>"
+  SKILL.md, slash command, workflow, coding standard, or reusable procedure; or when
+  the operator wants agents to stop repeating a mistake, follow a project convention
+  without a reminder, or do a recurring job the same way each time, even if the
+  operator names no artifact. Do NOT trigger to audit existing skills for stale or
+  broken content (use /audit skills), to plan a feature (use /prd), or to score an
+  artifact against a rubric (use /grade).
+argument-hint: "<name-or-request>"
 allowed-tools: Read Write Edit Glob Grep Bash
 ---
 
-# Builder
+# Skill Builder
 
-Build one artifact through the matching type reference. Run inline and inherit the
-session model. Do not fork or override the model unless the target artifact has an
-independently justified need, because a fork loses the conversation that explains the
-request and an override ignores the model choice of the operator.
+Build one skill. Run inline and inherit the session model. Do not fork or override the
+model unless the target skill has an independently justified need, because a fork loses
+the conversation that explains the request and an override ignores the model choice of
+the operator.
 
-Arguments received: `$ARGUMENTS`
+Request received: `$ARGUMENTS`
 
-## Dispatch
+## Input
 
-1. Treat the first whitespace-delimited argument as `TYPE` and the remainder as
-   the artifact name, request, or path.
-2. Accept exactly these types:
+The request is a skill name, a path, or a description of the need. If the request is
+empty or only whitespace, print the following and stop. Do not change a file, because the
+request names no target.
 
-   | Type | Read and follow |
-   |------|-----------------|
-   | `skill` | `references/skill.md` |
-   | `command` | `references/command.md` |
-   | `rule` | `references/rule.md` |
+```text
+Usage: /skill-builder <name-or-request>
+```
 
-3. If `TYPE` is missing or unknown, or the remaining request is empty or only
-   whitespace, print the following and stop without reading type references or
-   modifying files:
+The result is always a `SKILL.md`, also for a slash command, a workflow, a coding
+standard, or a specialist role. Do not create a `.claude/commands/` file, because
+`.agro/scripts/link-providers.sh` exposes only skills and hooks.
 
-   ```text
-   Usage: /builder <skill|command|rule> <name-or-request>
-   ```
+If guidance must apply to every task, report the local `AGENTS.md` as its owner and stop,
+because a skill loads only when its description matches.
 
-   `agent` is not an artifact type. A reusable role, procedure, or specialist
-   judgment belongs in a skill; `/delegate` owns the choice of an isolated worker.
+| File | Read when |
+|------|-----------|
+| `references/skill.md` | Always, before you write, edit, or review a skill. |
+| `references/side-effects.md` | Only if the side-effect list of protocol step 2 is not empty. |
 
-4. The typed type wins when another type fits the request better, because an explicit
-   operator instruction overrides a default. Advise the other type one time, then proceed
-   with the typed type without waiting for an answer. If the request is a procedure with
-   side effects:
+## Side-effect rule
 
-   - `skill`: also read `references/command.md` and follow it in full. Where
-     `references/skill.md` differs, `references/command.md` wins.
-   - `rule`: write only the guidance, never the procedure, because a file that loads
-     automatically cannot gate a side effect. Report the procedure as an open decision.
-     If no guidance remains, write no file and report the `command` type as the open
-     decision.
+A side effect is a step that changes state beyond the project files that belong to the
+task in progress. Examples are a delete from a shared registry, a write to a data
+store, a new branch, a push, a deploy, and a post to a service. A command that changes a
+shared registry or a data store is a side effect also when the project holds its file. A
+command that deletes files or discards uncommitted work is a side effect also inside the
+project, unless the same run created those files or changes. The following are not side
+effects: a read-only command, a local test run, a scratch file or a local cache that the
+same run writes, a local change that the same run undoes, a convention for code that the
+operator asked for, and an edit to the content of project files that belongs to the task,
+such as removed code lines, or the docs or the changelog entry that a convention requires
+with a code change.
 
-5. Read the selected reference completely, then execute its protocol against the
-   remainder of `$ARGUMENTS`. The selected reference is authoritative for artifact
-   shape and type-specific validation.
+**A skill with one side effect or more sets `disable-model-invocation: true`. A skill
+without a side effect does not set the field.** Nothing else changes this result: not a
+confirmation step, a narrow `allowed-tools`, or the value of automatic loading. Without
+the field, the model can load the skill and start the side effect with no operator
+request. If the guidance also needs automatic loading, report a split into two skills as
+an open decision.
 
-## Shared protocol
+For an existing skill, apply the rule when the edit adds a side effect or removes the last
+one. Otherwise keep the current mode, or set the mode that the operator requests. Before
+you change an existing skill to manual-only, search for each skill or agent that invokes
+the skill, and report each caller as an open decision, because the model can then no
+longer load the skill for that caller. Report each change of mode. If the final mode lets
+the model start a side effect, name the side effect as an open decision, not as a failed
+check.
 
-Do steps 1 and 2 first. Author with step 3 and the selected reference together. Then
-do steps 4 to 7 in order.
+## Protocol
 
-Sections marked **SKILL.md only** apply to each artifact in the `SKILL.md` form: a
-reference skill, a command skill, or a portable path skill. Skip these sections for a
-`.claude/rules/` file, because a rule file has no skill frontmatter and no invocation.
+Do steps 1 and 2 first. Author with step 3 and the loaded references together. Then do
+steps 4 to 7 in order.
 
 ### 1. Discover local authority
 
 - Find and read applicable `AGENTS.md` files from repository root through the
   target directory. More local instructions win.
-- Identify the source-of-truth artifact directory. In AGRO and equipped projects, edit
+- Identify the source-of-truth skill directory. In AGRO and equipped projects, edit
   `.agro/skills/`. The provider paths `.claude/skills` and `.agents/skills` are
   symlinks to that directory.
 - Outside an AGRO layout, follow the target project's documented canonical
   path. Do not create `.agro/` there, because no provider link exposes that directory.
-- Inspect two or three nearby artifacts of the same type. Reuse their naming,
+- Inspect two or three nearby skills. Reuse their naming,
   structure, tone, and validation conventions. The frontmatter rules in step 3 win
   over a neighbor that breaks them.
-- Search for an existing artifact with the same purpose. By default, update the
-  existing artifact. Consolidate only when two or more existing artifacts own the same
-  purpose.
-- Before you edit an existing artifact, run
+- Search for an existing skill with the same purpose. By default, update the existing
+  skill. Consolidate only when two or more existing skills own the same purpose.
+- Leave each superseded skill or source file in place and report its deletion as an open
+  decision, because `skill-builder` deletes only files that the same run created.
+- Before you edit an existing skill, run
   `d="$(mktemp -d)" && cp -r <skill-dir> "$d" && ls -d "$d"/*`. The command prints the
   path of the copy. Keep the path, because step 6 uses the copy as the baseline.
-- For an existing skill, keep the invocation mode unless the operator asks to change it
-  or the edit adds a consequential or destructive side effect. For such an edit,
-  apply the `disable-model-invocation` rule of `references/command.md`, and report each
-  change of mode. If a kept mode lets the model invoke such a side effect, name the side
-  effect in the report and list the mode as an open decision. Such a mode is not a failed
-  check.
-- Delete an artifact only when the request names the deletion and a repository search
-  finds no remaining reference to the artifact.
 
 ### 2. Define the contract
 
 Before editing, state internally:
 
-- the artifact's one-sentence purpose and concrete triggers;
-- who invokes or consumes the artifact;
+- the skill's one-sentence purpose and concrete triggers;
+- who invokes or consumes the skill;
 - what is in scope, out of scope, and considered done;
-- the minimum tools, context, side effects, and supporting resources required;
-- the repository-specific behavior, and the inspected file that proves each part.
+- the minimum tools, context, and supporting resources required;
+- the repository-specific behavior, and the inspected file that proves each part;
+- each side effect that the skill causes directly, through a script, or through another
+  skill that it runs. Read the called skill to find its effects. Include a single step
+  inside guidance. If the list is not empty, read `references/side-effects.md` now.
 
-Ask a question only when unresolved ambiguity would materially change the artifact
-or create unsafe side effects. Otherwise use the request and repository evidence, and
+Ask a question only when unresolved ambiguity would materially change the skill or
+create unsafe side effects. Otherwise use the request and repository evidence, and
 record each remaining choice for the final report.
 
 ### 3. Author narrowly
 
-For every artifact:
-
-- Scope the artifact as one coherent unit of work. Split a request with two
+- Scope the skill as one coherent unit of work. Split a request with two
   unrelated triggers.
 - Add what the agent lacks: project conventions, exact commands, and surprising edge
   cases. Omit what the agent knows. Cut each line without an effect on the result.
@@ -134,7 +135,7 @@ For every artifact:
 - Do not modify unrelated files, provider paths, or user work in the working tree,
   because those changes hide the requested change and can destroy work.
 
-#### Frontmatter (SKILL.md only)
+#### Frontmatter
 
 | Field | Rule |
 |-------|------|
@@ -144,9 +145,9 @@ For every artifact:
 | `license` | Optional. A license name or the name of a bundled license file. |
 | `compatibility` | Optional, 1 to 500 characters. Add only when the skill needs a specific product, system package, or network access. |
 | `metadata` | Optional. A map from string keys to string values. |
-| Client extension | A field outside this table, such as `argument-hint` or `paths`. Add only when a target client uses the field. Write each list with one `- item` per line, because the validator rejects `[a, b]`. |
+| Client extension | A field outside this table, such as `argument-hint` or `paths`. Add only when a target client uses the field. The side-effect rule alone decides `disable-model-invocation`. Write each list with one `- item` per line, because the validator rejects `[a, b]`. |
 
-#### Description (SKILL.md only)
+#### Description
 
 Agents select a skill from `name` and `description` alone. Write a few sentences:
 
@@ -156,7 +157,7 @@ Agents select a skill from `name` and `description` alone. Write a few sentences
 4. Name contexts where the user has the need but does not name the domain.
 5. Name the adjacent tasks that share keywords, and the skill that owns each task.
 
-#### Structure (SKILL.md only)
+#### Structure
 
 - Keep `SKILL.md` below 500 lines and its body below 5000 tokens. Estimate the tokens
   as bytes divided by 4.
@@ -168,7 +169,7 @@ Agents select a skill from `name` and `description` alone. Write a few sentences
 - Reference bundled files with paths relative to the skill root. For a command that
   Claude Code runs from another directory, use `${CLAUDE_SKILL_DIR}/<path>`.
 
-#### Instruction patterns (SKILL.md only)
+#### Instruction patterns
 
 Use a pattern only when its condition holds:
 
@@ -180,10 +181,11 @@ Use a pattern only when its condition holds:
 | Validation loop: do the work, run a validator, fix each issue, repeat until the validator passes | A script or a checklist can check the result. |
 | Plan-validate-execute: write a structured plan, check the plan against the source of truth, then execute | The operation is a batch or is destructive. |
 
-#### Scripts (SKILL.md only)
+#### Scripts
 
 Run an existing tool at a pinned version when one short command does the job. Bundle a
 script in `scripts/` when runs repeat the same logic or the command is hard to get right.
+Keep judgment and branching instructions in `SKILL.md`.
 Each bundled script must:
 
 - take input from flags by default, secrets from environment variables, and bulk data
@@ -195,7 +197,8 @@ Each bundled script must:
   and pin its version;
 - be idempotent, so that a retry is safe;
 - offer `--dry-run` when the script is destructive or stateful;
-- use a distinct exit code for each type of failure;
+- use a distinct exit code for each outcome: success, usage error, blocked, no-op, and
+  each type of failure;
 - reject ambiguous input, use safe defaults, and require a flag such as `--confirm` for
   a destructive action;
 - limit its output size by default, and offer a flag for more;
@@ -204,7 +207,7 @@ Each bundled script must:
 
 ### 4. Validate
 
-1. For a `SKILL.md`, run the pinned validator. `<skill-dir>` is the canonical directory:
+1. Run the pinned validator. `<skill-dir>` is the canonical directory:
 
    ```bash
    uvx --from skills-ref==0.1.1 agentskills validate <skill-dir>
@@ -212,7 +215,7 @@ Each bundled script must:
 
    - Exit 0 is a pass.
    - If the only error is `Unexpected fields in frontmatter`, and the error names only
-     client extension fields that a target client uses, the result is a pass. The
+     client extension fields that step 3 permits, the result is a pass. The
      command still exits 1. Do not remove such a field to get exit 0, because the target
      client needs the field.
    - Every other error is a failure.
@@ -220,19 +223,21 @@ Each bundled script must:
      hand. Report that the validator did not run.
 2. Check what the validator does not check: the `allowed-tools` separator, the size
    limits, and every referenced path, invocation, tool, and supporting file.
-3. Run the checklist of the selected reference. Run each bundled script against
-   non-destructive state.
+3. Check the invocation mode against the side-effect rule. Then complete the checklist of
+   each loaded reference. Run each bundled script one time against
+   non-destructive state. If the script has `--dry-run`, use that flag by default.
 4. When `.agro/scripts/link-providers.sh` exists and canonical `.agro/` primitives were
    changed, run `bash .agro/scripts/link-providers.sh --check`.
 5. Inside a Git worktree, run `git add -N <new-file>` for each untracked file, then
    `git diff --check`. Undo with `git reset -q -- <new-file>`.
 6. Fix each issue that a check finds. Run the failed check again until it passes.
    Go to the next section only when all checks pass. If you cannot fix an issue, stop
-   and report the artifact as failed, with the check and its output.
+   and report the skill as failed, with the check and its output.
 
-### 5. Test the trigger (SKILL.md only)
+### 5. Test the trigger
 
-Do this step for a new or changed `description`. Skip the step for a skill with
+Do this step for a new or changed `description`, or when the edit removes
+`disable-model-invocation`. Skip the step for a skill with
 `disable-model-invocation: true`, because the model cannot select that skill.
 
 1. Write 8 to 10 realistic must-trigger queries. Vary the phrasing and
@@ -255,7 +260,7 @@ Do this step for a new or changed `description`. Skip the step for a skill with
    revisions. Keep the revision with the best held-out result, then run the validator
    again.
 
-### 6. Test the output (SKILL.md only)
+### 6. Test the output
 
 Do this step for a new skill or a changed body.
 
@@ -286,13 +291,22 @@ the test cases, and report step 5 or 6 as not run.
 
 ### 7. Report
 
-- When the validation evidence of an artifact covers browser interaction or
-  motion, ask for a recording with
-  `.agro/skills/agent-browser/scripts/record.sh`. A recording is
-  supporting evidence and does not replace assertions or tests.
-- Fill the report template of the selected reference. Use `Created` for a new artifact
-  and `Updated` for a revision.
-- Report the files created, updated, or removed; the resulting invocation or loading
-  behavior; key design choices; and validation evidence. Report only the checks
-  you ran.
-- List the decisions that stay open for the operator, or `none`.
+If the validation evidence covers browser interaction or motion, ask for a recording
+through `/agent-browser`. A recording is supporting evidence and does not replace
+assertions or tests.
+
+Fill this template. Report only the checks that you ran.
+
+```markdown
+## Skill <Created, Updated, or Reviewed>: <name>
+
+**Files**: <each file created or updated>
+**Invocation**: `/<name> <arguments, if any>`; <automatic, with triggers and any `paths:`, or manual-only>
+**Side effects**: <each side effect with its class, confirmation policy, and rollback, or none>
+**Resources**: <references, scripts, and assets, or none>
+**Design choices**: <key choices and reasons>
+**Validation**: <checks and results>
+**Trigger and output tests**: <pass rates and failed assertions, or not run and why>
+**Open decisions**: <decisions for the operator, or none>
+**Motivated by**: <Lessons entries or issues, or none (direct request)>
+```

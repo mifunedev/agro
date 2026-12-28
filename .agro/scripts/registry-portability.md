@@ -213,7 +213,7 @@ Nothing runs the registry scan automatically. No GitHub workflow and no harness
 loop invokes `.agro/scripts/registry-portability.sh`.
 
 The scan's intended trigger is the publishing step in
-`.agro/skills/builder/references/skill.md`: run it against a checkout before
+`.agro/skills/skill-builder/references/skill.md`: run it against a checkout before
 opening the registry pull request. That is a documented manual procedure, not an
 automated gate, and it catches drift only on the path that goes through this
 repository.
