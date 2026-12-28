@@ -1,0 +1,66 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1879-harness-hygiene",
+  "description": "Harness hygiene fixes: guard rules in the worker brief, a umask-safe statusline test, and the retarget step for stacked PRs.",
+  "review": true,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Point the worker brief to the guard rule",
+      "description": "As an advisor, I want the worker brief to carry the guard rules so that no supervisor pastes them by hand.",
+      "acceptanceCriteria": [
+        "`AGENTS.md` § Ways to hurt yourself names a trimmed rerun as a violation",
+        "The worker brief points to that rule and does not restate it",
+        "The worker brief tells the advisor and the worker to choose sample and scratch tasks that touch no secret, environment, or recursive-delete cleanup path",
+        "`bash .agro/scripts/link-providers.sh --check` exits 0"
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed: link-providers.sh --check exit 0. Reasoned: the diff shows the trimmed rerun in AGENTS.md, the pointer in the brief, and the sample-task rule.",
+      "dependsOn": [],
+      "files": [
+        "AGENTS.md",
+        ".agro/skills/delegate/SKILL.md"
+      ],
+      "commit": "880bc1a8, 55d5c017"
+    },
+    {
+      "id": "US-002",
+      "title": "Assert the executable bits of the statusline script",
+      "description": "As a developer, I want the statusline test to pass under each umask so that the local test gate is truthful.",
+      "acceptanceCriteria": [
+        "The test fails before the fix with mode 0775, and passes after the fix in the same checkout",
+        "The test still fails when the script has no executable bit"
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by the advisor: old assertion at mode 775 fails (expected 509 to be 493); new assertion passes at 775 and 755, and fails at 664. The full suite passes with 4 workers: 5808 passed, 8 skipped.",
+      "dependsOn": [],
+      "files": [
+        ".agro/scripts/__tests__/antigravity-statusline.test.ts"
+      ],
+      "commit": "46eeccd3"
+    },
+    {
+      "id": "US-003",
+      "title": "State the retarget step for stacked PRs in /git",
+      "description": "As an advisor, I want `/git` to state the retarget step so that a stacked PR stays open after its parent merges.",
+      "acceptanceCriteria": [
+        "`/git` § Stacked PRs tells the reader to retarget the stacked PR to the trunk before the base branch is deleted, and no text says that GitHub does the retarget",
+        "`CHANGELOG.md` has one new line"
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Reasoned: the diff shows the retarget sequence and removes the claim that GitHub retargets. CHANGELOG.md has one new line.",
+      "dependsOn": [],
+      "files": [
+        ".agro/skills/git/SKILL.md",
+        "CHANGELOG.md"
+      ],
+      "commit": "969e05c9, 55d5c017, da2327ea"
+    }
+  ],
+  "pr": 1880,
+  "reviewed": "da2327ea8a05e6b8afa580c294ce52f9b9846de0"
+}
