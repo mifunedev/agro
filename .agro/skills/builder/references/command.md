@@ -107,7 +107,8 @@ Guidance:
 ## Arguments and scripts
 
 - `$ARGUMENTS`: full input string. Use when syntax is naturally free-form.
-- `$0`, `$1`, or named arguments: use for stable positional syntax.
+- Named arguments: use by default for stable positional syntax. If the target client does
+  not support the `arguments` field, use `$0` and `$1`.
 - Shell injection: reserve for fast state needed at load time. Do not use shell injection
   for mutations, secrets, or slow network calls, because the command runs at load time,
   before any check in the body.
@@ -134,7 +135,8 @@ Complete this checklist in step 4 of the shared protocol:
 - [ ] `allowed-tools` is narrow and not described as an enforcement boundary.
 - [ ] Commands quote variables, avoid secrets in argv, and use bounded waits.
 - [ ] The validator passes, and SKILL.md is within the size limits.
-- [ ] A dry run or a read-only run of the workflow passes before the report.
+- [ ] Before the report, a dry run passes. For a read-only workflow, a real run passes
+      instead.
 
 ## Report
 

@@ -174,7 +174,8 @@ Each bundled script must:
 - document its flags, exit codes, and one example in `--help`;
 - say in each error what went wrong, what the script expected, and what to try;
 - print structured data such as JSON to stdout, and diagnostics to stderr;
-- be self-contained, or document its dependencies, and pin their versions;
+- be self-contained by default. If the logic needs a dependency, document the dependency
+  and pin its version;
 - be idempotent, so that a retry is safe;
 - offer `--dry-run` when the script is destructive or stateful;
 - use a distinct exit code for each type of failure;
