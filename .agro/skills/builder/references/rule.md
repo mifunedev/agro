@@ -23,7 +23,7 @@ Apply this decision order:
 
 1. **AGRO or equipped project**: create or update a reference skill under
    `.agro/skills/<name>/SKILL.md` and use `paths:` for automatic loading.
-2. **Existing policy already owned by a skill**: update that skill instead of
+2. **Existing policy already owned by a skill**: update the owning skill instead of
    adding another path-scoped artifact.
 3. **Explicit provider compatibility pointer**: keep the pointer short and direct
    it to the canonical skill. Do not duplicate the policy, because two copies drift.

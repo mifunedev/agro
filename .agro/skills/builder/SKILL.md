@@ -77,7 +77,8 @@ reference skill, a command skill, or a portable path skill. Skip these sections 
   existing artifact. Consolidate only when two or more existing artifacts own the same
   purpose.
 - Before you edit an existing artifact, run
-  `cp -r <skill-dir> "$(mktemp -d)"`. Step 6 uses the copy as the baseline.
+  `d="$(mktemp -d)" && cp -r <skill-dir> "$d" && ls -d "$d"/*`. The command prints the
+  path of the copy. Keep the path, because step 6 uses the copy as the baseline.
 - Delete an artifact only when the request names the deletion and a repository search
   finds no remaining reference to the artifact.
 
