@@ -15,14 +15,14 @@
         "`bash .agro/scripts/link-providers.sh --check` exits 0 after each edit of `builder`."
       ],
       "priority": 1,
-      "passes": true,
-      "notes": "Executed: rounds 1 to 4 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. Round 2 is the last improvement round: stats.mjs prints `decision: stop` (mean 0.997, delta 0.000, spread 0.004). Rounds 3 and 4 only grade correctness fixes: means 0.998 and 0.999, both `decision: stop`. link-providers.sh --check exits 0 after each builder commit: 37158fb9, 02cf66da, fec507d7, 9c77db18, 39370e90.",
+      "passes": false,
+      "notes": "Reopened for the operator-approved close-out: sync routing and the 5400-word limit. Executed: rounds 1 to 4 each have a fix brief, 10 accepted reports (reports.mjs exit 0), and a section in grades.md. Round 2 is the last improvement round: stats.mjs prints `decision: stop` (mean 0.997, delta 0.000, spread 0.004). Rounds 3 and 4 only grade correctness fixes: means 0.998 and 0.999, both `decision: stop`. link-providers.sh --check exits 0 after each builder commit: 37158fb9, 02cf66da, fec507d7, 9c77db18, 39370e90.",
       "dependsOn": [],
       "files": [
         ".agro/skills/builder/"
       ],
       "commit": "39370e90",
-      "rounds": 1
+      "rounds": 2
     },
     {
       "id": "US-003",

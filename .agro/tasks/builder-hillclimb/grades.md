@@ -262,6 +262,16 @@ Verified findings, at `39370e90`, not fixed: `references/skill.md:93-95`, the fi
 Rejected findings: none. Citation errors: none.
 Isolation: the scan of the tool calls found no read of another report, of `grades.md`, or of a web page.
 
+Close-out edits, by operator direction: rubric v1. The run keeps `STOP-CONVERGED` from Round 2.
+Verified findings, at `39370e90`:
+
+1. `SKILL.md` § Dispatch and `references/skill.md:20-24`: the text does not say which one wins when the operator types `skill` for a procedure such as "sync". `references/command.md` § Choose a task-style skill and `references/rule.md` § Choose the artifact, item 6, have the same gap. The operator decided: the typed type wins, because an explicit operator instruction overrides a default (`AGENTS.md`). `builder` states its advice one time, then proceeds with the typed type.
+2. The four files have 5502 words. The plan limit is 5400.
+
+Owned write path: `.agro/skills/builder/`.
+Growth allowed: finding 1 needs one or two sentences. The total must go below 5400 words with no loss of a rubric item.
+Permitted cuts include the two findings that Rounds 2 to 4 recorded: the duplicate rule-file line in `SKILL.md` step 4, and the argument forms with no default in `references/skill.md:93-95`.
+
 ## Comparison with the baseline
 
 | Criterion | Weight | Baseline | Round 1 | Round 2 | Round 3 | Round 4, final | Change |
