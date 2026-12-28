@@ -389,5 +389,5 @@ top_gaps:
 citation_errors: <subject line and refutation of each error, or none>
 self_checks: P1 <pass, broken, or none>, ... P6 <pass, broken, or none>
 defects:
-- D1 | C18 | "<passage>" (<file>:<line>) | "<passage>" (<file>:<line>), or <trace> | <situation, and the two results>
+- D1 | C18 | "<rule>" (<file>:<line>) | "<passage or property>" (<file>:<line>), or <output of git ls-tree -r for an absent file> | <how the passage or property breaks the rule>
 ```

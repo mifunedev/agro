@@ -273,7 +273,8 @@ The table records the claims of the reviewers. It decides no change.
 - Only one of C17 and C18 has a majority objection. C17 thus leaves the rubric, under item 7 of "Architectural Decisions" in `prd.md`. The merged criterion of the supervisor direction does not apply.
 - The reason: G1, G3, and G4 find that the obey-both test does not select a reading when a passage permits two readings. G3 also finds that "equal term" is open for "each", "every", and "all".
 - The consequence: rubric version 2 has no criterion that scores a contradiction between two passages. C18 scores broken own rules, and C19 scores test isolation.
-- The objection of G4 to C18 is not a majority. The case stays open: one absent file that breaks two rules can count as one defect or as two. The text of C18 stays as voted, because no vote can follow a change.
+- The objection of G4 to C18 is not a majority. The case stays open: one absent file that breaks two rules can count as one defect or as two. At the new weight, the difference moves the total by 0.045. The text of C18 stays as voted, because no vote can follow a change.
+- The defects line of the output format now asks for the proof of C18. This correction and the removals of C17 text follow from the removal of C17. They change no score rule, and they came before the first grader.
 - Round 3 is the last round. The frozen rubric is `rubric-v2.md`, with 14 criteria.
 
 ### New weights
