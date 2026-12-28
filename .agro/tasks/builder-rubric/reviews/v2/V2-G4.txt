@@ -1,0 +1,31 @@
+reviewer: V2-G4
+C1: AGREE — The MUST items match the specification, and the MUST cap is explicit. Item (f) settles the comma and YAML-list cases.
+C2: AGREE — SHOULD is correct for all items. Items (e) and (f) state their 0.5 cases. Item (g) needs some judgment, but it moves the score by less than 0.1.
+C3: AGREE — The byte estimate makes (b) reproducible. It measures the whole file, not only the body, which is slightly stricter than the source and acceptable.
+C4: AGREE — The counting procedure in (e) can be repeated, and its source is Evaluating skills § Iterating on the skill. The wide bands absorb small count differences.
+C5: AGREE — The items match the specification. The contradiction rules and the order of deduction give one result. The highest weight is right, because these are the MUST rules.
+C6: AGREE — The items follow the page, and the writing and testing items are separate. The overlap with C5 and C11 is resolved.
+C7: AGREE — All items are supported. The overlap lines separate (e) from C8(a), and (d) from the gotchas item in C9.
+C8: AGREE — All items are supported. Minor note: (h) does not say whether a skill-directory variable counts as a relative path. The effect is at most 0.125 in one route, or 0.063 after the mean.
+C9: AGREE — The text respects "Not every skill needs all of them". The rule on conditions for (b), (c), and (e) is clear.
+C10: AGREE — The hard requirement is marked correctly, and the other items are SHOULD. Item (k) combines three considerations, but item rule 2 handles partial coverage.
+C11: AGREE — The items cover the core eval loop. The exclusions for usage examples and direct script runs prevent false credit.
+C12: AGREE — Item (b) separates a command, a manual checklist, and an unrelated command. Overlap with C5, C9, and C13 is resolved.
+C13: AGREE — `AGENTS.md` demands all four items. The Claude-only exception prevents a false contradiction.
+C14: OBJECT — One disputed error moves this criterion by 0.5, and three cases have no rule:
+- a claim that names several paths, where only one part is refuted
+- one wrong fact stated in two passages (the current rule covers only a repeated path)
+- a claimed script result that depends on another repository's content
+
+Change: replace "- Exclude claims about another repository." → "- Exclude claims about another repository, and claims about a command result that depends on the content of another repository."
+Change: replace "- Count one wrong path that occurs more than one time as one error." → "- Count one sentence or one list item that makes a claim about several paths as one claim. The claim is wrong when a refutation exists for at least one named path, and it counts as one error. Count the same wrong path or the same wrong fact as one error, also when it occurs in more than one passage or file."
+C15: AGREE — Item (e) and its cap satisfy the /grade requirement for open operator decisions. The other items come from the builder sections that the criterion cites.
+item_rules: AGREE — Rule 1 settles the conflict between interpolation and calculation. Rules 2 to 4 define partial credit, examples, and reach. Minor note: no reach rule exists for C12, C13, and C15. A sentence could say that an item in the shared protocol of `SKILL.md` covers all types.
+weights: AGREE — The weights sum to 1.00, and each is a multiple of 0.01. Group A has 0.30, Group B has 0.60, and the repository criteria have 0.10. This fits a skill whose main effect is on the artifacts that it builds. No weight is wrong by 0.02 or more.
+missing: No blocking gap. These minor SHOULD guidance points are not covered as taught items:
+- Specification § Body content: recommended examples of inputs and outputs, and common edge cases
+- Best practices § Match specificity to fragility: explain why for flexible instructions (C4(e) grades this only for builder's own text)
+- Using scripts § Referencing scripts from `SKILL.md`: list the available scripts
+- Evaluating skills § Reviewing results with a human, and § Capturing timing data
+
+source_errors: No wrong quote. I found each agentskills.io quote in `sources.md` on its saved page. One minor mismatch: C4 links § Match specificity to fragility, but its quote "Match the specificity of your instructions to the fragility of the task." is in the introduction of the parent section, § Calibrating control, as `sources.md` correctly records.

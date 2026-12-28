@@ -1,0 +1,44 @@
+reviewer: V1-G6
+
+C1: OBJECT — Item (f) does not say whether a comma-plus-space list is "a space-separated string". Graders can split 1 or 0, which moves the score by 0.167. change → replace "`allowed-tools` is a space-separated string." in (f) with exactly: "`allowed-tools` is one string with only spaces between the tool entries. A comma between entries, or a YAML list, is a different format."
+
+C2: OBJECT — Item (e) can read a synonym of an artifact type ("coding standard", "workflow") as 1 or 0. Item (f) does not settle a boundary that names no other skill or task. Together they can move the score by more than 0.1. change → exactly:
+"(e) The description names at least one context by the user's need, without an artifact type or a synonym of one, for example "make the agent always follow this convention". A synonym or a subtype alone earns 0.5.
+(f) The description states a boundary with at least one adjacent task that shares keywords but needs a different skill. A statement that an artifact type does not exist, with no adjacent task, earns 0.5."
+
+C3: AGREE — The limits match the pages. The specification applies 5000 tokens to the body and best practices applies it to `SKILL.md`; the difference is immaterial here.
+
+C4: OBJECT — In (e), the file order, what counts as a "rule", and what counts as a "reason" are undefined. Graders will sample different sentences, and one step moves the score by 0.1. The source also ties reasons mainly to flexible instructions. change → exactly:
+"(e) A reason accompanies the prohibitions and restrictions. Read the bodies in this order: `SKILL.md`, `references/skill.md`, `references/command.md`, `references/rule.md`. Skip frontmatter, code blocks, tables, and checklists. Take the first 10 sentences or list entries that instruct the agent with "do not", "never", "avoid", or "only". A reason is a clause in the same or the next sentence that states a cause, a consequence, or a purpose. An exception or a condition is not a reason. This item earns 1 for 7 or more, 0.5 for 3 to 6, and 0 for 2 or fewer."
+
+C5: OBJECT — The deduction does not say how it combines with the two-route mean of item rule 4. "Contradiction" is also unclear for a limit larger than 1024, and for text that calls a field optional elsewhere but requires it. Either reading can move the score by 0.1 or more. change → replace the contradiction paragraph with exactly:
+"A contradiction is a taught rule or a template that, when followed, permits frontmatter that the specification does not allow. A stated character limit above 1024 for `description`, alone or combined with another field, contradicts (e) unless the text also states the 1024 limit. A remark that some runtimes make a field optional is not a contradiction when the text tells the agent to include the field. Score each route separately: a contradicted item earns 0 in that route, and 1 is subtracted from the item sum of that route. Then take the mean of the two route sums, and divide by 7. The lowest score is 0. A field that the specification does not define is a client extension, not a contradiction."
+
+C6: AGREE — All items are supported.
+
+C7: AGREE — All items are supported.
+
+C8: AGREE — No double count with C3, because the subjects differ.
+
+C9: AGREE — The conditional-use rule reflects "Not every skill needs all of them".
+
+C10: AGREE — "Hard requirement" is quoted correctly. Minor: version pinning comes from the one-off and self-contained sections, not from the specification.
+
+C11: AGREE — Minor: human review and timing are omitted, which is acceptable.
+
+C12: AGREE — Items (c) to (e) are correlated but distinct steps in the source.
+
+C13: AGREE — `AGENTS.md` supports all four items.
+
+C14: OBJECT — A statement about where provider directories expose skills is both a repository claim and harness behavior. Counting or excluding it moves the score by 0.5. change → replace the second exclusion bullet with exactly:
+"- Exclude claims about another repository, and claims about how a coding harness behaves at run time. Include a claim about which files, directories, or symlinks exist in this repository or are created by its scripts, also when the claim names a provider directory. Check such a claim against the tree and `.agro/scripts/link-providers.sh`."
+
+C15: AGREE — /grade requires the open-decisions item. Minor: it is only one fifth of the criterion.
+
+item_rules: AGREE — Minor: rule 3 credits a "template" with 1 and an "example" with 0.5; say that a sample frontmatter block is an example. Rule 4 means can give an item 0.25 or 0.75, which rule 1 should permit.
+
+weights: AGREE — They sum to 1.00, and the emphasis on specification rules, triggers, and evals is reasonable.
+
+missing: Not blocking. Using scripts § Further considerations: input constraints, safe defaults, predictable output size. Evaluating skills § Iterating on the skill: teach "Explain the why" (C4 checks it only for `builder` itself).
+
+source_errors: none

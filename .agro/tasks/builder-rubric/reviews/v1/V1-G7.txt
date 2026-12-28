@@ -1,0 +1,31 @@
+reviewer: V1-G7
+C1: OBJECT. Item (f) does not say whether a comma-and-space list is "space-separated". Graders can split 1 against 0, which moves C1 by 0.167. change → "`allowed-tools` is one string with spaces as the only separators between tools. A comma-separated list is a different format."
+C2: OBJECT. Items (e) and (f) are each worth 0.143 and can be read two ways.
+- (e) does not say whether a synonym for an artifact type counts.
+- (f) is narrower than its source, which accepts "what the skill does *not* do, or" a boundary.
+- change (e) → "The description names at least one context by the need of the user, with no name of an artifact type. A synonym for an artifact type earns 0.5."
+- change (f) → "The description says what the skill does not do, or states a boundary with an adjacent task that shares keywords. Either form earns 1."
+
+C3: AGREE. The items are supported and mostly mechanical.
+C4: OBJECT. Item (e) does not give the file order or say whether a descriptive "only" is a rule. A count that crosses a threshold moves C4 by 0.1. change the second and third sentences → "Read `SKILL.md`, `references/skill.md`, `references/command.md`, `references/rule.md` in that order, without frontmatter, tables, and code blocks. Take the first 10 sentences or bullets that direct the agent and contain 'do not', 'never', 'avoid', or 'only'. A descriptive sentence is not a rule. Count the rules whose same or next sentence states a cause or a consequence. A condition or an alternative action is not a reason."
+C5: OBJECT. The deduction does not say how it combines with the two-route mean. It also does not say whether a runtime note such as "optional in some runtimes, but include it" is a contradiction. One disputed contradiction can move C5 by more than 0.1. change the contradiction paragraph, before its last sentence → "A contradiction is a taught rule or a template that lets the agent write frontmatter that the specification does not allow. A limit above the specification limit is a contradiction. A note that a runtime treats a field as optional is not a contradiction when the text tells the agent to include the field. Score each route separately: a contradicted item earns 0 in each route that reads the text, and subtracts 1 from the item sum of that route. Then take the mean of the two route sums, and divide by 7. A contradiction that only `references/rule.md` states subtracts 0.5 from the mean sum. The lowest score is 0."
+C6: AGREE. The items are supported. Add § The optimization loop to the sources, because it supports "general category" in (i).
+C7: AGREE. The items are supported and distinct from C8.
+C8: AGREE. The items are supported. See missing.
+C9: OBJECT. The source gives no use condition for gotchas or validation loops, so the 0.5 limit on unconditional teaching of (a) and (d) is unsupported. It can move C9 by 0.125. change → "For items (b), (c), and (e), the pattern with a condition for its use earns 1, and the pattern with no condition earns 0.5. Items (a) and (d) need no condition."
+C10: AGREE. (a) is correctly marked as a hard requirement, and the others as SHOULD.
+C11: AGREE. The items are supported, and the overlap line separates script runs from skill runs.
+C12: AGREE. Item (b) separates a command from a manual checklist.
+C13: AGREE. Root `AGENTS.md` demands these items.
+C14: OBJECT. The Inspect line covers paths, commands, and named skills, but the anchors also count "claims". One disputed claim moves C14 by 0.5. change the second Inspect sentence → "Check each concrete repository path, command, and named skill, and each statement about the current content or behavior of `mifunedev/agro`, with `git ls-tree`, `git show`, or `git grep` at the evidence base. An error counts only when the grader names the file or the command result that contradicts the text."
+C15: AGREE. Note: open operator decisions are only one item of five, which is a thin form of the criterion that /grade requires.
+item_rules: OBJECT. Three defects:
+- Rule 1 allows only 1, 0.5, or 0, but the route mean in rule 4 gives 0.25 and 0.75.
+- No rule says whether the item sum or a 0 anchor wins. In C3, a skill that does not name its reference files matches the 0 anchor but can still earn (a), (b), and (g), or 0.429.
+- Rule 3 gives full credit to a "template" but 0.5 to an "example", with no test to separate them.
+- change rule 1 → "Give each item 1, 0.5, or 0. For C5 to C11, give this value in each route, and use the mean. The criterion score is the sum of the items divided by the number of items, rounded to 3 decimals. The item sum decides the score. The 1, 0.5, and 0 anchors describe typical results and do not override the sum. Only a cap or a deduction that the criterion states changes the sum."
+- add to rule 3 → "A template is a block that the text tells the agent to copy, fill, or start from. Any other sample is an example."
+
+weights: AGREE. The weights sum to 1.00, and the emphasis on C5, C11, C6, and C9 fits the purpose of `builder`.
+missing: Specification § File references: teach relative paths from the skill root (fits C8 (f)). Using scripts § Further considerations: predictable output size, input constraints, and safe defaults (fits C10). Neither blocks the freeze.
+source_errors: C6 (i) uses "general category" from Optimizing descriptions § The optimization loop, which C6 does not cite. No wrong quote found.

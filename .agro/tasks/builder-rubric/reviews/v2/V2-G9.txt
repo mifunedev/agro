@@ -1,0 +1,31 @@
+reviewer: V2-G9
+C1: AGREE — The specification supports items (a) to (e) as MUST. The 0.5 cap is explicit. Item (f) settles the comma and YAML-list cases.
+C2: AGREE — The sources support all items as SHOULD. Items (e) and (f) define the partial values, so any remaining spread is about 0.07.
+C3: AGREE — The size, depth, and loading items can be checked. The byte/4 estimate removes tokenizer variance. Minor: `git ls-tree -l` counts the whole file, but the source limits the body. The difference is negligible.
+C4: AGREE — The counting procedure in (e) is reproducible, and (d) has numeric thresholds. Items (b) and (c) need judgment, but item rule 2 bounds it.
+C5: AGREE — MUST and format labels match the specification. The contradiction arithmetic is explicit. A client extension is correctly not a violation.
+C6: AGREE — All 9 items are supported. The length limit is correctly left to C5. Minor: "realistic" and "near-miss" are the parts that separate 1 from 0.5 in (f) and (g).
+C7: OBJECT — The sources support the items, but two readings can each move the score by 0.1 or more.
+- Items (b) and (d): both references require a report line that names the "Lessons entries or issues behind the change". Item rule 3 counts a template as teaching. One grader can give 0.5 for history as a source, and another can give 0 because the line only reports provenance. The line is in both routes, so one item moves the score by 0.1.
+- Item (e): "grounded in inspected files" can earn 1, 0.5, or 0, because the item is only a prohibition.
+
+Change → replace item (e) with:
+"- (e) Ground the content in project or domain sources, and not in general model knowledge alone. An instruction to ground content in inspected files, with no statement about general model knowledge, earns 0.5."
+
+Add after item (e):
+"A report line that names the issue or the lesson behind a change records provenance. The line does not tell the agent to read history or to capture a failure case, and earns 0 for (b) and (d). A general instruction to capture failure modes, with no corrections and no resolutions, earns 0.5 for (d)."
+C8: AGREE — All items are supported SHOULD guidance. Items (d) and (e) are separate limits in the source. Minor: for (h), a runtime variable for the skill directory can be read as partial, a spread of about 0.06.
+C9: AGREE — The draft states that not every skill needs every pattern. The condition rule for (b), (c), and (e) is explicit. The overlap with C12 is separated by built artifact versus builder run.
+C10: AGREE — The hard-requirement label on (a) matches the source. Minor: (k) combines three considerations, but its share is 1/11.
+C11: AGREE — The items follow the source loop. The exclusions for usage examples and direct script runs prevent the likely misreadings.
+C12: AGREE — Item (b) defines full, partial, and zero credit. Items (c) and (d) state that "check" or "enforce" alone earns 0. The overlap with C5 is resolved.
+C13: AGREE — `AGENTS.md` and builder § 1 and § 4 demand all four items. The label "repository criterion" is correct.
+C14: AGREE — `/grade` requires a grounding criterion. The inclusion and exclusion rules, and the duty to name a refutation, make an error count defensible. Minor: one missed error moves the score by 0.5, but the weight of 0.03 limits the effect to 0.015.
+C15: AGREE — `/grade` requires the open-decisions item. The 0.5 cap keeps that item visible beside four easier items. Minor: the cap is stated outside the anchors, but item rule 1 allows it.
+item_rules: AGREE — The calculation takes precedence over the anchors, the two-route mean is defined, and the partial-credit test needs a quotation. Minor: rule 1 lists only 1, 0.5, and 0, while C5 uses -1. The C5 text covers this value.
+weights: AGREE — The weights are multiples of 0.01 and sum to 1.00. Group A has 0.30, Group B has 0.60, and the repository criteria have 0.10. The emphasis on specification validity, triggers, and evals fits the purpose. No weight is wrong by 0.02 or more.
+missing: No omission blocks the freeze. Three uncovered SHOULD items are optional:
+- Human review of outputs (evaluating-skills § Reviewing results with a human).
+- Token and time cost against the baseline (evaluating-skills § Capturing timing data, § Aggregating results).
+- Prerequisites stated in `SKILL.md` for one-off commands (using-scripts § One-off commands). C5 (g) and C10 (f) cover this in part.
+source_errors: none. I matched every quote in `sources.md` against the saved pages and the repository files at `eae6f0bf`. I did not test the URL fragments against the live site.

@@ -1,0 +1,78 @@
+{
+  "schemaVersion": 1,
+  "project": "agro",
+  "branchName": "task/1873-builder-rubric",
+  "description": "Consensus rubric and baseline grade for the builder skill",
+  "review": false,
+  "userStories": [
+    {
+      "id": "US-001",
+      "title": "Draft the rubric",
+      "description": "As an operator, I want a sourced draft rubric so that graders can review concrete criteria.",
+      "acceptanceCriteria": [
+        "`rubric-draft.md` has 15 criteria, and the weights sum to 1.00.",
+        "Each criterion has a 1, a 0.5, and a 0 anchor, and a source link or the label \"Repository criterion\".",
+        "`sources.md` gives the URL, the fetch date, and the sha256 of each source page.",
+        "Each quote in `sources.md` occurs verbatim in its source."
+      ],
+      "priority": 1,
+      "passes": true,
+      "notes": "Executed by the advisor: awk weight sum n=15 sum=1.00 exit 0; quote check 60/60 verbatim in the saved pages; 5/5 page sha256 match. Reasoned: 15 criteria each have 1/0.5/0 anchors and a source or repository label, by reading.",
+      "dependsOn": [],
+      "files": [
+        ".agro/tasks/builder-rubric/rubric-draft.md",
+        ".agro/tasks/builder-rubric/sources.md",
+        ".agro/tasks/builder-rubric/prd.md"
+      ],
+      "commit": "e49516c7"
+    },
+    {
+      "id": "US-002",
+      "title": "Reach consensus and freeze the rubric",
+      "description": "As an operator, I want ten independent reviews of the draft so that the frozen rubric has broad agreement.",
+      "acceptanceCriteria": [
+        "`consensus.md` records ten independent reviews, with the objections and the resulting changes.",
+        "`consensus.md` gives the final agreement per criterion, and no criterion has a majority objection.",
+        "`rubric.md` has the line `Rubric version: 1.`, and its commit precedes the baseline round."
+      ],
+      "priority": 2,
+      "passes": true,
+      "notes": "Executed by the advisor: 30/30 review reports in the record; tally per round matches consensus.md; round 3 on draft 4 (78b66b20): C7 8/10 objections and removed under the supervisor rule, C4 3, C8 1, all others 0. rubric.md at d611b950: n=14 sum=1.00, headings match the table, diff to draft 4 only removes C7 and rescales weights. Limit: no reviewer voted on the rescaled weights.",
+      "dependsOn": [
+        "US-001"
+      ],
+      "files": [
+        ".agro/tasks/builder-rubric/rubric-draft.md",
+        ".agro/tasks/builder-rubric/rubric.md",
+        ".agro/tasks/builder-rubric/consensus.md",
+        ".agro/tasks/builder-rubric/sources.md",
+        ".agro/tasks/builder-rubric/reviews/"
+      ],
+      "commit": "d611b950"
+    },
+    {
+      "id": "US-003",
+      "title": "Record the baseline round",
+      "description": "As an operator, I want one baseline score so that a later task can measure an improvement of `builder`.",
+      "acceptanceCriteria": [
+        "`reports/r0/` holds ten grader reports, and `reports.mjs` exits 0 on them.",
+        "`grades.md` gives the mean, the spread, the outliers, and the gaps per criterion.",
+        "`grades.md` lists the proposed fixes for the verified gaps.",
+        "`git diff --name-only origin/development...HEAD -- .agro/skills` prints nothing."
+      ],
+      "priority": 3,
+      "passes": true,
+      "notes": "Executed by the advisor: 10/10 reports identical to the grader output; reports.mjs exit 0; stats.mjs mean 0.518, min 0.505, max 0.523, sd 0.006; no outlier; no .agro/skills change in origin/development...HEAD. Findings 1 and 2 of grades.md read at eae6f0bf by the advisor; grades.md is complete by reading.",
+      "dependsOn": [
+        "US-002"
+      ],
+      "files": [
+        ".agro/tasks/builder-rubric/grades.md",
+        ".agro/tasks/builder-rubric/reports/",
+        ".agro/tasks/builder-rubric/prd.md"
+      ],
+      "commit": "6a45ca31"
+    }
+  ],
+  "pr": 1874
+}

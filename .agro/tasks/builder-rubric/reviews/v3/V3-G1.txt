@@ -1,0 +1,33 @@
+reviewer: V3-G1
+C1: AGREE — All six items match the specification. The page makes (a) to (e) MUST, and (f) is correctly tied to the format of a field that is present. The rule on commas in `allowed-tools` is explicit.
+C2: AGREE — The page supports each item. Minor: (e) and (f) need some judgment, but the 0.5 rules limit the spread.
+C3: AGREE — The items can be checked, and the token estimate is reproducible. Minor: "one coherent unit" in (g) stays a judgment, but the source gives no sharper test.
+C4: AGREE — The quote-an-exception thresholds and the counting rule in (e) make the items repeatable. Minor: graders can still differ on what counts as a fragile step.
+C5: AGREE — MUST and SHOULD are correct. The contradiction and deduction order is explicit and can be calculated.
+C6: AGREE — All nine items are supported. There is no overlap with C5 or C11.
+C7: OBJECT — One sentence, for example "repository-specific and must be grounded in inspected files", can meet both (a) and (e).
+- (e) names this instruction as worth 1. The (a) limit gives 1 for inspecting "the project files that the artifact describes", so one grader credits the sentence twice and another gives (a) 0.5.
+- `SKILL.md` serves both routes, so the split moves C7 by 0.1.
+- Change: the "For (a)" limit → exact replacement: "For (a): An instruction to read only instruction files, neighboring skills, or the scripts that those skills use earns 0.5. An instruction to inspect the project files that the artifact describes or governs earns 1. An instruction that repository-specific content must be grounded in inspected files counts for (e) only, and adds nothing to (a)."
+
+C8: OBJECT — Item (h) does not say how to score a client path variable.
+- `references/skill.md` and `references/command.md` teach `${CLAUDE_SKILL_DIR}` as the base for bundled files. Using scripts § Referencing scripts asks for relative paths and says "no absolute paths needed".
+- Graders can give 0, 0.5, or 1 in each route. The spread is up to 0.125 of C8.
+- Change: item (h) → exact replacement: "(h) Reference bundled files with paths relative to the skill root. An instruction to use a path variable of one client, such as `${CLAUDE_SKILL_DIR}`, as the base earns 0.5 when no instruction states the relative-path rule. A sample relative path with no such rule also earns 0.5. The two together still earn 0.5."
+
+C9: AGREE — The page supports each pattern. The condition rule for (b), (c), and (e) matches the source. The split from C12 (built artifact against `builder` itself) is clear.
+C10: AGREE — The hard requirement in (a) is labeled correctly, and the others are SHOULD. Minor: (k) joins three considerations, but it is 1 of 11 items.
+C11: AGREE — The items are supported. The exclusions for usage examples and direct script runs prevent the likely misreadings.
+C12: AGREE — The items are supported, and the 0 and 0.5 rules for (b) to (e) are explicit. Minor: the source names `skills-ref`, and accepting an equivalent script is a reasonable extension.
+C13: AGREE — `AGENTS.md` § 2 and § Ways to hurt yourself justify the items.
+C14: AGREE — The error definition, counting unit, and exclusions are explicit. Minor: graders can find different errors at 0.25 each, but the 0.03 weight limits the effect.
+C15: AGREE — It includes the open-operator-decisions item that /grade requires. The 0.5 cap makes that item matter.
+item_rules: AGREE — The arithmetic, partial credit, template against example, and route rules are consistent. The C4 (e) and C5 exceptions are declared. Minor: rule 1 and C5 both state the mean of two routes, with no conflict.
+weights: AGREE — There are 15 criteria, each weight is a multiple of 0.01, and the sum is 1.00. The heavier weights on C5 and C11 fit the purpose of `builder`. No weight needs a change of 0.02 or more.
+missing: Nothing that blocks the freeze. Minor omissions:
+- evaluating-skills § Capturing timing data (token and time cost against the baseline)
+- evaluating-skills § Reviewing results with a human
+- using-scripts § One-off commands ("State prerequisites")
+- using-scripts § Referencing scripts from `SKILL.md` (list available scripts)
+
+source_errors: none. A script found all 77 quotes in `sources.md` in the cited sources, under the cited section names. The "How to score" text matches the template after placeholder substitution. Minor: `sources.md` has no quote row for C4 (d) or for the token limit in C3 (b), but the cited pages support both.

@@ -1,0 +1,50 @@
+reviewer: V2-G1
+
+C1: AGREE. MUST and SHOULD labels match the page, and the comma/YAML-list rule removes the main ambiguity.
+
+C2: AGREE. Items are supported and the partial-credit rules for (e) and (f) are applicable. Item (c) stays a judgment, but it moves the score by only about 0.07.
+
+C3: AGREE. The size measurements are reproducible. Minor: the page's 5000-token figure covers the body, while (b) measures the whole file; this is harmless.
+
+C4: OBJECT. Item (e) turns a fuzzy count into 0, 0.5, or 1 at hard thresholds (3 and 7). One disputed reason moves the criterion by 0.1. The unit is also ambiguous: "one sentence or one list item" does not say how to count a list item with several sentences, or whether a reason earlier in that item counts. Change the last three sub-bullets of (e) → exact replacement:
+"- Count one list item as one rule, also when it has several sentences. Outside a list, count one sentence as one rule.
+ - A reason states a cause, a consequence, or a purpose in the same list item, in the same sentence, or in the next sentence. A condition, an exception, or an alternative action is not a reason.
+ - The item value is the number of rules with a reason divided by the number of rules counted. This item is an exception to the 1, 0.5, or 0 values of Item rule 1."
+
+C5: AGREE. The deduction order is explicit and computable. Client extensions are correctly not treated as violations.
+
+C6: AGREE. All items are supported. Compressing the test loop into (h) and (i) is acceptable, because C11 carries the output evals.
+
+C7: OBJECT. With 5 items, one half-step in both routes moves the score by 0.1, and two items are open to different readings. Item (b) does not say whether naming an issue in the final report counts as using history as a source. Item (e) is close to the negative form of (a), and also overlaps the "omit what the agent knows" item in C8. Change (b) and (e) → exact replacement:
+"- (b) Use history as a source before writing, such as review comments, issues, patches, or version control history. A report line that names the issue behind a change earns 0.
+- (e) State that general model knowledge alone is not a sufficient basis for the skill. A rule that grounds only repository-specific behavior in inspected files earns 0.5. A rule that only removes generic text, or only tells the agent to read files, earns 0."
+
+C8: AGREE. Supported. Item (g) is correctly separate from (f).
+
+C9: AGREE. The condition rule for (b), (c), and (e) is clear, and the C12 boundary is explicit.
+
+C10: AGREE. The "hard requirement" label on (a) is correct. Items (f) and (k) bundle parts, but Item rule 2 handles them and each moves the score by less than 0.05.
+
+C11: AGREE. Supported. Excluding script runs and usage examples prevents false credit.
+
+C12: AGREE. Item (b) separates a command, a manual checklist, and unrelated commands. Items (c) and (d) exclude implied fixes.
+
+C13: AGREE. Justified by `AGENTS.md`.
+
+C14: OBJECT. The score falls from 1 to 0.5 to 0 on one or two errors, so a difference in how many errors graders find moves it by 0.5. The duplicate rule covers a repeated path, but not a repeated claim or one sentence that names several directories. Change the last counting rule and the anchors → exact replacement:
+"- Count one wrong path, command, or claim that occurs more than one time as one error, also across files. Count one sentence that makes the same claim about several directories as one error.
+- The criterion score is 1 minus 0.25 for each error, with a lowest score of 0.
+
+- **1:** Every checked path, command, and claim is accurate.
+- **0.5:** Two checked paths, commands, or claims are wrong.
+- **0:** Four or more are wrong."
+
+C15: AGREE. The cap on (e) gives the criterion that /grade requires real effect.
+
+item_rules: OBJECT. Rule 2 does not say whether a "such as" list must be complete for "the full item". Graders can give 1 or 0.5 to the same text, which moves C7 by 0.1 per item. Append to rule 2 → exact text: "Words after "such as" are examples, and one of them is enough for the full item. Parts that "and" joins, or that commas separate with no "such as", are all necessary for the full item. Parts that "or" joins are alternatives, and one is enough."
+
+weights: AGREE. They sum to 1.00. C5 and C11 are rightly the heaviest, and repository criteria total 0.10.
+
+missing: No gap blocks the freeze. Optional additions: human review of outputs (evaluating-skills § Reviewing results with a human), token and time cost against the baseline (§ Capturing timing data), and stating prerequisites for one-off commands (using-scripts § One-off commands).
+
+source_errors: none. A mechanical check found every agentskills.io quote in its saved page, and every cited section heading exists. I did not test the URL fragments against the live site.

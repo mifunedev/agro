@@ -1,0 +1,44 @@
+reviewer: V1-G4
+
+C1: OBJECT — Item (f) does not say whether a comma-delimited `allowed-tools` value is "space-separated". Graders can split 1/0, which moves C1 by 0.167. Change: "`allowed-tools` is a space-separated string." → "`allowed-tools` is one string with only spaces between entries. A comma between entries, or a YAML list, is a different format."
+
+C2: OBJECT — Items (b), (e) and (f) each allow two readings, worth up to 0.07 to 0.14 each. Exact replacements:
+- (b) "…The exact words 'Use this skill when' are not necessary. A 'TRIGGER when:' clause meets this item."
+- (e) "The description names at least one user need in words that do not name an artifact type. A synonym of an artifact type earns 0.5."
+- (f) "The description names an adjacent task or skill that shares keywords and says that this skill does not apply. A statement that only excludes an artifact type earns 0.5."
+
+C3: AGREE — The pages support the items. The byte estimate is reproducible.
+
+C4: OBJECT — In item (e), "first 10 rules" has no file order. "Only" also matches descriptive text and conditions, so graders sample different rules, which moves C4 by 0.1 or more. Change: the second sentence of (e) → "Read `SKILL.md`, `references/skill.md`, `references/command.md`, then `references/rule.md`. Take the first 10 sentences or list items that command the reader with 'do not', 'never', or 'avoid'. Ignore 'only', descriptions, and conditions. A reason states a cause, a consequence, or a purpose."
+
+C5: OBJECT — The deduction does not say how it combines with the two-route mean, or how a contradiction in `rule.md` counts. "Lets the agent write" also leaves unclear a field called optional that the text still tells the agent to include. Change: add after "The lowest score is 0." → "Apply the zero and the deduction in each route, then take the mean of the two routes. A contradiction in `SKILL.md` or `references/rule.md` counts in both routes. A text that calls a required field optional in some runtimes, but tells the agent to include it, is not a contradiction. A stated length limit above the specification limit is a contradiction."
+
+C6: AGREE — Supported. Note: item (i) also needs a citation to § The optimization loop.
+
+C7: AGREE — Supported and separate from C8 and C9.
+
+C8: AGREE — Supported. C3 and C8 grade different objects, so there is no double count.
+
+C9: AGREE — The items match the source patterns, and the "not every skill" caveat is handled.
+
+C10: AGREE — Item (a) is correctly marked as the hard requirement. Output size is a minor omission.
+
+C11: AGREE — Supported, and the boundary with script runs is clear.
+
+C12: OBJECT — Under item rule 2, a bare "validate" or "enforce" can earn 0 or 0.5 on each of (c), (d) and (e), which moves C12 by up to 0.3. Change: add after (e) → "For (c) to (e), an instruction to check, enforce, or validate does not imply a fix, a repeat, or a stop. Each of these items earns 0 unless the text states that action. An instruction to report check results, with no pass condition, earns 0.5 for (e)."
+
+C13: AGREE — `AGENTS.md` supports all four items.
+
+C14: OBJECT — "Claim" is open-ended, and one disputed error moves C14 by 0.5. Change: add to the counting rules → "Count an error only when the output of a permitted git command contradicts the text. Name the command and the line. Exclude tool names that a coding harness supplies, design advice, and claims that no permitted command can settle."
+
+C15: OBJECT — The cited sources do not demand items (a), (b) and (d). The open-decision item that `/grade` requires is only one fifth of the criterion. Changes:
+- Source line → "Repository criterion: `.agro/skills/builder/SKILL.md` § Dispatch, § 2 'Define the contract', and § 4 'Validate and report'; `.agro/skills/grade/SKILL.md` § 1, item 6; root `AGENTS.md` § 'A note from the maintainer'"
+- Add after (e) → "If (e) earns 0, the score is at most 0.5."
+
+item_rules: AGREE — The route mean and the 1/0.5/0 scale are usable. Note: state that the item sum controls when it differs from a prose anchor, except for a stated cap or deduction.
+
+weights: AGREE — They sum to 1.00. The emphasis on frontmatter, evals and triggers matches the source. No weight is off by 0.02 or more.
+
+missing: None that blocks the freeze. Minor: human review of outputs (evaluating-skills § Reviewing results with a human); predictable output size and input constraints (using-scripts § Further considerations); relative paths from the skill root as a taught rule (specification § File references).
+
+source_errors: C15 cites sources that do not support (a), (b) and (d). C6(i) omits optimizing-descriptions § The optimization loop. C5(g) omits specification § `license` field and § `metadata` field. The quotes that I compared with the saved pages match.

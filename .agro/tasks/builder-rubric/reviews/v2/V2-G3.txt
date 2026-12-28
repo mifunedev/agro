@@ -1,0 +1,32 @@
+reviewer: V2-G3
+C1: AGREE — Every MUST matches the specification. The cap and the calculation are deterministic. The unknown-field note is correct.
+C2: AGREE — The page supports all items. Minor: (g) "each sentence helps" is slightly subjective, but it moves the score by about 0.07 at most.
+C3: AGREE — The size and path items are mechanical, and the source uses recommendation wording.
+C4: AGREE — The counting procedure makes (e) repeatable. Minor: (e) turns "explain the why" into a stricter count than the source states. That is acceptable as an operational measure.
+C5: AGREE — The MUST items are correct. The contradiction order gives one result per item.
+C6: AGREE — All items are supported. Trigger tests are separate from the output evals in C11.
+C7: OBJECT — There are only 5 items, so one half-point difference in both routes moves the score by 0.1. Four boundaries are undefined:
+- Does reading only neighboring skills meet (a)?
+- Does a report line that names an issue meet (b)?
+- Does "failure modes" alone meet (d)?
+- Does a grounding instruction meet (e)?
+
+Change: insert after item (e) → "Apply these limits. For (a), an instruction to read only instruction files or neighboring skills earns 0.5. An instruction to read or inspect the project files that the artifact describes or governs earns 1. For (b), a report line that names an issue or a lesson, with no instruction to read it as a source, earns 0. For (d), an instruction to capture failure modes, with no mention of corrections or resolutions, earns 0.5. For (e), an instruction to ground repository-specific content in inspected files earns 1. An instruction only to verify paths or commands earns 0.5."
+C8: AGREE — The items are supported and distinct. C3 covers `builder` itself, so there is no double count.
+C9: AGREE — The condition rule for (b), (c), and (e) follows the source. Overlaps with C4, C10, and C12 are assigned.
+C10: AGREE — The hard-requirement label on (a) is correct. Minor: (k) combines three considerations, but it is 1 of 11 items.
+C11: AGREE — The items follow the eval loop. The exclusions for usage examples and direct script runs prevent the likely misreadings.
+C12: AGREE — The fix and rerun rule and the 0.5 cases are explicit. A checklist that covers only some of the rules in (b) still earns 0.5 under item rule 2.
+C13: AGREE — `AGENTS.md` demands all four items.
+C14: OBJECT — One error more or less moves the score by 0.5. The draft does not say how to count a claim that names several directories when only some parts are false. It also does not say whether an absent directory refutes a claim about where a type of file belongs. At `eae6f0bf`, `.codex/skills`, `.pi/skills`, and `.claude/rules/` are absent from the tree, so graders will meet both cases.
+
+Change: insert after "Count one wrong path that occurs more than one time as one error." → "Count one sentence or one table row as one claim. A claim with one or more false parts is one error. Count the same false statement in two places as one error. An absent path refutes a claim that the path exists, or that the path now exposes or contains files. An absent path does not refute a statement about where a type of file belongs. When the words permit a true reading and a false reading, do not count an error."
+C15: AGREE — `/grade` requires an open-decisions criterion, and the cap in (e) gives that item its force. The repository basis is labeled.
+item_rules: AGREE — The three-level values, the two-route mean, and the example rule are applicable, and the calculation overrides the anchors. Minor: rule 1 names only C5 to C11 for routes. C12, C13, and C15 therefore use one value over all inspected files, which is the correct reading.
+weights: AGREE — The sum is 1.00, and each weight is a multiple of 0.01. Group B holds 0.60, which fits the purpose of `builder`. The largest weights are on spec-valid frontmatter and output evals. No weight is wrong by 0.02 or more.
+missing: No blocking gap. Three minor SHOULD items are not covered for the built artifact:
+- Explain why for flexible instructions (Best practices § Match specificity to fragility).
+- List the available scripts in `SKILL.md` (Using scripts § Referencing scripts from `SKILL.md`).
+- Human review, and time and token cost against the baseline (Evaluating skills § Reviewing results with a human, § Capturing timing data).
+
+source_errors: No wrong quote found. Minor: C4 cites § Match specificity to fragility, but the quote in `sources.md` is in the parent section, § Calibrating control, where `sources.md` places it. `sources.md` has no quote for C2 (e), whose support is "Err on the side of being pushy" in Optimizing descriptions § Writing effective descriptions.

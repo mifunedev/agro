@@ -1,0 +1,20 @@
+reviewer: V3-G9
+C1: AGREE — The pages support every item, and MUST is used correctly. The comma and YAML-list rule makes (f) decidable.
+C2: AGREE — All items are SHOULD guidance on the cited pages. The 0.5 rules for (e) and (f) settle the likely disputes. Item (g) keeps a small judgment margin, below 0.1.
+C3: AGREE — Supported and checkable with `git ls-tree -l` and `git show`.
+C4: AGREE — Items (b) to (d) need quoted exceptions, and (e) has a fixed counting procedure. Minor: whether a step is "fragile" stays a judgment.
+C5: AGREE — MUST items are correct. The contradiction rule, the 1024-character rule, and the order of deductions are explicit. The penalty for wrong guidance is justified because it produces invalid skills.
+C6: AGREE — Supported. Output tests are separated into C11.
+C7: OBJECT — The limits for (a) and (e) overlap. `builder` § 2 tells the agent to state "which behavior is repository-specific and must be grounded in inspected files". The limit for (e) gives that sentence 1. For (a), one grader can read it as an instruction to inspect project files (1). Another can see only instruction files and neighboring artifacts (0.5). `SKILL.md` counts in both routes, so the criterion moves by 0.5 / 5 = 0.1. The phrase "any shared scripts they intentionally compose" in `references/command.md` adds a second dispute in the command route. Change the "For (a)" limit → exact replacement: "- For (a): An instruction to read only instruction files, neighboring skills, or the scripts that neighboring skills use earns 0.5. A statement that content must be grounded in inspected files, with no instruction that names which project files to inspect, also earns no more than 0.5 for (a), and counts in full for (e). An instruction to inspect the project files that the artifact describes or governs earns 1."
+C8: AGREE — Supported. The 500-line and 5000-token limits are correctly SHOULD. C3 and C8 separate the property from the teaching.
+C9: AGREE — The conditions for (b), (c), and (e) match the source. The note that not every skill needs every pattern is respected.
+C10: AGREE — Item (a) is correctly called a hard requirement, and the rest is guidance. Minor: (k) bundles three considerations, but item rule 2 resolves partial credit.
+C11: AGREE — Supported. The exclusions for usage examples and direct script runs prevent false credit.
+C12: AGREE — Supported, and distinct from C5 and C9 (d). Minor: item rule 4 does not cover C12, so the text could say that a statement in any one inspected file is enough. The likely effect is below 0.1.
+C13: AGREE — `AGENTS.md` § 2 and § "Ways to hurt yourself" demand these items.
+C14: AGREE — The exclusions and the refutation requirement make errors checkable. One disputed error moves the score by 0.25, but the counting rules settle the cases I tested, and the weight limits the effect to 0.0075 of the total.
+C15: AGREE — `/grade` requires the open-decisions item. The 0.5 cap keeps it from being hidden by the dispatch items.
+item_rules: AGREE — The two-route mean, the partial-credit rule, and the template/example distinction are explicit. Calculation overrides anchors, which removes the main source of spread. Minor: rule 4 gives no file-aggregation rule for C12, C13, and C15.
+weights: AGREE — The weights sum to 1.00, and each is a multiple of 0.01. Hard specification rules (C5) and evals (C11) rank highest. Repository criteria total 0.10, which suits a rubric grounded in agentskills.io. I find no weight wrong by 0.02 or more.
+missing: Nothing that blocks the freeze. Uncovered guidance: human review of outputs (evaluating-skills § Reviewing results with a human), time and token cost (evaluating-skills § Capturing timing data), and a list of available scripts in `SKILL.md` (using-scripts § Referencing scripts from `SKILL.md`).
+source_errors: none — A script matched all 68 agentskills.io quotes to the saved pages and their cited sections. The five page hashes match `sources.md`.

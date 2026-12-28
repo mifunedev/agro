@@ -1,0 +1,48 @@
+reviewer: V1-G8
+
+C1: OBJECT. Item (f) does not settle a list such as `A, B, C`. One grader reads it as space-separated and another does not, which moves C1 by 0.167. Change the second sentence of (f) → "`allowed-tools` is one string that separates the tools with spaces only. A comma-separated list, with or without spaces after the commas, does not have this format."
+
+C2: OBJECT. Items (b) and (e) can each move the score by up to 0.143. The text does not say whether a "TRIGGER when:" clause is an instruction, or whether a synonym for a type counts as "not named directly".
+Change (b) → "The description says when to use the skill, in a clause that instructs the agent. A clause such as "Use this skill when ..." or "TRIGGER when: ..." earns 1. A description with only "This skill does ..." earns 0."
+Change (e) → "The description names at least one context where the user describes a need and names no artifact type. A list that has only alternative nouns for an artifact, such as "coding standard", earns 0.5. A list that has only the accepted type names earns 0."
+
+C3: AGREE. The items are supported and can be checked.
+
+C4: OBJECT. The count in (e) depends on the file order and on what counts as a rule. A count of 2 or 3 moves C4 by 0.1. Change (e) → "A reason accompanies the non-obvious rules. Read the body of `SKILL.md`, then `references/skill.md`, `references/command.md`, and `references/rule.md`. Take the first 10 sentences or list items that instruct the agent and contain "do not", "never", "avoid", or "only". Skip frontmatter, code blocks, and descriptive statements. Count one sentence or list item as one rule. A reason states a cause, a consequence, or a purpose in the same sentence or in the next sentence. A condition ("unless", "when") is not a reason. This item earns 1 for 7 or more, 0.5 for 3 to 6, and 0 for 2 or fewer."
+
+C5: OBJECT. The contradiction rule does not say how to combine the deduction with the two routes of Item rule 4. "Lets the agent write" can also include silence, or a remark that a field is optional elsewhere. Each reading can move C5 by 0.1 or more. Change the contradiction paragraph → "A contradiction is an explicit rule, limit, or template that permits a value that the specification forbids. Silence or an incomplete rule is not a contradiction. A remark that some runtimes make a field optional is not a contradiction when the text also tells the agent to include the field. Judge each route separately. A contradicted item earns -1 in that route, in place of 1, 0.5, or 0. Then take the mean of the two routes, add the items, and divide by 7. The lowest criterion score is 0. A field that the specification does not define is a client extension, not a contradiction."
+
+C6: AGREE. The items are supported, and the overlap with C5 is clear.
+
+C7: AGREE.
+
+C8: AGREE. Minor: add the missing source link (see source_errors).
+
+C9: AGREE. Minor: the source gives no separate condition for gotchas or validation loops. For (a) and (d), accept the stated purpose as the condition.
+
+C10: AGREE. The "hard requirement" label is correct.
+
+C11: AGREE.
+
+C12: AGREE. The checklist rule in (b) prevents a split.
+
+C13: AGREE. Minor: say that an explicit Claude-only `.claude/rules/` file is not a provider mirror.
+
+C14: OBJECT. "Inspect" lists paths, commands, and named skills, but the anchors also count claims, and "claim" is undefined. One disputed claim moves C14 by 0.5. Change the second "Inspect" sentence → "Check each concrete repository path, command, named skill, and claim with `git ls-tree`, `git show`, or `git grep` at the evidence base. A claim is a statement about the current content or behavior of `mifunedev/agro` that these commands can confirm or refute. A recommendation is not a claim. Count an error only when you can cite the file and line, or the empty command result, that refutes the text."
+
+C15: AGREE. Minor: in (e), state that "key design choices" alone does not name open decisions.
+
+item_rules: AGREE. Minor: state that the item sum controls when a prose anchor and the sum disagree. For C1 to C4, "states" in rule 2 means "meets".
+
+weights: AGREE. The sum is 1.00 (A 0.30, B 0.60, repository 0.10). No weight is wrong by 0.02 or more.
+
+missing: No omission blocks the freeze. Not covered:
+- using-scripts § Further considerations: input constraints, safe defaults, predictable output size
+- evaluating-skills § Reviewing results with a human
+- evaluating-skills § Capturing timing data
+
+source_errors: No quote is wrong. Links are missing:
+- C1 (f) uses the `compatibility` limit without a link to Specification § `compatibility` field.
+- C6 (i) "general category" comes from Optimizing descriptions § The optimization loop.
+- C8 (g) comes from Best practices § Structure large skills with progressive disclosure.
+- C15 (a), (b), and (d) rest on builder `SKILL.md` § Dispatch and § 4, not on the cited `AGENTS.md` section.

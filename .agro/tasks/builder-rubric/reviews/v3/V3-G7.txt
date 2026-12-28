@@ -1,0 +1,21 @@
+reviewer: V3-G7
+C1: AGREE — Every item matches the specification. MUST is limited to (a)–(e), and the cap for a failed MUST item is explicit. (f) correctly does not treat undefined fields as violations.
+C2: AGREE — The page supports all items as SHOULD. The 0.5 rules for (e) and (f) settle the likely disputes.
+C3: AGREE — The limits and the token estimate are reproducible. (g) needs judgment, but one item moves the score by at most 0.07 per half step.
+C4: AGREE — The counting procedure makes (e) repeatable. Minor: (b) and (c) depend on how hard a grader searches for exceptions. The quote requirement limits this enough.
+C5: AGREE — MUST and SHOULD are correct. The contradiction rules and the deduction order are deterministic. 0.10 is right for the only hard format requirements that `builder` passes on.
+C6: AGREE — The page supports all 9 items. (f) and (g) test different query sets, and the 1024-character limit is left to C5.
+C7: OBJECT — (a) and (e) can both be claimed from one sentence. A clause such as "must be grounded in inspected files" earns 1 for (e) by its limit. For (a), one grader reads it as an instruction to inspect the governed project files (1). Another sees only an instruction to read instruction files or neighbors (0.5). When the clause is in `SKILL.md`, both routes read it, so the criterion moves by 0.5/5 = 0.10. It also lets one sentence count twice. Change → replace the "For (a)" line with exactly:
+"- For (a): An instruction to read only instruction files or neighboring skills earns 0.5. A direct instruction to read or inspect the project files that the artifact describes or governs, before the writing, earns 1. A statement that content must be grounded in inspected files, or that paths or commands must be verified, is not such an instruction. It counts for (e) only."
+C8: AGREE — The pages support all items. (d) and (e) correctly separate the line limit from the token limit. Minor: (a) and (c) are close, but the source treats them in separate sections.
+C9: AGREE — The items match the named patterns. The condition rule for (b), (c), and (e) is explicit, and the criterion says not to score `builder`'s own use of a pattern.
+C10: AGREE — The hard requirement is labeled correctly, and the rest is SHOULD. Minor: (k) joins three considerations, but its effect is at most 0.05 per half step.
+C11: AGREE — The items follow the evaluation loop. The exclusions for usage examples and for direct script runs prevent false credit.
+C12: AGREE — (b) says what a checklist and an unrelated command earn. (c), (d), and (e) have explicit limits. Its loop runs on the built artifact, and the C9 (d) loop is inside the built artifact, so there is no double count.
+C13: AGREE — `AGENTS.md` § 2 and § "Ways to hurt yourself" demand all four items. It is labeled a repository criterion.
+C14: AGREE — The error unit, the refutation requirement, and the exclusions make the count repeatable. /grade requires a grounding criterion. One disputed error moves the total by only 0.0075.
+C15: AGREE — It meets the /grade requirement for open operator decisions. The cap keeps (e) decisive, and the item states that design choices alone earn 0.
+item_rules: AGREE — The precedence of the calculation over the anchors, the two-route mean, the "such as"/"and"/"or" parsing, and the template-versus-example test are clear. The exceptions for C4 (e), C5, and C14 are stated. The "How to score" text matches the template except for filled placeholders.
+weights: AGREE — The weights are multiples of 0.01 and sum to 1.00. Group B has 0.60, which fits a skill whose purpose is authoring. Repository criteria have 0.10. No weight is wrong by 0.02 or more.
+missing: none that blocks the freeze. Optional SHOULD guidance not covered: human review of outputs (Evaluating skills § Reviewing results with a human), token and time cost against the baseline (§ Capturing timing data), and listing available scripts in `SKILL.md` (Using scripts § Referencing scripts from `SKILL.md`).
+source_errors: none. A string match found every agentskills.io quote in `sources.md` on its cited page, under the cited section. I did not string-match the quotes from repository files.

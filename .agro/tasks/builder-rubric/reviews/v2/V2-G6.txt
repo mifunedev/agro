@@ -1,0 +1,20 @@
+reviewer: V2-G6
+C1: AGREE — Items (a) to (e) are MUST on the Specification page. Item (f) matches the "space-separated string" format. The cap of 0.5 for a failed MUST item is clear and checkable.
+C2: AGREE — Each item traces to "Writing effective descriptions", the optimization loop, or the `description` field. The 0.5 rules for (e) and (f) remove most judgment.
+C3: AGREE — The SHOULD label is correct, because the page uses recommendations here. The bytes/4 estimate makes (b) reproducible.
+C4: AGREE — Item (e) is narrow, but the counting procedure makes it repeatable. The sources support reasons for instructions ("Explain the why", "Match specificity to fragility"). Items (b) and (c) keep some judgment, within tolerance.
+C5: AGREE — The MUST items are correct, and the deduction order can be calculated. Minor note: for (f), a frontmatter block introduced by "Start from" is a template under item rule 3, but (f) gives an unstated-rule example 0.5. Read (f) as the specific rule. The effect is below 0.1.
+C6: AGREE — All 9 items are supported. Writing rules and trigger tests are separate items, and C5 owns the character limit.
+C7: AGREE — The items are supported. Items (b) and (d) are close, but they differ: (b) is the source type, and (d) is the captured content. The low weight is suitable.
+C8: AGREE — The items are supported, and C3 is separated by the Group A and Group B split. Minor note: for (h), graders can differ on a skill-directory variable compared with a relative path. The likely effect is one half item, about 0.06.
+C9: AGREE — The conditions for (b), (c), and (e) match the source text. The overlap with C4 and C12 is assigned.
+C10: AGREE — Item (a) is correctly marked as a hard requirement. Items (f) and (k) are compound, but item rule 2 resolves them to 0.5. The effect of each item is below 0.1.
+C11: AGREE — The items cover the core eval loop. The exclusions for usage examples and direct script runs prevent the likely false credits.
+C12: AGREE — The credit rules for a command, a manual checklist, and "enforce" are explicit. The page recommends `skills-ref`, so SHOULD is correct.
+C13: AGREE — `AGENTS.md` supports (a), (b), and (d). It also supports (c) through target-path specificity.
+C14: OBJECT — The anchors move by 0.5 for each error, but the counting unit is undefined. One sentence can name several directories or make several assertions. If two of them are wrong, one grader counts one error (0.5) and another counts two (0). The current rule merges only a repeated wrong path, not a repeated wrong claim. Change "Count one wrong path that occurs more than one time as one error." → "Count errors by sentence, list item, or table row. One sentence, list item, or table row gives at most one error, even when it names more than one wrong path or makes more than one wrong claim. The same wrong path, command, or claim in more than one place is one error."
+C15: AGREE — The criterion includes the open-operator-decisions item that `/grade` requires. The cap of 0.5 keeps that item decisive. The other items trace to the Dispatch, contract, and report sections of `builder`.
+item_rules: AGREE — The two-route mean, the 1/0.5/0 definitions, and the example and template rule are applicable. Rule 1 resolves the conflict between interpolation and calculation. Rule 4 states clearly that text found only in `rule.md` earns 0.
+weights: AGREE — The weights are multiples of 0.01 and sum to 1.00 (Group A 0.30, Group B 0.60, repository criteria 0.10). C5 and C11 are correctly the heaviest. No weight is wrong by 0.02 or more.
+missing: None that blocks the freeze. Two SHOULD practices have no item: human review of outputs (Evaluating skills § Reviewing results with a human), and time and token cost against the baseline (Evaluating skills § Capturing timing data, § Aggregating results). Stating prerequisites for one-off commands (Using scripts § One-off commands) is only partly covered by C10 (f) and C5 (g).
+source_errors: none. A scripted check found each agentskills.io quote in `sources.md` in its saved page. The "How to score" text matches the template except for the filled placeholders.

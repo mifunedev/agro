@@ -1,0 +1,28 @@
+reviewer: V3-G3
+C1: AGREE — All MUST items match SPEC. The page does not forbid extra top-level fields, and the draft says so. The cap is clear.
+C2: AGREE — DESC and SPEC support every item. Items (e) and (f) have usable partial-credit rules. One disputed item moves the score by at most about 0.07.
+C3: AGREE — The size limits are correctly SHOULD, and the token estimate is reproducible.
+C4: OBJECT — Item (b) does not define an "exception".
+- The references mix steps for `builder`'s own reader with rules for the built artifact, such as the side-effect table in `command.md`. Graders can count from either set.
+- "Changes shared state" can also mean any file write.
+- One count difference moves C4 by 0.1, and two move it by 0.2.
+- Change item (b) → "(b) Fragile steps have exact commands or exact constraints, and judgment steps leave a choice to the agent. Judge only the steps that the agent does while it runs `builder`. Do not judge the rules for the behavior of the built artifact. A fragile step is a step that deletes data, publishes outside the working tree, or must run in one exact form. An ordinary file edit in the working tree is not a fragile step. An exception is a quoted fragile step with no exact command and no exact constraint, or a quoted judgment step that forces one result with no condition. This item earns 1 when the grader can quote no exception, 0.5 for one or two quoted exceptions, and 0 for three or more."
+C5: AGREE — MUST and SHOULD are correct, and the deduction order is computable. Minor note: `builder`'s own frontmatter is not a taught example. The Overlap line already gives it to C1.
+C6: AGREE — DESC supports all 9 items. Items (h) and (i) are composite, but item rule 2 handles partial credit.
+C7: OBJECT — One sentence can satisfy both (a) and (e).
+- An instruction that repository-specific content "must be grounded in inspected files" earns 1 for (e) under the stated limit.
+- For (a), one grader reads it as an instruction to inspect the governed project files (1). Another credits only the neighboring-skill instruction (0.5).
+- The sentence is in `SKILL.md`, so both routes shift and C7 moves by 0.1.
+- Change the "For (a)" limit → "For (a): An instruction to read only instruction files or neighboring skills earns 0.5. An instruction to inspect the project files that the artifact describes or governs earns 1. A statement that content must be grounded in inspected files, with no instruction that names which project files to read, counts for (e) only and does not raise (a) above 0.5."
+C8: AGREE — BP, SPEC and SCRIPT support every item. The split from C3 is clear.
+C9: AGREE — The draft keeps the source caveat "Not every skill needs all of them". The condition rule for (b), (c) and (e) fits the source. The loop in the built artifact is separate from C12.
+C10: AGREE — Item (a) is correctly called a hard requirement, and the other items are guidance. Item (k) joins three source bullets, but one item moves the score by at most 0.09.
+C11: AGREE — EVAL supports all items. The exclusions for usage examples and direct script runs prevent false credit.
+C12: AGREE — SPEC § Validation and BP § Validation loops support it. Accepting an equivalent deterministic script is fair. The zero rule for (c) and (d) removes the main ambiguity.
+C13: AGREE — `AGENTS.md` demands all 4 items, and each is observable.
+C14: AGREE — I checked that the named paths and provider links can be tested with the permitted git commands. The counting and exclusion rules are specific enough. The 0.5 and 0 anchors match the formula.
+C15: AGREE — `/grade` requires the operator-decision item, and `builder` § Dispatch, § 2 and § 4 support (a) to (d). The cap keeps a missing (e) visible.
+item_rules: AGREE — The value scale, route mean, example and template distinction, and one-defect rule are consistent with the criteria. The C4 (e) and C5 exceptions are declared.
+weights: AGREE — The weights are multiples of 0.01 and sum to 1.00. Specification frontmatter (C5) and output evals (C11) correctly lead. Repository criteria total 0.10, which keeps the rubric grounded in agentskills.io. I would move no weight by 0.02 or more.
+missing: No blocking gap. Two SHOULD-level practices are uncovered: human review of outputs (evaluating-skills § Reviewing results with a human), and token and time cost against the baseline (evaluating-skills § Capturing timing data). Both can stay out of version 1.
+source_errors: none. All 68 agentskills.io quotes match the saved pages, and the five page hashes match. Minor note: `sources.md` has no quote for C2 (e) and C6 (d). The support is in optimizing-descriptions § Writing effective descriptions, "including cases where the user doesn't name the domain directly".

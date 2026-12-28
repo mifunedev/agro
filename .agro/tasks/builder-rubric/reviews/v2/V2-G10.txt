@@ -1,0 +1,30 @@
+reviewer: V2-G10
+C1: AGREE — The specification supports each MUST. Item (f) states the exact format test. The cap is explicit.
+C2: AGREE — The cited pages support all items. Items (e) and (f) state their 0.5 cases. Item (g) is slightly subjective, but it moves the score by less than 0.1.
+C3: AGREE — The limits are measurable, and SHOULD is correct. The token estimate is reproducible.
+C4: AGREE — The page § Iterating on the skill supports item (e). Its counting procedure is mechanical, and items (a) to (d) are observable.
+C5: AGREE — The MUST items match the specification. The contradiction arithmetic is explicit. The weight fits the only hard requirements that the built artifact must meet.
+C6: AGREE — The page supports all 9 items. Any instability comes from item rule 3 (see item_rules), not from this criterion.
+C7: OBJECT — Two items have no boundary for near-miss text, and each item is worth 0.2 of the criterion.
+- (b): A report field that names "issues behind the change" uses the listed word "issues", but it is not a source read before writing. One grader gives 0.5 and another gives 0, which moves the criterion by 0.1.
+- (e): A rule to ground repository behavior in inspected files, or a rule to remove generic prose, can earn 0, 0.5, or 1. That moves the criterion by 0.1 or more.
+
+Change (b) → "(b) Use history as a source before or during the writing, such as review comments, issues, patches, or version control history. A report line that only names the issues or lessons behind a change earns 0."
+Change (e) → "(e) Do not write the skill from general model knowledge alone. A rule that only repository-specific content must come from inspected files earns 0.5. A rule that only removes generic prose from the text earns 0, because C8 owns it."
+C8: AGREE — The sources support all items, and the limits are concrete. The overlap with C3 is resolved.
+C9: AGREE — The rule about a condition for use agrees with "Not every skill needs all of them". The loop in (d) is separate from C12.
+C10: AGREE — The page calls only (a) a hard requirement, and the draft says so. Item (k) bundles three points, but its effect is below 0.05.
+C11: AGREE — The items follow the core eval workflow. The exclusions for usage examples and script runs are clear.
+C12: AGREE — Item (b) defines full, partial, and zero credit. Items (c) and (d) are separate steps in the source.
+C13: AGREE — `AGENTS.md` demands all 4 items. The Claude-only exception prevents a false contradiction.
+C14: OBJECT — The error unit is undefined for one statement that names several paths. If one sentence makes the same false claim about two directories, one grader counts one error (0.5) and another counts two (0). The existing rule covers only one wrong path that occurs again.
+
+Change "Count one wrong path that occurs more than one time as one error." → "Count errors by statement. One sentence, list item, or table row with one or more wrong paths, commands, or claims is one error. The same wrong path, command, or claim in a second place is not a new error. A statement that is true for some of its named paths and false for others is one error."
+C15: AGREE — `/grade` requires the open-decisions criterion. The cap keeps that item decisive, and the other items follow the `builder` contract.
+item_rules: OBJECT — Rule 3 defines a template as a block that the text tells the agent to "start from", and says that any other sample is an example. A filled sample for one named skill, introduced by "Start from the minimum" or "Use the task-skill subset", fits both readings. The value is then 1 or 0.5 for several C6 writing items at the same time, which can move C6 by about 0.1. It also conflicts with C5 (f), which gives such a sample 0.5.
+
+Change "A template is a block that the text tells the agent to copy, fill, or start from. Any other sample is an example." → "A template is a block with placeholders, such as `<name>`, that the text tells the agent to copy or fill. A block with the values of one specific skill is an example, even when the text says to start from it or to use it."
+Keep the rest of rule 3.
+weights: AGREE — The weights are multiples of 0.01 and sum to 1.00. Group A has 0.30, Group B has 0.60, and the repository criteria have 0.10. No weight is wrong by 0.02 or more.
+missing: No blocking gap. Two minor omissions are human review of outputs (Evaluating skills § Reviewing results with a human) and token and time cost against the baseline (§ Capturing timing data). Neither needs a new criterion.
+source_errors: none. I checked each quote in `sources.md` against the saved pages or the pinned repository files. Each quote exists in its named section.
