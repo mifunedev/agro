@@ -1,0 +1,20 @@
+reviewer: V3-G5
+C1: AGREE — Every item is supported, and MUST matches the page. The comma/YAML-list rule in (f) and the cap on a failed MUST item leave little room for spread. Minor: the page also says "Must be 1-500 characters if provided" for `compatibility`, so that part of (f) could carry the MUST label. No score effect.
+C2: AGREE — All items trace to DESC § Writing effective descriptions, DESC § The optimization loop, or SPEC § `description` field. The 1/0.5/0 rules in (e) and (f) settle the two items most likely to split graders. Remaining spread on (e) is about 0.07.
+C3: AGREE — Items are supported and correctly SHOULD. The byte-size/4 estimate makes (b) reproducible.
+C4: AGREE — Items are supported. The fixed reading order and 10-rule sample make (e) countable. Minor: (b) does not define "exception". It would be clearer as "An exception is a fragile step with no exact command or constraint, or a judgment step with only one permitted action." The requirement to quote each exception limits the spread, so this does not block the freeze.
+C5: AGREE — Constraints and MUST labels match the page. The contradiction definition, the -1 value per route, the `rule.md` deduction, and the floor at 0 give one calculation. The highest weight is justified, because these are the specification's hard rules.
+C6: AGREE — All 9 items are supported by DESC. Trigger tests are separate from the output evals in C11, and the length limit is left to C5.
+C7: AGREE — Items match BP § Start from real expertise and its two subsections. The limits on (a), (b), (d), and (e) prevent credit for a report line and prevent double counting with C8.
+C8: AGREE — Items are supported. They concern what `builder` teaches, so they do not double count C3. Partial credit on one item moves the score by at most 0.063.
+C9: AGREE — Items are supported. The rule on conditions for (b), (c), and (e) reflects "Not every skill needs all of them". The boundary between (d) and C12 is explicit.
+C10: AGREE — (a) is correctly called a hard requirement, and the rest is SHOULD. Minor: (k) joins three separate considerations, but rule 2 gives 0.5 for a part, so the effect is at most 0.045.
+C11: AGREE — Items are supported. Usage examples and direct script runs are explicitly excluded, which removes the main false credits. The weight suits a full source page.
+C12: AGREE — Supported by SPEC § Validation and BP § Validation loops. The 0.5 for a manual checklist, and the 0 for "enforce" or "check" with no fix, make the items decidable.
+C13: AGREE — A justified repository criterion. `AGENTS.md` § 2 and § Ways to hurt yourself demand all four items.
+C14: AGREE — Justified by `builder` § 3 and by the /grade rule on current-state claims. The counting unit, the exclusions, and the required refutation make the error count reproducible. I tested the rules on the provider-directory claims, and they gave a clear result.
+C15: AGREE — Includes the open-operator-decisions item that /grade requires. The cap keeps that item from being hidden by the dispatch items. "Design choices alone earns 0" is decidable.
+item_rules: AGREE — Rules 1 to 4 define the item values, partial credit, template versus example, and the two-route mean. The calculation takes priority over the anchors, so the "How to score" interpolation text does not create a second method. The C4 (e) and C5 exceptions are declared.
+weights: AGREE — There are 15 criteria. The weights are multiples of 0.01 and sum to 1.00 (Group A 0.30, Group B 0.60, repository 0.10). The emphasis on what `builder` teaches fits its purpose. I would not move any weight by 0.02 or more.
+missing: None that blocks the freeze. Two recommended eval practices are not covered: human review of outputs (EVAL § Reviewing results with a human, and § The loop, step 5), and the token and time cost against the baseline (EVAL § Capturing timing data). Both are SHOULD-level refinements of the loop that C11 already grades.
+source_errors: none — A script check found every agentskills.io quote in `sources.md` verbatim in the saved pages. I did not script-check the repository quotes.

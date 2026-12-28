@@ -1,0 +1,29 @@
+reviewer: V3-G10
+C1: AGREE — Every item matches the Specification, and MUST is correct for (a) to (e). The cap is deterministic. The comma rule for `allowed-tools` removes the main split in readings.
+C2: AGREE — The page supports all items, and SHOULD is correct. Items (e) and (f) define the partial values.
+C3: AGREE — The items are measurable. The byte/4 estimate is reproducible.
+C4: AGREE — The count rules in (b) to (e) bound the judgment. Minor: `sources.md` has no C4 row for item (d), but the C8 row holds the relevant quote.
+C5: AGREE — MUST is correct for (a) to (e). The order of the deduction is clear. The 0.10 weight fits the only normative page.
+C6: AGREE — The page supports all 9 items. The two-route mean applies without a special case.
+C7: OBJECT — The limit for (a) gives 0.5 for reading neighbor skills and 1 for inspecting the governed project files. `builder` § 2 says that repository-specific behavior "must be grounded in inspected files", but it names no files to inspect.
+- One grader reads this as an instruction to inspect project files, so (a) = 1. Another reads it as a property of the content, so (a) = 0.5.
+- `SKILL.md` serves both routes, so the split moves C7 by 0.1. The same sentence also earns full credit for (e), which is double credit.
+- Change the "For (a)" bullet → exact replacement: "- For (a): An instruction to read only instruction files or neighboring skills earns 0.5. An instruction to inspect the project files that the artifact describes or governs earns 1. A statement that content must be grounded in inspected files, with no instruction that names which project files to inspect, counts for (e) and earns at most 0.5 for (a)."
+
+C8: AGREE — The pages support all items. The overlap with C3 is separated: C3 covers `builder` itself, and C8 covers what `builder` teaches.
+C9: AGREE — The condition rule for (b), (c), and (e) matches "use the ones that fit your task". The split from C12 is explicit.
+C10: AGREE — The page supports all items, and it does call (a) a hard requirement. Minor: (k) joins three source bullets, but item rule 2 gives a clear 0.5.
+C11: AGREE — The page supports all items. The exclusions for usage examples and direct script runs prevent false credit.
+C12: AGREE — The items are observable. The 0 rule for "enforce", "check", or "validate" with no stated fix removes the main ambiguity.
+C13: AGREE — `AGENTS.md` § 2 and § "Ways to hurt yourself" support the criterion.
+C14: AGREE — `builder` § 3 justifies the criterion. Minor: one disputed error moves C14 by 0.25. The claim definition names "which directories or links exist or expose skills", so graders have a direction for the provider-directory sentence.
+C15: AGREE — `/grade` requires the open-decisions item. The cap keeps that item decisive.
+item_rules: AGREE — The partial-credit rule, the "and"/"or" rule, the template and example rule, and the two-route mean are operational. Minor: the rules do not say how to combine reference files that differ in C12, C13, and C15. The "Inspect" lines and item texts are enough to score them.
+weights: AGREE — The weights sum to 1.00, and each is a multiple of 0.01. Agentskills.io criteria hold 0.90 and repository criteria hold 0.10. I found no weight that is wrong by 0.02 or more.
+missing: No omission blocks the freeze. Optional guidance that is not covered:
+- Evaluating skills § Reviewing results with a human
+- Evaluating skills § Capturing timing data
+- Using scripts § Referencing scripts from `SKILL.md` (list the available scripts)
+- Using scripts § One-off commands (state prerequisites)
+
+source_errors: none. A scripted comparison found every quote in `sources.md` in its cited page or repository file. The script checked the file, not the section name.

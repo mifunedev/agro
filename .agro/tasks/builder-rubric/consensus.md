@@ -159,4 +159,96 @@ Supervisor rule for the result of round 3: the advisor removes a criterion that 
 
 ## Round 3
 
-Pending.
+Ten fresh reviewers in 2 batches of 5 reviewed draft 4 at `78b66b20`. Each reviewer had its own scratch directory. `reviews/v3/` holds the ten reports.
+
+| Subject | Agree | Object | Objectors |
+| --- | ---: | ---: | --- |
+| C1 | 10 | 0 | none |
+| C2 | 10 | 0 | none |
+| C3 | 10 | 0 | none |
+| C4 | 7 | 3 | G3, G6, G8 |
+| C5 | 10 | 0 | none |
+| C6 | 10 | 0 | none |
+| C7 | 2 | 8 | G1, G2, G3, G6, G7, G8, G9, G10 |
+| C8 | 9 | 1 | G1 |
+| C9 | 10 | 0 | none |
+| C10 | 10 | 0 | none |
+| C11 | 10 | 0 | none |
+| C12 | 10 | 0 | none |
+| C13 | 10 | 0 | none |
+| C14 | 10 | 0 | none |
+| C15 | 10 | 0 | none |
+| item_rules | 10 | 0 | none |
+| weights | 10 | 0 | none |
+
+Isolation: the advisor scanned each tool call of the ten reviewers. Each scratch path was in the directory of that reviewer. No reviewer read `consensus.md` or another report.
+
+### Round 3 objections
+
+| Subject | Objection | Reviewers |
+| --- | --- | --- |
+| C7 (a), (e) | `SKILL.md` § 2 says that repository-specific behavior `must be grounded in inspected files`. The limit for (e) gives this sentence 1. The limit for (a) does not cover the sentence, so (a) can earn 0.5 or 1. Both routes read `SKILL.md`, so the split moves C7 by 0.1. | G1, G2, G3, G6, G7, G8, G9, G10 |
+| C4 (b) | "Exception" has no definition. G3 and G8 add that the item does not separate the steps of a `builder` run from the rules for the built artifact. | G3, G6, G8 |
+| C4 (c) | Graders can disagree on which texts are choices with no rule. The proposal is a fixed list of 7 choices and a ratio. | G6 |
+| C8 (h) | A path variable of one client, such as `${CLAUDE_SKILL_DIR}`, has no fixed value. | G1 |
+
+Version 1 applies no proposal from round 3, because no reviewer voted on that text.
+
+### Removal of C7
+
+C7 had a majority objection in round 2 (7 of 10) and in round 3 (8 of 10). The supervisor rule removes such a criterion after round 3.
+
+The round 3 objections were about an ambiguity in the scoring. No objection said that the source fails to support C7. As a result, the rubric does not measure whether `builder` teaches grounding in real expertise.
+
+The weight of C7 goes to the other criteria in proportion:
+
+1. Multiply each weight by 1.00/0.95.
+2. Round to 0.01, because `/grade` needs multiples of 0.01. The method is the largest remainder. Rounding down gives a sum of 0.95, so 5 hundredths stay to assign.
+3. C5 and C11 have the two largest remainders, and each gets one hundredth.
+4. C1, C2, C6, and C9 have equal remainders, and 3 hundredths stay. The lowest criterion numbers get them: C1, C2, and C6. The advisor decided this tie before the baseline.
+
+| ID | Old weight | Exact proportional weight | New weight |
+| --- | ---: | ---: | ---: |
+| C1 | 0.08 | 0.0842 | 0.09 |
+| C2 | 0.08 | 0.0842 | 0.09 |
+| C3 | 0.07 | 0.0737 | 0.07 |
+| C4 | 0.07 | 0.0737 | 0.07 |
+| C5 | 0.10 | 0.1053 | 0.11 |
+| C6 | 0.08 | 0.0842 | 0.09 |
+| C8 | 0.07 | 0.0737 | 0.07 |
+| C9 | 0.08 | 0.0842 | 0.08 |
+| C10 | 0.07 | 0.0737 | 0.07 |
+| C11 | 0.09 | 0.0947 | 0.10 |
+| C12 | 0.06 | 0.0632 | 0.06 |
+| C13 | 0.04 | 0.0421 | 0.04 |
+| C14 | 0.03 | 0.0316 | 0.03 |
+| C15 | 0.03 | 0.0316 | 0.03 |
+| Sum | 0.95 | 1.0000 | 1.00 |
+
+### Final agreement
+
+The counts are the round 3 votes on draft 4.
+
+| Criterion | Agree | Object | State |
+| --- | ---: | ---: | --- |
+| C1 | 10 | 0 | frozen |
+| C2 | 10 | 0 | frozen |
+| C3 | 10 | 0 | frozen |
+| C4 | 7 | 3 | frozen |
+| C5 | 10 | 0 | frozen |
+| C6 | 10 | 0 | frozen |
+| C7 | 2 | 8 | removed |
+| C8 | 9 | 1 | frozen |
+| C9 | 10 | 0 | frozen |
+| C10 | 10 | 0 | frozen |
+| C11 | 10 | 0 | frozen |
+| C12 | 10 | 0 | frozen |
+| C13 | 10 | 0 | frozen |
+| C14 | 10 | 0 | frozen |
+| C15 | 10 | 0 | frozen |
+| item_rules | 10 | 0 | frozen |
+| weights | 10 | 0 | frozen with the new weights |
+
+The weights vote was on the draft 4 weights. The new weights follow from the removal rule, and no reviewer voted on them.
+
+No criterion in `rubric.md` has a majority objection. The minority objections on C4 (b), C4 (c), and C8 (h) stay open. These objections name known limits of version 1.

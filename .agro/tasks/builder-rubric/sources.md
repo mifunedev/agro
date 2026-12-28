@@ -16,6 +16,8 @@ The repository sources are root `AGENTS.md`, `.agro/skills/builder/SKILL.md`, an
 
 ## Quotes
 
+The C7 rows belong to a removed criterion. `rubric.md` has no C7.
+
 | Criterion | Source and section | Quote |
 | --- | --- | --- |
 | C1 | SPEC § `name` field | `Must match the parent directory name` |

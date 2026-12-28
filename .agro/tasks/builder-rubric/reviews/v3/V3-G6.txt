@@ -1,0 +1,24 @@
+reviewer: V3-G6
+C1: AGREE — The items match the Specification. MUST is correct for (a) to (e), and the comma rule in (f) is decidable. (f) has no label, although the `compatibility` length is a MUST; this is minor.
+C2: AGREE — The 0.5 cases for (e) and (f) are explicit. Any remaining split moves the score by about 0.07.
+C3: AGREE — The items are supported and mostly mechanical. The token estimate is defined.
+C4: OBJECT — Items (b) and (c) depend on how hard each grader searches for exceptions. "Exception" is undefined in (b). In (c), graders can disagree on whether these texts are choices with no rule: "`LoopCreate` or `MonitorCreate` conventions", "from their own location or a documented root resolver", and "a focused update or explicit consolidation". Finding zero, one, or three moves (c) from 1 to 0.5 to 0, which is 0.1 to 0.2 on C4.
+Change → replace the last sentence of (b) with: "An exception is a quoted fragile step with no exact command, exact constraint, or safety gate, or a quoted judgment step that fixes one answer with no reason or condition. This item earns 1 for no quoted exception, 0.5 for one or two, and 0 for three or more."
+Change → replace (c) with: "(c) Each choice between approaches has a default or a selection rule. Check only these 7 choices: the artifact type; an update or a new artifact; the location of material (body, `references/`, `scripts/`, or `assets/`); inline or fork; `$ARGUMENTS` or named arguments; a portable path skill or a Claude rule; `LoopCreate` or `MonitorCreate`. The item value is the number of choices with a default or a selection rule, divided by 7. A choice that the text no longer offers counts as met."
+Item rule 1 must then say "C4 (c) and C4 (e) use a ratio".
+C5: AGREE — MUST and SHOULD are correct. The contradiction, route, and deduction rules are computable. C12 and C1 do not double count it.
+C6: AGREE — All items are supported. "Realistic" in (f) can split graders, but by less than 0.06.
+C7: OBJECT — `SKILL.md` § 2 says that repository-specific behavior "must be grounded in inspected files". The limit for (e) gives this sentence 1. The limit for (a) does not say whether the sentence is also "an instruction to inspect the project files", so graders can give (a) 0.5 or 1. The sentence is in both routes, so the split moves C7 by 0.1. Full credit in both items also double counts one sentence.
+Change → replace the "For (a)" limit with: "For (a): An instruction to read only instruction files or neighboring skills earns 0.5. A general statement that content must be grounded in inspected files also earns 0.5 here, because (e) owns that statement. An explicit step to read the project files, documentation, schemas, or configuration that the artifact describes or governs earns 1."
+C8: AGREE — All items are supported. The split from C3 is clear.
+C9: AGREE — The condition rule for (b), (c), and (e) is explicit and follows "Not every skill needs all of them".
+C10: AGREE — The items are supported, and the hard requirement is labeled correctly. (k) joins three source points, but its effect is below 0.05.
+C11: AGREE — The items are supported. The exclusions for usage examples and script runs prevent false credit.
+C12: AGREE — The 0 and 0.5 cases for (b) to (e) are explicit. The loop is separate from C9 (d).
+C13: AGREE — The criterion is justified by `AGENTS.md` § 2 and § "Ways to hurt yourself", and by builder § 1 and § 4.
+C14: AGREE — The counting rules bound what is an error and require a refutation. The low weight limits the 0.25 step.
+C15: AGREE — It meets the /grade requirement for open operator decisions. The cap makes that item matter.
+item_rules: AGREE — The values, routes, example rule, and calculation are clear. The only edit needed is the C4 (c) ratio exception in rule 1, if the C4 change is accepted.
+weights: AGREE — The weights sum to 1.00, and each is a multiple of 0.01. The highest weights are on the MUST rules (C5) and output evals (C11). Repository criteria total 0.10, which is proportionate.
+missing: No blocking gap. Two minor omissions: Evaluating skills § Reviewing results with a human, and § Capturing timing data (token and time cost against the baseline). Both are SHOULD-level and can stay out.
+source_errors: Minor: C6 (a) "what the skill does and when to use it" comes from Specification § `description` field, which the C6 Source line does not cite. Add that link. I found no wrong quote.

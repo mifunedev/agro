@@ -1,0 +1,21 @@
+reviewer: V3-G2
+C1: AGREE — Every item matches a specification MUST or format rule. The cap and the client-extension note settle the likely disputes.
+C2: AGREE — All items are supported and correctly marked SHOULD. Items (e) and (f) define their 0.5 cases.
+C3: AGREE — Items are observable. The byte/4 token estimate makes (b) reproducible.
+C4: AGREE — Minor note: (b) does not define "exception" or "shared state". Adding this would help: "An exception is a quoted fragile step with neither an exact command nor a constraint, or a quoted judgment step that allows only one form with no need for it."
+C5: AGREE — MUST and SHOULD are correct. The contradiction rules and the deduction order give one calculation. The weight fits the only group B criterion made mostly of MUST rules.
+C6: AGREE — All 9 items are supported. Folding the query count and split percentages into (h) and (i) is acceptable.
+C7: OBJECT — The limits for (a) and (e) can both claim one sentence. `SKILL.md` § 2 says repository-specific behavior "must be grounded in inspected files". The (e) limit clearly gives that sentence 1. For (a), one grader can read it as "inspect the project files that the artifact describes" (1). Another can see only the § 1 instruction to read `AGENTS.md` and nearby artifacts (0.5). Both routes read `SKILL.md`, so the split moves the criterion by 0.5/5 = 0.1. `references/command.md` step 2 ("any shared scripts they intentionally compose") raises the same doubt.
+Change the "For (a)" limit → exact replacement: "For (a): An instruction to read only instruction files, neighboring skills, or the scripts that those skills use earns 0.5. A general requirement to ground content in inspected files, with no statement of which project files to inspect, also earns 0.5 for (a), and (e) scores that requirement separately. An instruction that tells the agent to inspect the project files that the artifact describes or governs, such as its code, schemas, configuration, or documentation, earns 1."
+C8: AGREE — All items are supported. There is no double count with C3, which grades `builder` itself.
+C9: AGREE — The condition rule for (b), (c), and (e) follows the source. The boundary with C4 and C12 is clear.
+C10: AGREE — Item (a) is correctly called a hard requirement. Compound items (f), (i), and (k) resolve through item rule 2. With 11 items, one half-step moves the score by less than 0.05.
+C11: AGREE — Items are supported. The Overlap line correctly excludes a direct script run. Human review is absent (see missing), but this does not block the freeze.
+C12: AGREE — Item (b) separates a runnable command, a checklist, and an unrelated command. The "enforce" and "check" rule removes the main dispute in (c) and (d).
+C13: AGREE — `AGENTS.md` § 2 and § "Ways to hurt yourself" demand these items. The `.claude/rules/` exception is clear.
+C14: AGREE — The counting rules are workable. Minor note: one missed error moves the score by 0.25, but at weight 0.03 this moves the total by only 0.0075.
+C15: AGREE — `/grade` requires the open-decisions item. The cap is a large step, but "A report of design choices alone earns 0" makes (e) decidable.
+item_rules: AGREE — The calculation takes priority over the anchors, and the two-route mean is explicit. Minor note: rule 2 could add "A limit stated in a criterion takes priority over this rule."
+weights: AGREE — The 15 weights are multiples of 0.01 and sum to 1.00. Agentskills.io criteria hold 0.90 and repository criteria hold 0.10. I find no weight wrong by 0.02 or more.
+missing: No blocking gap. Minor omissions: human review of outputs (evaluating-skills § Reviewing results with a human, and § The loop step 5); time and token cost against the baseline (evaluating-skills § Capturing timing data); listing the available scripts in `SKILL.md` (using-scripts § Referencing scripts from `SKILL.md`); stating prerequisites for one-off commands (using-scripts § One-off commands).
+source_errors: none — A script found every quote in `sources.md` in its named page or repository file, ignoring line breaks; it did not check section names. The "How to score" text matches the template after placeholder substitution. I did not test the URL fragments with a slash (`#scripts/`, `#avoiding-overfitting-with-train/validation-splits`) against the live site.
