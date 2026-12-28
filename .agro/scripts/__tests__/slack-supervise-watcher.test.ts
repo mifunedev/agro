@@ -21,6 +21,10 @@ const SUPERVISOR = process.env.SLACK_SUPERVISOR_SCRIPT ?? join(ROOT, ".devcontai
 const MARKER_NAME = "SLACK_WATCHER_TEST_MARKER";
 const WATCHER_COMMANDS = ["tail", "sed", "grep"];
 const TEST_TIMEOUT_MS = 40_000;
+const POLL = { timeout: 10_000 };
+const LOG_MAX_BYTES = 4000;
+const STALE_ERROR = "[Slack] Error: Error: This extension ctx is stale after session replacement or reload.";
+const COLORED_STALE_ERROR = STALE_ERROR.replace("ctx is", "\x1b[31mctx is\x1b[0m") + "\r\n";
 
 const PI_STUB = `#!${process.execPath}
 const { appendFileSync, readFileSync } = require("node:fs");
@@ -32,6 +36,10 @@ const launch = readFileSync(STUB_DIR + "/pi.pids", "utf8").trim().split("\\n").l
 setInterval(() => {
   try {
     const status = readFileSync(STUB_DIR + "/exit." + launch, "utf8");
+    if (status === "stale") {
+      console.error(${JSON.stringify(STALE_ERROR)});
+      process.exit(0);
+    }
     if (status) process.exit(Number(status));
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
@@ -124,25 +132,20 @@ function hasReachedLogEnd(pid: number, log: string): boolean {
   }
 }
 
-async function poll(condition: () => boolean, timeoutMs = 5000): Promise<boolean> {
-  const deadline = Date.now() + timeoutMs;
-  while (!condition()) {
-    if (Date.now() >= deadline) return false;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  return true;
-}
-
 function bridgePids({ dir }: Supervisor): number[] {
   const path = join(dir, "pi.pids");
   return existsSync(path) ? readFileSync(path, "utf8").trim().split("\n").map(Number) : [];
 }
 
-function exitBridge({ dir }: Supervisor, launch: number, status: number): void {
+function exitBridge({ dir }: Supervisor, launch: number, status: number | "stale"): void {
   writeFileSync(join(dir, `exit.${launch}`), String(status));
 }
 
-function startSupervisor(): Supervisor {
+function staleDetections({ log }: Supervisor): number {
+  return readFileSync(log, "utf8").split("[bridge-supervisor] stale-ctx detected").length - 1;
+}
+
+function startSupervisor(initialLog = ""): Supervisor {
   const dir = mkdtempSync(join(tmpdir(), "slack-watcher-"));
   const home = join(dir, "home");
   const bin = join(dir, "bin");
@@ -150,6 +153,7 @@ function startSupervisor(): Supervisor {
   const marker = randomUUID();
   mkdirSync(join(home, ".pi"), { recursive: true });
   mkdirSync(bin);
+  writeFileSync(log, initialLog);
   writeFileSync(join(bin, "pi"), PI_STUB, { mode: 0o755 });
   writeFileSync(join(bin, "sleep"), SLEEP_STUB, { mode: 0o755 });
   writeFileSync(join(bin, "pkill"), PKILL_STUB, { mode: 0o755 });
@@ -160,7 +164,8 @@ function startSupervisor(): Supervisor {
       HOME: home,
       HARNESS: ROOT,
       LOG: log,
-      GATEWAY_HEARTBEAT_INTERVAL: "60",
+      GATEWAY_HEARTBEAT_INTERVAL: "2",
+      GATEWAY_LOG_MAX_BYTES: String(LOG_MAX_BYTES),
       STUB_DIR: dir,
       REAL_SLEEP: realCommand("sleep"),
       REAL_PKILL: realCommand("pkill"),
@@ -175,29 +180,32 @@ function startSupervisor(): Supervisor {
 }
 
 async function waitForLaunch(supervisor: Supervisor, launch: number, earlierTails: number[]): Promise<number[]> {
-  const ready = await poll(
-    () =>
-      bridgePids(supervisor).length === launch &&
-      logTails(supervisor).some((pid) => !earlierTails.includes(pid) && hasReachedLogEnd(pid, supervisor.log)),
-  );
-  expect(ready, `bridge launch ${launch} has a watcher`).toBe(true);
+  await expect
+    .poll(
+      () =>
+        bridgePids(supervisor).length === launch &&
+        logTails(supervisor).some((pid) => !earlierTails.includes(pid) && hasReachedLogEnd(pid, supervisor.log)),
+      { ...POLL, message: `bridge launch ${launch} has a watcher` },
+    )
+    .toBe(true);
   return logTails(supervisor);
+}
+
+function killMarkedProcesses(marker: string): number {
+  const remaining = markedProcesses(marker);
+  for (const { pid } of remaining) {
+    try {
+      process.kill(pid, "SIGKILL");
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
+    }
+  }
+  return remaining.length;
 }
 
 afterEach(async () => {
   for (const { dir, marker } of started.splice(0)) {
-    const stopped = await poll(() => {
-      const remaining = markedProcesses(marker);
-      for (const { pid } of remaining) {
-        try {
-          process.kill(pid, "SIGKILL");
-        } catch (error) {
-          if ((error as NodeJS.ErrnoException).code !== "ESRCH") throw error;
-        }
-      }
-      return remaining.length === 0;
-    });
-    expect(stopped, "every process of the test stopped").toBe(true);
+    await expect.poll(() => killMarkedProcesses(marker), { ...POLL, message: "processes of the test" }).toBe(0);
     rmSync(dir, { recursive: true, force: true });
   }
 });
@@ -212,14 +220,12 @@ describe("client-slack-supervise.sh stale-ctx watcher", () => {
     }
     await waitForLaunch(supervisor, 4, tails);
 
-    await poll(() => watcherCommands(supervisor.marker).length <= WATCHER_COMMANDS.length);
-    expect(watcherCommands(supervisor.marker)).toEqual(["grep", "sed", "tail"]);
+    await expect.poll(() => watcherCommands(supervisor.marker), POLL).toEqual(["grep", "sed", "tail"]);
     expect(logTails(supervisor)).toHaveLength(1);
 
     supervisor.child.kill("SIGTERM");
     expect(await supervisor.closed).toBe(143);
-    await poll(() => watcherCommands(supervisor.marker).length === 0);
-    expect(watcherCommands(supervisor.marker)).toEqual([]);
+    await expect.poll(() => watcherCommands(supervisor.marker), POLL).toEqual([]);
   }, TEST_TIMEOUT_MS);
 
   it("leaves no watcher after a clean bridge exit", async () => {
@@ -228,8 +234,7 @@ describe("client-slack-supervise.sh stale-ctx watcher", () => {
     exitBridge(supervisor, 1, 0);
 
     expect(await supervisor.closed).toBe(0);
-    await poll(() => watcherCommands(supervisor.marker).length === 0);
-    expect(watcherCommands(supervisor.marker)).toEqual([]);
+    await expect.poll(() => watcherCommands(supervisor.marker), POLL).toEqual([]);
   }, TEST_TIMEOUT_MS);
 
   it("restarts the bridge after one stale-ctx line and still stops on a later clean exit", async () => {
@@ -237,18 +242,66 @@ describe("client-slack-supervise.sh stale-ctx watcher", () => {
     const staleFile = join(supervisor.home, ".pi/gateway/pi.stale");
     const tails = await waitForLaunch(supervisor, 1, []);
     const [firstBridge] = bridgePids(supervisor);
-    appendFileSync(supervisor.log, "Error: \x1b[31mctx is\x1b[0m stale\r\n");
+    appendFileSync(supervisor.log, COLORED_STALE_ERROR);
 
-    await poll(() => bridgePids(supervisor).length === 2);
-    expect(bridgePids(supervisor), "bridge launches").toHaveLength(2);
+    await expect.poll(() => bridgePids(supervisor), { ...POLL, message: "bridge launches" }).toHaveLength(2);
     expect(markedProcesses(supervisor.marker).map(({ pid }) => pid)).not.toContain(firstBridge);
     expect(existsSync(staleFile), "stale file exists").toBe(true);
-    expect(readFileSync(supervisor.log, "utf8")).toContain("[bridge-supervisor] stale-ctx detected");
+    expect(staleDetections(supervisor)).toBe(1);
     expect(existsSync(join(supervisor.dir, "pkill.log")), "pkill -f was called").toBe(false);
 
     await waitForLaunch(supervisor, 2, tails);
     exitBridge(supervisor, 2, 0);
     expect(await supervisor.closed).toBe(0);
     expect(bridgePids(supervisor)).toHaveLength(2);
+  }, TEST_TIMEOUT_MS);
+
+  it("restarts the bridge when it exits 0 right after the stale-ctx line", async () => {
+    const supervisor = startSupervisor();
+    await waitForLaunch(supervisor, 1, []);
+    exitBridge(supervisor, 1, "stale");
+
+    await expect.poll(() => bridgePids(supervisor), { ...POLL, message: "bridge launches" }).toHaveLength(2);
+    expect(staleDetections(supervisor)).toBe(1);
+  }, TEST_TIMEOUT_MS);
+
+  it("ignores chat text that mentions a stale ctx and still acts on the real error", async () => {
+    const supervisor = startSupervisor();
+    const firstTails = await waitForLaunch(supervisor, 1, []);
+    appendFileSync(supervisor.log, "what does ctx is stale mean?\r\n");
+    exitBridge(supervisor, 1, 1);
+
+    await waitForLaunch(supervisor, 2, firstTails);
+    expect(staleDetections(supervisor), "restarts caused by chat text").toBe(0);
+    appendFileSync(supervisor.log, COLORED_STALE_ERROR);
+    await expect.poll(() => bridgePids(supervisor), { ...POLL, message: "bridge launches" }).toHaveLength(3);
+    expect(staleDetections(supervisor)).toBe(1);
+  }, TEST_TIMEOUT_MS);
+
+  it("ignores an old stale-ctx line that the log cap replays", async () => {
+    const supervisor = startSupervisor("x".repeat(LOG_MAX_BYTES - 500) + "\n" + COLORED_STALE_ERROR);
+    await waitForLaunch(supervisor, 1, []);
+    appendFileSync(supervisor.log, "y".repeat(1000) + "\n");
+
+    await expect
+      .poll(
+        () => {
+          const { size } = statSync(supervisor.log);
+          return (
+            size > LOG_MAX_BYTES / 4 &&
+            size < LOG_MAX_BYTES &&
+            logTails(supervisor).some((pid) => hasReachedLogEnd(pid, supervisor.log))
+          );
+        },
+        { ...POLL, message: "the watcher read the capped log" },
+      )
+      .toBe(true);
+    expect(readFileSync(supervisor.log, "utf8")).toContain("after session replacement or reload.");
+
+    exitBridge(supervisor, 1, 0);
+    await expect
+      .poll(() => ({ launches: bridgePids(supervisor).length, status: supervisor.child.exitCode }), POLL)
+      .toEqual({ launches: 1, status: 0 });
+    expect(staleDetections(supervisor)).toBe(0);
   }, TEST_TIMEOUT_MS);
 });

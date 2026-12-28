@@ -17,6 +17,7 @@ HEARTBEAT_FILE="$STATE_DIR/$BACKEND.heartbeat"
 STALE_FILE="$STATE_DIR/$BACKEND.stale"
 HEARTBEAT_INTERVAL="${GATEWAY_HEARTBEAT_INTERVAL:-20}"
 LOG_MAX_BYTES="${GATEWAY_LOG_MAX_BYTES:-5242880}"
+STRIP_TERMINAL_CODES='s/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g'
 mkdir -p "$STATE_DIR" 2>/dev/null || true
 rm -f "$STALE_FILE" 2>/dev/null || true
 
@@ -83,7 +84,8 @@ cap_log() {
   [ "$sz" -gt "$LOG_MAX_BYTES" ] || return 0
   local keep=$((LOG_MAX_BYTES / 2)) tmp
   tmp=$(mktemp "$STATE_DIR/.log.XXXXXX" 2>/dev/null) || return 0
-  tail -c "$keep" "$LOG" >"$tmp" 2>/dev/null && cat "$tmp" >"$LOG" 2>/dev/null
+  tail -c "$keep" "$LOG" 2>/dev/null \
+    | sed "$STRIP_TERMINAL_CODES; s/ctx is stale/ctx was stale/g" >"$tmp" 2>/dev/null && cat "$tmp" >"$LOG" 2>/dev/null
   rm -f "$tmp" 2>/dev/null || true
 }
 
@@ -96,7 +98,6 @@ while true; do
   ( while true; do write_heartbeat; cap_log; sleep "$HEARTBEAT_INTERVAL"; done ) </dev/null >/dev/null 2>&1 &
   HB=$!
 
-  WD=""
   stale_exit=0
   if [ "$BACKEND" = pi ]; then
     pi_args=(--extension "$BRIDGE_ENTRY" --extension "$RECOVERY_ENTRY" --append-system-prompt "$SLACK_PROMPT_FILE" --approve)
@@ -109,11 +110,11 @@ while true; do
     pi "${pi_args[@]}" 2>>"$LOG" <&0 &
     PI_PID=$!
 
-    ( grep -m1 'ctx is stale' < <(tail --pid="$PI_PID" -Fn0 "$LOG" 2>/dev/null \
-        | sed -u 's/\x1b\[[0-9;?]*[A-Za-z]//g; s/\r//g') >/dev/null 2>&1 \
+    ( grep -m1 'This extension ctx is stale after session' < <(tail --pid="$PI_PID" -Fn0 "$LOG" 2>/dev/null \
+        | sed -u "$STRIP_TERMINAL_CODES") >/dev/null 2>&1 \
         && { echo "[bridge-supervisor] stale-ctx detected — restarting pi ($(date -u +%FT%TZ))" >>"$LOG"; \
              date -u +%s >"$STALE_FILE" 2>/dev/null; \
-             kill "$PI_PID"; } ) </dev/null >/dev/null 2>&1 &
+             kill "$PI_PID"; exit 0; } ) </dev/null >/dev/null 2>&1 &
     WD=$!
 
     wait "$PI_PID"
