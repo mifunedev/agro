@@ -202,11 +202,14 @@ these rules:
 - Never write `prd.json`.
 - Use no bare `git stash` or `git stash pop`. The stash stack is shared with
   other sessions.
-- Never bypass a hook. A rerun of a blocked command through a script file, a
-  heredoc, or another tool is a bypass. So is a script on stdin, `docker exec`,
-  remote exec, or base64 text that reaches the blocked effect. You may use a
-  heredoc or file that only carries prose when the guard names it as the remedy.
-  Report a blocked action as `BLOCKED`.
+- Do not route around a guard. Obey
+  [`AGENTS.md` § Ways to hurt yourself](../../../AGENTS.md#ways-to-hurt-yourself).
+  Use only the remedy that the guard names, or report the action as `BLOCKED`.
+  You may use a heredoc or file that only carries prose when the guard names it
+  as the remedy.
+- Choose sample and scratch tasks that touch no secret, environment, or
+  recursive-delete cleanup path. The advisor obeys this rule when it chooses a
+  task for a worker.
 - Create a local test database only from the credential-free URL that the
   repository documents. Never read a database URL or password from the
   environment, a container, or an env file. Without a credential-free route,
